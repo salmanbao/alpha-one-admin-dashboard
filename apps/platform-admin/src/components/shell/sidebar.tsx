@@ -47,15 +47,13 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { usePlatform } from "@/lib/platform/platform-context";
-import { resolveNavigation, type ResolvedNavigation } from "@/lib/platform/navigation-engine";
-import { makeTermResolver, resolveTermsInString, type TermKey } from "@/lib/platform/terminology";
+import { resolveNavigation } from "@/lib/platform/navigation-engine";
+import { makeTermResolver, resolveTermsInString } from "@/lib/platform/terminology";
 import type { NavigationItem, TenantContext } from "@/lib/platform/types";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Badge } from "@/components/ui/badge";
-
-type TermFn = (k: TermKey) => string;
 
 /** Used for children that declare no `group` (legacy / single-group lists). */
 const FALLBACK_GROUP = "General";
@@ -133,7 +131,7 @@ function readOpenGroups(): Set<string> | null {
   try {
     const raw = window.localStorage.getItem(OPEN_GROUPS_KEY);
     if (!raw) return null;
-    const parsed = JSON.parse(raw);
+    const parsed: unknown = JSON.parse(raw);
     return Array.isArray(parsed) ? new Set(parsed.map(String)) : null;
   } catch {
     return null;
@@ -285,11 +283,10 @@ export function Sidebar() {
 }
 
 function SidebarHeader() {
-  const appLabel = "Super Admin";
   return (
     <div className="flex h-12 items-center justify-between border-b px-3">
       <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-        {appLabel}
+        Super Admin
       </span>
       <Badge variant="outline" className="text-[9px]">v1.8.0</Badge>
     </div>
@@ -361,9 +358,7 @@ function SidebarGroup({
                 : "text-sidebar-foreground/70 hover:bg-sidebar-accent/40 hover:text-sidebar-foreground",
             )}
           >
-            {Icon ? (
-              <Icon className={cn("h-4 w-4 shrink-0 transition-colors", active ? "opacity-100" : "opacity-70 group-hover:opacity-100")} />
-            ) : null}
+            <Icon className={cn("h-4 w-4 shrink-0 transition-colors", active ? "opacity-100" : "opacity-70 group-hover:opacity-100")} />
             <span className="flex-1 text-left">{group.label}</span>
             <span className="text-[10px] tabular-nums text-muted-foreground/70">
               {group.items.length}
