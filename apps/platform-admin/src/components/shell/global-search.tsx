@@ -27,6 +27,13 @@
 import { useMemo, useState } from "react";
 import { Target as TargetIcon, ChevronRight } from "lucide-react";
 import {
+  AlarmClock, Settings, Target, Plug, Flag, AlertTriangle,
+  UsersRound, KeyRound, Fingerprint, ShieldAlert, CreditCard,
+  LifeBuoy, Server, Building2, BarChart3, GitBranch, HeartPulse,
+  Package, Brain, Eye, Activity, ShieldCheck, Zap,
+  Bell, Wallet, Megaphone, Receipt, Users, History
+} from "lucide-react";
+import {
   CommandDialog,
   CommandEmpty,
   CommandGroup,
@@ -51,6 +58,11 @@ import {
 } from "@/lib/platform/mock-data";
 import { viewRegistry } from "@/lib/platform/view-router";
 
+/** Returns navigation target for tenant-related search hits */
+function tenantTarget(tenantId: string | number): { navigateTo: string; navigateParams?: Record<string, string> } {
+  return { navigateTo: "tenant-detail", navigateParams: { id: String(tenantId) } };
+}
+
 interface SearchHit {
   id: string;
   label: string;
@@ -71,13 +83,13 @@ const SETTINGS_ENTRIES: Array<{
   icon: React.ComponentType<{ className?: string }>;
   viewId: string;
 }> = [
-  { id: "general", label: "Global Defaults", description: "Platform-wide defaults: currency, locale, branding", icon: SettingsIcon, viewId: "global-defaults" },
-  { id: "reference-data", label: "Reference Data", description: "Countries, currencies, and shared lookup data", icon: SettingsIcon, viewId: "reference-data" },
+  { id: "general", label: "Global Defaults", description: "Platform-wide defaults: currency, locale, branding", icon: Settings, viewId: "global-defaults" },
+  { id: "reference-data", label: "Reference Data", description: "Countries, currencies, and shared lookup data", icon: Settings, viewId: "reference-data" },
   { id: "challenge-programs", label: "Challenge Programs", description: "Challenge phase configurations and minimum trading days", icon: TargetIcon, viewId: "challenge-programs" },
   { id: "modules", label: "Module Catalog", description: "Platform service catalog and entitlements", icon: Plug, viewId: "module-catalog" },
   { id: "feature-flags", label: "Feature Flags", description: "Global kill switches and gradual rollouts", icon: Flag, viewId: "feature-flags" },
   { id: "provider-incident-runbook", label: "Provider Incident Runbook", description: "Rapid response workflow for provider outages affecting payouts", icon: AlertTriangle, viewId: "provider-incident-runbook" },
-  { id: "dashboards", label: "Dashboard Manager", description: "Operator dashboard layouts and widgets", icon: SettingsIcon, viewId: "dashboard-manager" },
+  { id: "dashboards", label: "Dashboard Manager", description: "Operator dashboard layouts and widgets", icon: Settings, viewId: "dashboard-manager" },
   { id: "operators", label: "Operator Directory", description: "Console operators and their role assignments", icon: UsersRound, viewId: "operator-directory" },
   { id: "roles", label: "Role Management", description: "platform:* role definitions and permissions", icon: KeyRound, viewId: "role-management" },
   { id: "sessions", label: "My Sessions", description: "Active console sessions and revocation", icon: Fingerprint, viewId: "my-sessions" },

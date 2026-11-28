@@ -1442,7 +1442,6 @@ export function SlaMonitoringPage() {
                           ? "negative"
                           : "warning"
                     }
-                    }
 
                     deltaLabel="availability across tenants in view"
 

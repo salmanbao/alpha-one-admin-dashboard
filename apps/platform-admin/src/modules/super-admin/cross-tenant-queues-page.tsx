@@ -138,7 +138,7 @@ export function CrossTenantQueuesPage() {
                 const oldestKyc =
                   kycItems.length > 0
                     ? Math.floor(
-                        (Date.now() - new Date(kycItems[0].createdAt).getTime()) /
+                        (Date.now() - new Date(kycItems[0].submittedAt).getTime()) /
                           36e5,
                       ) // hours
                     : null;
@@ -327,10 +327,10 @@ export function CrossTenantQueuesPage() {
   const kpiToneOverrides = useMemo(() => {
     if (!queueFilter) return {};
     return {
-      kyc: queueFilter === "kyc" ? "warning" : "default",
-      risk: queueFilter === "risk" ? "warning" : "default",
-      payouts: queueFilter === "payouts" ? "negative" : "default",
-      support: queueFilter === "support" ? "default" : "default",
+      kyc: queueFilter === "kyc" ? "warning" as const : "default" as const,
+      risk: queueFilter === "risk" ? "warning" as const : "default" as const,
+      payouts: queueFilter === "payouts" ? "negative" as const : "default" as const,
+      support: queueFilter === "support" ? "default" as const : "default" as const,
     };
   }, [queueFilter]);
 
