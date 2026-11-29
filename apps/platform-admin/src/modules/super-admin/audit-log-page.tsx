@@ -26,6 +26,14 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { toast } from "@/hooks/use-toast";
 import { recordAudit } from "@/lib/platform/console-store";
 import {
@@ -57,6 +65,7 @@ import {
   Plug,
   Gauge,
   RotateCcw,
+  Copy,
 } from "lucide-react";
 
 // Demo audit events
@@ -238,6 +247,33 @@ export function AuditLogPage() {
   // per operator; "Flagged only" narrows the list to rule matches.
   const [ruleOverrides, setRuleOverrides] = useState<Record<string, boolean>>({});
   const [flaggedOnly, setFlaggedOnly] = useState(false);
+  const [inspectedEvent, setInspectedEvent] = useState<AuditEvent | null>(null);
+
+  const downloadEventJson = (evt: AuditEvent) => {
+    const matchedRules = COMPLIANCE_RULES.filter((r) => (ruleOverrides[r.id] ?? true) && r.test(evt)).map((r) => ({
+      id: r.id,
+      name: r.name,
+      severity: r.severity,
+    }));
+    const payload = JSON.stringify({ ...evt, matchedComplianceRules: matchedRules }, null, 2);
+    const blob = new Blob([payload], { type: "application/json;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `audit-event-${evt.id}.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    recordAudit({
+      actor: "Console operator",
+      action: "security.audit_export",
+      target: evt.id,
+      severity: "info",
+      detail: `Exported single audit event ${evt.id} (${evt.action}).`,
+    });
+    toast({ title: "Event exported", description: `Downloaded audit-event-${evt.id}.json.` });
+  };
 
   useEffect(() => {
     setRuleOverrides(loadComplianceRuleOverrides());
@@ -483,7 +519,7 @@ export function AuditLogPage() {
                         className={`relative h-5 w-9 shrink-0 rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${enabled ? "bg-primary" : "bg-muted-foreground/30"}`}
                       >
                         <span
-                          className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all ${enabled ? "left-[18px]" : "left-0.5"}`}
+                          className={`absolute top-0.5 h-4 w-4 rounded-full bg-background shadow transition-all ${enabled ? "left-[18px]" : "left-0.5"}`}
                           aria-hidden="true"
                         />
                       </button>
@@ -649,10 +685,10 @@ export function AuditLogPage() {
 
                     {/* Actions */}
                     <div className="flex items-center gap-1 shrink-0">
-                      <Button size="icon" variant="ghost" className="h-8 w-8" aria-label={`View event ${evt.id}`} onClick={() => toast({ title: "View event", description: `${evt.action} · ${evt.id}. Audited.` })}>
+                      <Button size="icon" variant="ghost" className="h-8 w-8" aria-label={`View event ${evt.id}`} onClick={() => setInspectedEvent(evt)}>
                         <Eye className="h-4 w-4" aria-hidden="true" />
                       </Button>
-                      <Button size="icon" variant="ghost" className="h-8 w-8" aria-label={`Download event ${evt.id}`} onClick={() => toast({ title: "Download started", description: `Exporting ${evt.id} audit event record.` })}>
+                      <Button size="icon" variant="ghost" className="h-8 w-8" aria-label={`Download event ${evt.id}`} onClick={() => downloadEventJson(evt)}>
                         <Download className="h-4 w-4" aria-hidden="true" />
                       </Button>
                     </div>
@@ -710,6 +746,98 @@ export function AuditLogPage() {
         </Card>
         </PageAsyncBoundary>
       </PageContent>
+
+      {/* Audit Event Inspector Sheet */}
+      <Sheet open={inspectedEvent !== null} onOpenChange={(o) => { if (!o) setInspectedEvent(null); }}>
+        <SheetContent className="sm:max-w-lg overflow-y-auto">
+          <SheetHeader>
+            <SheetTitle className="flex items-center gap-2">
+              <span>Audit Event</span>
+              {inspectedEvent ? <Badge variant="outline" className="font-mono text-xs">{inspectedEvent.id}</Badge> : null}
+            </SheetTitle>
+            <SheetDescription>
+              Immutable audit payload, actor context, and automated compliance evaluation.
+            </SheetDescription>
+          </SheetHeader>
+          {inspectedEvent ? (
+            <div className="mt-5 space-y-4">
+              <div className="grid grid-cols-2 gap-3 rounded-lg border bg-muted/20 p-3 text-xs">
+                <div>
+                  <p className="text-muted-foreground">Action</p>
+                  <p className="font-mono font-medium mt-0.5">{inspectedEvent.action}</p>
+                </div>
+                <div>
+                  <p className="text-muted-foreground">Severity</p>
+                  <p className="mt-0.5 capitalize font-medium">{inspectedEvent.severity}</p>
+                </div>
+                <div>
+                  <p className="text-muted-foreground">Actor</p>
+                  <p className="font-medium mt-0.5">{inspectedEvent.actor}</p>
+                  <p className="text-[11px] text-muted-foreground">{inspectedEvent.actorRole}</p>
+                </div>
+                <div>
+                  <p className="text-muted-foreground">Target</p>
+                  <p className="font-medium mt-0.5">{inspectedEvent.target}</p>
+                  <p className="text-[11px] text-muted-foreground">{inspectedEvent.targetType}</p>
+                </div>
+                <div>
+                  <p className="text-muted-foreground">Region</p>
+                  <p className="font-mono mt-0.5">{inspectedEvent.region}</p>
+                </div>
+                <div>
+                  <p className="text-muted-foreground">Timestamp (UTC)</p>
+                  <p className="font-mono mt-0.5 tabular-nums">{inspectedEvent.timestamp}</p>
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <p className="text-xs font-medium text-muted-foreground">Event Summary</p>
+                <p className="rounded-md border bg-card p-3 text-sm">{inspectedEvent.details}</p>
+              </div>
+
+              {(flagsByEvent.get(inspectedEvent.id) ?? []).length > 0 ? (
+                <div className="space-y-1.5">
+                  <p className="text-xs font-medium text-muted-foreground">Compliance Flags Triggered</p>
+                  <div className="space-y-2">
+                    {(flagsByEvent.get(inspectedEvent.id) ?? []).map((rule) => (
+                      <div key={rule.id} className="rounded-md border border-amber-500/30 bg-amber-500/5 p-2.5 text-xs">
+                        <div className="flex items-center justify-between">
+                          <span className="font-medium">{rule.name}</span>
+                          <Badge variant="outline" className="text-[9px] uppercase">{rule.severity}</Badge>
+                        </div>
+                        <p className="mt-1 text-muted-foreground">{rule.description}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
+
+              <div className="space-y-1">
+                <p className="text-xs font-medium text-muted-foreground">Raw JSON Payload</p>
+                <pre className="max-h-56 overflow-auto rounded-md border bg-muted/40 p-3 font-mono text-[11px]">
+                  {JSON.stringify(inspectedEvent, null, 2)}
+                </pre>
+              </div>
+
+              <SheetFooter className="gap-2 pt-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    navigator.clipboard?.writeText(inspectedEvent.id);
+                    toast({ title: "Copied", description: `${inspectedEvent.id} copied to clipboard.` });
+                  }}
+                >
+                  <Copy className="mr-1 h-3.5 w-3.5" /> Copy ID
+                </Button>
+                <Button size="sm" onClick={() => downloadEventJson(inspectedEvent)}>
+                  <Download className="mr-1 h-3.5 w-3.5" /> Download JSON
+                </Button>
+              </SheetFooter>
+            </div>
+          ) : null}
+        </SheetContent>
+      </Sheet>
     </Page>
   );
 }

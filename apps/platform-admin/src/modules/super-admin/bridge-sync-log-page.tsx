@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useAsyncMock, mockAsync } from "@/lib/platform/async-mock";
 import { PageAsyncBoundary } from "@/components/platform/guards";
 import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
@@ -8,9 +8,18 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { DataTable, type Column } from "@/components/platform/data-table";
 import { StatusBadge } from "@/components/platform/status";
-import { Activity, Search, Clock, RefreshCw, AlertTriangle, CheckCircle2, XCircle, Server } from "lucide-react";
+import { recordAudit } from "@/lib/platform/console-store";
+import { Activity, Clock, RefreshCw, AlertTriangle, CheckCircle2, XCircle, Server } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "@/hooks/use-toast";
 
@@ -41,16 +50,20 @@ const initialEntries: BridgeSyncEntry[] = [
 ];
 
 export function BridgeSyncLogPage() {
-  // Async seam (frontend-first): entries resolve via the mock layer
-  // (read-only log — no local mutation).
   const {
-    data: entries = [],
+    data: baseEntries = [],
     loading,
     error,
     retry,
-  } = useAsyncMock(() => mockAsync(() => initialEntries, { delayMs: 450 }), []);
+  } = useAsyncMock(() => mockAsync(() => initialEntries, { delayMs: 320 }), []);
   const [search, setSearch] = useState("");
   const [bridgeFilter, setBridgeFilter] = useState("all");
+  const [statusOverrides, setStatusOverrides] = useState<Record<string, Partial<BridgeSyncEntry>>>({});
+  const [selectedEntry, setSelectedEntry] = useState<BridgeSyncEntry | null>(null);
+
+  const entries = useMemo(() => {
+    return baseEntries.map((e) => (statusOverrides[e.id] ? { ...e, ...statusOverrides[e.id] } : e));
+  }, [baseEntries, statusOverrides]);
 
   const bridges = Array.from(new Set(entries.map((e) => e.bridge)));
   const filtered = entries.filter((e) => {
@@ -66,6 +79,36 @@ export function BridgeSyncLogPage() {
 
   const statusTone = (s: BridgeSyncEntry["status"]) => s === "success" ? "success" : s === "in_progress" ? "info" : s === "failed" ? "danger" : "warning";
 
+  const retryEntries = (targets: BridgeSyncEntry[]) => {
+    if (targets.length === 0) {
+      toast({ title: "No failed syncs", description: "All bridge sync queues are currently clear." });
+      return;
+    }
+    const nextOverrides: Record<string, Partial<BridgeSyncEntry>> = { ...statusOverrides };
+    for (const item of targets) {
+      nextOverrides[item.id] = {
+        direction: "retry",
+        status: "in_progress",
+        startedAt: "Just now",
+        completedAt: "—",
+        latency: "running",
+        error: undefined,
+      };
+    }
+    setStatusOverrides(nextOverrides);
+    recordAudit({
+      actor: "Console operator",
+      action: "bridge.sync_retry",
+      target: targets.map((t) => t.id).join(","),
+      severity: "info",
+      detail: `Re-queued ${targets.length} bridge sync event(s): ${targets.map((t) => t.bridge).join(", ")}.`,
+    });
+    toast({
+      title: "Retry initiated",
+      description: `${targets.length} bridge sync${targets.length === 1 ? "" : "s"} transitioned to in_progress.`,
+    });
+  };
+
   const columns: Column<BridgeSyncEntry>[] = [
     { key: "id", header: "ID", cell: (e) => <Badge variant="outline" className="text-[9px] font-mono">{e.id}</Badge>, sortValue: (e) => e.id },
     { key: "bridge", header: "Bridge", cell: (e) => <span className="font-medium">{e.bridge}</span>, sortValue: (e) => e.bridge },
@@ -75,8 +118,8 @@ export function BridgeSyncLogPage() {
     { key: "target", header: "Target", cell: (e) => <span className="text-xs">{e.target}</span>, sortValue: (e) => e.target },
     { key: "records", header: "Records", cell: (e) => <span className="text-xs tabular-nums font-medium">{e.records.toLocaleString()}</span>, sortValue: (e) => e.records },
     { key: "latency", header: "Latency", cell: (e) => <span className="text-xs tabular-nums">{e.latency}</span>, sortValue: (e) => e.latency },
-    { key: "startedAt", header: "Started", cell: (e) => <span className="text-xs text-muted-foreground">{e.startedAt}</span>, sortValue: (e) => e.startedAt },
-    { key: "error", header: "Error", cell: (e) => e.error ? <span className="text-xs text-rose-600 max-w-[200px] truncate">{e.error}</span> : <span className="text-xs text-muted-foreground">—</span> },
+    { key: "startedAt", header: "Started", cell: (e) => <span className="text-xs text-muted-foreground tabular-nums">{e.startedAt}</span>, sortValue: (e) => e.startedAt },
+    { key: "error", header: "Error", cell: (e) => e.error ? <span className="text-xs text-rose-600 dark:text-rose-400 max-w-[200px] truncate block">{e.error}</span> : <span className="text-xs text-muted-foreground">—</span> },
   ];
 
   return (
@@ -85,7 +128,16 @@ export function BridgeSyncLogPage() {
         title="Bridge Sync Log"
         description="Real-time bridge synchronization, replay, retry, and failover events with record counts and hashes."
         icon={Activity}
-        actions={<Button size="sm" variant="outline" onClick={() => { toast({ title: "Retry initiated", description: "Failed bridge sync entries queued for retry." }); }}><RefreshCw className="mr-1 h-4 w-4" /> Retry Failed</Button>}
+        actions={
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={failed === 0 && entries.every((e) => e.status !== "pending")}
+            onClick={() => retryEntries(entries.filter((e) => e.status === "failed" || e.status === "pending"))}
+          >
+            <RefreshCw className="mr-1 h-4 w-4" /> Retry Failed
+          </Button>
+        }
       />
       <PageContent>
         <PageAsyncBoundary
@@ -104,9 +156,9 @@ export function BridgeSyncLogPage() {
 
         <div className="rounded-lg border bg-muted/20 p-3 text-xs text-muted-foreground dark:bg-muted/10">
           <div className="flex items-center gap-2 font-medium text-foreground">
-            <Activity className="h-4 w-4" /> Bridge Sync Engine: 1240 records synced · WORM hash: 0x9f4a...21c4
+            <Activity className="h-4 w-4" /> Bridge Sync Engine: 1,240 records latest batch · WORM hash: 0x9f4a...21c4
           </div>
-          <p className="mt-1">{totalRecords.toLocaleString()} total records processed · All syncs recorded with cryptographic hashes for audit.</p>
+          <p className="mt-1 tabular-nums">{totalRecords.toLocaleString()} total records processed · Click any sync row to inspect errors or trigger individual replay.</p>
         </div>
 
         <div className="space-y-3">
@@ -134,6 +186,7 @@ export function BridgeSyncLogPage() {
               columns={columns}
               data={filtered}
               rowKey={(e) => e.id}
+              onRowClick={(e) => setSelectedEntry(e)}
               pageSize={10}
               searchableText={(e) => `${e.bridge} ${e.direction} ${e.source} ${e.error ?? ""}`}
               searchPlaceholder="Search sync log…"
@@ -158,7 +211,7 @@ export function BridgeSyncLogPage() {
                   <span className="font-medium text-xs">{b.bridge}</span>
                   <p className="text-[10px] text-muted-foreground">Last sync: {b.lastSync}</p>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 tabular-nums">
                   <StatusBadge tone={b.status === "operational" ? "success" : "warning"}>{b.status}</StatusBadge>
                   <span className="text-muted-foreground">{b.latency}</span>
                   <span className="text-muted-foreground">{b.errorRate}</span>
@@ -172,10 +225,69 @@ export function BridgeSyncLogPage() {
           <div className="flex items-center gap-2 font-medium text-foreground">
             <AlertTriangle className="h-3 w-3" /> {failed} bridge{failed !== 1 ? "s" : ""} failed in the last hour
           </div>
-          <p className="mt-1">Failed syncs are automatically queued for retry. Manual retry available via the Retry Failed button. All events are recorded in the WORM audit store.</p>
+          <p className="mt-1">Failed syncs can be re-driven individually or in bulk via Retry Failed. All events are recorded in the WORM audit store.</p>
         </div>
         </PageAsyncBoundary>
       </PageContent>
+
+      {/* Bridge Sync Inspector Sheet */}
+      <Sheet open={selectedEntry !== null} onOpenChange={(o) => { if (!o) setSelectedEntry(null); }}>
+        <SheetContent className="sm:max-w-md">
+          <SheetHeader>
+            <SheetTitle className="flex items-center gap-2">
+              <span>Bridge Sync Event</span>
+              {selectedEntry ? <Badge variant="outline" className="font-mono text-xs">{selectedEntry.id}</Badge> : null}
+            </SheetTitle>
+            <SheetDescription>Replication payload diagnostics and manual replay controls.</SheetDescription>
+          </SheetHeader>
+          {selectedEntry ? (
+            <div className="mt-5 space-y-4 text-xs">
+              <div className="flex items-center justify-between rounded-lg border bg-muted/20 p-3">
+                <div>
+                  <p className="text-muted-foreground">Bridge</p>
+                  <p className="text-sm font-semibold">{selectedEntry.bridge}</p>
+                </div>
+                <StatusBadge tone={statusTone(selectedEntry.status)}>{selectedEntry.status}</StatusBadge>
+              </div>
+              <div className="grid grid-cols-2 gap-3 rounded-lg border bg-card p-3">
+                <div>
+                  <p className="text-muted-foreground">Source</p>
+                  <p className="mt-0.5 font-medium">{selectedEntry.source}</p>
+                </div>
+                <div>
+                  <p className="text-muted-foreground">Target</p>
+                  <p className="mt-0.5 font-medium">{selectedEntry.target}</p>
+                </div>
+                <div>
+                  <p className="text-muted-foreground">Records</p>
+                  <p className="mt-0.5 tabular-nums font-medium">{selectedEntry.records.toLocaleString()}</p>
+                </div>
+                <div>
+                  <p className="text-muted-foreground">WORM Hash</p>
+                  <p className="mt-0.5 font-mono">{selectedEntry.hash ?? "—"}</p>
+                </div>
+              </div>
+              {selectedEntry.error ? (
+                <div className="rounded-md border border-rose-500/30 bg-rose-500/5 p-3 text-rose-700 dark:text-rose-400">
+                  <p className="font-medium">Failure Detail</p>
+                  <p className="mt-1">{selectedEntry.error}</p>
+                </div>
+              ) : null}
+              <SheetFooter className="pt-2">
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    retryEntries([selectedEntry]);
+                    setSelectedEntry(null);
+                  }}
+                >
+                  <RefreshCw className="mr-1 h-3.5 w-3.5" /> Replay Sync
+                </Button>
+              </SheetFooter>
+            </div>
+          ) : null}
+        </SheetContent>
+      </Sheet>
     </Page>
   );
 }

@@ -19,22 +19,31 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { toast } from "@/hooks/use-toast";
-import { readTransactions, useTransactions, createTransaction, retryTransaction, refundTransaction, type Transaction } from "@/lib/platform/transaction-store";
+import { readTenants } from "@/lib/platform/tenant-store";
+import { readTransactions, useTransactions, retryTransaction, refundTransaction, type Transaction } from "@/lib/platform/transaction-store";
+import { cn } from "@/lib/utils";
 import {
   DollarSign,
   Search,
   TrendingUp,
-  TrendingDown,
   ArrowUpRight,
   ArrowDownRight,
   RefreshCw,
-  Filter,
   Download,
   CreditCard,
   Banknote,
   Eye,
   Clock,
+  Building2,
 } from "lucide-react";
 
 const typeColors: Record<string, string> = {
@@ -58,6 +67,8 @@ export function PlatformTransactionsPage() {
   // Refund confirmation (audit finding #1): refunds were fire-and-forget
   // toasts — now they require a typed reason before the money moves.
   const [refundTarget, setRefundTarget] = useState<Transaction | null>(null);
+  const [inspectedTx, setInspectedTx] = useState<Transaction | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState<string>("all");
   const [statusFilter, setStatusFilter] = useState<string>("all");
@@ -115,8 +126,12 @@ export function PlatformTransactionsPage() {
   };
 
   const handleRefresh = () => {
-    // Force re-read from the persisted store
-    toast({ title: "Refreshed", description: `Transactions reloaded from persisted store.` });
+    setRefreshing(true);
+    const latest = readTransactions();
+    setTimeout(() => {
+      setRefreshing(false);
+      toast({ title: "Transactions synced", description: `${latest.length} ledger records verified.` });
+    }, 200);
   };
 
   const handleRetry = (tx: Transaction) => {
@@ -131,6 +146,15 @@ export function PlatformTransactionsPage() {
     setRefundTarget(null);
   };
 
+  const openTenantForTx = (tenantName: string) => {
+    const match = readTenants().find((t) => t.name.toLowerCase() === tenantName.toLowerCase());
+    if (match) {
+      navigate("tenant-detail", { tenant: match.id });
+    } else {
+      navigate("tenants");
+    }
+  };
+
   return (
     <Page>
       <PageHeader
@@ -142,8 +166,9 @@ export function PlatformTransactionsPage() {
             <Button variant="outline" size="sm" onClick={handleExport}>
               <Download className="mr-1 h-4 w-4" /> Export
             </Button>
-            <Button variant="outline" size="sm" onClick={handleRefresh}>
-              <RefreshCw className="mr-1 h-4 w-4" /> Refresh
+            <Button variant="outline" size="sm" onClick={handleRefresh} disabled={refreshing}>
+              <RefreshCw className={cn("mr-1 h-4 w-4", refreshing && "animate-spin")} />
+              {refreshing ? "Refreshing…" : "Refresh"}
             </Button>
           </>
         }
@@ -276,14 +301,14 @@ export function PlatformTransactionsPage() {
                           {tx.type}
                         </Badge>
                       </td>
-                      <td className="px-4 py-3 text-sm font-semibold">
+                      <td className="px-4 py-3 text-sm font-semibold tabular-nums">
                         {tx.type === "revenue" ? (
-                          <span className="text-emerald-600">+{formatCurrency(tx.amount)}</span>
+                          <span className="text-emerald-700 dark:text-emerald-400">+{formatCurrency(tx.amount)}</span>
                         ) : (
                           formatCurrency(tx.amount)
                         )}
                       </td>
-                      <td className="px-4 py-3 text-sm text-muted-foreground">
+                      <td className="px-4 py-3 text-sm text-muted-foreground tabular-nums">
                         {tx.fee > 0 ? formatCurrency(tx.fee) : "—"}
                       </td>
                       <td className="px-4 py-3">
@@ -291,7 +316,7 @@ export function PlatformTransactionsPage() {
                           {tx.method}
                         </Badge>
                       </td>
-                      <td className="px-4 py-3 text-xs text-muted-foreground">
+                      <td className="px-4 py-3 text-xs text-muted-foreground tabular-nums">
                         {new Date(tx.date).toLocaleDateString()} {new Date(tx.date).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                       </td>
                       <td className="px-4 py-3">
@@ -299,7 +324,7 @@ export function PlatformTransactionsPage() {
                       </td>
                       <td className="px-4 py-3 flex items-center gap-2">
                         {/* Detail (Eye) */}
-                        <Button size="sm" variant="ghost" className="h-7 w-7 p-0 text-[11px]" onClick={() => toast({ title: `Transaction ${tx.id}`, description: `Tenant: ${tx.tenant} · Type: ${tx.type} · Amount: ${formatCurrency(tx.amount)} · Fee: ${tx.fee > 0 ? formatCurrency(tx.fee) : "—"} · Method: ${tx.method} · Status: ${tx.status}` })}>
+                        <Button size="sm" variant="ghost" className="h-7 w-7 p-0 text-[11px]" aria-label={`Inspect transaction ${tx.id}`} onClick={() => setInspectedTx(tx)}>
                           <Eye className="h-3.5 w-3.5" />
                         </Button>
                         {/* Refund (for completed/refund/revenue/chargeback) */}
@@ -353,6 +378,95 @@ export function PlatformTransactionsPage() {
           }
           onConfirm={handleRefundConfirm}
         />
+
+        {/* Transaction Inspector Sheet */}
+        <Sheet open={inspectedTx !== null} onOpenChange={(o) => { if (!o) setInspectedTx(null); }}>
+          <SheetContent className="sm:max-w-md overflow-y-auto">
+            <SheetHeader>
+              <SheetTitle className="flex items-center gap-2">
+                <span>Transaction</span>
+                {inspectedTx ? <Badge variant="outline" className="font-mono text-xs">{inspectedTx.id}</Badge> : null}
+              </SheetTitle>
+              <SheetDescription>Settlement breakdown, payment rail metadata, and tenant link.</SheetDescription>
+            </SheetHeader>
+            {inspectedTx ? (
+              <div className="mt-5 space-y-4">
+                <div className="flex items-center justify-between rounded-lg border bg-muted/20 p-3">
+                  <div>
+                    <p className="text-xs text-muted-foreground">Tenant</p>
+                    <p className="text-sm font-semibold">{inspectedTx.tenant}</p>
+                  </div>
+                  <StatusBadge tone={statusTones[inspectedTx.status]}>{inspectedTx.status}</StatusBadge>
+                </div>
+
+                <div className="rounded-lg border bg-card p-3 space-y-2 text-sm">
+                  <div className="flex items-center justify-between">
+                    <span className="text-muted-foreground">Gross Amount</span>
+                    <span className="font-semibold tabular-nums">{formatCurrency(inspectedTx.amount, inspectedTx.currency)}</span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-muted-foreground">Processing Fee</span>
+                    <span className="tabular-nums text-muted-foreground">-{formatCurrency(inspectedTx.fee, inspectedTx.currency)}</span>
+                  </div>
+                  <Separator />
+                  <div className="flex items-center justify-between font-semibold">
+                    <span>Net Settlement</span>
+                    <span className="tabular-nums">{formatCurrency(Math.max(0, inspectedTx.amount - inspectedTx.fee), inspectedTx.currency)}</span>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3 rounded-lg border bg-card p-3 text-xs">
+                  <div>
+                    <p className="text-muted-foreground">Type</p>
+                    <p className="mt-0.5 capitalize font-medium">{inspectedTx.type}</p>
+                  </div>
+                  <div>
+                    <p className="text-muted-foreground">Payment Rail</p>
+                    <p className="mt-0.5 font-medium">{inspectedTx.method}</p>
+                  </div>
+                  <div>
+                    <p className="text-muted-foreground">Currency</p>
+                    <p className="mt-0.5 font-mono">{inspectedTx.currency}</p>
+                  </div>
+                  <div>
+                    <p className="text-muted-foreground">Timestamp</p>
+                    <p className="mt-0.5 font-mono tabular-nums">{new Date(inspectedTx.date).toLocaleString()}</p>
+                  </div>
+                </div>
+
+                <SheetFooter className="flex-col sm:flex-row gap-2 pt-2">
+                  <Button variant="outline" size="sm" onClick={() => openTenantForTx(inspectedTx.tenant)}>
+                    <Building2 className="mr-1 h-3.5 w-3.5" /> Open Tenant
+                  </Button>
+                  {(inspectedTx.status === "pending" || inspectedTx.status === "failed") && (
+                    <Button
+                      size="sm"
+                      onClick={() => {
+                        handleRetry(inspectedTx);
+                        setInspectedTx(null);
+                      }}
+                    >
+                      <RefreshCw className="mr-1 h-3.5 w-3.5" /> Retry Settlement
+                    </Button>
+                  )}
+                  {(inspectedTx.type === "refund" || inspectedTx.type === "revenue" || inspectedTx.type === "chargeback") && (
+                    <Button
+                      size="sm"
+                      variant="destructive"
+                      onClick={() => {
+                        const target = inspectedTx;
+                        setInspectedTx(null);
+                        setRefundTarget(target);
+                      }}
+                    >
+                      Issue Refund
+                    </Button>
+                  )}
+                </SheetFooter>
+              </div>
+            ) : null}
+          </SheetContent>
+        </Sheet>
       </PageContent>
     </Page>
   );

@@ -114,6 +114,16 @@ import {
 } from "@/lib/platform/provisioning-saga";
 import { toast } from "@/hooks/use-toast";
 import { exportToCsv } from "@/lib/platform/export-utils";
+import { createInvoice } from "@/lib/platform/invoice-store";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { tenantHealthScore } from "@/lib/platform/tenant-health";
 import {
   readIncidents,
@@ -226,7 +236,7 @@ function initialTab(tab: string | undefined): string {
 export function TenantDetailPage() {
   const { router, navigate, pushNotification, user, startImpersonation, setTenant, isImpersonating } = usePlatform();
   const tenants = useTenants();
-  const tenantId = router.params.id ?? router.params.tenantId;
+  const tenantId = router.params.id ?? router.params.tenantId ?? router.params.tenant;
   const provisioning = useProvisioningStore();
   const provJob = useMemo(
     () => provisioning.jobs.find((j) => j.tenantId === tenantId),
@@ -1608,6 +1618,12 @@ function BillingTab({ tenant }: { tenant: TenantContext }) {
     },
   );
   const [defaultMethod, setDefaultMethod] = useState("pm-primary");
+  const [addMethodOpen, setAddMethodOpen] = useState(false);
+  const [methodType, setMethodType] = useState("Card");
+  const [methodLabel, setMethodLabel] = useState("");
+  const [methodLast4, setMethodLast4] = useState("");
+  const [methodExpiry, setMethodExpiry] = useState("08/28");
+  const [methodSetDefault, setMethodSetDefault] = useState(true);
   /* ── Dunning state: live from the dunning store (persists across reloads) ── */
   const dunningRecord: DunningRecord | undefined = useDunningForTenant(tenant.id);
 
@@ -1885,7 +1901,13 @@ function BillingTab({ tenant }: { tenant: TenantContext }) {
             size="sm"
             variant="outline"
             className="gap-1"
-            onClick={() => toast({ title: "Invoice generated", description: `Invoice for ${tenant.name} downloaded. (demo)` })}
+            onClick={() => {
+              const res = createInvoice(tenant.id);
+              toast({ title: res.title, description: res.description });
+              if (res.invoice?.id) {
+                navigate("invoice-detail", { invoice: res.invoice.id });
+              }
+            }}
           >
             <FileText className="h-3.5 w-3.5" /> Generate invoice
           </Button>
@@ -1895,7 +1917,6 @@ function BillingTab({ tenant }: { tenant: TenantContext }) {
       {/* Spending summary */}
       <div className="rounded-lg border bg-card p-4">
         <p className="mb-2 text-sm font-medium text-foreground">Spending summary</p>
-        <Badge variant="outline" className="text-[10px] ml-2">(Demo data)</Badge>
         <div className="space-y-2 text-sm">
           <div className="flex items-center justify-between">
             <span className="text-muted-foreground">This month</span>
@@ -1924,7 +1945,6 @@ function BillingTab({ tenant }: { tenant: TenantContext }) {
       {/* Billing history */}
       <div className="lg:col-span-3">
         <p className="mb-2 text-sm font-medium text-foreground">Billing history</p>
-        <Badge variant="outline" className="text-[10px] ml-2">(Demo data)</Badge>
         <DataTable
           columns={columns}
           data={history}
@@ -1966,10 +1986,40 @@ function BillingTab({ tenant }: { tenant: TenantContext }) {
                   </Button>
                 )}
                 {dunningRecord.status === "normal" && (
-                  <Button size="sm" variant="outline" className="h-6 px-2 text-xs" onClick={() => {
-                    toast({ title: "Invoice PDF", description: `${dunningRecord.invoiceNumber} for ${dunningRecord.tenantName} — PDF download (demo).` });
-                  }}>
-                    PDF
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-6 px-2 text-xs"
+                    onClick={() => {
+                      const statement = [
+                        `PFaaS Billing Statement`,
+                        `Tenant: ${dunningRecord.tenantName}`,
+                        `Invoice: ${dunningRecord.invoiceNumber}`,
+                        `Status: ${dunningRecord.status}`,
+                        `Amount Due: ${formatCurrency(dunningRecord.amount, tenant.currency)}`,
+                        `Exported: ${new Date().toISOString()}`,
+                      ].join("\n");
+                      const blob = new Blob([statement], { type: "text/plain;charset=utf-8" });
+                      const url = URL.createObjectURL(blob);
+                      const a = document.createElement("a");
+                      a.href = url;
+                      a.download = `${dunningRecord.invoiceNumber}.txt`;
+                      document.body.appendChild(a);
+                      a.click();
+                      document.body.removeChild(a);
+                      URL.revokeObjectURL(url);
+                      recordAudit({
+                        actor: user.name,
+                        action: "console.billing_statement_downloaded",
+                        target: dunningRecord.invoiceNumber,
+                        tenantId: tenant.id,
+                        severity: "info",
+                        detail: `Downloaded billing statement ${dunningRecord.invoiceNumber} for ${tenant.name}.`,
+                      });
+                      toast({ title: "Statement downloaded", description: `${dunningRecord.invoiceNumber}.txt saved.` });
+                    }}
+                  >
+                    Statement
                   </Button>
                 )}
               </div>
@@ -1990,17 +2040,18 @@ function BillingTab({ tenant }: { tenant: TenantContext }) {
           <div className="rounded-lg border bg-card p-4 lg:col-span-2">
             <div className="flex items-center justify-between">
               <p className="text-sm font-medium">Payment methods</p>
-          <Badge variant="outline" className="text-[10px] ml-2">(Demo data)</Badge>
               <Button
                 size="sm"
                 variant="outline"
                 className="h-7 gap-1 text-xs"
-                onClick={() =>
-                  toast({
-                    title: "Add payment method",
-                    description: "The card verification form would open here. (demo)",
-                  })
-                }
+                onClick={() => {
+                  setMethodType("Card");
+                  setMethodLabel("Mastercard");
+                  setMethodLast4("");
+                  setMethodExpiry("08/28");
+                  setMethodSetDefault(methods.length === 0);
+                  setAddMethodOpen(true);
+                }}
               >
                 <Plus className="h-3 w-3" /> Add method
               </Button>
@@ -2096,6 +2147,79 @@ function BillingTab({ tenant }: { tenant: TenantContext }) {
       {/* Provider SLA credits — R9 W6 UC-P5 (derived from Incident
           Control Center provider incidents × plan-tier rate). */}
       <SlaCreditsCard tenant={tenant} />
+
+      {/* Add Payment Method Dialog */}
+      <Dialog open={addMethodOpen} onOpenChange={setAddMethodOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Add Payment Method</DialogTitle>
+            <DialogDescription>Register a billing instrument for {tenant.name}.</DialogDescription>
+          </DialogHeader>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              const cleanLast4 = methodLast4.replace(/[^A-Za-z0-9]/g, "").slice(-4);
+              const cleanLabel = methodLabel.trim() || methodType;
+              if (!cleanLast4 || cleanLast4.length < 4) {
+                toast({ title: "Validation failed", description: "Enter the last 4 digits or reference characters.", variant: "destructive" });
+                return;
+              }
+              const newId = `pm-${Date.now().toString(36)}`;
+              const fullLabel = `${cleanLabel} ··${cleanLast4}`;
+              const detail = methodType === "Card" ? `Expires ${methodExpiry || "08/28"}` : `${methodType} settlement rail`;
+              setMethods((prev) => [...prev, { id: newId, label: fullLabel, detail }]);
+              if (methodSetDefault) setDefaultMethod(newId);
+              recordAudit({
+                actor: user.name,
+                action: "console.billing_method_added",
+                target: tenant.id,
+                tenantId: tenant.id,
+                severity: "info",
+                detail: `${tenant.name}: added payment method ${fullLabel}${methodSetDefault ? " (default)" : ""}`,
+              });
+              toast({ title: "Payment method added", description: `${fullLabel} saved to ${tenant.name}.` });
+              setAddMethodOpen(false);
+            }}
+            className="space-y-4"
+          >
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="pm-type">Instrument Type</Label>
+                <Select value={methodType} onValueChange={(v) => { setMethodType(v); setMethodLabel(v === "Card" ? "Visa" : v === "ACH" ? "ACH Checking" : "USDC Treasury"); }}>
+                  <SelectTrigger id="pm-type"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="Card">Credit / Corporate Card</SelectItem>
+                    <SelectItem value="ACH">ACH / Wire Bank</SelectItem>
+                    <SelectItem value="Crypto">Crypto Settlement</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="pm-label">Network / Label</Label>
+                <Input id="pm-label" value={methodLabel} onChange={(e) => setMethodLabel(e.target.value)} placeholder="Mastercard" required />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="pm-last4">Last 4 Digits / Ref</Label>
+                <Input id="pm-last4" maxLength={8} value={methodLast4} onChange={(e) => setMethodLast4(e.target.value)} placeholder="4821" required />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="pm-exp">{methodType === "Card" ? "Expiry (MM/YY)" : "Settlement Window"}</Label>
+                <Input id="pm-exp" value={methodExpiry} onChange={(e) => setMethodExpiry(e.target.value)} placeholder="08/28" />
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <Checkbox id="pm-default" checked={methodSetDefault} onCheckedChange={(v) => setMethodSetDefault(Boolean(v))} />
+              <Label htmlFor="pm-default" className="text-xs font-normal cursor-pointer">Set as default billing instrument</Label>
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setAddMethodOpen(false)}>Cancel</Button>
+              <Button type="submit">Save Method</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       {/* Discount approval dialog (two-operator) */}
       <SensitiveActionDialog

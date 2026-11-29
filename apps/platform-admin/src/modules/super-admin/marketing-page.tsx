@@ -18,7 +18,8 @@ import { PageAsyncBoundary, EmptyState } from "@/components/platform/guards";
 import { DataTable, type Column } from "@/components/platform/data-table";
 import { StatusBadge } from "@/components/platform/status";
 import { usePlatform } from "@/lib/platform/platform-context";
-import { initiateApproval } from "@/lib/platform/console-store";
+import { initiateApproval, recordAudit } from "@/lib/platform/console-store";
+import { exportToCsv } from "@/lib/platform/export-utils";
 import { useAsyncMock, mockAsync } from "@/lib/platform/async-mock";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -573,7 +574,7 @@ function SuspendDialog({
 /* ------------------------------------------------------------------ */
 
 export function MarketingPage() {
-  const { user } = usePlatform();
+  const { user, navigate } = usePlatform();
 
   // Async seam: skeleton + error/retry resolve through the mock layer.
   const {
@@ -818,7 +819,35 @@ export function MarketingPage() {
         icon={Megaphone}
         actions={
           <>
-            <Button size="sm" onClick={() => toast({ title: "CSV export queued", description: "tenant-marketing-usage-30d.csv — per-tenant sends, quota, channels, cost and anomalies. You'll be notified when it's ready." })}>
+            <Button
+              size="sm"
+              onClick={() => {
+                exportToCsv(
+                  rows,
+                  [
+                    { key: "name", header: "Tenant", value: (r) => r.name },
+                    { key: "plan", header: "Plan", value: (r) => r.plan },
+                    { key: "sendsUsed", header: "Sends Used", value: (r) => r.sendsUsed },
+                    { key: "sendsQuota", header: "Sends Quota", value: (r) => r.sendsQuota },
+                    { key: "utilization", header: "Quota Utilization %", value: (r) => r.sendsQuota > 0 ? Math.round((r.sendsUsed / r.sendsQuota) * 100) : 0 },
+                    { key: "channels", header: "Channels", value: (r) => r.channels.join(" | ") },
+                    { key: "providerCost30d", header: "Provider Cost 30d ($)", value: (r) => r.providerCost30d },
+                    { key: "planAllowance30d", header: "Plan Allowance 30d ($)", value: (r) => r.planAllowance30d },
+                    { key: "status", header: "Status", value: (r) => r.suspended ? "suspended" : r.stale ? "stale" : "active" },
+                    { key: "anomaly", header: "Anomaly", value: (r) => r.anomaly ? `${r.anomaly.reason}: ${r.anomaly.detail}` : "none" },
+                    { key: "lastComputed", header: "Last Computed", value: (r) => r.lastComputed },
+                  ],
+                  `tenant-marketing-usage-30d-${new Date().toISOString().slice(0, 10)}.csv`,
+                );
+                recordAudit({
+                  actor: "Console operator",
+                  action: "marketing.usage_exported",
+                  target: "all-tenants",
+                  severity: "info",
+                  detail: `Exported 30d marketing usage CSV (${rows.length} tenants).`,
+                });
+              }}
+            >
               <Download className="mr-1 h-4 w-4" /> Export usage CSV
             </Button>
             <Button size="sm" variant="outline" onClick={() => setPolicyOpen(true)}>
@@ -886,8 +915,18 @@ export function MarketingPage() {
                   description="No tenant has enabled a sending channel, so there is nothing to meter. Usage appears here as soon as tenants connect email, SMS, push or WhatsApp."
                   hint="Tenants enable channels from their own marketing console."
                   action={
-                    <Button size="sm" variant="outline" onClick={() => toast({ title: "Channel provisioning", description: "Tenants enable channels from their own console — the platform only meters what is enabled." })}>
-                      Check channel provisioning
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        if (channelFilter !== "all") {
+                          setChannelFilter("all");
+                        } else {
+                          navigate("tenant-channel-entitlements");
+                        }
+                      }}
+                    >
+                      {channelFilter !== "all" ? "Clear channel filter" : "Open channel entitlements"}
                     </Button>
                   }
                 />

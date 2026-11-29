@@ -85,3 +85,19 @@ test("super-admin pages contain zero browser blocking dialogs (alert/prompt/conf
     );
   }
 });
+
+test("super-admin pages contain zero (demo) toast stubs or empty onClick handlers", () => {
+  const dir = path.join(ROOT, "modules/super-admin");
+  const files = fs.readdirSync(dir).filter((f) => f.endsWith(".tsx") || f.endsWith(".ts"));
+  for (const file of files) {
+    const src = fs.readFileSync(path.join(dir, file), "utf8");
+    assert.ok(
+      !/toast\(\{[^\n]*\(demo\)/i.test(src),
+      `Toast stub containing "(demo)" found in modules/super-admin/${file}`,
+    );
+    assert.ok(
+      !/onClick=\{\(\)\s*=>\s*\{\s*\}\}/.test(src),
+      `Empty onClick={() => {}} handler found in modules/super-admin/${file}`,
+    );
+  }
+});
