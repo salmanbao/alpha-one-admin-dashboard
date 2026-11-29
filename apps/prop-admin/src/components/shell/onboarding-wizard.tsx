@@ -183,9 +183,6 @@ export function OnboardingWizard() {
               </div>
               <DialogTitle className="text-base">Tenant Setup Wizard</DialogTitle>
             </div>
-            <Button size="icon" variant="ghost" className="h-7 w-7" onClick={skipOnboarding} aria-label="Skip onboarding">
-              <X className="h-4 w-4" />
-            </Button>
           </div>
           <DialogDescription>
             Let's get {tenant.branding.name} configured in a few quick steps.

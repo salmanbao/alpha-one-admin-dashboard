@@ -9,7 +9,7 @@ const materialSymbols = `
     font-family: 'Material Symbols Outlined';
     font-style: normal;
     src: url(https://fonts.gstatic.com/s/materialsymbolsoutlined/v201/kjeNqXKwxOnMGvHPOFjLd2gLtD5hA.woff2) format('woff2');
-    font-display: block;
+    font-display: swap;
   }
   .ms-icon {
     font-family: 'Material Symbols Outlined';

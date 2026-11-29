@@ -13,50 +13,37 @@ import { PlatformProvider } from "@/lib/platform/platform-context";
 import { bootstrapModules } from "@/lib/platform/module-bootstrap";
 import { applyThemeMode } from "@/lib/platform/theme-engine";
 import { Toaster } from "@/components/ui/toaster";
-import { BootScreen } from "@/components/shell/boot-screen";
 
 // Bootstrap modules at import time so the registry is populated
 // before any component renders. This is idempotent.
 bootstrapModules();
 
 export function Providers({ children }: { children: React.ReactNode }) {
-  // Always start with booted=false so the server and client render the
-  // same initial HTML (the boot screen). After hydration, check
-  // sessionStorage and skip the animation if the flag is set. This
-  // prevents the hydration mismatch that occurred when the server
-  // rendered the boot screen but the client immediately rendered the
-  // app (because sessionStorage was available on the client only).
-  const [booted, setBooted] = useState(false);
+  // Always match SSR initial HTML on first paint, then mount the full
+  // client PlatformProvider immediately on hydration (no fake multi-step
+  // boot timer that can stall or block first-load rendering).
+  const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-    // Initialize theme mode consistently across all dashboards (#12)
     try {
       applyThemeMode("light");
     } catch { /* ignore */ }
     try {
       const autostart = new URLSearchParams(window.location.search).get("autostart") === "1";
-      if (autostart || window.sessionStorage.getItem("pfaas:booted") === "1") {
-        // Already booted or ?autostart=1 — skip the animation immediately.
-        if (autostart) {
-          window.sessionStorage.setItem("pfaas:booted", "1");
-          window.sessionStorage.setItem("pfaas:autostart", "1");
-        }
-        setBooted(true);
+      window.sessionStorage.setItem("pfaas:booted", "1");
+      if (autostart) {
+        window.sessionStorage.setItem("pfaas:autostart", "1");
       }
     } catch { /* ignore */ }
+    setMounted(true);
   }, []);
 
-  if (!booted) {
+  if (!mounted) {
     return (
-      <BootScreen
-        onDone={() => {
-          setBooted(true);
-          if (typeof window !== "undefined") {
-            try { window.sessionStorage.setItem("pfaas:booted", "1"); } catch { /* ignore */ }
-          }
-        }}
-      />
+      <div className="flex min-h-screen items-center justify-center bg-background text-sm text-muted-foreground">
+        Preparing workspace…
+      </div>
     );
   }
   return (

@@ -12,7 +12,6 @@ import { PlatformProvider } from "@/lib/platform/platform-context";
 import { bootstrapModules } from "@/lib/platform/module-bootstrap";
 import { applyThemeMode } from "@/lib/platform/theme-engine";
 import { Toaster } from "@/components/ui/toaster";
-import { BootScreen } from "@/components/shell/boot-screen";
 import { ConsoleLogin } from "@/components/shell/console-login";
 
 bootstrapModules();
@@ -21,7 +20,7 @@ const BOOTED_KEY = "pfaas:booted";
 const SESSION_KEY = "pfaas:session";
 
 export function Providers({ children }: { children: React.ReactNode }) {
-  const [booted, setBooted] = useState(false);
+  const [mounted, setMounted] = useState(false);
   const [sessionOk, setSessionOk] = useState(false);
 
   useEffect(() => {
@@ -30,21 +29,24 @@ export function Providers({ children }: { children: React.ReactNode }) {
       applyThemeMode("light");
     } catch { /* ignore */ }
     try {
-      if (window.sessionStorage.getItem(BOOTED_KEY) === "1") setBooted(true);
-      if (window.sessionStorage.getItem(SESSION_KEY) === "1") setSessionOk(true);
+      const autostart = new URLSearchParams(window.location.search).get("autostart") === "1";
+      window.sessionStorage.setItem(BOOTED_KEY, "1");
+      if (autostart) {
+        window.sessionStorage.setItem("pfaas:autostart", "1");
+        window.sessionStorage.setItem(SESSION_KEY, "1");
+        setSessionOk(true);
+      } else if (window.sessionStorage.getItem(SESSION_KEY) === "1") {
+        setSessionOk(true);
+      }
     } catch { /* ignore */ }
+    setMounted(true);
   }, []);
 
-  if (!booted) {
+  if (!mounted) {
     return (
-      <BootScreen
-        onDone={() => {
-          setBooted(true);
-          if (typeof window !== "undefined") {
-            try { window.sessionStorage.setItem(BOOTED_KEY, "1"); } catch { /* ignore */ }
-          }
-        }}
-      />
+      <div className="flex min-h-screen items-center justify-center bg-background text-sm text-muted-foreground">
+        Preparing console…
+      </div>
     );
   }
 

@@ -8,7 +8,7 @@
  * → Modules → Navigation → Routes → Render.
  */
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
 
 const STEPS = [
@@ -28,15 +28,19 @@ const STEPS = [
 
 export function BootScreen({ onDone }: { onDone: () => void }) {
   const [step, setStep] = useState(0);
+  const onDoneRef = useRef(onDone);
+  useEffect(() => {
+    onDoneRef.current = onDone;
+  }, [onDone]);
 
   useEffect(() => {
     if (step >= STEPS.length) {
-      const t = setTimeout(onDone, 200);
+      const t = setTimeout(() => onDoneRef.current(), 150);
       return () => clearTimeout(t);
     }
-    const t = setTimeout(() => setStep((s) => s + 1), 90 + Math.random() * 60);
+    const t = setTimeout(() => setStep((s) => s + 1), 80);
     return () => clearTimeout(t);
-  }, [step, onDone]);
+  }, [step]);
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background">
@@ -78,6 +82,15 @@ export function BootScreen({ onDone }: { onDone: () => void }) {
             className="h-full rounded-full bg-primary transition-all duration-200"
             style={{ width: `${Math.min((step / STEPS.length) * 100, 100)}%` }}
           />
+        </div>
+        <div className="mt-4 flex justify-center">
+          <button
+            type="button"
+            onClick={() => onDoneRef.current()}
+            className="text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+          >
+            Skip startup sequence
+          </button>
         </div>
       </div>
     </div>
