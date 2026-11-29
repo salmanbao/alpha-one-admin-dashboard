@@ -86,21 +86,23 @@ const SETTINGS_ENTRIES: Array<{
   { id: "general", label: "Global Defaults", description: "Platform-wide defaults: currency, locale, branding", icon: Settings, viewId: "global-defaults" },
   { id: "reference-data", label: "Reference Data", description: "Countries, currencies, and shared lookup data", icon: Settings, viewId: "reference-data" },
   { id: "challenge-programs", label: "Challenge Programs", description: "Challenge phase configurations and minimum trading days", icon: TargetIcon, viewId: "challenge-programs" },
+  { id: "risk-engine", label: "Risk & Evaluation Engine", description: "Per-tenant risk parameters, engine rules, breach thresholds", icon: ShieldAlert, viewId: "risk-engine" },
+  { id: "fleet-risk-exposure", label: "Fleet Risk & Funded Capital", description: "Cross-tenant funded capital allocation, floating P&L, breach velocity", icon: ShieldAlert, viewId: "fleet-risk-exposure" },
+  { id: "broker-servers", label: "Trading Servers & Bridges", description: "MT5, DXTrade, cTrader, Match-Trader server clusters & failover bridges", icon: Server, viewId: "broker-servers" },
   { id: "modules", label: "Module Catalog", description: "Platform service catalog and entitlements", icon: Plug, viewId: "module-catalog" },
   { id: "feature-flags", label: "Feature Flags", description: "Global kill switches and gradual rollouts", icon: Flag, viewId: "feature-flags" },
   { id: "provider-incident-runbook", label: "Provider Incident Runbook", description: "Rapid response workflow for provider outages affecting payouts", icon: AlertTriangle, viewId: "provider-incident-runbook" },
   { id: "dashboards", label: "Dashboard Manager", description: "Operator dashboard layouts and widgets", icon: Settings, viewId: "dashboard-manager" },
   { id: "operators", label: "Operator Directory", description: "Console operators and their role assignments", icon: UsersRound, viewId: "operator-directory" },
   { id: "roles", label: "Role Management", description: "platform:* role definitions and permissions", icon: KeyRound, viewId: "role-management" },
+  { id: "platform-staff", label: "Platform Staff", description: "Platform operators, invitations, and role assignments", icon: Users, viewId: "platform-staff" },
+  { id: "platform-roles", label: "Platform Roles", description: "Role definitions and granular capability matrix", icon: KeyRound, viewId: "platform-roles" },
   { id: "sessions", label: "My Sessions", description: "Active console sessions and revocation", icon: Fingerprint, viewId: "my-sessions" },
   { id: "announcements", label: "Announcements", description: "Operator-facing platform announcements", icon: Bell, viewId: "announcements" },
   { id: "plans", label: "Plans & Subscriptions", description: "Pricing tiers, feature entitlements, limits, and trials", icon: CreditCard, viewId: "plans" },
+  { id: "tax-currency", label: "Tax & Currency", description: "VAT, GST rules, settlement currencies, FX tolerances", icon: Receipt, viewId: "tax-currency" },
 ];
 
-/* Operation entries — Cmd+K reachable console workspace views.
- * In R26 P1-3, system-health was added as the first new entry;
- * this round adds the cross-tenant-queues entry.
- */
 const OPERATION_ENTRIES: Array<{
   id: string;
   label: string;
@@ -113,10 +115,28 @@ const OPERATION_ENTRIES: Array<{
   { id: "incidents", label: "Incidents", description: "Cross-tenant incident lifecycle and audit trail", icon: AlertTriangle, viewId: "incident-center" },
   { id: "jobs-dashboard", label: "Jobs Dashboard", description: "Background job runs, failures, retries, and lock state", icon: Zap, viewId: "jobs-dashboard" },
   { id: "approval-center", label: "Approval Center", description: "Two-operator pending approvals and blast-radius review", icon: ShieldCheck, viewId: "approval-center" },
+  { id: "pending-tasks", label: "Pending Tasks", description: "Cross-tenant operations inbox requiring operator action", icon: AlertTriangle, viewId: "pending-tasks" },
   { id: "support-assist", label: "Support Assist", description: "Cross-tenant support ticket management", icon: LifeBuoy, viewId: "support-assist" },
   { id: "provider-registry", label: "Provider Registry", description: "Payment, KYC, and broker provider connections", icon: Plug, viewId: "provider-registry" },
   { id: "system-health", label: "System Health", description: "Per-service platform status: uptime, latency, heartbeat, incidents", icon: Server, viewId: "system-health" },
+  { id: "sla-monitoring", label: "SLA Monitoring", description: "Uptime SLA compliance and credit eligibility per firm", icon: AlarmClock, viewId: "sla-monitoring" },
+  { id: "deployments", label: "Deployments", description: "Release rollouts, canaries, and rollback state", icon: GitBranch, viewId: "deployments" },
+  { id: "backups-dr", label: "Backups & DR", description: "Database snapshots, RPO/RTO health, and restore drills", icon: Server, viewId: "backups-dr" },
+  { id: "bridge-sync-log", label: "Bridge Sync Log", description: "Broker bridge synchronization events and latencies", icon: Activity, viewId: "bridge-sync-log" },
   { id: "queues", label: "Cross-Tenant Queues", description: "Per-tenant KYC, risk, payout and support backlog with aging", icon: Building2, viewId: "cross-tenant-queues" },
+  { id: "payout-operations", label: "Payout Operations", description: "Cross-tenant payout liability console and interventions", icon: Wallet, viewId: "payout-operations" },
+  { id: "payout-ledger", label: "Payout Ledger", description: "Append-only cross-tenant money-movement ledger", icon: Receipt, viewId: "payout-ledger" },
+  { id: "payout-exceptions", label: "Payout Exceptions", description: "Failed and stuck payouts requiring retry or resolution", icon: AlertTriangle, viewId: "payout-exceptions" },
+  { id: "payout-compliance-hold", label: "Payout Compliance Holds", description: "KYC/AML compliance hold queue and SLA escalations", icon: ShieldCheck, viewId: "payout-compliance-hold" },
+  { id: "payout-anomaly", label: "Payout Anomaly Review", description: "Outlier payout amounts, velocity spikes, and flags", icon: ShieldAlert, viewId: "payout-anomaly" },
+  { id: "payout-provider-health", label: "Payout Provider Health", description: "Per-rail settlement health and fallback readiness", icon: Activity, viewId: "payout-provider-health" },
+  { id: "payout-currency-exposure", label: "Payout Currency Exposure", description: "Per-currency payout exposure without fabricated FX", icon: Wallet, viewId: "payout-currency-exposure" },
+  { id: "payout-profit-split", label: "Payout Profit Split", description: "Cross-tenant profit split distribution and outliers", icon: BarChart3, viewId: "payout-profit-split" },
+  { id: "payout-stage-composition", label: "Payout Stage Composition", description: "Request, adjudication, and execution pipeline breakdown", icon: Activity, viewId: "payout-stage-composition" },
+  { id: "trader-disputes", label: "Trader Disputes", description: "Cross-tenant trader payout dispute adjudication", icon: AlertTriangle, viewId: "trader-disputes" },
+  { id: "time-to-first-payout", label: "Time-to-First Payout", description: "Tenant health metric tracking speed to first trader payout", icon: AlarmClock, viewId: "time-to-first-payout" },
+  { id: "kill-switch-verification", label: "Kill-Switch Verification", description: "Pre-activation snapshot and in-flight payout drain proof", icon: ShieldCheck, viewId: "kill-switch-verification" },
+  { id: "auditor-evidence-pack", label: "Auditor Evidence Pack", description: "Exportable payout history with attached evidence and notes", icon: Receipt, viewId: "auditor-evidence-pack" },
 ];
 
 /* Fleet views — the cross-tenant workspace family linked from
@@ -297,6 +317,20 @@ export function GlobalSearchDialog() {
           icon: s.icon,
           group: "Settings",
           navigateTo: s.viewId,
+        });
+      }
+    }
+
+    // Operations & Payout Governance
+    for (const op of OPERATION_ENTRIES) {
+      if (`${op.label} ${op.description} operations payout`.toLowerCase().includes(q)) {
+        out.push({
+          id: `op-${op.id}`,
+          label: op.label,
+          description: `${op.description} · Operations`,
+          icon: op.icon,
+          group: "Operations",
+          navigateTo: op.viewId,
         });
       }
     }

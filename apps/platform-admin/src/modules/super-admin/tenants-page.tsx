@@ -25,6 +25,7 @@ import { resolveTermsInString } from "@/lib/platform/terminology";
 import { DataTable, downloadCsv, type Column, type TableState } from "@/components/platform/data-table";
 import { StatusBadge, formatCurrency } from "@/components/platform/status";
 import { SensitiveActionDialog } from "@/components/platform/sensitive-action-dialog";
+import { PromptDialog } from "@/components/platform/prompt-dialog";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -331,6 +332,7 @@ export function buildTenantClone(source: TenantContext, opts: TenantCloneOptions
 export function TenantsPage() {
   const { router, navigate, registerTenant, pushNotification, user, tenant } = usePlatform();
   const { views, saveView, deleteView, renameView, applyView } = useSavedViews("tenants", user?.id ?? "anon");
+  const [saveSegmentOpen, setSaveSegmentOpen] = useState(false);
   const tenants = useTenants();
   const plans = usePlans();
   const provisioning = useProvisioningStore();
@@ -1161,24 +1163,7 @@ export function TenantsPage() {
           )}
           <DropdownMenuItem
             className="text-xs flex items-center gap-1"
-            onClick={() => {
-              const name = window.prompt("Name this segment:", `Segment ${views.length + 1}`);
-              if (name) {
-                const currentFilters: Record<string, string> = {};
-                if (filters.q) currentFilters.q = filters.q;
-                if (filters.status.length) currentFilters.status = filters.status.join(",");
-                if (filters.plan !== "all") currentFilters.plan = filters.plan;
-                if (filters.application !== "all") currentFilters.application = filters.application;
-                if (filters.region !== "all") currentFilters.region = filters.region;
-                if (filters.health !== "all") currentFilters.health = filters.health;
-                if (filters.tag !== "all") currentFilters.tag = filters.tag;
-                if (filters.sort) currentFilters.sort = filters.sort;
-                if (filters.dir) currentFilters.dir = filters.dir;
-                if (filters.pageSize !== DEFAULT_FILTERS.pageSize) currentFilters.pageSize = String(filters.pageSize);
-                if (filters.hidden.length) currentFilters.cols = filters.hidden.join(",");
-                saveView(name, currentFilters);
-              }
-            }}
+            onClick={() => setSaveSegmentOpen(true)}
           >
             <Plus className="h-3 w-3" /> Save current filters
           </DropdownMenuItem>
@@ -1472,6 +1457,32 @@ export function TenantsPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <PromptDialog
+        open={saveSegmentOpen}
+        onOpenChange={setSaveSegmentOpen}
+        title="Save tenant segment"
+        description="Store your current filter, sort, and column selections as a reusable segment."
+        label="Segment name"
+        defaultValue={`Segment ${views.length + 1}`}
+        confirmLabel="Save segment"
+        onConfirm={(name) => {
+          const currentFilters: Record<string, string> = {};
+          if (filters.q) currentFilters.q = filters.q;
+          if (filters.status.length) currentFilters.status = filters.status.join(",");
+          if (filters.plan !== "all") currentFilters.plan = filters.plan;
+          if (filters.application !== "all") currentFilters.application = filters.application;
+          if (filters.region !== "all") currentFilters.region = filters.region;
+          if (filters.health !== "all") currentFilters.health = filters.health;
+          if (filters.tag !== "all") currentFilters.tag = filters.tag;
+          if (filters.sort) currentFilters.sort = filters.sort;
+          if (filters.dir) currentFilters.dir = filters.dir;
+          if (filters.pageSize !== DEFAULT_FILTERS.pageSize) currentFilters.pageSize = String(filters.pageSize);
+          if (filters.hidden.length) currentFilters.cols = filters.hidden.join(",");
+          saveView(name, currentFilters);
+          toast({ title: "Segment saved", description: `Saved tenant segment "${name}".` });
+        }}
+      />
     </Page>
   );
 }

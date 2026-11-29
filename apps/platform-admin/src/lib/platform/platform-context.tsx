@@ -676,10 +676,22 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const navigate = useCallback((view: string, params: Record<string, string> = {}, opts?: { replace?: boolean }) => {
+    const qIdx = view.indexOf("?");
+    let cleanView = view;
+    let mergedParams = params;
+    if (qIdx !== -1) {
+      cleanView = view.slice(0, qIdx);
+      const parsed: Record<string, string> = {};
+      new URLSearchParams(view.slice(qIdx + 1)).forEach((v, k) => {
+        parsed[k] = v;
+      });
+      mergedParams = { ...parsed, ...params };
+    }
+    cleanView = VIEW_ALIASES[cleanView] ?? cleanView;
     setRouter((r) => ({
-      view,
-      params,
-      history: [...r.history, view].slice(-32),
+      view: cleanView,
+      params: mergedParams,
+      history: [...r.history, cleanView].slice(-32),
       replace: opts?.replace ?? false,
     }));
   }, []);

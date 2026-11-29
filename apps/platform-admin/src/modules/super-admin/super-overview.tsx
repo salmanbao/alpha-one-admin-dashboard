@@ -12,7 +12,10 @@ import { AreaSeries, DonutSeries, Sparkline, ChartEmpty } from "@/components/pla
 import { StatusBadge } from "@/components/platform/status";
 import { traderStatusTone } from "@/components/platform/status";
 import { healthOf, tenantHealthScore, tenantForecast } from "@/lib/platform/tenant-health";
+import { PLATFORM_FACTS } from "@/lib/platform/operations-signals";
 import { readIncidents, effectiveSeverity } from "@/lib/platform/incident-center-store";
+import { computeLiveQueueRollup } from "@/lib/platform/fleet-governance";
+import { getTenantKyc, getTenantBreaches, getTenantPayouts, getTenantTickets } from "@/lib/platform/mock-data";
 import { timeAgo } from "@/hooks/use-countdown";
 import { listOpenTasks, startTask } from "@/lib/platform/pending-tasks-store";
 import { listAnnouncements } from "@/lib/platform/announcements-store";
@@ -165,6 +168,30 @@ export function SuperAdminOverviewPage() {
     [tenants, killSwitches],
   );
 
+  // --- Live Cross-Tenant Operations Rollup ---
+  const liveQueues = useMemo(() => {
+    const firms = tenants.filter((t: any) => t.id !== "platform");
+    const kycTimestamps: string[] = [];
+    const riskTimestamps: string[] = [];
+    const payoutTimestamps: string[] = [];
+    const supportTimestamps: string[] = [];
+    for (const f of firms) {
+      getTenantKyc(f.id)
+        .filter((k) => k.status === "pending" || k.status === "review")
+        .forEach((k) => kycTimestamps.push(k.submittedAt));
+      getTenantBreaches(f.id)
+        .filter((b) => b.status === "open")
+        .forEach((b) => riskTimestamps.push(b.triggeredAt));
+      getTenantPayouts(f.id)
+        .filter((p) => p.status === "pending")
+        .forEach((p) => payoutTimestamps.push(p.createdAt));
+      getTenantTickets(f.id)
+        .filter((tk) => tk.status === "open")
+        .forEach((tk) => supportTimestamps.push(tk.createdAt));
+    }
+    return computeLiveQueueRollup({ kycTimestamps, riskTimestamps, payoutTimestamps, supportTimestamps });
+  }, [tenants]);
+
   const handleExportPlatformReport = () => {
     const rows = tenants.map((t: any) => ({
       id: t.id,
@@ -235,11 +262,22 @@ export function SuperAdminOverviewPage() {
           {/* Range selector (D12) - syncs to URL and is a radiogroup */}
           <div className="flex items-center gap-2 ml-auto">
             <span className="text-sm text-muted-foreground">Range:</span>
-            <div className="flex items-center gap-2" role="radiogroup" aria-label="Time range">
-              <button type="button" className={`flex items-center gap-1 text-sm rounded-full border px-3 py-1 transition-colors ${range === "7d" ? "bg-primary text-primary-foreground" : "bg-background border-muted-300 text-muted-foreground"}`} onClick={() => handleRangeChange("7d")} role="radio" aria-checked={range === "7d"}>7d</button>
-              <button type="button" className={`flex items-center gap-1 text-sm rounded-full border px-3 py-1 transition-colors ${range === "30d" ? "bg-primary text-primary-foreground" : "bg-background border-muted-300 text-muted-foreground"}`} onClick={() => handleRangeChange("30d")} role="radio" aria-checked={range === "30d"}>30d</button>
-              <button type="button" className={`flex items-center gap-1 text-sm rounded-full border px-3 py-1 transition-colors ${range === "90d" ? "bg-primary text-primary-foreground" : "bg-background border-muted-300 text-muted-foreground"}`} onClick={() => handleRangeChange("90d")} role="radio" aria-checked={range === "90d"}>90d</button>
-              <button type="button" className={`flex items-center gap-1 text-sm rounded-full border px-3 py-1 transition-colors ${range === "MTD" ? "bg-primary text-primary-foreground" : "bg-background border-muted-300 text-muted-foreground"}`} onClick={() => handleRangeChange("MTD")} role="radio" aria-checked={range === "MTD"}>MTD</button>
+            <div className="inline-flex items-center rounded-md border bg-muted/40 p-0.5" role="radiogroup" aria-label="Time range">
+              {(["7d", "30d", "90d", "MTD"] as const).map((opt) => (
+                <button
+                  key={opt}
+                  type="button"
+                  className={cn(
+                    "rounded px-2.5 py-1 text-xs font-medium transition-colors",
+                    range === opt ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
+                  )}
+                  onClick={() => handleRangeChange(opt)}
+                  role="radio"
+                  aria-checked={range === opt}
+                >
+                  {opt}
+                </button>
+              ))}
             </div>
           </div>
 
@@ -376,54 +414,37 @@ export function SuperAdminOverviewPage() {
             </CardHeader>
             <CardContent className="space-y-3">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="p-3 rounded-lg border bg-card hover:bg-muted/50 transition-colors cursor-pointer" onClick={() => navigate("cross-tenant-queues", { queue: "kyc" })}>
-                  <div className="flex items-center gap-2 mb-1">
-                    <Badge variant="outline" className="h-5 w-5"><Users className="h-4 w-4" /></Badge>
-                    <span className="text-sm font-medium">KYC Queue</span>
-                  </div>
-                  <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                    <span className="font-semibold text-foreground">12</span>
-                    <span>items</span>
-                    <Badge variant="secondary">Oldest: 4h</Badge>
-                    <Badge variant="outline" className="text-emerald-600 border-emerald-200">SLA OK</Badge>
-                  </div>
-                </div>
-                <div className="p-3 rounded-lg border bg-card hover:bg-muted/50 transition-colors cursor-pointer" onClick={() => navigate("cross-tenant-queues", { queue: "risk" })}>
-                  <div className="flex items-center gap-2 mb-1">
-                    <Badge variant="outline" className="h-5 w-5"><AlertTriangle className="h-4 w-4" /></Badge>
-                    <span className="text-sm font-medium">Risk Queue</span>
-                  </div>
-                  <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                    <span className="font-semibold text-foreground">5</span>
-                    <span>items</span>
-                    <Badge variant="secondary">Oldest: 18h</Badge>
-                    <Badge variant="destructive">SLA Breach</Badge>
-                  </div>
-                </div>
-                <div className="p-3 rounded-lg border bg-card hover:bg-muted/50 transition-colors cursor-pointer" onClick={() => navigate("cross-tenant-queues", { queue: "payouts" })}>
-                  <div className="flex items-center gap-2 mb-1">
-                    <Badge variant="outline" className="h-5 w-5"><DollarSign className="h-4 w-4" /></Badge>
-                    <span className="text-sm font-medium">Payouts Queue</span>
-                  </div>
-                  <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                    <span className="font-semibold text-foreground">8</span>
-                    <span>items</span>
-                    <Badge variant="secondary">Oldest: 2h</Badge>
-                    <Badge variant="outline" className="text-emerald-600 border-emerald-200">SLA OK</Badge>
-                  </div>
-                </div>
-                <div className="p-3 rounded-lg border bg-card hover:bg-muted/50 transition-colors cursor-pointer" onClick={() => navigate("cross-tenant-queues", { queue: "support" })}>
-                  <div className="flex items-center gap-2 mb-1">
-                    <Badge variant="outline" className="h-5 w-5"><Package className="h-4 w-4" /></Badge>
-                    <span className="text-sm font-medium">Tickets Queue</span>
-                  </div>
-                  <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                    <span className="font-semibold text-foreground">23</span>
-                    <span>items</span>
-                    <Badge variant="secondary">Oldest: 6h</Badge>
-                    <Badge variant="outline" className="text-emerald-600 border-emerald-200">SLA OK</Badge>
-                  </div>
-                </div>
+                {[
+                  { id: "kyc", label: "KYC Queue", icon: Users, metric: liveQueues.kyc },
+                  { id: "risk", label: "Risk Queue", icon: AlertTriangle, metric: liveQueues.risk },
+                  { id: "payouts", label: "Payouts Queue", icon: DollarSign, metric: liveQueues.payouts },
+                  { id: "support", label: "Tickets Queue", icon: Package, metric: liveQueues.support },
+                ].map((q) => {
+                  const QIcon = q.icon;
+                  return (
+                    <button
+                      type="button"
+                      key={q.id}
+                      className="text-left p-3 rounded-lg border bg-card hover:bg-muted/50 transition-colors"
+                      onClick={() => navigate("cross-tenant-queues", { queue: q.id })}
+                    >
+                      <div className="flex items-center gap-2 mb-1.5">
+                        <QIcon className="h-4 w-4 text-muted-foreground" />
+                        <span className="text-sm font-medium">{q.label}</span>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                        <span className="font-semibold text-foreground tabular-nums">{q.metric.count}</span>
+                        <span>items</span>
+                        <Badge variant="secondary" className="tabular-nums">Oldest: {q.metric.oldestHours}h</Badge>
+                        {q.metric.slaBreached ? (
+                          <Badge variant="destructive">SLA Breach</Badge>
+                        ) : (
+                          <Badge variant="outline" className="text-emerald-600 dark:text-emerald-400 border-emerald-500/30">SLA OK</Badge>
+                        )}
+                      </div>
+                    </button>
+                  );
+                })}
               </div>
               <p className="text-xs text-muted-foreground">
                 Unified queue roll-up across every tenant — triage systemic issues from one place.
@@ -526,8 +547,8 @@ export function SuperAdminOverviewPage() {
                   {sortedTenants.map((t: any) => (
                     <div
                       key={t.id}
-                      className="flex items-center gap-3 p-2 rounded bg-muted hover:bg-primary/5 transition"
-                      onClick={() => navigate("tenant-detail", { tenantId: t.id })}
+                      className="flex items-center gap-3 p-2 rounded bg-muted/60 hover:bg-muted transition cursor-pointer"
+                      onClick={() => navigate("tenant-detail", { id: t.id })}
                     >
                       <div className="h-8 w-8 rounded-sm" style={{ background: t.branding.primaryColor }} />
                       <div className="flex-1">
@@ -677,7 +698,7 @@ export function SuperAdminOverviewPage() {
             </Button>
           </div>
           <p className="mt-4 text-xs text-muted-foreground">
-            v1.0.0 · build <span className="font-mono">abc1234</span> · us-east-1 · support@alpha1.io
+            {PLATFORM_FACTS.platformVersion} · us-east-1 · support@alpha1.io
           </p>
         </div>
       </PageContent>

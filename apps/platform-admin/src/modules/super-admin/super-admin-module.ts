@@ -111,6 +111,7 @@ const navigation: NavigationItem[] = [
       // (platform-audit → audit-log → model-audit-log); route stays registered.
 
       // ───────── Infrastructure ─────────
+      { id: "super.broker-servers", label: "Trading Servers & Bridges", href: "broker-servers", icon: Server, application: ["super-admin"], group: "Infrastructure" },
       { id: "super.deployments", label: "Deployments", href: "deployments", icon: GitBranch, application: ["super-admin"], group: "Infrastructure" },
       { id: "super.backups", label: "Backups & DR", href: "backups-dr", icon: Database, application: ["super-admin"], group: "Infrastructure" },
       { id: "super.backup-policies", label: "Backup Policies", href: "backup-policies", icon: HardDrive, application: ["super-admin"], group: "Infrastructure" },
@@ -123,6 +124,7 @@ const navigation: NavigationItem[] = [
       { id: "super.challenge-programs", label: "Challenge Programs", href: "challenge-programs", icon: Target, application: ["super-admin"], group: "Platform Config", permission: "platform.modules.manage" },
       { id: "super.reference-data", label: "Reference Data", href: "reference-data", icon: BookOpen, application: ["super-admin"], group: "Platform Config" },
       { id: "super.risk-engine", label: "Risk Engine", href: "risk-engine", icon: Gauge, application: ["super-admin"], group: "Platform Config" },
+      { id: "super.fleet-risk", label: "Fleet Risk & Capital", href: "fleet-risk-exposure", icon: ShieldAlert, application: ["super-admin"], group: "Platform Config" },
       { id: "super.announcements", label: "Announcements", href: "announcements", icon: Bell, application: ["super-admin"], group: "Platform Config" },
       { id: "super.notifications", label: "Notifications", href: "notifications", icon: Bell, application: ["super-admin"], group: "Platform Config" },
       { id: "super.notification-templates", label: "Notification Templates", href: "notification-templates", icon: FileCode, application: ["super-admin"], group: "Platform Config" },
@@ -149,12 +151,17 @@ const navigation: NavigationItem[] = [
       { id: "super.payout-statistics", label: "Payout Statistics", href: "payout-statistics", icon: BarChart3, application: ["super-admin"], group: "Finance" },
       // R10 PS-01 — cross-tenant payout operations console (money liability + interventions)
       { id: "super.payout-operations", label: "Payout Operations", href: "payout-operations", icon: Wallet, application: ["super-admin"], group: "Finance" },
+      // R10 PS-08 — append-only payout money-movement ledger
+      { id: "super.payout-ledger", label: "Payout Ledger", href: "payout-ledger", icon: ScrollText, application: ["super-admin"], group: "Finance" },
       // R10 PS-03 — payout exception console (failed + stuck)
       { id: "super.payout-exceptions", label: "Payout Exceptions", href: "payout-exceptions", icon: AlertTriangle, application: ["super-admin"], group: "Finance" },
       // R10 PS-04/PF-04 — payout provider health board (per rail + per provider)
       { id: "super.payout-provider-health", label: "Payout Provider Health", href: "payout-provider-health", icon: Network, application: ["super-admin"], group: "Finance" },
       // R10 PF-07/PS-05 — payout policy console (SLA, caps, velocity, thresholds)
       { id: "super.payout-policy", label: "Payout Policy", href: "payout-policy", icon: Settings2, application: ["super-admin"], group: "Finance" },
+      // R10 PU-01/PU-05 — cross-tenant disputes & time-to-first-payout health
+      { id: "super.trader-disputes", label: "Trader Disputes", href: "trader-disputes", icon: ShieldAlert, application: ["super-admin"], group: "Finance" },
+      { id: "super.time-to-first-payout", label: "Time-to-First Payout", href: "time-to-first-payout", icon: Timer, application: ["super-admin"], group: "Finance" },
       { id: "super.tax-currency", label: "Tax & Currency", href: "tax-currency", icon: Percent, application: ["super-admin"], group: "Finance" },
       { id: "super.churn-prevention", label: "Churn Prevention", href: "churn-prevention", icon: TrendingDown, application: ["super-admin"], group: "Finance" },
       // N16
@@ -327,6 +334,15 @@ const routes: RouteDefinition[] = [
   { path: "marketplace-review", viewId: "marketplace-review", label: "Marketplace App Review", application: ["super-admin"] },
   { path: "send-billing", viewId: "send-billing", label: "Send-Based Usage Billing", application: ["super-admin"], permission: ["platform.developer.manage", "platform.billing.manage"] },
   { path: "tenant-offboarding", viewId: "tenant-offboarding", label: "Tenant Offboarding", application: ["super-admin"] },
+  { path: "go-live-wizard", viewId: "go-live-wizard", label: "Go-Live Wizard", application: ["super-admin"] },
+  { path: "adoption-funnel", viewId: "adoption-funnel", label: "Adoption Funnel", application: ["super-admin"] },
+  { path: "whats-new", viewId: "whats-new", label: "What's New", application: ["super-admin"] },
+  { path: "export-platform-report", viewId: "export-platform-report", label: "Export Platform Report", application: ["super-admin"] },
+  { path: "payout-ledger", viewId: "payout-ledger", label: "Payout Ledger", application: ["super-admin"], permission: ["payout.read", "payout.*"] },
+  { path: "time-to-first-payout", viewId: "time-to-first-payout", label: "Time-to-First Payout", application: ["super-admin"], permission: ["payout.read", "payout.*"] },
+  { path: "trader-disputes", viewId: "trader-disputes", label: "Trader Disputes", application: ["super-admin"], permission: ["payout.read", "payout.*"] },
+  { path: "fleet-risk-exposure", viewId: "fleet-risk-exposure", label: "Fleet Risk & Funded Capital", application: ["super-admin"] },
+  { path: "broker-servers", viewId: "broker-servers", label: "Trading Servers & Bridges", application: ["super-admin"] },
 ];
 
 export const superAdminModule: FrontendModule = {

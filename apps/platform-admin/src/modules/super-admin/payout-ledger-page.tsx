@@ -36,6 +36,13 @@ import {
   Search,
 } from "lucide-react";
 import { formatCurrency } from "@/components/platform/status";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 const TYPE_LABELS: Record<PayoutLedgerEntryType, string> = {
   request: "Request",
@@ -373,12 +380,3 @@ export function PayoutLedgerPage() {
     </Page>
   );
 }
-
-// Need to import Select components
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";

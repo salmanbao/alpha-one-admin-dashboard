@@ -226,7 +226,7 @@ function initialTab(tab: string | undefined): string {
 export function TenantDetailPage() {
   const { router, navigate, pushNotification, user, startImpersonation, setTenant, isImpersonating } = usePlatform();
   const tenants = useTenants();
-  const tenantId = router.params.id;
+  const tenantId = router.params.id ?? router.params.tenantId;
   const provisioning = useProvisioningStore();
   const provJob = useMemo(
     () => provisioning.jobs.find((j) => j.tenantId === tenantId),

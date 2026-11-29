@@ -778,8 +778,44 @@ export const viewRegistry: Record<string, ViewComponent> = {
       })),
     { loading: ViewSkeleton },
   ),
+  "payout-ledger": dynamic(
+    () =>
+      import("@/modules/super-admin/payout-ledger-page").then((m) => ({
+        default: m.PayoutLedgerPage,
+      })),
+    { loading: ViewSkeleton },
+  ),
+  "time-to-first-payout": dynamic(
+    () =>
+      import("@/modules/super-admin/time-to-first-payout-page").then((m) => ({
+        default: m.TimeToFirstPayoutPage,
+      })),
+    { loading: ViewSkeleton },
+  ),
+  "trader-disputes": dynamic(
+    () =>
+      import("@/modules/super-admin/trader-disputes-page").then((m) => ({
+        default: m.TraderDisputesPage,
+      })),
+    { loading: ViewSkeleton },
+  ),
+  "fleet-risk-exposure": dynamic(
+    () =>
+      import("@/modules/super-admin/fleet-risk-exposure-page").then((m) => ({
+        default: m.FleetRiskExposurePage,
+      })),
+    { loading: ViewSkeleton },
+  ),
+  "broker-servers": dynamic(
+    () =>
+      import("@/modules/super-admin/broker-servers-page").then((m) => ({
+        default: m.BrokerServersPage,
+      })),
+    { loading: ViewSkeleton },
+  ),
 };
 
 export function resolveView(viewId: string): ViewComponent | null {
-  return viewRegistry[viewId] ?? null;
+  const cleanId = viewId.split("?")[0] ?? viewId;
+  return viewRegistry[cleanId] ?? null;
 }

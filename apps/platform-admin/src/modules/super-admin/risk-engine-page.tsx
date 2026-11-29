@@ -85,6 +85,13 @@ const DEFAULT_THRESHOLDS: ThresholdFields = {
   rapid: "1.5",
 };
 
+const THRESHOLD_FIELDS: { key: keyof ThresholdFields; label: string; unit: string; hint: string }[] = [
+  { key: "nearMiss", label: "Near-miss warning", unit: "%", hint: "Alert when approaching DD cap" },
+  { key: "equityDrop", label: "Equity drop alert", unit: "%", hint: "Intraday equity drop trigger" },
+  { key: "criticalDd", label: "Critical drawdown", unit: "%", hint: "Hard breach warning threshold" },
+  { key: "rapid", label: "Rapid drawdown", unit: "%", hint: "5-minute velocity drawdown" },
+];
+
 function validateRange(value: string, min: number, max: number): boolean {
   const n = Number(value);
   return Number.isFinite(n) && n >= min && n <= max;
@@ -98,7 +105,12 @@ export function RiskEnginePage() {
   const appliedThresholds: Thresholds = useThresholds();
   const [selectedTenant, setSelectedTenant] = useState(rosterTenants[0]?.id ?? "");
   const [draftParams, setDraftParams] = useState<Record<string, TenantRiskParams>>({});
-  const [thresholdDraft, setThresholdDraft] = useState<ThresholdFields>(DEFAULT_THRESHOLDS);
+  const [thresholdDraft, setThresholdDraft] = useState<ThresholdFields>(() => ({
+    nearMiss: appliedThresholds.nearMiss ?? DEFAULT_THRESHOLDS.nearMiss,
+    equityDrop: appliedThresholds.equityDrop ?? DEFAULT_THRESHOLDS.equityDrop,
+    criticalDd: appliedThresholds.criticalDd ?? DEFAULT_THRESHOLDS.criticalDd,
+    rapid: appliedThresholds.rapid ?? DEFAULT_THRESHOLDS.rapid,
+  }));
 
   const tenant = rosterTenants.find((t) => t.id === selectedTenant) ?? rosterTenants[0];
   const effectiveParams = (id: string): TenantRiskParams =>
@@ -202,18 +214,24 @@ export function RiskEnginePage() {
       return;
     }
     applyThresholdsStore(thresholdDraft as Thresholds);
+    recordAudit({
+      actor: user?.name ?? "Console operator",
+      action: "risk.thresholds_applied",
+      target: "global-breach-thresholds",
+      severity: "info",
+      detail: `Near-miss ${thresholdDraft.nearMiss}% · equity drop ${thresholdDraft.equityDrop}% · critical ${thresholdDraft.criticalDd}% · rapid ${thresholdDraft.rapid}%`,
+    });
     toast({
       title: "Breach thresholds applied",
       description: `Near-miss ${thresholdDraft.nearMiss}% · equity drop ${thresholdDraft.equityDrop}% · critical ${thresholdDraft.criticalDd}% · rapid ${thresholdDraft.rapid}%.`,
     });
-    setThresholdDraft(DEFAULT_THRESHOLDS);
   };
 
   const isCustom = (id: string) => Boolean(appliedParams[id]);
 
   const breachEvents = useMemo(
     () => rosterTenants.reduce((s, t) => s + getTenantBreaches(t.id).length, 0),
-    []
+    [rosterTenants]
   );
   const enabledRules = appliedRules.filter((r) => r.enabled).length;
   const criticalOff = appliedRules.filter((r) => r.critical && !r.enabled).length;
@@ -345,25 +363,23 @@ export function RiskEnginePage() {
                 <SlidersHorizontal className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
               </div>
             </CardHeader>
-            <CardContent className="space-y-4">
+            <CardContent className="space-y-2">
               {appliedRules.map((rule) => (
-                <div key={rule.id} className="flex items-center gap-3 py-2 border-b border-gray-200">
-                  <Badge
-                    variant={rule.critical ? "destructive" : "secondary"}
-                    className="mr-2 h-4 w-4"
-                  >
-                    {rule.critical ? "CRIT" : ""}
-                  </Badge>
-                  <div className="flex items-center gap-2">
-                    <span className="text-sm font-medium">{rule.name}</span>
-                    <span className="text-[10px] text-muted-foreground">
-                      {rule.scope}
-                    </span>
+                <div key={rule.id} className="flex items-center justify-between gap-3 py-2 border-b border-border last:border-b-0">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-medium">{rule.name}</span>
+                      {rule.critical ? (
+                        <Badge variant="destructive" className="text-[10px]">Critical</Badge>
+                      ) : null}
+                      <Badge variant="outline" className="text-[10px]">{rule.scope}</Badge>
+                    </div>
+                    <p className="text-xs text-muted-foreground mt-0.5 truncate">{rule.description}</p>
                   </div>
                   <Switch
                     checked={rule.enabled}
                     onCheckedChange={(enabled) => toggleRule(rule, enabled)}
-                    className="h-4 w-6"
+                    aria-label={`Toggle ${rule.name}`}
                   />
                 </div>
               ))}
@@ -371,7 +387,7 @@ export function RiskEnginePage() {
           </Card>
 
           {/* Gap 3 — dynamic breach thresholds */}
-          <Card>
+          <Card className="lg:col-span-2">
             <CardHeader className="pb-2">
               <div className="flex items-center justify-between gap-2">
                 <div>
@@ -384,37 +400,47 @@ export function RiskEnginePage() {
               </div>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="space-y-1.5">
-                <div className="grid grid-cols-2 gap-3">
-                  {Object.entries(DEFAULT_THRESHOLDS).map(([key, label]) => (
-                    <div key={key} className="flex items-center gap-2">
-                      <Label htmlFor={`thresh-${key}`}>{label.replace(/([A-Z])/g, " $1").trim()}</Label>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                {THRESHOLD_FIELDS.map((field) => (
+                  <div key={field.key} className="space-y-1.5">
+                    <Label htmlFor={`thresh-${field.key}`}>{field.label}</Label>
+                    <div className="flex items-center gap-1.5">
                       <Input
-                        id={`thresh-${key}`}
+                        id={`thresh-${field.key}`}
                         type="number"
                         inputMode="decimal"
-                        min={1}
+                        min={0.5}
                         max={100}
-                        step="0.1"
-                        value={thresholdDraft[key as keyof ThresholdFields]}
-                        onChange={(e) => setThresholdDraft({
-                          ...thresholdDraft,
-                          [key as keyof ThresholdFields]: e.target.value,
-                        })}
+                        step="0.5"
+                        value={thresholdDraft[field.key]}
+                        onChange={(e) =>
+                          setThresholdDraft({
+                            ...thresholdDraft,
+                            [field.key]: e.target.value,
+                          })
+                        }
                         className="h-9 tabular-nums"
                       />
-                      <span className="w-4 text-xs text-muted-foreground">{label}</span>
+                      <span className="w-4 text-xs text-muted-foreground">{field.unit}</span>
                     </div>
-                  ))}
-                </div>
+                    <p className="text-[10px] text-muted-foreground">{field.hint}</p>
+                  </div>
+                ))}
               </div>
 
               <div className="flex items-center gap-3">
-                <Button variant="default" size="sm" onClick={applyThresholds}>
+                <Button variant="default" size="sm" disabled={!thresholdsDirty} onClick={applyThresholds}>
                   Apply Thresholds
                 </Button>
-                <Button variant="outline" size="sm" onClick={() => setThresholdDraft(DEFAULT_THRESHOLDS)}>
-                  Reset
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setThresholdDraft(DEFAULT_THRESHOLDS);
+                    applyThresholdsStore(DEFAULT_THRESHOLDS as Thresholds);
+                  }}
+                >
+                  Reset to Defaults
                 </Button>
               </div>
             </CardContent>

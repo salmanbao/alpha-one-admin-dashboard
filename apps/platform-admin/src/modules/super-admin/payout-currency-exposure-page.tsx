@@ -8,8 +8,11 @@ import { DataTable, type Column } from "@/components/platform/data-table";
 import { usePayouts } from "@/lib/platform/payout-store";
 import { tenants as allTenants } from "@/lib/platform/mock-data";
 import { formatCurrency } from "@/components/platform/status";
-import { DollarSign, AlertTriangle, Globe } from "lucide-react";
+import { DollarSign, AlertTriangle, Globe, Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { exportToCsv } from "@/lib/platform/export-utils";
+import { recordAudit } from "@/lib/platform/console-store";
+import { toast } from "@/hooks/use-toast";
 
 export function PayoutCurrencyExposurePage() {
   const { user } = usePlatform();
@@ -92,6 +95,31 @@ export function PayoutCurrencyExposurePage() {
   const totalExposure = byCurrency.reduce((s, c) => s + c.totalAmount, 0);
   const currenciesCount = byCurrency.length;
 
+  const handleExport = () => {
+    exportToCsv(
+      byCurrency,
+      [
+        { key: "currency", header: "Currency", value: (c) => c.currency },
+        { key: "tenants", header: "Tenants", value: (c) => c.tenants.size },
+        { key: "totalAmount", header: "Total Amount", value: (c) => c.totalAmount },
+        { key: "paidAmount", header: "Paid Amount", value: (c) => c.paidAmount },
+        { key: "paidCount", header: "Paid Count", value: (c) => c.paidCount },
+        { key: "pendingAmount", header: "Pending Amount", value: (c) => c.pendingAmount },
+        { key: "processingAmount", header: "Processing Amount", value: (c) => c.processingAmount },
+        { key: "rejectedAmount", header: "Rejected Amount", value: (c) => c.rejectedAmount },
+      ],
+      `payout-currency-exposure-${new Date().toISOString().slice(0, 10)}.csv`,
+    );
+    recordAudit({
+      actor: user.name,
+      action: "payout.currency_exposure.exported",
+      target: "currency-exposure",
+      severity: "info",
+      detail: `Exported currency exposure report (${byCurrency.length} currencies).`,
+    });
+    toast({ title: "CSV exported", description: `Exported ${byCurrency.length} currency breakdown rows.` });
+  };
+
   return (
     <Page>
       <PageHeader
@@ -99,8 +127,8 @@ export function PayoutCurrencyExposurePage() {
         description="Aggregate payout obligations by currency across all tenants. Per-currency totals only; no FX conversion. (R10 PF-08)"
         icon={Globe}
         actions={
-          <Button variant="outline" size="sm" onClick={() => {}}>
-            Export CSV
+          <Button variant="outline" size="sm" onClick={handleExport} disabled={byCurrency.length === 0}>
+            <Download className="mr-1.5 h-3.5 w-3.5" /> Export CSV
           </Button>
         }
       />

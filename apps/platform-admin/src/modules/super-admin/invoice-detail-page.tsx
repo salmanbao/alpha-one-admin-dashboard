@@ -14,8 +14,9 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog";
+import { Badge } from "@/components/ui/badge";
 import { DataTable, type Column } from "@/components/platform/data-table";
-import { formatCurrency } from "@/components/platform/status";
+import { StatusBadge, formatCurrency } from "@/components/platform/status";
 import { useInvoices } from "@/lib/platform/invoice-store";
 import { useTenants } from "@/lib/platform/tenant-store";
 import { usePlans } from "@/lib/platform/plan-catalog-store";
@@ -23,7 +24,7 @@ import { toast } from "@/hooks/use-toast";
 import { updateInvoiceStatus, recordPayment, cancelInvoice, addInvoiceLine, createInvoice } from "@/lib/platform/invoice-store";
 import { recordAudit } from "@/lib/platform/console-store";
 import { usePlatform } from "@/lib/platform/platform-context";
-import { DollarSign, FileText, Clock, X } from "lucide-react";
+import { ArrowLeft, DollarSign, FileText, Clock, X } from "lucide-react";
 
 interface InvoiceLineForm {
   description: string;
@@ -75,7 +76,7 @@ export function InvoiceDetailPage({
 
   // S4/F5 (V5) — opening an invoice detail writes a console audit row, so
   // billing access is traceable like every other permission-gated surface.
-  const { user } = usePlatform();
+  const { user, navigate } = usePlatform();
   const auditedForRef = useRef<string | null>(null);
   useEffect(() => {
     if (!invoice || auditedForRef.current === invoice.id) return;
@@ -99,8 +100,52 @@ export function InvoiceDetailPage({
   if (!invoice) {
     return (
       <Page>
-        <PageHeader title="Invoice Detail" description="Select an invoice to view details." />
-        <div className="p-4 text-muted-foreground">No invoice selected</div>
+        <PageHeader
+          title="Invoice Detail"
+          description="Select an invoice record to review line items, tax breakdown, and settlement controls."
+          icon={FileText}
+          actions={
+            <Button size="sm" variant="outline" onClick={() => navigate("platform-billing")}>
+              <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
+              Back to Billing
+            </Button>
+          }
+        />
+        <PageContent>
+          <Card>
+            <CardHeader className="pb-2">
+              <span className="text-sm font-medium">Available Invoices ({invoices.length})</span>
+            </CardHeader>
+            <CardContent className="space-y-2">
+              {invoices.map((inv) => (
+                <button
+                  key={inv.id}
+                  type="button"
+                  onClick={() => navigate("invoice-detail", { id: inv.id })}
+                  className="flex w-full items-center justify-between gap-3 rounded-md border bg-card px-3 py-2.5 text-left transition-colors hover:bg-muted/50"
+                >
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono text-xs font-semibold">{inv.invoiceNumber}</span>
+                      <Badge variant="outline" className="text-[10px]">{inv.tenantName}</Badge>
+                    </div>
+                    <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
+                      Issued {inv.issueDate} · Due {inv.dueDate}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-3 shrink-0">
+                    <span className="font-mono text-sm font-semibold tabular-nums">
+                      {formatCurrency(inv.total, inv.currency)}
+                    </span>
+                    <StatusBadge tone={inv.status === "paid" ? "success" : inv.status === "past due" || inv.status === "disputed" ? "danger" : inv.status === "sent" ? "info" : "muted"}>
+                      {inv.status}
+                    </StatusBadge>
+                  </div>
+                </button>
+              ))}
+            </CardContent>
+          </Card>
+        </PageContent>
       </Page>
     );
   }

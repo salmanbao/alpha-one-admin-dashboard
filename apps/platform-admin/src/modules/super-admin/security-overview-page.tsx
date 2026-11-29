@@ -1,5 +1,6 @@
 "use client";
 
+import { useState, useEffect } from "react";
 import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
 import { useAsyncMock, mockAsync } from "@/lib/platform/async-mock";
 import { PageAsyncBoundary } from "@/components/platform/guards";
@@ -8,8 +9,21 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/platform/status";
 import { DataTable, type Column } from "@/components/platform/data-table";
-import { Lock, AlertTriangle, CheckCircle2, XCircle, KeyRound, Clock, Eye, ShieldAlert, Shield } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { recordAudit } from "@/lib/platform/console-store";
+import { usePlatform } from "@/lib/platform/platform-context";
+import { toast } from "@/hooks/use-toast";
+import {
+  Lock,
+  AlertTriangle,
+  CheckCircle2,
+  XCircle,
+  KeyRound,
+  Clock,
+  Eye,
+  ShieldAlert,
+  Ban,
+  RefreshCw,
+} from "lucide-react";
 
 interface SecurityEvent {
   id: string;
@@ -21,9 +35,28 @@ interface SecurityEvent {
   timestamp: string;
 }
 
+interface CredentialRecord {
+  id: string;
+  name: string;
+  status: "Current" | "Expiring (14d)" | "Rotated";
+  age: string;
+  tone: "success" | "warning";
+}
+
+const BLOCKED_IPS_KEY = "pfaas.security.blockedIps";
+const ROTATED_CREDS_KEY = "pfaas.security.rotatedCreds";
+
+const INITIAL_CREDENTIALS: CredentialRecord[] = [
+  { id: "metaapi", name: "MetaApi key", status: "Current", age: "12 days", tone: "success" },
+  { id: "veriff", name: "Veriff key", status: "Current", age: "45 days", tone: "success" },
+  { id: "nowpayments", name: "NOWPayments key", status: "Current", age: "8 days", tone: "success" },
+  { id: "postmark", name: "Postmark key", status: "Current", age: "30 days", tone: "success" },
+  { id: "mt5-ssl", name: "MT5 SSL cert", status: "Expiring (14d)", age: "351 days", tone: "warning" },
+];
+
 const demoEvents: SecurityEvent[] = [
   { id: "SE-001", type: "Failed login", severity: "warning", actor: "unknown@example.com", detail: "3 failed attempts from new IP", ip: "203.0.113.10", timestamp: "15m ago" },
-  { id: "SE-002", type: "Suspicious login", severity: "critical", actor: "admin@gammafutures.com", detail: "Login from anomalous location (Russia) — blocked", ip: "198.51.100.42", timestamp: "1h ago" },
+  { id: "SE-002", type: "Suspicious login", severity: "critical", actor: "admin@gammafutures.com", detail: "Login from anomalous location — flagged for edge block", ip: "198.51.100.42", timestamp: "1h ago" },
   { id: "SE-003", type: "MFA challenge", severity: "warning", actor: "sarah@alphacapital.com", detail: "TOTP verification required after device change", ip: "192.168.1.1", timestamp: "2h ago" },
   { id: "SE-004", type: "Session revoked", severity: "info", actor: "marcus@betatrading.com", detail: "Admin revoked stale session from London, UK", ip: "203.0.113.5", timestamp: "5h ago" },
   { id: "SE-005", type: "Credential rotation", severity: "info", actor: "system", detail: "Postmark API key rotated — fingerprint changed to ••••C2D5", ip: "—", timestamp: "1d ago" },
@@ -33,37 +66,152 @@ const demoEvents: SecurityEvent[] = [
 const sevTone = (s: SecurityEvent["severity"]) =>
   s === "critical" ? "danger" : s === "warning" ? "warning" : "info";
 
-const columns: Column<SecurityEvent>[] = [
-  { key: "type", header: "Event", cell: (e) => <span className="font-medium">{e.type}</span>, sortValue: (e) => e.type },
-  { key: "severity", header: "Severity", cell: (e) => <StatusBadge tone={sevTone(e.severity)}>{e.severity}</StatusBadge>, sortValue: (e) => e.severity },
-  { key: "actor", header: "Actor", cell: (e) => <span className="text-xs">{e.actor}</span>, sortValue: (e) => e.actor },
-  { key: "detail", header: "Detail", cell: (e) => <span className="text-xs text-muted-foreground">{e.detail}</span> },
-  { key: "ip", header: "IP", cell: (e) => <span className="font-mono text-xs">{e.ip}</span>, sortValue: (e) => e.ip },
-  { key: "timestamp", header: "Time", cell: (e) => <span className="text-xs text-muted-foreground">{e.timestamp}</span>, sortValue: (e) => e.timestamp },
-];
-
 export function SecurityOverviewPage() {
-  // Async seam (frontend-first): data resolves via the mock layer so the
-  // loading skeleton + error/retry states are exercised.
+  const { user, navigate } = usePlatform();
   const {
     data: loadedData,
     loading,
     error,
     retry,
-  } = useAsyncMock(() => mockAsync(() => demoEvents, { delayMs: 450 }), []);
-  const events = loadedData ?? [];
-  const failedLogins = events.filter((e) => e.type === "Failed login").length;
-  const suspiciousLogins = events.filter((e) => e.type === "Suspicious login").length;
-  const anomalyBlocks = events.filter((e) => e.severity === "critical").length;
+  } = useAsyncMock(() => mockAsync(() => demoEvents, { delayMs: 350 }), []);
 
-  // Derived deltas vs previous window (deterministic demo values).
-  const failedLoginsDelta = -3; // down vs yesterday
-  const suspiciousLoginsDelta = 1; // up vs yesterday
-  const anomalyBlocksDelta = 0; // unchanged vs yesterday
+  const [blockedIps, setBlockedIps] = useState<string[]>([]);
+  const [rotatedCreds, setRotatedCreds] = useState<Record<string, string>>({});
+  const [extraEvents, setExtraEvents] = useState<SecurityEvent[]>([]);
+
+  useEffect(() => {
+    try {
+      const rawIps = localStorage.getItem(BLOCKED_IPS_KEY);
+      if (rawIps) setBlockedIps(JSON.parse(rawIps));
+      const rawCreds = localStorage.getItem(ROTATED_CREDS_KEY);
+      if (rawCreds) setRotatedCreds(JSON.parse(rawCreds));
+    } catch {
+      /* ignore malformed storage */
+    }
+  }, []);
+
+  const events = [...extraEvents, ...(loadedData ?? [])];
+  const failedLogins = events.filter((e) => e.type === "Failed login").length;
+  const suspiciousEvents = events.filter((e) => e.type === "Suspicious login");
+  const unblockedSuspicious = suspiciousEvents.filter((e) => !blockedIps.includes(e.ip));
+  const anomalyBlocks = events.filter((e) => e.severity === "critical").length + blockedIps.length;
+
+  const blockIp = (ip: string, actor: string) => {
+    if (!ip || ip === "—" || blockedIps.includes(ip)) return;
+    const next = [...blockedIps, ip];
+    setBlockedIps(next);
+    try {
+      localStorage.setItem(BLOCKED_IPS_KEY, JSON.stringify(next));
+    } catch {
+      /* ignore */
+    }
+    const newEvt: SecurityEvent = {
+      id: `SE-${Date.now().toString().slice(-4)}`,
+      type: "Edge IP block",
+      severity: "info",
+      actor: user.name,
+      detail: `Blocked suspicious IP ${ip} (${actor}) at WAF edge`,
+      ip,
+      timestamp: "Just now",
+    };
+    setExtraEvents((prev) => [newEvt, ...prev]);
+    recordAudit({
+      actor: user.name,
+      action: "security.ip_blocked",
+      target: ip,
+      severity: "warning",
+      detail: `Blocked IP ${ip} associated with ${actor}`,
+    });
+    toast({ title: `Blocked ${ip}`, description: "Edge WAF deny rule deployed and recorded in audit log." });
+  };
+
+  const rotateCredential = (cred: CredentialRecord) => {
+    const nowLabel = "Just rotated";
+    const next = { ...rotatedCreds, [cred.id]: nowLabel };
+    setRotatedCreds(next);
+    try {
+      localStorage.setItem(ROTATED_CREDS_KEY, JSON.stringify(next));
+    } catch {
+      /* ignore */
+    }
+    setExtraEvents((prev) => [
+      {
+        id: `SE-${Date.now().toString().slice(-4)}`,
+        type: "Credential rotation",
+        severity: "info",
+        actor: user.name,
+        detail: `Rotated ${cred.name} — active sessions invalidated cleanly`,
+        ip: "—",
+        timestamp: "Just now",
+      },
+      ...prev,
+    ]);
+    recordAudit({
+      actor: user.name,
+      action: "security.credential_rotated",
+      target: cred.name,
+      severity: "info",
+      detail: `Rotated ${cred.name} from security overview`,
+    });
+    toast({ title: `${cred.name} rotated`, description: "New key version active across platform workers." });
+  };
+
+  const columns: Column<SecurityEvent>[] = [
+    { key: "type", header: "Event", cell: (e) => <span className="font-medium">{e.type}</span>, sortValue: (e) => e.type },
+    { key: "severity", header: "Severity", cell: (e) => <StatusBadge tone={sevTone(e.severity)}>{e.severity}</StatusBadge>, sortValue: (e) => e.severity },
+    { key: "actor", header: "Actor", cell: (e) => <span className="text-xs">{e.actor}</span>, sortValue: (e) => e.actor },
+    { key: "detail", header: "Detail", cell: (e) => <span className="text-xs text-muted-foreground">{e.detail}</span> },
+    { key: "ip", header: "IP", cell: (e) => <span className="font-mono text-xs tabular-nums">{e.ip}</span>, sortValue: (e) => e.ip },
+    { key: "timestamp", header: "Time", cell: (e) => <span className="text-xs text-muted-foreground tabular-nums">{e.timestamp}</span>, sortValue: (e) => e.timestamp },
+    {
+      key: "action",
+      header: "",
+      cell: (e) => {
+        if (e.ip === "—") return null;
+        const isBlocked = blockedIps.includes(e.ip);
+        if (isBlocked) {
+          return <Badge variant="secondary" className="text-[10px]">Blocked</Badge>;
+        }
+        return (
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-7 px-2 text-xs"
+            onClick={(ev) => {
+              ev.stopPropagation();
+              blockIp(e.ip, e.actor);
+            }}
+          >
+            <Ban className="mr-1 h-3 w-3" /> Block IP
+          </Button>
+        );
+      },
+    },
+  ];
 
   return (
     <Page>
-      <PageHeader title="Security Overview" description="Platform security posture — logins, anomalies, credential rotation, and certificate health. (Demo data)" icon={Lock} />
+      <PageHeader
+        title="Security Overview"
+        description="Platform security posture — edge anomaly containment, credential rotation, MFA compliance, and certificate health."
+        icon={Lock}
+        actions={
+          <div className="flex items-center gap-2">
+            {unblockedSuspicious.length > 0 && (
+              <Button
+                size="sm"
+                variant="destructive"
+                onClick={() => blockIp(unblockedSuspicious[0].ip, unblockedSuspicious[0].actor)}
+              >
+                <Ban className="mr-1.5 h-3.5 w-3.5" /> Block Suspicious IP ({unblockedSuspicious[0].ip})
+              </Button>
+            )}
+            <Button size="sm" variant="outline" onClick={() => navigate("audit-log")}>
+              Audit Trail
+            </Button>
+          </div>
+        }
+      />
       <PageContent>
         <PageAsyncBoundary
           loading={loading}
@@ -72,69 +220,91 @@ export function SecurityOverviewPage() {
           hasData={loadedData !== undefined}
           loadingLabel="Loading security events…"
         >
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <MetricCard label="Failed Logins (24h)" value={failedLogins} icon={XCircle} tone={failedLogins > 2 ? "warning" : "positive"} />
-          <div className="flex items-center gap-2">
-            <MetricCard label="Suspicious Logins" value={suspiciousLogins} delta={suspiciousLoginsDelta} icon={ShieldAlert} tone={suspiciousLogins > 0 ? "negative" : "positive"} />
-            <Button size="sm" variant="outline" className="h-6" onClick={() => alert('Block suspicious login (demo)')}>
-              Block
-            </Button>
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <MetricCard label="Failed Logins (24h)" value={failedLogins} icon={XCircle} tone={failedLogins > 2 ? "warning" : "positive"} />
+            <MetricCard
+              label="Uncontained Suspicious"
+              value={unblockedSuspicious.length}
+              icon={ShieldAlert}
+              tone={unblockedSuspicious.length > 0 ? "negative" : "positive"}
+            />
+            <MetricCard label="Edge Blocks Active" value={anomalyBlocks} icon={AlertTriangle} tone={anomalyBlocks > 0 ? "warning" : "positive"} />
+            <MetricCard label="Operator MFA" value="100%" icon={KeyRound} tone="positive" />
           </div>
-          <MetricCard label="Anomaly Blocks" value={anomalyBlocks} icon={AlertTriangle} tone={anomalyBlocks > 0 ? "warning" : "positive"} />
-          <MetricCard label="MFA Enabled" value="100%" icon={KeyRound} tone="positive" />
-        </div>
 
-        <div className="grid gap-4 lg:grid-cols-2">
-          <Card>
-            <CardHeader className="pb-2"><span className="text-sm font-medium">Credential rotation status</span></CardHeader>
-            <CardContent className="space-y-2">
-              {[
-                { name: "MetaApi key", status: "Current", age: "12 days", tone: "success" as const },
-                { name: "Veriff key", status: "Current", age: "45 days", tone: "success" as const },
-                { name: "NOWPayments key", status: "Current", age: "8 days", tone: "success" as const },
-                { name: "Postmark key", status: "Current", age: "30 days", tone: "success" as const },
-                { name: "MT5 SSL cert", status: "Expiring (14d)", age: "—", tone: "warning" as const },
-              ].map((c) => (
-                <div key={c.name} className="flex items-center justify-between text-xs">
-                  <span className="flex items-center gap-1"><KeyRound className="h-3 w-3" />{c.name}</span>
-                  <div className="flex items-center gap-2">
-                    <span className="text-muted-foreground">{c.age}</span>
-                    <StatusBadge tone={c.tone}>{c.status}</StatusBadge>
-                  </div>
+          <div className="grid gap-4 lg:grid-cols-2">
+            <Card>
+              <CardHeader className="pb-2"><span className="text-sm font-medium">Credential & certificate rotation</span></CardHeader>
+              <CardContent className="space-y-2.5">
+                {INITIAL_CREDENTIALS.map((c) => {
+                  const rotated = Boolean(rotatedCreds[c.id]);
+                  const effectiveStatus = rotated ? "Rotated" : c.status;
+                  const effectiveTone = rotated ? "success" : c.tone;
+                  const effectiveAge = rotated ? rotatedCreds[c.id] : c.age;
+                  return (
+                    <div key={c.id} className="flex items-center justify-between text-xs">
+                      <span className="flex items-center gap-1.5 font-medium"><KeyRound className="h-3.5 w-3.5 text-muted-foreground" />{c.name}</span>
+                      <div className="flex items-center gap-2">
+                        <span className="text-muted-foreground tabular-nums">{effectiveAge}</span>
+                        <StatusBadge tone={effectiveTone}>{effectiveStatus}</StatusBadge>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="h-6 px-2 text-[11px]"
+                          onClick={() => rotateCredential(c)}
+                          disabled={rotated}
+                        >
+                          <RefreshCw className="mr-1 h-3 w-3" /> {rotated ? "Done" : "Rotate"}
+                        </Button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader className="pb-2"><span className="text-sm font-medium">MFA & session posture</span></CardHeader>
+              <CardContent className="space-y-2.5">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="flex items-center gap-1.5"><CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />Platform operators with MFA</span>
+                  <span className="font-medium tabular-nums">5 / 5 (100%)</span>
                 </div>
-              ))}
-            </CardContent>
-          </Card>
+                <div className="flex items-center justify-between text-xs">
+                  <span className="flex items-center gap-1.5"><CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />Tenant admins with MFA (avg)</span>
+                  <span className="font-medium tabular-nums">89%</span>
+                </div>
+                <div className="flex items-center justify-between text-xs">
+                  <span className="flex items-center gap-1.5"><Clock className="h-3.5 w-3.5 text-amber-500" />Last MFA challenge</span>
+                  <span className="font-medium tabular-nums">2h ago</span>
+                </div>
+                <div className="flex items-center justify-between text-xs">
+                  <span className="flex items-center gap-1.5"><Ban className="h-3.5 w-3.5 text-rose-500" />Edge WAF blocked IPs</span>
+                  <span className="font-medium tabular-nums">{blockedIps.length} active</span>
+                </div>
+                <div className="flex items-center justify-between text-xs">
+                  <span className="flex items-center gap-1.5"><Eye className="h-3.5 w-3.5 text-muted-foreground" />Security events (24h)</span>
+                  <span className="font-medium tabular-nums">{events.length}</span>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
 
           <Card>
-            <CardHeader className="pb-2"><span className="text-sm font-medium">MFA status</span></CardHeader>
-            <CardContent className="space-y-2">
-              <div className="flex items-center justify-between text-xs">
-                <span className="flex items-center gap-1"><CheckCircle2 className="h-3 w-3 text-emerald-500" />Platform operators with MFA</span>
-                <span className="font-medium">5 / 5 (100%)</span>
-              </div>
-              <div className="flex items-center justify-between text-xs">
-                <span className="flex items-center gap-1"><CheckCircle2 className="h-3 w-3 text-emerald-500" />Tenant admins with MFA (avg)</span>
-                <span className="font-medium">89%</span>
-              </div>
-              <div className="flex items-center justify-between text-xs">
-                <span className="flex items-center gap-1"><Clock className="h-3 w-3 text-amber-500" />Last MFA challenge</span>
-                <span className="font-medium">2h ago</span>
-              </div>
-              <div className="flex items-center justify-between text-xs">
-                <span className="flex items-center gap-1"><Eye className="h-3 w-3 text-slate-500" />Security events (24h)</span>
-                <span className="font-medium">{events.length}</span>
-              </div>
+            <CardHeader className="pb-2"><span className="text-sm font-medium">Security events</span></CardHeader>
+            <CardContent>
+              <DataTable
+                columns={columns}
+                data={events}
+                rowKey={(e) => e.id}
+                searchableText={(e) => `${e.type} ${e.actor} ${e.detail} ${e.ip}`}
+                searchPlaceholder="Search security events or IPs…"
+                pageSize={10}
+                emptyTitle="No events"
+                emptyDescription="Security events will appear here."
+              />
             </CardContent>
           </Card>
-        </div>
-
-        <Card>
-          <CardHeader className="pb-2"><span className="text-sm font-medium">Security events</span></CardHeader>
-          <CardContent>
-            <DataTable columns={columns} data={events} rowKey={(e) => e.id} searchableText={(e) => `${e.type} ${e.actor} ${e.detail}`} searchPlaceholder="Search security events…" pageSize={10} emptyTitle="No events" emptyDescription="Security events will appear here." />
-          </CardContent>
-        </Card>
         </PageAsyncBoundary>
       </PageContent>
     </Page>

@@ -20,7 +20,7 @@ import { PageAsyncBoundary } from "@/components/platform/guards";
 import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Sheet } from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { useEscapeKey } from "@/hooks/use-escape-key";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/platform/status";
@@ -46,37 +46,29 @@ import {
 
 export function SystemHealthPage() {
   const { navigate, router } = usePlatform();
-  const [statusFilter, setStatusFilter] = useState<string>("all");
-  const [highlightService, setHighlightService] = useState<string | null>(null);
-  const [selectedService, setSelectedService] = useState<string | null>(null);
-  const [isFiltering, setIsFiltering] = useState(false);
+  const [statusFilter, setStatusFilter] = useState<string>(router.params.status ?? "all");
+  const [highlightService, setHighlightService] = useState<string | null>(router.params.service ?? null);
+  const [selectedService, setSelectedService] = useState<string | null>(router.params.service ?? null);
 
-  // Deep-link target from Operations Home attention items:
-  //   `?service=<id>` (e.g. ?service=mt5-bridge).
+  // Sync deep-link target from URL params (`?service=<id>` and `?status=`).
   useEffect(() => {
-    const id = router.params.service;
-    if (id) {
-      setHighlightService(id);
+    if (router.params.service) {
+      setHighlightService(router.params.service);
+      setSelectedService(router.params.service);
       setStatusFilter("all");
     }
-  }, [router.params.service]);
+    if (router.params.status) {
+      setStatusFilter(router.params.status);
+    }
+  }, [router.params.service, router.params.status]);
 
-  // Sync status filter with URL state
-  useEffect(() => {
+  const handleStatusChange = (nextStatus: string) => {
+    setStatusFilter(nextStatus);
     const params: Record<string, string> = {};
-    if (statusFilter !== "all") {
-      params.status = statusFilter;
-    }
+    if (nextStatus !== "all") params.status = nextStatus;
+    if (highlightService) params.service = highlightService;
     navigate("system-health", params, { replace: true });
-  }, [statusFilter, navigate]);
-
-  // Read URL params on mount
-  useEffect(() => {
-    const params = router.params;
-    if (params.status) {
-      setStatusFilter(params.status);
-    }
-  }, [router.params]);
+  };
 
   // Escape key closes detail sheet
   useEscapeKey(selectedService !== null, () => setSelectedService(null));
@@ -175,7 +167,7 @@ export function SystemHealthPage() {
                     key={s}
                     size="sm"
                     variant={statusFilter === s ? "default" : "outline"}
-                    onClick={() => setStatusFilter(s)}
+                    onClick={() => handleStatusChange(s)}
                     className="text-[10px] capitalize"
                   >
                     {s}
@@ -189,9 +181,11 @@ export function SystemHealthPage() {
               {filtered.map((svc) => {
                 const Icon = serviceIcon[svc.id] ?? Server;
                 return (
-                  <div
+                  <button
+                    type="button"
                     key={svc.id}
-                    className={`rounded-lg border p-4 transition-colors ${
+                    onClick={() => setSelectedService(svc.id)}
+                    className={`text-left rounded-lg border p-4 transition-colors hover:bg-muted/40 ${
                       highlightService === svc.id
                         ? "ring-2 ring-blue-500 ring-offset-1"
                         : svc.status === "degraded"
@@ -244,12 +238,12 @@ export function SystemHealthPage() {
                         />
                       </div>
                     ) : null}
-                  </div>
+                  </button>
                 );
               })}
             </div>
             {filtered.length === 0 && (
-              <div className="flex items-center justify-center p-8 text-center">
+              <div className="flex flex-col items-center justify-center p-8 text-center">
                 <Server className="h-8 w-8 text-muted-foreground mx-auto" />
                 <p className="mt-2 font-medium">No services match filter</p>
               </div>
@@ -258,6 +252,68 @@ export function SystemHealthPage() {
         </Card>
         </PageAsyncBoundary>
       </PageContent>
+
+      <Sheet
+        open={selectedService !== null}
+        onOpenChange={(open) => {
+          if (!open) setSelectedService(null);
+        }}
+      >
+        <SheetContent className="sm:max-w-md">
+          {(() => {
+            const svc = services.find((s) => s.id === selectedService);
+            if (!svc) return null;
+            const relatedIncidents = readIncidents().filter((i) =>
+              i.affectedServices.some((s) => s.toLowerCase().includes(svc.id) || s.toLowerCase().includes(svc.id.replace("-", " "))) ||
+              i.title.toLowerCase().includes(svc.name.toLowerCase().split(" ")[0]),
+            );
+            return (
+              <>
+                <SheetHeader>
+                  <SheetTitle className="flex items-center gap-2">
+                    {svc.name}
+                    <StatusBadge tone={statusTones[svc.status]}>{svc.status}</StatusBadge>
+                  </SheetTitle>
+                  <SheetDescription>Region: {svc.region}</SheetDescription>
+                </SheetHeader>
+                <div className="mt-6 space-y-4 text-sm">
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="rounded-lg border p-3">
+                      <p className="text-xs text-muted-foreground">P50 Latency</p>
+                      <p className="text-lg font-bold tabular-nums">{svc.latencyMs !== null ? `${svc.latencyMs}ms` : "—"}</p>
+                    </div>
+                    <div className="rounded-lg border p-3">
+                      <p className="text-xs text-muted-foreground">30d Uptime</p>
+                      <p className="text-lg font-bold tabular-nums">{svc.uptimePct !== undefined ? `${svc.uptimePct}%` : "—"}</p>
+                    </div>
+                  </div>
+                  <div className="rounded-lg border p-3 space-y-1.5">
+                    <p className="text-xs font-medium text-muted-foreground">Related incidents ({relatedIncidents.length})</p>
+                    {relatedIncidents.length === 0 ? (
+                      <p className="text-xs text-muted-foreground">No active or recent incidents targeting this service.</p>
+                    ) : (
+                      relatedIncidents.slice(0, 4).map((inc) => (
+                        <div key={inc.id} className="flex items-center justify-between text-xs border-b last:border-b-0 py-1">
+                          <span className="truncate font-medium">{inc.title}</span>
+                          <Badge variant="outline" className="text-[10px]">{inc.severity}</Badge>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                  <div className="flex gap-2">
+                    <Button size="sm" variant="outline" className="flex-1" onClick={() => { setSelectedService(null); navigate("bridge-sync-log"); }}>
+                      Bridge Sync Log
+                    </Button>
+                    <Button size="sm" variant="outline" className="flex-1" onClick={() => { setSelectedService(null); navigate("incident-center"); }}>
+                      Open Incident Center
+                    </Button>
+                  </div>
+                </div>
+              </>
+            );
+          })()}
+        </SheetContent>
+      </Sheet>
     </Page>
   );
 }

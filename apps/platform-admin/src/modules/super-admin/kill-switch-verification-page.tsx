@@ -20,8 +20,9 @@ import { Button } from "@/components/ui/button";
 import { toast } from "@/hooks/use-toast";
 import { usePayouts } from "@/lib/platform/payout-store";
 import { tenants as allTenants } from "@/lib/platform/mock-data";
-import { Shield, Clock, RefreshCw } from "lucide-react";
+import { Shield, Clock, RefreshCw, Download } from "lucide-react";
 import { formatCurrency } from "@/components/platform/status";
+import { recordAudit } from "@/lib/platform/console-store";
 
 const IN_FLIGHT: string[] = ["pending", "approved", "processing", "on-hold"];
 
@@ -75,9 +76,16 @@ export function KillSwitchVerificationPage() {
       liabilityRows: inFlight.length,
       totalAmountByCurrency,
     });
+    recordAudit({
+      actor: user.name,
+      action: "kill_switch.snapshot_captured",
+      target: "in-flight-payouts",
+      severity: "info",
+      detail: `Captured baseline snapshot: ${inFlight.length} in-flight payouts.`,
+    });
     toast({
       title: "Snapshot taken",
-      description: `Captured ${inFlight.length} in-flight payouts totaling ${Object.keys(totalAmountByCurrency).map(k => formatCurrency(totalAmountByCurrency[k], k)).join(" / ")}`,
+      description: `Captured ${inFlight.length} in-flight payouts totaling ${Object.keys(totalAmountByCurrency).map((k) => formatCurrency(totalAmountByCurrency[k], k)).join(" / ") || "0"}`,
     });
   };
 
@@ -91,11 +99,48 @@ export function KillSwitchVerificationPage() {
     const reductionPct = snapshot.inFlightCount > 0 ? Math.round((reduction / snapshot.inFlightCount) * 100) : 0;
 
     setDrainComplete(true);
+    recordAudit({
+      actor: user.name,
+      action: "kill_switch.drain_verified",
+      target: "in-flight-payouts",
+      severity: reductionPct > 0 ? "info" : "warning",
+      detail: `Verified drain: ${snapshot.inFlightCount} -> ${currentInFlight2} (${reduction} cleared, ${reductionPct}%).`,
+    });
     toast({
       title: "Verification complete",
       description: `In-flight payouts reduced from ${snapshot.inFlightCount} to ${currentInFlight2} (${reduction} cleared, ${reductionPct}%)`,
-      variant: reductionPct > 0 ? "default" : "destructive",
+      variant: reduction >= 0 ? "default" : "destructive",
     });
+  };
+
+  const handleExportDrainReport = () => {
+    if (!snapshot) return;
+    const report = {
+      generatedAt: new Date().toISOString(),
+      operator: user.name,
+      snapshotTimestamp: snapshot.timestamp,
+      baselineInFlight: snapshot.inFlightCount,
+      currentInFlight,
+      drainedCount: snapshot.inFlightCount - currentInFlight,
+      baselineCurrencyExposure: snapshot.totalAmountByCurrency,
+    };
+    const blob = new Blob([JSON.stringify(report, null, 2)], { type: "application/json;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `kill-switch-drain-report-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    recordAudit({
+      actor: user.name,
+      action: "kill_switch.report_exported",
+      target: "drain-report",
+      severity: "info",
+      detail: `Exported kill-switch drain verification report (${snapshot.inFlightCount} -> ${currentInFlight}).`,
+    });
+    toast({ title: "Drain report exported", description: "Audit JSON report downloaded." });
   };
 
   const handleClearSnapshot = () => {
@@ -198,21 +243,22 @@ export function KillSwitchVerificationPage() {
                 </div>
                 <div className="flex flex-col">
                   <p className="text-xs text-muted-foreground">Reduction</p>
-                  <p className={`text-sm font-medium ${snapshot ? (drainComplete ? "text-green-600" : "text-gray-600") : "text-gray-300"}`}>
+                  <p className={`text-sm font-medium tabular-nums ${snapshot ? (drainComplete ? "text-emerald-600 dark:text-emerald-400" : "text-foreground") : "text-muted-foreground"}`}>
                     {snapshot ? `-${snapshot.inFlightCount - currentInFlight}` : "—"}
                   </p>
                 </div>
               </div>
 
               {drainComplete && snapshot && (
-                <div className="rounded-lg border bg-green-50 p-4">
-                  <h3 className="text-sm font-semibold text-green-800 mb-2">Drain Verified</h3>
-                  <p className="text-xs text-green-700 mb-3">
-                    In-flight payouts dropped from {snapshot.inFlightCount} to {currentInFlight}
-                    after kill-switch activation. The drain report is ready for audit export.
+                <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-4">
+                  <h3 className="text-sm font-semibold text-emerald-700 dark:text-emerald-300 mb-2">Drain Verified</h3>
+                  <p className="text-xs text-emerald-700/90 dark:text-emerald-200/90 mb-3">
+                    In-flight payouts moved from {snapshot.inFlightCount} to {currentInFlight} after kill-switch activation. The drain report is ready for audit export.
                   </p>
                   <div className="flex gap-2">
-                    <Button variant="outline" size="sm">Export Drain Report</Button>
+                    <Button variant="outline" size="sm" onClick={handleExportDrainReport}>
+                      <Download className="mr-1.5 h-3.5 w-3.5" /> Export Drain Report
+                    </Button>
                     <Button variant="outline" size="sm" onClick={handleClearSnapshot}>Clear</Button>
                   </div>
                 </div>

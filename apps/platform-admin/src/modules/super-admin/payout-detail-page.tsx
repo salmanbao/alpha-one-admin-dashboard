@@ -2,18 +2,37 @@
 
 import { useMemo } from "react";
 import { usePlatform } from "@/lib/platform/platform-context";
-import { Page, PageHeader, PageContent } from "@/components/platform/page";
-import { Card, CardContent } from "@/components/ui/card";
+import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { StatusBadge, formatCurrency } from "@/components/platform/status";
 import { DataTable, type Column } from "@/components/platform/data-table";
-import { PayoutLedgerEntry } from "@/lib/platform/payout-ledger";
-import { useLedgerForTenant } from "@/lib/platform/payout-ledger";
+import { PayoutLedgerEntry, useLedgerForTenant } from "@/lib/platform/payout-ledger";
 import { usePayouts } from "@/lib/platform/payout-store";
 import { tenants as allTenants } from "@/lib/platform/mock-data";
-import { formatCurrency } from "@/components/platform/status";
-import { ArrowRight, Share2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, Building2, DollarSign, Share2, User, Wallet } from "lucide-react";
+
+const entryTone = (type: PayoutLedgerEntry["type"]) =>
+  type === "clawback" || type === "fail"
+    ? "danger"
+    : type === "execute" || type === "release"
+      ? "success"
+      : type === "hold"
+        ? "warning"
+        : "info";
+
+const payoutStatusTone = (status: string) =>
+  status === "paid" || status === "approved"
+    ? "success"
+    : status === "failed" || status === "rejected" || status === "cancelled"
+      ? "danger"
+      : status === "on-hold"
+        ? "warning"
+        : "info";
 
 export function PayoutDetailPage({ params }: { params: Record<string, string> }) {
-  const { user } = usePlatform();
+  const { navigate } = usePlatform();
   const payoutId = params.payoutId ?? params.id ?? "";
   const payouts = usePayouts();
   const payout = payouts.find((p) => p.id === payoutId);
@@ -34,19 +53,7 @@ export function PayoutDetailPage({ params }: { params: Record<string, string> })
       {
         key: "type",
         header: "Type",
-        cell: (e) => (
-          <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-medium ${
-            e.type === "clawback" || e.type === "fail"
-              ? "bg-rose-100 text-rose-700 border border-rose-200"
-              : e.type === "execute" || e.type === "release"
-              ? "bg-emerald-100 text-emerald-700 border border-emerald-200"
-              : e.type === "hold"
-              ? "bg-amber-100 text-amber-700 border border-amber-200"
-              : "bg-blue-100 text-blue-700 border border-blue-200"
-          }`}>
-            {e.type}
-          </span>
-        ),
+        cell: (e) => <StatusBadge tone={entryTone(e.type)}>{e.type}</StatusBadge>,
         sortValue: (e) => e.type,
       },
       {
@@ -81,8 +88,8 @@ export function PayoutDetailPage({ params }: { params: Record<string, string> })
         header: "Amount",
         numeric: true,
         cell: (e) => (
-          <span className={`font-mono text-sm tabular-nums ${e.signedAmount < 0 ? "text-destructive" : "text-emerald-600"}`}>
-            {e.signedAmount >= 0 ? "+" : ""}{formatCurrency(Math.abs(e.signedAmount), e.currency)}
+          <span className={`font-mono text-sm tabular-nums ${e.signedAmount < 0 ? "text-rose-600 dark:text-rose-400" : "text-emerald-600 dark:text-emerald-400"}`}>
+            {e.signedAmount >= 0 ? "+" : "-"}{formatCurrency(Math.abs(e.signedAmount), e.currency)}
           </span>
         ),
         sortValue: (e) => e.signedAmount,
@@ -96,27 +103,80 @@ export function PayoutDetailPage({ params }: { params: Record<string, string> })
         key: "reason",
         header: "Reason",
         cell: (e) => (
-          <span className="text-sm max-w-xs truncate block" title={e.reason}>
+          <span className="block max-w-xs truncate text-sm" title={e.reason}>
             {e.reason}
           </span>
         ),
         sortValue: (e) => e.reason,
       },
     ];
-  }, [ledgerEntries, tenantId]);
+  }, []);
 
-  const evidenceBlock = payout?.evidence ? (
-    <div className="mt-6 rounded-lg border bg-muted/40 p-4 text-sm text-muted-foreground">
-      <p className="font-medium mb-1 flex items-center gap-1">
+  if (!payout) {
+    return (
+      <Page>
+        <PageHeader
+          title="Payout Detail"
+          description="Select a payout record to inspect its settlement ledger and evidence attachments."
+          icon={ArrowRight}
+          actions={
+            <Button size="sm" variant="outline" onClick={() => navigate("payout-ledger")}>
+              <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
+              Back to Ledger
+            </Button>
+          }
+        />
+        <PageContent>
+          <Card>
+            <CardHeader className="pb-2">
+              <span className="text-sm font-medium">Select a Payout ({payouts.length})</span>
+            </CardHeader>
+            <CardContent className="space-y-2">
+              {payouts.map((p) => {
+                const tName = allTenants.find((t) => t.id === p.tenantId)?.name ?? p.tenantId;
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => navigate("payout-detail", { payoutId: p.id })}
+                    className="flex w-full items-center justify-between gap-3 rounded-md border bg-card px-3 py-2.5 text-left transition-colors hover:bg-muted/50"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono text-xs font-semibold">{p.reference}</span>
+                        <Badge variant="outline" className="text-[10px]">{tName}</Badge>
+                      </div>
+                      <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                        {p.traderName} · {p.method} · {new Date(p.createdAt).toLocaleDateString()}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-3 shrink-0">
+                      <span className="font-mono text-sm font-semibold tabular-nums">
+                        {formatCurrency(p.amount, p.currency)}
+                      </span>
+                      <StatusBadge tone={payoutStatusTone(p.status)}>{p.status}</StatusBadge>
+                    </div>
+                  </button>
+                );
+              })}
+            </CardContent>
+          </Card>
+        </PageContent>
+      </Page>
+    );
+  }
+
+  const evidenceBlock = payout.evidence ? (
+    <div className="mt-4 rounded-lg border bg-muted/40 p-4 text-sm text-muted-foreground">
+      <p className="mb-1 flex items-center gap-1 font-medium text-foreground">
         <Share2 className="h-4 w-4" /> Evidence Attachments
       </p>
-      <ul className="list-disc list-inside space-y-1">
+      <ul className="list-inside list-disc space-y-1 text-xs">
         <li>
-          <strong>{payout.evidence.type}:</strong> {payout.evidence.reference}
+          <strong>{payout.evidence.type}:</strong> <span className="font-mono">{payout.evidence.reference}</span>
         </li>
-        <li>
-          <strong>Attached:</strong>{" "}
-          {new Date(payout.evidence.attachedAt).toLocaleString()}
+        <li className="tabular-nums">
+          <strong>Attached:</strong> {new Date(payout.evidence.attachedAt).toLocaleString()}
         </li>
       </ul>
     </div>
@@ -125,12 +185,31 @@ export function PayoutDetailPage({ params }: { params: Record<string, string> })
   return (
     <Page>
       <PageHeader
-        title={`Payout Detail: ${payout?.reference ?? payoutId}`}
-        description={`View the complete money-movement ledger for payout ${payout?.reference ?? payoutId}. (PS-02)`}
+        title={`Payout Detail: ${payout.reference}`}
+        description={`Complete money-movement ledger and settlement telemetry for ${payout.reference}.`}
         icon={ArrowRight}
+        actions={
+          <div className="flex items-center gap-2">
+            <StatusBadge tone={payoutStatusTone(payout.status)}>{payout.status}</StatusBadge>
+            <Button size="sm" variant="outline" onClick={() => navigate("payout-ledger")}>
+              <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
+              Back to Ledger
+            </Button>
+          </div>
+        }
       />
-      <PageContent className="p-4">
-        <Card className="p-0">
+      <PageContent>
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <MetricCard label="Tenant" value={tenantName} icon={Building2} />
+          <MetricCard label="Trader" value={payout.traderName} icon={User} />
+          <MetricCard label="Amount" value={formatCurrency(payout.amount, payout.currency)} icon={DollarSign} />
+          <MetricCard label="Method" value={payout.method} icon={Wallet} />
+        </div>
+
+        <Card>
+          <CardHeader className="pb-2">
+            <span className="text-sm font-medium">Ledger Entries</span>
+          </CardHeader>
           <CardContent>
             <DataTable
               columns={columns}
@@ -138,7 +217,7 @@ export function PayoutDetailPage({ params }: { params: Record<string, string> })
               rowKey={(e) => e.id}
               pageSize={25}
               searchableText={(e) => `${e.reference} ${e.traderName} ${e.tenantId}`}
-              emptyTitle={`No ledger entries for ${payout?.reference ?? payoutId}`}
+              emptyTitle={`No ledger entries for ${payout.reference}`}
               emptyDescription="No ledger entries found for this payout."
             />
           </CardContent>

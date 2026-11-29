@@ -4,23 +4,18 @@ import { useMemo } from "react";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
 import { Card, CardContent } from "@/components/ui/card";
-import { DataTable, type Column } from "@/components/platform/data-table";
-import { PayoutLedgerEntry } from "@/lib/platform/payout-ledger";
-import { useLedgerForTenant } from "@/lib/platform/payout-ledger";
+import { DataTable } from "@/components/platform/data-table";
 import { usePayouts } from "@/lib/platform/payout-store";
-import { tenants as allTenants } from "@/lib/platform/mock-data";
+import { exportToCsv } from "@/lib/platform/export-utils";
+import { recordAudit } from "@/lib/platform/console-store";
 import { formatCurrency } from "@/components/platform/status";
+import { toast } from "@/hooks/use-toast";
 import { Download, AlertTriangle, DollarSign } from "lucide-react";
 import { Button } from "@/components/ui/button";
-
-function ageDays(iso: string): number {
-  return Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000);
-}
 
 export function PayoutProfitSplitPage() {
   const { user } = usePlatform();
   const payouts = usePayouts();
-  const ledgerEntries = useLedgerForTenant("");
 
   const paid = useMemo(() => payouts.filter((p) => p.status === "paid"), [payouts]);
 
@@ -66,7 +61,7 @@ export function PayoutProfitSplitPage() {
     const q1 = sorted[Math.floor(sorted.length * 0.25)];
     const q3 = sorted[Math.floor(sorted.length * 0.75)];
     const iqr = q3 - q1;
-    const outliers = t.splits.filter(s => s > q3 + 1.5 * iqr || s < q1 - 1.5 * iqr).length;
+    const outliers = t.splits.filter((s) => s > q3 + 1.5 * iqr || s < q1 - 1.5 * iqr).length;
 
     return {
       tenantId: t.tenantId,
@@ -87,6 +82,30 @@ export function PayoutProfitSplitPage() {
 
   const outlierCount = tenantStats.reduce((s, t) => s + t.outliers, 0);
 
+  const handleExport = () => {
+    exportToCsv(
+      tenantStats,
+      [
+        { key: "tenantName", header: "Tenant", value: (t) => t.tenantName },
+        { key: "count", header: "Paid Payouts", value: (t) => t.count },
+        { key: "totalAmount", header: "Total Paid", value: (t) => t.totalAmount },
+        { key: "avgSplit", header: "Avg Split %", value: (t) => t.avgSplit.toFixed(1) },
+        { key: "minSplit", header: "Min Split %", value: (t) => t.minSplit.toFixed(1) },
+        { key: "maxSplit", header: "Max Split %", value: (t) => t.maxSplit.toFixed(1) },
+        { key: "outliers", header: "Outliers", value: (t) => t.outliers },
+      ],
+      `profit-split-governance-${new Date().toISOString().slice(0, 10)}.csv`,
+    );
+    recordAudit({
+      actor: user.name,
+      action: "payout.profit_split.exported",
+      target: "profit-split-governance",
+      severity: "info",
+      detail: `Exported profit-split report (${tenantStats.length} tenants).`,
+    });
+    toast({ title: "CSV exported", description: `Exported ${tenantStats.length} tenant profit-split rows.` });
+  };
+
   return (
     <Page>
       <PageHeader
@@ -94,14 +113,14 @@ export function PayoutProfitSplitPage() {
         description="Review profit-split configurations across tenants. Flag outlier splits and uneven distribution. (R10 PF-06)"
         icon={DollarSign}
         actions={
-          <Button variant="outline" size="sm" onClick={() => {}}>
-            <Download className="mr-1" /> Export CSV
+          <Button variant="outline" size="sm" onClick={handleExport} disabled={tenantStats.length === 0}>
+            <Download className="mr-1.5 h-3.5 w-3.5" /> Export CSV
           </Button>
         }
       />
-      <PageContent className="p-4">
-        <div className="grid gap-3 sm:grid-cols-4 mb-6">
-          <MetricCard label="Average Split %" value={avgSplitAll.toFixed(1)} icon={DollarSign} tone="positive" />
+      <PageContent>
+        <div className="grid gap-3 sm:grid-cols-3 mb-6">
+          <MetricCard label="Average Split %" value={`${avgSplitAll.toFixed(1)}%`} icon={DollarSign} tone="positive" />
           <MetricCard label="Tenants Reviewed" value={tenantStats.length} icon={DollarSign} tone="default" />
           <MetricCard label="Split Outliers" value={outlierCount} icon={AlertTriangle} tone={outlierCount > 0 ? "warning" : "default"} />
         </div>
@@ -113,29 +132,43 @@ export function PayoutProfitSplitPage() {
                 key: "tenant",
                 header: "Tenant",
                 cell: (t) => <span className="text-sm font-medium">{t.tenantName}</span>,
+                sortValue: (t) => t.tenantName,
               }, {
                 key: "count",
                 header: "Payouts",
-                cell: (t) => <span className="font-mono text-sm">{t.count}</span>,
+                cell: (t) => <span className="font-mono text-sm tabular-nums">{t.count}</span>,
                 numeric: true,
+                sortValue: (t) => t.count,
               }, {
                 key: "totalAmount",
                 header: "Total Paid",
                 numeric: true,
-                cell: (t) => <span className={`font-mono text-sm tabular-nums ${t.totalAmount > 50000 ? "text-rose-600" : "text-emerald-600"}`}>\n${formatCurrency(t.totalAmount, "USD")}\n</span>,
+                sortValue: (t) => t.totalAmount,
+                cell: (t) => (
+                  <span className={`font-mono text-sm tabular-nums ${t.totalAmount > 50000 ? "text-amber-600 dark:text-amber-400" : "text-emerald-600 dark:text-emerald-400"}`}>
+                    {formatCurrency(t.totalAmount, "USD")}
+                  </span>
+                ),
               }, {
                 key: "avgSplit",
                 header: "Avg Split %",
                 numeric: true,
-                cell: (t) => <span className={`font-mono text-sm ${Math.abs(t.avgSplit - 80) > 10 ? "text-rose-600 font-semibold" : "text-emerald-600"}`}>\n{t.avgSplit.toFixed(1)}%\n</span>,
+                sortValue: (t) => t.avgSplit,
+                cell: (t) => (
+                  <span className={`font-mono text-sm tabular-nums ${Math.abs(t.avgSplit - 80) > 10 ? "text-rose-600 font-semibold" : "text-emerald-600"}`}>
+                    {t.avgSplit.toFixed(1)}%
+                  </span>
+                ),
               }, {
                 key: "range",
                 header: "Split Range",
-                cell: (t) => <span className="font-mono text-sm">{t.minSplit.toFixed(1)}% - {t.maxSplit.toFixed(1)}%</span>,
+                cell: (t) => <span className="font-mono text-sm tabular-nums">{t.minSplit.toFixed(1)}% – {t.maxSplit.toFixed(1)}%</span>,
               }, {
                 key: "outliers",
                 header: "Outliers",
-                cell: (t) => <span className={`font-mono text-sm ${t.outliers > 0 ? "text-rose-600 font-semibold" : "text-emerald-600"}`}>{t.outliers}</span>,
+                numeric: true,
+                sortValue: (t) => t.outliers,
+                cell: (t) => <span className={`font-mono text-sm tabular-nums ${t.outliers > 0 ? "text-rose-600 font-semibold" : "text-emerald-600"}`}>{t.outliers}</span>,
               }]}
               data={tenantStats}
               rowKey={(t) => t.tenantId}
@@ -147,15 +180,14 @@ export function PayoutProfitSplitPage() {
         </Card>
 
         <div className="mt-4 rounded-lg border bg-muted/40 p-4 text-sm text-muted-foreground">
-          <p className="font-medium mb-1 flex items-center gap-1">
+          <p className="font-medium mb-1 flex items-center gap-1 text-foreground">
             <AlertTriangle className="h-4 w-4" /> Governance Notes
           </p>
           <ul className="list-disc list-inside space-y-1">
-            <li>Profit-split percentage is the trader's share paid out by the tenant firm.</li>
+            <li>Profit-split percentage is the trader&apos;s share paid out by the tenant firm.</li>
             <li>Average split across all tenants: {avgSplitAll.toFixed(1)}%.</li>
             <li>Outliers are flagged using IQR method per tenant.</li>
             <li>This view supports PF-06: reviewing profit-split configurations for fairness and compliance.</li>
-            <li>Unfair or non-compliant split schemes are a regulatory flashpoint for prop firms.</li>
           </ul>
         </div>
       </PageContent>

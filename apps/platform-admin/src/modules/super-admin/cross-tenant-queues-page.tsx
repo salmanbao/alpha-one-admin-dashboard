@@ -85,14 +85,6 @@ export function CrossTenantQueuesPage() {
     navigate("cross-tenant-queues", next, { replace: true });
   };
 
-  // URL sync on mount (two-sided ?queue= param)
-  useEffect(() => {
-    const params = router.params;
-    if (params.queue) {
-      setQueueFilter(params.queue);
-    }
-  }, [router.params]);
-
   // Async seam (frontend-first): queue roll-up resolves via the mock layer.
   // Key to tenants.length so new tenants appear after creation.
   const {
@@ -462,7 +454,10 @@ export function CrossTenantQueuesPage() {
           <CardContent className="pt-0">
             <DataTable
               columns={cols}
-              data={rows.filter((r) => queueFilter ? r.tenant.plan === queueFilter || queueFilter === "all" : true)}
+              data={rows.filter((r) => {
+                if (!queueFilter || queueFilter === "all") return true;
+                return r[queueFilter as "kyc" | "risk" | "payouts" | "support"] > 0;
+              })}
               rowKey={(r) => r.tenant.id}
               pageSize={10}
               searchableText={(r) => r.tenant.name}
@@ -507,19 +502,18 @@ export function CrossTenantQueuesPage() {
                   >
                     <span className="font-medium text-foreground">
                       {r.tenant.name}</span>
-                    <div className="mt-1">
+                    <div className="mt-1 flex items-center gap-1.5">
                       <StatusBadge
-                        tone={oldest > QUEUE_THRESHOLDS.payoutsOverThreshold ? "danger" : "default"}
-                        className="text-amber-600"
+                        tone={oldest > QUEUE_THRESHOLDS.payoutsOverThreshold ? "warning" : "default"}
                       >
                         {oldest}h oldest
                       </StatusBadge>
+                      {r.slaBreached && (
+                        <StatusBadge tone="danger">
+                          <AlertTriangle className="h-2.5 w-2.5" /> SLA
+                        </StatusBadge>
+                      )}
                     </div>
-                    {r.slaBreached && (
-                      <StatusBadge tone="danger" className="text-green-600">
-                        <AlertTriangle className="h-2 w-2" /> SLA
-                      </StatusBadge>
-                    )}
                   </div>
                 );
               })}

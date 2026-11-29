@@ -20,6 +20,7 @@ import {
 } from "@/lib/platform/payout-store";
 import { tenants as allTenants } from "@/lib/platform/mock-data";
 import { Download, AlertTriangle, Gavel, PlayCircle, Clock, Search } from "lucide-react";
+import { PromptDialog } from "@/components/platform/prompt-dialog";
 
 const IN_FLIGHT: PlatformPayoutStatus[] = ["pending", "approved", "processing", "on-hold"];
 
@@ -34,6 +35,7 @@ export function PayoutComplianceHoldPage() {
   const [search, setSearch] = useState("");
   const [tenantFilter, setTenantFilter] = useState("all");
   const [holdTypeFilter, setHoldTypeFilter] = useState("all");
+  const [releasing, setReleasing] = useState<PlatformPayout | null>(null);
 
   const onHold = useMemo(
     () => payouts.filter((p) => p.status === "on-hold"),
@@ -179,10 +181,7 @@ export function PayoutComplianceHoldPage() {
               size="sm"
               variant="outline"
               className="h-7 px-2 text-[10px]"
-              onClick={() => {
-                const reason = prompt(`Release ${p.reference}? Reason required:`);
-                if (reason) release(p, reason);
-              }}
+              onClick={() => setReleasing(p)}
             >
               <PlayCircle className="mr-1 h-3 w-3" /> Release
             </Button>
@@ -221,13 +220,23 @@ export function PayoutComplianceHoldPage() {
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input placeholder="Search reference, trader, tenant…" value={search} onChange={(e) => setSearch(e.target.value)} className="pl-9" />
           </div>
-          <select value={tenantFilter} onChange={(e) => setTenantFilter(e.target.value)} className="border rounded px-3 py-2 text-sm w-[180px]">
+          <select
+            value={tenantFilter}
+            onChange={(e) => setTenantFilter(e.target.value)}
+            className="h-9 rounded-md border border-input bg-background px-3 py-1.5 text-sm w-[180px]"
+            aria-label="Filter by tenant"
+          >
             <option value="all">All tenants</option>
             {allTenants.filter((t) => t.id !== "platform").map((t) => (
               <option key={t.id} value={t.id}>{t.name}</option>
             ))}
           </select>
-          <select value={holdTypeFilter} onChange={(e) => setHoldTypeFilter(e.target.value)} className="border rounded px-3 py-2 text-sm w-[180px]">
+          <select
+            value={holdTypeFilter}
+            onChange={(e) => setHoldTypeFilter(e.target.value)}
+            className="h-9 rounded-md border border-input bg-background px-3 py-1.5 text-sm w-[180px]"
+            aria-label="Filter by hold type"
+          >
             <option value="all">All holds</option>
             <option value="compliance">Compliance/KYC/AML</option>
             <option value="review-needed">Review Needed (7d+)</option>
@@ -260,6 +269,25 @@ export function PayoutComplianceHoldPage() {
           </ul>
         </div>
       </PageContent>
+      <PromptDialog
+        open={releasing !== null}
+        onOpenChange={(open) => {
+          if (!open) setReleasing(null);
+        }}
+        title={releasing ? `Release hold on ${releasing.reference}` : "Release compliance hold"}
+        description={
+          releasing
+            ? `Returns ${formatCurrency(releasing.amount, releasing.currency)} for ${releasing.traderName} to the payout queue and logs an audit entry.`
+            : undefined
+        }
+        label="Release reason"
+        placeholder="e.g., KYC/AML re-verification passed"
+        defaultValue=""
+        confirmLabel="Release payout"
+        onConfirm={(reason) => {
+          if (releasing) release(releasing, reason);
+        }}
+      />
     </Page>
   );
 }

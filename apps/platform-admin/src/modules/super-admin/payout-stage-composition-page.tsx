@@ -10,6 +10,9 @@ import { tenants as allTenants } from "@/lib/platform/mock-data";
 import { formatCurrency } from "@/components/platform/status";
 import { Download, Clock, TrendingUp, DollarSign } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { exportToCsv } from "@/lib/platform/export-utils";
+import { recordAudit } from "@/lib/platform/console-store";
+import { toast } from "@/hooks/use-toast";
 
 const STAGE_ORDER: string[] = ["request", "approved", "processing", "paid", "rejected", "cancelled", "on-hold", "failed"];
 
@@ -69,6 +72,28 @@ export function PayoutStageCompositionPage() {
     ];
   }, []);
 
+  const handleExport = () => {
+    const sorted = [...byStage].sort((a, b) => stageKey(a[0]) - stageKey(b[0]));
+    exportToCsv(
+      sorted,
+      [
+        { key: "stage", header: "Stage", value: (e) => e[0] },
+        { key: "count", header: "Count", value: (e) => e[1].count },
+        { key: "amount", header: "Amount", value: (e) => e[1].amount },
+        { key: "tenants", header: "Tenants", value: (e) => e[1].tenants.size },
+      ],
+      `payout-stage-composition-${new Date().toISOString().slice(0, 10)}.csv`,
+    );
+    recordAudit({
+      actor: user.name,
+      action: "payout.stage_composition.exported",
+      target: "stage-composition",
+      severity: "info",
+      detail: `Exported stage composition breakdown (${sorted.length} stages).`,
+    });
+    toast({ title: "CSV exported", description: `Exported ${sorted.length} payout stage rows.` });
+  };
+
   return (
     <Page>
       <PageHeader
@@ -76,8 +101,8 @@ export function PayoutStageCompositionPage() {
         description="Request vs execution split: intake (trader asks), adjudication (firm approves) and execution (money moves) are separated for analysis. (R10 PW-10)"
         icon={Clock}
         actions={
-          <Button variant="outline" size="sm" onClick={() => {}} disabled={false}>
-            Export CSV
+          <Button variant="outline" size="sm" onClick={handleExport} disabled={byStage.length === 0}>
+            <Download className="mr-1.5 h-3.5 w-3.5" /> Export CSV
           </Button>
         }
       />

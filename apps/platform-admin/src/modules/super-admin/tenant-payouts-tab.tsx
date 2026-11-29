@@ -72,7 +72,9 @@ const columns: Column<PayoutLedgerEntry>[] = (() => {
       header: "Amount",
       numeric: true,
       cell: (e) => (
-        <span className={`font-mono text-sm tabular-nums ${e.signedAmount < 0 ? "text-destructive" : "text-emerald-600"}`}>\n          {e.signedAmount >= 0 ? "+" : ""}{formatCurrency(Math.abs(e.signedAmount), e.currency)}\n        </span>
+        <span className={`font-mono text-sm tabular-nums ${e.signedAmount < 0 ? "text-destructive" : "text-emerald-600"}`}>
+          {e.signedAmount >= 0 ? "+" : ""}{formatCurrency(Math.abs(e.signedAmount), e.currency)}
+        </span>
       ),
       sortValue: (e) => e.signedAmount,
     },

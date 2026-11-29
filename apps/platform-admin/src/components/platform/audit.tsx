@@ -18,6 +18,7 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { useSavedViews } from "@/lib/platform/saved-views";
 import { usePlatform } from "@/lib/platform/platform-context";
+import { PromptDialog } from "@/components/platform/prompt-dialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -71,6 +72,11 @@ export function AuditLogTable({ entries }: { entries: AuditEntry[] }) {
   const [actorFilter, setActorFilter] = useState<string>("");
   const [dateRange, setDateRange] = useState<string>("all");
   const { views, saveView, deleteView, renameView, applyView } = useSavedViews("audit-log", user?.id ?? "anon");
+  const [promptState, setPromptState] = useState<
+    | { kind: "save"; defaultValue: string }
+    | { kind: "rename"; viewId: string; defaultValue: string }
+    | null
+  >(null);
 
   // Derive unique modules and actors for filter dropdowns
   const modules = useMemo(() => Array.from(new Set(entries.map((e) => e.module).filter(Boolean) as string[])), [entries]);
@@ -217,11 +223,9 @@ export function AuditLogTable({ entries }: { entries: AuditEntry[] }) {
           variant="outline"
           className="h-8 gap-1 text-xs"
           disabled={activeFilters === 0}
-          onClick={() => {
-            const name = window.prompt("Name this view:", `View ${views.length + 1}`);
-            if (!name) return;
-            saveView(name, { severity: severityFilter, module: moduleFilter, actor: actorFilter, dateRange });
-          }}
+          onClick={() =>
+            setPromptState({ kind: "save", defaultValue: `View ${views.length + 1}` })
+          }
         >
           <Save className="h-3 w-3" /> Save
         </Button>
@@ -257,8 +261,7 @@ export function AuditLogTable({ entries }: { entries: AuditEntry[] }) {
                   className="ml-1 shrink-0 rounded p-0.5 hover:bg-primary/10 hover:text-primary"
                   onClick={(e) => {
                     e.stopPropagation();
-                    const newName = window.prompt("Rename view:", v.name);
-                    if (newName && newName.trim()) renameView(v.id, newName.trim());
+                    setPromptState({ kind: "rename", viewId: v.id, defaultValue: v.name });
                   }}
                   aria-label={`Rename view ${v.name}`}
                 >
@@ -289,6 +292,30 @@ export function AuditLogTable({ entries }: { entries: AuditEntry[] }) {
         emptyTitle="No audit events match"
         emptyDescription="Adjust your search, or widen the date range to include older activity."
         pageSize={10}
+      />
+
+      <PromptDialog
+        open={promptState !== null}
+        onOpenChange={(open) => {
+          if (!open) setPromptState(null);
+        }}
+        title={promptState?.kind === "rename" ? "Rename saved view" : "Save audit filter view"}
+        description="Saved views appear in the Views menu for one-click filtering."
+        label="View name"
+        defaultValue={promptState?.defaultValue ?? ""}
+        confirmLabel={promptState?.kind === "rename" ? "Rename" : "Save view"}
+        onConfirm={(name) => {
+          if (promptState?.kind === "rename") {
+            renameView(promptState.viewId, name);
+          } else {
+            saveView(name, {
+              severity: severityFilter,
+              module: moduleFilter,
+              actor: actorFilter,
+              dateRange,
+            });
+          }
+        }}
       />
     </div>
   );

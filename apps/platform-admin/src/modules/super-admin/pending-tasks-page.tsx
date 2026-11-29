@@ -41,10 +41,10 @@ const categoryIcons: Record<PendingTask["category"], React.ReactElement> = {
 };
 
 const statusIndicators: Record<PendingTask["status"], string> = {
-  pending: "bg-gray-100 text-gray-800",
-  "in-progress": "bg-blue-100 text-blue-800",
-  blocked: "bg-red-100 text-red-800",
-  reviewed: "bg-green-100 text-green-800",
+  pending: "bg-muted text-muted-foreground border-border",
+  "in-progress": "bg-sky-500/15 text-sky-600 dark:text-sky-400 border-sky-500/30",
+  blocked: "bg-rose-500/15 text-rose-600 dark:text-rose-400 border-rose-500/30",
+  reviewed: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30",
 };
 
 export function PendingTasksPage() {
@@ -89,12 +89,11 @@ export function PendingTasksPage() {
             >
               <div className="flex items-start gap-3">
                 <div className="flex-shrink-0">
-                  <Badge
-                    variant="outline"
-                    className={`h-5 w-5 rounded ${statusIndicators[task.status]} flex items-center justify-center text-[10px]`}
+                  <div
+                    className={`h-7 w-7 rounded-md border ${statusIndicators[task.status]} flex items-center justify-center`}
                   >
                     {categoryIcons[task.category]}
-                  </Badge>
+                  </div>
                 </div>
                 <div className="flex-1 min-w-0">
                   <h3 className="font-medium text-foreground truncate line-clamp-1">

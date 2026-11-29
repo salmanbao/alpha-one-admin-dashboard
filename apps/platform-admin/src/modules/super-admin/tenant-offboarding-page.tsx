@@ -12,6 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { DataTable, type Column } from "@/components/platform/data-table";
 import { SensitiveActionDialog } from "@/components/platform/sensitive-action-dialog";
+import { PromptDialog } from "@/components/platform/prompt-dialog";
 import { useConsoleStore } from "@/lib/platform/console-store";
 import { useSavedViews } from "@/lib/platform/saved-views";
 import { daysUntilPurge } from "@/lib/platform/retention";
@@ -62,6 +63,7 @@ export function TenantOffboardingPage() {
   const { approvals } = consoleStore;
 
   const [pending, setPending] = useState<PendingAction | null>(null);
+  const [saveViewOpen, setSaveViewOpen] = useState(false);
 
   const tenantRoster = tenants.filter((t) => t.id !== "platform");
 
@@ -241,13 +243,9 @@ useEffect(() => {
                     size="sm"
                     variant="outline"
                     className="h-8 gap-1 text-xs"
-                    onClick={() => {
-                      const name = window.prompt("Name this view:", `View ${views.length + 1}`);
-                      if (!name) return;
-                      saveView(name, { status: "all", purge: "all" });
-                    }}
+                    onClick={() => setSaveViewOpen(true)}
                   >
-                    <Filter className="h-3 w-3" /> Views
+                    <Filter className="h-3 w-3" /> Save View
                   </Button>
                 </div>
               </CardHeader>
@@ -334,6 +332,19 @@ useEffect(() => {
           />
         )}
       </PageContent>
+      <PromptDialog
+        open={saveViewOpen}
+        onOpenChange={setSaveViewOpen}
+        title="Save offboarding view"
+        description="Save current offboarding queue filters for reuse."
+        label="View name"
+        defaultValue={`View ${views.length + 1}`}
+        confirmLabel="Save view"
+        onConfirm={(name) => {
+          saveView(name, { status: "all", purge: "all" });
+          toast({ title: "View saved", description: `Saved offboarding view "${name}".` });
+        }}
+      />
     </Page>
   );
 }

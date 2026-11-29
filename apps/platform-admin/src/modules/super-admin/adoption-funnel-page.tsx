@@ -37,6 +37,7 @@ import { EmptyState } from "@/components/platform/guards";
 import { PageAsyncBoundary } from "@/components/platform/guards";
 import { funnelStageOf, funnelSummaries, ENGAGED_MODULE_THRESHOLD } from "@/lib/platform/adoption-stages";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
+import { PromptDialog } from "@/components/platform/prompt-dialog";
 
 interface AdoptionStage {
   id: string;
@@ -74,6 +75,7 @@ export function AdoptionFunnelPage() {
   const { user } = usePlatform();
   const tenants = useTenants();
   const { views, saveView } = useSavedViews("adoption-funnel", user?.id ?? "anon");
+  const [saveDialogOpen, setSaveDialogOpen] = useState(false);
 
   // URL state
   const router = useRouter();
@@ -527,17 +529,9 @@ export function AdoptionFunnelPage() {
                           ))
                         )}
                         <DropdownMenuSeparator />
-                        <DropdownMenuItem 
+                        <DropdownMenuItem
                           className="flex items-center gap-2"
-                          onClick={() => {
-                            const name = window.prompt("Name this view:", `View ${views.length + 1}`);
-                            if (!name) return;
-                            const currentFilters: Record<string, string> = {};
-                            if (stageParam) currentFilters.stage = stageParam;
-                            if (riskParam) currentFilters.risk = riskParam;
-                            if (searchParam) currentFilters.search = searchParam;
-                            saveView(name, currentFilters);
-                          }}
+                          onClick={() => setSaveDialogOpen(true)}
                         >
                           <Plus className="h-3 w-3" /> Save current filters
                         </DropdownMenuItem>
@@ -573,6 +567,22 @@ export function AdoptionFunnelPage() {
         </div>
         </PageAsyncBoundary>
       </PageContent>
+      <PromptDialog
+        open={saveDialogOpen}
+        onOpenChange={setSaveDialogOpen}
+        title="Save funnel view"
+        description="Store the current stage, risk, and search filters for quick recall."
+        label="View name"
+        defaultValue={`View ${views.length + 1}`}
+        confirmLabel="Save view"
+        onConfirm={(name) => {
+          const currentFilters: Record<string, string> = {};
+          if (stageParam) currentFilters.stage = stageParam;
+          if (riskParam) currentFilters.risk = riskParam;
+          if (searchParam) currentFilters.search = searchParam;
+          saveView(name, currentFilters);
+        }}
+      />
     </Page>
   );
 }

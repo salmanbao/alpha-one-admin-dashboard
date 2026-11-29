@@ -166,9 +166,7 @@ export function Sidebar() {
   useEffect(() => {
     const owner = groups.find((g) => g.items.some((c) => isActive(c.href)));
     if (!owner) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     setOpenGroups((prev) => (prev.has(owner.label) ? prev : new Set([...prev, owner.label])));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [router.view, groups]);
 
   useEffect(() => {

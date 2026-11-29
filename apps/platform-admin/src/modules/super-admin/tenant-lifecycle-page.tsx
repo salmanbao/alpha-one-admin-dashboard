@@ -43,6 +43,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { SensitiveActionDialog } from "@/components/platform/sensitive-action-dialog";
+import { PromptDialog } from "@/components/platform/prompt-dialog";
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -285,8 +286,7 @@ export function TenantLifecyclePage() {
 
   const tenantRoster = tenants.filter((t) => t.id !== "platform");
   const { views, saveView, deleteView, renameView, applyView } = useSavedViews("tenant-lifecycle", user?.id ?? "anon");
-  const [viewName, setViewName] = useState("");
-  const [editingViewId, setEditingViewId] = useState<string | null>(null);
+  const [saveViewOpen, setSaveViewOpen] = useState(false);
 
   /* ---- Bucket tenants into lifecycle stages ---- */
   const buckets = useMemo(() => {
@@ -1007,13 +1007,9 @@ export function TenantLifecyclePage() {
                 size="sm"
                 variant="outline"
                 className="h-8 gap-1 text-xs"
-                onClick={() => {
-                  const name = window.prompt("Name this view:", `View ${views.length + 1}`);
-                  if (!name) return;
-                  saveView(name, { activeFilter, columns: columns.map(c => c.key).join(",") });
-                }}
+                onClick={() => setSaveViewOpen(true)}
               >
-                <Bookmark className="h-3 w-3" /> Views
+                <Bookmark className="h-3 w-3" /> Save View
               </Button>
             </div>
           </div>
@@ -1088,10 +1084,7 @@ export function TenantLifecyclePage() {
             )}
             <DropdownMenuItem
               className="text-xs flex items-center gap-1"
-              onClick={() => {
-                setViewName("");
-                setEditingViewId(null);
-              }}
+              onClick={() => setSaveViewOpen(true)}
             >
               <Plus className="h-3 w-3" /> Save current filters
             </DropdownMenuItem>
@@ -1211,6 +1204,19 @@ export function TenantLifecyclePage() {
             title: "Approval requested",
             description: `${request.actionLabel} — a second operator must approve within 10 minutes.`,
           });
+        }}
+      />
+      <PromptDialog
+        open={saveViewOpen}
+        onOpenChange={setSaveViewOpen}
+        title="Save lifecycle view"
+        description="Save your current stage filter and visible column configuration."
+        label="View name"
+        defaultValue={`View ${views.length + 1}`}
+        confirmLabel="Save view"
+        onConfirm={(name) => {
+          saveView(name, { activeFilter, columns: columns.map((c) => c.key).join(",") });
+          toast({ title: "View saved", description: `Saved lifecycle view "${name}".` });
         }}
       />
     </Page>
