@@ -11,10 +11,8 @@
 
 import { useState, useEffect } from "react";
 import { AlertTriangle, Trash2, UserX, ShieldAlert, Zap, Ban, CircleAlert } from "lucide-react";
-import { ErrorAlert } from "./error-alert";
 import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
+import { FormTextArea } from "@pfaas/ui/platform-form-field";
 import {
   AlertDialog,
   AlertDialogContent,
@@ -176,44 +174,40 @@ export function DestructiveActionDialog({
             <div className="space-y-2">
               <p>{effectiveConsequence}</p>
               {context && <div className="text-sm text-muted-foreground">{context}</div>}
-              <ErrorAlert
-                title="Reason required"
-                description="Your reason will be recorded in the audit trail and shown to affected parties where applicable."
-                tone="warning"
-              />
+              <div
+                className="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-xs"
+                role="alert"
+              >
+                <span className="font-medium">This action requires a reason.</span> Your reason will
+                be recorded in the audit trail and shown to affected parties where applicable.
+              </div>
             </div>
           </AlertDialogDescription>
         </AlertDialogHeader>
 
         <div className="space-y-3 py-2">
-          <div className="space-y-1.5">
-            <Label htmlFor={dialogId} className="text-xs text-muted-foreground">
-              {reasonLabel}
-            </Label>
-            <Textarea
-              id={dialogId}
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
-              onBlur={() => setTouched(true)}
-              placeholder={reasonPlaceholder}
-              className={`min-h-[80px] ${showError ? "border-destructive focus:border-destructive" : ""}`}
-              aria-required="true"
-              aria-invalid={showError}
-              aria-describedby={showError ? `${dialogId}-error` : undefined}
-              disabled={loading}
-            />
-            {showError && (
-              <ErrorAlert
-                title={`Reason must be at least ${minReasonLength} characters`}
-                tone="destructive"
-                className="text-xs font-medium text-destructive"
-                ariaLive="polite"
-              />
-            )}
-            <p className="text-[11px] text-muted-foreground">
-              {reason.trim().length} / {minReasonLength} min characters
-            </p>
-          </div>
+          {/* Shared FormTextArea — same inline validation chrome as every
+              other dashboard: destructive border while invalid, message in
+              role="alert", live counter with progressive help text. */}
+          <FormTextArea
+            id={dialogId}
+            label={reasonLabel}
+            required
+            value={reason}
+            onChange={setReason}
+            onBlur={() => setTouched(true)}
+            placeholder={reasonPlaceholder}
+            disabled={loading}
+            rows={3}
+            counter={{ count: reason.trim().length, min: minReasonLength }}
+            helpText={`${minReasonLength} characters minimum — your reason is recorded in the audit trail.`}
+            error={
+              showError
+                ? `Reason must be at least ${minReasonLength} characters.`
+                : undefined
+            }
+            className="min-h-[80px]"
+          />
         </div>
 
         <AlertDialogFooter>

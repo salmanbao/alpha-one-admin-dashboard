@@ -284,7 +284,7 @@ export function ForgotPasswordPage() {
                     passwordForm.errors.confirmPassword ?? matchError
                   }
                 />
-                <Button className="w-full">Update password</Button>
+                <Button type="submit" className="w-full">Update password</Button>
                 <p className="text-center text-[11px] text-muted-foreground">
                   All other sessions are signed out after the change.
                 </p>

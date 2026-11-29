@@ -17,6 +17,7 @@ import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Switch } from "@/components/ui/switch";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
@@ -41,6 +42,27 @@ export function InstalledAppsPage() {
   const [ack, setAck] = useState<Record<string, boolean>>({});
   const [uninstallTarget, setUninstallTarget] = useState<InstalledApp | null>(null);
   const [confirmName, setConfirmName] = useState("");
+  const [configTarget, setConfigTarget] = useState<InstalledApp | null>(null);
+  const [configWebhookUrl, setConfigWebhookUrl] = useState("");
+  const [configSyncMinutes, setConfigSyncMinutes] = useState("15");
+  const [configAutoRetry, setConfigAutoRetry] = useState(true);
+
+  const openConfigure = (app: InstalledApp) => {
+    setConfigTarget(app);
+    try {
+      const raw = window.localStorage.getItem(`pfaas:app-config:${app.id}`);
+      if (raw) {
+        const parsed = JSON.parse(raw) as { webhookUrl?: string; syncMinutes?: string; autoRetry?: boolean };
+        setConfigWebhookUrl(parsed.webhookUrl ?? `https://hooks.alpha1.io/apps/${app.appId}`);
+        setConfigSyncMinutes(parsed.syncMinutes ?? "15");
+        setConfigAutoRetry(parsed.autoRetry ?? true);
+        return;
+      }
+    } catch { /* ignore */ }
+    setConfigWebhookUrl(`https://hooks.alpha1.io/apps/${app.appId}`);
+    setConfigSyncMinutes("15");
+    setConfigAutoRetry(true);
+  };
 
   const columns: Column<InstalledApp>[] = [
     { key: "app", header: "App", sortValue: (r) => r.name, cell: (r) => <span className="text-sm font-medium">{r.name}<span className="ml-1.5 text-[10px] text-muted-foreground">v{r.version}</span></span> },
@@ -54,7 +76,7 @@ export function InstalledAppsPage() {
     { key: "actions", header: "", cell: (r) => (
       <div className="flex flex-wrap justify-end gap-1">
         {r.status === "update" && <Button size="sm" variant="outline" className="h-6 px-2 text-[10px]" onClick={() => { setUpdateTarget(r); setAck(Object.fromEntries((r.newScopes ?? []).map((s) => [s, false]))); }}><RefreshCw className="mr-1 h-3 w-3" />Update</Button>}
-        <Button size="sm" variant="ghost" className="h-6 px-2 text-[10px]" onClick={() => toast({ title: "Configure", description: `${r.name} configuration opened (dummy).` })}><Settings2 className="mr-1 h-3 w-3" />Configure</Button>
+        <Button size="sm" variant="ghost" className="h-6 px-2 text-[10px]" onClick={() => openConfigure(r)}><Settings2 className="mr-1 h-3 w-3" />Configure</Button>
         <Button size="sm" variant="ghost" className="h-6 px-2 text-[10px]" onClick={() => setReview(r)}><ShieldCheck className="mr-1 h-3 w-3" />Permissions</Button>
         <div className="flex items-center gap-1 px-1" title={r.status === "disabled" ? "Enable" : "Disable"}>
           <Switch checked={r.status !== "disabled"} onCheckedChange={(v) => {
@@ -106,7 +128,7 @@ export function InstalledAppsPage() {
         <DialogContent>
           <DialogHeader><DialogTitle>Update {updateTarget?.name}</DialogTitle><DialogDescription>v{updateTarget?.version} → v{updateTarget?.availableVersion}. Review the changelog and any new scopes.</DialogDescription></DialogHeader>
           <div className="space-y-3 text-sm">
-            <p className="text-xs text-muted-foreground">Changelog: security fixes, improved sync reliability, and minor UI updates (dummy).</p>
+            <p className="text-xs text-muted-foreground">Changelog: security fixes, improved sync reliability, and connector stability improvements.</p>
             {newScopes.length > 0 && (
               <div className="rounded-lg border border-amber-400/60 bg-amber-50 p-3 dark:bg-amber-950/30">
                 <p className="mb-2 text-xs font-semibold text-amber-800 dark:text-amber-200">New scopes added — re-consent required</p>
@@ -147,6 +169,49 @@ export function InstalledAppsPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* Configure App dialog */}
+      <Dialog open={!!configTarget} onOpenChange={(o) => !o && setConfigTarget(null)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Configure {configTarget?.name}</DialogTitle>
+            <DialogDescription>Manage webhook delivery, sync cadence, and retry policy for v{configTarget?.version}.</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 text-sm">
+            <div className="space-y-1">
+              <Label htmlFor="app-cfg-webhook">Webhook Callback URL</Label>
+              <Input id="app-cfg-webhook" value={configWebhookUrl} onChange={(e) => setConfigWebhookUrl(e.target.value)} />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="app-cfg-sync">Sync Interval (minutes)</Label>
+              <Input id="app-cfg-sync" type="number" min="1" value={configSyncMinutes} onChange={(e) => setConfigSyncMinutes(e.target.value)} />
+            </div>
+            <div className="flex items-center justify-between rounded-md border p-3">
+              <div>
+                <p className="text-xs font-medium">Automatic Failed Delivery Retry</p>
+                <p className="text-[11px] text-muted-foreground">Retry webhook deliveries with exponential backoff.</p>
+              </div>
+              <Switch checked={configAutoRetry} onCheckedChange={setConfigAutoRetry} />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setConfigTarget(null)}>Cancel</Button>
+            <Button onClick={() => {
+              if (!configTarget) return;
+              try {
+                window.localStorage.setItem(`pfaas:app-config:${configTarget.id}`, JSON.stringify({
+                  webhookUrl: configWebhookUrl,
+                  syncMinutes: configSyncMinutes,
+                  autoRetry: configAutoRetry,
+                }));
+              } catch { /* ignore */ }
+              recordAudit({ action: "marketplace.configure", entity: "installed-app", entityId: configTarget.id, summary: `Updated configuration for ${configTarget.name}.`, module: "settings" });
+              toast({ title: "Configuration saved", description: `${configTarget.name} settings updated.` });
+              setConfigTarget(null);
+            }}>Save Configuration</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </Page>
   );
 }

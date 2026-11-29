@@ -17,6 +17,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { toast } from "@/hooks/use-toast";
+import { exportToCsv } from "@/lib/platform/export-utils";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { relativeTime } from "@/modules/integrations/format";
 import { recordAudit } from "@/lib/audit";
@@ -82,7 +83,7 @@ export function SegmentsPage() {
   return (
     <Page>
       <PageHeader title="Segments" description="Reusable audience definitions with freshness, usage and consent coverage." icon={Layers}
-        actions={<div className="flex gap-2"><Button variant="outline" size="sm" onClick={() => toast({ title: "CSV export started", description: "Members CSV will download shortly (dummy)." })}><Download className="mr-1 h-4 w-4" />Export members CSV</Button><Button size="sm" onClick={() => navigate("marketing-audience-builder")}><Plus className="mr-1 h-4 w-4" />New Segment</Button></div>}
+        actions={<div className="flex gap-2"><Button variant="outline" size="sm" onClick={() => exportToCsv(rows, [{ key: "id", header: "ID", value: (s) => s.id }, { key: "name", header: "Segment", value: (s) => s.name }, { key: "owner", header: "Owner", value: (s) => s.owner }, { key: "size", header: "Members", value: (s) => s.size }, { key: "status", header: "Status", value: (s) => s.status }], "segments-export.csv")}><Download className="mr-1 h-4 w-4" />Export members CSV</Button><Button size="sm" onClick={() => navigate("marketing-audience-builder")}><Plus className="mr-1 h-4 w-4" />New Segment</Button></div>}
       />
       <PageContent>
         <div className="flex flex-wrap items-center gap-2">
@@ -105,7 +106,7 @@ export function SegmentsPage() {
             selectable selectedIds={selected} onSelectionChange={setSelected}
             bulkToolbar={<>
               <Button size="sm" variant="outline" className="h-6 text-[10px]" onClick={() => { selected.forEach(recomputeSegment); toast({ title: "Recomputed", description: `${selected.length} segments refreshed.` }); setSelected([]); refresh(); }}>Recompute</Button>
-              <Button size="sm" variant="outline" className="h-6 text-[10px]" onClick={() => toast({ title: "Export queued", description: `${selected.length} segment exports.` })}>Export CSV</Button>
+              <Button size="sm" variant="outline" className="h-6 text-[10px]" onClick={() => exportToCsv(rows.filter((s) => selected.includes(s.id)), [{ key: "id", header: "ID", value: (s) => s.id }, { key: "name", header: "Segment", value: (s) => s.name }, { key: "size", header: "Members", value: (s) => s.size }], "selected-segments.csv")}>Export CSV</Button>
               <Button size="sm" variant="outline" className="h-6 text-[10px] text-destructive" onClick={() => tryDelete(selected)}>Delete</Button>
             </>} />
         )}

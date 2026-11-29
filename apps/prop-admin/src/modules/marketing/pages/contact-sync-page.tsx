@@ -18,6 +18,7 @@ import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { toast } from "@/hooks/use-toast";
+import { exportToCsv } from "@/lib/platform/export-utils";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { relativeTime } from "@/modules/integrations/format";
 import { recordAudit } from "@/lib/audit";
@@ -82,7 +83,7 @@ export function ContactSyncPage() {
   return (
     <Page>
       <PageHeader title="Contact Sync" description="Keep ESPs and the CRM aligned with your segment definitions." icon={ArrowLeftRight}
-        actions={<div className="flex gap-2"><Button variant="outline" size="sm" onClick={() => toast({ title: "Mapping templates", description: "Template library opened (dummy)." })}>Mapping templates</Button><Button size="sm" onClick={() => { dests.forEach((d) => startSync(d.id)); toast({ title: "Syncing all destinations", description: `${dests.length} destinations started.` }); refresh(); }}><RefreshCw className="mr-1 h-4 w-4" />Sync all now</Button></div>} />
+        actions={<div className="flex gap-2"><Button variant="outline" size="sm" onClick={() => navigate("marketing-templates")}>Mapping templates</Button><Button size="sm" onClick={() => { dests.forEach((d) => startSync(d.id)); toast({ title: "Syncing all destinations", description: `${dests.length} destinations started.` }); refresh(); }}><RefreshCw className="mr-1 h-4 w-4" />Sync all now</Button></div>} />
       <PageContent>
         {dests.length === 0 ? (
           <EmptyState title="No destinations connected" description="Connect an ESP or CRM to start syncing contacts." icon={Database}
@@ -94,7 +95,7 @@ export function ContactSyncPage() {
         <div className="rounded-lg border">
           <div className="flex items-center justify-between border-b px-3 py-2">
             <p className="text-sm font-semibold">Error queue <Badge variant="secondary" className="ml-1 text-[10px]">{errors.length}</Badge></p>
-            <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => toast({ title: "Errors CSV downloaded", description: `${errors.length} rows exported (dummy).` })}><Download className="mr-1 h-3 w-3" />Download errors CSV</Button>
+            <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => exportToCsv(errors, [{ key: "id", header: "ID", value: (e) => e.id }, { key: "contact", header: "Contact", value: (e) => e.contact }, { key: "dest", header: "Destination", value: (e) => e.destinationId }, { key: "reason", header: "Reason", value: (e) => e.reason }, { key: "attempts", header: "Attempts", value: (e) => e.attempts }], "contact-sync-errors.csv")}><Download className="mr-1 h-3 w-3" />Download errors CSV</Button>
           </div>
           <div className="p-2">
             {errors.length === 0 ? <p className="py-4 text-center text-xs text-muted-foreground">No sync errors.</p> :

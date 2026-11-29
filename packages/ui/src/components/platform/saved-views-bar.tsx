@@ -1,47 +1,23 @@
 "use client";
 
-/**
- * Saved-views bar — R2-W3-05.
- *
- * The connector hub had a working saved-views UI; every other surface
- * either had none or a "Save View" button that toasted "Current filters
- * saved as a view." without saving anything. This is the shared bar:
- * optional preset chips + one pill per saved view (click to apply, × to
- * delete) + an inline save field.
- *
- * Storage stays in each app's `useSavedViews` hook (`lib/platform/
- * saved-views.ts` — one shared implementation, localStorage, per user
- * and per surface scope). This component is presentational, so a
- * surface only serializes its filter state and applies it back.
- */
-
 import { useState } from "react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Separator } from "@/components/ui/separator";
-import { BookmarkPlus, X } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { Bookmark, Plus, Trash2 } from "lucide-react";
+import { Button } from "../ui/button";
+import { Input } from "../ui/input";
+import { cn } from "../../lib/utils";
 
-/** Structural twin of `SavedView` in `lib/platform/saved-views.ts`. */
-export interface SavedViewLike {
+export interface SavedViewItem {
   id: string;
   name: string;
   filters: Record<string, string>;
-  createdAt: number;
+  createdAt?: number;
 }
 
-export interface SavedViewsBarProps {
-  views: SavedViewLike[];
-  /** Serialized CURRENT filter state — what a save captures right now. */
-  currentFilters: Record<string, string>;
-  /** Apply a saved view's filters back to the page. */
-  onApply: (view: SavedViewLike) => void;
-  /** Persist `currentFilters` under `name`. */
-  onSave: (name: string, filters: Record<string, string>) => void;
-  onDelete: (id: string) => void;
-  /** Quick preset chips rendered before the saved views. */
-  presets?: { id: string; label: string; active: boolean; onPick: () => void; count?: number }[];
-  className?: string;
+export interface SavedViewPreset {
+  id: string;
+  label: string;
+  active?: boolean;
+  onPick: () => void;
 }
 
 export function SavedViewsBar({
@@ -52,11 +28,19 @@ export function SavedViewsBar({
   onDelete,
   presets,
   className,
-}: SavedViewsBarProps) {
+}: {
+  views: SavedViewItem[];
+  currentFilters: Record<string, string>;
+  onApply: (view: SavedViewItem) => void;
+  onSave: (name: string, filters: Record<string, string>) => void;
+  onDelete: (id: string) => void;
+  presets?: SavedViewPreset[];
+  className?: string;
+}) {
   const [saving, setSaving] = useState(false);
   const [name, setName] = useState("");
 
-  const submit = () => {
+  const handleSave = () => {
     const trimmed = name.trim();
     if (!trimmed) return;
     onSave(trimmed, currentFilters);
@@ -65,86 +49,75 @@ export function SavedViewsBar({
   };
 
   return (
-    <div
-      className={cn(
-        "flex flex-wrap items-center gap-1.5 rounded-lg border bg-card px-3 py-2",
-        className,
-      )}
-    >
-      <span className="mr-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-        Views
+    <div className={cn("flex flex-wrap items-center gap-2", className)}>
+      <span className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground">
+        <Bookmark className="h-3.5 w-3.5" />
+        Views:
       </span>
       {presets?.map((p) => (
-        <button
+        <Button
           key={p.id}
           type="button"
+          size="sm"
+          variant={p.active ? "secondary" : "outline"}
+          className="h-7 px-2.5 text-xs"
           onClick={p.onPick}
-          aria-pressed={p.active}
-          className={cn(
-            "rounded-full px-2.5 py-0.5 text-xs font-medium transition-colors",
-            p.active
-              ? "bg-primary text-primary-foreground"
-              : "bg-muted text-muted-foreground hover:text-foreground",
-          )}
         >
           {p.label}
-          {typeof p.count === "number" ? <span className="ml-1 opacity-80">({p.count})</span> : null}
-        </button>
+        </Button>
       ))}
-      {views.length > 0 ? <Separator orientation="vertical" className="mx-1 h-4" /> : null}
       {views.map((v) => (
-        <span
+        <div
           key={v.id}
-          className="group inline-flex items-center gap-1 rounded-full border bg-background px-2.5 py-0.5 text-xs text-foreground"
+          className="inline-flex items-center rounded-md border bg-card text-xs"
         >
-          <button type="button" onClick={() => onApply(v)} title={`Apply view “${v.name}”`}>
+          <button
+            type="button"
+            className="px-2.5 py-1 font-medium text-foreground hover:bg-muted"
+            onClick={() => onApply(v)}
+          >
             {v.name}
           </button>
           <button
             type="button"
-            aria-label={`Delete view ${v.name}`}
+            className="border-l px-1.5 py-1 text-muted-foreground hover:text-destructive"
             onClick={() => onDelete(v.id)}
-            className="text-muted-foreground hover:text-foreground"
+            aria-label={`Delete view ${v.name}`}
           >
-            <X className="h-3 w-3" />
+            <Trash2 className="h-3 w-3" />
           </button>
-        </span>
+        </div>
       ))}
       {saving ? (
-        <span className="ml-auto flex items-center gap-1.5">
+        <div className="flex items-center gap-1.5">
           <Input
-            autoFocus
             value={name}
             onChange={(e) => setName(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === "Enter") submit();
-              if (e.key === "Escape") {
-                setSaving(false);
-                setName("");
-              }
+              if (e.key === "Enter") handleSave();
+              if (e.key === "Escape") setSaving(false);
             }}
             placeholder="View name…"
-            aria-label="Saved view name"
-            className="h-7 w-40 text-xs"
+            className="h-7 w-36 text-xs"
+            autoFocus
           />
-          <Button size="sm" className="h-7 text-xs" disabled={!name.trim()} onClick={submit}>
+          <Button type="button" size="sm" className="h-7 px-2 text-xs" onClick={handleSave}>
             Save
           </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            className="h-7 text-xs"
-            onClick={() => {
-              setSaving(false);
-              setName("");
-            }}
-          >
+          <Button type="button" size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => setSaving(false)}>
             Cancel
           </Button>
-        </span>
+        </div>
       ) : (
-        <Button size="sm" variant="outline" className="ml-auto h-7 text-xs" onClick={() => setSaving(true)}>
-          <BookmarkPlus className="mr-1 h-3.5 w-3.5" /> Save view
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          className="h-7 px-2.5 text-xs"
+          onClick={() => setSaving(true)}
+        >
+          <Plus className="mr-1 h-3 w-3" />
+          Save view
         </Button>
       )}
     </div>

@@ -66,40 +66,6 @@ export function ActivityTimeline({ entries, max = 8 }: { entries: AuditEntry[]; 
   );
 }
 
-/**
- * Entity-scoped audit timeline — the audit trail for ONE record
- * (a payout, breach, KYC submission, …), merged from the seeded history
- * plus session decisions recorded via lib/audit.ts. Subscribes to the
- * audit version so a decision made anywhere updates the timeline live.
- * Returns null when the entity has no trail yet (keeps panels compact).
- */
-export function EntityAuditTimeline({
-  entity,
-  entityId,
-  max = 6,
-  title = "Activity",
-}: {
-  entity: string;
-  entityId: string;
-  max?: number;
-  title?: string;
-}) {
-  const { runtime } = usePlatform();
-  const auditVersion = useAuditVersion();
-  const tid = runtime.tenant?.id ?? "platform";
-  const entries = useMemo(() => {
-    void auditVersion; // re-run when a session entry is recorded
-    return getTenantAudit(tid).filter((e) => e.entity === entity && e.entityId === entityId);
-  }, [auditVersion, tid, entity, entityId]);
-  if (entries.length === 0) return null;
-  return (
-    <div className="rounded-lg border bg-card p-3">
-      <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">{title}</p>
-      <ActivityTimeline entries={entries} max={max} />
-    </div>
-  );
-}
-
 export function AuditLogTable({ entries }: { entries: AuditEntry[] }) {
   const { user } = usePlatform();
   const [severityFilter, setSeverityFilter] = useState<string>("all");
@@ -322,6 +288,8 @@ export function AuditLogTable({ entries }: { entries: AuditEntry[] }) {
         rowKey={(r) => r.id}
         searchableText={(r) => `${r.actor} ${r.action} ${r.entity} ${r.summary}`}
         searchPlaceholder="Search audit log…"
+        emptyTitle="No audit events match"
+        emptyDescription="Adjust your search, or widen the date range to include older activity."
         pageSize={10}
       />
     </div>
@@ -337,4 +305,28 @@ export function EntityChangeHistory({ entries }: { entries: AuditEntry[] }) {
     );
   }
   return <ActivityTimeline entries={entries} max={12} />;
+}
+
+export function EntityAuditTimeline({
+  entity,
+  entityId,
+  max = 6,
+}: {
+  entity: string;
+  entityId: string;
+  max?: number;
+}) {
+  const { runtime } = usePlatform();
+  const auditVersion = useAuditVersion();
+  const tid = runtime.tenant?.id ?? "platform";
+
+  const entries = useMemo(() => {
+    void auditVersion;
+    return getTenantAudit(tid).filter(
+      (entry) => entry.entity === entity && entry.entityId === entityId,
+    );
+  }, [tid, entity, entityId, auditVersion]);
+
+  if (entries.length === 0) return null;
+  return <ActivityTimeline entries={entries} max={max} />;
 }

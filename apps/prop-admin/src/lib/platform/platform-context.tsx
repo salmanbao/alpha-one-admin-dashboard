@@ -419,6 +419,14 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const navigate = useCallback((view: string, params: Record<string, string> = {}) => {
+    const qIdx = view.indexOf("?");
+    if (qIdx >= 0) {
+      const cleanView = view.slice(0, qIdx) || "overview";
+      const qsParams = Object.fromEntries(new URLSearchParams(view.slice(qIdx + 1)).entries());
+      const merged = { ...qsParams, ...params };
+      setRouter((r) => ({ view: cleanView, params: merged, history: [...r.history, cleanView].slice(-32) }));
+      return;
+    }
     setRouter((r) => ({ view, params, history: [...r.history, view].slice(-32) }));
   }, []);
 

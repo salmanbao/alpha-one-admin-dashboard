@@ -79,6 +79,15 @@ export function BootScreen({ onDone }: { onDone: () => void }) {
             style={{ width: `${Math.min((step / STEPS.length) * 100, 100)}%` }}
           />
         </div>
+        <div className="mt-4 flex justify-center">
+          <button
+            type="button"
+            onClick={onDone}
+            className="text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+          >
+            Skip startup sequence
+          </button>
+        </div>
       </div>
     </div>
   );

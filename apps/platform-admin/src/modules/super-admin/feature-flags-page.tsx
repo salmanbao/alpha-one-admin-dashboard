@@ -81,14 +81,14 @@ interface ConfirmState {
 /* Change history — named consumer of the flag lifecycle events        */
 /* ------------------------------------------------------------------ */
 
-function historyLine(e: { name: string; payload: Record<string, unknown>; at: string; actor: string }): string {
-  const p = e.payload;
+function historyLine(e: { name: string; payload?: Record<string, unknown>; at: string; actor: string }): string {
+  const p = e.payload ?? {};
   if (e.name === "feature-flag.rollout-stage")
-    return `Rollout ${String(p.from)}% → ${String(p.to)}% · affects ${String(p.affectedTenants)} tenant(s)`;
+    return `Rollout ${String(p.from ?? 0)}% → ${String(p.to ?? 0)}% · affects ${String(p.affectedTenants ?? 0)} tenant(s)`;
   if (e.name === "feature-flag.rollout-rollback")
-    return `Rolled back ${String(p.from)}% → ${String(p.to)}%${p.reason ? ` · ${String(p.reason)}` : ""}`;
-  if (p.change === "criterion") return `Rollback criterion updated → "${String(p.criterion)}"`;
-  return `${p.enabled ? "Enabled" : "Disabled"}${p.stage != null && p.enabled ? ` · rollout ${String(p.stage)}%` : ""} · affects ${String(p.affectedTenants)} tenant(s), ${String(p.affectedAccounts)} account(s)`;
+    return `Rolled back ${String(p.from ?? 0)}% → ${String(p.to ?? 0)}%${p.reason ? ` · ${String(p.reason)}` : ""}`;
+  if (p.change === "criterion") return `Rollback criterion updated → "${String(p.criterion ?? "")}"`;
+  return `${p.enabled ? "Enabled" : "Disabled"}${p.stage != null && p.enabled ? ` · rollout ${String(p.stage)}%` : ""} · affects ${String(p.affectedTenants ?? 0)} tenant(s), ${String(p.affectedAccounts ?? 0)} account(s)`;
 }
 
 function ChangeHistory({ events }: { events: ReturnType<typeof useLifecycleLog> }) {

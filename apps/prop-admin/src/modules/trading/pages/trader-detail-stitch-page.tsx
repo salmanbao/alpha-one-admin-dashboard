@@ -518,7 +518,7 @@ export function TraderDetailStitchPage() {
             icon="history"
             title="Change History"
             description="Last 12 changes recorded for this trader"
-            right={<StitchButton variant="surface" onClick={() => toast({ title: "Opening full audit log" })}>View Full Audit Log</StitchButton>}
+            right={<StitchButton variant="surface" onClick={() => navigate("audit")}>View Full Audit Log</StitchButton>}
           />
           <StitchTimeline
             items={audit.map((a) => ({

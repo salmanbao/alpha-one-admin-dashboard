@@ -126,7 +126,12 @@ export const BENCHMARK_METRICS: Record<BenchmarkMetricKey, BenchmarkMetricDef> =
     higherIsBetter: true,
     industry: 5000,
     planTargets: { starter: 3000, growth: 5000, scale: 8000, enterprise: 12000 },
-    format: (v) => formatCurrencyValue(v, "USD", { decimals: 0 }),
+    format: (v) =>
+      new Intl.NumberFormat("en-US", {
+        style: "currency",
+        currency: "USD",
+        maximumFractionDigits: 0,
+      }).format(v),
     gap: (v) => signed(v, 0, " USD"),
     why: "Income per trader, FX-normalised. Under the plan target means the roster is thinly monetised — check challenge pricing, subscription mix, and refund rate.",
     trendNote: "Cumulative FX-normalised income per trader, bucketed by week (30-day transaction window).",

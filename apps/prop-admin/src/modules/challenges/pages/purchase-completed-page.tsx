@@ -1,16 +1,47 @@
 "use client";
 
+import { useState } from "react";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { toast } from "@/hooks/use-toast";
 import { Page, PageHeader, PageContent } from "@/components/platform/page";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { CheckCircle2, ArrowRight, Download, Mail, Key } from "lucide-react";
+import { CheckCircle2, ArrowRight, Download, Mail } from "lucide-react";
 
 export function PurchaseCompletedPage() {
-  const { navigate, runtime } = usePlatform();
+  const { navigate, runtime, user } = usePlatform();
   const currency = runtime.tenant?.currency ?? "USD";
-  const order = { id: "ORD-48291", amount: 990, method: "Credit Card", timestamp: new Date().toLocaleString() };
+  const order = { id: "ORD-48291", amount: 990, method: "Credit Card", timestamp: new Date().toISOString() };
+  const [resentCount, setResentCount] = useState(0);
+
+  const handleDownloadReceipt = () => {
+    const content = [
+      `ALPHA ONE PROP FIRM — ORDER RECEIPT`,
+      `Order ID: ${order.id}`,
+      `Amount: $${order.amount} ${currency}`,
+      `Payment Method: ${order.method}`,
+      `Trader / Operator: ${user?.email ?? "trader@alpha1.io"}`,
+      `Timestamp: ${order.timestamp}`,
+    ].join("\n");
+    const blob = new Blob([content], { type: "text/plain;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `${order.id.toLowerCase()}-receipt.txt`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    toast({ title: "Receipt downloaded", description: `Saved ${order.id.toLowerCase()}-receipt.txt` });
+  };
+
+  const handleResendEmail = () => {
+    setResentCount((c) => c + 1);
+    toast({
+      title: "Confirmation email queued",
+      description: `Order receipt for ${order.id} dispatched to ${user?.email ?? "account email"}.`,
+    });
+  };
 
   return (
     <Page>
@@ -30,7 +61,7 @@ export function PurchaseCompletedPage() {
               <div><p className="text-muted-foreground">Amount</p><p className="font-medium">${order.amount} {currency}</p></div>
               <div><p className="text-muted-foreground">Method</p><p className="font-medium">{order.method}</p></div>
             </div>
-            <p className="text-xs text-muted-foreground">Purchased at {order.timestamp}</p>
+            <p className="text-xs text-muted-foreground">Purchased at {new Date(order.timestamp).toLocaleString()}</p>
           </CardContent>
         </Card>
 
@@ -52,15 +83,15 @@ export function PurchaseCompletedPage() {
               <div className="flex items-center gap-3 rounded-md border p-3">
                 <div className="flex h-7 w-7 items-center justify-center rounded-full bg-muted text-xs font-bold text-muted-foreground">3</div>
                 <div className="flex-1"><p className="text-sm font-medium">Start trading</p><p className="text-xs text-muted-foreground">Once your account is active, view your credentials and start trading</p></div>
-                <Button size="sm" variant="outline" disabled>Start trading</Button>
+                <Button size="sm" variant="outline" onClick={() => navigate("trading-credentials")}>View credentials</Button>
               </div>
             </div>
           </CardContent>
         </Card>
 
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" onClick={() => toast({ title: "Receipt downloaded" })}><Download className="mr-1 h-4 w-4" /> Download receipt</Button>
-          <Button variant="outline"><Mail className="mr-1 h-4 w-4" /> Email confirmation sent</Button>
+          <Button variant="outline" onClick={handleDownloadReceipt}><Download className="mr-1 h-4 w-4" /> Download receipt</Button>
+          <Button variant="outline" onClick={handleResendEmail}><Mail className="mr-1 h-4 w-4" /> {resentCount > 0 ? `Email confirmation resent (${resentCount})` : "Resend email confirmation"}</Button>
         </div>
       </PageContent>
     </Page>

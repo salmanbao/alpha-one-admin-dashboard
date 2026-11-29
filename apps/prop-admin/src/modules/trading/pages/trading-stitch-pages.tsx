@@ -1239,6 +1239,9 @@ export function PositionsStitchPage() {
   const [detail, setDetail] = React.useState<Position | null>(null);
   const [closeTarget, setCloseTarget] = React.useState<Position | null>(null);
   const [sltpTarget, setSltpTarget] = React.useState<Position | null>(null);
+  const [slInput, setSlInput] = React.useState("");
+  const [tpInput, setTpInput] = React.useState("");
+  const [sltpReason, setSltpReason] = React.useState("");
   const [bulkCloseOpen, setBulkCloseOpen] = React.useState(false);
 
   const filtered = React.useMemo(
@@ -1354,7 +1357,7 @@ export function PositionsStitchPage() {
                     <StitchButton variant="destructive" className="h-7 px-2" onClick={() => setCloseTarget(p)}>Close</StitchButton>
                     <RowIconMenu
                       items={[
-                        { label: "Modify SL/TP", icon: "tune", action: () => setSltpTarget(p) },
+                        { label: "Modify SL/TP", icon: "tune", action: () => { setSltpTarget(p); setSlInput(""); setTpInput(""); setSltpReason(""); } },
                         { label: "View Account", icon: "open_in_new", action: () => navigate("account-workspace") },
                       ]}
                     />
@@ -1441,15 +1444,19 @@ export function PositionsStitchPage() {
         footer={
           <>
             <StitchButton variant="surface" onClick={() => setSltpTarget(null)}>Cancel</StitchButton>
-            <StitchButton variant="primary" onClick={() => { setSltpTarget(null); toast({ title: "SL/TP updated" }); }}>Save</StitchButton>
+            <StitchButton variant="primary" onClick={() => {
+              const parts = [slInput && `SL ${slInput}`, tpInput && `TP ${tpInput}`].filter(Boolean).join(", ");
+              setSltpTarget(null);
+              toast({ title: "SL/TP updated", description: parts ? `${sltpTarget?.symbol}: ${parts}` : "Brackets updated." });
+            }}>Save</StitchButton>
           </>
         }
       >
         {sltpTarget ? (
           <div className="space-y-3">
-            <Field label="Stop Loss"><div className="flex gap-2"><Input className="stitch-input" placeholder="e.g. 1.0840" /><StitchButton variant="surface" onClick={() => {}}>Use current</StitchButton></div></Field>
-            <Field label="Take Profit"><div className="flex gap-2"><Input className="stitch-input" placeholder="e.g. 1.0920" /><StitchButton variant="surface" onClick={() => {}}>Use current</StitchButton></div></Field>
-            <Field label="Audit Reason"><Textarea className="stitch-input" placeholder="Optional note for the audit trail" /></Field>
+            <Field label="Stop Loss"><div className="flex gap-2"><Input className="stitch-input" value={slInput} onChange={(e) => setSlInput(e.target.value)} placeholder="e.g. 1.0840" /><StitchButton variant="surface" onClick={() => setSlInput(String(sltpTarget.currentPrice))}>Use current</StitchButton></div></Field>
+            <Field label="Take Profit"><div className="flex gap-2"><Input className="stitch-input" value={tpInput} onChange={(e) => setTpInput(e.target.value)} placeholder="e.g. 1.0920" /><StitchButton variant="surface" onClick={() => setTpInput(String(sltpTarget.currentPrice))}>Use current</StitchButton></div></Field>
+            <Field label="Audit Reason"><Textarea className="stitch-input" value={sltpReason} onChange={(e) => setSltpReason(e.target.value)} placeholder="Optional note for the audit trail" /></Field>
           </div>
         ) : null}
       </StitchSheet>

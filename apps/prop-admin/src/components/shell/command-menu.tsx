@@ -21,6 +21,8 @@ import { usePlatform, useUserSwitcher } from "@/lib/platform/platform-context";
 import { demoSwitchersEnabled } from "@/lib/platform/demo-switchers";
 import { resolveNavigation } from "@/lib/platform/navigation-engine";
 import { moduleRegistry } from "@/lib/platform/module-registry";
+import { hasPermission } from "@/lib/platform/permission-engine";
+import { resolveTermsInString } from "@/lib/platform/terminology";
 import { users as allUsers } from "@/lib/platform/mock-data";
 import {
   LayoutDashboard,
@@ -42,6 +44,7 @@ export function CommandMenu() {
     commandOpen,
     setCommandOpen,
     runtime,
+    tenant,
     navigate,
     setThemeMode,
     themeMode,
@@ -58,12 +61,14 @@ export function CommandMenu() {
 
   const actions: CommandAction[] = (() => {
     const out: CommandAction[] = [];
+    const seenViews = new Set<string>();
     // navigate actions
     for (const item of navItems) {
       if (item.effectiveHref) {
+        seenViews.add(item.effectiveHref.split("?")[0]);
         out.push({
           id: `nav-${item.id}`,
-          label: item.label,
+          label: resolveTermsInString(item.label, tenant),
           group: "Navigation",
           icon: item.icon ?? LayoutDashboard,
           run: () => {
@@ -76,9 +81,10 @@ export function CommandMenu() {
       }
       for (const c of item.children ?? []) {
         if (c.href) {
+          seenViews.add(c.href.split("?")[0]);
           out.push({
             id: `nav-${c.id}`,
-            label: `${item.label} › ${c.label}`,
+            label: resolveTermsInString(`${item.label} › ${c.label}`, tenant),
             group: "Navigation",
             icon: c.icon ?? item.icon,
             run: () => {
@@ -89,6 +95,36 @@ export function CommandMenu() {
             },
           });
         }
+      }
+    }
+    // Index route-only module views and settings sections so deep operational pages
+    // (Commercial Policy, Purchase Queue/History, Failed Payouts, Installed Apps, etc.)
+    // remain directly reachable from ⌘K even when omitted from the sidebar cap.
+    for (const mod of enabledModules) {
+      for (const r of mod.routes ?? []) {
+        if (!r.viewId || seenViews.has(r.viewId)) continue;
+        if (!hasPermission(runtime.user, r.permission)) continue;
+        seenViews.add(r.viewId);
+        out.push({
+          id: `route-${mod.manifest.id}-${r.viewId}`,
+          label: resolveTermsInString(`${mod.manifest.name} › ${r.label}`, tenant),
+          group: "Pages & Workflows",
+          icon: mod.manifest.icon ?? LayoutDashboard,
+          keywords: [r.viewId, mod.manifest.name, r.label],
+          run: () => navigate(r.viewId),
+        });
+      }
+      for (const s of mod.settings ?? []) {
+        if (!s.viewId || seenViews.has(s.viewId)) continue;
+        seenViews.add(s.viewId);
+        out.push({
+          id: `settings-${s.id}`,
+          label: resolveTermsInString(`Settings › ${s.label}`, tenant),
+          group: "Settings",
+          icon: s.icon ?? SettingsIcon,
+          keywords: [s.viewId, s.label, mod.manifest.name],
+          run: () => navigate(s.viewId),
+        });
       }
     }
     // Audit sub-pages — explicit flat-labeled shortcuts so operators can
@@ -177,7 +213,7 @@ export function CommandMenu() {
           run: () => {
             setTenant(t);
             const match = t.id === "platform"
-              ? users.find((u) => false)
+              ? users.find((u) => u.tenantId === "platform" && u.application === user.application)
               : users.find((u) => u.tenantId === t.id && u.application === user.application);
             if (match) switchUser(match);
             // Reset to overview — the current view may not exist in the target tenant

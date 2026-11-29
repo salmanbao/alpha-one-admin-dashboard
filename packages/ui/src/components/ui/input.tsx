@@ -1,6 +1,6 @@
 import * as React from "react"
 
-import { cn } from "@pfaas/ui/cn"
+import { cn } from "@/lib/utils"
 
 function Input({ className, type, ...props }: React.ComponentProps<"input">) {
   return (

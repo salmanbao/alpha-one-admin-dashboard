@@ -6,13 +6,13 @@
   "scripts": {
     "dev": "next dev -p 3002",
     "build": "next build --webpack && if [ -d .next/standalone ]; then cp -r .next/static .next/standalone/.next/ && cp -r public .next/standalone/; fi",
-    "start": "NODE_ENV=production bun .next/standalone/server.js",
+    "start": "NODE_ENV=production node .next/standalone/server.js",
     "lint": "eslint ."
   },
   "dependencies": {
-    "@pfaas/lifecycle": "workspace:*",
-    "@pfaas/platform-core": "workspace:*",
-    "@pfaas/ui": "workspace:*",
+    "@pfaas/lifecycle": "*",
+    "@pfaas/platform-core": "*",
+    "@pfaas/ui": "*",
     "lucide-react": "^0.525.0",
     "next": "^16.1.1",
     "react": "^19",

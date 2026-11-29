@@ -96,6 +96,10 @@ export function OnboardingWizard() {
     // they're not the admin who sets up the tenant (modules / branding /
     // team). The wizard is admin-onboarding, not trader-onboarding.
     if (tenant.id === "platform") return;
+    if (
+      new URLSearchParams(window.location.search).get("autostart") === "1" ||
+      window.sessionStorage.getItem("pfaas:autostart") === "1"
+    ) return;
     const onboarded = window.localStorage.getItem(`${ONBOARDED_KEY}:${tenant.id}`);
     if (!onboarded) {
       // Show onboarding after a short delay so the dashboard loads first

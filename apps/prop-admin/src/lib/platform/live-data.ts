@@ -71,6 +71,13 @@ const ACTIONS = [
   { action: "exported the revenue report", module: "analytics", tone: "info" as const },
 ];
 
+const SEED_ACTIVITY: ActivityItem[] = [
+  { id: "seed-live-1", timestamp: Date.now() - 45_000, actor: "Risk Manager", action: "updated risk configuration", module: "risk", tone: "info" },
+  { id: "seed-live-2", timestamp: Date.now() - 120_000, actor: "Payouts Bot", action: "approved a withdrawal", module: "payouts", tone: "success" },
+  { id: "seed-live-3", timestamp: Date.now() - 240_000, actor: "Compliance Officer", action: "approved KYC for a participant", module: "kyc", tone: "success" },
+  { id: "seed-live-4", timestamp: Date.now() - 360_000, actor: "AI Engine", action: "generated an AI insight", module: "ai", tone: "info" },
+];
+
 const INITIAL: LiveDataState = {
   lastUpdate: Date.now(),
   tick: 0,
@@ -82,7 +89,7 @@ const INITIAL: LiveDataState = {
   openPositions: 0,
   pendingPayouts: 0,
   openBreaches: 0,
-  activityFeed: [],
+  activityFeed: SEED_ACTIVITY,
   isLive: true,
 };
 

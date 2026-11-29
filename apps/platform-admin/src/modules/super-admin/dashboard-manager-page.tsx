@@ -227,17 +227,51 @@ function renderWidgetInto(
   const Comp = widget.component;
 
   // Widgets defined in the tenant module catalog have metadata only
-  // (components live in the prop-admin bundle). Render a placeholder so the
-  // dashboard manager still shows a configured widget slot without crashing.
+  // (components live in the prop-admin bundle). Mount a rich styled preview
+  // card inside `root.render(...)` so the grid item populates cleanly.
   if (!Comp) {
-    const moduleInfo = moduleRegistry.get(widget.module);
-    return (
-      <div className="flex h-full items-center justify-center rounded-lg border border-dashed bg-muted/50">
-        <span className="text-xs text-muted-foreground">
-          {widget.title} ({widget.module}) — widget preview requires prop-admin bundle
-        </span>
-      </div>
+    root.render(
+      <PlatformContext.Provider value={{ ...platformValue, runtime: ctx }}>
+        <div className="flex h-full flex-col overflow-hidden">
+          <div className="flex items-center justify-between gap-2 border-b border-terra-soft bg-terra-surface/30 px-4 py-2.5">
+            <h3 className="text-[13px] font-medium text-foreground">{widget.title}</h3>
+            <div className="flex items-center gap-1.5">
+              <span
+                className="rounded-full px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide"
+                style={{ background: `${accentColor}14`, color: accentColor }}
+              >
+                {moduleName}
+              </span>
+              <span className="rounded-full bg-muted px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-muted-foreground">
+                {widget.category}
+              </span>
+            </div>
+          </div>
+          <div className="flex flex-1 flex-col justify-between gap-2 p-4">
+            <p className="text-xs text-muted-foreground">
+              {widget.description ?? `${widget.title} telemetry slot for ${ctx.tenant?.name ?? "tenant"}.`}
+            </p>
+            <div className="grid grid-cols-3 gap-2">
+              <div className="rounded-md border bg-muted/30 p-2">
+                <p className="text-[10px] text-muted-foreground">Grid Size</p>
+                <p className="font-mono text-xs font-semibold tabular-nums">
+                  {widget.defaultSize.w}×{widget.defaultSize.h}
+                </p>
+              </div>
+              <div className="rounded-md border bg-muted/30 p-2">
+                <p className="text-[10px] text-muted-foreground">Permission</p>
+                <p className="truncate font-mono text-[11px] font-medium">{widget.permission}</p>
+              </div>
+              <div className="rounded-md border bg-muted/30 p-2">
+                <p className="text-[10px] text-muted-foreground">Target</p>
+                <p className="truncate text-[11px] font-medium">{ctx.user.roles[0]}</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </PlatformContext.Provider>,
     );
+    return;
   }
 
   // Synthesize a placement for the widget instance id (grid coords read at runtime)

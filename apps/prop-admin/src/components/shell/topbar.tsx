@@ -71,11 +71,12 @@ export function Topbar() {
       {/* Search — opens global search dialog. Mobile nav lives in the content
           area (MobileNav sheet); a second menu button here was a dead control. */}
       <button
+        type="button"
         onClick={() => setSearchOpen(true)}
-        className="group flex h-9 w-full max-w-md items-center gap-2 rounded-md border border-input bg-muted/40 px-3 text-sm text-muted-foreground transition-colors hover:bg-muted md:max-w-sm"
+        className="group flex h-9 min-w-0 flex-1 max-w-md items-center gap-2 rounded-md border border-input bg-muted/40 px-3 text-sm text-muted-foreground transition-colors hover:bg-muted md:max-w-sm"
       >
-        <Search className="h-4 w-4" />
-        <span className="flex-1 text-left">
+        <Search className="h-4 w-4 shrink-0" />
+        <span className="min-w-0 flex-1 truncate text-left">
           {resolveTermsInString(
             "Search traders, accounts, settings…",
             tenant,
@@ -118,7 +119,7 @@ export function Topbar() {
                   // also switch user to a matching one if possible
                   // For platform pseudo-tenant
                   const match = t.id === "platform"
-                    ? users.find((u) => false)
+                    ? users.find((u) => u.tenantId === "platform" && u.application === user.application)
                     : users.find((u) => u.tenantId === t.id && u.application === user.application);
                   if (match) switchUser(match);
                   // Leave tenant-scoped views behind: the current view may not

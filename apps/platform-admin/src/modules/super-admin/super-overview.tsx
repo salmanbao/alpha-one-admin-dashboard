@@ -18,7 +18,11 @@ import { listOpenTasks, startTask } from "@/lib/platform/pending-tasks-store";
 import { listAnnouncements } from "@/lib/platform/announcements-store";
 import { readJobOverrides, useJobOverrides } from "@/lib/platform/jobs-store";
 import { usePlans } from "@/lib/platform/plan-catalog-store";
-import { useConsoleStore } from "@/lib/platform/console-store";
+import { useConsoleStore, recordAudit } from "@/lib/platform/console-store";
+import { tenantModuleCatalog } from "@/lib/platform/module-catalog";
+import { useKillSwitches } from "@/lib/platform/module-kill-switch-store";
+import { computeModuleAdoption } from "@/lib/platform/module-adoption";
+import { exportToCsv } from "@/lib/platform/export-utils";
 import { useState, useMemo } from "react";
 import { ArrowRightIcon } from "lucide-react";
 import { Sun, Moon, Settings } from "lucide-react";
@@ -155,11 +159,45 @@ export function SuperAdminOverviewPage() {
   // --- Freshness state (D19) ---
   const [fetchedAt, setFetchedAt] = useState<Date>(new Date());
   // --- Module Adoption data (D07) ---
-  const moduleAdoption = useMemo(() => {
-    // This will be populated from module-registry + module-kill-switch-store in P1
-    // For now return empty to show placeholder is removed
-    return [];
-  }, []);
+  const killSwitches = useKillSwitches();
+  const moduleAdoption = useMemo(
+    () => computeModuleAdoption(tenants, tenantModuleCatalog, killSwitches, 8),
+    [tenants, killSwitches],
+  );
+
+  const handleExportPlatformReport = () => {
+    const rows = tenants.map((t: any) => ({
+      id: t.id,
+      name: t.name,
+      status: t.status,
+      plan: t.plan,
+      traders: t.traderCount ?? 0,
+      health: healthOf(t),
+      healthScore: tenantHealthScore(t).score,
+      enabledModules: (t.enabledModules ?? []).join("; "),
+    }));
+    exportToCsv(
+      rows,
+      [
+        { key: "id", header: "Tenant ID", value: (r) => r.id },
+        { key: "name", header: "Tenant Name", value: (r) => r.name },
+        { key: "status", header: "Status", value: (r) => r.status },
+        { key: "plan", header: "Plan", value: (r) => r.plan },
+        { key: "traders", header: "Traders", value: (r) => r.traders },
+        { key: "health", header: "Health Band", value: (r) => r.health },
+        { key: "healthScore", header: "Health Score", value: (r) => r.healthScore },
+        { key: "enabledModules", header: "Enabled Modules", value: (r) => r.enabledModules },
+      ],
+      `alpha-platform-report-${range.toLowerCase()}.csv`,
+    );
+    recordAudit({
+      actor: "Platform Admin",
+      action: "platform.report.exported",
+      target: `platform-report-${range}`,
+      severity: "info",
+      detail: `Exported platform overview CSV report (${rows.length} tenants, range ${range}).`,
+    });
+  };
 
   return (
     <Page>
@@ -172,7 +210,7 @@ export function SuperAdminOverviewPage() {
             <Button size="sm" variant="outline" onClick={() => navigate("create-tenant")}>
               <Building2 className="mr-1 h-4 w-4" /> Create Tenant
             </Button>
-            <Button size="sm" variant="outline" onClick={() => navigate("export-platform-report")}>
+            <Button size="sm" variant="outline" onClick={handleExportPlatformReport}>
               <Package className="mr-1 h-4 w-4" /> Export Platform Report
             </Button>
             <Button size="sm" variant="outline" onClick={() => navigate("incident-center")}>
@@ -210,18 +248,20 @@ export function SuperAdminOverviewPage() {
           </StatusBadge>
         </div>
 
-        {/* Z1: Operations Alert Strip (D01 - fixed className) */}
-        <div className={cn(
-             'rounded-lg border',
-             statusTone === 'success' ? 'bg-green-100' : 'bg-amber-50',
-             statusTone === 'success' ? 'text-green-800' : 'text-amber-800',
-             'p-4 mb-4'
-           )}>
+        {/* Z1: Operations Alert Strip (D01 - fixed className + dark mode tokens) */}
+        <div
+          className={cn(
+            "rounded-lg border p-4 mb-4",
+            statusTone === "success"
+              ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-800 dark:text-emerald-200"
+              : "border-amber-500/30 bg-amber-500/10 text-amber-800 dark:text-amber-200",
+          )}
+        >
           {criticalHigh.length > 0 ? (
             <div className="space-y-2 text-sm">
-              {criticalHigh.slice(0, 2).map((inc: any, i: number) => (
+              {criticalHigh.slice(0, 2).map((inc: any) => (
                 <div key={inc.id} className="flex items-center gap-3">
-                  <AlertTriangle className="h-4 w-4 text-amber-600" />
+                  <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-amber-400" />
                   <div className="flex-1">
                     <p className="font-medium">{inc.title}</p>
                     <p className="text-xs text-muted-foreground">
@@ -236,19 +276,19 @@ export function SuperAdminOverviewPage() {
             </div>
           ) : (
             <div className="flex items-center gap-2">
-              <CheckCircle2 className="h-4 w-4 text-emerald-500" />
-              <span className="text-sm text-emerald-600">No active platform incidents</span>
+              <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+              <span className="text-sm text-emerald-700 dark:text-emerald-300">No active platform incidents</span>
             </div>
           )}
         </div>
 
           {/* Z1b: Emergency Controls Banner */}
-          <div className="rounded-lg border bg-amber-50 p-3 mb-4">
+          <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 mb-4">
             <div className="flex items-center gap-2">
-              <AlertTriangle className="h-4 w-4 text-amber-600" />
+              <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-amber-400" />
               <div>
                 <p className="text-sm font-medium text-foreground">Emergency controls engagement</p>
-                <p className="text-xs text-amber-700">
+                <p className="text-xs text-amber-800 dark:text-amber-300">
                   {engagedCount} engaged · {pendingCount} pending approval
                 </p>
               </div>
@@ -433,7 +473,7 @@ export function SuperAdminOverviewPage() {
             <CardHeader className="pb-2">
               <div className="flex items-center justify-between">
                 <span className="text-sm font-medium">MRR Trajectory</span>
-                <span className="text-xs text-muted-foreground px-2 py-0.5 rounded bg-amber-50 border">Demo data</span>
+                <span className="text-xs px-2 py-0.5 rounded border border-amber-500/30 bg-amber-500/10 text-amber-800 dark:text-amber-300">Demo data</span>
               </div>
             </CardHeader>
             <CardContent>
@@ -526,34 +566,27 @@ export function SuperAdminOverviewPage() {
             <CardContent className="space-y-3">
               {moduleAdoption.length > 0 ? (
                 <div className="space-y-2">
-                  {moduleAdoption.map((mod: any) => (
+                  {moduleAdoption.map((mod) => (
                     <div key={mod.moduleId} className="space-y-1">
                       <div className="flex items-center justify-between text-xs">
-                        <span className="font-medium">{mod.moduleName}</span>
-                        <span className="text-muted-foreground">{mod.adoptionPercent}% ({mod.enabledCount}/{mod.totalTenants})</span>
+                        <span className="flex items-center gap-2 font-medium">
+                          {mod.moduleName}
+                          {mod.killSwitched && (
+                            <Badge variant="destructive" className="text-[9px] px-1 py-0">halted</Badge>
+                          )}
+                        </span>
+                        <span className="text-muted-foreground tabular-nums">
+                          {mod.adoptionPercent}% ({mod.enabledCount}/{mod.totalTenants})
+                        </span>
                       </div>
                       <Progress value={mod.adoptionPercent} className="h-2" />
                     </div>
                   ))}
                 </div>
               ) : (
-                <div className="space-y-2">
-                  {[
-                    { moduleId: "billing", moduleName: "Billing", enabledCount: 3, totalTenants: 3 },
-                    { moduleId: "users", moduleName: "User Management", enabledCount: 3, totalTenants: 3 },
-                    { moduleId: "analytics", moduleName: "Analytics", enabledCount: 3, totalTenants: 3 },
-                    { moduleId: "api-keys", moduleName: "API Keys", enabledCount: 2, totalTenants: 3 },
-                    { moduleId: "risk", moduleName: "Risk Engine", enabledCount: 1, totalTenants: 3 },
-                  ].map((mod) => (
-                    <div key={mod.moduleId} className="space-y-1">
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="font-medium">{mod.moduleName}</span>
-                        <span className="text-muted-foreground">{Math.round((mod.enabledCount / mod.totalTenants) * 100)}% ({mod.enabledCount}/{mod.totalTenants})</span>
-                      </div>
-                      <Progress value={Math.round((mod.enabledCount / mod.totalTenants) * 100)} className="h-2" />
-                    </div>
-                  ))}
-                </div>
+                <p className="text-sm text-muted-foreground">
+                  No tenant module adoption data yet. Provision a tenant to track rollout.
+                </p>
               )}
               <Button size="sm" variant="link" onClick={() => navigate("module-catalog")}>
                 Open Service Catalog
@@ -639,8 +672,8 @@ export function SuperAdminOverviewPage() {
             <Button size="sm" variant="outline" onClick={() => navigate("knowledge-base")}>
               Knowledge Base
             </Button>
-            <Button size="sm" variant="outline" onClick={() => navigate("whats-new")}>
-              What's New
+            <Button size="sm" variant="outline" onClick={() => navigate("changelog")}>
+              What&apos;s New
             </Button>
           </div>
           <p className="mt-4 text-xs text-muted-foreground">

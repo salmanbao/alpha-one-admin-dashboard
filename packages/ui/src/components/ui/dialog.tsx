@@ -4,7 +4,7 @@ import * as React from "react"
 import * as DialogPrimitive from "@radix-ui/react-dialog"
 import { XIcon } from "lucide-react"
 
-import { cn } from "@pfaas/ui/cn"
+import { cn } from "@/lib/utils"
 
 /**
  * Focus-restore channel (audit finding #7 — keyboard navigation).

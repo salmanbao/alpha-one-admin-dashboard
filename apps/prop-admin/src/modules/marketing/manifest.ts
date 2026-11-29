@@ -163,6 +163,13 @@ const routes: RouteDefinition[] = [
   { path: "surveys", viewId: "surveys", label: "Surveys & NPS", permission: ["marketing.surveys.manage", "marketing.configure", "settings.manage"], module: "marketing" },
   { path: "survey-builder", viewId: "survey-builder", label: "Survey Builder & Responses", permission: ["marketing.surveys.manage", "marketing.configure", "settings.manage"], module: "marketing" },
   { path: "link-tracking", viewId: "link-tracking", label: "Link Tracking & UTM Manager", permission: ["marketing.links.manage", "marketing.configure", "settings.manage"], module: "marketing" },
+  { path: "channel-providers", viewId: "channel-providers", label: "Channel Providers & Senders", permission: ["marketing.configure", "settings.manage"], module: "marketing" },
+  { path: "landing-pages", viewId: "landing-pages", label: "Landing Pages", permission: ["marketing.pages.manage", "marketing.configure", "settings.manage"], module: "marketing" },
+  { path: "landing-page-editor", viewId: "landing-page-editor", label: "Landing Page Editor", permission: ["marketing.pages.manage", "marketing.configure", "settings.manage"], module: "marketing" },
+  { path: "forms", viewId: "forms", label: "Forms & Lead Capture", permission: ["marketing.forms.manage", "marketing.configure", "settings.manage"], module: "marketing" },
+  { path: "form-editor", viewId: "form-editor", label: "Form Editor", permission: ["marketing.forms.manage", "marketing.configure", "settings.manage"], module: "marketing" },
+  { path: "marketing-dashboard", viewId: "marketing-dashboard", label: "Marketing Dashboard", permission: "marketing.read", module: "marketing" },
+  { path: "connector-custom-new", viewId: "connector-custom-new", label: "Custom Connector Builder", permission: ["marketing.connect", "settings.manage"], module: "marketing" },
 ];
 
 const widgets: WidgetDefinition[] = [

@@ -119,7 +119,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           session lapses (audit #7: identical banner in all three apps) */}
       <SessionExpiryBanner />
       <Sidebar />
-      <div className={`flex min-w-0 flex-1 flex-col ${sidebarCollapsed ? "ml-14" : "ml-60"}`}>
+      <div className={`flex min-w-0 flex-1 flex-col overflow-x-hidden ${sidebarCollapsed ? "md:ml-14" : "md:ml-60"}`}>
         <Topbar />
         {/* Demo-environment provenance banner — states once, globally, that
             all figures are simulated fixtures (gap-analysis Phase 0: never let

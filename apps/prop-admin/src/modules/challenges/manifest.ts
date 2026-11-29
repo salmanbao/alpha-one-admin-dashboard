@@ -50,6 +50,7 @@ const routes: RouteDefinition[] = [
   { path: "checkout", viewId: "checkout", label: "Checkout", permission: ["challenge.read", "challenge.self"], module: "challenges" },
   { path: "purchase-completed", viewId: "purchase-completed", label: "Purchase Completed", permission: ["challenge.read", "challenge.self"], module: "challenges" },
   { path: "purchase-queue", viewId: "purchase-queue", label: "Purchase Queue", permission: "challenge.read", module: "challenges" },
+  { path: "purchase-history", viewId: "purchase-history", label: "Purchase History", permission: "challenge.read", module: "challenges" },
   { path: "provisioning-queue", viewId: "provisioning-queue", label: "Provisioning Queue", permission: "challenge.read", module: "challenges" },
   // R10 W1 — gap-closure operator pages (route-only; nav cap is 150/150)
   { path: "scaling-plan", viewId: "scaling-plan", label: "Scaling Plan", permission: "challenge.read", module: "challenges" },

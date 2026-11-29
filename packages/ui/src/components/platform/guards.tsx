@@ -95,6 +95,9 @@ export class ModuleErrorBoundary extends Component<
               Something went wrong loading {this.props.name}.
             </p>
             <p className="text-sm text-muted-foreground">
+              Error: {this.state.error.message}
+            </p>
+            <p className="text-sm text-muted-foreground">
               The rest of the dashboard is still operational.
             </p>
           </div>
@@ -210,21 +213,10 @@ export function WidgetSkeleton() {
   );
 }
 
-export function WidgetSuspense({ children }: { children: ReactNode }) {
-  return (
-    <Suspense fallback={<WidgetSkeleton />}>{children}</Suspense>
-  );
-}
-
-/* ------------------------------------------------------------------ */
-/* Page-level async data skeleton (audit finding #10)                  */
-/* ------------------------------------------------------------------ */
-
 /**
- * PageSkeleton — structural loading placeholder mirroring the platform
- * page anatomy: KPI card row → filter bar → table rows. Used by
- * `PageAsyncBoundary` while a page's async data is in flight (same
- * contract as the platform-admin local fork).
+ * PageSkeleton (§31) — structural loading placeholder mirroring the
+ * platform page anatomy: KPI card row → filter bar → table rows. Used by
+ * `PageAsyncBoundary` while a page's async mock data is in flight.
  */
 export function PageSkeleton({ label = "Loading…" }: { label?: string }) {
   return (
@@ -246,11 +238,10 @@ export function PageSkeleton({ label = "Loading…" }: { label?: string }) {
 }
 
 /**
- * PageAsyncBoundary — turns a page's `useAsyncMock` state into the
- * three mandatory states: structural skeleton while loading, ErrorState
- * with Retry on failure, children once loaded. Wraps page *content*
- * (keep the PageHeader outside so the operator keeps context during a
- * refetch).
+ * PageAsyncBoundary — turns a page's `useAsyncMock` state into the three
+ * mandatory states: structural skeleton while loading, ErrorState with
+ * Retry on failure, children once loaded. Wraps page *content* (keep the
+ * PageHeader outside so the operator keeps context during a refetch).
  */
 export function PageAsyncBoundary({
   loading,
@@ -280,5 +271,11 @@ export function PageAsyncBoundary({
       />
     );
   }
-  return <>{children}</>;
+  return children;
+}
+
+export function WidgetSuspense({ children }: { children: ReactNode }) {
+  return (
+    <Suspense fallback={<WidgetSkeleton />}>{children}</Suspense>
+  );
 }

@@ -12,6 +12,6 @@ export default {
   // standalone for self-hosted/Docker builds; let Vercel use native packaging.
   output: process.env.VERCEL ? undefined : "standalone",
   // basePath removed for independent Vercel project deployment
-  transpilePackages: ["@pfaas/ui"],
+  transpilePackages: ["@pfaas/ui", "@pfaas/lifecycle", "@pfaas/platform-core"],
   reactStrictMode: true,
 } satisfies NextConfig;

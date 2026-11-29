@@ -757,6 +757,27 @@ export const viewRegistry: Record<string, ViewComponent> = {
       })),
     { loading: ViewSkeleton },
   ),
+  "platform-halt": dynamic(
+    () =>
+      import("@/modules/super-admin/emergency-controls-page").then((m) => ({
+        default: m.EmergencyControlsPage,
+      })),
+    { loading: ViewSkeleton },
+  ),
+  "whats-new": dynamic(
+    () =>
+      import("@/modules/super-admin/changelog-page").then((m) => ({
+        default: m.ChangelogPage,
+      })),
+    { loading: ViewSkeleton },
+  ),
+  "export-platform-report": dynamic(
+    () =>
+      import("@/modules/super-admin/platform-analytics-page").then((m) => ({
+        default: m.PlatformAnalyticsPage,
+      })),
+    { loading: ViewSkeleton },
+  ),
 };
 
 export function resolveView(viewId: string): ViewComponent | null {

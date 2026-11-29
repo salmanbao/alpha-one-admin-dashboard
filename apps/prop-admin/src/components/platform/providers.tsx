@@ -35,9 +35,13 @@ export function Providers({ children }: { children: React.ReactNode }) {
       applyThemeMode("light");
     } catch { /* ignore */ }
     try {
-      if (window.sessionStorage.getItem("pfaas:booted") === "1") {
-        // Already booted in this session — skip the animation. One-shot
-        // restore from sessionStorage (not a cascading render).
+      const autostart = new URLSearchParams(window.location.search).get("autostart") === "1";
+      if (autostart || window.sessionStorage.getItem("pfaas:booted") === "1") {
+        // Already booted or ?autostart=1 — skip the animation immediately.
+        if (autostart) {
+          window.sessionStorage.setItem("pfaas:booted", "1");
+          window.sessionStorage.setItem("pfaas:autostart", "1");
+        }
         setBooted(true);
       }
     } catch { /* ignore */ }

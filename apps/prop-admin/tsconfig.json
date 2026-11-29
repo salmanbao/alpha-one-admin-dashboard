@@ -33,8 +33,35 @@
       "@/components/ui/*": [
         "../../packages/ui/src/components/ui/*"
       ],
+      "@/components/platform/account-health": [
+        "./src/components/platform/account-health"
+      ],
+      "@/components/platform/attention-center": [
+        "./src/components/platform/attention-center"
+      ],
+      "@/components/platform/card-grid": [
+        "./src/components/platform/card-grid"
+      ],
+      "@/components/platform/dashboard-grid": [
+        "./src/components/platform/dashboard-grid"
+      ],
       "@/components/platform/dashboard-router": [
         "./src/components/platform/dashboard-router"
+      ],
+      "@/components/platform/gridstack-dashboard": [
+        "./src/components/platform/gridstack-dashboard"
+      ],
+      "@/components/platform/live-activity-feed": [
+        "./src/components/platform/live-activity-feed"
+      ],
+      "@/components/platform/live-equity-curve": [
+        "./src/components/platform/live-equity-curve"
+      ],
+      "@/components/platform/live-price-feed": [
+        "./src/components/platform/live-price-feed"
+      ],
+      "@/components/platform/price-alerts": [
+        "./src/components/platform/price-alerts"
       ],
       "@/components/platform/providers": [
         "./src/components/platform/providers"
@@ -54,8 +81,15 @@
       "@/components/platform/platform-empty-state": [
         "./src/components/platform/platform-empty-state"
       ],
+      "@/components/platform/session-expiry-banner": [
+        "./src/components/platform/session-expiry-banner"
+      ],
+      "@/components/platform/state-explanations": [
+        "./src/components/platform/state-explanations"
+      ],
       "@/components/platform/*": [
-        "../../packages/ui/src/components/platform/*"
+        "../../packages/ui/src/components/platform/*",
+        "./src/components/platform/*"
       ],
       "@/*": [
         "./src/*"
@@ -71,6 +105,7 @@
   ],
   "exclude": [
     "node_modules",
-    "docs"
+    "docs",
+    "tests"
   ]
 }

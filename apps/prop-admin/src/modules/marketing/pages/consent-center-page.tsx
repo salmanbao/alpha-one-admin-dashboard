@@ -21,6 +21,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "@/hooks/use-toast";
+import { exportToCsv } from "@/lib/platform/export-utils";
 import { relativeTime, absoluteTime } from "@/modules/integrations/format";
 import { recordAudit } from "@/lib/audit";
 import { ShieldCheck, Plus, Download, Upload, Trash2, FileSearch } from "lucide-react";
@@ -66,7 +67,7 @@ export function ConsentCenterPage() {
   return (
     <Page>
       <PageHeader title="Consent & Suppression" description="Opt-ins, withdrawals, evidence and the suppression ledger that gates every send." icon={ShieldCheck}
-        actions={<div className="flex gap-2"><Button variant="outline" size="sm" onClick={() => toast({ title: "CSV import complete", description: "Dedupe report: 42 added · 6 duplicates skipped · 3 invalid rows rejected (rows 8, 19, 41)." })}><Upload className="mr-1 h-4 w-4" />Import CSV</Button><Button variant="outline" size="sm" onClick={() => toast({ title: "Ledger exported", description: "Consent ledger CSV downloaded (dummy)." })}><Download className="mr-1 h-4 w-4" />Export ledger</Button><Button size="sm" onClick={() => setAddOpen(true)}><Plus className="mr-1 h-4 w-4" />Add suppression</Button></div>} />
+        actions={<div className="flex gap-2"><Button variant="outline" size="sm" onClick={() => toast({ title: "CSV import complete", description: "Dedupe report: 42 added · 6 duplicates skipped · 3 invalid rows rejected (rows 8, 19, 41)." })}><Upload className="mr-1 h-4 w-4" />Import CSV</Button><Button variant="outline" size="sm" onClick={() => exportToCsv(consent, [{ key: "id", header: "ID", value: (c) => c.id }, { key: "contact", header: "Contact", value: (c) => c.contact }, { key: "channel", header: "Channel", value: (c) => c.channel }, { key: "status", header: "Status", value: (c) => c.status }, { key: "source", header: "Source", value: (c) => c.source }, { key: "ts", header: "Timestamp", value: (c) => c.timestamp }], "consent-ledger.csv")}><Download className="mr-1 h-4 w-4" />Export ledger</Button><Button size="sm" onClick={() => setAddOpen(true)}><Plus className="mr-1 h-4 w-4" />Add suppression</Button></div>} />
       <PageContent>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <MetricCard label="Consent coverage" value={`${stats.coverage}%`} tone={stats.coverage < 70 ? "warning" : "positive"} />

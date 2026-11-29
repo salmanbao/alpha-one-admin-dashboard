@@ -100,6 +100,7 @@ export function OverviewPage() {
               {(["7", "30"] as const).map((r) => (
                 <button
                   key={r}
+                  type="button"
                   onClick={() => {
                     if (r === range) return;
                     setRange(r);
@@ -157,8 +158,9 @@ export function OverviewPage() {
             {summary.map((s, idx) => (
               <button
                 key={`${s.moduleId}-${idx}`}
+                type="button"
                 onClick={() => s.href && navigate(s.href)}
-                className="text-left"
+                className="block w-full rounded-lg text-left transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 title={`Go to ${s.moduleName}`}
               >
                 <MetricCard label={s.label} value={s.value} delta={s.delta} icon={s.icon} tone={s.tone} />
