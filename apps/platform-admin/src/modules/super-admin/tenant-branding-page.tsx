@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
+import { Switch } from "@/components/ui/switch";
 import {
   Select,
   SelectContent,
@@ -23,7 +24,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Globe, ShieldCheck, Mail, CheckCircle2, AlertCircle, Edit3, Server } from "lucide-react";
+import { Globe, ShieldCheck, Mail, CheckCircle2, Edit3, Server } from "lucide-react";
 import { useTenantBrandingConfigs, updateTenantBranding, type TenantBrandingConfig } from "@/lib/platform/tenant-branding-store";
 import { toast } from "@/hooks/use-toast";
 
@@ -201,7 +202,7 @@ export function TenantBrandingPage() {
                 <SelectItem value="all">All SSL Statuses</SelectItem>
                 <SelectItem value="Issued">Issued</SelectItem>
                 <SelectItem value="Pending CNAME">Pending CNAME</SelectItem>
-                <SelectItem value="Expiring">Expiring</SelectItem>
+                <SelectItem value="Expiring">Expiring Soon</SelectItem>
                 <SelectItem value="Failed">Failed</SelectItem>
               </SelectContent>
             </Select>
