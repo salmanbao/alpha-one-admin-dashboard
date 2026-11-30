@@ -931,6 +931,7 @@ function paymentMethodFor(tenant: TenantContext): string {
 }
 
 function OverviewTab({ tenant }: { tenant: TenantContext }) {
+  const { navigate } = usePlatform();
   // Only tenant-facing modules belong in a per-tenant adoption metric — the
   // console's own super-admin module is not a tenant entitlement.
   const allModules = moduleRegistry
@@ -1053,11 +1054,21 @@ function OverviewTab({ tenant }: { tenant: TenantContext }) {
 
       {/* TM-24 — Entitlement envelope summary. */}
       <div className="rounded-lg border bg-card p-4">
-        <p className="mb-3 text-sm font-medium">
-          <LabelWithHelp help="Quantified entitlements for this tenant: seats, rate-limit tier, API/storage quotas, and support tier. Set per-tenant overrides on the Configuration tab.">
-            Entitlements
-          </LabelWithHelp>
-        </p>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <p className="text-sm font-medium">
+            <LabelWithHelp help="Quantified entitlements for this tenant: seats, rate-limit tier, API/storage quotas, and support tier. Manage MSA terms and quota overrides in Contracts & Quotas.">
+              Entitlements
+            </LabelWithHelp>
+          </p>
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-7 gap-1 text-xs"
+            onClick={() => navigate("tenant-contracts", { tenant: tenant.id })}
+          >
+            <FileText className="h-3 w-3" /> Manage contracts &amp; quotas
+          </Button>
+        </div>
         <dl className="grid grid-cols-2 gap-x-6 gap-y-3 text-sm md:grid-cols-4">
           <div>
             <dt className="text-xs uppercase tracking-wide text-muted-foreground">Seats</dt>
@@ -1101,9 +1112,10 @@ function ModulesTab({
   onPersist,
 }: {
   tenant: TenantContext;
-  onChange: (t: TenantContext) => void;
+  onChange: (draft: Partial<TenantContext>) => void;
   onPersist: (t: TenantContext) => void;
 }) {
+  const { user } = usePlatform();
   // Entitlements are tenant modules only — super-admin is the console's own
   // module and must never appear as a toggleable tenant entitlement.
   const allModules = moduleRegistry
@@ -1115,37 +1127,51 @@ function ModulesTab({
 
   // Helper functions for rollout advancement
   const advanceRollout = (moduleId: string, stage: number) => {
-    setModuleRollout(prev => {
-      const updated = { ...prev };
-      updated[moduleId] = Math.min(100, (prev[moduleId] ?? 0) + stage);
-      return updated;
-    });
+    const nextPct = Math.min(100, (moduleRollout[moduleId] ?? tenant.moduleRollout?.[moduleId] ?? 0) + stage);
+    setModuleRollout((prev) => ({
+      ...prev,
+      [moduleId]: nextPct,
+    }));
     const updatedTenant: TenantContext = {
       ...tenant,
       moduleRollout: {
-        ...tenant.moduleRollout,
-        [moduleId]: Math.min(100, (tenant.moduleRollout[moduleId] ?? 0) + stage),
+        ...(tenant.moduleRollout ?? {}),
+        [moduleId]: nextPct,
       },
     };
+    recordAudit({
+      actor: user.name,
+      action: "console.operator_action",
+      target: "tenant.module_rollout",
+      tenantId: tenant.id,
+      severity: "info",
+      detail: `Advanced rollout for module "${moduleId}" to ${nextPct}% for ${tenant.name}`,
+    });
     onChange(updatedTenant);
     onPersist(updatedTenant);
   };
 
   const rollbackRollout = (moduleId: string) => {
-    setModuleRollout(prev => {
-      const updated = { ...prev };
-      if ((updated[moduleId] ?? 0) > 0) {
-        updated[moduleId] = Math.max(0, (updated[moduleId] ?? 0) - 25);
-      }
-      return updated;
-    });
+    const nextPct = Math.max(0, (moduleRollout[moduleId] ?? tenant.moduleRollout?.[moduleId] ?? 0) - 25);
+    setModuleRollout((prev) => ({
+      ...prev,
+      [moduleId]: nextPct,
+    }));
     const updatedTenant: TenantContext = {
       ...tenant,
       moduleRollout: {
-        ...tenant.moduleRollout,
-        [moduleId]: Math.max(0, (tenant.moduleRollout[moduleId] ?? 0) - 25),
+        ...(tenant.moduleRollout ?? {}),
+        [moduleId]: nextPct,
       },
     };
+    recordAudit({
+      actor: user.name,
+      action: "console.operator_action",
+      target: "tenant.module_rollout",
+      tenantId: tenant.id,
+      severity: "info",
+      detail: `Rolled back module "${moduleId}" rollout to ${nextPct}% for ${tenant.name}`,
+    });
     onChange(updatedTenant);
     onPersist(updatedTenant);
   };
@@ -1163,18 +1189,18 @@ function ModulesTab({
       ...tenant,
       enabledModules: Array.from(enabled),
     };
-    
+
     // TM-20 — audit the module change.
     const mod = allModules.find((m) => m.manifest.id === moduleId);
     recordAudit({
-      actor: "operator", // Should be user.name from context
+      actor: user.name,
       action: "console.operator_action",
       target: `tenant.module_toggle`,
       tenantId: tenant.id,
       severity: "info",
       detail: `${willEnable ? "Enabled" : "Disabled"} module "${mod?.manifest.name ?? moduleId}" for ${tenant.name}`,
     });
-    
+
     onChange(updated);
     onPersist(updated);
     toast({
@@ -1239,31 +1265,46 @@ function ModulesTab({
 
                 <div className="mt-2">
                   <div className="flex items-center justify-between">
-                    <span className="text-sm font-medium">Rollout:</span>
-                    <span className="text-sm text-muted-foreground">{moduleRollout[m.manifest.id] ?? 0}%</span>
+                    <span className="text-xs font-medium text-muted-foreground">Rollout</span>
+                    <span className="text-xs font-medium tabular-nums text-muted-foreground">
+                      {moduleRollout[m.manifest.id] ?? 0}%
+                    </span>
                   </div>
-                  <div className="flex items-center justify-between mt-1">
-                    {moduleRollout[m.manifest.id] > 0 && (
-                      <>
+                  {enabled ? (
+                    <div className="mt-1.5 flex items-center gap-2">
+                      {(moduleRollout[m.manifest.id] ?? 0) === 0 ? (
                         <Button
                           size="sm"
                           variant="outline"
-                          className="mr-1"
+                          className="h-7 text-xs"
                           onClick={() => advanceRollout(m.manifest.id, 25)}
                         >
-                          Next 25%
+                          Start 25% rollout
                         </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          className="ml-1"
-                          onClick={() => rollbackRollout(m.manifest.id)}
-                        >
-                          Roll back
-                        </Button>
-                      </>
-                    )}
-                  </div>
+                      ) : (
+                        <>
+                          {(moduleRollout[m.manifest.id] ?? 0) < 100 && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="h-7 text-xs"
+                              onClick={() => advanceRollout(m.manifest.id, 25)}
+                            >
+                              Next 25%
+                            </Button>
+                          )}
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-7 text-xs"
+                            onClick={() => rollbackRollout(m.manifest.id)}
+                          >
+                            Roll back
+                          </Button>
+                        </>
+                      )}
+                    </div>
+                  ) : null}
                 </div>
               </CardContent>
             </Card>
@@ -1373,9 +1414,6 @@ function UsersTab({ tenantId }: { tenantId: string }) {
               variant="ghost"
               className="h-7 gap-1 text-xs text-destructive hover:text-destructive"
               onClick={() => {
-                setDialogMode(null);
-                setDialogOpen(true);
-                setEditUserId(null);
                 const result = suspendTenantUser(u.id, tenantId, tenantName);
                 toast({ title: result.title, description: result.description });
               }}
@@ -1389,9 +1427,6 @@ function UsersTab({ tenantId }: { tenantId: string }) {
               variant="ghost"
               className="h-7 gap-1 text-xs"
               onClick={() => {
-                setDialogMode(null);
-                setDialogOpen(true);
-                setEditUserId(null);
                 const result = reactivateTenantUser(u.id, tenantId, tenantName);
                 toast({ title: result.title, description: result.description });
               }}
@@ -1404,9 +1439,6 @@ function UsersTab({ tenantId }: { tenantId: string }) {
             variant="ghost"
             className="h-7 gap-1 text-xs text-destructive hover:text-destructive"
             onClick={() => {
-              setDialogMode(null);
-              setDialogOpen(true);
-              setEditUserId(null);
               const result = removeTenantUser(u.id, tenantId, tenantName);
               toast({ title: result.title, description: result.description });
             }}
@@ -1448,8 +1480,8 @@ function UsersTab({ tenantId }: { tenantId: string }) {
           </AlertDialogHeader>
           <AlertDialogDescription>
             {dialogMode === "invite"
-              ? `Invite a new operator to ${tenantName}. The invite is stored and appears in this list immediately (demo).`
-              : `Update roles for this tenant user (demo).`}
+              ? `Invite a new operator to ${tenantName}. The invite is stored and appears in this list immediately.`
+              : `Update roles for this tenant user.`}
           </AlertDialogDescription>
           {dialogMode === "invite" && (
             <form className="space-y-3" onSubmit={(e) => {
@@ -2445,9 +2477,10 @@ function ConfigurationTab({
   onPersist,
 }: {
   tenant: TenantContext;
-  onChange: (t: TenantContext) => void;
+  onChange: (draft: Partial<TenantContext>) => void;
   onPersist: (t: TenantContext) => void;
 }) {
+  const { user, navigate } = usePlatform();
   const [name, setName] = useState(tenant.name);
   const [tagline, setTagline] = useState(tenant.branding.tagline ?? "");
   const [currency, setCurrency] = useState(tenant.currency);
@@ -2518,7 +2551,7 @@ const [ownerEmail, setOwnerEmail] = useState(tenant.ownerEmail || "");
     
     if (changes.length > 0) {
       recordAudit({
-        actor: "operator", // Should be user.name from context
+        actor: user.name,
         action: "console.operator_action",
         target: `tenant.configure`,
         tenantId: tenant.id,
@@ -2739,6 +2772,14 @@ const [ownerEmail, setOwnerEmail] = useState(tenant.ownerEmail || "");
           <Palette className="mr-1 inline h-3 w-3" />
           White-label changes apply instantly across the tenant's dashboard.
         </p>
+        <Button
+          size="sm"
+          variant="outline"
+          className="mt-3 w-full justify-start gap-1.5"
+          onClick={() => navigate("tenant-branding", { tenant: tenant.id })}
+        >
+          <SettingsIcon className="h-3.5 w-3.5" /> Manage custom domain &amp; SSL
+        </Button>
       </div>
     </div>
   );
@@ -3021,7 +3062,7 @@ function RiskTab({
             variant="outline"
             className="w-full justify-start gap-1.5"
             onClick={() => {
-              navigate("tenant-risk");
+              navigate("tenant-risk", { tenant: tenant.id });
             }}
           >
             <Sliders className="h-3.5 w-3.5" />Configure risk & capital limits

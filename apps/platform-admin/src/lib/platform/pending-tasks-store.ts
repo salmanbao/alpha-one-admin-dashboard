@@ -108,6 +108,58 @@ export function reviewTask(id: string, actor = "operator"): PendingTask | undefi
   return tasks.find((t) => t.id === id);
 }
 
+export interface CreatePendingTaskInput {
+  title: string;
+  description: string;
+  category: TaskCategory;
+  priority: TaskPriority;
+  route: string;
+  dueDate?: string;
+  actor?: string;
+}
+
+/**
+ * Create and persist a new pending task (deduplicating against already-open
+ * tasks with the exact same title and route so repeated clicks stay idempotent).
+ */
+export function createPendingTask(input: CreatePendingTaskInput): { task: PendingTask; created: boolean } {
+  const actor = input.actor ?? "operator";
+  const existing = tasks.find(
+    (t) =>
+      t.status !== "reviewed" &&
+      t.title.toLowerCase() === input.title.trim().toLowerCase() &&
+      t.route === input.route,
+  );
+  if (existing) {
+    return { task: existing, created: false };
+  }
+
+  const due =
+    input.dueDate ??
+    new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10);
+  const task: PendingTask = {
+    id: `task-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    title: input.title.trim(),
+    description: input.description.trim(),
+    category: input.category,
+    priority: input.priority,
+    dueDate: due,
+    status: "pending",
+    route: input.route,
+  };
+  tasks = [task, ...tasks];
+  persist(tasks);
+  recordAudit({
+    actor,
+    action: "task.create",
+    target: task.id,
+    detail: `Queued task "${task.title}" (${task.category}, ${task.priority}) — route ${task.route}`,
+    severity: task.priority === "urgent" ? "warning" : "info",
+  });
+  emit();
+  return { task, created: true };
+}
+
 /** Mark every open task reviewed — returns how many were cleared. */
 export function reviewAllTasks(actor = "operator"): number {
   const open = tasks.filter((t) => t.status !== "reviewed");

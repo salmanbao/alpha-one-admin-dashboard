@@ -18,6 +18,10 @@ export { TenantHealthPage } from "./tenant-health-page";
 export { TenantApiUsagePage } from "./tenant-api-usage-page";
 export { TenantRiskPage } from "./tenant-risk-page";
 export { TenantBrandingPage } from "./tenant-branding-page";
+export { TenantContractsPage } from "./tenant-contracts-page";
+export { ProvisioningSagaPage } from "./provisioning-saga-page";
+export { TenantOffboardingPage } from "./tenant-offboarding-page";
+export { TenantBenchmarkingPage } from "./tenant-benchmarking-page";
 // Round 8: new platform operations screens
 export { PlatformOperationsPage } from "./platform-operations-page";
 export { EmergencyControlsPage } from "./emergency-controls-page";

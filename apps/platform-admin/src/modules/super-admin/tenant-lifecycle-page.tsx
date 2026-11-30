@@ -25,7 +25,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { useAsyncMock, mockAsync } from "@/lib/platform/async-mock";
-import { useSearchParams } from "next/navigation";
 import { PageAsyncBoundary } from "@/components/platform/guards";
 import { useTenants, updateTenant } from "@/lib/platform/tenant-store";
 import type { TenantContext } from "@/lib/platform/types";
@@ -86,7 +85,6 @@ import {
   Check,
   X,
   ChevronRight,
-  ChevronLeft,
   ChevronDown,
   Plus,
   Upload,
@@ -94,6 +92,7 @@ import {
   Undo2,
   Bookmark,
   Redo,
+  Trash2,
 } from "lucide-react";
 import { hashStr } from "@/lib/platform/mock-data";
 import { healthOf, tenantHealthScore, type Health } from "@/lib/platform/tenant-health";
@@ -217,36 +216,54 @@ function SuspensionDataHandlingPanel({ tenants }: { tenants: TenantContext[] }) 
                   <th className="py-1.5 pr-4 font-medium">Trade history</th>
                   <th className="py-1.5 pr-4 font-medium">Payout records</th>
                   <th className="py-1.5 pr-4 font-medium">Last backup</th>
+                  <th className="py-1.5 pr-4 font-medium">Retention</th>
                   <th className="py-1.5 font-medium">Purge-eligible</th>
-                  <th className="py-1.5 font-medium">Retention</th>
                 </tr>
               </thead>
               <tbody>
                 {suspended.map((t) => {
                   const h = hashStr(t.id);
-                  // Deterministic demo figures — stable per tenant.
                   const traders = 40 + (h % 320);
                   const trades = traders * (18 + (h % 40));
                   const payouts = 6 + (h % 40);
                   const hoursSinceBackup = 1 + (h % 9);
-                  const suspendedDays = t.suspendedAt ? Math.ceil((new Date().getTime() - new Date(t.suspendedAt).getTime()) / 86_400_000) : 0;
-                  const daysUntilPurge = RETENTION_DAYS - suspendedDays;
-                  const purgeDate = new Date(Date.now() + (daysUntilPurge * 86_400_000) - hoursSinceBackup * 3_600_000);
+                  const suspendedDays = t.suspendedAt
+                    ? Math.max(0, Math.ceil((Date.now() - new Date(t.suspendedAt).getTime()) / 86_400_000))
+                    : 0;
+                  const daysUntilPurge = Math.max(0, RETENTION_DAYS - suspendedDays);
+                  const retentionPct = Math.max(
+                    0,
+                    Math.min(100, Math.round(((RETENTION_DAYS - daysUntilPurge) / RETENTION_DAYS) * 100)),
+                  );
+                  const purgeDate = new Date(
+                    Date.now() + daysUntilPurge * 86_400_000 - hoursSinceBackup * 3_600_000,
+                  );
                   return (
                     <tr key={t.id} className="border-b last:border-0">
                       <td className="py-1.5 pr-4 font-medium text-foreground">{t.name}</td>
                       <td className="py-1.5 pr-4 tabular-nums">{traders}</td>
                       <td className="py-1.5 pr-4 tabular-nums">{trades.toLocaleString("en-US")}</td>
                       <td className="py-1.5 pr-4 tabular-nums">{payouts}</td>
-                      <td className="py-1.5 pr-4 text-muted-foreground">{hoursSinceBackup}h ago</td>
-                      <td className="py-1.5 text-center">
-                      <td className="py-1.5 text-muted-foreground">
-                        <div className="w-24 h-1 bg-muted rounded-full overflow-hidden">
-                          <div className="h-full bg-primary transition-all duration-500" style={{ width: `${Math.max(0, Math.min(100, 100 - daysUntilPurge))}%` }} />
+                      <td className="py-1.5 pr-4 text-muted-foreground tabular-nums">{hoursSinceBackup}h ago</td>
+                      <td className="py-1.5 pr-4">
+                        <div className="flex items-center gap-2">
+                          <div className="w-20 h-1.5 bg-muted rounded-full overflow-hidden">
+                            <div
+                              className="h-full bg-primary transition-all duration-500"
+                              style={{ width: `${retentionPct}%` }}
+                            />
+                          </div>
+                          <span className="text-[10px] text-muted-foreground tabular-nums">
+                            {retentionPct}%
+                          </span>
                         </div>
-                        <span className="text-[10px] text-muted-foreground block">{Math.max(0, Math.min(100, 100 - daysUntilPurge))}%</span>
                       </td>
-                        {purgeDate.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
+                      <td className="py-1.5 text-muted-foreground tabular-nums">
+                        {purgeDate.toLocaleDateString("en-US", {
+                          month: "short",
+                          day: "numeric",
+                          year: "numeric",
+                        })}
                       </td>
                     </tr>
                   );
@@ -266,26 +283,34 @@ function SuspensionDataHandlingPanel({ tenants }: { tenants: TenantContext[] }) 
 
 export function TenantLifecyclePage() {
   const tenants = useTenants();
-  const { tenant: platformTenant, pushNotification, user, navigate } = usePlatform();
-  const searchParams = useSearchParams();
-  const urlStage = searchParams.get("stage") as LifecycleStage | undefined;
+  const { router: appRouter, pushNotification, user, navigate } = usePlatform();
+  const urlStage = appRouter.params.stage as LifecycleStage | undefined;
   const [activeFilter, setActiveFilter] = useState<LifecycleStage | "all">(
     urlStage ?? "all",
   );
   const [pending, setPending] = useState<PendingAction | null>(null);
 
-  // Async seam (frontend-first): roster hydration resolves via the mock
-  // layer; `availableTenants` itself stays reactive (runtime-created
-  // tenants appear without a refetch).
+  useEffect(() => {
+    setActiveFilter(urlStage ?? "all");
+  }, [urlStage]);
+
+  const setStageFilter = (next: LifecycleStage | "all") => {
+    setActiveFilter(next);
+    const params = { ...appRouter.params };
+    if (next === "all") delete params.stage;
+    else params.stage = next;
+    navigate("tenant-lifecycle", params, { replace: true });
+  };
+
   const {
     data: hydrated,
     loading,
     error,
     retry,
-  } = useAsyncMock(() => mockAsync(() => true, { delayMs: 400 }), []);
+  } = useAsyncMock(() => mockAsync(() => true, { delayMs: 250 }), []);
 
   const tenantRoster = tenants.filter((t) => t.id !== "platform");
-  const { views, saveView, deleteView, renameView, applyView } = useSavedViews("tenant-lifecycle", user?.id ?? "anon");
+  const { views, saveView, deleteView } = useSavedViews("tenant-lifecycle", user?.id ?? "anon");
   const [saveViewOpen, setSaveViewOpen] = useState(false);
 
   /* ---- Bucket tenants into lifecycle stages ---- */
@@ -427,65 +452,85 @@ export function TenantLifecyclePage() {
     toast({ title: "Draft deleted", description: `${t.name} and its saga jobs were removed.` });
   };
 
-  /* TM-08 — trial lifecycle actions: convert / extend / expire.
-   * Convert and expire route through SensitiveActionDialog with reason
-   * capture; extend stays inline with a duration chooser. */
-  const handleTrialAction = (t: TenantContext, action: "convert" | "extend" | "expire") => {
+  const handleTrialAction = (t: TenantContext, action: "convert" | "expire") => {
     if (action === "convert") {
-      // Route Convert through SensitiveActionDialog (reactivate grade:
-      // twoOperator={false}, requireReason, no confirmPhrase, warning severity).
-      const now = new Date().toISOString();
       setPending({
         tenant: t,
-        action: "reactivate" as const,
+        action: "convert",
       });
-    } else if (action === "extend") {
-      // Extend trial by choosing duration: 7, 14, or 30 days.
-      const durations = ["7d", "14d", "30d"];
-      toast({
-        title: "Extend trial",
-        description: `Choose duration: ${durations.join(", ")}.`,
-      });
-      return;
     } else if (action === "expire") {
-      // Expire trial now: route through SensitiveActionDialog with reactivate grade
       setPending({
         tenant: t,
-        action: "expire" as const,
+        action: "expire",
       });
     }
   };
 
-  const extendTrial = (t: TenantContext, duration: string) => {
+  const extendTrial = (t: TenantContext, duration: "7d" | "14d" | "30d") => {
     const now = new Date().toISOString();
-    let days = 14; // default
-    if (duration === "7d") days = 7;
-    if (duration === "30d") days = 30;
-    const currentEnd = t.trialEndsAt ? new Date(t.trialEndsAt) : new Date();
-    currentEnd.setDate(currentEnd.getDate() + days);
+    const days = duration === "7d" ? 7 : duration === "30d" ? 30 : 14;
+    const baseTime = t.trialEndsAt ? Math.max(Date.now(), new Date(t.trialEndsAt).getTime()) : Date.now();
+    const nextEnd = new Date(baseTime + days * 86_400_000);
     const updated: TenantContext = {
       ...t,
-      trialEndsAt: currentEnd.toISOString(),
-      statusHistory: [...(t.statusHistory ?? []), { status: "trial", at: now, by: user.name, reason: `Trial extended by ${days} days` }],
+      trialEndsAt: nextEnd.toISOString(),
+      statusHistory: [
+        ...(t.statusHistory ?? []),
+        { status: "trial", at: now, by: user.name, reason: `Trial extended by ${days} days` },
+      ],
     };
     updateTenant(t.id, updated);
-    recordAudit({ actor: user.name, action: "console.operator_action", target: "tenant.extend_trial", tenantId: t.id, severity: "info", detail: `Extended trial for ${t.name} by ${days} days` });
-    pushNotification({ title: "Trial extended", message: `${t.name} trial extended to ${currentEnd.toLocaleDateString()}.`, severity: "info", module: "super-admin" });
-    toast({ title: "Trial extended", description: `${t.name} trial now ends ${currentEnd.toLocaleDateString()}.` });
+    recordAudit({
+      actor: user.name,
+      action: "console.operator_action",
+      target: "tenant.extend_trial",
+      tenantId: t.id,
+      severity: "info",
+      detail: `Extended trial for ${t.name} by ${days} days (ends ${nextEnd.toLocaleDateString()})`,
+    });
+    pushNotification({
+      title: "Trial extended",
+      message: `${t.name} trial extended to ${nextEnd.toLocaleDateString()}.`,
+      severity: "info",
+      module: "super-admin",
+    });
+    toast({
+      title: "Trial extended",
+      description: `${t.name} trial now ends ${nextEnd.toLocaleDateString()}.`,
+    });
   };
 
   const startTrial = (t: TenantContext) => {
     const now = new Date().toISOString();
+    const endsAt = new Date(Date.now() + 14 * 86_400_000).toISOString();
     const updated: TenantContext = {
       ...t,
       status: "trial",
-      trialEndsAt: now,
-      statusHistory: [...(t.statusHistory ?? []), { status: "trial", at: now, by: user.name, reason: "Trial started" }],
+      trialEndsAt: endsAt,
+      statusHistory: [
+        ...(t.statusHistory ?? []),
+        { status: "trial", at: now, by: user.name, reason: "14-day trial started" },
+      ],
     };
     updateTenant(t.id, updated);
-    recordAudit({ actor: user.name, action: "console.operator_action", target: "tenant.start_trial", tenantId: t.id, severity: "info", detail: `Started trial for ${t.name}` });
-    pushNotification({ title: "Trial started", message: `${t.name} is now in trial state.`, severity: "info", module: "super-admin" });
-    toast({ title: "Trial started", description: `${t.name} trial ends ${new Date(now).toLocaleDateString()}.` });
+    recordAudit({
+      actor: user.name,
+      action: "console.operator_action",
+      target: "tenant.start_trial",
+      tenantId: t.id,
+      severity: "info",
+      detail: `Started 14-day trial for ${t.name}`,
+    });
+    pushNotification({
+      title: "Trial started",
+      message: `${t.name} is now in 14-day trial state.`,
+      severity: "info",
+      module: "super-admin",
+    });
+    toast({
+      title: "Trial started",
+      description: `${t.name} trial ends ${new Date(endsAt).toLocaleDateString()}.`,
+    });
   };
 
   const resendInvite = (t: TenantContext) => {
@@ -675,6 +720,29 @@ export function TenantLifecyclePage() {
       sortValue: (t) => t.createdAt,
     },
     {
+      key: "trial-end",
+      header: "Trial ends",
+      cell: (t) => {
+        if (t.status === "trial" && t.trialEndsAt) {
+          const trialDate = new Date(t.trialEndsAt);
+          const today = new Date();
+          const diffTime = trialDate.getTime() - today.getTime();
+          const diffDays = Math.ceil(diffTime / (1000 * 3600 * 24));
+          return (
+            <Badge
+              variant={diffDays <= 7 ? "destructive" : "default"}
+              className="text-[10px] tabular-nums"
+              title={`${diffDays} days left`}
+            >
+              {diffDays} days
+            </Badge>
+          );
+        }
+        return <span className="text-xs text-muted-foreground">—</span>;
+      },
+      sortValue: (t) => (t.trialEndsAt ? new Date(t.trialEndsAt).getTime() : 0),
+    },
+    {
       key: "actions",
       header: "Actions",
       cell: (t) => (
@@ -686,33 +754,11 @@ export function TenantLifecyclePage() {
           onReattach={() => reattachStale(t)}
           onDeleteDraft={() => deleteStuckDraft(t)}
           onTrialAction={(action) => handleTrialAction(t, action)}
+          onExtendTrial={(duration) => extendTrial(t, duration)}
           onStartTrial={(t) => startTrial(t)}
           onResendInvite={(t) => resendInvite(t)}
         />
       ),
-    },
-    {
-      key: "trial-end",
-      header: "Trial ends",
-      cell: (t) => {
-        if (t.status === "trial" && t.trialEndsAt) {
-          const trialDate = new Date(t.trialEndsAt);
-          const today = new Date();
-          const diffTime = trialDate.getTime() - today.getTime();
-          const diffDays = Math.ceil(diffTime / (1000 * 3600 * 24));
-          return (
-            <Badge
-              variant={diffDays <= 7 ? "destructive" : diffDays < 0 ? "destructive" : "default"}
-              className="text-[10px]"
-              title={`${diffDays} days left`}
-            >
-              {diffDays} days
-            </Badge>
-        );
-        }
-        return <Badge variant="default" className="text-[10px]">-</Badge>;
-        },
-      sortValue: (t) => t.trialEndsAt ? new Date(t.trialEndsAt).getTime() : 0,
     },
   ];
 
@@ -725,7 +771,7 @@ export function TenantLifecyclePage() {
         actions={
           <Select
             value={activeFilter}
-            onValueChange={(v) => setActiveFilter(v as LifecycleStage | "all")}
+            onValueChange={(v) => setStageFilter(v as LifecycleStage | "all")}
           >
             <SelectTrigger className="w-[180px]">
               <SelectValue />
@@ -749,9 +795,9 @@ export function TenantLifecyclePage() {
           hasData={hydrated !== undefined}
           loadingLabel="Loading tenants…"
         >
-        {/* KPI row summary */}
+        {/* Core Lifecycle KPIs (5 core states) */}
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-          {STAGES.map((s) => {
+          {STAGES.slice(0, 5).map((s) => {
             const StageIcon = s.icon;
             return (
               <MetricCard
@@ -768,6 +814,30 @@ export function TenantLifecyclePage() {
                         ? "warning"
                         : "default"
                 }
+                onClick={() => setStageFilter(activeFilter === s.id ? "all" : s.id)}
+              />
+            );
+          })}
+        </div>
+
+        {/* Provisioning & Recovery KPIs */}
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {STAGES.slice(5).map((s) => {
+            const StageIcon = s.icon;
+            return (
+              <MetricCard
+                key={s.id}
+                label={s.label}
+                value={buckets[s.id].length}
+                icon={StageIcon}
+                tone={
+                  s.tone === "danger"
+                    ? "negative"
+                    : s.tone === "warning"
+                      ? "warning"
+                      : "default"
+                }
+                onClick={() => setStageFilter(activeFilter === s.id ? "all" : s.id)}
               />
             );
           })}
@@ -776,21 +846,19 @@ export function TenantLifecyclePage() {
         {/* Lifecycle pipeline */}
         <div className="rounded-lg border bg-card p-4">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <p className="text-sm font-medium">Lifecycle pipeline</p>
-            <span className="text-[11px] text-muted-foreground">
+            <p className="text-sm font-medium">Core Lifecycle Pipeline</p>
+            <span className="text-[11px] text-muted-foreground tabular-nums">
               {total} tenant{total === 1 ? "" : "s"} across{" "}
               {distribution.length} stage{distribution.length === 1 ? "" : "s"}
             </span>
           </div>
 
-          {/* TM-06: stale-provisioning callout — orphaned tenants get a
-              one-click re-attach (or resume/delete for stuck jobs) */}
           {staleProvisioning.length > 0 ? (
             <div className="mb-3 space-y-2">
               {staleProvisioning.map((t) => (
                 <div
                   key={t.id}
-                  className="flex flex-wrap items-center gap-2 rounded-md border-l-4 border-amber-500 bg-amber-50/60 px-3 py-2 dark:bg-amber-950/20"
+                  className="flex flex-wrap items-center gap-2 rounded-md border border-amber-500/40 bg-amber-50/60 px-3 py-2 dark:bg-amber-950/20"
                 >
                   <AlertCircle
                     className="h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400"
@@ -801,13 +869,12 @@ export function TenantLifecyclePage() {
                       Stale provisioning — {t.name} is <code>{t.status}</code> with no live saga
                     </p>
                     <p className="text-[11px] text-muted-foreground">
-                      The job is gone (reload before persistence) — the tenant would sit here
-                      forever. Re-attach restarts the saga; a stuck draft can be deleted instead.
+                      Re-attach restarts the provisioning saga; a stuck draft can be removed instead.
                     </p>
                   </div>
                   <Button
                     size="sm"
-                    className="h-6 gap-0.5 text-[11px]"
+                    className="h-7 gap-1 text-xs"
                     onClick={() => reattachStale(t)}
                   >
                     <Upload className="h-3 w-3" /> Re-attach
@@ -815,7 +882,7 @@ export function TenantLifecyclePage() {
                   <Button
                     size="sm"
                     variant="outline"
-                    className="h-6 gap-0.5 text-[11px] text-destructive hover:text-destructive"
+                    className="h-7 gap-1 text-xs text-destructive hover:text-destructive"
                     onClick={() => deleteStuckDraft(t)}
                   >
                     <X className="h-3 w-3" /> Delete draft
@@ -825,7 +892,6 @@ export function TenantLifecyclePage() {
             </div>
           ) : null}
 
-          {/* Bottleneck callouts — operational hot spots + one-click focus */}
           {bottlenecks.length > 0 ? (
             <div className="mb-3 space-y-2">
               {bottlenecks.map((b) => {
@@ -833,8 +899,8 @@ export function TenantLifecyclePage() {
                 return (
                   <div
                     key={b.stage}
-                    className="flex flex-wrap items-center gap-2 rounded-md border-l-4 bg-muted/40 px-3 py-2"
-                    style={{ borderColor: stage.color }}
+                    className="flex flex-wrap items-center gap-2 rounded-md border bg-muted/40 px-3 py-2"
+                    style={{ borderColor: `${stage.color}50` }}
                   >
                     <AlertTriangle
                       className="h-3.5 w-3.5 shrink-0"
@@ -848,13 +914,8 @@ export function TenantLifecyclePage() {
                     <Button
                       size="sm"
                       variant="outline"
-                      className="h-6 gap-0.5 text-[11px]"
-                      onClick={() => {
-                        setActiveFilter(b.stage);
-                        const params = new URLSearchParams(searchParams.toString());
-                        params.set("stage", b.stage);
-                        navigate("tenant-lifecycle", Object.fromEntries(params));
-                      }}
+                      className="h-7 gap-0.5 text-xs"
+                      onClick={() => setStageFilter(b.stage)}
                     >
                       Focus <ChevronRight className="h-3 w-3" />
                     </Button>
@@ -869,11 +930,9 @@ export function TenantLifecyclePage() {
             </p>
           ) : null}
 
-          {/* Proportional distribution — share per stage at a glance (no
-              mental mapping between states and counts) */}
           {total > 0 ? (
             <div
-              className="mb-3"
+              className="mb-4"
               role="img"
               aria-label={`Tenant distribution: ${distribution
                 .map(
@@ -898,7 +957,7 @@ export function TenantLifecyclePage() {
                 {distribution.map((s) => (
                   <li
                     key={s.id}
-                    className="flex items-center gap-1 text-[10px] text-muted-foreground"
+                    className="flex items-center gap-1 text-[10px] text-muted-foreground tabular-nums"
                   >
                     <span
                       className="h-2 w-2 rounded-full"
@@ -912,28 +971,18 @@ export function TenantLifecyclePage() {
             </div>
           ) : null}
 
-          <div className="flex flex-col items-stretch gap-2 lg:flex-row lg:items-center">
-            {STAGES.map((s, i) => {
+          <div className="grid grid-cols-1 gap-2 md:grid-cols-3 lg:grid-cols-5">
+            {STAGES.slice(0, 5).map((s, i) => {
               const StageIcon = s.icon;
               const list = buckets[s.id];
               const isSelected = activeFilter === s.id;
               return (
-                <div key={s.id} className="flex flex-1 items-center gap-2">
+                <div key={s.id} className="flex items-stretch gap-2">
                   <button
                     type="button"
-                    onClick={() => {
-                      const next: LifecycleStage | "all" = activeFilter === s.id ? "all" : s.id;
-                      setActiveFilter(next);
-                      const params = new URLSearchParams(searchParams.toString());
-                      if (next === "all") {
-                        params.delete("stage");
-                      } else {
-                        params.set("stage", next);
-                      }
-                      navigate("tenant-lifecycle", Object.fromEntries(params));
-                    }}
+                    onClick={() => setStageFilter(activeFilter === s.id ? "all" : s.id)}
                     className={cn(
-                      "flex-1 rounded-lg border p-3 text-left transition-all hover:shadow-sm",
+                      "flex-1 rounded-lg border p-3 text-left transition-colors",
                       isSelected
                         ? "ring-2 ring-primary/40 bg-primary/5"
                         : "hover:border-primary/30",
@@ -944,38 +993,37 @@ export function TenantLifecyclePage() {
                       <div className="rounded-md p-1.5" style={{ background: `${s.color}1a`, color: s.color }}>
                         <StageIcon className="h-4 w-4" />
                       </div>
-                      <div className="flex-1">
-                        <div className="flex items-center justify-between">
-                          <p className="text-sm font-semibold" style={{ color: s.color }}>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center justify-between gap-1">
+                          <p className="text-sm font-semibold truncate" style={{ color: s.color }}>
                             {s.label}
                           </p>
-                          <span className="text-lg font-bold tabular-nums">{list.length}</span>
+                          <span className="text-base font-bold tabular-nums">{list.length}</span>
                         </div>
                         <p className="text-[10px] text-muted-foreground">{s.description}</p>
                       </div>
                     </div>
-                    {/* Tenant names in this stage */}
                     <div className="mt-2 space-y-1">
                       {list.length === 0 ? (
                         <p className="text-[10px] italic text-muted-foreground">No tenants</p>
                       ) : (
-                        list.slice(0, 4).map((t) => (
+                        list.slice(0, 3).map((t) => (
                           <div key={t.id} className="flex items-center gap-1.5">
                             <span
-                              className="h-1.5 w-1.5 rounded-full"
+                              className="h-1.5 w-1.5 rounded-full shrink-0"
                               style={{ background: t.branding.primaryColor }}
                             />
                             <span className="truncate text-[11px] text-foreground">{t.name}</span>
                           </div>
                         ))
                       )}
-                      {list.length > 4 ? (
-                        <p className="text-[10px] text-muted-foreground">+ {list.length - 4} more</p>
+                      {list.length > 3 ? (
+                        <p className="text-[10px] text-muted-foreground tabular-nums">+ {list.length - 3} more</p>
                       ) : null}
                     </div>
                   </button>
-                  {i < STAGES.length - 1 ? (
-                    <ArrowRight className="hidden h-4 w-4 shrink-0 text-muted-foreground lg:block" />
+                  {i < 4 ? (
+                    <ArrowRight className="hidden h-4 w-4 self-center shrink-0 text-muted-foreground lg:block" />
                   ) : null}
                 </div>
               );
@@ -985,24 +1033,78 @@ export function TenantLifecyclePage() {
 
         {/* Tenants table */}
         <div className="space-y-2">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-sm font-medium">
               {activeFilter === "all"
                 ? `All tenants (${filteredTenants.length})`
                 : `Filtered by: ${activeFilter} (${filteredTenants.length})`}
             </p>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               {activeFilter !== "all" ? (
                 <Button
                   size="sm"
                   variant="ghost"
-                  onClick={() => setActiveFilter("all")}
+                  onClick={() => setStageFilter("all")}
                 >
                   Clear filter
                 </Button>
               ) : null}
-              
-              {/* Saved Views button */}
+
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button size="sm" variant="outline" className="h-8 gap-1 text-xs" aria-label="Saved segments">
+                    <Bookmark className="mr-1 h-3 w-3" /> Segments ({views.length})
+                    <ChevronDown className="h-3 w-3" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-72">
+                  <DropdownMenuLabel className="text-xs">Saved Segments</DropdownMenuLabel>
+                  <DropdownMenuSeparator />
+                  {views.length === 0 ? (
+                    <DropdownMenuItem className="text-xs text-muted-foreground" disabled>
+                      No saved segments yet
+                    </DropdownMenuItem>
+                  ) : (
+                    <>
+                      {views.map((view) => (
+                        <DropdownMenuItem
+                          key={view.id}
+                          className="text-xs flex items-center justify-between gap-2"
+                          onClick={() => {
+                            const stageVal = view.filters.activeFilter as LifecycleStage | "all" | undefined;
+                            setStageFilter(stageVal ?? "all");
+                            toast({
+                              title: "Segment applied",
+                              description: `Loaded "${view.name}".`,
+                            });
+                          }}
+                        >
+                          <span className="truncate">{view.name}</span>
+                          <button
+                            type="button"
+                            aria-label={`Delete segment ${view.name}`}
+                            className="text-muted-foreground hover:text-destructive"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              deleteView(view.id);
+                            }}
+                          >
+                            <Trash2 className="h-3 w-3" />
+                          </button>
+                        </DropdownMenuItem>
+                      ))}
+                      <DropdownMenuSeparator />
+                    </>
+                  )}
+                  <DropdownMenuItem
+                    className="text-xs flex items-center gap-1"
+                    onClick={() => setSaveViewOpen(true)}
+                  >
+                    <Plus className="h-3 w-3" /> Save current filters
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+
               <Button
                 size="sm"
                 variant="outline"
@@ -1032,65 +1134,16 @@ export function TenantLifecyclePage() {
             <div>
               <p className="font-medium text-foreground">How lifecycle works</p>
               <p className="mt-1">
-                Tenants progress through five stages. <strong>Invited</strong> means an invitation
-                is pending first login. <strong>Trial</strong> is a limited-feature active state.
-                <strong> Active</strong> is full access with normal billing. <strong>Suspended</strong>{" "}
-                pauses access (reversible). <strong>Terminated</strong> permanently archives the
-                tenant. Click any pipeline stage above to filter the table.
+                Tenants progress through five core stages: <strong>Invited</strong>,{" "}
+                <strong>Trial</strong>, <strong>Active</strong>, <strong>Suspended</strong>, and{" "}
+                <strong>Terminated</strong>, plus onboarding &amp; provisioning recovery states. Click any stage card to filter the table below.
               </p>
             </div>
           </CardContent>
         </Card>
 
-        {/* Suspension data handling (audit fix #7) — retention policy +
-            per-tenant status of everything frozen under suspension. */}
         <SuspensionDataHandlingPanel tenants={tenantRoster} />
         </PageAsyncBoundary>
-
-        {/* Saved views / segments */}
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button size="sm" variant="outline" className="h-8 gap-1 text-xs" aria-label="Saved segments">
-              <Bookmark className="mr-1 h-3 w-3" /> Segments
-              <ChevronDown className="h-3 w-3" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-72">
-            <DropdownMenuLabel className="text-xs">Saved Segments</DropdownMenuLabel>
-            <DropdownMenuSeparator />
-            {views.length === 0 ? (
-              <DropdownMenuItem className="text-xs text-muted-foreground" disabled>
-                No saved segments yet
-              </DropdownMenuItem>
-            ) : (
-              <>
-                {views.map((view) => (
-                  <DropdownMenuItem
-                    key={view.id}
-                    className="text-xs flex items-center justify-between gap-2"
-                    onClick={() => {
-                      const params = applyView(view);
-                      navigate("tenant-lifecycle", params);
-                    }}
-                  >
-                    <span className="truncate">{view.name}</span>
-                    <span className="text-[10px] text-muted-foreground">
-                      {new Date(view.createdAt).toLocaleDateString()}
-                    </span>
-                  </DropdownMenuItem>
-                ))}
-                <DropdownMenuSeparator />
-              </>
-            )}
-            <DropdownMenuItem
-              className="text-xs flex items-center gap-1"
-              onClick={() => setSaveViewOpen(true)}
-            >
-              <Plus className="h-3 w-3" /> Save current filters
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-          </DropdownMenuContent>
-        </DropdownMenu>
       </PageContent>
 
       {/* ── Sensitive lifecycle action (one dialog for all rows) ── */}
@@ -1235,6 +1288,7 @@ function RowActions({
   onReattach,
   onDeleteDraft,
   onTrialAction,
+  onExtendTrial,
   onStartTrial,
   onResendInvite,
 }: {
@@ -1247,8 +1301,10 @@ function RowActions({
   onReattach: () => void;
   /** TM-06 — remove a stuck draft tenant + its saga jobs. */
   onDeleteDraft: () => void;
-  /** TM-08 — trial lifecycle actions (convert/extend/expire). */
-  onTrialAction: (action: "convert" | "extend" | "expire") => void;
+  /** TM-08 — trial lifecycle actions (convert/expire). */
+  onTrialAction: (action: "convert" | "expire") => void;
+  /** TM-08 — extend trial by 7d / 14d / 30d. */
+  onExtendTrial: (duration: "7d" | "14d" | "30d") => void;
   /** TM-08 — start trial for invited tenant */
   onStartTrial: (t: TenantContext) => void;
   /** TM-08 — resend invite for invited tenant */
@@ -1346,17 +1402,26 @@ function RowActions({
           >
             <CheckCircle2 className="h-3 w-3" />Convert
           </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            className="h-7 gap-1 text-xs text-sky-600 hover:text-sky-700"
-            onClick={(e) => {
-              e.stopPropagation();
-              onTrialAction("extend");
-            }}
-          >
-            <Clock className="h-3 w-3" />Extend
-          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                size="sm"
+                variant="ghost"
+                className="h-7 gap-1 text-xs text-sky-600 hover:text-sky-700"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <Clock className="h-3 w-3" />Extend
+                <ChevronDown className="h-3 w-3" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
+              <DropdownMenuLabel className="text-xs">Extend trial</DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={() => onExtendTrial("7d")}>+7 days</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => onExtendTrial("14d")}>+14 days</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => onExtendTrial("30d")}>+30 days</DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
           <Button
             size="sm"
             variant="ghost"

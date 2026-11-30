@@ -53,8 +53,9 @@ const sslTone = (status: SslStatus) =>
       : "danger";
 
 export function TenantBrandingPage() {
-  const { navigate } = usePlatform();
+  const { router, navigate } = usePlatform();
   const configs = useTenantBrandingConfigs();
+  const tenantFilter = router.params.tenant || "";
   const [sslFilter, setSslFilter] = useState("all");
 
   const [selectedConfig, setSelectedConfig] = useState<TenantBrandingConfig | null>(null);
@@ -74,10 +75,11 @@ export function TenantBrandingPage() {
   const filtered = useMemo(
     () =>
       configs.filter((c) => {
+        if (tenantFilter && c.tenantId !== tenantFilter) return false;
         const matchesSsl = sslFilter === "all" || c.sslStatus === sslFilter;
         return matchesSsl;
       }),
-    [configs, sslFilter],
+    [configs, tenantFilter, sslFilter],
   );
 
   const totalIssued = configs.filter((c) => c.sslStatus === "Issued").length;
@@ -286,10 +288,21 @@ export function TenantBrandingPage() {
         description="Manage prop firm vanity URLs, automated TLS/SSL issuance, authenticated SMTP sender domains, and portal styling."
         icon={Globe}
         actions={
-          <Button variant="outline" size="sm" onClick={() => navigate("tenants")}>
-            All Tenants
-            <ArrowUpRight className="h-3.5 w-3.5 ml-1" />
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            {tenantFilter && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => navigate("tenant-branding")}
+              >
+                Show all tenants
+              </Button>
+            )}
+            <Button variant="outline" size="sm" onClick={() => navigate("tenants")}>
+              All Tenants
+              <ArrowUpRight className="h-3.5 w-3.5 ml-1" />
+            </Button>
+          </div>
         }
       />
       <PageContent>

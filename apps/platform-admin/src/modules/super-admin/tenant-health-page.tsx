@@ -17,7 +17,7 @@ import { useMemo, useState } from "react";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { useTenants } from "@/lib/platform/tenant-store";
 import { useAsyncMock, mockAsync } from "@/lib/platform/async-mock";
-import { PageAsyncBoundary } from "@/components/platform/guards";
+import { PageAsyncBoundary, EmptyState } from "@/components/platform/guards";
 import { supportTickets, breaches } from "@/lib/platform/mock-data";
 import {
   healthOf,
@@ -27,12 +27,12 @@ import {
   ENGAGED_MODULE_THRESHOLD,
   type Health,
 } from "@/lib/platform/tenant-health";
+import { createPendingTask, type TaskCategory, type TaskPriority } from "@/lib/platform/pending-tasks-store";
 import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
 import { DataTable, type Column } from "@/components/platform/data-table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { EmptyState } from "@/components/platform/guards";
 import { toast } from "@/hooks/use-toast";
 import {
   Activity,
@@ -76,19 +76,65 @@ const healthLabel: Record<Health, string> = {
 /* ------------------------------------------------------------------ */
 
 export function TenantHealthPage() {
-  // Async seam (frontend-first): skeleton while hydrating, like every
-  // other super-admin screen.
   const { data: hydrated, loading, error, retry } = useAsyncMock(
-    () => mockAsync(() => true, { delayMs: 400 }),
+    () => mockAsync(() => true, { delayMs: 250 }),
     [],
   );
-  const { navigate } = usePlatform();
-const tenants = useTenants();
+  const { router, navigate, user, pushNotification } = usePlatform();
+  const tenants = useTenants();
   const [focus, setFocus] = useState<Health | "all">("all");
+  const tenantFilterId = router.params.tenant || "";
+
+  const [queuedKeys, setQueuedKeys] = useState<Record<string, boolean>>(() => {
+    if (typeof window === "undefined") return {};
+    try {
+      const raw = window.localStorage.getItem("pfaas:platform-admin:health-interventions");
+      return raw ? (JSON.parse(raw) as Record<string, boolean>) : {};
+    } catch {
+      return {};
+    }
+  });
+
+  const triggerIntervention = (
+    key: string,
+    input: {
+      title: string;
+      description: string;
+      category: TaskCategory;
+      priority: TaskPriority;
+      route: string;
+    },
+  ) => {
+    const res = createPendingTask({ ...input, actor: user.name });
+    setQueuedKeys((prev) => {
+      const next = { ...prev, [key]: true };
+      if (typeof window !== "undefined") {
+        try {
+          window.localStorage.setItem("pfaas:platform-admin:health-interventions", JSON.stringify(next));
+        } catch {
+          /* ignore */
+        }
+      }
+      return next;
+    });
+    if (res.created) {
+      pushNotification({
+        title: input.title,
+        message: `Task queued in Pending Tasks inbox.`,
+        severity: "info",
+        module: "super-admin",
+      });
+    }
+    toast({
+      title: res.created ? "Task created" : "Already in Pending Tasks",
+      description: `${input.title} — tracked in Pending Tasks & audit log.`,
+    });
+  };
 
   const rows = useMemo(() => {
     return tenants
-      .filter((t) => t.id !== "platform") // the console's own pseudo-tenant
+      .filter((t) => t.id !== "platform")
+      .filter((t) => !tenantFilterId || t.id === tenantFilterId)
       .map((t) => {
         const health = healthOf(t);
         const openTickets = supportTickets.filter(
@@ -113,7 +159,7 @@ const tenants = useTenants();
         const rank: Record<Health, number> = { critical: 0, watch: 1, healthy: 2 };
         return rank[a.health] - rank[b.health];
       });
-  }, [tenants, focus]);
+  }, [tenants, focus, tenantFilterId]);
 
   const allRows = useMemo(
     () =>
@@ -182,21 +228,27 @@ const tenants = useTenants();
       icon: typeof Package;
       title: string;
       detail: string;
-      /** Affected tenants (max 3 linked) — direct path to their detail. */
       tenants: { id: string; name: string }[];
       count: number;
       action: { label: string; onClick: () => void };
-      /** Mock direct intervention — one-click outreach from this screen. */
-      outreach?: { label: string; done: string };
+      outreach?: {
+        label: string;
+        task: {
+          title: string;
+          description: string;
+          category: TaskCategory;
+          priority: TaskPriority;
+          route: string;
+        };
+      };
     };
     const out: Rec[] = [];
-    const nameOf = (id: string) =>
-      tenants.find((t) => t.id === id)?.name ?? id;
-    const link = (ids: string[]) =>
-      ids.slice(0, 3).map((id) => ({ id, name: nameOf(id) }));
+    const nameOf = (id: string) => tenants.find((t) => t.id === id)?.name ?? id;
+    const link = (ids: string[]) => ids.slice(0, 3).map((id) => ({ id, name: nameOf(id) }));
 
     const attention = allRows.filter((r) => r.health === "critical");
     if (attention.length > 0) {
+      const names = attention.slice(0, 3).map((r) => r.tenant.name).join(", ");
       out.push({
         key: "critical",
         icon: ShieldAlert,
@@ -207,10 +259,13 @@ const tenants = useTenants();
         action: { label: "Review tenants", onClick: () => setFocus("critical") },
         outreach: {
           label: "Schedule check-in",
-          done: `Check-in scheduled for ${attention
-            .slice(0, 3)
-            .map((r) => r.tenant.name)
-            .join(", ")}${attention.length > 3 ? ` +${attention.length - 3} more` : ""} (mock).`,
+          task: {
+            title: `Tenant check-in (${attention.length} at-risk)`,
+            description: `Reach out to suspended/failed firms: ${names}${attention.length > 3 ? ` +${attention.length - 3} more` : ""}.`,
+            category: "operations",
+            priority: "high",
+            route: "tenant-lifecycle",
+          },
         },
       });
     }
@@ -219,6 +274,7 @@ const tenants = useTenants();
       (r) => r.health === "watch" && r.tenant.enabledModules.length < ENGAGED_MODULE_THRESHOLD,
     );
     if (lowAdoption.length > 0) {
+      const names = lowAdoption.slice(0, 3).map((r) => r.tenant.name).join(", ");
       out.push({
         key: "adoption",
         icon: Package,
@@ -228,11 +284,14 @@ const tenants = useTenants();
         count: lowAdoption.length,
         action: { label: "Show these tenants", onClick: () => setFocus("watch") },
         outreach: {
-          label: "Send onboarding email",
-          done: `Onboarding email queued for ${lowAdoption
-            .slice(0, 3)
-            .map((r) => r.tenant.name)
-            .join(", ")}${lowAdoption.length > 3 ? ` +${lowAdoption.length - 3} more` : ""} (mock).`,
+          label: "Queue onboarding outreach",
+          task: {
+            title: `Onboarding follow-up (${lowAdoption.length} low adoption)`,
+            description: `Send module adoption check-in for ${names}${lowAdoption.length > 3 ? ` +${lowAdoption.length - 3} more` : ""}.`,
+            category: "operations",
+            priority: "medium",
+            route: "adoption-funnel",
+          },
         },
       });
     }
@@ -259,8 +318,14 @@ const tenants = useTenants();
         count: highTickets.length,
         action: { label: "Open queues", onClick: () => navigate("cross-tenant-queues") },
         outreach: {
-          label: "Reply to all",
-          done: `Draft replies queued for ${highTickets.length} ticket${highTickets.length === 1 ? "" : "s"} (mock).`,
+          label: "Queue SLA triage",
+          task: {
+            title: `Triage ${highTickets.length} high-priority support ticket(s)`,
+            description: `Coordinate first responses across affected tenants.`,
+            category: "operations",
+            priority: "urgent",
+            route: "cross-tenant-queues",
+          },
         },
       });
     }
@@ -365,6 +430,26 @@ const tenants = useTenants();
         title="Tenant Health"
         description="Health distribution, module adoption, and operational signals across every tenant — the at-risk view operators check before issues escalate."
         icon={HeartPulse}
+        actions={
+          <div className="flex items-center gap-2">
+            {tenantFilterId ? (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => navigate("tenant-health")}
+              >
+                Show all tenants
+              </Button>
+            ) : null}
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => navigate("pending-tasks")}
+            >
+              Pending Tasks
+            </Button>
+          </div>
+        }
       />
       <PageContent>
         <PageAsyncBoundary
@@ -460,16 +545,14 @@ const tenants = useTenants();
                       {rec.outreach && (
                         <Button
                           size="sm"
-                          variant="outline"
-                          className="h-8 text-xs"
-                          onClick={() =>
-                            toast({ title: "Queued (mock)", description: rec.outreach!.done })
-                          }
+                          variant={queuedKeys[rec.key] ? "secondary" : "outline"}
+                          className="h-8 text-xs whitespace-nowrap"
+                          onClick={() => triggerIntervention(rec.key, rec.outreach!.task)}
                         >
-                          {rec.outreach.label}
+                          {queuedKeys[rec.key] ? "Queued in Pending Tasks" : rec.outreach.label}
                         </Button>
                       )}
-                      <Button size="sm" variant="outline" className="h-8 text-xs" onClick={rec.action.onClick}>
+                      <Button size="sm" variant="outline" className="h-8 text-xs whitespace-nowrap" onClick={rec.action.onClick}>
                         {rec.action.label} <ArrowRight className="ml-1 h-3.5 w-3.5" />
                       </Button>
                     </li>
@@ -621,16 +704,21 @@ const tenants = useTenants();
                         </p>
                         <Button
                           size="sm"
-                          variant="ghost"
+                          variant={queuedKeys[`under-${r.tenant.id}`] ? "secondary" : "ghost"}
                           className="mt-1 h-7 text-xs"
                           onClick={() =>
-                            toast({
-                              title: "Queued (mock)",
-                              description: `Adoption review queued for ${r.tenant.name}.`,
+                            triggerIntervention(`under-${r.tenant.id}`, {
+                              title: `Adoption review: ${r.tenant.name}`,
+                              description: `Underusing ${r.tenant.plan} plan (${r.tenant.enabledModules.length} modules enabled). Review adoption blockers.`,
+                              category: "operations",
+                              priority: "medium",
+                              route: "tenant-detail",
                             })
                           }
                         >
-                          Queue adoption review
+                          {queuedKeys[`under-${r.tenant.id}`]
+                            ? "Adoption review queued"
+                            : "Queue adoption review"}
                         </Button>
                       </li>
                     ))}
@@ -740,7 +828,23 @@ const tenants = useTenants();
             searchPlaceholder="Search tenants…"
             onRowClick={(r) => navigate("tenant-detail", { id: r.tenant.id })}
             emptyTitle="No tenants in this view"
-            emptyDescription="Switch the health focus to see other tenants."
+            emptyDescription="Switch the health focus or clear filters to see other tenants."
+            exportCsv={{
+              filename: "tenant-health",
+              headers: ["Tenant", "Score", "Health", "Churn Risk", "Churn Score", "Status", "Plan", "Modules", "Open Tickets", "Open Breaches"],
+              toRow: (r) => [
+                r.tenant.name,
+                String(r.score.score),
+                healthLabel[r.health],
+                r.forecast.churnRisk,
+                String(r.forecast.churnScore),
+                r.tenant.status,
+                r.tenant.plan,
+                String(r.tenant.enabledModules.length),
+                String(r.openTickets.length),
+                String(r.openBreaches.length),
+              ],
+            }}
           />
         </PageAsyncBoundary>
       </PageContent>

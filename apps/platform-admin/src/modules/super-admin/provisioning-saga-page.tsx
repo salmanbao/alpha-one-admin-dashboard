@@ -1,37 +1,45 @@
 "use client";
 
 /**
- * Provisioning Saga — live view of the CON-03 job (docs/21 CON-03 ← 03 §3.5).
+ * Provisioning Queue & Live Saga Inspector (CON-03 ← docs/03 §3.5).
  *
- * The console "is a live view of the saga": step state, blockers, a retry
- * button per failed step, and operator-driven compensation (the spec's
- * compensation column). The tenant's status transitions are applied from
- * here: step 2 ran → `provisioning`, step 9 done → `onboarding`, terminal
- * failure → `provisioning_failed` until resume, compensation → rolled back.
- *
- * Demo: step 5 (DNS) always fails on its first attempt — press Retry to
- * resume the job (idempotent step, job context preserved).
+ * - Without `?job=`: shows the full Tenant Provisioning Queue across all
+ *   live, blocked, completed, and compensated sagas, plus orphaned/stale
+ *   tenants (`isStaleProvisioning`) with one-click re-attach or draft cleanup.
+ * - With `?job=<id>`: renders the live 9-step saga view with step status,
+ *   blockers, idempotent per-step retry, and operator-driven compensation.
  */
 
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useAsyncMock, mockAsync } from "@/lib/platform/async-mock";
-import { PageAsyncBoundary } from "@/components/platform/guards";
+import { PageAsyncBoundary, EmptyState } from "@/components/platform/guards";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { useTenants, updateTenant } from "@/lib/platform/tenant-store";
 import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
+import { DataTable, type Column } from "@/components/platform/data-table";
+import { StatusBadge } from "@/components/platform/status";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
   useProvisioningStore,
   retryStep,
   compensateJob,
+  isStaleProvisioning,
+  reattachProvisioning,
+  deleteProvisioningDraft,
   type ProvisioningJob,
   type SagaStep,
 } from "@/lib/platform/provisioning-saga";
 import { recordAudit } from "@/lib/platform/console-store";
-import { EmptyState } from "@/components/platform/guards";
 import { toast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import {
@@ -44,9 +52,12 @@ import {
   GitBranch,
   Loader2,
   Play,
+  Plus,
   RotateCcw,
   Server,
+  Trash2,
   Undo2,
+  Upload,
   XCircle,
 } from "lucide-react";
 
@@ -63,6 +74,15 @@ const stateTone = (s: SagaStep["state"]) =>
             ? "info"
             : "muted";
 
+const jobTone = (s: ProvisioningJob["state"]) =>
+  s === "completed"
+    ? "success"
+    : s === "blocked"
+      ? "danger"
+      : s === "running"
+        ? "warning"
+        : "muted";
+
 function StepIcon({ state }: { state: SagaStep["state"] }) {
   if (state === "completed")
     return <CheckCircle2 className="h-4 w-4 text-emerald-600" />;
@@ -78,22 +98,20 @@ function StepIcon({ state }: { state: SagaStep["state"] }) {
 }
 
 export function ProvisioningSagaPage() {
-  // Async seam (frontend-first): hydrate via the mock layer so the
-  // loading skeleton + error/retry states are exercised; store-driven
-  // state below stays authoritative once loaded.
   const {
     data: hydrated,
     loading,
     error,
     retry,
-  } = useAsyncMock(() => mockAsync(() => true, { delayMs: 400 }), []);
-  const { router, navigate, pushNotification, user } =
-    usePlatform();
+  } = useAsyncMock(() => mockAsync(() => true, { delayMs: 250 }), []);
+  const { router, navigate, pushNotification, user } = usePlatform();
   const tenants = useTenants();
   const store = useProvisioningStore();
-  const job = store.jobs.find((j) => j.id === router.params.job);
+  const jobIdParam = router.params.job;
+  const job = jobIdParam ? store.jobs.find((j) => j.id === jobIdParam) : undefined;
+  const [stateFilter, setStateFilter] = useState<string>("all");
 
-  /* ---- Apply tenant status transitions from the job state ---- */
+  /* ---- Apply tenant status transitions from the inspected job ---- */
   const applied = useRef<Set<string>>(new Set());
   useEffect(() => {
     if (!job) return;
@@ -115,7 +133,6 @@ export function ProvisioningSagaPage() {
         severity: "info",
         detail: `Provisioning saga ${job.id} completed — ${done}/${runnable} steps, status=onboarding`,
       });
-      // TM-07 — if step 8 recorded an invitation, log it explicitly.
       if (job.invitation) {
         recordAudit({
           actor: job.createdBy,
@@ -154,39 +171,342 @@ export function ProvisioningSagaPage() {
         severity: "warning",
         module: "super-admin",
       });
-    } else if (job.state === "compensated") {
-      // R13 TM-02: a compensated saga is NOT an invitation — no invite
-      // was ever sent. Land on the distinct rolled_back status instead.
-      if (tenant.status !== "rolled_back") {
-        updateTenant(tenant.id, { status: "rolled_back" });
-        recordAudit({
-          actor: user.name,
-          action: "tenant.provisioning_compensated",
-          target: tenant.id,
-          tenantId: tenant.id,
-          severity: "warning",
-          detail: `Saga ${job.id} compensated — completed steps rolled back in reverse order; tenant landed rolled_back`,
-        });
-      }
+    } else if (job.state === "compensated" && tenant.status !== "rolled_back") {
+      updateTenant(tenant.id, { status: "rolled_back" });
+      recordAudit({
+        actor: user.name,
+        action: "tenant.provisioning_compensated",
+        target: tenant.id,
+        tenantId: tenant.id,
+        severity: "warning",
+        detail: `Saga ${job.id} compensated — completed steps rolled back in reverse order; tenant landed rolled_back`,
+      });
     }
   }, [job, job?.state, tenants, pushNotification, user.name]);
 
+  const staleTenants = useMemo(
+    () =>
+      tenants.filter((t) => {
+        void store.jobs;
+        return t.id !== "platform" && isStaleProvisioning(t);
+      }),
+    [tenants, store.jobs],
+  );
+
+  const filteredJobs = useMemo(() => {
+    const rank: Record<ProvisioningJob["state"], number> = {
+      blocked: 0,
+      running: 1,
+      completed: 2,
+      compensated: 3,
+    };
+    return store.jobs
+      .filter((j) => stateFilter === "all" || j.state === stateFilter)
+      .slice()
+      .sort((a, b) => rank[a.state] - rank[b.state]);
+  }, [store.jobs, stateFilter]);
+
+  /* ── Queue view (no valid ?job= active) ────────────────────────── */
   if (!job) {
+    const blockedCount = store.jobs.filter((j) => j.state === "blocked").length;
+    const runningCount = store.jobs.filter((j) => j.state === "running").length;
+    const completedCount = store.jobs.filter((j) => j.state === "completed").length;
+
+    const queueColumns: Column<ProvisioningJob>[] = [
+      {
+        key: "tenantName",
+        header: "Tenant",
+        sortValue: (j) => j.tenantName,
+        cell: (j) => (
+          <div className="min-w-[140px]">
+            <p className="font-medium text-foreground">{j.tenantName}</p>
+            <p className="text-[11px] font-mono text-muted-foreground">
+              {j.slug} · {j.id.slice(0, 12)}
+            </p>
+          </div>
+        ),
+      },
+      {
+        key: "plan",
+        header: "Plan",
+        sortValue: (j) => j.plan,
+        cell: (j) => <span className="text-xs capitalize">{j.plan}</span>,
+      },
+      {
+        key: "state",
+        header: "Saga State",
+        sortValue: (j) => j.state,
+        cell: (j) => (
+          <StatusBadge tone={jobTone(j.state)}>
+            {j.state}
+          </StatusBadge>
+        ),
+      },
+      {
+        key: "progress",
+        header: "Steps",
+        sortValue: (j) => j.steps.filter((s) => s.state === "completed").length,
+        cell: (j) => {
+          const done = j.steps.filter((s) => s.state === "completed").length;
+          const runnable = j.steps.filter((s) => s.state !== "skipped").length;
+          const pct = runnable > 0 ? Math.round((done / runnable) * 100) : 0;
+          return (
+            <div className="w-36 space-y-1">
+              <div className="flex justify-between text-[11px] tabular-nums text-muted-foreground">
+                <span>
+                  {done}/{runnable} steps
+                </span>
+                <span>{pct}%</span>
+              </div>
+              <Progress value={pct} className="h-1.5" />
+            </div>
+          );
+        },
+      },
+      {
+        key: "blocker",
+        header: "Blocker / Current Step",
+        sortValue: (j) => j.blocker?.stepNum ?? "",
+        cell: (j) =>
+          j.blocker ? (
+            <span className="text-xs text-destructive">
+              Step {j.blocker.stepNum}: {j.blocker.message}
+            </span>
+          ) : (
+            <span className="text-xs text-muted-foreground">
+              {j.state === "completed"
+                ? "Provisioned cleanly"
+                : j.state === "compensated"
+                  ? "Rolled back"
+                  : "Executing"}
+            </span>
+          ),
+      },
+      {
+        key: "actions",
+        header: "",
+        cell: (j) => {
+          const failed = j.steps.find((s) => s.state === "failed");
+          return (
+            <div className="flex items-center justify-end gap-1 whitespace-nowrap">
+              {j.state === "blocked" && failed ? (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-7 px-2 text-xs whitespace-nowrap"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    retryStep(j.id, failed.num);
+                    toast({
+                      title: `Retrying step ${failed.num}`,
+                      description: `Resumed provisioning saga for ${j.tenantName}.`,
+                    });
+                  }}
+                >
+                  <Play className="h-3 w-3 mr-1" /> Retry
+                </Button>
+              ) : null}
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-7 px-2.5 text-xs whitespace-nowrap"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  navigate("provisioning-saga", { job: j.id });
+                }}
+              >
+                Inspect saga <ArrowRight className="ml-1 h-3 w-3" />
+              </Button>
+            </div>
+          );
+        },
+      },
+    ];
+
     return (
       <Page>
-        <Button variant="ghost" size="sm" className="w-fit" onClick={() => navigate("create-tenant")}>
-          <ArrowLeft className="mr-1 h-4 w-4" />Back
-        </Button>
-        <EmptyState
-          title="Provisioning job not found"
-          description="This job may have been created in another session, or the link is stale."
+        <PageHeader
+          title="Tenant Provisioning Queue"
+          description="Monitor live 9-step provisioning sagas, retry blocked DNS/bridge steps, and recover orphaned tenant drafts."
           icon={GitBranch}
-          hint="Start a new provisioning run from Create Tenant."
+          actions={
+            <Button
+              size="sm"
+              className="whitespace-nowrap shrink-0"
+              onClick={() => navigate("create-tenant")}
+            >
+              <Plus className="h-3.5 w-3.5 mr-1" /> Provision tenant
+            </Button>
+          }
         />
+        <PageContent>
+          <PageAsyncBoundary
+            loading={loading}
+            error={error}
+            onRetry={retry}
+            hasData={hydrated !== undefined}
+            loadingLabel="Loading provisioning queue…"
+          >
+            {jobIdParam ? (
+              <div className="rounded-lg border border-amber-500/40 bg-amber-500/5 px-4 py-3 text-xs flex flex-wrap items-center justify-between gap-2">
+                <span>
+                  Provisioning job <code className="font-mono">{jobIdParam}</code> was not found in this browser session. Showing the full provisioning queue.
+                </span>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-7 text-xs"
+                  onClick={() => navigate("provisioning-saga", {}, { replace: true })}
+                >
+                  Clear job param
+                </Button>
+              </div>
+            ) : null}
+
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+              <MetricCard
+                label="Provisioning Jobs"
+                value={store.jobs.length}
+                icon={GitBranch}
+              />
+              <MetricCard
+                label="Blocked / Orphaned"
+                value={blockedCount + staleTenants.length}
+                icon={AlertTriangle}
+                tone={blockedCount + staleTenants.length > 0 ? "negative" : "positive"}
+                deltaLabel={`${staleTenants.length} stale tenant(s)`}
+              />
+              <MetricCard
+                label="Running"
+                value={runningCount}
+                icon={Activity}
+                tone={runningCount > 0 ? "warning" : "default"}
+              />
+              <MetricCard
+                label="Completed"
+                value={completedCount}
+                icon={CheckCircle2}
+                tone="positive"
+              />
+            </div>
+
+            {staleTenants.length > 0 ? (
+              <Card>
+                <CardContent className="p-4 space-y-2">
+                  <p className="text-sm font-medium text-foreground">
+                    Stale provisioning recovery ({staleTenants.length})
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    Tenants stuck in provisioning or failure states without an active saga in this session.
+                  </p>
+                  <div className="space-y-2 pt-1">
+                    {staleTenants.map((t) => (
+                      <div
+                        key={t.id}
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-2 text-xs"
+                      >
+                        <div>
+                          <span className="font-medium text-foreground">{t.name}</span>
+                          <span className="text-muted-foreground"> · status: {t.status}</span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-7 text-xs whitespace-nowrap"
+                            onClick={() => {
+                              const newJob = reattachProvisioning({
+                                tenantId: t.id,
+                                tenantName: t.name,
+                                slug: t.slug,
+                                plan: t.plan,
+                                createdBy: user.name,
+                              });
+                              toast({
+                                title: "Saga re-attached",
+                                description: `Started recovery saga ${newJob.id} for ${t.name}.`,
+                              });
+                              navigate("provisioning-saga", { job: newJob.id });
+                            }}
+                          >
+                            <Upload className="h-3 w-3 mr-1" /> Re-attach saga
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="h-7 text-xs text-destructive hover:text-destructive whitespace-nowrap"
+                            onClick={() => {
+                              deleteProvisioningDraft(t.id, user.name);
+                              toast({
+                                title: "Draft removed",
+                                description: `Removed stuck provisioning draft for ${t.name}.`,
+                              });
+                            }}
+                          >
+                            <Trash2 className="h-3 w-3 mr-1" /> Delete draft
+                          </Button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </CardContent>
+              </Card>
+            ) : null}
+
+            {store.jobs.length === 0 ? (
+              <EmptyState
+                title="No provisioning jobs in queue"
+                description="All existing prop firms are active or onboarding. Launch the Create Tenant wizard to start a new 9-step provisioning saga."
+                icon={GitBranch}
+                action={
+                  <Button size="sm" onClick={() => navigate("create-tenant")}>
+                    <Plus className="h-3.5 w-3.5 mr-1" /> Create Tenant
+                  </Button>
+                }
+              />
+            ) : (
+              <DataTable
+                columns={queueColumns}
+                data={filteredJobs}
+                rowKey={(j) => j.id}
+                onRowClick={(j) => navigate("provisioning-saga", { job: j.id })}
+                searchableText={(j) => `${j.tenantName} ${j.slug} ${j.id} ${j.state} ${j.plan}`}
+                searchPlaceholder="Search provisioning jobs by tenant or job ID…"
+                toolbar={
+                  <Select value={stateFilter} onValueChange={setStateFilter}>
+                    <SelectTrigger className="h-8 w-40 text-xs" aria-label="Filter jobs by state">
+                      <SelectValue placeholder="All states" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All states</SelectItem>
+                      <SelectItem value="blocked">Blocked</SelectItem>
+                      <SelectItem value="running">Running</SelectItem>
+                      <SelectItem value="completed">Completed</SelectItem>
+                      <SelectItem value="compensated">Compensated</SelectItem>
+                    </SelectContent>
+                  </Select>
+                }
+                exportCsv={{
+                  filename: "provisioning-queue",
+                  headers: ["Job ID", "Tenant", "Slug", "Plan", "State", "Blocker"],
+                  toRow: (j) => [
+                    j.id,
+                    j.tenantName,
+                    j.slug,
+                    j.plan,
+                    j.state,
+                    j.blocker ? `Step ${j.blocker.stepNum}: ${j.blocker.message}` : "",
+                  ],
+                }}
+              />
+            )}
+          </PageAsyncBoundary>
+        </PageContent>
       </Page>
     );
   }
 
+  /* ── Single-job live saga inspector ────────────────────────────── */
   const tenant = tenants.find((t) => t.id === job.tenantId);
   const done = job.steps.filter((s) => s.state === "completed").length;
   const runnable = job.steps.filter((s) => s.state !== "skipped").length;
@@ -196,7 +516,6 @@ export function ProvisioningSagaPage() {
       100,
   );
   const failedStep = job.steps.find((s) => s.state === "failed");
-  const isRoot = (s: SagaStep) => !s.subOf;
 
   const onRetry = () => {
     if (!failedStep) return;
@@ -228,28 +547,34 @@ export function ProvisioningSagaPage() {
 
   return (
     <Page>
-      <Button variant="ghost" size="sm" className="w-fit" onClick={() => navigate("create-tenant")}>
-        <ArrowLeft className="mr-1 h-4 w-4" />Back to wizard
-      </Button>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
+          variant="ghost"
+          size="sm"
+          className="w-fit"
+          onClick={() => navigate("provisioning-saga", {}, { replace: true })}
+        >
+          <ArrowLeft className="mr-1 h-4 w-4" /> All provisioning jobs
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="w-fit"
+          onClick={() => navigate("create-tenant")}
+        >
+          Create wizard
+        </Button>
+      </div>
 
       <PageHeader
         title={`Provisioning: ${job.tenantName}`}
-        description={`Job ${job.id} · plan ${job.plan} · slug ${job.slug}. This screen is the live saga view — step state, blockers, per-step retry, operator-driven compensation.`}
+        description={`Job ${job.id} · plan ${job.plan} · slug ${job.slug}. Live saga view — step state, blockers, per-step retry, operator-driven compensation.`}
         icon={GitBranch}
         actions={
           <>
-            <Badge
-              variant={
-                job.state === "completed"
-                  ? "default"
-                  : job.state === "blocked"
-                    ? "destructive"
-                    : "secondary"
-              }
-              className="capitalize"
-            >
+            <StatusBadge tone={jobTone(job.state)}>
               {job.state}
-            </Badge>
+            </StatusBadge>
             {tenant ? (
               <Button size="sm" variant="outline" onClick={() => navigate("tenant-detail", { id: tenant.id })}>
                 Tenant detail <ArrowRight className="ml-1 h-3.5 w-3.5" />
@@ -278,7 +603,6 @@ export function ProvisioningSagaPage() {
 
         <Progress value={pct} className="h-2" />
 
-        {/* ── Blocker panel (spec: blockers + retry per failed step) ── */}
         {job.state === "blocked" && failedStep ? (
           <div className="rounded-lg border border-destructive/40 bg-destructive/5 p-4">
             <p className="flex items-center gap-2 text-sm font-semibold text-destructive">
@@ -328,14 +652,12 @@ export function ProvisioningSagaPage() {
               <Undo2 className="h-4 w-4" /> Job compensated
             </p>
             <p className="mt-1 text-xs text-muted-foreground">
-              Completed steps were rolled back in reverse order (compensation column of the
-              spec table). The tenant landed in <code>rolled_back</code> — restart provisioning
-              or delete the draft when ready.
+              Completed steps were rolled back in reverse order. The tenant landed in{" "}
+              <code>rolled_back</code> — restart provisioning or delete the draft when ready.
             </p>
           </div>
         ) : null}
 
-        {/* ── Live step view ─────────────────────────────────────── */}
         <Card>
           <CardContent className="space-y-1 p-4">
             {job.steps.map((step) => (
@@ -343,7 +665,7 @@ export function ProvisioningSagaPage() {
                 <div
                   className={cn(
                     "flex items-start gap-3 rounded-md px-2 py-2",
-                    step.subOf && "ml-6 border-l-2 border-muted pl-3",
+                    step.subOf && "ml-6 pl-3 border border-border/60",
                     step.state === "running" && "bg-amber-50/60 dark:bg-amber-950/20",
                     step.state === "failed" && "bg-destructive/5",
                     step.state === "skipped" && "opacity-60",
@@ -369,7 +691,7 @@ export function ProvisioningSagaPage() {
                         {step.state}
                       </Badge>
                       {step.attempts > 0 ? (
-                        <span className="text-[10px] text-muted-foreground">
+                        <span className="text-[10px] text-muted-foreground tabular-nums">
                           attempt {step.attempts}
                         </span>
                       ) : null}
@@ -398,7 +720,7 @@ export function ProvisioningSagaPage() {
           </p>
           <p className="mt-1 flex items-center gap-1">
             <Server className="h-3 w-3" /> Started by {job.createdBy} ·{" "}
-            <RotateCcw className="ml-2 h-3 w-3" /> demo: step 5 fails on attempt 1 — retry to resume.
+            <RotateCcw className="ml-2 h-3 w-3" /> step 5 can be retried idempotently on first failure.
           </p>
         </div>
         </PageAsyncBoundary>

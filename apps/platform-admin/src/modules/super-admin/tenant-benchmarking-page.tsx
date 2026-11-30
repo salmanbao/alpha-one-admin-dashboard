@@ -270,13 +270,13 @@ export function TenantBenchmarkingPage() {
         title="Tenant Performance Benchmarking"
         description="Compares every tenant to industry benchmarks and the bar its plan tier is sold on."
         actions={
-          <Badge
+          <Button
             variant="outline"
-            className="text-muted-foreground"
-            title="Deterministic fixture benchmarks — swap for the benchmark feed at integration"
+            size="sm"
+            onClick={() => navigate("tenant-contracts")}
           >
-            (Demo benchmarks)
-          </Badge>
+            Contracts &amp; SLA
+          </Button>
         }
       />
       <PageContent>
@@ -581,6 +581,28 @@ export function TenantBenchmarkingPage() {
                     }}
                   >
                     Open tenant detail
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      const id = selected.tenantId;
+                      setSelectedId(null);
+                      navigate("tenant-health", { tenant: id });
+                    }}
+                  >
+                    Tenant health
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      const id = selected.tenantId;
+                      setSelectedId(null);
+                      navigate("tenant-risk", { tenant: id });
+                    }}
+                  >
+                    Risk limits
                   </Button>
                   <Button
                     size="sm"

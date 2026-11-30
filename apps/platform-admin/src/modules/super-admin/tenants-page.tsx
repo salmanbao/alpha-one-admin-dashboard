@@ -681,11 +681,17 @@ export function TenantsPage() {
           <DropdownMenuItem onClick={() => navigate("tenant-health", { tenant: t.id })}>
             Health
           </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => navigate("tenant-risk")}>
+          <DropdownMenuItem onClick={() => navigate("tenant-risk", { tenant: t.id })}>
             Risk & capital limits
           </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => navigate("tenant-branding")}>
+          <DropdownMenuItem onClick={() => navigate("tenant-branding", { tenant: t.id })}>
             Domain & branding
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => navigate("tenant-contracts", { tenant: t.id })}>
+            Contracts & quotas
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => navigate("provisioning-saga")}>
+            Provisioning queue
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           {t.status === "suspended" ? (

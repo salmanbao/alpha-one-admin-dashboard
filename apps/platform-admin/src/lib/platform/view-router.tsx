@@ -827,6 +827,13 @@ export const viewRegistry: Record<string, ViewComponent> = {
       })),
     { loading: ViewSkeleton },
   ),
+  "tenant-contracts": dynamic(
+    () =>
+      import("@/modules/super-admin/tenant-contracts-page").then((m) => ({
+        default: m.TenantContractsPage,
+      })),
+    { loading: ViewSkeleton },
+  ),
 };
 
 export function resolveView(viewId: string): ViewComponent | null {

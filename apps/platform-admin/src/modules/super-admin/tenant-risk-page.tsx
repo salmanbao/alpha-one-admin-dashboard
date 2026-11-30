@@ -64,8 +64,9 @@ const statusTone = (status: RiskStatus) =>
       : "danger";
 
 export function TenantRiskPage() {
-  const { navigate } = usePlatform();
+  const { router, navigate } = usePlatform();
   const profiles = useTenantRiskProfiles();
+  const tenantFilter = router.params.tenant || "";
   const [tierFilter, setTierFilter] = useState<string>("all");
   const [statusFilter, setStatusFilter] = useState<string>("all");
 
@@ -93,11 +94,12 @@ export function TenantRiskPage() {
   const filtered = useMemo(
     () =>
       profiles.filter((p) => {
+        if (tenantFilter && p.tenantId !== tenantFilter) return false;
         const matchesTier = tierFilter === "all" || p.riskTier === tierFilter;
         const matchesStatus = statusFilter === "all" || p.status === statusFilter;
         return matchesTier && matchesStatus;
       }),
-    [profiles, tierFilter, statusFilter],
+    [profiles, tenantFilter, tierFilter, statusFilter],
   );
 
   const totalWatchlist = profiles.filter(
@@ -287,15 +289,38 @@ export function TenantRiskPage() {
         description="Govern prop firm capital exposure, fleet drawdown ceilings, leverage caps, and automated liquidation parameters."
         icon={ShieldAlert}
         actions={
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => navigate("fleet-risk-exposure")}
-          >
-            <TrendingUp className="h-3.5 w-3.5 mr-1.5" />
-            Fleet Risk Exposure
-            <ArrowUpRight className="h-3.5 w-3.5 ml-1" />
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            {tenantFilter && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => navigate("tenant-risk")}
+              >
+                Show all tenants
+              </Button>
+            )}
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() =>
+                navigate(
+                  "tenant-contracts",
+                  tenantFilter ? { tenant: tenantFilter } : undefined,
+                )
+              }
+            >
+              Contracts & Quotas
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => navigate("fleet-risk-exposure")}
+            >
+              <TrendingUp className="h-3.5 w-3.5 mr-1.5" />
+              Fleet Risk Exposure
+              <ArrowUpRight className="h-3.5 w-3.5 ml-1" />
+            </Button>
+          </div>
         }
       />
       <PageContent>

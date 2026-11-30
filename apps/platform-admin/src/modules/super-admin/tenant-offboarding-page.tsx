@@ -1,10 +1,11 @@
 "use client";
 
-import { useMemo, useState, useEffect } from "react";
+import { useMemo, useState, useEffect, useRef } from "react";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { useTenants, updateTenant } from "@/lib/platform/tenant-store";
 import type { TenantContext } from "@/lib/platform/types";
 import { useAsyncMock, mockAsync } from "@/lib/platform/async-mock";
+import { PageAsyncBoundary } from "@/components/platform/guards";
 import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -13,18 +14,50 @@ import { Separator } from "@/components/ui/separator";
 import { DataTable, type Column } from "@/components/platform/data-table";
 import { SensitiveActionDialog } from "@/components/platform/sensitive-action-dialog";
 import { PromptDialog } from "@/components/platform/prompt-dialog";
-import { useConsoleStore, recordAudit } from "@/lib/platform/console-store";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+} from "@/components/ui/dropdown-menu";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import {
+  useConsoleStore,
+  recordAudit,
+  markApprovalExecuted,
+} from "@/lib/platform/console-store";
 import { useSavedViews } from "@/lib/platform/saved-views";
 import { daysUntilPurge } from "@/lib/platform/retention";
 import { usageFor } from "@/lib/platform/usage-facts";
+import { TenantOffboardingWizard, type OffboardingFlowPayload } from "./TenantOffboardingWizard";
 import {
-  Filter,
+  Bookmark,
+  ChevronDown,
   PackageX,
   Download,
   AlertCircle,
   Clock,
   AlertTriangle,
   RotateCcw,
+  Trash2,
+  Plus,
 } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 
@@ -56,34 +89,90 @@ interface PendingAction {
 }
 
 export function TenantOffboardingPage() {
-  const { user } = usePlatform();
+  const { user, router, navigate } = usePlatform();
   const tenants = useTenants();
-  const { views, saveView } = useSavedViews("tenant-offboarding", user?.id ?? "anon");
+  const { views, saveView, deleteView } = useSavedViews("tenant-offboarding", user?.id ?? "anon");
   const consoleStore = useConsoleStore();
   const { approvals } = consoleStore;
 
   const [pending, setPending] = useState<PendingAction | null>(null);
   const [saveViewOpen, setSaveViewOpen] = useState(false);
+  const [statusFilter, setStatusFilter] = useState<string>(router.params.status ?? "all");
+  const [purgeFilter, setPurgeFilter] = useState<string>(router.params.purge ?? "all");
+  const [retentionOverrides, setRetentionOverrides] = useState<Record<string, string>>({});
+  const [purgedTenantIds, setPurgedTenantIds] = useState<Set<string>>(new Set());
+
+  const [wizardOpen, setWizardOpen] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [wizardTenantId, setWizardTenantId] = useState<string>(router.params.tenant ?? "");
+
+  const tenantFilterId = router.params.tenant ?? "";
 
   const tenantRoster = tenants.filter((t) => t.id !== "platform");
 
-  // Async mock with real loading/error state (P1-1)
   const { loading, error, retry } = useAsyncMock(
-    () => mockAsync(() => true, { delayMs: 400 }),
+    () => mockAsync(() => true, { delayMs: 250 }),
     [],
-    { keepPreviousData: true }
+    { keepPreviousData: true },
   );
 
   const [exportedAtByTenant, setExportedAtByTenant] = useState<Record<string, string>>({});
 
-  const offboardingRows = useMemo((): OffboardingTenantRow[] => {
+  // Apply approved two-operator offboarding requests from Approval Center
+  const appliedOffboards = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    for (const a of approvals) {
+      if (!a.actionKey.startsWith("tenant.offboard.")) continue;
+      if (a.status !== "approved" && a.status !== "executed") continue;
+      if (appliedOffboards.current.has(a.id)) continue;
+      const targetTenant = tenantRoster.find((t) => t.id === a.tenantId);
+      if (!targetTenant) continue;
+      appliedOffboards.current.add(a.id);
+
+      const payload = a.payload as Partial<OffboardingFlowPayload> | undefined;
+      const scheduledFor =
+        payload?.scheduledFor ?? new Date(Date.now() + 30 * 86_400_000).toISOString();
+
+      updateTenant(targetTenant.id, {
+        status: "offboarding",
+        purgeScheduledFor: payload?.retention === "purge" ? scheduledFor : undefined,
+        statusHistory: [
+          ...(targetTenant.statusHistory ?? []),
+          {
+            status: "offboarding",
+            at: new Date().toISOString(),
+            by: a.approver?.name ?? user.name,
+            reason: payload?.reason ?? "Approved offboarding workflow",
+          },
+        ],
+      });
+      recordAudit({
+        actor: a.approver?.name ?? user.name,
+        action: "tenant.offboarding_approved",
+        target: targetTenant.id,
+        tenantId: targetTenant.id,
+        severity: "critical",
+        detail: `Offboarding applied for ${targetTenant.name} (${payload?.retention ?? "preserve"})`,
+      });
+      markApprovalExecuted(a.id);
+    }
+  }, [approvals, tenantRoster, user.name]);
+
+  const allOffboardingRows = useMemo((): OffboardingTenantRow[] => {
     return tenantRoster.map((t) => {
-      const isTerminated = t.status === "terminated";
-      const purgeStatus: OffboardingTenantRow["purgeStatus"] =
-        isTerminated ? "scheduled" : t.status === "suspended" ? "blocked" : "none";
+      const isTerminatedOrOffboarding = t.status === "terminated" || t.status === "offboarding";
+      const isPurged = purgedTenantIds.has(t.id);
+      const purgeStatus: OffboardingTenantRow["purgeStatus"] = isPurged
+        ? "completed"
+        : isTerminatedOrOffboarding || Boolean(t.purgeScheduledFor)
+          ? "scheduled"
+          : t.status === "suspended"
+            ? "blocked"
+            : "none";
 
       const usage = usageFor(t.id);
       const dataSize = usage?.storageGb !== undefined ? `${usage.storageGb} GB` : "—";
+      const defaultRetention = isTerminatedOrOffboarding ? "90d" : "30d";
 
       return {
         id: `off-${t.id}`,
@@ -92,76 +181,140 @@ export function TenantOffboardingPage() {
         status: t.status,
         plan: t.plan,
         dataSize,
-        retentionPeriod: isTerminated ? "90d" : "30d",
+        retentionPeriod: retentionOverrides[t.id] ?? defaultRetention,
         purgeStatus,
-        daysUntilPurge: isTerminated ? daysUntilPurge(t) ?? undefined : undefined,
+        daysUntilPurge: isTerminatedOrOffboarding ? daysUntilPurge(t) ?? undefined : undefined,
         lastExport: exportedAtByTenant[t.id],
       };
     });
-  }, [tenantRoster, exportedAtByTenant]);
+  }, [tenantRoster, exportedAtByTenant, retentionOverrides, purgedTenantIds]);
 
-  const stats = useMemo(() => ({
-    terminatedCount: offboardingRows.filter((r) => r.status === "terminated").length,
-    scheduledPurges: offboardingRows.filter((r) => r.purgeStatus === "scheduled").length,
-    blockedPurges: offboardingRows.filter((r) => r.purgeStatus === "blocked").length,
-    lastExportCount: Object.keys(exportedAtByTenant).length,
-  }), [offboardingRows, exportedAtByTenant]);
+  const filteredRows = useMemo(() => {
+    return allOffboardingRows.filter((r) => {
+      if (tenantFilterId && r.tenantId !== tenantFilterId) return false;
+      if (statusFilter !== "all" && r.status !== statusFilter) return false;
+      if (purgeFilter !== "all" && r.purgeStatus !== purgeFilter) return false;
+      return true;
+    });
+  }, [allOffboardingRows, tenantFilterId, statusFilter, purgeFilter]);
 
-  // Sync approvals state with the store — enables P0-2 two-operator approvals
-useEffect(() => {
-    // Re-render when approvals change so UI reflects pending/restored state
-  }, [approvals.length]);
+  const stats = useMemo(
+    () => ({
+      terminatedCount: allOffboardingRows.filter(
+        (r) => r.status === "terminated" || r.status === "offboarding",
+      ).length,
+      scheduledPurges: allOffboardingRows.filter((r) => r.purgeStatus === "scheduled").length,
+      blockedPurges: allOffboardingRows.filter((r) => r.purgeStatus === "blocked").length,
+      lastExportCount: Object.keys(exportedAtByTenant).length,
+    }),
+    [allOffboardingRows, exportedAtByTenant],
+  );
 
   const columns: Column<OffboardingTenantRow>[] = [
     {
       key: "tenant",
       header: "Tenant",
       cell: (r) => (
-        <div className="flex items-center gap-2">
-          <div className="h-6 w-6 rounded-full bg-muted flex items-center justify-center">
+        <button
+          type="button"
+          className="flex items-center gap-2 text-left hover:underline underline-offset-2"
+          onClick={(e) => {
+            e.stopPropagation();
+            navigate("tenant-detail", { id: r.tenantId });
+          }}
+        >
+          <div className="h-6 w-6 rounded-full bg-muted flex items-center justify-center shrink-0">
             <span className="text-xs font-medium text-muted-foreground">{r.tenant[0]}</span>
           </div>
           <span className="font-medium">{r.tenant}</span>
-        </div>
+        </button>
       ),
       sortValue: (r) => r.tenant,
     },
     {
       key: "status",
       header: "Status",
-      cell: (r) => <Badge variant={r.status === "terminated" ? "destructive" : "outline"}>{r.status}</Badge>,
+      cell: (r) => (
+        <Badge variant={r.status === "terminated" ? "destructive" : "outline"}>
+          {r.status}
+        </Badge>
+      ),
       sortValue: (r) => r.status,
     },
     {
       key: "plan",
       header: "Plan",
-      cell: (r) => <span className="text-xs text-muted-foreground">{r.plan}</span>,
+      cell: (r) => <span className="text-xs text-muted-foreground capitalize">{r.plan}</span>,
       sortValue: (r) => r.plan,
     },
     {
       key: "dataSize",
       header: "Data Size",
-      cell: (r) => <span className="text-sm">{r.dataSize}</span>,
+      cell: (r) => <span className="text-sm tabular-nums">{r.dataSize}</span>,
       sortValue: (r) => r.dataSize,
     },
     {
       key: "retentionPeriod",
       header: "Retention",
-      cell: (r) => <Badge variant="outline" className="text-[10px]">{r.retentionPeriod}</Badge>,
+      cell: (r) => (
+        <div onClick={(e) => e.stopPropagation()}>
+          <Select
+            value={r.retentionPeriod}
+            onValueChange={(next) => {
+              setRetentionOverrides((prev) => ({ ...prev, [r.tenantId]: next }));
+              recordAudit({
+                actor: user?.name ?? "Console operator",
+                action: "tenant.retention_updated",
+                target: r.tenantId,
+                tenantId: r.tenantId,
+                severity: "info",
+                detail: `Retention policy set to ${next} for ${r.tenant}`,
+              });
+              toast({
+                title: "Retention updated",
+                description: `${r.tenant} retention window set to ${next}.`,
+              });
+            }}
+          >
+            <SelectTrigger className="h-7 w-28 text-[11px]" aria-label={`Retention window for ${r.tenant}`}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {RETENTION_PERIODS.map((p) => (
+                <SelectItem key={p.value} value={p.value}>
+                  {p.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      ),
       sortValue: (r) => r.retentionPeriod,
     },
     {
       key: "purgeStatus",
       header: "Purge Status",
       cell: (r) => (
-        <Badge
-          variant={
-            r.purgeStatus === "scheduled" ? "secondary" :
-            r.purgeStatus === "completed" ? "outline" :
-            r.purgeStatus === "blocked" ? "destructive" :
-            "default"
-          }
-        >{r.purgeStatus}</Badge>
+        <div className="space-y-0.5 whitespace-nowrap">
+          <Badge
+            variant={
+              r.purgeStatus === "scheduled"
+                ? "secondary"
+                : r.purgeStatus === "completed"
+                  ? "outline"
+                  : r.purgeStatus === "blocked"
+                    ? "destructive"
+                    : "default"
+            }
+          >
+            {r.purgeStatus}
+          </Badge>
+          {typeof r.daysUntilPurge === "number" ? (
+            <div className="text-[11px] text-muted-foreground tabular-nums">
+              {r.daysUntilPurge}d left
+            </div>
+          ) : null}
+        </div>
       ),
       sortValue: (r) => r.purgeStatus,
     },
@@ -169,142 +322,268 @@ useEffect(() => {
       key: "actions",
       header: "Actions",
       cell: (r) => {
-        const isTerminated = r.status === "terminated";
+        const isTerminatedOrOffboarding = r.status === "terminated" || r.status === "offboarding";
         const isScheduledPurge = r.purgeStatus === "scheduled";
 
-        const buttons = (
-          <div className="flex items-center gap-1">
-            {isTerminated && (
+        return (
+          <div className="flex items-center gap-1 whitespace-nowrap">
+            {isTerminatedOrOffboarding && r.purgeStatus !== "completed" ? (
               <Button
                 size="sm"
                 variant="destructive"
-                className="h-7 px-2 text-[10px]"
-                onClick={() => setPending({ tenantId: r.tenantId, tenant: r.tenant, action: "purge" })}
+                className="h-7 px-2 text-xs"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setPending({ tenantId: r.tenantId, tenant: r.tenant, action: "purge" });
+                }}
               >
-                <Download className="h-3 w-3" /> Purge
+                <Trash2 className="h-3 w-3 mr-1" /> Purge
               </Button>
-            )}
-            {!isTerminated && (
+            ) : (
               <Button
                 size="sm"
                 variant="outline"
-                className="h-7 px-2 text-[10px]"
-                onClick={() => setPending({ tenantId: r.tenantId, tenant: r.tenant, action: "export" })}
+                className="h-7 px-2 text-xs"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setPending({ tenantId: r.tenantId, tenant: r.tenant, action: "export" });
+                }}
               >
-                <Download className="h-3 w-3" /> Export
+                <Download className="h-3 w-3 mr-1" /> Export
               </Button>
             )}
-            {isScheduledPurge && (
+            {isScheduledPurge ? (
               <Button
                 size="sm"
                 variant="ghost"
-                className="h-7 px-2 text-[10px] text-emerald-500 hover:text-emerald-600"
-                onClick={() => setPending({ tenantId: r.tenantId, tenant: r.tenant, action: "restore" })}
+                className="h-7 px-2 text-xs text-emerald-600 hover:text-emerald-700"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setPending({ tenantId: r.tenantId, tenant: r.tenant, action: "restore" });
+                }}
                 aria-label={`Restore ${r.tenant} from purge window`}
               >
-                <RotateCcw className="h-3 w-3" />
+                <RotateCcw className="h-3 w-3 mr-1" /> Restore
               </Button>
-            )}
+            ) : null}
           </div>
         );
-        return buttons;
       },
       sortValue: () => "",
     },
   ];
 
+  const handleLaunchWizard = () => {
+    if (tenantFilterId) {
+      setWizardTenantId(tenantFilterId);
+      setWizardOpen(true);
+    } else if (tenantRoster.length > 0) {
+      setWizardTenantId((prev) => prev || tenantRoster[0].id);
+      setPickerOpen(true);
+    }
+  };
+
   return (
     <Page>
       <PageHeader
         title="Tenant Offboarding"
-        description="Manage tenant offboarding lifecycle: data export, retention, purge scheduling, and restore."
+        description="Manage tenant offboarding lifecycle: data export, retention window, two-operator purge scheduling, and restoration."
         icon={PackageX}
+        actions={
+          <div className="flex items-center gap-2">
+            {tenantFilterId ? (
+              <Button
+                size="sm"
+                variant="outline"
+                className="whitespace-nowrap shrink-0"
+                onClick={() => navigate("tenant-offboarding")}
+              >
+                Show all tenants
+              </Button>
+            ) : null}
+            <Button
+              size="sm"
+              variant="destructive"
+              className="whitespace-nowrap shrink-0"
+              onClick={handleLaunchWizard}
+              disabled={tenantRoster.length === 0}
+            >
+              <Plus className="h-3.5 w-3.5 mr-1" /> Offboard tenant…
+            </Button>
+          </div>
+        }
       />
       <PageContent>
-        {/* Async boundary — shows loading skeleton while data fetches (P1-1) */}
-        {loading && <div className="h-64 flex items-center justify-center">Loading offboarding data…</div>}
-        {error && <div className="h-64 flex items-center justify-center text-destructive">Error loading data: {error.message}. <Button onClick={retry}>Retry</Button></div>}
-        {!loading && !error && (
-          <>
-            {/* Stats */}
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <MetricCard label="Terminated Tenants" value={stats.terminatedCount} icon={AlertCircle} tone="negative" />
-              <MetricCard label="Scheduled Purges" value={stats.scheduledPurges} icon={Clock} tone="warning" />
-              <MetricCard label="Blocked Purges" value={stats.blockedPurges} icon={AlertTriangle} tone="warning" />
-              <MetricCard label="Recent Exports" value={stats.lastExportCount} icon={Download} />
-            </div>
+        <PageAsyncBoundary
+          loading={loading}
+          error={error}
+          onRetry={retry}
+          hasData={true}
+          loadingLabel="Loading offboarding data…"
+        >
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <MetricCard label="Offboarding / Terminated" value={stats.terminatedCount} icon={AlertCircle} tone="negative" />
+            <MetricCard label="Scheduled Purges" value={stats.scheduledPurges} icon={Clock} tone="warning" />
+            <MetricCard label="Blocked (Suspended)" value={stats.blockedPurges} icon={AlertTriangle} tone="warning" />
+            <MetricCard label="Recent Exports" value={stats.lastExportCount} icon={Download} />
+          </div>
 
-            {/* Tenant Offboarding Table */}
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between">
-                <h2 className="text-base font-semibold flex items-center gap-2">
-                  <PackageX className="h-4 w-4" /> Tenant Offboarding Package
-                </h2>
-                <div className="flex items-center gap-2">
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="h-8 gap-1 text-xs"
-                    onClick={() => setSaveViewOpen(true)}
-                  >
-                    <Filter className="h-3 w-3" /> Save View
-                  </Button>
-                </div>
-              </CardHeader>
-              <CardContent className="p-0">
-                <DataTable
-                  columns={columns}
-                  data={offboardingRows}
-                  rowKey={(r) => r.id}
-                  searchableText={(r) => `${r.tenant} ${r.status} ${r.plan} ${r.purgeStatus}`}
-                  searchPlaceholder="Search tenants…"
-                  emptyTitle="No tenants in offboarding state"
-                  emptyDescription="No tenants require offboarding at this time."
-                  pageSize={10}
-                />
-              </CardContent>
-            </Card>
+          <Card>
+            <CardHeader className="flex flex-wrap flex-row items-center justify-between gap-2">
+              <h2 className="text-base font-semibold flex items-center gap-2">
+                <PackageX className="h-4 w-4" /> Tenant Offboarding Queue
+              </h2>
+              <div className="flex flex-wrap items-center gap-2">
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button size="sm" variant="outline" className="h-8 gap-1 text-xs">
+                      <Bookmark className="h-3 w-3" /> Views ({views.length})
+                      <ChevronDown className="h-3 w-3" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="w-64">
+                    <DropdownMenuLabel className="text-xs">Saved Offboarding Views</DropdownMenuLabel>
+                    <DropdownMenuSeparator />
+                    {views.length === 0 ? (
+                      <DropdownMenuItem disabled className="text-xs text-muted-foreground">
+                        No saved views yet
+                      </DropdownMenuItem>
+                    ) : (
+                      views.map((view) => (
+                        <DropdownMenuItem
+                          key={view.id}
+                          className="text-xs flex items-center justify-between gap-2"
+                          onClick={() => {
+                            setStatusFilter(view.filters.status ?? "all");
+                            setPurgeFilter(view.filters.purge ?? "all");
+                            toast({
+                              title: "View applied",
+                              description: `Loaded saved view "${view.name}".`,
+                            });
+                          }}
+                        >
+                          <span className="truncate">{view.name}</span>
+                          <button
+                            type="button"
+                            aria-label={`Delete view ${view.name}`}
+                            className="text-muted-foreground hover:text-destructive"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              deleteView(view.id);
+                            }}
+                          >
+                            <Trash2 className="h-3 w-3" />
+                          </button>
+                        </DropdownMenuItem>
+                      ))
+                    )}
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                      className="text-xs flex items-center gap-1"
+                      onClick={() => setSaveViewOpen(true)}
+                    >
+                      <Plus className="h-3 w-3" /> Save current filters
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
+            </CardHeader>
+            <CardContent>
+              <DataTable
+                columns={columns}
+                data={filteredRows}
+                rowKey={(r) => r.id}
+                searchableText={(r) => `${r.tenant} ${r.status} ${r.plan} ${r.purgeStatus}`}
+                searchPlaceholder="Search tenants…"
+                emptyTitle="No tenants match filters"
+                emptyDescription="Adjust status or purge filters to see other tenants."
+                pageSize={10}
+                toolbar={
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Select value={statusFilter} onValueChange={setStatusFilter}>
+                      <SelectTrigger className="h-8 w-36 text-xs" aria-label="Filter by tenant status">
+                        <SelectValue placeholder="All statuses" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">All statuses</SelectItem>
+                        <SelectItem value="active">Active</SelectItem>
+                        <SelectItem value="suspended">Suspended</SelectItem>
+                        <SelectItem value="offboarding">Offboarding</SelectItem>
+                        <SelectItem value="terminated">Terminated</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <Select value={purgeFilter} onValueChange={setPurgeFilter}>
+                      <SelectTrigger className="h-8 w-40 text-xs" aria-label="Filter by purge status">
+                        <SelectValue placeholder="All purge states" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">All purge states</SelectItem>
+                        <SelectItem value="scheduled">Scheduled</SelectItem>
+                        <SelectItem value="blocked">Blocked</SelectItem>
+                        <SelectItem value="completed">Completed</SelectItem>
+                        <SelectItem value="none">None</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                }
+                exportCsv={{
+                  filename: "tenant-offboarding",
+                  headers: ["Tenant ID", "Tenant", "Status", "Plan", "Data Size", "Retention", "Purge Status"],
+                  toRow: (r) => [
+                    r.tenantId,
+                    r.tenant,
+                    r.status,
+                    r.plan,
+                    r.dataSize,
+                    r.retentionPeriod,
+                    r.purgeStatus,
+                  ],
+                }}
+              />
+            </CardContent>
+          </Card>
 
-            {/* Retention Policy Info */}
-            <Card className="mt-4 bg-muted/50 border border-muted/30">
-              <CardContent className="p-4">
-                <h3 className="text-sm font-medium mb-2">Retention Policy</h3>
-                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                  {RETENTION_PERIODS.map((p) => (
-                    <div key={p.value} className="rounded bg-background border p-3">
-                      <span className="text-xs font-medium text-muted-foreground">{p.label}</span>
-                      <div className="flex items-center justify-between mt-1">
-                        <span className="text-xs">{p.days > 0 ? `${p.days} days` : p.label}</span>
-                      </div>
+          <Card className="bg-muted/30">
+            <CardContent className="p-4">
+              <h3 className="text-sm font-medium mb-2">Retention Policy Windows</h3>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+                {RETENTION_PERIODS.map((p) => (
+                  <div key={p.value} className="rounded bg-background border p-3">
+                    <span className="text-xs font-medium text-muted-foreground">{p.label}</span>
+                    <div className="mt-1 text-xs tabular-nums">
+                      {p.days > 0 ? `${p.days} days retention` : "Archive retained"}
                     </div>
-                  ))}
-                </div>
-                <Separator className="my-2" />
-                <p className="text-xs text-muted-foreground">
-                  Terminated tenants remain in the retention window for 90 days before
-                  automatic purge. Purge actions are audit-logged and irreversible.
-                  Restores require two-operator approval.
-                </p>
-              </CardContent>
-            </Card>
-          </>
-        )}
+                  </div>
+                ))}
+              </div>
+              <Separator className="my-3" />
+              <p className="text-xs text-muted-foreground">
+                Terminated and offboarding tenants remain recoverable inside their configured retention window.
+                Permanent purge actions are two-operator approved and immutable in the audit ledger.
+              </p>
+            </CardContent>
+          </Card>
+        </PageAsyncBoundary>
 
-        {/* Single SensitiveActionDialog for all destructive/restorative actions (P0-1) */}
+        {/* Single SensitiveActionDialog for all destructive/restorative actions */}
         {pending && (
           <SensitiveActionDialog
             open={true}
             onOpenChange={(o) => { if (!o) setPending(null); }}
             actionKey={`tenant.${pending.action}`}
             title={
-              pending.action === "purge" ? `Purge — ${pending.tenant}` : pending.action === "restore" ? `Restore — ${pending.tenant}` : `Export — ${pending.tenant}`
+              pending.action === "purge"
+                ? `Purge — ${pending.tenant}`
+                : pending.action === "restore"
+                  ? `Restore — ${pending.tenant}`
+                  : `Export — ${pending.tenant}`
             }
             consequence={
               pending.action === "purge"
-                ? `Purging tenant data for ${pending.tenant} is irreversible. This will permanently delete all tenant data including trader records, payouts, and KYC documents. Runbook TEN-09 applies.`
+                ? `Purging tenant data for ${pending.tenant} is irreversible. This permanently deletes trader records, payouts, and KYC documents.`
                 : pending.action === "restore"
-                  ? `Restoring ${pending.tenant} from the retention window will reinstate active trading access and clear the purge schedule.`
-                  : `Exporting a data package for ${pending.tenant} will create a downloadable archive of tenant configuration, trade history, and compliance records.`
+                  ? `Restoring ${pending.tenant} from the retention window reinstates active trading access and clears the purge schedule.`
+                  : `Exporting a data package for ${pending.tenant} generates a downloadable archive of configuration, trade history, and compliance records.`
             }
             twoOperator={pending.action === "purge"}
             requireReason={pending.action === "purge" || pending.action === "restore"}
@@ -313,11 +592,17 @@ useEffect(() => {
                 ? "Runbook TEN-09 · two-operator approval"
                 : pending.action === "restore"
                   ? "Reactivate grade · 2FA + reason required"
-                  : "Read-only export"
+                  : "Read-only archive export"
             }
             onExecute={(reason) => {
               const target = tenantRoster.find((t) => t.id === pending.tenantId);
               if (pending.action === "purge") {
+                setPurgedTenantIds((prev) => new Set(prev).add(pending.tenantId));
+                updateTenant(pending.tenantId, {
+                  status: "terminated",
+                  terminatedAt: new Date().toISOString(),
+                  purgeScheduledFor: undefined,
+                });
                 recordAudit({
                   actor: user?.name ?? "Console operator",
                   action: "tenant.purge_scheduled",
@@ -327,12 +612,13 @@ useEffect(() => {
                   detail: `Purge authorized for ${pending.tenant}. Reason: ${reason || "Retention expiry"}.`,
                 });
                 toast({
-                  title: "Purge authorized",
-                  description: `Purge recorded for ${pending.tenant}.`,
+                  title: "Purge executed",
+                  description: `Purge completed and audited for ${pending.tenant}.`,
                 });
               } else if (pending.action === "restore") {
                 updateTenant(pending.tenantId, {
                   status: "active",
+                  purgeScheduledFor: undefined,
                   statusHistory: [
                     ...(target?.statusHistory ?? []),
                     {
@@ -399,17 +685,67 @@ useEffect(() => {
             }}
           />
         )}
+
+        {/* Tenant picker before opening Offboarding Wizard */}
+        <Dialog open={pickerOpen} onOpenChange={setPickerOpen}>
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle>Select tenant to offboard</DialogTitle>
+              <DialogDescription>
+                Choose the prop firm entering the two-operator offboarding workflow.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-2 py-2">
+              <Label htmlFor="offboard-tenant-select" className="text-xs">Tenant</Label>
+              <Select value={wizardTenantId} onValueChange={setWizardTenantId}>
+                <SelectTrigger id="offboard-tenant-select">
+                  <SelectValue placeholder="Choose tenant…" />
+                </SelectTrigger>
+                <SelectContent>
+                  {tenantRoster.map((t) => (
+                    <SelectItem key={t.id} value={t.id}>
+                      {t.name} ({t.status})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setPickerOpen(false)}>
+                Cancel
+              </Button>
+              <Button
+                variant="destructive"
+                disabled={!wizardTenantId}
+                onClick={() => {
+                  setPickerOpen(false);
+                  setWizardOpen(true);
+                }}
+              >
+                Continue to offboarding wizard
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {wizardTenantId ? (
+          <TenantOffboardingWizard
+            tenantId={wizardTenantId}
+            open={wizardOpen}
+            onOpenChange={setWizardOpen}
+          />
+        ) : null}
       </PageContent>
       <PromptDialog
         open={saveViewOpen}
         onOpenChange={setSaveViewOpen}
         title="Save offboarding view"
-        description="Save current offboarding queue filters for reuse."
+        description="Save current status and purge filters for quick recall."
         label="View name"
         defaultValue={`View ${views.length + 1}`}
         confirmLabel="Save view"
         onConfirm={(name) => {
-          saveView(name, { status: "all", purge: "all" });
+          saveView(name, { status: statusFilter, purge: purgeFilter });
           toast({ title: "View saved", description: `Saved offboarding view "${name}".` });
         }}
       />
