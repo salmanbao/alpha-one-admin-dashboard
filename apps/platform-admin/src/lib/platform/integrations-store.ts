@@ -23,6 +23,12 @@ export interface IntegrationOverride {
   config?: Record<string, string>;
   /** Tenant ids this integration is assigned/entitled to. */
   assignedTenants?: string[];
+  health?: string;
+  lastSync?: string;
+  custom?: boolean;
+  name?: string;
+  category?: string;
+  description?: string;
   updatedAt?: string;
 }
 
@@ -90,6 +96,29 @@ export function setIntegrationOverride(
   // from the store), so unchecking a tenant can actually unassign it.
   next.updatedAt = new Date().toISOString();
   writeRaw({ ...readRaw(), [id]: next });
+}
+
+export function addCustomIntegration(input: {
+  name: string;
+  category: string;
+  description: string;
+  endpointUrl: string;
+}): { id: string; name: string } {
+  const id = `custom-${Date.now()}`;
+  const override: IntegrationOverride = {
+    custom: true,
+    name: input.name,
+    category: input.category,
+    description: input.description,
+    status: "connected",
+    health: "healthy",
+    lastSync: new Date().toISOString(),
+    config: { endpointUrl: input.endpointUrl },
+    assignedTenants: [],
+    updatedAt: new Date().toISOString(),
+  };
+  writeRaw({ ...readRaw(), [id]: override });
+  return { id, name: input.name };
 }
 
 export function useIntegrationOverrides(): IntegrationOverrides {
