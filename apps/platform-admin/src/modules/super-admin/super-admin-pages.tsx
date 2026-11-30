@@ -16,6 +16,8 @@ export { TenantLifecyclePage } from "./tenant-lifecycle-page";
 export { AdoptionFunnelPage } from "./adoption-funnel-page";
 export { TenantHealthPage } from "./tenant-health-page";
 export { TenantApiUsagePage } from "./tenant-api-usage-page";
+export { TenantRiskPage } from "./tenant-risk-page";
+export { TenantBrandingPage } from "./tenant-branding-page";
 // Round 8: new platform operations screens
 export { PlatformOperationsPage } from "./platform-operations-page";
 export { EmergencyControlsPage } from "./emergency-controls-page";

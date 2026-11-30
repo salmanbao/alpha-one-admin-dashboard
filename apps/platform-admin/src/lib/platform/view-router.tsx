@@ -421,6 +421,20 @@ export const viewRegistry: Record<string, ViewComponent> = {
       })),
     { loading: ViewSkeleton },
   ),
+  "tenant-risk": dynamic(
+    () =>
+      import("@/modules/super-admin/tenant-risk-page").then((m) => ({
+        default: m.TenantRiskPage,
+      })),
+    { loading: ViewSkeleton },
+  ),
+  "tenant-branding": dynamic(
+    () =>
+      import("@/modules/super-admin/tenant-branding-page").then((m) => ({
+        default: m.TenantBrandingPage,
+      })),
+    { loading: ViewSkeleton },
+  ),
   "tenant-offboarding": dynamic(
     () =>
       import("@/modules/super-admin/tenant-offboarding-page").then((m) => ({
