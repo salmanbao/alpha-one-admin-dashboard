@@ -1,5 +1,14 @@
 "use client";
 
+/**
+ * Tenant Custom Domains & White-Label Branding Console.
+ *
+ * Enterprise B2B workspace for managing prop firm vanity URLs, DNS records
+ * (CNAME/TXT verification), automated TLS/SSL issuance & BYOCert upload,
+ * SMTP email sender authentication (DKIM, SPF, DMARC policy enforcement),
+ * brand styling, and live white-label portal preview.
+ */
+
 import { useMemo, useState } from "react";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
@@ -10,6 +19,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Select,
   SelectContent,
@@ -34,6 +44,12 @@ import {
   Server,
   RefreshCw,
   ArrowUpRight,
+  Lock,
+  Copy,
+  Check,
+  Eye,
+  Palette,
+  ShieldAlert,
 } from "lucide-react";
 import {
   useTenantBrandingConfigs,
@@ -42,6 +58,7 @@ import {
   verifyTenantEmailAuth,
   type TenantBrandingConfig,
   type SslStatus,
+  type DmarcPolicy,
 } from "@/lib/platform/tenant-branding-store";
 import { toast } from "@/hooks/use-toast";
 
@@ -60,17 +77,30 @@ export function TenantBrandingPage() {
 
   const [selectedConfig, setSelectedConfig] = useState<TenantBrandingConfig | null>(null);
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
+  const [activeTab, setActiveTab] = useState("domain");
 
   // Edit form state
   const [editDomain, setEditDomain] = useState("");
   const [editCnameTarget, setEditCnameTarget] = useState("edge.pfaas-gateway.net");
   const [editCname, setEditCname] = useState(false);
   const [editSsl, setEditSsl] = useState<SslStatus>("Issued");
+  const [editIssuer, setEditIssuer] = useState("Let's Encrypt Authority X3");
+  const [editCustomCert, setEditCustomCert] = useState(false);
   const [editEmailDomain, setEditEmailDomain] = useState("");
   const [editDkim, setEditDkim] = useState(false);
   const [editSpf, setEditSpf] = useState(false);
+  const [editDmarc, setEditDmarc] = useState<DmarcPolicy>("quarantine");
   const [editColor, setEditColor] = useState("#4a7c59");
   const [editTitle, setEditTitle] = useState("");
+  const [editLogoUrl, setEditLogoUrl] = useState("");
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+
+  const copyToClipboard = (text: string, key: string) => {
+    navigator.clipboard.writeText(text);
+    setCopiedKey(key);
+    toast({ title: "Copied to clipboard", description: text });
+    setTimeout(() => setCopiedKey(null), 2000);
+  };
 
   const filtered = useMemo(
     () =>
@@ -92,11 +122,16 @@ export function TenantBrandingPage() {
     setEditCnameTarget(c.cnameTarget);
     setEditCname(c.cnameVerified);
     setEditSsl(c.sslStatus);
+    setEditIssuer(c.sslIssuer ?? "Let's Encrypt Authority X3");
+    setEditCustomCert(c.customCertActive ?? false);
     setEditEmailDomain(c.emailSenderDomain);
     setEditDkim(c.emailDkimVerified);
     setEditSpf(c.emailSpfVerified);
+    setEditDmarc(c.dmarcPolicy ?? "quarantine");
     setEditColor(c.brandAccentColor);
     setEditTitle(c.portalTitle);
+    setEditLogoUrl(c.logoUrl);
+    setActiveTab("domain");
     setIsEditDialogOpen(true);
   };
 
@@ -107,11 +142,15 @@ export function TenantBrandingPage() {
       cnameTarget: editCnameTarget,
       cnameVerified: editCname,
       sslStatus: editSsl,
+      sslIssuer: editIssuer,
+      customCertActive: editCustomCert,
       emailSenderDomain: editEmailDomain,
       emailDkimVerified: editDkim,
       emailSpfVerified: editSpf,
+      dmarcPolicy: editDmarc,
       brandAccentColor: editColor,
       portalTitle: editTitle,
+      logoUrl: editLogoUrl,
     });
     toast({
       title: res.title,
@@ -176,29 +215,27 @@ export function TenantBrandingPage() {
     },
     {
       key: "sslStatus",
-      header: "SSL",
+      header: "SSL Certificate",
       sortValue: (c) => c.sslStatus,
       cell: (c) => (
         <div className="space-y-0.5 whitespace-nowrap">
           <StatusBadge tone={sslTone(c.sslStatus)}>{c.sslStatus}</StatusBadge>
-          {c.sslExpiresAt ? (
-            <div className="text-[11px] text-muted-foreground">
-              Exp {c.sslExpiresAt}
-            </div>
-          ) : null}
+          <div className="text-[10px] text-muted-foreground">
+            {c.customCertActive ? "Custom PEM cert" : c.sslIssuer ?? "Let's Encrypt"} {c.sslExpiresAt ? `· Exp ${c.sslExpiresAt}` : ""}
+          </div>
         </div>
       ),
     },
     {
       key: "emailSenderDomain",
-      header: "Email Auth",
+      header: "SMTP Email Auth",
       sortValue: (c) => c.emailSenderDomain,
       cell: (c) => (
-        <div className="space-y-0.5 max-w-[155px]">
+        <div className="space-y-0.5 max-w-[165px]">
           <div className="font-mono text-xs text-foreground truncate">{c.emailSenderDomain}</div>
           <div className="text-[11px] text-muted-foreground whitespace-nowrap">
             {c.emailDkimVerified && c.emailSpfVerified
-              ? "DKIM + SPF ok"
+              ? `DKIM + SPF ok · DMARC (${c.dmarcPolicy ?? "quarantine"})`
               : c.emailSpfVerified
                 ? "SPF ok · DKIM pending"
                 : "Auth pending"}
@@ -208,7 +245,7 @@ export function TenantBrandingPage() {
     },
     {
       key: "brandAccentColor",
-      header: "Theme",
+      header: "Theme & Title",
       sortValue: (c) => c.portalTitle,
       cell: (c) => (
         <div className="space-y-0.5 max-w-[165px]">
@@ -285,7 +322,7 @@ export function TenantBrandingPage() {
     <Page>
       <PageHeader
         title="Custom Domains & White-Label Branding"
-        description="Manage prop firm vanity URLs, automated TLS/SSL issuance, authenticated SMTP sender domains, and portal styling."
+        description="Manage prop firm vanity URLs, automated TLS/SSL issuance, custom certs, authenticated SMTP mail domains, and portal styling."
         icon={Globe}
         actions={
           <div className="flex flex-wrap items-center gap-2">
@@ -365,9 +402,11 @@ export function TenantBrandingPage() {
               "CNAME Target",
               "CNAME Verified",
               "SSL Status",
+              "SSL Issuer",
               "Email Sender Domain",
               "DKIM Verified",
               "SPF Verified",
+              "DMARC Policy",
               "Brand Accent Color",
               "Portal Title",
             ],
@@ -378,9 +417,11 @@ export function TenantBrandingPage() {
               c.cnameTarget,
               c.cnameVerified ? "Yes" : "No",
               c.sslStatus,
+              c.sslIssuer ?? "",
               c.emailSenderDomain,
               c.emailDkimVerified ? "Yes" : "No",
               c.emailSpfVerified ? "Yes" : "No",
+              c.dmarcPolicy ?? "none",
               c.brandAccentColor,
               c.portalTitle,
             ],
@@ -395,51 +436,63 @@ export function TenantBrandingPage() {
                 <SelectItem value="Issued">Issued</SelectItem>
                 <SelectItem value="Pending CNAME">Pending CNAME</SelectItem>
                 <SelectItem value="Expiring">Expiring Soon</SelectItem>
-                <SelectItem value="Failed">Failed</SelectItem>
+                <SelectItem value="Failed">Validation Failed</SelectItem>
               </SelectContent>
             </Select>
           }
         />
 
-        {/* Edit Branding Dialog */}
+        {/* Enterprise White-Label & Domain Studio Dialog */}
         <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
-          <DialogContent className="max-w-lg">
+          <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
             <DialogHeader>
-              <DialogTitle>Configure Tenant Branding & Domain</DialogTitle>
+              <DialogTitle className="flex items-center gap-2">
+                <Globe className="h-5 w-5 text-primary" />
+                White-Label Studio &amp; Domain Config — {selectedConfig?.tenantName}
+              </DialogTitle>
               <DialogDescription>
-                Set custom vanity domain, SSL certificate, email authentication, and portal styling for{" "}
-                {selectedConfig?.tenantName}.
+                Configure custom vanity FQDN, DNS verification records, automated TLS or Bring-Your-Own-Certificate (BYOCert), SMTP mail authentication, and portal styling.
               </DialogDescription>
             </DialogHeader>
 
-            <div className="space-y-4 py-2">
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1.5">
-                  <Label htmlFor="custom-domain">Custom Vanity Domain</Label>
-                  <Input
-                    id="custom-domain"
-                    value={editDomain}
-                    onChange={(e) => setEditDomain(e.target.value)}
-                    placeholder="app.propfirm.com"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="cname-target">CNAME Edge Target</Label>
-                  <Input
-                    id="cname-target"
-                    value={editCnameTarget}
-                    onChange={(e) => setEditCnameTarget(e.target.value)}
-                  />
-                </div>
-              </div>
+            <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full mt-2">
+              <TabsList className="grid w-full grid-cols-4 text-xs">
+                <TabsTrigger value="domain">Vanity Domain &amp; DNS</TabsTrigger>
+                <TabsTrigger value="ssl">SSL Certificates</TabsTrigger>
+                <TabsTrigger value="smtp">SMTP Email Auth</TabsTrigger>
+                <TabsTrigger value="preview">Portal &amp; Styling</TabsTrigger>
+              </TabsList>
 
-              <div className="grid grid-cols-2 gap-3">
+              {/* Tab 1: Domain & DNS Instructions */}
+              <TabsContent value="domain" className="space-y-4 pt-3">
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="custom-domain">Custom Vanity Domain (FQDN)</Label>
+                    <Input
+                      id="custom-domain"
+                      value={editDomain}
+                      onChange={(e) => setEditDomain(e.target.value)}
+                      placeholder="app.propfirm.com"
+                    />
+                    <p className="text-[10px] text-muted-foreground">Traders will access their portal at this URL.</p>
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="cname-target">Edge CNAME Target</Label>
+                    <Input
+                      id="cname-target"
+                      value={editCnameTarget}
+                      onChange={(e) => setEditCnameTarget(e.target.value)}
+                    />
+                    <p className="text-[10px] text-muted-foreground">PFaaS global Anycast edge gateway.</p>
+                  </div>
+                </div>
+
                 <div className="flex items-center justify-between rounded-lg border p-3">
                   <div>
                     <Label htmlFor="cname-verified" className="text-sm font-medium">
-                      CNAME Verified
+                      CNAME DNS Record Verified
                     </Label>
-                    <p className="text-[11px] text-muted-foreground">DNS edge lookup passed</p>
+                    <p className="text-[11px] text-muted-foreground">Automated edge lookup detected correct target routing.</p>
                   </div>
                   <Switch
                     id="cname-verified"
@@ -447,87 +500,271 @@ export function TenantBrandingPage() {
                     onCheckedChange={setEditCname}
                   />
                 </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="ssl-status">SSL Certificate Status</Label>
-                  <Select value={editSsl} onValueChange={(v) => setEditSsl(v as SslStatus)}>
-                    <SelectTrigger id="ssl-status">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="Issued">Issued & Active</SelectItem>
-                      <SelectItem value="Pending CNAME">Pending CNAME</SelectItem>
-                      <SelectItem value="Expiring">Expiring Soon</SelectItem>
-                      <SelectItem value="Failed">Validation Failed</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
 
-              <div className="space-y-1.5">
-                <Label htmlFor="email-domain">Email Sender Domain (SPF / DKIM)</Label>
-                <Input
-                  id="email-domain"
-                  value={editEmailDomain}
-                  onChange={(e) => setEditEmailDomain(e.target.value)}
-                  placeholder="mail.propfirm.com"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div className="flex items-center justify-between rounded-lg border p-3">
-                  <Label htmlFor="dkim-verified" className="text-sm font-medium">
-                    DKIM Verified
-                  </Label>
-                  <Switch
-                    id="dkim-verified"
-                    checked={editDkim}
-                    onCheckedChange={setEditDkim}
-                  />
+                <div className="rounded-lg border bg-muted/40 p-4 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-semibold">Required DNS Records for {editDomain || "domain.com"}</span>
+                    <Badge variant="outline" className="text-[10px]">Cloudflare / Route53 compatible</Badge>
+                  </div>
+                  <div className="space-y-2 font-mono text-xs">
+                    <div className="flex items-center justify-between rounded bg-card p-2 border">
+                      <div>
+                        <span className="text-muted-foreground">Type:</span> CNAME &nbsp;|&nbsp;
+                        <span className="text-muted-foreground">Name:</span> @ (or sub) &nbsp;|&nbsp;
+                        <span className="text-muted-foreground">Value:</span> {editCnameTarget}
+                      </div>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="h-6 w-6 p-0"
+                        onClick={() => copyToClipboard(editCnameTarget, "cname")}
+                      >
+                        {copiedKey === "cname" ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
+                      </Button>
+                    </div>
+                    <div className="flex items-center justify-between rounded bg-card p-2 border">
+                      <div>
+                        <span className="text-muted-foreground">Type:</span> TXT &nbsp;|&nbsp;
+                        <span className="text-muted-foreground">Name:</span> _pfaas-validation &nbsp;|&nbsp;
+                        <span className="text-muted-foreground">Value:</span> pfaas-verify={selectedConfig?.tenantId ?? "tenant-id"}
+                      </div>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="h-6 w-6 p-0"
+                        onClick={() => copyToClipboard(`pfaas-verify=${selectedConfig?.tenantId ?? "tenant-id"}`, "txt")}
+                      >
+                        {copiedKey === "txt" ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
+                      </Button>
+                    </div>
+                  </div>
                 </div>
-                <div className="flex items-center justify-between rounded-lg border p-3">
-                  <Label htmlFor="spf-verified" className="text-sm font-medium">
-                    SPF Verified
-                  </Label>
-                  <Switch
-                    id="spf-verified"
-                    checked={editSpf}
-                    onCheckedChange={setEditSpf}
-                  />
-                </div>
-              </div>
+              </TabsContent>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1.5">
-                  <Label htmlFor="accent-color">Brand Primary Hex</Label>
-                  <div className="flex items-center gap-2">
+              {/* Tab 2: SSL Certificates */}
+              <TabsContent value="ssl" className="space-y-4 pt-3">
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="ssl-status">SSL Certificate Status</Label>
+                    <Select value={editSsl} onValueChange={(v) => setEditSsl(v as SslStatus)}>
+                      <SelectTrigger id="ssl-status">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="Issued">Issued &amp; Active (Auto TLS)</SelectItem>
+                        <SelectItem value="Pending CNAME">Pending CNAME Verification</SelectItem>
+                        <SelectItem value="Expiring">Expiring Soon (&le;30d)</SelectItem>
+                        <SelectItem value="Failed">Validation Failed</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="ssl-issuer">Certificate Authority</Label>
                     <Input
-                      id="accent-color"
-                      value={editColor}
-                      onChange={(e) => setEditColor(e.target.value)}
-                      className="font-mono"
-                    />
-                    <span
-                      className="h-9 w-9 rounded border shrink-0"
-                      style={{ backgroundColor: editColor }}
+                      id="ssl-issuer"
+                      value={editIssuer}
+                      onChange={(e) => setEditIssuer(e.target.value)}
+                      placeholder="Let's Encrypt / DigiCert"
                     />
                   </div>
                 </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="portal-title">Portal Title</Label>
-                  <Input
-                    id="portal-title"
-                    value={editTitle}
-                    onChange={(e) => setEditTitle(e.target.value)}
+
+                <div className="flex items-center justify-between rounded-lg border p-3">
+                  <div>
+                    <Label htmlFor="custom-cert-toggle" className="text-sm font-medium">
+                      Bring Your Own Certificate (BYOCert)
+                    </Label>
+                    <p className="text-[11px] text-muted-foreground">Upload custom enterprise PEM certificate &amp; private key.</p>
+                  </div>
+                  <Switch
+                    id="custom-cert-toggle"
+                    checked={editCustomCert}
+                    onCheckedChange={setEditCustomCert}
                   />
                 </div>
-              </div>
-            </div>
 
-            <DialogFooter>
+                {editCustomCert && (
+                  <div className="space-y-3 rounded-lg border bg-muted/30 p-3">
+                    <div className="space-y-1">
+                      <Label className="text-xs">PEM Certificate Bundle (.crt / .pem)</Label>
+                      <Input type="file" className="text-xs h-9" />
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="text-xs">Private Key (.key)</Label>
+                      <Input type="file" className="text-xs h-9" />
+                    </div>
+                  </div>
+                )}
+
+                <div className="rounded-lg border bg-card p-3 text-xs text-muted-foreground flex items-center justify-between">
+                  <span>Automated ACME HTTP-01 and DNS-01 renewals run 30 days prior to expiration.</span>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-7 text-xs"
+                    onClick={() => {
+                      const res = verifyTenantDnsAndSsl(selectedConfig!.tenantId);
+                      toast({ title: res.title, description: res.description });
+                    }}
+                  >
+                    <RefreshCw className="h-3 w-3 mr-1" /> Force ACME Renew
+                  </Button>
+                </div>
+              </TabsContent>
+
+              {/* Tab 3: SMTP Email Auth */}
+              <TabsContent value="smtp" className="space-y-4 pt-3">
+                <div className="space-y-1.5">
+                  <Label htmlFor="email-domain">Transactional Sender Domain (SPF / DKIM)</Label>
+                  <Input
+                    id="email-domain"
+                    value={editEmailDomain}
+                    onChange={(e) => setEditEmailDomain(e.target.value)}
+                    placeholder="mail.propfirm.com"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="flex items-center justify-between rounded-lg border p-3">
+                    <Label htmlFor="dkim-verified" className="text-sm font-medium">
+                      DKIM Verified (pfaas._domainkey)
+                    </Label>
+                    <Switch
+                      id="dkim-verified"
+                      checked={editDkim}
+                      onCheckedChange={setEditDkim}
+                    />
+                  </div>
+                  <div className="flex items-center justify-between rounded-lg border p-3">
+                    <Label htmlFor="spf-verified" className="text-sm font-medium">
+                      SPF Verified (v=spf1 include:mail.pfaas.io)
+                    </Label>
+                    <Switch
+                      id="spf-verified"
+                      checked={editSpf}
+                      onCheckedChange={setEditSpf}
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="dmarc-policy">DMARC Enforcement Policy</Label>
+                  <Select value={editDmarc} onValueChange={(v) => setEditDmarc(v as DmarcPolicy)}>
+                    <SelectTrigger id="dmarc-policy">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">none (Monitoring only)</SelectItem>
+                      <SelectItem value="quarantine">quarantine (Send suspect mail to spam)</SelectItem>
+                      <SelectItem value="reject">reject (Block unauthenticated mail entirely)</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="rounded-lg border bg-muted/40 p-3 flex items-center justify-between">
+                  <div className="space-y-0.5">
+                    <span className="text-xs font-semibold">Test SMTP Delivery</span>
+                    <p className="text-[11px] text-muted-foreground">Send a test email to verify DKIM signature headers.</p>
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-8 text-xs"
+                    onClick={() => {
+                      toast({ title: "Test email sent", description: `Dispatched test mail from ${editEmailDomain} with valid DKIM header signature.` });
+                    }}
+                  >
+                    <Mail className="h-3.5 w-3.5 mr-1.5" /> Send Test Email
+                  </Button>
+                </div>
+              </TabsContent>
+
+              {/* Tab 4: Portal Styling & Live Preview */}
+              <TabsContent value="preview" className="space-y-4 pt-3">
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="accent-color">Brand Primary Hex Color</Label>
+                    <div className="flex items-center gap-2">
+                      <Input
+                        id="accent-color"
+                        value={editColor}
+                        onChange={(e) => setEditColor(e.target.value)}
+                        className="font-mono text-xs"
+                      />
+                      <input
+                        type="color"
+                        value={editColor}
+                        onChange={(e) => setEditColor(e.target.value)}
+                        className="h-9 w-11 rounded border cursor-pointer"
+                      />
+                    </div>
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="portal-title">White-Label Portal Title</Label>
+                    <Input
+                      id="portal-title"
+                      value={editTitle}
+                      onChange={(e) => setEditTitle(e.target.value)}
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="logo-url">Brand Logo Image URL (Optional)</Label>
+                  <Input
+                    id="logo-url"
+                    value={editLogoUrl}
+                    onChange={(e) => setEditLogoUrl(e.target.value)}
+                    placeholder="https://propfirm.com/logo.png"
+                  />
+                </div>
+
+                {/* Live Responsive Preview Card */}
+                <div className="space-y-2 pt-2">
+                  <span className="text-xs font-semibold flex items-center gap-1.5 text-muted-foreground">
+                    <Eye className="h-3.5 w-3.5" /> Live Portal Preview Card
+                  </span>
+                  <div
+                    className="rounded-lg border p-5 shadow-sm space-y-4"
+                    style={{ background: "#ffffff", borderColor: `${editColor}40` }}
+                  >
+                    <div className="flex items-center justify-between border-b pb-3">
+                      <div className="flex items-center gap-2">
+                        <span
+                          className="flex h-8 w-8 items-center justify-center rounded-md font-bold text-white text-xs"
+                          style={{ background: editColor }}
+                        >
+                          {selectedConfig?.tenantName.slice(0, 2).toUpperCase() ?? "PF"}
+                        </span>
+                        <span className="font-semibold text-sm text-foreground">{editTitle || "Trader Portal"}</span>
+                      </div>
+                      <Badge variant="outline" className="text-[10px] font-mono">{editDomain || "app.propfirm.com"}</Badge>
+                    </div>
+                    <div className="py-2 space-y-2">
+                      <p className="text-xs text-muted-foreground">Trader Login &amp; Evaluation Challenge Dashboard</p>
+                      <div className="flex gap-2">
+                        <Button
+                          size="sm"
+                          className="text-white text-xs h-8"
+                          style={{ backgroundColor: editColor }}
+                        >
+                          Trader Login
+                        </Button>
+                        <Button size="sm" variant="outline" className="text-xs h-8">
+                          View Rules
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </TabsContent>
+            </Tabs>
+
+            <DialogFooter className="mt-4">
               <Button variant="outline" onClick={() => setIsEditDialogOpen(false)}>
                 Cancel
               </Button>
-              <Button onClick={handleSave}>Save Branding</Button>
+              <Button onClick={handleSave}>Save Branding &amp; Domain</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>

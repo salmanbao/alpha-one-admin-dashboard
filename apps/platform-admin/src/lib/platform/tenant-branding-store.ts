@@ -8,6 +8,7 @@ import type { TenantContext } from "./types";
 const STORAGE_KEY = "pfaas:platform-admin:tenant-branding";
 
 export type SslStatus = "Issued" | "Pending CNAME" | "Expiring" | "Failed";
+export type DmarcPolicy = "none" | "quarantine" | "reject";
 
 export interface TenantBrandingConfig {
   tenantId: string;
@@ -17,9 +18,12 @@ export interface TenantBrandingConfig {
   cnameVerified: boolean;
   sslStatus: SslStatus;
   sslExpiresAt?: string;
+  sslIssuer?: string;
+  customCertActive?: boolean;
   emailSenderDomain: string;
   emailDkimVerified: boolean;
   emailSpfVerified: boolean;
+  dmarcPolicy: DmarcPolicy;
   brandAccentColor: string;
   logoUrl: string;
   portalTitle: string;
@@ -33,9 +37,12 @@ const SEED_OVERRIDES: Record<string, Partial<TenantBrandingConfig>> = {
     cnameVerified: true,
     sslStatus: "Issued",
     sslExpiresAt: "2027-02-18",
+    sslIssuer: "Let's Encrypt Authority X3",
+    customCertActive: false,
     emailSenderDomain: "mail.alpha1.io",
     emailDkimVerified: true,
     emailSpfVerified: true,
+    dmarcPolicy: "quarantine",
     portalTitle: "Alpha Capital Trader Portal",
     updatedAt: "2026-11-20T14:00:00.000Z",
   },
@@ -45,9 +52,12 @@ const SEED_OVERRIDES: Record<string, Partial<TenantBrandingConfig>> = {
     cnameVerified: true,
     sslStatus: "Issued",
     sslExpiresAt: "2027-01-29",
+    sslIssuer: "DigiCert Global Root CA",
+    customCertActive: true,
     emailSenderDomain: "mail.beta1.io",
     emailDkimVerified: true,
     emailSpfVerified: true,
+    dmarcPolicy: "reject",
     portalTitle: "Beta Trading Portal",
     updatedAt: "2026-11-22T09:30:00.000Z",
   },
@@ -56,9 +66,12 @@ const SEED_OVERRIDES: Record<string, Partial<TenantBrandingConfig>> = {
     cnameTarget: "edge-ap.pfaas-gateway.net",
     cnameVerified: false,
     sslStatus: "Pending CNAME",
+    sslIssuer: "Let's Encrypt (Pending)",
+    customCertActive: false,
     emailSenderDomain: "mail.gamma1.io",
     emailDkimVerified: false,
     emailSpfVerified: true,
+    dmarcPolicy: "none",
     portalTitle: "Gamma Futures Trader Console",
     updatedAt: "2026-11-27T16:45:00.000Z",
   },
