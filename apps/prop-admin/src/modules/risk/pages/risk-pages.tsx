@@ -670,13 +670,24 @@ function BreachesTable({
           <Button
             size="sm"
             variant="ghost"
+            title="Open forensic breach investigation and adjudication details"
+            onClick={(e) => {
+              e.stopPropagation();
+              navigate("breach-detail", { id: b.id });
+            }}
+          >
+            Investigate
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
             title="Open this trader's profile to review accounts, trades, and history"
             onClick={(e) => {
               e.stopPropagation();
               navigate("trader-detail", { id: b.traderId });
             }}
           >
-            Review trader
+            Trader
           </Button>
           {b.status === "open" && b.severity === "critical" && (
             <Button
@@ -786,7 +797,7 @@ function BreachesTable({
       searchableText={(b) => `${b.traderName} ${b.type} ${b.rule}`}
       searchPlaceholder="Search breaches…"
       toolbar={filters}
-      onRowClick={(b) => navigate("trader-detail", { id: b.traderId })}
+      onRowClick={(b) => navigate("breach-detail", { id: b.id })}
       emptyTitle="No breaches"
       emptyDescription="When rule violations are detected, they will appear here for review."
     />

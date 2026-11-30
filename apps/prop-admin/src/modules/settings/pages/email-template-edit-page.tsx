@@ -58,6 +58,11 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { toast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import {
@@ -181,6 +186,8 @@ function RichTextEditor({
 }: RichTextEditorProps) {
   const editorRef = useRef<HTMLDivElement | null>(null);
   const [showSource, setShowSource] = useState(false);
+  const [linkUrl, setLinkUrl] = useState("https://");
+  const [linkOpen, setLinkOpen] = useState(false);
 
   const exec = (command: string, val?: string) => {
     // execCommand is deprecated but supported in all current browsers and is
@@ -269,21 +276,52 @@ function RichTextEditor({
           <ListOrdered className="h-3.5 w-3.5" />
         </button>
         <Separator orientation="vertical" className="mx-1 h-6" />
-        <button
-          type="button"
-          className={toolbarButtonClass}
-          title="Insert link"
-          aria-label="Insert link"
-          onClick={() => {
-            const url =
-              typeof window !== "undefined"
-                ? window.prompt("Link URL", "https://")
-                : null;
-            if (url) exec("createLink", url);
-          }}
-        >
-          <Link2 className="h-3.5 w-3.5" />
-        </button>
+        <Popover open={linkOpen} onOpenChange={setLinkOpen}>
+          <PopoverTrigger asChild>
+            <button
+              type="button"
+              className={toolbarButtonClass}
+              title="Insert link"
+              aria-label="Insert link"
+            >
+              <Link2 className="h-3.5 w-3.5" />
+            </button>
+          </PopoverTrigger>
+          <PopoverContent className="w-80 p-3" align="start">
+            <div className="space-y-2">
+              <p className="text-xs font-medium">Insert Link URL</p>
+              <div className="flex items-center gap-2">
+                <Input
+                  value={linkUrl}
+                  onChange={(e) => setLinkUrl(e.target.value)}
+                  placeholder="https://example.com"
+                  className="h-8 text-xs font-mono"
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      if (linkUrl.trim()) {
+                        exec("createLink", linkUrl.trim());
+                        setLinkOpen(false);
+                      }
+                    }
+                  }}
+                />
+                <Button
+                  size="sm"
+                  className="h-8 text-xs px-3"
+                  onClick={() => {
+                    if (linkUrl.trim()) {
+                      exec("createLink", linkUrl.trim());
+                      setLinkOpen(false);
+                    }
+                  }}
+                >
+                  Insert
+                </Button>
+              </div>
+            </div>
+          </PopoverContent>
+        </Popover>
         <Separator orientation="vertical" className="mx-1 h-6" />
         <Select value="" onValueChange={(v) => v && insertVariable(v)}>
           <SelectTrigger
