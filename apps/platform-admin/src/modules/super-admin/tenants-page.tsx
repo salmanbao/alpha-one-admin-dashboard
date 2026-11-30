@@ -681,6 +681,12 @@ export function TenantsPage() {
           <DropdownMenuItem onClick={() => navigate("tenant-health", { tenant: t.id })}>
             Health
           </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => navigate("tenant-risk")}>
+            Risk & capital limits
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => navigate("tenant-branding")}>
+            Domain & branding
+          </DropdownMenuItem>
           <DropdownMenuSeparator />
           {t.status === "suspended" ? (
             <DropdownMenuItem onClick={() => activateTenants([t.id])}>Activate</DropdownMenuItem>

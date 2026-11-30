@@ -2,72 +2,123 @@
 
 import { useMemo, useSyncExternalStore } from "react";
 import { recordAudit } from "@/lib/platform/console-store";
-import { readTenants } from "./tenant-store";
+import { readTenants, updateTenant, useTenants } from "./tenant-store";
+import type { TenantContext } from "./types";
 
 const STORAGE_KEY = "pfaas:platform-admin:tenant-branding";
+
+export type SslStatus = "Issued" | "Pending CNAME" | "Expiring" | "Failed";
 
 export interface TenantBrandingConfig {
   tenantId: string;
   tenantName: string;
   customDomain: string;
+  cnameTarget: string;
   cnameVerified: boolean;
-  sslStatus: "Issued" | "Pending CNAME" | "Expiring" | "Failed";
+  sslStatus: SslStatus;
+  sslExpiresAt?: string;
   emailSenderDomain: string;
   emailDkimVerified: boolean;
+  emailSpfVerified: boolean;
   brandAccentColor: string;
   logoUrl: string;
   portalTitle: string;
   updatedAt: string;
 }
 
-const DEFAULT_BRANDING: TenantBrandingConfig[] = [
-  {
-    tenantId: "tenant-apex-01",
-    tenantName: "Apex Trader Funded",
-    customDomain: "app.apexfunded.com",
+const SEED_OVERRIDES: Record<string, Partial<TenantBrandingConfig>> = {
+  "tenant-alpha": {
+    customDomain: "alpha.alpha1.io",
+    cnameTarget: "edge-us.pfaas-gateway.net",
     cnameVerified: true,
     sslStatus: "Issued",
-    emailSenderDomain: "notifications.apexfunded.com",
+    sslExpiresAt: "2027-02-18",
+    emailSenderDomain: "mail.alpha1.io",
     emailDkimVerified: true,
-    brandAccentColor: "#2563eb",
-    logoUrl: "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=100&h=100&fit=crop",
-    portalTitle: "Apex Trader Funding Portal",
+    emailSpfVerified: true,
+    portalTitle: "Alpha Capital Trader Portal",
     updatedAt: "2026-11-20T14:00:00.000Z",
   },
-  {
-    tenantId: "tenant-ftmo-02",
-    tenantName: "Global Prop Elite",
-    customDomain: "trader.globalpropelite.io",
+  "tenant-beta": {
+    customDomain: "beta.beta1.io",
+    cnameTarget: "edge-eu.pfaas-gateway.net",
     cnameVerified: true,
     sslStatus: "Issued",
-    emailSenderDomain: "mail.globalpropelite.io",
+    sslExpiresAt: "2027-01-29",
+    emailSenderDomain: "mail.beta1.io",
     emailDkimVerified: true,
-    brandAccentColor: "#059669",
-    logoUrl: "https://images.unsplash.com/photo-1639762681485-074b7f938ba0?w=100&h=100&fit=crop",
-    portalTitle: "Global Prop Elite Portal",
+    emailSpfVerified: true,
+    portalTitle: "Beta Trading Portal",
     updatedAt: "2026-11-22T09:30:00.000Z",
   },
-];
+  "tenant-gamma": {
+    customDomain: "gamma.gamma1.io",
+    cnameTarget: "edge-ap.pfaas-gateway.net",
+    cnameVerified: false,
+    sslStatus: "Pending CNAME",
+    emailSenderDomain: "mail.gamma1.io",
+    emailDkimVerified: false,
+    emailSpfVerified: true,
+    portalTitle: "Gamma Futures Trader Console",
+    updatedAt: "2026-11-27T16:45:00.000Z",
+  },
+};
 
-function readRaw(): TenantBrandingConfig[] {
-  if (typeof window === "undefined") return DEFAULT_BRANDING;
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return DEFAULT_BRANDING;
-    const parsed = JSON.parse(raw);
-    if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-  } catch {
-    /* fallback */
-  }
-  return DEFAULT_BRANDING;
+function defaultBrandingForTenant(t: TenantContext): TenantBrandingConfig {
+  const seed = SEED_OVERRIDES[t.id];
+  const rootHost = t.domain?.includes(".")
+    ? t.domain.split(".").slice(-2).join(".")
+    : `${t.slug}.pfaas.io`;
+  return {
+    tenantId: t.id,
+    tenantName: t.name,
+    customDomain: seed?.customDomain ?? t.domain ?? `app.${rootHost}`,
+    cnameTarget: seed?.cnameTarget ?? "edge.pfaas-gateway.net",
+    cnameVerified: seed?.cnameVerified ?? t.status === "active",
+    sslStatus: seed?.sslStatus ?? (t.status === "active" ? "Issued" : "Pending CNAME"),
+    sslExpiresAt: seed?.sslExpiresAt,
+    emailSenderDomain: seed?.emailSenderDomain ?? `mail.${rootHost}`,
+    emailDkimVerified: seed?.emailDkimVerified ?? t.status === "active",
+    emailSpfVerified: seed?.emailSpfVerified ?? t.status === "active",
+    brandAccentColor: seed?.brandAccentColor ?? t.branding?.primaryColor ?? "#4a7c59",
+    logoUrl: seed?.logoUrl ?? t.branding?.logoUrl ?? "",
+    portalTitle: seed?.portalTitle ?? `${t.branding?.name || t.name} Portal`,
+    updatedAt: seed?.updatedAt ?? t.createdAt,
+  };
 }
 
-function writeRaw(configs: TenantBrandingConfig[]): void {
-  if (typeof window === "undefined") return;
+type StoredBrandingMap = Record<string, Partial<TenantBrandingConfig>>;
+
+function readStoredOverrides(): StoredBrandingMap {
+  if (typeof window === "undefined") return {};
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(configs));
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      return parsed as StoredBrandingMap;
+    }
+    if (Array.isArray(parsed)) {
+      const map: StoredBrandingMap = {};
+      for (const item of parsed) {
+        if (item && typeof item.tenantId === "string") {
+          map[item.tenantId] = item as Partial<TenantBrandingConfig>;
+        }
+      }
+      return map;
+    }
   } catch {
     /* ignore */
+  }
+  return {};
+}
+
+function writeStoredOverrides(next: StoredBrandingMap): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+  } catch {
+    /* ignore quota */
   }
   notify();
 }
@@ -78,113 +129,170 @@ function notify() {
 }
 function subscribe(cb: () => void) {
   listeners.add(cb);
-  window.addEventListener("storage", cb);
+  if (typeof window !== "undefined") {
+    window.addEventListener("storage", cb);
+  }
   return () => {
     listeners.delete(cb);
-    window.removeEventListener("storage", cb);
+    if (typeof window !== "undefined") {
+      window.removeEventListener("storage", cb);
+    }
   };
 }
 
-export function readTenantBrandingConfigs(): TenantBrandingConfig[] {
-  const configs = readRaw();
-  const tenants = readTenants();
-  const map = new Map(configs.map((c) => [c.tenantId, c]));
-  let mutated = false;
-
-  for (const t of tenants) {
-    if (!map.has(t.id)) {
-      map.set(t.id, {
+export function mergeTenantBrandingConfigs(
+  tenants: TenantContext[],
+  overrides: StoredBrandingMap,
+): TenantBrandingConfig[] {
+  return tenants
+    .filter((t) => t.id !== "platform")
+    .map((t) => {
+      const base = defaultBrandingForTenant(t);
+      const ov = overrides[t.id];
+      if (!ov) return base;
+      return {
+        ...base,
+        ...ov,
         tenantId: t.id,
         tenantName: t.name,
-        customDomain: `app.${t.id.replace("tenant-", "")}.com`,
-        cnameVerified: false,
-        sslStatus: "Pending CNAME",
-        emailSenderDomain: `mail.${t.id.replace("tenant-", "")}.com`,
-        emailDkimVerified: false,
-        brandAccentColor: "#4f46e5",
-        logoUrl: "",
-        portalTitle: `${t.name} Portal`,
-        updatedAt: new Date().toISOString(),
-      });
-      mutated = true;
-    }
-  }
-
-  if (mutated) {
-    const next = [...map.values()];
-    writeRaw(next);
-    return next;
-  }
-  return configs;
+      };
+    });
 }
 
-export function useTenantBrandingConfigs() {
+export function readTenantBrandingConfigs(): TenantBrandingConfig[] {
+  return mergeTenantBrandingConfigs(readTenants(), readStoredOverrides());
+}
+
+export function useTenantBrandingConfigs(): TenantBrandingConfig[] {
+  const tenants = useTenants();
   const snapshot = useSyncExternalStore(
     subscribe,
-    () => JSON.stringify(readRaw()),
-    () => JSON.stringify(DEFAULT_BRANDING),
+    () => JSON.stringify(readStoredOverrides()),
+    () => "{}",
   );
   return useMemo(() => {
+    let overrides: StoredBrandingMap = {};
     try {
-      return JSON.parse(snapshot) as TenantBrandingConfig[];
+      overrides = JSON.parse(snapshot) as StoredBrandingMap;
     } catch {
-      return DEFAULT_BRANDING;
+      overrides = {};
     }
-  }, [snapshot]);
+    return mergeTenantBrandingConfigs(tenants, overrides);
+  }, [tenants, snapshot]);
 }
+
+const HOSTNAME_RE = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/i;
+const HEX_COLOR_RE = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
 
 export function updateTenantBranding(
   tenantId: string,
   patch: Partial<TenantBrandingConfig>,
-): { title: string; description: string } {
-  const configs = readRaw();
-  const idx = configs.findIndex((c) => c.tenantId === tenantId);
-  const now = new Date().toISOString();
-
-  if (idx < 0) {
-    const newConfig: TenantBrandingConfig = {
-      tenantId,
-      tenantName: tenantId,
-      customDomain: patch.customDomain || `app.${tenantId}.com`,
-      cnameVerified: patch.cnameVerified ?? false,
-      sslStatus: patch.sslStatus ?? "Pending CNAME",
-      emailSenderDomain: patch.emailSenderDomain || `mail.${tenantId}.com`,
-      emailDkimVerified: patch.emailDkimVerified ?? false,
-      brandAccentColor: patch.brandAccentColor || "#4f46e5",
-      logoUrl: patch.logoUrl || "",
-      portalTitle: patch.portalTitle || `${tenantId} Portal`,
-      updatedAt: now,
-      ...patch,
+): { ok: boolean; title: string; description: string } {
+  const tenants = readTenants();
+  const tenant = tenants.find((t) => t.id === tenantId);
+  if (!tenant) {
+    return {
+      ok: false,
+      title: "Tenant not found",
+      description: `No tenant record found for ${tenantId}.`,
     };
-    writeRaw([...configs, newConfig]);
-    recordAudit({
-      actor: "Console operator",
-      action: "tenant.branding_created",
-      target: tenantId,
-      severity: "info",
-      detail: `Created branding & custom domain config for ${tenantId}.`,
-    });
-    return { title: "Branding Created", description: `Custom domain and white-label settings saved for ${tenantId}.` };
   }
 
-  const updated: TenantBrandingConfig = {
-    ...configs[idx],
+  const overrides = readStoredOverrides();
+  const current = mergeTenantBrandingConfigs([tenant], overrides)[0];
+  const candidate: TenantBrandingConfig = {
+    ...current,
     ...patch,
-    updatedAt: now,
+    tenantId: tenant.id,
+    tenantName: tenant.name,
+    customDomain: (patch.customDomain ?? current.customDomain).trim().toLowerCase(),
+    emailSenderDomain: (patch.emailSenderDomain ?? current.emailSenderDomain).trim().toLowerCase(),
+    brandAccentColor: (patch.brandAccentColor ?? current.brandAccentColor).trim(),
+    portalTitle: (patch.portalTitle ?? current.portalTitle).trim(),
+    updatedAt: new Date().toISOString(),
   };
-  const next = [...configs.slice(0, idx), updated, ...configs.slice(idx + 1)];
-  writeRaw(next);
+
+  if (!HOSTNAME_RE.test(candidate.customDomain)) {
+    return {
+      ok: false,
+      title: "Invalid domain hostname",
+      description: "Enter a valid FQDN such as app.propfirm.com.",
+    };
+  }
+  if (!HOSTNAME_RE.test(candidate.emailSenderDomain)) {
+    return {
+      ok: false,
+      title: "Invalid email sender domain",
+      description: "Enter a valid sender domain such as mail.propfirm.com.",
+    };
+  }
+  if (!HEX_COLOR_RE.test(candidate.brandAccentColor)) {
+    return {
+      ok: false,
+      title: "Invalid brand color",
+      description: "Use a valid hex color such as #4a7c59.",
+    };
+  }
+  if (!candidate.portalTitle) {
+    return {
+      ok: false,
+      title: "Portal title required",
+      description: "Provide a white-label portal title.",
+    };
+  }
+
+  writeStoredOverrides({
+    ...overrides,
+    [tenant.id]: candidate,
+  });
+
+  // Sync primary domain & brand primary color into tenant-store
+  updateTenant(tenant.id, {
+    domain: candidate.customDomain,
+    branding: {
+      ...tenant.branding,
+      primaryColor: candidate.brandAccentColor,
+      logoUrl: candidate.logoUrl || tenant.branding.logoUrl,
+    },
+  });
 
   recordAudit({
     actor: "Console operator",
     action: "tenant.branding_updated",
-    target: tenantId,
-    severity: "info",
-    detail: `Updated branding/domain for ${updated.tenantName}: domain=${updated.customDomain}, SSL=${updated.sslStatus}.`,
+    target: tenant.id,
+    tenantId: tenant.id,
+    severity: candidate.sslStatus === "Failed" ? "warning" : "info",
+    detail: `Updated white-label config for ${tenant.name}: domain=${candidate.customDomain}, CNAME=${candidate.cnameVerified ? "verified" : "pending"}, SSL=${candidate.sslStatus}, DKIM=${candidate.emailDkimVerified ? "verified" : "pending"}.`,
   });
 
   return {
+    ok: true,
     title: "Branding & Domain Updated",
-    description: `White-label settings and custom domain updated for ${updated.tenantName}.`,
+    description: `White-label settings and custom domain updated for ${tenant.name}.`,
   };
+}
+
+export function verifyTenantDnsAndSsl(tenantId: string): {
+  ok: boolean;
+  title: string;
+  description: string;
+} {
+  const nextExpiry = new Date();
+  nextExpiry.setFullYear(nextExpiry.getFullYear() + 1);
+  return updateTenantBranding(tenantId, {
+    cnameVerified: true,
+    sslStatus: "Issued",
+    sslExpiresAt: nextExpiry.toISOString().slice(0, 10),
+  });
+}
+
+export function verifyTenantEmailAuth(tenantId: string): {
+  ok: boolean;
+  title: string;
+  description: string;
+} {
+  return updateTenantBranding(tenantId, {
+    emailDkimVerified: true,
+    emailSpfVerified: true,
+  });
 }

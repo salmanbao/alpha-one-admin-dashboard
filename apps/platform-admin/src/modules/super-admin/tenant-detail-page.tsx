@@ -171,6 +171,7 @@ import {
   TrendingUp,
   LogIn,
   Shield,
+  Sliders,
   GitBranch,
   ArrowRight,
   Server,
@@ -3010,13 +3011,20 @@ function RiskTab({
             variant="outline"
             className="w-full justify-start gap-1.5"
             onClick={() => {
-              // Round 7 fix: actually navigate to the risk workspace
-              // (previously toast-only — "Navigating to X (demo)" but no nav).
-              // The console's cross-tenant risk workspace is the queues view.
               navigate("cross-tenant-queues");
             }}
           >
             <ShieldAlert className="h-3.5 w-3.5" />Open risk workspace
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            className="w-full justify-start gap-1.5"
+            onClick={() => {
+              navigate("tenant-risk");
+            }}
+          >
+            <Sliders className="h-3.5 w-3.5" />Configure risk & capital limits
           </Button>
           <Button
             size="sm"

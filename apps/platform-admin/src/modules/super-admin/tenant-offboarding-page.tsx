@@ -2,7 +2,7 @@
 
 import { useMemo, useState, useEffect } from "react";
 import { usePlatform } from "@/lib/platform/platform-context";
-import { useTenants } from "@/lib/platform/tenant-store";
+import { useTenants, updateTenant } from "@/lib/platform/tenant-store";
 import type { TenantContext } from "@/lib/platform/types";
 import { useAsyncMock, mockAsync } from "@/lib/platform/async-mock";
 import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
@@ -13,7 +13,7 @@ import { Separator } from "@/components/ui/separator";
 import { DataTable, type Column } from "@/components/platform/data-table";
 import { SensitiveActionDialog } from "@/components/platform/sensitive-action-dialog";
 import { PromptDialog } from "@/components/platform/prompt-dialog";
-import { useConsoleStore } from "@/lib/platform/console-store";
+import { useConsoleStore, recordAudit } from "@/lib/platform/console-store";
 import { useSavedViews } from "@/lib/platform/saved-views";
 import { daysUntilPurge } from "@/lib/platform/retention";
 import { usageFor } from "@/lib/platform/usage-facts";
@@ -74,6 +74,8 @@ export function TenantOffboardingPage() {
     { keepPreviousData: true }
   );
 
+  const [exportedAtByTenant, setExportedAtByTenant] = useState<Record<string, string>>({});
+
   const offboardingRows = useMemo((): OffboardingTenantRow[] => {
     return tenantRoster.map((t) => {
       const isTerminated = t.status === "terminated";
@@ -93,17 +95,17 @@ export function TenantOffboardingPage() {
         retentionPeriod: isTerminated ? "90d" : "30d",
         purgeStatus,
         daysUntilPurge: isTerminated ? daysUntilPurge(t) ?? undefined : undefined,
-        lastExport: undefined,
+        lastExport: exportedAtByTenant[t.id],
       };
     });
-  }, [tenantRoster]);
+  }, [tenantRoster, exportedAtByTenant]);
 
   const stats = useMemo(() => ({
     terminatedCount: offboardingRows.filter((r) => r.status === "terminated").length,
     scheduledPurges: offboardingRows.filter((r) => r.purgeStatus === "scheduled").length,
     blockedPurges: offboardingRows.filter((r) => r.purgeStatus === "blocked").length,
-    lastExportCount: 0,
-  }), [offboardingRows]);
+    lastExportCount: Object.keys(exportedAtByTenant).length,
+  }), [offboardingRows, exportedAtByTenant]);
 
   // Sync approvals state with the store — enables P0-2 two-operator approvals
 useEffect(() => {
@@ -314,12 +316,78 @@ useEffect(() => {
                   : "Read-only export"
             }
             onExecute={(reason) => {
+              const target = tenantRoster.find((t) => t.id === pending.tenantId);
               if (pending.action === "purge") {
-                toast({ title: "Purge initiated", description: `Purge requested for ${pending.tenant} — awaiting two-operator approval.` });
+                recordAudit({
+                  actor: user?.name ?? "Console operator",
+                  action: "tenant.purge_scheduled",
+                  target: pending.tenantId,
+                  tenantId: pending.tenantId,
+                  severity: "critical",
+                  detail: `Purge authorized for ${pending.tenant}. Reason: ${reason || "Retention expiry"}.`,
+                });
+                toast({
+                  title: "Purge authorized",
+                  description: `Purge recorded for ${pending.tenant}.`,
+                });
               } else if (pending.action === "restore") {
-                toast({ title: "Restore initiated", description: `Restore requested for ${pending.tenant} — awaiting two-operator approval.` });
+                updateTenant(pending.tenantId, {
+                  status: "active",
+                  statusHistory: [
+                    ...(target?.statusHistory ?? []),
+                    {
+                      status: "active",
+                      at: new Date().toISOString(),
+                      by: user?.name ?? "Console operator",
+                      reason: reason || "Restored from offboarding retention window",
+                    },
+                  ],
+                });
+                recordAudit({
+                  actor: user?.name ?? "Console operator",
+                  action: "tenant.restored",
+                  target: pending.tenantId,
+                  tenantId: pending.tenantId,
+                  severity: "warning",
+                  detail: `Restored ${pending.tenant} to active status. Reason: ${reason || "Retention restore"}.`,
+                });
+                toast({
+                  title: "Tenant restored",
+                  description: `${pending.tenant} has been restored to active status.`,
+                });
               } else {
-                toast({ title: "Export started", description: `Data package for ${pending.tenant} queued for generation.` });
+                const nowIso = new Date().toISOString();
+                const bundle = {
+                  exportedAt: nowIso,
+                  exportedBy: user?.name ?? "Console operator",
+                  tenant: target ?? { id: pending.tenantId, name: pending.tenant },
+                };
+                if (typeof window !== "undefined") {
+                  const blob = new Blob([JSON.stringify(bundle, null, 2)], {
+                    type: "application/json;charset=utf-8",
+                  });
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement("a");
+                  a.href = url;
+                  a.download = `${pending.tenantId}-offboarding-archive.json`;
+                  document.body.appendChild(a);
+                  a.click();
+                  document.body.removeChild(a);
+                  URL.revokeObjectURL(url);
+                }
+                setExportedAtByTenant((prev) => ({ ...prev, [pending.tenantId]: nowIso }));
+                recordAudit({
+                  actor: user?.name ?? "Console operator",
+                  action: "tenant.archive_exported",
+                  target: pending.tenantId,
+                  tenantId: pending.tenantId,
+                  severity: "info",
+                  detail: `Exported offboarding data archive for ${pending.tenant}.`,
+                });
+                toast({
+                  title: "Archive exported",
+                  description: `Downloaded data package for ${pending.tenant}.`,
+                });
               }
               setPending(null);
             }}
