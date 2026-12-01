@@ -352,7 +352,7 @@ function PayoutsTable({ filter }: { filter: (p: Payout) => boolean }) {
 /* ------------------------------------------------------------------ */
 
 export function PayoutsOverviewPage() {
-  const { runtime, tenant, user } = usePlatform();
+  const { runtime, tenant, user, navigate } = usePlatform();
   const term = makeTermResolver(tenant);
   const tid = runtime.tenant?.id ?? "platform";
   // Round 7: trader sees only their own payouts.
@@ -417,6 +417,32 @@ export function PayoutsOverviewPage() {
             deltaLabel="from request to approval"
           />
         </div>
+
+        {!trader && (
+          <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-card px-3 py-2.5">
+            <span className="mr-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              Disbursement &amp; Controls:
+            </span>
+            <Button size="sm" variant="outline" className="h-7 px-2.5 text-xs" onClick={() => navigate("payouts-pending")}>
+              Pending Queue ({pending})
+            </Button>
+            <Button size="sm" variant="outline" className="h-7 px-2.5 text-xs" onClick={() => navigate("payout-compliance")}>
+              SOX-404 Compliance Audit
+            </Button>
+            <Button size="sm" variant="outline" className="h-7 px-2.5 text-xs" onClick={() => navigate("payout-reversal")}>
+              Reversals &amp; Clawbacks
+            </Button>
+            <Button size="sm" variant="outline" className="h-7 px-2.5 text-xs" onClick={() => navigate("payout-fraud-queue")}>
+              Fraud Queue
+            </Button>
+            <Button size="sm" variant="outline" className="h-7 px-2.5 text-xs" onClick={() => navigate("payout-rules")}>
+              Automation Rules
+            </Button>
+            <Button size="sm" variant="outline" className="h-7 px-2.5 text-xs" onClick={() => navigate("payout-provider-status")}>
+              Provider Rails
+            </Button>
+          </div>
+        )}
 
         {/* Attention Center — §11 centralized attention model */}
         <AttentionCenter />

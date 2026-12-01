@@ -16,6 +16,8 @@ import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform
 import { DataTable, type Column } from "@/components/platform/data-table";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import {
   Dialog,
@@ -50,13 +52,17 @@ import {
   Zap,
   Lock,
   Unlock,
+  Plus,
+  Pencil,
 } from "lucide-react";
 import {
+  addProfitSplitTier,
   checkFirstPayoutEligibility,
   getProfitSplitTiers,
   getProfitSplitStats,
   getAllTierProgress,
   releaseFirstPayoutHold,
+  updateProfitSplitTier,
   useProfitSplitVersion,
   type ProfitSplitTier,
   type TraderTierProgress,
@@ -92,6 +98,115 @@ export function ProfitSplitTiersPage() {
 
   // Quick Account Checker Input
   const [quickCheckId, setQuickCheckId] = useState("");
+
+  // Tier create/edit modal state
+  const [tierModalOpen, setTierModalOpen] = useState(false);
+  const [editingTier, setEditingTier] = useState<ProfitSplitTier | null>(null);
+  const [tierName, setTierName] = useState("");
+  const [tierDesc, setTierDesc] = useState("");
+  const [tierSplitPct, setTierSplitPct] = useState("85");
+  const [tierMinProfitPct, setTierMinProfitPct] = useState("10");
+  const [tierMinDays, setTierMinDays] = useState("14");
+  const [tierMinCycles, setTierMinCycles] = useState("1");
+  const [tierRequireZeroBreach, setTierRequireZeroBreach] = useState(true);
+  const [tierExpressPayout, setTierExpressPayout] = useState(false);
+  const [tierWeekendPass, setTierWeekendPass] = useState(false);
+
+  const openNewTierModal = () => {
+    setEditingTier(null);
+    setTierName("");
+    setTierDesc("");
+    setTierSplitPct("85");
+    setTierMinProfitPct("15");
+    setTierMinDays("7");
+    setTierMinCycles("2");
+    setTierRequireZeroBreach(true);
+    setTierExpressPayout(true);
+    setTierWeekendPass(false);
+    setTierModalOpen(true);
+  };
+
+  const openEditTierModal = (t: ProfitSplitTier) => {
+    setEditingTier(t);
+    setTierName(t.name);
+    setTierDesc(t.description);
+    setTierSplitPct(String(t.traderSplitPct));
+    setTierMinProfitPct(String(t.minProfitPct));
+    setTierMinDays(String(t.firstPayoutHold?.minTradingDays ?? 14));
+    setTierMinCycles(String(t.firstPayoutHold?.minProfitableCycles ?? 1));
+    setTierRequireZeroBreach(t.firstPayoutHold?.requireZeroBreaches ?? true);
+    setTierExpressPayout(t.benefits.expressPayout);
+    setTierWeekendPass(t.benefits.weekendPass);
+    setTierModalOpen(true);
+  };
+
+  const handleSaveTier = () => {
+    const splitNum = Number(tierSplitPct);
+    const minProfitNum = Number(tierMinProfitPct);
+    const minDaysNum = Number(tierMinDays);
+    const minCyclesNum = Number(tierMinCycles);
+    if (!tierName.trim() || !Number.isFinite(splitNum) || splitNum < 50 || splitNum > 100) {
+      toast({
+        variant: "destructive",
+        title: "Invalid tier configuration",
+        description: "Provide a tier name and a trader split between 50% and 100%.",
+      });
+      return;
+    }
+    if (editingTier) {
+      updateProfitSplitTier(
+        editingTier.id,
+        {
+          name: tierName.trim(),
+          description: tierDesc.trim() || editingTier.description,
+          traderSplitPct: splitNum,
+          minProfitPct: Math.max(0, minProfitNum || 0),
+          firstPayoutHold: {
+            minTradingDays: Math.max(1, minDaysNum || 1),
+            minProfitPct: editingTier.firstPayoutHold?.minProfitPct ?? 2,
+            minProfitableCycles: Math.max(1, minCyclesNum || 1),
+            requireZeroBreaches: tierRequireZeroBreach,
+          },
+          benefits: {
+            ...editingTier.benefits,
+            expressPayout: tierExpressPayout,
+            weekendPass: tierWeekendPass,
+          },
+        },
+        operatorName,
+      );
+      toast({ title: "Tier updated", description: `${tierName.trim()} (${splitNum}% split) saved.` });
+    } else {
+      addProfitSplitTier(
+        {
+          name: tierName.trim(),
+          description: tierDesc.trim() || `Custom progression tier — ${splitNum}% split`,
+          minProfitPct: Math.max(0, minProfitNum || 0),
+          traderSplitPct: splitNum,
+          minProfitableCycles: Math.max(1, minCyclesNum || 1),
+          minTradingDays: Math.max(1, minDaysNum || 1),
+          requireZeroBreaches: tierRequireZeroBreach,
+          firstPayoutHold: {
+            minTradingDays: Math.max(1, minDaysNum || 1),
+            minProfitPct: 2,
+            minProfitableCycles: Math.max(1, minCyclesNum || 1),
+            requireZeroBreaches: tierRequireZeroBreach,
+          },
+          benefits: {
+            expressPayout: tierExpressPayout,
+            weekendPass: tierWeekendPass,
+            prioritySupport: splitNum >= 85,
+            customLeverage: splitNum >= 90,
+            dedicatedAccountManager: splitNum >= 95,
+          },
+          order: tiers.length + 1,
+        },
+        operatorName,
+      );
+      toast({ title: "Tier created", description: `${tierName.trim()} added to progression policy.` });
+    }
+    setTierModalOpen(false);
+  };
 
   const filteredProgress = useMemo(() => {
     return allProgress.filter((p) => {
@@ -234,6 +349,15 @@ export function ProfitSplitTiersPage() {
             </Badge>
           )}
         </div>
+      ),
+    },
+    {
+      key: "edit",
+      header: "",
+      cell: (t) => (
+        <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => openEditTierModal(t)}>
+          <Pencil className="mr-1 h-3 w-3" /> Edit
+        </Button>
       ),
     },
   ];
@@ -424,7 +548,7 @@ export function ProfitSplitTiersPage() {
 
         {/* Profit Split Tiers Definition */}
         <section className="space-y-3">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2">
             <div>
               <h2 className="text-sm font-semibold text-foreground flex items-center gap-2">
                 <Award className="h-4 w-4 text-amber-500" />
@@ -434,6 +558,9 @@ export function ProfitSplitTiersPage() {
                 Automated progression levels calculated on cumulative closed profit and clean cycle metrics.
               </p>
             </div>
+            <Button size="sm" variant="outline" className="h-8 text-xs gap-1.5" onClick={openNewTierModal}>
+              <Plus className="h-3.5 w-3.5" /> Add Tier
+            </Button>
           </div>
           <div className="rounded-lg border bg-card">
             <DataTable
@@ -666,6 +793,67 @@ export function ProfitSplitTiersPage() {
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
+
+        {/* Tier Create / Edit Dialog */}
+        <Dialog open={tierModalOpen} onOpenChange={setTierModalOpen}>
+          <DialogContent className="max-w-md">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2 text-base">
+                <Award className="h-4 w-4 text-amber-500" />
+                {editingTier ? `Edit Tier: ${editingTier.name}` : "New Profit-Split Tier"}
+              </DialogTitle>
+              <DialogDescription>
+                Configure split ratio, qualification threshold, and first-payout hold rules.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-3 py-1">
+              <div className="space-y-1">
+                <Label htmlFor="tier-name-input" className="text-xs">Tier Name</Label>
+                <Input id="tier-name-input" value={tierName} onChange={(e) => setTierName(e.target.value)} placeholder="e.g. Institutional Partner" className="h-8 text-xs" />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="tier-desc-input" className="text-xs">Description</Label>
+                <Input id="tier-desc-input" value={tierDesc} onChange={(e) => setTierDesc(e.target.value)} placeholder="e.g. Top 1% payout split with priority wire" className="h-8 text-xs" />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <Label htmlFor="tier-split-input" className="text-xs">Trader Split (%)</Label>
+                  <Input id="tier-split-input" type="number" min={50} max={100} value={tierSplitPct} onChange={(e) => setTierSplitPct(e.target.value)} className="h-8 text-xs" />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="tier-profit-input" className="text-xs">Min Cumulative Profit (%)</Label>
+                  <Input id="tier-profit-input" type="number" min={0} value={tierMinProfitPct} onChange={(e) => setTierMinProfitPct(e.target.value)} className="h-8 text-xs" />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="tier-days-input" className="text-xs">Hold Min Trading Days</Label>
+                  <Input id="tier-days-input" type="number" min={1} value={tierMinDays} onChange={(e) => setTierMinDays(e.target.value)} className="h-8 text-xs" />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="tier-cycles-input" className="text-xs">Hold Min Cycles</Label>
+                  <Input id="tier-cycles-input" type="number" min={1} value={tierMinCycles} onChange={(e) => setTierMinCycles(e.target.value)} className="h-8 text-xs" />
+                </div>
+              </div>
+              <div className="space-y-2 rounded-md border p-2.5 text-xs">
+                <label className="flex items-center justify-between">
+                  <span>Require Zero Hard Breaches</span>
+                  <Switch checked={tierRequireZeroBreach} onCheckedChange={setTierRequireZeroBreach} />
+                </label>
+                <label className="flex items-center justify-between">
+                  <span>Express Payout Benefit</span>
+                  <Switch checked={tierExpressPayout} onCheckedChange={setTierExpressPayout} />
+                </label>
+                <label className="flex items-center justify-between">
+                  <span>Weekend Holding Pass</span>
+                  <Switch checked={tierWeekendPass} onCheckedChange={setTierWeekendPass} />
+                </label>
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="outline" size="sm" onClick={() => setTierModalOpen(false)}>Cancel</Button>
+              <Button size="sm" onClick={handleSaveTier}>{editingTier ? "Save Changes" : "Create Tier"}</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </PageContent>
     </Page>
   );

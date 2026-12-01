@@ -1,5 +1,6 @@
 "use client";
 
+import { useMemo, useState } from "react";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { makeTermResolver, plural } from "@/lib/platform/terminology";
 import { getTenantTransactions, type Transaction } from "@/lib/platform/mock-data";
@@ -7,10 +8,39 @@ import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform
 import { DataTable, type Column } from "@/components/platform/data-table";
 import { StatusBadge, formatCurrency } from "@/components/platform/status";
 import { BarSeries, AreaSeries } from "@/components/platform/charts";
-import { Calculator, Receipt, ArrowLeftRight, ArrowUpCircle, ArrowDownCircle, Percent, Wallet, CheckCircle2, Download } from "lucide-react";
+import {
+  Calculator,
+  Receipt,
+  ArrowLeftRight,
+  ArrowUpCircle,
+  ArrowDownCircle,
+  Percent,
+  Wallet,
+  CheckCircle2,
+  Download,
+  Undo2,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { toast } from "@/hooks/use-toast";
 import { exportToCsv } from "@/lib/platform/export-utils";
+import {
+  effectiveTransactionStatus,
+  getReconciliationRecord,
+  reconcileTransactions,
+  unreconcileTransaction,
+  useReconciliationVersion,
+} from "@/modules/accounting/reconciliation-store";
 
 function transactionStatusTone(status: string) {
   if (status === "reconciled") return "success" as const;
@@ -33,11 +63,15 @@ function transactionFlowSeries(txns: { date: string; amount: number }[]) {
 /* ---------------------------------------------------------------- */
 
 export function AccountingOverviewPage() {
-  const { runtime, tenant } = usePlatform();
+  const { runtime, tenant, navigate } = usePlatform();
   const term = makeTermResolver(tenant);
   const tid = runtime.tenant?.id ?? "platform";
   const currency = runtime.tenant?.currency ?? "USD";
-  const txns = getTenantTransactions(tid);
+  useReconciliationVersion();
+  const txns = getTenantTransactions(tid).map((t) => ({
+    ...t,
+    status: effectiveTransactionStatus(t),
+  }));
   const revenue = txns
     .filter((t) => t.type === "challenge-fee" || t.type === "subscription")
     .reduce((s, t) => s + t.amount, 0);
@@ -47,7 +81,21 @@ export function AccountingOverviewPage() {
 
   return (
     <Page>
-      <PageHeader title="Accounting" description={`${term("account")} financial ledger and bank reconciliation.`} icon={Calculator} />
+      <PageHeader
+        title="Accounting"
+        description={`${term("account")} financial ledger and bank reconciliation.`}
+        icon={Calculator}
+        actions={
+          <div className="flex items-center gap-2">
+            <Button size="sm" variant="outline" onClick={() => navigate("accounting-reconciliation")}>
+              Reconciliation Queue
+            </Button>
+            <Button size="sm" variant="outline" onClick={() => navigate("reconciled-transactions")}>
+              Cleared Register
+            </Button>
+          </div>
+        }
+      />
       <PageContent>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <MetricCard label="Total Revenue" value={formatCurrency(revenue, currency)} icon={ArrowUpCircle} tone="positive" />
@@ -90,10 +138,17 @@ export function AccountingOverviewPage() {
 /* ---------------------------------------------------------------- */
 
 export function TransactionsPage() {
-  const { runtime, tenant } = usePlatform();
+  const { runtime, tenant, navigate } = usePlatform();
   const term = makeTermResolver(tenant);
   const tid = runtime.tenant?.id ?? "platform";
-  const txns = getTenantTransactions(tid);
+  const reconVersion = useReconciliationVersion();
+  const txns = useMemo(() => {
+    void reconVersion;
+    return getTenantTransactions(tid).map((t) => ({
+      ...t,
+      status: effectiveTransactionStatus(t),
+    }));
+  }, [tid, reconVersion]);
 
   const columns: Column<Transaction>[] = [
     { key: "reference", header: "Reference", cell: (t) => <span className="font-mono text-xs">{t.reference}</span>, sortValue: (t) => t.reference },
@@ -130,23 +185,34 @@ export function TransactionsPage() {
         description={`All ${term("account").toLowerCase()} financial transactions.`}
         icon={Receipt}
         actions={
-          <Button size="sm" variant="outline" onClick={() => exportToCsv(
-            getTenantTransactions(tid),
-            [
-              { key: "reference", header: "Reference", value: (t) => t.reference },
-              { key: "type", header: "Type", value: (t) => t.type },
-              { key: "description", header: "Description", value: (t) => t.description },
-              { key: "amount", header: "Amount", value: (t) => t.amount },
-              { key: "currency", header: "Currency", value: (t) => t.currency },
-              { key: "category", header: "Category", value: (t) => t.category },
-              { key: "status", header: "Status", value: (t) => t.status },
-              { key: "date", header: "Date", value: (t) => t.date },
-              { key: "account", header: "Account", value: (t) => t.account },
-            ],
-            `transactions-${new Date().toISOString().slice(0, 10)}.csv`,
-          )}>
-            <Download className="mr-1 h-4 w-4" /> Export CSV
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button size="sm" variant="outline" onClick={() => navigate("accounting-reconciliation")}>
+              Reconcile Queue
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() =>
+                exportToCsv(
+                  txns,
+                  [
+                    { key: "reference", header: "Reference", value: (t) => t.reference },
+                    { key: "type", header: "Type", value: (t) => t.type },
+                    { key: "description", header: "Description", value: (t) => t.description },
+                    { key: "amount", header: "Amount", value: (t) => t.amount },
+                    { key: "currency", header: "Currency", value: (t) => t.currency },
+                    { key: "category", header: "Category", value: (t) => t.category },
+                    { key: "status", header: "Status", value: (t) => t.status },
+                    { key: "date", header: "Date", value: (t) => t.date },
+                    { key: "account", header: "Account", value: (t) => t.account },
+                  ],
+                  `transactions-${new Date().toISOString().slice(0, 10)}.csv`,
+                )
+              }
+            >
+              <Download className="mr-1 h-4 w-4" /> Export CSV
+            </Button>
+          </div>
         }
       />
       <PageContent>
@@ -169,11 +235,21 @@ export function TransactionsPage() {
 /* ---------------------------------------------------------------- */
 
 export function ReconciliationPage() {
-  const { runtime, tenant } = usePlatform();
+  const { runtime, tenant, navigate } = usePlatform();
   const term = makeTermResolver(tenant);
   const tid = runtime.tenant?.id ?? "platform";
   const currency = runtime.tenant?.currency ?? "USD";
-  const txns = getTenantTransactions(tid);
+  const operatorName = runtime.user?.name ?? "finance-operator";
+  const reconVersion = useReconciliationVersion();
+
+  const txns = useMemo(() => {
+    void reconVersion;
+    return getTenantTransactions(tid).map((t) => ({
+      ...t,
+      status: effectiveTransactionStatus(t),
+    }));
+  }, [tid, reconVersion]);
+  const unreconciled = useMemo(() => txns.filter((t) => t.status !== "reconciled"), [txns]);
   const total = txns.reduce((s, t) => s + t.amount, 0);
   const reconciled = txns.filter((t) => t.status === "reconciled");
   const reconciledTotal = reconciled.reduce((s, t) => s + t.amount, 0);
@@ -181,7 +257,65 @@ export function ReconciliationPage() {
   const pendingTotal = pending.reduce((s, t) => s + t.amount, 0);
   const reconciliationRate = txns.length ? Math.round((reconciled.length / txns.length) * 100) : 0;
 
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [matchModalTargets, setMatchModalTargets] = useState<Transaction[]>([]);
+  const [bankRefInput, setBankRefInput] = useState("");
+
+  const toggleSelected = (id: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const openMatchModal = (targets: Transaction[]) => {
+    setMatchModalTargets(targets);
+    setBankRefInput(
+      targets.length === 1
+        ? `STMT-${new Date().toISOString().slice(0, 10)}-${targets[0].reference}`
+        : `BATCH-${new Date().toISOString().slice(0, 10)}`,
+    );
+  };
+
+  const handleConfirmMatch = () => {
+    if (matchModalTargets.length === 0) return;
+    const count = reconcileTransactions(matchModalTargets, bankRefInput, operatorName);
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      matchModalTargets.forEach((t) => next.delete(t.id));
+      return next;
+    });
+    setMatchModalTargets([]);
+    toast({
+      title: count === 1 ? "Transaction reconciled" : `${count} transactions reconciled`,
+      description: `Matched against bank reference ${bankRefInput || "auto-statement"}.`,
+    });
+  };
+
   const columns: Column<Transaction>[] = [
+    {
+      key: "select",
+      header: (
+        <Checkbox
+          aria-label="Select all unreconciled entries"
+          checked={unreconciled.length > 0 && selectedIds.size === unreconciled.length}
+          onCheckedChange={() =>
+            setSelectedIds((prev) =>
+              prev.size === unreconciled.length ? new Set() : new Set(unreconciled.map((t) => t.id)),
+            )
+          }
+        />
+      ),
+      cell: (t) => (
+        <Checkbox
+          aria-label={`Select ${t.reference}`}
+          checked={selectedIds.has(t.id)}
+          onCheckedChange={() => toggleSelected(t.id)}
+        />
+      ),
+    },
     { key: "reference", header: "Reference", cell: (t) => <span className="font-mono text-xs">{t.reference}</span>, sortValue: (t) => t.reference },
     { key: "type", header: "Type", cell: (t) => <span className="capitalize">{t.type}</span>, sortValue: (t) => t.type },
     { key: "description", header: "Description", cell: (t) => <span className="text-muted-foreground">{t.description}</span>, sortValue: (t) => t.description },
@@ -201,24 +335,35 @@ export function ReconciliationPage() {
     {
       key: "actions",
       header: "Actions",
-      cell: (t) =>
-        t.status !== "reconciled" ? (
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => toast({ title: "Reconciled", description: `${t.reference} marked as reconciled (demo).` })}
-          >
-            <CheckCircle2 className="mr-1 h-4 w-4" /> Reconcile
-          </Button>
-        ) : (
-          <span className="text-xs text-emerald-600">Cleared</span>
-        ),
+      cell: (t) => (
+        <Button size="sm" variant="outline" onClick={() => openMatchModal([t])}>
+          <CheckCircle2 className="mr-1 h-4 w-4" /> Match & Reconcile
+        </Button>
+      ),
     },
   ];
 
+  const selectedTargets = unreconciled.filter((t) => selectedIds.has(t.id));
+
   return (
     <Page>
-      <PageHeader title="Reconciliation" description={`Match ${term("account").toLowerCase()} ledger entries against bank statements.`} icon={ArrowLeftRight} />
+      <PageHeader
+        title="Reconciliation"
+        description={`Match ${term("account").toLowerCase()} ledger entries against bank statements.`}
+        icon={ArrowLeftRight}
+        actions={
+          <div className="flex items-center gap-2">
+            {selectedTargets.length > 0 && (
+              <Button size="sm" onClick={() => openMatchModal(selectedTargets)}>
+                <CheckCircle2 className="mr-1 h-4 w-4" /> Reconcile Selected ({selectedTargets.length})
+              </Button>
+            )}
+            <Button size="sm" variant="outline" onClick={() => navigate("reconciled-transactions")}>
+              View Cleared ({reconciled.length})
+            </Button>
+          </div>
+        }
+      />
       <PageContent>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <MetricCard label="Total Volume" value={formatCurrency(total, currency)} icon={Wallet} />
@@ -228,14 +373,164 @@ export function ReconciliationPage() {
         </div>
         <DataTable
           columns={columns}
-          data={txns.filter((t) => t.status !== "reconciled")}
+          data={unreconciled}
           rowKey={(t) => t.id}
           searchableText={(t) => `${t.reference} ${t.type} ${t.description} ${t.status}`}
           searchPlaceholder="Search pending entries…"
           emptyTitle="Nothing to reconcile"
-          emptyDescription="All transactions are already reconciled."
+          emptyDescription="All transactions are reconciled against bank statements."
+        />
+
+        <Dialog open={matchModalTargets.length > 0} onOpenChange={(o) => !o && setMatchModalTargets([])}>
+          <DialogContent className="max-w-md">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2 text-base">
+                <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                Match Bank Statement Reference
+              </DialogTitle>
+              <DialogDescription>
+                {matchModalTargets.length === 1
+                  ? `Confirm bank clearing reference for ${matchModalTargets[0]?.reference} (${formatCurrency(matchModalTargets[0]?.amount ?? 0, currency)}).`
+                  : `Batch reconcile ${matchModalTargets.length} selected entries totaling ${formatCurrency(matchModalTargets.reduce((s, t) => s + t.amount, 0), currency)}.`}
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-2 py-2">
+              <Label htmlFor="bank-stmt-ref" className="text-xs">Bank Statement / Clearing Reference</Label>
+              <Input
+                id="bank-stmt-ref"
+                value={bankRefInput}
+                onChange={(e) => setBankRefInput(e.target.value)}
+                placeholder="e.g. CHASE-WIRE-2026-8841"
+                className="font-mono text-xs h-8"
+              />
+            </div>
+            <DialogFooter>
+              <Button variant="outline" size="sm" onClick={() => setMatchModalTargets([])}>Cancel</Button>
+              <Button size="sm" onClick={handleConfirmMatch}>Confirm Reconciliation</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      </PageContent>
+    </Page>
+  );
+}
+
+/* ---------------------------------------------------------------- */
+/* Reconciled Transactions page (view-id: reconciled-transactions)   */
+/* ---------------------------------------------------------------- */
+
+export function ReconciledTransactionsPage() {
+  const { runtime, navigate } = usePlatform();
+  const tid = runtime.tenant?.id ?? "platform";
+  const currency = runtime.tenant?.currency ?? "USD";
+  const operatorName = runtime.user?.name ?? "finance-operator";
+  const reconVersion = useReconciliationVersion();
+
+  const reconciled = useMemo(() => {
+    void reconVersion;
+    return getTenantTransactions(tid)
+      .map((t) => ({
+        ...t,
+        status: effectiveTransactionStatus(t),
+        meta: getReconciliationRecord(t.id),
+      }))
+      .filter((t) => t.status === "reconciled");
+  }, [tid, reconVersion]);
+
+  const columns: Column<(typeof reconciled)[number]>[] = [
+    { key: "reference", header: "Ledger Ref", cell: (t) => <span className="font-mono text-xs">{t.reference}</span>, sortValue: (t) => t.reference },
+    {
+      key: "bankRef",
+      header: "Bank Statement Ref",
+      cell: (t) => (
+        <span className="font-mono text-xs text-muted-foreground">
+          {t.meta?.bankStatementRef ?? `SEED-STMT-${t.reference}`}
+        </span>
+      ),
+    },
+    { key: "type", header: "Type", cell: (t) => <span className="capitalize text-xs">{t.type}</span>, sortValue: (t) => t.type },
+    { key: "amount", header: "Amount", cell: (t) => <span className="font-medium">{formatCurrency(t.amount, t.currency)}</span>, sortValue: (t) => t.amount },
+    {
+      key: "clearedBy",
+      header: "Cleared By",
+      cell: (t) => <span className="text-xs text-muted-foreground">{t.meta?.reconciledBy ?? "Auto-Feed"}</span>,
+    },
+    {
+      key: "actions",
+      header: "",
+      cell: (t) =>
+        t.meta ? (
+          <Button
+            size="sm"
+            variant="ghost"
+            className="h-7 text-xs"
+            onClick={() => {
+              unreconcileTransaction(t.id, t.reference, operatorName);
+              toast({ title: "Reopened", description: `${t.reference} moved back to pending reconciliation.` });
+            }}
+          >
+            <Undo2 className="mr-1 h-3 w-3" /> Unmatch
+          </Button>
+        ) : (
+          <StatusBadge tone="success">Cleared</StatusBadge>
+        ),
+    },
+  ];
+
+  return (
+    <Page>
+      <PageHeader
+        title="Reconciled Transactions"
+        description="Bank-matched ledger entries cleared against statement feeds."
+        icon={CheckCircle2}
+        actions={
+          <div className="flex items-center gap-2">
+            <Button size="sm" variant="outline" onClick={() => navigate("accounting-reconciliation")}>
+              Reconciliation Queue
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() =>
+                exportToCsv(
+                  reconciled,
+                  [
+                    { key: "reference", header: "Reference", value: (t) => t.reference },
+                    { key: "bankRef", header: "Bank Ref", value: (t) => t.meta?.bankStatementRef ?? `SEED-STMT-${t.reference}` },
+                    { key: "amount", header: "Amount", value: (t) => t.amount },
+                    { key: "currency", header: "Currency", value: (t) => t.currency },
+                  ],
+                  `reconciled-${new Date().toISOString().slice(0, 10)}.csv`,
+                )
+              }
+            >
+              <Download className="mr-1 h-4 w-4" /> Export CSV
+            </Button>
+          </div>
+        }
+      />
+      <PageContent>
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+          <MetricCard label="Cleared Entries" value={reconciled.length} icon={CheckCircle2} tone="positive" />
+          <MetricCard
+            label="Cleared Volume"
+            value={formatCurrency(reconciled.reduce((s, t) => s + t.amount, 0), currency)}
+            icon={Wallet}
+            tone="positive"
+          />
+          <MetricCard label="Statement Feeds" value="Chase / Wise / Stripe" icon={ArrowLeftRight} />
+        </div>
+        <DataTable
+          columns={columns}
+          data={reconciled}
+          rowKey={(t) => t.id}
+          searchableText={(t) => `${t.reference} ${t.description} ${t.meta?.bankStatementRef ?? ""}`}
+          searchPlaceholder="Search cleared entries…"
+          emptyTitle="No cleared transactions"
+          emptyDescription="Reconcile pending entries to populate the cleared register."
         />
       </PageContent>
     </Page>
   );
 }
+

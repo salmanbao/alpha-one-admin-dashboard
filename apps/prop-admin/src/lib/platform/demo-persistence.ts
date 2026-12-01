@@ -94,6 +94,11 @@ const DEMO_STORES = [
   "operator-security",
   "challenge-commercial-policy",
   "add-on-entitlements",
+  "accounting-reconciliation",
+  "vpn-proxy-blocks",
+  "trading-positions-ops",
+  "bridge-infrastructure",
+  "payout-compliance-ops",
 ] as const;
 
 /**

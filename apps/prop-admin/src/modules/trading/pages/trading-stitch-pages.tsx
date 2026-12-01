@@ -176,6 +176,15 @@ export function TradingOverviewStitchPage() {
         />
       </section>
 
+      <div className="flex flex-wrap items-center gap-2 rounded-xl bg-sfc-low p-3 shadow-sm" role="group" aria-label="Trading infrastructure & execution tools">
+        <span className="mr-1 text-[11px] font-bold uppercase tracking-wider text-tsc">Execution &amp; Bridge:</span>
+        <StitchButton variant="surface" className="h-7 px-2.5 text-xs" icon="dns" onClick={() => navigate("server-catalog")}>Server Catalog &amp; A/B Routing</StitchButton>
+        <StitchButton variant="surface" className="h-7 px-2.5 text-xs" icon="sync" onClick={() => navigate("bridge-sync-log")}>Bridge Sync Log</StitchButton>
+        <StitchButton variant="surface" className="h-7 px-2.5 text-xs" icon="candlestick_chart" onClick={() => navigate("position-detail-live")}>Live Position Inspector</StitchButton>
+        <StitchButton variant="surface" className="h-7 px-2.5 text-xs" icon="layers" onClick={() => navigate("bulk-account-operations")}>Bulk Account Ops</StitchButton>
+        <StitchButton variant="surface" className="h-7 px-2.5 text-xs" icon="history" onClick={() => navigate("closed-positions")}>Closed Positions</StitchButton>
+      </div>
+
       {/* Two-column main grid */}
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
         <section className="flex flex-col gap-6 lg:col-span-8">
@@ -1357,6 +1366,7 @@ export function PositionsStitchPage() {
                     <StitchButton variant="destructive" className="h-7 px-2" onClick={() => setCloseTarget(p)}>Close</StitchButton>
                     <RowIconMenu
                       items={[
+                        { label: "Inspect Live", icon: "monitoring", action: () => navigate("position-detail-live", { id: p.id }) },
                         { label: "Modify SL/TP", icon: "tune", action: () => { setSltpTarget(p); setSlInput(""); setTpInput(""); setSltpReason(""); } },
                         { label: "View Account", icon: "open_in_new", action: () => navigate("account-workspace") },
                       ]}

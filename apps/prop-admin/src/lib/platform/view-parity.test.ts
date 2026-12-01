@@ -75,3 +75,30 @@ test("platform-admin view-router includes super-overview, platform-halt, whats-n
     assert.ok(routerSrc.includes(`"${key}"`), `Expected "${key}" in platform-admin view-router.tsx`);
   }
 });
+
+test("upgraded prop-admin operational views point to real domain modules instead of Stitch mockups", () => {
+  const routerSrc = fs.readFileSync(
+    path.resolve(process.cwd(), "apps/prop-admin/src/lib/platform/view-router.tsx"),
+    "utf8",
+  );
+  const realRoutes: Record<string, string> = {
+    "breach-detail": "@/modules/risk/pages/breach-detail-page",
+    "reconciled-transactions": "@/modules/accounting/pages/accounting-pages",
+    "risk-rules-editor": "@/modules/risk/pages/risk-rule-engine-page",
+    "vpn-proxy-detection-dashboard": "@/modules/risk/pages/vpn-proxy-detection-page",
+    "account-linkage-graph": "@/modules/risk/pages/account-linkage-graph-page",
+    "position-detail-live": "@/modules/trading/pages/position-detail-live-page",
+    "server-catalog": "@/modules/trading/pages/bridge-infrastructure-pages",
+    "bridge-sync-log": "@/modules/trading/pages/bridge-infrastructure-pages",
+    "payout-compliance": "@/modules/payouts/pages/payout-compliance-page",
+    "payout-reversal": "@/modules/payouts/pages/payout-reversal-page",
+  };
+  for (const [viewId, targetModule] of Object.entries(realRoutes)) {
+    const lineMatch = routerSrc.split("\n").find((l) => l.includes(`"${viewId}":`));
+    assert.ok(lineMatch, `Missing viewId "${viewId}" in view-router.tsx`);
+    assert.ok(
+      lineMatch.includes(targetModule),
+      `Expected "${viewId}" to resolve to "${targetModule}", got: ${lineMatch.trim()}`,
+    );
+  }
+});

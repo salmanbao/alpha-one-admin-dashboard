@@ -316,6 +316,27 @@ export function RiskOverviewPage() {
           <Button size="sm" variant="outline" title="Review per-trader risk scores" onClick={() => navigate("trader-risk-scoring")}>
             Trader scoring
           </Button>
+          <Button size="sm" variant="outline" title="Configure automated risk rules & enforcement ladder" onClick={() => navigate("risk-rule-engine")}>
+            Risk rule engine
+          </Button>
+          <Button size="sm" variant="outline" title="Calibrate EOD, Trailing & Intraday Equity Drawdown models" onClick={() => navigate("drawdown-model")}>
+            Drawdown model
+          </Button>
+          <Button size="sm" variant="outline" title="Manage pre-trade restrictions, news blackouts & max lots" onClick={() => navigate("pre-trade-restrictions")}>
+            Pre-trade restrictions
+          </Button>
+          <Button size="sm" variant="outline" title="Monitor VPN, Proxy & Datacenter surveillance" onClick={() => navigate("vpn-proxy-detection-dashboard")}>
+            VPN / Proxy detection
+          </Button>
+          <Button size="sm" variant="outline" title="Inspect linked-account syndicates & collusion topology" onClick={() => navigate("account-linkage-graph")}>
+            Linkage graph
+          </Button>
+          <Button size="sm" variant="outline" title="Inspect correlation & mirrored-fill clusters" onClick={() => navigate("correlation-clusters")}>
+            Correlation clusters
+          </Button>
+          <Button size="sm" variant="outline" title="Monitor aggregate firm net exposure & A/B book skew" onClick={() => navigate("firm-exposure")}>
+            Firm exposure
+          </Button>
           <Button size="sm" variant="outline" title="Open firm-wide risk statistics" onClick={() => navigate("risk-statistics")}>
             Risk statistics
           </Button>

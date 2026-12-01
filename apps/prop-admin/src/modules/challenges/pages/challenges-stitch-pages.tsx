@@ -177,6 +177,17 @@ export function ChallengesOverviewStitchPage() {
         <StitchKpi label="Avg Progress" value={`${Math.round(challenges.reduce((s, c) => s + c.progressPct, 0) / Math.max(1, challenges.length))}%`} icon="speed" hint="Across active challenges" />
       </section>
 
+      <div className="flex flex-wrap items-center gap-2 rounded-xl bg-sfc-low p-3 shadow-sm" role="group" aria-label="Challenge programs & operations">
+        <span className="mr-1 text-[11px] font-bold uppercase tracking-wider text-tsc">Operations &amp; Policy:</span>
+        <StitchButton variant="surface" className="h-7 px-2.5 text-xs" icon="trending_up" onClick={() => navigate("scaling-plan")}>Scaling Plan</StitchButton>
+        <StitchButton variant="surface" className="h-7 px-2.5 text-xs" icon="percent" onClick={() => navigate("profit-split-tiers")}>Profit-Split Tiers</StitchButton>
+        <StitchButton variant="surface" className="h-7 px-2.5 text-xs" icon="policy" onClick={() => navigate("challenge-commercial-policy")}>Commercial Policy</StitchButton>
+        <StitchButton variant="surface" className="h-7 px-2.5 text-xs" icon="deployed_code" onClick={() => navigate("provisioning-queue")}>Provisioning Queue</StitchButton>
+        <StitchButton variant="surface" className="h-7 px-2.5 text-xs" icon="receipt_long" onClick={() => navigate("purchase-history")}>Purchase History</StitchButton>
+        <StitchButton variant="surface" className="h-7 px-2.5 text-xs" icon="emoji_events" onClick={() => navigate("competitions")}>Competitions</StitchButton>
+        <StitchButton variant="surface" className="h-7 px-2.5 text-xs" icon="analytics" onClick={() => navigate("competitive-analysis")}>Competitive Analysis</StitchButton>
+      </div>
+
       <StitchCard className="p-0">
         <StitchTable
           keyOf={(c) => c.id}
