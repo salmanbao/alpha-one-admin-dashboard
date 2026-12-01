@@ -9,16 +9,25 @@ import { Button } from "@/components/ui/button";
 import { CheckCircle2, ArrowRight, Download, Mail } from "lucide-react";
 
 export function PurchaseCompletedPage() {
-  const { navigate, runtime, user } = usePlatform();
+  const { navigate, runtime, user, router } = usePlatform();
   const currency = runtime.tenant?.currency ?? "USD";
-  const order = { id: "ORD-48291", amount: 990, method: "Credit Card", timestamp: new Date().toISOString() };
+  const firmName = runtime.tenant?.name ?? "Alpha Capital";
+  const challengeName =
+    (router.params?.challengeName as string) || "2-Step Standard";
+  const order = {
+    id: (router.params?.orderId as string) || "ORD-48291",
+    amount: Number(router.params?.amount) || 990,
+    method: (router.params?.method as string) || "Credit / Debit Card",
+    timestamp: new Date().toISOString(),
+  };
   const [resentCount, setResentCount] = useState(0);
 
   const handleDownloadReceipt = () => {
     const content = [
-      `ALPHA ONE PROP FIRM — ORDER RECEIPT`,
+      `${firmName.toUpperCase()} — ORDER RECEIPT`,
       `Order ID: ${order.id}`,
-      `Amount: $${order.amount} ${currency}`,
+      `Challenge: ${challengeName}`,
+      `Amount: ${order.amount} ${currency}`,
       `Payment Method: ${order.method}`,
       `Trader / Operator: ${user?.email ?? "trader@alpha1.io"}`,
       `Timestamp: ${order.timestamp}`,

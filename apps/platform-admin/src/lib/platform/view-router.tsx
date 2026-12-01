@@ -435,6 +435,13 @@ export const viewRegistry: Record<string, ViewComponent> = {
       })),
     { loading: ViewSkeleton },
   ),
+  "tenant-checkout-methods": dynamic(
+    () =>
+      import("@/modules/super-admin/tenant-checkout-methods-page").then((m) => ({
+        default: m.TenantCheckoutMethodsPage,
+      })),
+    { loading: ViewSkeleton },
+  ),
   "tenant-offboarding": dynamic(
     () =>
       import("@/modules/super-admin/tenant-offboarding-page").then((m) => ({

@@ -90,6 +90,7 @@ const navigation: NavigationItem[] = [
       { id: "super.tenant-health", label: "Tenant Health", href: "tenant-health", icon: HeartPulse, application: ["super-admin"], group: "Tenant Management" },
       { id: "super.tenant-risk", label: "Tenant Risk & Limits", href: "tenant-risk", icon: ShieldAlert, application: ["super-admin"], group: "Tenant Management" },
       { id: "super.tenant-branding", label: "Custom Domains & Branding", href: "tenant-branding", icon: Globe, application: ["super-admin"], group: "Tenant Management" },
+      { id: "super.tenant-checkout-methods", label: "Checkout Payment Methods", href: "tenant-checkout-methods", icon: CreditCard, application: ["super-admin"], group: "Tenant Management" },
       { id: "super.benchmarking", label: "Benchmarking", href: "tenant-benchmarking", icon: BarChart3, application: ["super-admin"], group: "Tenant Management" },
 
       // ───────── Operations ─────────
@@ -225,6 +226,7 @@ const routes: RouteDefinition[] = [
   { path: "tenant-health", viewId: "tenant-health", label: "Tenant Health", application: ["super-admin"] },
   { path: "tenant-risk", viewId: "tenant-risk", label: "Tenant Risk & Limits", application: ["super-admin"] },
   { path: "tenant-branding", viewId: "tenant-branding", label: "Custom Domains & Branding", application: ["super-admin"] },
+  { path: "tenant-checkout-methods", viewId: "tenant-checkout-methods", label: "Checkout Payment Methods", application: ["super-admin"] },
   { path: "tenant-contracts", viewId: "tenant-contracts", label: "Contracts & Quotas", application: ["super-admin"] },
   { path: "sla-monitoring", viewId: "sla-monitoring", label: "SLA Monitoring", application: ["super-admin"], permission: "platform.sla.read" },
   { path: "provisioning-saga", viewId: "provisioning-saga", label: "Provisioning Queue", application: ["super-admin"] },

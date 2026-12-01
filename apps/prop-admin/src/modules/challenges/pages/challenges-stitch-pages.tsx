@@ -186,6 +186,8 @@ export function ChallengesOverviewStitchPage() {
         <StitchButton variant="surface" className="h-7 px-2.5 text-xs" icon="receipt_long" onClick={() => navigate("purchase-history")}>Purchase History</StitchButton>
         <StitchButton variant="surface" className="h-7 px-2.5 text-xs" icon="emoji_events" onClick={() => navigate("competitions")}>Competitions</StitchButton>
         <StitchButton variant="surface" className="h-7 px-2.5 text-xs" icon="analytics" onClick={() => navigate("competitive-analysis")}>Competitive Analysis</StitchButton>
+        <StitchButton variant="surface" className="h-7 px-2.5 text-xs" icon="credit_card" onClick={() => navigate("checkout-providers")}>Payment Methods</StitchButton>
+        <StitchButton variant="surface" className="h-7 px-2.5 text-xs" icon="shopping_cart" onClick={() => navigate("checkout")}>Checkout Preview</StitchButton>
       </div>
 
       <StitchCard className="p-0">

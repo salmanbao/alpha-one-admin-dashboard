@@ -88,7 +88,20 @@ export function ChallengeMarketplacePage() {
                 )}
 
                 {/* CTA */}
-                <Button className="w-full" onClick={() => toast({ title: "Starting checkout", description: `${c.name} — ${formatCurrency(c.price, currency)}` })}>
+                <Button
+                  className="w-full"
+                  onClick={() => {
+                    toast({
+                      title: "Starting checkout",
+                      description: `${c.name} — ${formatCurrency(c.price, currency)}`,
+                    });
+                    navigate("checkout", {
+                      challengeName: c.name,
+                      accountSize: String(c.accountSize),
+                      price: String(c.price),
+                    });
+                  }}
+                >
                   Buy {c.name}
                 </Button>
               </CardContent>

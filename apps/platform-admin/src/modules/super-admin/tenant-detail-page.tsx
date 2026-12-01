@@ -52,6 +52,7 @@ import {
   hashStr,
 } from "@/lib/platform/mock-data";
 import { PayoutsTab } from "@/modules/super-admin/tenant-payouts-tab";
+import { TenantCheckoutMethodsWorkspace } from "@/modules/super-admin/tenant-checkout-methods-page";
 import type { AuthUser, TenantContext } from "@/lib/platform/types";
 import { moduleRegistry } from "@/lib/platform/module-registry";
 import { ROLLOUT_STAGES } from "@/lib/platform/feature-flags-store";
@@ -872,6 +873,7 @@ export function TenantDetailPage() {
           <TabsTrigger value="configuration" className="gap-1"><SettingsIcon className="h-3 w-3" />Configuration</TabsTrigger>
           <TabsTrigger value="risk" className="gap-1"><ShieldAlert className="h-3 w-3" />Risk</TabsTrigger>
           <TabsTrigger value="payouts" className="gap-1"><Wallet className="h-3 w-3" />Payouts</TabsTrigger>
+          <TabsTrigger value="checkout-methods" className="gap-1"><CreditCard className="h-3 w-3" />Checkout Methods</TabsTrigger>
         </TabsList>
 
         <TabsContent value="overview">
@@ -908,6 +910,14 @@ export function TenantDetailPage() {
         </TabsContent>
         <TabsContent value="payouts">
           <PayoutsTab tenantId={localTenant.id} />
+        </TabsContent>
+        <TabsContent value="checkout-methods">
+          <TenantCheckoutMethodsWorkspace
+            key={localTenant.id}
+            tenantId={localTenant.id}
+            tenantName={localTenant.name}
+            compact
+          />
         </TabsContent>
       </Tabs>
       </PageAsyncBoundary>

@@ -110,6 +110,7 @@ const SETTINGS_CARDS: SettingsCardSpec[] = [
   { id: "modules", title: "Modules", description: "Toggle tenant entitlements — sidebar and dashboard recompose live.", icon: Package, viewId: "settings", category: "System" },
   { id: "roles", title: "Roles & Permissions", description: "Permission-driven role definitions for RBAC visibility.", icon: Users, viewId: "settings", category: "System" },
   { id: "notifications", title: "Notifications Matrix", description: "Per-module, per-channel notification preferences and quiet hours.", icon: Bell, viewId: "settings", category: "System" },
+  { id: "checkout-payment-methods", title: "Checkout Payment Methods", description: "Enable or disable platform-provisioned checkout payment methods for traders.", icon: CreditCard, viewId: "checkout-providers", category: "System" },
   { id: "utilities", title: "Utilities", description: "Bulk data export, cache management, and system diagnostics.", icon: Wrench, viewId: "utilities", category: "System" },
 ];
 

@@ -71,7 +71,7 @@ test("platform-admin view-router includes super-overview, platform-halt, whats-n
     path.resolve(process.cwd(), "apps/platform-admin/src/lib/platform/view-router.tsx"),
     "utf8",
   );
-  for (const key of ["super-overview", "platform-halt", "whats-new", "export-platform-report", "changelog"]) {
+  for (const key of ["super-overview", "platform-halt", "whats-new", "export-platform-report", "changelog", "tenant-checkout-methods"]) {
     assert.ok(routerSrc.includes(`"${key}"`), `Expected "${key}" in platform-admin view-router.tsx`);
   }
 });
@@ -92,6 +92,8 @@ test("upgraded prop-admin operational views point to real domain modules instead
     "bridge-sync-log": "@/modules/trading/pages/bridge-infrastructure-pages",
     "payout-compliance": "@/modules/payouts/pages/payout-compliance-page",
     "payout-reversal": "@/modules/payouts/pages/payout-reversal-page",
+    "checkout-providers": "@/modules/challenges/pages/checkout-payment-methods-page",
+    "checkout-payment-methods": "@/modules/challenges/pages/checkout-payment-methods-page",
   };
   for (const [viewId, targetModule] of Object.entries(realRoutes)) {
     const lineMatch = routerSrc.split("\n").find((l) => l.includes(`"${viewId}":`));
