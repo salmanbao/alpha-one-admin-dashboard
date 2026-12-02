@@ -1,10 +1,5 @@
 import { redirect } from "next/navigation";
 
-/**
- * Terra Trader App — Route `/`
- *
- * The trader experience starts at the Terra Dashboard.
- */
-export default function Home() {
+export default function HomePage() {
   redirect("/dashboard");
 }

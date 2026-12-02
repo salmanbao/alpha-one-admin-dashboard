@@ -1,0 +1,533 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import {
+  Bell,
+  Copy,
+  KeyRound,
+  Monitor,
+  Plus,
+  ShieldCheck,
+  Trash2,
+} from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { useToast } from "@/hooks/use-toast";
+import {
+  createApiToken,
+  getActiveAccount,
+  markAllNotificationsRead,
+  revokeApiToken,
+  revokeSession,
+  updateNotificationPrefs,
+  updateProfileSettings,
+  useTraderStore,
+} from "@/lib/trader-store";
+import { AccountContextBar, PageHeader } from "@/components/trader/shared";
+
+export function AccountSettingsPage() {
+  const store = useTraderStore();
+  const { toast } = useToast();
+  const [name, setName] = useState(store.profile.fullName);
+  const [phone, setPhone] = useState(store.profile.phone);
+  const [timezone, setTimezone] = useState(store.profile.timezone);
+
+  const handleSave = (e: React.FormEvent) => {
+    e.preventDefault();
+    updateProfileSettings({ fullName: name, phone, timezone });
+    toast({ title: "Profile settings updated" });
+  };
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Account & Profile Settings"
+        description="Manage personal details, regional timezone, and quick links to security controls."
+        actions={
+          <Button variant="outline" size="sm" asChild>
+            <Link href="/profile-security">Security & 2FA</Link>
+          </Button>
+        }
+      />
+
+      <Card className="max-w-2xl">
+        <CardHeader>
+          <CardTitle className="text-base">Trader Profile</CardTitle>
+          <CardDescription>Trader ID {store.profile.traderId}</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={handleSave} className="space-y-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="set-name">Full Legal Name</Label>
+              <Input id="set-name" value={name} onChange={(e) => setName(e.target.value)} />
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="set-email">Email</Label>
+                <Input id="set-email" value={store.profile.email} disabled />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="set-phone">Phone</Label>
+                <Input id="set-phone" value={phone} onChange={(e) => setPhone(e.target.value)} />
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="set-tz">Display Timezone</Label>
+              <Input id="set-tz" value={timezone} onChange={(e) => setTimezone(e.target.value)} />
+            </div>
+            <Button type="submit">Save Changes</Button>
+          </form>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+export function ProfileSecurityPage() {
+  const store = useTraderStore();
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Profile & Security Hub"
+        description="Configure multi-factor authentication, active devices, and read-only API tokens."
+      />
+      <div className="grid gap-4 md:grid-cols-3">
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center justify-between text-base">
+              <span>Two-Factor Auth</span>
+              <Badge variant={store.profile.twoFactorEnabled ? "default" : "secondary"}>
+                {store.profile.twoFactorEnabled ? "Enabled" : "Off"}
+              </Badge>
+            </CardTitle>
+            <CardDescription>Authenticator app protection on payouts and login</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Button variant="outline" size="sm" asChild>
+              <Link href="/2fa-setup">Manage 2FA</Link>
+            </Button>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Active Sessions ({store.sessions.length})</CardTitle>
+            <CardDescription>Monitor browser & mobile device sign-ins</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Button variant="outline" size="sm" asChild>
+              <Link href="/sessions">Manage Sessions</Link>
+            </Button>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">API Tokens ({store.apiTokens.length})</CardTitle>
+            <CardDescription>Read-only analytics keys for third-party journals</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Button variant="outline" size="sm" asChild>
+              <Link href="/api-tokens">Manage Tokens</Link>
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
+}
+
+export function TwoFactorSetupPage() {
+  const store = useTraderStore();
+  const { toast } = useToast();
+  const [code, setCode] = useState("482910");
+
+  const toggle2FA = () => {
+    const next = !store.profile.twoFactorEnabled;
+    updateProfileSettings({ twoFactorEnabled: next });
+    toast({
+      title: next ? "Two-Factor Authentication Enabled" : "Two-Factor Authentication Disabled",
+    });
+  };
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Two-Factor Authentication (2FA)"
+        description="Protect payout requests, withdrawal address edits, and login sessions with TOTP."
+      />
+      <Card className="max-w-xl">
+        <CardHeader>
+          <CardTitle className="flex items-center justify-between text-base">
+            <span className="flex items-center gap-2">
+              <ShieldCheck className="h-4 w-4 text-primary" />
+              Authenticator TOTP Status
+            </span>
+            <Badge variant={store.profile.twoFactorEnabled ? "default" : "secondary"}>
+              {store.profile.twoFactorEnabled ? "Active" : "Inactive"}
+            </Badge>
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="rounded-lg border border-border bg-muted/40 p-3 font-mono text-xs">
+            Secret Key: JBSW Y3DP EHPK 3PXP (Apex Markets TOTP)
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="totp-code">6-Digit Verification Code</Label>
+            <Input
+              id="totp-code"
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
+              maxLength={6}
+            />
+          </div>
+          <Button onClick={toggle2FA}>
+            {store.profile.twoFactorEnabled ? "Rotate / Disable 2FA" : "Verify & Enable 2FA"}
+          </Button>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+export function SessionsPage() {
+  const store = useTraderStore();
+  const { toast } = useToast();
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Active Sessions"
+        description="Inspect authenticated browsers and revoke untrusted sessions immediately."
+      />
+      <Card>
+        <CardContent className="pt-4">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Device</TableHead>
+                <TableHead>Location</TableHead>
+                <TableHead>IP</TableHead>
+                <TableHead>Last Active</TableHead>
+                <TableHead className="text-right">Action</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {store.sessions.map((ses) => (
+                <TableRow key={ses.id}>
+                  <TableCell className="flex items-center gap-2 font-medium">
+                    <Monitor className="h-4 w-4 text-muted-foreground" />
+                    {ses.device}
+                  </TableCell>
+                  <TableCell className="text-xs text-muted-foreground">{ses.location}</TableCell>
+                  <TableCell className="font-mono text-xs">{ses.ip}</TableCell>
+                  <TableCell className="text-xs">{ses.lastActive}</TableCell>
+                  <TableCell className="text-right">
+                    {ses.current ? (
+                      <Badge>Current Device</Badge>
+                    ) : (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          revokeSession(ses.id);
+                          toast({ title: "Session revoked" });
+                        }}
+                      >
+                        Revoke
+                      </Button>
+                    )}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+export function ApiTokensPage() {
+  const store = useTraderStore();
+  const { toast } = useToast();
+  const [name, setName] = useState("");
+
+  const handleCreate = (e: React.FormEvent) => {
+    e.preventDefault();
+    const created = createApiToken(name || "Portfolio Sync Key", ["accounts:read", "trades:read"]);
+    setName("");
+    toast({ title: `Token created: ${created.prefix}` });
+  };
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Read-Only API Tokens"
+        description="Generate scoped tokens for third-party trade journals and portfolio trackers."
+      />
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Create New Token</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={handleCreate} className="flex gap-2">
+            <Input
+              placeholder="Token label (e.g. TradeZella Sync)"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              className="max-w-sm"
+            />
+            <Button type="submit">
+              <Plus className="mr-1.5 h-4 w-4" />
+              Generate Key
+            </Button>
+          </form>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardContent className="pt-4">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Name</TableHead>
+                <TableHead>Prefix</TableHead>
+                <TableHead>Scopes</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead className="text-right">Action</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {store.apiTokens.map((t) => (
+                <TableRow key={t.id}>
+                  <TableCell className="font-medium">{t.name}</TableCell>
+                  <TableCell className="font-mono text-xs">{t.prefix}</TableCell>
+                  <TableCell className="font-mono text-xs">{t.scopes.join(", ")}</TableCell>
+                  <TableCell>
+                    <Badge variant={t.status === "active" ? "default" : "secondary"}>
+                      {t.status}
+                    </Badge>
+                  </TableCell>
+                  <TableCell className="text-right">
+                    {t.status === "active" ? (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => {
+                          revokeApiToken(t.id);
+                          toast({ title: `Revoked ${t.name}` });
+                        }}
+                      >
+                        <Trash2 className="h-4 w-4 text-destructive" />
+                      </Button>
+                    ) : null}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+export function TradingCredentialsPage() {
+  const store = useTraderStore();
+  const params = useSearchParams();
+  const { toast } = useToast();
+  const acc =
+    store.accounts.find((a) => a.id === params.get("id")) ?? getActiveAccount(store);
+
+  const copyText = (label: string, val: string) => {
+    if (typeof navigator !== "undefined" && navigator.clipboard) {
+      navigator.clipboard.writeText(val).catch(() => {});
+    }
+    toast({ title: `${label} copied`, description: val });
+  };
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Platform Login Credentials"
+        description="Server endpoints, MT5/cTrader/TradeLocker account numbers, and read-only investor passwords."
+      />
+      <AccountContextBar />
+
+      <Card className="max-w-2xl">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-base">
+            <KeyRound className="h-4 w-4 text-primary" />
+            {acc.platform} Bridge Credentials — {acc.id}
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3 text-sm">
+          {[
+            { label: "Broker Server", val: acc.server },
+            { label: "Account Login ID", val: acc.loginId },
+            { label: "Trader Password", val: "ApX#9241!Trd" },
+            { label: "Investor (Read-Only) Password", val: "Inv#4409!Obs" },
+          ].map((row) => (
+            <div
+              key={row.label}
+              className="flex items-center justify-between rounded-lg border border-border bg-muted/30 px-4 py-2.5"
+            >
+              <div>
+                <div className="text-xs text-muted-foreground">{row.label}</div>
+                <div className="font-mono font-semibold">{row.val}</div>
+              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => copyText(row.label, row.val)}
+              >
+                <Copy className="mr-1.5 h-3.5 w-3.5" />
+                Copy
+              </Button>
+            </div>
+          ))}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+export function NotificationCenterPage() {
+  const store = useTraderStore();
+  const { toast } = useToast();
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Notification Center"
+        description="Real-time risk warnings, payout settlement notices, and evaluation milestone alerts."
+        actions={
+          <div className="flex gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                markAllNotificationsRead();
+                toast({ title: "All notifications marked as read" });
+              }}
+            >
+              Mark All Read
+            </Button>
+            <Button variant="ghost" size="sm" asChild>
+              <Link href="/notification-preferences">Preferences</Link>
+            </Button>
+          </div>
+        }
+      />
+
+      <div className="space-y-3">
+        {store.notifications.map((n) => (
+          <Card key={n.id} className={n.read ? "opacity-80" : "border-primary/40"}>
+            <CardContent className="flex flex-col gap-2 py-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-start gap-3">
+                <Bell className="mt-0.5 h-4 w-4 text-primary" />
+                <div>
+                  <div className="flex items-center gap-2 text-sm font-semibold">
+                    <span>{n.title}</span>
+                    {!n.read ? <Badge>New</Badge> : null}
+                  </div>
+                  <p className="text-xs text-muted-foreground">{n.body}</p>
+                  <p className="mt-1 text-[11px] text-muted-foreground">{n.at}</p>
+                </div>
+              </div>
+              {n.href ? (
+                <Button variant="outline" size="sm" asChild>
+                  <Link href={n.href}>Open</Link>
+                </Button>
+              ) : null}
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function NotificationPreferencesPage() {
+  const store = useTraderStore();
+  const prefs = store.profile.notifPrefs;
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Notification Preferences"
+        description="Choose which operational, drawdown, and payout alerts reach your inbox or browser."
+      />
+      <Card className="max-w-xl">
+        <CardContent className="divide-y pt-4">
+          {[
+            { key: "drawdownAlerts" as const, label: "Drawdown Buffer Warnings (75%+)" },
+            { key: "payoutUpdates" as const, label: "Payout Approval & Settlement Alerts" },
+            { key: "highImpactNews" as const, label: "High-Impact Economic News Blackout Alerts" },
+            { key: "emailChannel" as const, label: "Email Notifications" },
+            { key: "pushChannel" as const, label: "In-App Push Alerts" },
+          ].map((item) => (
+            <div key={item.key} className="flex items-center justify-between py-3.5 text-sm">
+              <span>{item.label}</span>
+              <Switch
+                checked={prefs[item.key]}
+                onCheckedChange={(val) => updateNotificationPrefs({ [item.key]: val })}
+              />
+            </div>
+          ))}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+export function CommsHistoryPage() {
+  const store = useTraderStore();
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Communication History"
+        description="Chronological log of system emails, risk advisories, and payout notices sent to your profile."
+      />
+      <Card>
+        <CardContent className="pt-4">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Channel</TableHead>
+                <TableHead>Subject</TableHead>
+                <TableHead>Category</TableHead>
+                <TableHead className="text-right">Sent</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {store.notifications.map((n) => (
+                <TableRow key={n.id}>
+                  <TableCell className="text-xs">Email + Portal</TableCell>
+                  <TableCell className="font-medium text-sm">{n.title}</TableCell>
+                  <TableCell>
+                    <Badge variant="outline" className="uppercase text-[10px]">
+                      {n.category}
+                    </Badge>
+                  </TableCell>
+                  <TableCell className="text-right text-xs text-muted-foreground">{n.at}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

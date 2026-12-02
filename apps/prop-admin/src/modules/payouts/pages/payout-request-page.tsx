@@ -1,5 +1,7 @@
 "use client";
 
+import { useState } from "react";
+import { resolveScalingMilestone } from "@pfaas/platform-core";
 import { usePlatform } from "@/lib/platform/platform-context";
 import {
   getTraderForUser,
@@ -13,18 +15,16 @@ import { computePayoutQuote } from "@/lib/payout-math";
 import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Progress } from "@/components/ui/progress";
 import { StatusBadge } from "@/components/platform/status";
 import { formatCurrency } from "@/components/platform/status";
-import { Eye, Wallet } from "lucide-react";
+import { Eye, TrendingUp, Wallet } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export function PayoutEligibilityPage() {
   const { runtime, user, navigate, router } = usePlatform();
   const currency = runtime.tenant?.currency ?? "USD";
 
-  // Resolve the trader: a linked trader user sees their own numbers; an admin
-  // opening this self-service view gets a labelled preview of the first funded
-  // trader in the tenant (deep-linkable via ?traderId=…).
   const linkedTrader = getTraderForUser(user);
   const previewTrader = linkedTrader
     ? null
@@ -40,7 +40,9 @@ export function PayoutEligibilityPage() {
   const payouts = trader ? getTraderPayouts(trader.id) : [];
   const breaches = trader ? getTraderBreaches(trader.id) : [];
   const kyc = trader ? getTraderKyc(trader.id) : null;
-  const account = accounts.find((a) => a.phase === "funded") ?? accounts[0];
+  const defaultAcc = accounts.find((a) => a.phase === "funded") ?? accounts[0];
+  const [selectedAccountId, setSelectedAccountId] = useState(defaultAcc?.id ?? "");
+  const account = accounts.find((a) => a.id === selectedAccountId) ?? defaultAcc;
 
   const openBreaches = breaches.filter((b) => b.status === "open").length;
   const quote = account
@@ -48,12 +50,47 @@ export function PayoutEligibilityPage() {
     : null;
   const allPassed = quote?.canRequestPayout ?? false;
 
+  const completedPayoutCount = payouts.filter((p) => p.status === "paid").length;
+  const cumulativeReturnPct = quote
+    ? Number(
+        (
+          ((quote.balance - quote.startingBalance +
+            payouts.filter((p) => p.status === "paid").reduce((s, p) => s + p.amount, 0)) /
+            Math.max(1, quote.startingBalance)) *
+          100
+        ).toFixed(1),
+      )
+    : 0;
+  const scaling = quote
+    ? resolveScalingMilestone({
+        baseCapitalUsd: quote.startingBalance,
+        cumulativeReturnPct: Math.max(0, cumulativeReturnPct),
+        completedPayouts: completedPayoutCount,
+      })
+    : null;
+
   return (
     <Page>
       <PageHeader
         title="Payout Eligibility"
-        description="Check if you're eligible to request a profit payout."
+        description="Check profit split readiness, compliance gates, and capital scaling progress."
         icon={Wallet}
+        actions={
+          accounts.length > 1 ? (
+            <select
+              aria-label="Select trading account"
+              value={account?.id ?? ""}
+              onChange={(e) => setSelectedAccountId(e.target.value)}
+              className="h-9 rounded-lg border bg-background px-3 text-xs font-medium"
+            >
+              {accounts.map((a) => (
+                <option key={a.id} value={a.id}>
+                  #{a.login} · {a.platform} ({a.phase})
+                </option>
+              ))}
+            </select>
+          ) : undefined
+        }
       />
       <PageContent>
         {isPreview && (
@@ -92,6 +129,32 @@ export function PayoutEligibilityPage() {
                 deltaLabel="Unrealised — not withdrawable until positions close"
               />
             </div>
+
+            {scaling ? (
+              <Card className="mt-4">
+                <CardHeader className="pb-2">
+                  <div className="flex items-center justify-between">
+                    <span className="flex items-center gap-2 text-sm font-medium">
+                      <TrendingUp className="h-4 w-4 text-primary" />
+                      Scaling Plan Milestone — {scaling.currentTier.name} ({scaling.currentTier.profitSplitPct}% split)
+                    </span>
+                    <span className="font-mono text-xs text-muted-foreground">
+                      {scaling.nextTier
+                        ? `Next: ${scaling.nextTier.name} (${formatCurrency(scaling.nextCapitalUsd ?? 0, currency)})`
+                        : "Max Tier Reached"}
+                    </span>
+                  </div>
+                </CardHeader>
+                <CardContent className="space-y-2">
+                  <Progress value={scaling.progressPct} className="h-2" />
+                  <p className="text-xs text-muted-foreground">
+                    {scaling.nextTier
+                      ? `${scaling.returnGapPct}% cumulative gain & ${scaling.payoutsGap} completed payout(s) remaining to scale from ${formatCurrency(scaling.currentCapitalUsd, currency)} to ${formatCurrency(scaling.nextCapitalUsd ?? 0, currency)}.`
+                      : "All scaling capital milestones unlocked."}
+                  </p>
+                </CardContent>
+              </Card>
+            ) : null}
 
             <Card className="mt-4">
               <CardHeader>

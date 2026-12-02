@@ -1,22 +1,18 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
-/* Tailwind v4 auto-source-detection only scans files under this app. The
-   shared component library (packages/ui) also ships static utilities (e.g.
-   sr-only used by CommandDialog/Dialog) that would otherwise be dropped from
-   the build. Scan it explicitly so those utilities are always generated. */
+/* Scan shared UI package so all Tailwind utility classes render cleanly. */
 @source "../../../../packages/ui/src";
 
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
   --font-sans: var(--font-nunito-sans);
   --font-serif: var(--font-literata);
   --font-mono: var(--font-geist-mono);
 
-  /* ══ Stitch surface container tiers (Material-3 warm ramp) ══ */
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
   --color-sfc-lowest: var(--sfc-lowest);
   --color-sfc-low: var(--sfc-low);
   --color-sfc: var(--sfc);
@@ -41,53 +37,6 @@
   --color-terr: var(--terra-error);
   --color-terr-container: var(--terra-error-container);
 
-  /* ══ Material/Stitch token aliases — the stitch_screens design system ══ */
-  --color-surface: var(--background);
-  --color-surface-bright: var(--background);
-  --color-surface-dim: var(--mat-surface-dim);
-  --color-surface-variant: var(--sfc-highest);
-  --color-surface-container-lowest: var(--sfc-lowest);
-  --color-surface-container-low: var(--sfc-low);
-  --color-surface-container: var(--sfc);
-  --color-surface-container-high: var(--sfc-high);
-  --color-surface-container-highest: var(--sfc-highest);
-  --color-on-surface: var(--terra-ink);
-  --color-on-surface-variant: var(--terra-ink-variant);
-  --color-on-background: var(--terra-ink);
-  --color-on-primary: var(--primary-foreground);
-  --color-on-primary-container: var(--mat-on-primary-container);
-  --color-on-primary-fixed: var(--mat-on-primary-fixed);
-  --color-on-primary-fixed-variant: var(--terra-primary-fixed-variant);
-  --color-primary-container: var(--terra-primary-container);
-  --color-primary-fixed: var(--terra-primary-fixed);
-  --color-primary-fixed-dim: var(--terra-primary-fixed-dim);
-  --color-primary-fixed-variant: var(--terra-primary-fixed-variant);
-  --color-secondary-container: var(--terra-secondary-container);
-  --color-secondary-fixed: var(--terra-secondary-container);
-  --color-secondary-fixed-dim: var(--mat-secondary-fixed-dim);
-  --color-secondary-fixed-variant: var(--terra-secondary);
-  --color-on-secondary: var(--mat-on-secondary);
-  --color-on-secondary-container: var(--mat-on-secondary-container);
-  --color-on-secondary-fixed: var(--mat-on-secondary-fixed);
-  --color-on-secondary-fixed-variant: var(--mat-on-secondary-fixed-variant);
-  --color-on-secondary-variant: var(--mat-on-secondary-fixed-variant);
-  --color-tertiary-container: var(--terra-tertiary-container);
-  --color-tertiary-fixed: var(--terra-tertiary-fixed);
-  --color-tertiary-fixed-dim: var(--mat-tertiary-fixed-dim);
-  --color-on-tertiary: var(--tertiary-foreground);
-  --color-on-tertiary-container: var(--mat-on-tertiary-container);
-  --color-on-tertiary-fixed: var(--mat-on-tertiary-fixed);
-  --color-on-tertiary-fixed-variant: var(--terra-tertiary-fixed-variant);
-  --color-error: var(--terra-error);
-  --color-error-container: var(--terra-error-container);
-  --color-on-error: var(--mat-on-error);
-  --color-on-error-container: var(--mat-on-error-container);
-  --color-outline: var(--mat-outline);
-  --color-inverse-surface: var(--mat-inverse-surface);
-  --color-inverse-on-surface: var(--mat-inverse-on-surface);
-  --color-inverse-primary: var(--mat-inverse-primary);
-
-  /* Stitch typography aliases (Literata display / Nunito body) */
   --font-headline: var(--font-literata);
   --font-display: var(--font-literata);
   --font-body: var(--font-nunito-sans);
@@ -130,13 +79,7 @@
   --radius-xl: calc(var(--radius) + 4px);
 }
 
-/* ═══════════════════════════════════════════════════════════════ */
-/* TERRA — ORGANIC DESIGN SYSTEM                                     */
-/* "Rooted Warmth" — Calm, grounded, and human                       */
-/* ═══════════════════════════════════════════════════════════════ */
-
 :root {
-  /* Core palette — earthy and desaturated */
   --terra-green: #4a7c59;
   --terra-green-dark: #3a6147;
   --terra-green-light: #6b9b78;
@@ -153,27 +96,6 @@
   --terra-surface-elevated: #fefcf8;
   --terra-shadow: rgba(46, 50, 48, 0.06);
 
-  /* ══ Material/Stitch aliases — light values ══ */
-  --terra-primary-fixed-dim: #8ecf9e;
-  --mat-surface-dim: #dbd7cf;
-  --mat-on-primary-container: #d8f0de;
-  --mat-on-primary-fixed: #002110;
-  --mat-secondary-fixed-dim: #d4ccbf;
-  --mat-on-secondary: #ffffff;
-  --mat-on-secondary-container: #5e5548;
-  --mat-on-secondary-fixed: #1e1a13;
-  --mat-on-secondary-fixed-variant: #4a4538;
-  --mat-tertiary-fixed-dim: #dcc48e;
-  --mat-on-tertiary-container: #554020;
-  --mat-on-tertiary-fixed: #221a05;
-  --mat-on-error: #ffffff;
-  --mat-on-error-container: #690005;
-  --mat-outline: #74796e;
-  --mat-inverse-surface: #2e3230;
-  --mat-inverse-on-surface: #f5f0e8;
-  --mat-inverse-primary: #8ecf9e;
-
-  /* ══ Stitch token layer — Material-3 warm container ramp ══ */
   --sfc-lowest: #ffffff;
   --sfc-low: #f5f1ea;
   --sfc: #f0ece4;
@@ -192,10 +114,8 @@
   --terra-error: #b83230;
   --terra-error-container: #ffdad8;
 
-  /* Radius — large, soft, approachable */
   --radius: 0.75rem;
 
-  /* Semantic mapping to Terra palette */
   --background: var(--terra-cream);
   --foreground: var(--terra-ink);
   --card: var(--terra-surface-elevated);
@@ -218,14 +138,12 @@
   --ring: var(--terra-green);
   --shadow-soft: 0 4px 20px var(--terra-shadow);
 
-  /* Chart palette — earthy, desaturated, no neon */
   --chart-1: #4a7c59;
   --chart-2: #705c30;
   --chart-3: #8a7560;
   --chart-4: #a39060;
   --chart-5: #6b8f7a;
 
-  /* Sidebar — warm cream, never sterile */
   --sidebar: var(--terra-cream-warm);
   --sidebar-foreground: var(--terra-ink);
   --sidebar-primary: var(--terra-green);
@@ -235,10 +153,6 @@
   --sidebar-border: var(--terra-border-soft);
   --sidebar-ring: var(--terra-green);
 }
-
-/* ═══════════════════════════════════════════════════════════════ */
-/* DARK MODE — Warm dark, not pure black                             */
-/* ═══════════════════════════════════════════════════════════════ */
 
 .dark {
   --terra-cream: #1a1d1b;
@@ -252,7 +166,6 @@
   --terra-border-soft: #2e3130;
   --terra-shadow: rgba(0, 0, 0, 0.2);
 
-  /* ══ Stitch dark equivalents (warm-dark container ramp) ══ */
   --sfc-lowest: #262927;
   --sfc-low: #2d312e;
   --sfc: #33372f;
@@ -263,26 +176,6 @@
   --terra-primary-container: #3f6b4d;
   --terra-primary-fixed: #22422e;
   --terra-primary-fixed-variant: #a5d9b4;
-  --terra-primary-fixed-dim: #2c5237;
-
-  /* ══ Material/Stitch aliases — dark values ══ */
-  --mat-surface-dim: #171917;
-  --mat-on-primary-container: #d8f0de;
-  --mat-on-primary-fixed: #c8e8d0;
-  --mat-secondary-fixed-dim: #4a453d;
-  --mat-on-secondary: #1a1d1b;
-  --mat-on-secondary-container: #e8e3da;
-  --mat-on-secondary-fixed: #e8e3da;
-  --mat-on-secondary-fixed-variant: #e8e3da;
-  --mat-tertiary-fixed-dim: #6a5a30;
-  --mat-on-tertiary-container: #f8e0a8;
-  --mat-on-tertiary-fixed: #fbf2dd;
-  --mat-on-error: #ffffff;
-  --mat-on-error-container: #ffdad8;
-  --mat-outline: #6d726b;
-  --mat-inverse-surface: #e8e3da;
-  --mat-inverse-on-surface: #2e3230;
-  --mat-inverse-primary: #3a6147;
   --terra-tertiary-container: #8a7440;
   --terra-tertiary-fixed: #46391c;
   --terra-tertiary-fixed-variant: #e3c98d;
@@ -329,10 +222,6 @@
   --sidebar-ring: var(--terra-green-light);
 }
 
-/* ═══════════════════════════════════════════════════════════════ */
-/* BASE STYLES                                                       */
-/* ═══════════════════════════════════════════════════════════════ */
-
 @layer base {
   * {
     @apply border-border outline-ring/50;
@@ -340,7 +229,7 @@
   body {
     @apply bg-background text-foreground;
     font-family: var(--font-nunito-sans), system-ui, sans-serif;
-    line-height: 1.65;
+    line-height: 1.6;
   }
   h1, h2, h3, h4, h5, h6 {
     font-family: var(--font-literata), Georgia, serif;
@@ -348,108 +237,6 @@
   }
 }
 
-/* ═══════════════════════════════════════════════════════════════ */
-/* TERRA UTILITY CLASSES                                             */
-/* ═══════════════════════════════════════════════════════════════ */
-
-@layer utilities {
-  .shadow-terra {
-    box-shadow: var(--shadow-soft);
-  }
-  .shadow-terra-lg {
-    box-shadow: 0 8px 30px rgba(46, 50, 48, 0.08);
-  }
-  .bg-terra-surface {
-    background-color: var(--terra-surface);
-  }
-  .bg-terra-elevated {
-    background-color: var(--terra-surface-elevated);
-  }
-  .border-terra {
-    border-color: var(--terra-border);
-  }
-  .border-terra-soft {
-    border-color: var(--terra-border-soft);
-  }
-}
-
-/* Custom scrollbar — warm, thin, themed */
-@layer utilities {
-  .scrollbar-thin {
-    scrollbar-width: thin;
-    scrollbar-color: var(--terra-ink-muted) transparent;
-  }
-  .scrollbar-thin::-webkit-scrollbar {
-    width: 6px;
-    height: 6px;
-  }
-  .scrollbar-thin::-webkit-scrollbar-track {
-    background: transparent;
-  }
-  .scrollbar-thin::-webkit-scrollbar-thumb {
-    background-color: var(--terra-ink-muted);
-    border-radius: 3px;
-    opacity: 0.4;
-  }
-  .scrollbar-thin::-webkit-scrollbar-thumb:hover {
-    background-color: var(--terra-green);
-  }
-}
-
-*:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: 2px;
-  border-radius: var(--radius-sm);
-}
-
-/* Skip-link target — programmatic focus, no visible ring needed */
-main[tabindex="-1"]:focus {
-  outline: none;
-}
-
-/* Card hover lift — very soft, warm shadow */
-.card-hover-lift {
-  transition: transform 250ms ease, box-shadow 250ms ease;
-}
-.card-hover-lift:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 4px 20px rgba(46, 50, 48, 0.08);
-}
-
-/* Fade-in animation */
-.animate-in {
-  animation-duration: 300ms;
-  animation-fill-mode: both;
-}
-.fade-in {
-  animation-name: fadeIn;
-}
-.slide-in-from-left-2 {
-  animation-name: slideInFromLeft;
-}
-@keyframes fadeIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-@keyframes slideInFromLeft {
-  from { opacity: 0; transform: translateX(-8px); }
-  to { opacity: 1; transform: translateX(0); }
-}
-
-/* Terra input styling — cream background, soft green focus */
-input, textarea, select {
-  background-color: var(--terra-cream);
-  border-radius: var(--radius-sm);
-  transition: border-color 200ms ease, box-shadow 200ms ease;
-}
-input:focus, textarea:focus, select:focus {
-  border-color: var(--terra-green);
-  box-shadow: 0 0 0 3px rgba(74, 124, 89, 0.12);
-  outline: none;
-}
-
-/* Terra button — large touch target, soft corners */
-button {
-  border-radius: var(--radius-sm);
-  transition: all 200ms ease;
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
 }

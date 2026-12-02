@@ -1,5 +1,5 @@
-import type { AuditEntry } from "@/lib/platform/types";
+import type { AuditEntry } from "./types";
 
-export function getTenantAudit(tenantId: string): AuditEntry[] {
+export function getTenantAudit(_tenantId: string): AuditEntry[] {
   return [];
 }

@@ -1,6 +1,5 @@
-import { useState } from "react";
+"use client";
 
 export function useAuditVersion(): number {
-  const [v, setV] = useState(0);
-  return v;
+  return 1;
 }

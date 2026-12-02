@@ -26,6 +26,7 @@ const statusOverrides = new Map<string, "resolved" | "in-progress">(
 const replyCounts = new Map<string, number>(
   Object.entries(persistedTickets.replies),
 );
+const createdTickets: SupportTicket[] = [];
 const listeners = new Set<() => void>();
 let version = 0;
 
@@ -45,11 +46,45 @@ function emit() {
  */
 function syncBadge() {
   let n = 0;
-  for (const t of seedTickets) {
+  for (const t of [...createdTickets, ...seedTickets]) {
     const s = effectiveTicketStatus(t);
     if (s !== "resolved" && s !== "closed") n += 1;
   }
   setNavBadge("support", n);
+}
+
+/** Create a new support ticket in this session and return it. */
+export function createSupportTicket(input: {
+  tenantId: string;
+  subject: string;
+  traderName: string;
+  accountName?: string;
+  category: SupportTicket["category"];
+  priority: SupportTicket["priority"];
+}): SupportTicket {
+  const next: SupportTicket = {
+    id: `tkt-${Date.now().toString(36)}`,
+    tenantId: input.tenantId,
+    subject: input.subject.trim(),
+    traderName: input.traderName,
+    accountName: input.accountName ?? "Self-Service Trader",
+    category: input.category,
+    priority: input.priority,
+    status: "open",
+    assignee: "Support Desk",
+    createdAt: new Date().toISOString(),
+    messages: 1,
+  };
+  createdTickets.unshift(next);
+  emit();
+  return next;
+}
+
+/** Return newly created in-session tickets for a tenant. */
+export function getCreatedTickets(tenantId: string): SupportTicket[] {
+  return createdTickets.filter(
+    (t) => t.tenantId === tenantId || tenantId === "platform",
+  );
 }
 
 /** Mark a ticket resolved for this session. */

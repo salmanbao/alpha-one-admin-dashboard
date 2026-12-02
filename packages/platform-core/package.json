@@ -8,6 +8,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./currency": "./src/currency.ts",
-    "./checkout-payment-methods": "./src/checkout-payment-methods.ts"
+    "./checkout-payment-methods": "./src/checkout-payment-methods.ts",
+    "./trader-math": "./src/trader-math.ts"
   }
 }

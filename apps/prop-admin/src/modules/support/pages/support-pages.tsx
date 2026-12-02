@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { usePlatform, useRouter } from "@/lib/platform/platform-context";
 import { makeTermResolver, plural, resolveTermsInString } from "@/lib/platform/terminology";
 import { getTenantTickets, getTraderForUser, hashStr } from "@/lib/platform/mock-data";
-import { resolveTicket, escalateTicket, appendTicketReply, effectiveTicketStatus, effectiveTicketMessages, useTicketVersion } from "@/modules/support/support-store";
+import { resolveTicket, escalateTicket, appendTicketReply, effectiveTicketStatus, effectiveTicketMessages, useTicketVersion, createSupportTicket, getCreatedTickets } from "@/modules/support/support-store";
 import { escalateTicketToAppeal, useAppeals } from "@/lib/appeals-store";
 import { useRiskAlerts } from "@/lib/risk-rules-store";
 import type { SupportTicket } from "@/lib/platform/mock-data";
@@ -30,6 +30,8 @@ import {
   ChevronDown,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import {
   Sheet,
@@ -256,14 +258,37 @@ export function SupportOverviewPage() {
   const { runtime, tenant, user } = usePlatform();
   const term = makeTermResolver(tenant);
   const tid = runtime.tenant?.id ?? "platform";
-  // Round 7: trader application users see only THEIR OWN tickets; admins
-  // see the whole-tenant list. Filter by trader.name (linked Trader's
-  // name) since SupportTicket has no traderId field.
   const trader = getTraderForUser(user);
-  useTicketVersion(); // KPIs recompute after resolve/escalate
-  const tickets = getTenantTickets(tid)
+  useTicketVersion();
+  const tickets = [...getCreatedTickets(tid), ...getTenantTickets(tid)]
     .filter((t) => !trader || t.traderName === trader.name)
     .map((t) => ({ ...t, status: effectiveTicketStatus(t) }));
+
+  const [newOpen, setNewOpen] = useState(false);
+  const [newSubject, setNewSubject] = useState("");
+  const [newCategory, setNewCategory] = useState<SupportTicket["category"]>("trading");
+  const [newPriority, setNewPriority] = useState<SupportTicket["priority"]>("medium");
+  const [newDetails, setNewDetails] = useState("");
+
+  function submitNewTicket() {
+    if (!newSubject.trim()) return;
+    const created = createSupportTicket({
+      tenantId: tid,
+      subject: newSubject.trim(),
+      traderName: trader?.name ?? user.name ?? "Trader",
+      accountName: trader ? `${trader.name} Account` : "Self-Service Desk",
+      category: newCategory,
+      priority: newPriority,
+    });
+    toast({
+      title: "Support ticket created",
+      description: `Ticket #${created.id} opened (${created.priority} priority).`,
+    });
+    setNewSubject("");
+    setNewDetails("");
+    setNewOpen(false);
+  }
+
   const open = tickets.filter((t) => t.status === "open" || t.status === "in-progress").length;
   const urgent = tickets.filter((t) => t.priority === "urgent" && t.status !== "closed" && t.status !== "resolved").length;
   const resolvedToday = tickets.filter((t) => t.status === "resolved").length;
@@ -287,8 +312,8 @@ export function SupportOverviewPage() {
         description={`Ticketing and ${term("account").toLowerCase()} assistance across this tenant.`}
         icon={LifeBuoy}
         actions={
-          <Button size="sm" variant="outline" onClick={() => toast({ title: "New ticket", description: "Open a new ticket (demo)." })}>
-            <Inbox className="mr-1 h-4 w-4" /> New Ticket
+          <Button size="sm" onClick={() => setNewOpen(true)}>
+            <Inbox className="mr-1.5 h-4 w-4" /> New Ticket
           </Button>
         }
       />
@@ -323,6 +348,73 @@ export function SupportOverviewPage() {
           </div>
         </div>
       </PageContent>
+
+      <Dialog open={newOpen} onOpenChange={setNewOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Open Support Ticket</DialogTitle>
+            <DialogDescription>Submit an account, payout, technical, or breach review inquiry.</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div>
+              <Label htmlFor="ov-ticket-subject" className="text-xs">Subject</Label>
+              <Input
+                id="ov-ticket-subject"
+                value={newSubject}
+                onChange={(e) => setNewSubject(e.target.value)}
+                placeholder="e.g., Requesting review of slippage fill on XAUUSD"
+                className="mt-1"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <Label htmlFor="ov-ticket-cat" className="text-xs">Category</Label>
+                <select
+                  id="ov-ticket-cat"
+                  value={newCategory}
+                  onChange={(e) => setNewCategory(e.target.value as SupportTicket["category"])}
+                  className="mt-1 w-full rounded-md border bg-background px-2.5 py-2 text-sm"
+                >
+                  <option value="trading">Trading</option>
+                  <option value="payout">Payout</option>
+                  <option value="kyc">KYC / Verification</option>
+                  <option value="technical">Technical</option>
+                  <option value="billing">Billing</option>
+                  <option value="account">Account</option>
+                </select>
+              </div>
+              <div>
+                <Label htmlFor="ov-ticket-pri" className="text-xs">Priority</Label>
+                <select
+                  id="ov-ticket-pri"
+                  value={newPriority}
+                  onChange={(e) => setNewPriority(e.target.value as SupportTicket["priority"])}
+                  className="mt-1 w-full rounded-md border bg-background px-2.5 py-2 text-sm"
+                >
+                  <option value="low">Low</option>
+                  <option value="medium">Medium</option>
+                  <option value="high">High</option>
+                  <option value="urgent">Urgent</option>
+                </select>
+              </div>
+            </div>
+            <div>
+              <Label htmlFor="ov-ticket-msg" className="text-xs">Details</Label>
+              <Textarea
+                id="ov-ticket-msg"
+                value={newDetails}
+                onChange={(e) => setNewDetails(e.target.value)}
+                placeholder="Include login number, timestamp, or order ID..."
+                className="mt-1 min-h-[84px]"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setNewOpen(false)}>Cancel</Button>
+            <Button onClick={submitNewTicket} disabled={!newSubject.trim()}>Create Ticket</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </Page>
   );
 }
@@ -331,10 +423,9 @@ export function SupportTicketsPage() {
   const { runtime, tenant, user } = usePlatform();
   const term = makeTermResolver(tenant);
   const tid = runtime.tenant?.id ?? "platform";
-  // Round 7: trader application users see only THEIR OWN tickets.
   const trader = getTraderForUser(user);
-  useTicketVersion(); // table reacts to drawer actions
-  const tickets = getTenantTickets(tid)
+  useTicketVersion();
+  const tickets = [...getCreatedTickets(tid), ...getTenantTickets(tid)]
     .filter((t) => !trader || t.traderName === trader.name)
     .map((t) => ({
       ...t,
@@ -342,9 +433,44 @@ export function SupportTicketsPage() {
       messages: effectiveTicketMessages(t),
     }));
 
+  const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [priorityFilter, setPriorityFilter] = useState<string>("all");
+  const [newOpen, setNewOpen] = useState(false);
+  const [newSubject, setNewSubject] = useState("");
+  const [newCategory, setNewCategory] = useState<SupportTicket["category"]>("trading");
+  const [newPriority, setNewPriority] = useState<SupportTicket["priority"]>("medium");
+  const [newDetails, setNewDetails] = useState("");
+
+  const filteredTickets = useMemo(
+    () =>
+      tickets.filter((t) => {
+        if (statusFilter !== "all" && t.status !== statusFilter) return false;
+        if (priorityFilter !== "all" && t.priority !== priorityFilter) return false;
+        return true;
+      }),
+    [tickets, statusFilter, priorityFilter],
+  );
+
+  function submitNewTicket() {
+    if (!newSubject.trim()) return;
+    const created = createSupportTicket({
+      tenantId: tid,
+      subject: newSubject.trim(),
+      traderName: trader?.name ?? user.name ?? "Trader",
+      accountName: trader ? `${trader.name} Account` : "Self-Service Desk",
+      category: newCategory,
+      priority: newPriority,
+    });
+    toast({
+      title: "Support ticket created",
+      description: `Ticket #${created.id} added to the queue.`,
+    });
+    setNewSubject("");
+    setNewDetails("");
+    setNewOpen(false);
+  }
+
   const [selectedTicket, setSelectedTicket] = useState<SupportTicket | null>(null);
-  // Replies sent this session — appended to the thread so "Send" has an
-  // observable effect in the conversation.
   const [sentReplies, setSentReplies] = useState<Array<{ body: string; timestamp: string }>>([]);
   const [reply, setReply] = useState("");
   const [notesOpen, setNotesOpen] = useState(false);
@@ -436,11 +562,59 @@ export function SupportTicketsPage() {
 
   return (
     <Page>
-      <PageHeader title="Support Tickets" description={`All ${term("account").toLowerCase()} support tickets.`} icon={Inbox} />
+      <PageHeader
+        title="Support Tickets"
+        description={`All ${term("account").toLowerCase()} support tickets.`}
+        icon={Inbox}
+        actions={
+          <Button size="sm" onClick={() => setNewOpen(true)}>
+            <Inbox className="mr-1.5 h-4 w-4" /> New Ticket
+          </Button>
+        }
+      />
       <PageContent>
+        <div className="mb-3 flex flex-wrap items-center gap-2">
+          <select
+            aria-label="Filter tickets by status"
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className="h-9 rounded-lg border bg-background px-3 text-xs font-medium"
+          >
+            <option value="all">All statuses</option>
+            <option value="open">Open</option>
+            <option value="in-progress">In progress</option>
+            <option value="waiting">Waiting</option>
+            <option value="resolved">Resolved</option>
+            <option value="closed">Closed</option>
+          </select>
+          <select
+            aria-label="Filter tickets by priority"
+            value={priorityFilter}
+            onChange={(e) => setPriorityFilter(e.target.value)}
+            className="h-9 rounded-lg border bg-background px-3 text-xs font-medium"
+          >
+            <option value="all">All priorities</option>
+            <option value="urgent">Urgent</option>
+            <option value="high">High</option>
+            <option value="medium">Medium</option>
+            <option value="low">Low</option>
+          </select>
+          {(statusFilter !== "all" || priorityFilter !== "all") && (
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => {
+                setStatusFilter("all");
+                setPriorityFilter("all");
+              }}
+            >
+              Reset filters
+            </Button>
+          )}
+        </div>
         <DataTable
           columns={columns}
-          data={tickets}
+          data={filteredTickets}
           rowKey={(t) => t.id}
           searchableText={(t) => `${t.subject} ${t.traderName} ${t.category} ${t.assignee ?? ""}`}
           emptyTitle="No tickets match"
@@ -726,6 +900,73 @@ export function SupportTicketsPage() {
           <DialogFooter>
             <Button variant="outline" onClick={() => setEscalating(null)}>Cancel</Button>
             <Button onClick={confirmEscalate}>Escalate to appeal</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={newOpen} onOpenChange={setNewOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Open Support Ticket</DialogTitle>
+            <DialogDescription>Create a ticket and route it to the support desk immediately.</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div>
+              <Label htmlFor="tkt-subject" className="text-xs">Subject</Label>
+              <Input
+                id="tkt-subject"
+                value={newSubject}
+                onChange={(e) => setNewSubject(e.target.value)}
+                placeholder="e.g., Payout invoice or platform login question"
+                className="mt-1"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <Label htmlFor="tkt-category" className="text-xs">Category</Label>
+                <select
+                  id="tkt-category"
+                  value={newCategory}
+                  onChange={(e) => setNewCategory(e.target.value as SupportTicket["category"])}
+                  className="mt-1 w-full rounded-md border bg-background px-2.5 py-2 text-sm"
+                >
+                  <option value="trading">Trading</option>
+                  <option value="payout">Payout</option>
+                  <option value="kyc">KYC / Verification</option>
+                  <option value="technical">Technical</option>
+                  <option value="billing">Billing</option>
+                  <option value="account">Account</option>
+                </select>
+              </div>
+              <div>
+                <Label htmlFor="tkt-priority" className="text-xs">Priority</Label>
+                <select
+                  id="tkt-priority"
+                  value={newPriority}
+                  onChange={(e) => setNewPriority(e.target.value as SupportTicket["priority"])}
+                  className="mt-1 w-full rounded-md border bg-background px-2.5 py-2 text-sm"
+                >
+                  <option value="low">Low</option>
+                  <option value="medium">Medium</option>
+                  <option value="high">High</option>
+                  <option value="urgent">Urgent</option>
+                </select>
+              </div>
+            </div>
+            <div>
+              <Label htmlFor="tkt-details" className="text-xs">Description</Label>
+              <Textarea
+                id="tkt-details"
+                value={newDetails}
+                onChange={(e) => setNewDetails(e.target.value)}
+                placeholder="Describe the issue and relevant trade or payout ID..."
+                className="mt-1 min-h-[84px]"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setNewOpen(false)}>Cancel</Button>
+            <Button onClick={submitNewTicket} disabled={!newSubject.trim()}>Create Ticket</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

@@ -38,3 +38,24 @@ export {
   type FirmToggleResult,
 } from "./checkout-payment-methods";
 
+export {
+  DEFAULT_SCALING_TIERS,
+  calculatePositionRisk,
+  computeDrawdownHeadroom,
+  summarizeTradePerformance,
+  resolveScalingMilestone,
+  evaluateNewsBlackout,
+  type PositionRiskInput,
+  type PositionRiskOutput,
+  type DrawdownHeadroomInput,
+  type DrawdownHeadroomOutput,
+  type TraderTradeRecord,
+  type SymbolBreakdownItem,
+  type SessionBreakdownItem,
+  type TradePerformanceSummary,
+  type ScalingTierSpec,
+  type ScalingMilestoneState,
+  type EconomicEventNotice,
+} from "./trader-math";
+
+

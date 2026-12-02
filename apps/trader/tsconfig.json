@@ -33,23 +33,9 @@
       "@/components/ui/*": [
         "../../packages/ui/src/components/ui/*"
       ],
-      "@/components/platform/providers": [
-        "./src/components/platform/providers"
-      ],
       "@/components/platform/*": [
-        "../../packages/ui/src/components/platform/*"
-      ],
-      "@/lib/platform/platform-context": [
-        "../../packages/platform-core/src/platform-context"
-      ],
-      "@/lib/platform/permission-engine": [
-        "../../packages/platform-core/src/lib/platform/permission-engine"
-      ],
-      "@/lib/platform/types": [
-        "../../packages/ui/src/lib/platform/types"
-      ],
-      "@/lib/platform/saved-views": [
-        "../../packages/ui/src/lib/platform/saved-views"
+        "../../packages/ui/src/components/platform/*",
+        "./src/components/platform/*"
       ],
       "@/*": [
         "./src/*"
@@ -64,6 +50,7 @@
     ".next/dev/types/**/*.ts"
   ],
   "exclude": [
-    "node_modules"
+    "node_modules",
+    "tests"
   ]
 }

@@ -61,6 +61,11 @@ test("prop-admin view-router registers every declared route, nav target, and set
     "economics-settings",
     "audit-change-history",
     "installed-apps",
+    "trader-hub",
+    "trader-journal",
+    "trader-risk-calculator",
+    "trader-economic-calendar",
+    "trader-certificates",
   ]) {
     assert.ok(registered.has(required), `Expected "${required}" in view-router.tsx`);
   }

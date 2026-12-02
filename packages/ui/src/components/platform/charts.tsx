@@ -156,7 +156,7 @@ export function LineSeries({
       <LineChart data={data} margin={{ top: 6, right: 8, left: 0, bottom: 0 }}>
         <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
         <XAxis dataKey={xKey} tick={AXIS_STYLE} tickLine={false} axisLine={false} minTickGap={20} />
-        <YAxis tick={AXIS_STYLE} tickLine={false} axisLine={false} width={40} tickFormatter={(v) => formatValue ? formatValue(Number(v)) : String(v)} />
+        <YAxis tick={AXIS_STYLE} tickLine={false} axisLine={false} width={72} tickFormatter={(v) => formatValue ? formatValue(Number(v)) : String(v)} />
         <Tooltip contentStyle={tooltipStyle} formatter={(v: number) => formatValue ? formatValue(v) : v} />
         <Line type="monotone" dataKey={yKey} stroke={color} strokeWidth={2} dot={false} />
       </LineChart>
@@ -201,7 +201,7 @@ export function AreaSeries({
         </defs>
         <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
         <XAxis dataKey={xKey} tick={AXIS_STYLE} tickLine={false} axisLine={false} minTickGap={20} />
-        <YAxis tick={AXIS_STYLE} tickLine={false} axisLine={false} width={40} tickFormatter={(v) => formatValue ? formatValue(Number(v)) : String(v)} />
+        <YAxis tick={AXIS_STYLE} tickLine={false} axisLine={false} width={72} tickFormatter={(v) => formatValue ? formatValue(Number(v)) : String(v)} />
         <Tooltip contentStyle={tooltipStyle} formatter={(v: number) => formatValue ? formatValue(v) : v} />
         <Area type="monotone" dataKey={yKey} stroke={color} strokeWidth={2} fill={`url(#${gid})`} />
       </AreaChart>
@@ -250,7 +250,7 @@ export function BarSeries({
           height={shouldRotate ? 50 : 30}
           interval={0}
         />
-        <YAxis tick={AXIS_STYLE} tickLine={false} axisLine={false} width={40} tickFormatter={(v) => formatValue ? formatValue(Number(v)) : String(v)} />
+        <YAxis tick={AXIS_STYLE} tickLine={false} axisLine={false} width={72} tickFormatter={(v) => formatValue ? formatValue(Number(v)) : String(v)} />
         <Tooltip contentStyle={tooltipStyle} formatter={(v: number) => formatValue ? formatValue(v) : v} cursor={{ fill: "var(--muted)" }} />
         <Bar dataKey={yKey} fill={color} radius={[4, 4, 0, 0]} />
       </BarChart>

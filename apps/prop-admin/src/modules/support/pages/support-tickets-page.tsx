@@ -18,13 +18,24 @@ export function SupportTicketsPage() {
   const [statusFilter, setStatusFilter] = useState<string | null>(null);
   const [priorityFilter, setPriorityFilter] = useState<string | null>(null);
 
-  const tickets = [
+  const [ticketList, setTicketList] = useState([
     { id: "TK-001", subject: "Login failed after 2FA", status: "open", priority: "high", trader: "T-001", created: "2026-01-15" },
     { id: "TK-002", subject: "Payout delay on withdrawal", status: "pending", priority: "normal", trader: "T-042", created: "2026-01-14" },
     { id: "TK-003", subject: "Account locked suspicious activity", status: "open", priority: "critical", trader: "T-015", created: "2026-01-13" },
     { id: "TK-004", subject: "How to enable SMS notifications", status: "closed", priority: "low", trader: "T-077", created: "2026-01-12" },
     { id: "TK-005", subject: "Challenge purchase not reflecting", status: "open", priority: "high", trader: "T-112", created: "2026-01-16" },
-  ];
+  ]);
+  const [newSubject, setNewSubject] = useState("");
+
+  const filteredTickets = ticketList.filter((t) => {
+    if (statusFilter && statusFilter !== "all" && t.status !== statusFilter) return false;
+    if (priorityFilter && priorityFilter !== "all" && t.priority !== priorityFilter) return false;
+    if (search.trim()) {
+      const q = search.trim().toLowerCase();
+      if (!`${t.id} ${t.subject} ${t.trader}`.toLowerCase().includes(q)) return false;
+    }
+    return true;
+  });
 
   const columns: Column<any>[] = [
     {
@@ -102,7 +113,7 @@ export function SupportTicketsPage() {
       />
       <PageContent className="space-y-4">
         <div className="flex flex-col sm:flex-row gap-3 sm:items-end">
-          <div className="relative w-full sm:w-full sm:w-1/3">
+          <div className="relative w-full sm:w-1/3">
             <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               placeholder="Search tickets..."
@@ -112,37 +123,65 @@ export function SupportTicketsPage() {
             />
           </div>
 
-          <div className="flex flex-col sm:flex-row gap-2 sm:w-1/4">
+          <div className="flex flex-col sm:flex-row gap-2 sm:w-1/5">
             <select
               value={statusFilter ?? "all"}
-              onChange={(e) => setStatusFilter(e.target.value as any)}
+              onChange={(e) => setStatusFilter(e.target.value)}
               className="rounded-lg border bg-surface-container-lowest px-3 py-2.5 text-sm outline-none focus:border-primary w-full"
             >
-              <option value="all">Status</option>
+              <option value="all">All Statuses</option>
               <option value="open">Open</option>
               <option value="pending">Pending</option>
               <option value="closed">Closed</option>
             </select>
           </div>
 
-          <div className="flex flex-col sm:flex-row gap-2 sm:w-1/4">
+          <div className="flex flex-col sm:flex-row gap-2 sm:w-1/5">
             <select
               value={priorityFilter ?? "all"}
-              onChange={(e) => setPriorityFilter(e.target.value as any)}
+              onChange={(e) => setPriorityFilter(e.target.value)}
               className="rounded-lg border bg-surface-container-lowest px-3 py-2.5 text-sm outline-none focus:border-primary w-full"
             >
-              <option value="all">Priority</option>
+              <option value="all">All Priorities</option>
               <option value="critical">Critical</option>
               <option value="high">High</option>
               <option value="normal">Normal</option>
               <option value="low">Low</option>
             </select>
           </div>
+
+          <div className="flex flex-1 gap-2">
+            <Input
+              placeholder="New ticket subject..."
+              value={newSubject}
+              onChange={(e) => setNewSubject(e.target.value)}
+            />
+            <Button
+              type="button"
+              onClick={() => {
+                if (!newSubject.trim()) return;
+                setTicketList((prev) => [
+                  {
+                    id: `TK-${String(prev.length + 1).padStart(3, "0")}`,
+                    subject: newSubject.trim(),
+                    status: "open",
+                    priority: "normal",
+                    trader: "Self",
+                    created: new Date().toISOString().slice(0, 10),
+                  },
+                  ...prev,
+                ]);
+                setNewSubject("");
+              }}
+            >
+              Add Ticket
+            </Button>
+          </div>
         </div>
 
         <DataTable
           columns={columns}
-          data={tickets}
+          data={filteredTickets}
           rowKey={(row: any) => row.id}
           emptyTitle="No tickets found"
           emptyDescription="Create your first ticket from the trader dashboard, or use the filters to find existing tickets."
