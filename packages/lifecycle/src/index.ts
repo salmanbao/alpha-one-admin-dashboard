@@ -51,7 +51,8 @@ export interface EmitLifecycleInput {
   at?: string;
 }
 
-const STORAGE_KEY = "pfaas:lifecycle:log";
+export const LIFECYCLE_LOG_KEY = "pfaas:lifecycle:log";
+const STORAGE_KEY = LIFECYCLE_LOG_KEY;
 const EMPTY_LOG: LifecycleEvent[] = [];
 
 const listeners = new Set<() => void>();

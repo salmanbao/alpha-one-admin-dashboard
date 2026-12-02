@@ -7,6 +7,6 @@ export default {
   // (ENOENT .next/next-server.js.nft.json — vercel/next.js#96646). Keep
   // standalone for self-hosted/Docker builds; let Vercel use native packaging.
   output: process.env.VERCEL ? undefined : "standalone",
-  transpilePackages: ["@pfaas/ui", "@pfaas/platform-core"],
+  transpilePackages: ["@pfaas/ui", "@pfaas/lifecycle", "@pfaas/platform-core"],
   reactStrictMode: false,
 } satisfies NextConfig;
