@@ -59,8 +59,8 @@ export function FeatureGuard({
 }) {
   const { runtime } = usePlatform();
   const enabled =
-    runtime.tenant?.id === "platform" ||
-    runtime.enabledFeatures.includes(feature);
+    runtime?.tenant?.id === "platform" ||
+    (runtime?.enabledFeatures ?? []).includes(feature);
   if (!enabled) return <>{fallback}</>;
   return <>{children}</>;
 }

@@ -47,6 +47,7 @@
     "./platform-account-health": "./src/components/platform/account-health.tsx",
     "./platform-charts": "./src/components/platform/charts.tsx",
     "./platform-data-table": "./src/components/platform/data-table.tsx",
+    "./platform-error-alert": "./src/components/platform/error-alert.tsx",
     "./platform-form-field": "./src/components/platform/platform-form-field.tsx",
     "./platform-guards": "./src/components/platform/guards.tsx",
     "./platform-page": "./src/components/platform/page.tsx",

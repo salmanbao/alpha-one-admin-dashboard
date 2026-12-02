@@ -40,6 +40,7 @@ export * from "./components/platform/charts";
 export * from "./components/platform/guards";
 export * from "./components/platform/account-health";
 export * from "./components/platform/state-explanations";
+export * from "./components/platform/error-alert";
 
 // Utilities & Hooks
 export { cn } from "./lib/utils";

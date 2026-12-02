@@ -5,22 +5,29 @@
 
 import type { ModuleRuntimeContext, PermissionCheck } from "@/lib/platform/types";
 
+type RuntimeLike = ModuleRuntimeContext & {
+  tenant?: { id?: string };
+  tenantId?: string;
+  enabledModules?: string[];
+  enabledFeatures?: string[];
+};
+
 export function isModuleEnabledSafe(
-  ctx: ModuleRuntimeContext,
+  ctx: RuntimeLike,
   moduleId: string,
 ): boolean {
-  const isPlatform = ctx.tenant?.id === "platform";
+  const isPlatform = (ctx.tenant?.id ?? ctx.tenantId) === "platform";
   if (isPlatform) return true;
-  return ctx.enabledModules.includes(moduleId);
+  return (ctx.enabledModules ?? []).includes(moduleId);
 }
 
 export function isFeatureEnabledSafe(
-  ctx: ModuleRuntimeContext,
+  ctx: RuntimeLike,
   feature: string,
 ): boolean {
-  const isPlatform = ctx.tenant?.id === "platform";
+  const isPlatform = (ctx.tenant?.id ?? ctx.tenantId) === "platform";
   if (isPlatform) return true;
-  return ctx.enabledFeatures.includes(feature);
+  return (ctx.enabledFeatures ?? []).includes(feature);
 }
 
 export function hasPermissionSafe(
