@@ -13,5 +13,8 @@ export default {
   output: process.env.VERCEL ? undefined : "standalone",
   // basePath removed for independent Vercel project deployment
   transpilePackages: ["@pfaas/ui", "@pfaas/lifecycle", "@pfaas/platform-core"],
+  experimental: {
+    optimizePackageImports: ["lucide-react", "recharts", "date-fns"],
+  },
   reactStrictMode: true,
 } satisfies NextConfig;
