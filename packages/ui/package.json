@@ -44,9 +44,14 @@
     "./toggle": "./src/components/ui/toggle.tsx",
     "./toggle-group": "./src/components/ui/toggle-group.tsx",
     "./tooltip": "./src/components/ui/tooltip.tsx",
+    "./platform-account-health": "./src/components/platform/account-health.tsx",
     "./platform-charts": "./src/components/platform/charts.tsx",
+    "./platform-data-table": "./src/components/platform/data-table.tsx",
     "./platform-form-field": "./src/components/platform/platform-form-field.tsx",
+    "./platform-guards": "./src/components/platform/guards.tsx",
+    "./platform-page": "./src/components/platform/page.tsx",
     "./platform-risk-context": "./src/components/platform/platform-risk-context.tsx",
+    "./platform-state-explanations": "./src/components/platform/state-explanations.tsx",
     "./platform-status": "./src/components/platform/status.tsx"
   },
   "dependencies": {

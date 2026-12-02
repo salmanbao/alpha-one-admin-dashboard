@@ -2,36 +2,19 @@
 
 /**
  * PFaaS Platform — State + Meaning (UX Constitution §17-19)
- *
- * Translates raw backend status enums into human-readable explanations.
- * Instead of just "BREACHED", shows "Account Breached — Maximum
- * Drawdown exceeded by $84".
- *
- * Each state communicates:
- * - Current State
- * - Meaning (what it means)
- * - Reason (why it happened)
- * - Available Actions
- * - Next Possible State
  */
 
-import { Badge } from "@/components/ui/badge";
-import { AlertTriangle, CheckCircle2, Clock, XCircle, Info, ShieldAlert } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { Badge } from "../ui/badge";
+import { AlertTriangle, CheckCircle2, Clock, Info, ShieldAlert } from "lucide-react";
+import { cn } from "../../lib/utils";
 import type { ComponentType } from "react";
 
 export interface StateExplanation {
-  /** Raw backend status code */
   code: string;
-  /** Human-readable title */
   title: string;
-  /** What this state means */
   meaning: string;
-  /** Why it happened (optional) */
   reason?: string;
-  /** What can happen next */
   nextStates?: string[];
-  /** Tone for visual treatment */
   tone: "safe" | "warning" | "critical" | "info" | "neutral" | "progress";
 }
 
@@ -44,9 +27,7 @@ const toneStyles: Record<StateExplanation["tone"], { badge: string; icon: Compon
   progress: { badge: "border-teal-500/40 text-teal-700 dark:text-teal-400 bg-teal-50 dark:bg-teal-950/30", icon: Clock, iconColor: "text-teal-600 dark:text-teal-400" },
 };
 
-/** Status → StateExplanation lookup table (§56: internal vs external language) */
 const STATE_EXPLANATIONS: Record<string, StateExplanation> = {
-  // Trader states
   "trader.active": {
     code: "active",
     title: "Active",
@@ -77,8 +58,6 @@ const STATE_EXPLANATIONS: Record<string, StateExplanation> = {
     nextStates: ["Reset", "Archived"],
     tone: "critical",
   },
-
-  // Account states
   "account.active": {
     code: "active",
     title: "Active",
@@ -106,8 +85,6 @@ const STATE_EXPLANATIONS: Record<string, StateExplanation> = {
     meaning: "The account is being set up and isn't ready for trading yet.",
     tone: "info",
   },
-
-  // Payout states
   "payout.pending": {
     code: "pending",
     title: "Pending Review",
@@ -143,8 +120,6 @@ const STATE_EXPLANATIONS: Record<string, StateExplanation> = {
     nextStates: ["Re-requested"],
     tone: "critical",
   },
-
-  // Challenge states
   "challenge.in-progress": {
     code: "in-progress",
     title: "In Progress",
@@ -173,8 +148,6 @@ const STATE_EXPLANATIONS: Record<string, StateExplanation> = {
     meaning: "The trader has passed all phases and is now trading a funded account.",
     tone: "safe",
   },
-
-  // KYC states
   "kyc.pending": {
     code: "pending",
     title: "Awaiting Submission",
@@ -207,8 +180,6 @@ const STATE_EXPLANATIONS: Record<string, StateExplanation> = {
     meaning: "KYC verification has expired and needs to be renewed.",
     tone: "warning",
   },
-
-  // Breach severity
   "breach.critical": {
     code: "critical",
     title: "Critical Breach",
@@ -223,8 +194,6 @@ const STATE_EXPLANATIONS: Record<string, StateExplanation> = {
     reason: "Daily Loss limit reached.",
     tone: "warning",
   },
-
-  // Certificate states (issued certificates awarded to traders)
   "certificate.valid": {
     code: "valid",
     title: "Valid",
@@ -250,23 +219,21 @@ const STATE_EXPLANATIONS: Record<string, StateExplanation> = {
   },
 };
 
-/**
- * Get the StateExplanation for a given status code and entity type.
- */
-export function getStateExplanation(status: string, entityType: "trader" | "account" | "payout" | "challenge" | "kyc" | "breach" | "certificate"): StateExplanation {
+export function getStateExplanation(
+  status: string,
+  entityType: "account" | "payout" | "challenge" | "kyc" | "breach" | "certificate" | "trader",
+): StateExplanation {
   const key = `${entityType}.${status}`;
-  return STATE_EXPLANATIONS[key] ?? {
-    code: status,
-    title: status.charAt(0).toUpperCase() + status.slice(1),
-    meaning: "Status information unavailable.",
-    tone: "neutral" as const,
-  };
+  return (
+    STATE_EXPLANATIONS[key] ?? {
+      code: status,
+      title: status.charAt(0).toUpperCase() + status.slice(1),
+      meaning: "Status information unavailable.",
+      tone: "neutral" as const,
+    }
+  );
 }
 
-/**
- * ExplainableStateBadge — shows a status badge with a tooltip explaining
- * the state meaning (§18-19). Hover to see full explanation.
- */
 export function ExplainableStateBadge({
   status,
   entityType,
@@ -274,7 +241,7 @@ export function ExplainableStateBadge({
   detail,
 }: {
   status: string;
-  entityType: "trader" | "account" | "payout" | "challenge" | "kyc" | "breach" | "certificate";
+  entityType: "account" | "payout" | "challenge" | "kyc" | "breach" | "certificate" | "trader";
   showTooltip?: boolean;
   detail?: string;
 }) {
@@ -300,10 +267,6 @@ export function ExplainableStateBadge({
   );
 }
 
-/**
- * StateExplanationCard — full explanation card showing current state,
- * meaning, reason, and next possible states (§17-18).
- */
 export function StateExplanationCard({
   status,
   entityType,
@@ -311,7 +274,7 @@ export function StateExplanationCard({
   action,
 }: {
   status: string;
-  entityType: "trader" | "account" | "payout" | "challenge" | "kyc" | "breach" | "certificate";
+  entityType: "account" | "payout" | "challenge" | "kyc" | "breach" | "certificate" | "trader";
   detail?: string;
   action?: React.ReactNode;
 }) {

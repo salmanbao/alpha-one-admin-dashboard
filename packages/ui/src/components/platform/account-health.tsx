@@ -2,20 +2,11 @@
 
 /**
  * PFaaS Platform — Account Health Widget (UX Constitution §21)
- *
- * Unified view of account risk metrics:
- * - Daily Loss: current vs limit
- * - Maximum Drawdown: current vs limit
- * - Profit Target: current progress
- *
- * Each shows progress bar + status (Safe / At Risk / Critical / Progress)
- * This is the "consistent visual language throughout the trader experience"
- * that lets traders understand their state within seconds (§85).
  */
 
-import { Progress } from "@/components/ui/progress";
-import { Badge } from "@/components/ui/badge";
-import { cn } from "@/lib/utils";
+import { Progress } from "../ui/progress";
+import { Badge } from "../ui/badge";
+import { cn } from "../../lib/utils";
 import { formatCurrencyValue } from "@pfaas/platform-core";
 import { TrendingDown, ShieldAlert, Target, Info } from "lucide-react";
 import { useState, type ComponentType } from "react";
@@ -50,7 +41,6 @@ const statusConfig: Record<HealthStatus, { label: string; color: string; barColo
 };
 
 function formatValue(v: number, unit: HealthMetric["unit"], currency = "USD"): string {
-  // finding #7: exact amounts follow the canonical 2-decimal money rules
   if (unit === "currency") return formatCurrencyValue(v, currency);
   if (unit === "percent") return `${v}%`;
   return v.toLocaleString("en-US");
@@ -69,9 +59,7 @@ function HealthMetricRow({ metric, currency = "USD" }: { metric: HealthMetric; c
         <div className="flex items-center gap-2">
           <metric.icon className={cn("h-3.5 w-3.5", config.color)} />
           <span className="text-xs font-medium text-foreground">{metric.label}</span>
-          <span title={metric.explanation} className="cursor-help">
-            <Info className="h-3 w-3 text-muted-foreground/50" />
-          </span>
+          <span className="cursor-help" title={metric.explanation}><Info className="h-3 w-3 text-muted-foreground/50" /></span>
         </div>
         <Badge variant="outline" className={cn("text-[9px]", config.badgeClass)}>
           {config.label}
@@ -97,6 +85,7 @@ function HealthMetricRow({ metric, currency = "USD" }: { metric: HealthMetric; c
           <span>Target: {formatValue(metric.limit, metric.unit, currency)}</span>
         )}
         <button
+          type="button"
           onClick={() => setShowAdvanced(!showAdvanced)}
           className="text-primary hover:underline"
         >
@@ -163,7 +152,7 @@ export function AccountHealthWidget({
         { label: "Peak Equity", value: formatCurrencyValue(accountBalance + maxDrawdown.current, currency) },
         { label: "Current Equity", value: formatCurrencyValue(accountBalance, currency) },
         { label: "Threshold", value: "Trailing" },
-        { label: "Last Updated", value: new Date().toLocaleTimeString() },
+        { label: "Calculation", value: "High Watermark - Current" },
       ],
     },
     {
@@ -178,7 +167,7 @@ export function AccountHealthWidget({
       advancedDetails: [
         { label: "Current Profit", value: formatCurrencyValue(profitTarget.current, currency) },
         { label: "Target", value: formatCurrencyValue(profitTarget.limit, currency) },
-        { label: "Progress", value: `${Math.round((profitTarget.current / profitTarget.limit) * 100)}%` },
+        { label: "Progress", value: `${Math.round((profitTarget.current / Math.max(1, profitTarget.limit)) * 100)}%` },
         { label: "Days Remaining", value: "12" },
       ],
     },
