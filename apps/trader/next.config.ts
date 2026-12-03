@@ -9,7 +9,10 @@ export default {
   output: process.env.VERCEL ? undefined : "standalone",
   transpilePackages: ["@pfaas/ui", "@pfaas/lifecycle", "@pfaas/platform-core"],
   experimental: {
-    allowDevelopmentBuild: true,
+    // allowDevelopmentBuild requires NODE_ENV=development explicitly.
+    // Vercel sets NODE_ENV=production by default, so only enable this
+    // when NODE_ENV is explicitly set to 'development' locally.
+    allowDevelopmentBuild: process.env.NODE_ENV === "development",
   },
   reactStrictMode: false,
 } satisfies NextConfig;
