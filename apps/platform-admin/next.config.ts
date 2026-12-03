@@ -6,7 +6,6 @@ const nextConfig: NextConfig = {
   // standalone for self-hosted/Docker builds; let Vercel use native packaging.
   output: process.env.VERCEL ? undefined : "standalone",
   // basePath removed for independent Vercel project deployment
-  /* config options here */
   reactStrictMode: false,
 };
 
