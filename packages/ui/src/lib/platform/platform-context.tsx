@@ -355,7 +355,7 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
 
   // Apply branding + theme mode whenever they change
   useEffect(() => {
-    applyTenantBranding(tenant.branding);
+    if (tenant?.branding) applyTenantBranding(tenant.branding);
   }, [tenant]);
 
   useEffect(() => {
