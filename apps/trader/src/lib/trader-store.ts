@@ -2,9 +2,14 @@
 
 import { useSyncExternalStore } from "react";
 import { emitLifecycle } from "@pfaas/lifecycle";
-import type {
-  EconomicEventNotice,
-  TraderTradeRecord,
+import {
+  computePositionMetrics,
+  evaluatePhasePromotion,
+  getSymbolDecimals,
+  getSymbolPipStep,
+  resolveScalingMilestone,
+  type EconomicEventNotice,
+  type TraderTradeRecord,
 } from "@pfaas/platform-core";
 
 export type AccountPhase =
@@ -286,9 +291,22 @@ export interface TraderProfileState {
   };
 }
 
+export interface MarketQuoteItem {
+  symbol: string;
+  bid: number;
+  ask: number;
+  spreadPips: number;
+  changePct: number;
+  pipValuePerLot: number;
+  contractSizeUsd: number;
+  session: string;
+}
+
 export interface TraderStoreState {
   profile: TraderProfileState;
   activeAccountId: string;
+  quotes: MarketQuoteItem[];
+  signedAgreementIds: string[];
   accounts: TraderAccount[];
   positions: OpenPosition[];
   pendingOrders: PendingOrder[];
@@ -543,6 +561,8 @@ const INITIAL_STATE: TraderStoreState = {
     },
   },
   activeAccountId: "ACC-90210",
+  quotes: MARKET_WATCH_QUOTES.map((q) => ({ ...q })),
+  signedAgreementIds: ["DOC-6"],
   accounts: [
     {
       id: "ACC-90210",
@@ -1351,7 +1371,17 @@ function readState(): TraderStoreState {
     }
     const parsed = JSON.parse(raw) as Partial<TraderStoreState>;
     if (parsed && Array.isArray(parsed.accounts) && parsed.profile) {
-      cachedState = { ...INITIAL_STATE, ...parsed };
+      cachedState = {
+        ...INITIAL_STATE,
+        ...parsed,
+        quotes:
+          Array.isArray(parsed.quotes) && parsed.quotes.length > 0
+            ? parsed.quotes
+            : INITIAL_STATE.quotes,
+        signedAgreementIds: Array.isArray(parsed.signedAgreementIds)
+          ? parsed.signedAgreementIds
+          : INITIAL_STATE.signedAgreementIds,
+      };
       return cachedState;
     }
   } catch {
@@ -1451,7 +1481,8 @@ export function placeSimulatedOrder(input: {
     return { ok: false, message: "Selected account cannot accept new orders." };
   }
   const quote =
-    MARKET_WATCH_QUOTES.find((q) => q.symbol === input.symbol) ??
+    s.quotes.find((q) => q.symbol === input.symbol) ??
+    s.quotes[0] ??
     MARKET_WATCH_QUOTES[0];
   const price = input.side === "BUY" ? quote.ask : quote.bid;
 
@@ -1505,48 +1536,252 @@ export function placeSimulatedOrder(input: {
   return { ok: true, id };
 }
 
-export function closeOpenPosition(positionId: string): void {
+export function updatePositionStops(
+  positionId: string,
+  stopLoss: number,
+  takeProfit: number,
+): void {
+  const s = readState();
+  writeState({
+    ...s,
+    positions: s.positions.map((p) =>
+      p.id === positionId
+        ? { ...p, stopLoss: Number(stopLoss) || 0, takeProfit: Number(takeProfit) || 0 }
+        : p,
+    ),
+  });
+}
+
+export function partialClosePosition(
+  positionId: string,
+  fraction: 0.25 | 0.5 | 1 = 1,
+): ClosedTrade | null {
   const s = readState();
   const pos = s.positions.find((p) => p.id === positionId);
-  if (!pos) return;
+  if (!pos) return null;
+
+  const closeFraction = fraction >= 0.99 || pos.lots <= 0.02 ? 1 : fraction;
+  const closedLots =
+    closeFraction === 1 ? pos.lots : Number(Math.max(0.01, pos.lots * closeFraction).toFixed(2));
+  const remainingLots =
+    closeFraction === 1 ? 0 : Number(Math.max(0, pos.lots - closedLots).toFixed(2));
+  const ratio = closedLots / Math.max(0.01, pos.lots);
+
+  const pipStep = getSymbolPipStep(pos.symbol);
+  const quote = s.quotes.find((q) => q.symbol === pos.symbol) ?? MARKET_WATCH_QUOTES[0];
+  const pips = Number(
+    (((pos.currentPrice - pos.openPrice) / pipStep) * (pos.side === "BUY" ? 1 : -1)).toFixed(1),
+  );
+  const realizedNet = Number((pos.unrealizedPnl * ratio).toFixed(2));
+  const metrics = computePositionMetrics({
+    symbol: pos.symbol,
+    side: pos.side,
+    lots: closedLots,
+    entryPrice: pos.openPrice,
+    currentPrice: pos.currentPrice,
+    stopLoss: pos.stopLoss,
+    takeProfit: pos.takeProfit,
+    pipValuePerLot: quote.pipValuePerLot,
+    contractSizeUsd: quote.contractSizeUsd,
+  });
+  const rMultiple =
+    metrics.riskUsd > 0
+      ? Number((realizedNet / metrics.riskUsd).toFixed(2))
+      : realizedNet >= 0
+        ? 1.2
+        : -0.6;
+
+  const nowIso = new Date().toISOString();
   const closedTrade: ClosedTrade = {
     id: `TRD-${Math.floor(1000 + Math.random() * 9000)}`,
     accountId: pos.accountId,
     symbol: pos.symbol,
     side: pos.side,
-    lots: pos.lots,
+    lots: closedLots,
     entryPrice: pos.openPrice,
     exitPrice: pos.currentPrice,
     stopLoss: pos.stopLoss,
     takeProfit: pos.takeProfit,
-    pips: Number(((pos.currentPrice - pos.openPrice) * (pos.side === "BUY" ? 100 : -100)).toFixed(1)),
-    commissionUsd: pos.commissionUsd,
-    swapUsd: pos.swapUsd,
-    netPnl: Number(pos.unrealizedPnl.toFixed(2)),
-    rMultiple: pos.unrealizedPnl >= 0 ? 1.2 : -0.6,
-    durationMins: 35,
+    pips,
+    commissionUsd: Number((pos.commissionUsd * ratio).toFixed(2)),
+    swapUsd: Number((pos.swapUsd * ratio).toFixed(2)),
+    netPnl: realizedNet,
+    rMultiple,
+    durationMins: Math.max(4, Math.round((Date.now() - Date.parse(pos.openedAt)) / 60000) % 240 || 35),
     session: "New York",
-    setupTag: "Web Terminal Execution",
+    setupTag: closeFraction < 1 ? `Partial Take Profit (${Math.round(closeFraction * 100)}%)` : "Web Terminal Execution",
     openedAt: pos.openedAt,
-    closedAt: new Date().toISOString(),
+    closedAt: nowIso,
   };
+
+  const remainingPositions =
+    remainingLots <= 0
+      ? s.positions.filter((p) => p.id !== positionId)
+      : s.positions.map((p) =>
+          p.id === positionId
+            ? {
+                ...p,
+                lots: remainingLots,
+                commissionUsd: Number((p.commissionUsd * (1 - ratio)).toFixed(2)),
+                swapUsd: Number((p.swapUsd * (1 - ratio)).toFixed(2)),
+                unrealizedPnl: Number((p.unrealizedPnl * (1 - ratio)).toFixed(2)),
+              }
+            : p,
+        );
 
   const accounts = s.accounts.map((a) => {
     if (a.id !== pos.accountId) return a;
     const nextBal = Number((a.balance + closedTrade.netPnl).toFixed(2));
+    const floatingRemaining = remainingPositions
+      .filter((p) => p.accountId === a.id)
+      .reduce((sum, p) => sum + p.unrealizedPnl, 0);
+    const nextEq = Number((nextBal + floatingRemaining).toFixed(2));
+    const series = [...a.equitySeries];
+    if (series.length > 0) {
+      series[series.length - 1] = {
+        ...series[series.length - 1],
+        balance: nextBal,
+        equity: nextEq,
+      };
+    }
     return {
       ...a,
       balance: nextBal,
-      equity: nextBal,
-      highWaterMarkEquity: Math.max(a.highWaterMarkEquity, nextBal),
+      equity: nextEq,
+      highWaterMarkEquity: Math.max(a.highWaterMarkEquity, nextEq),
+      equitySeries: series,
     };
   });
 
   writeState({
     ...s,
     accounts,
-    positions: s.positions.filter((p) => p.id !== positionId),
+    positions: remainingPositions,
     closedTrades: [closedTrade, ...s.closedTrades],
+  });
+  return closedTrade;
+}
+
+export function closeOpenPosition(positionId: string): void {
+  partialClosePosition(positionId, 1);
+}
+
+export function closeAllAccountPositions(accountId: string): number {
+  const s = readState();
+  const ids = s.positions.filter((p) => p.accountId === accountId).map((p) => p.id);
+  ids.forEach((id) => partialClosePosition(id, 1));
+  return ids.length;
+}
+
+export function fillPendingOrderNow(orderId: string): OpenPosition | null {
+  const s = readState();
+  const ord = s.pendingOrders.find((o) => o.id === orderId);
+  if (!ord) return null;
+  const side: "BUY" | "SELL" = ord.orderType.startsWith("BUY") ? "BUY" : "SELL";
+  const comm = Number((-7 * ord.lots).toFixed(2));
+  const pos: OpenPosition = {
+    id: `POS-${Math.floor(1000 + Math.random() * 9000)}`,
+    accountId: ord.accountId,
+    symbol: ord.symbol,
+    side,
+    lots: ord.lots,
+    openPrice: ord.triggerPrice,
+    currentPrice: ord.triggerPrice,
+    stopLoss: ord.stopLoss,
+    takeProfit: ord.takeProfit,
+    swapUsd: 0,
+    commissionUsd: comm,
+    unrealizedPnl: comm,
+    openedAt: new Date().toISOString(),
+  };
+  writeState({
+    ...s,
+    pendingOrders: s.pendingOrders.filter((o) => o.id !== orderId),
+    positions: [pos, ...s.positions],
+  });
+  return pos;
+}
+
+export function simulateMarketTick(
+  bias: "favorable" | "adverse" | "random" = "random",
+): void {
+  const s = readState();
+  const nextQuotes = s.quotes.map((q) => {
+    const pipStep = getSymbolPipStep(q.symbol);
+    const decimals = getSymbolDecimals(q.symbol);
+    const sign =
+      bias === "favorable"
+        ? 1
+        : bias === "adverse"
+          ? -1
+          : Math.random() > 0.45
+            ? 1
+            : -1;
+    const pipMove = sign * (Math.floor(Math.random() * 7) + 3);
+    const delta = pipMove * pipStep;
+    const spreadAbs = q.spreadPips * pipStep;
+    const nextBid = Number(Math.max(pipStep * 10, q.bid + delta).toFixed(decimals));
+    const nextAsk = Number((nextBid + spreadAbs).toFixed(decimals));
+    return {
+      ...q,
+      bid: nextBid,
+      ask: nextAsk,
+      changePct: Number((q.changePct + sign * 0.08).toFixed(2)),
+    };
+  });
+
+  const nextPositions = s.positions.map((p) => {
+    const q = nextQuotes.find((item) => item.symbol === p.symbol);
+    if (!q) return p;
+    const acc = s.accounts.find((a) => a.id === p.accountId);
+    const mark = p.side === "BUY" ? q.bid : q.ask;
+    const metrics = computePositionMetrics({
+      symbol: p.symbol,
+      side: p.side,
+      lots: p.lots,
+      entryPrice: p.openPrice,
+      currentPrice: mark,
+      stopLoss: p.stopLoss,
+      takeProfit: p.takeProfit,
+      pipValuePerLot: q.pipValuePerLot,
+      contractSizeUsd: q.contractSizeUsd,
+      leverage: acc?.leverage ?? 100,
+      commissionUsd: p.commissionUsd,
+      swapUsd: p.swapUsd,
+    });
+    return {
+      ...p,
+      currentPrice: mark,
+      unrealizedPnl: metrics.unrealizedPnlUsd,
+    };
+  });
+
+  const nextAccounts = s.accounts.map((a) => {
+    if (a.status === "breached" || a.status === "locked") return a;
+    const floating = nextPositions
+      .filter((p) => p.accountId === a.id)
+      .reduce((sum, p) => sum + p.unrealizedPnl, 0);
+    const nextEq = Number((a.balance + floating).toFixed(2));
+    const series = [...a.equitySeries];
+    if (series.length > 0) {
+      series[series.length - 1] = {
+        ...series[series.length - 1],
+        equity: nextEq,
+      };
+    }
+    return {
+      ...a,
+      equity: nextEq,
+      highWaterMarkEquity: Math.max(a.highWaterMarkEquity, nextEq),
+      equitySeries: series,
+    };
+  });
+
+  writeState({
+    ...s,
+    quotes: nextQuotes,
+    positions: nextPositions,
+    accounts: nextAccounts,
   });
 }
 
@@ -1569,6 +1804,17 @@ export function addJournalEntry(
   };
   writeState({ ...s, journal: [created, ...s.journal] });
   return created;
+}
+
+export function updateJournalEntry(
+  id: string,
+  patch: Partial<Omit<JournalEntry, "id">>,
+): void {
+  const s = readState();
+  writeState({
+    ...s,
+    journal: s.journal.map((j) => (j.id === id ? { ...j, ...patch } : j)),
+  });
 }
 
 export function deleteJournalEntry(id: string): void {
@@ -1654,8 +1900,24 @@ export function requestTraderPayout(input: {
   if (!acc || acc.phase !== "funded") {
     return { ok: false, message: "Only funded accounts can submit payouts." };
   }
+  if (s.kyc.status !== "verified") {
+    return { ok: false, message: "Complete KYC identity verification before requesting payouts." };
+  }
+  const openPos = s.positions.filter((p) => p.accountId === acc.id);
+  if (openPos.length > 0) {
+    return {
+      ok: false,
+      message: `Close all ${openPos.length} open position(s) on ${acc.id} before submitting a payout request.`,
+    };
+  }
   if (!method) {
     return { ok: false, message: "Select a valid withdrawal method." };
+  }
+  if (input.grossAmountUsd < method.minUsd) {
+    return {
+      ok: false,
+      message: `${method.label} requires a minimum withdrawal of $${method.minUsd.toLocaleString()}.`,
+    };
   }
   const availableProfit = Math.max(0, acc.balance - acc.startingBalance);
   if (input.grossAmountUsd <= 0 || input.grossAmountUsd > availableProfit) {
@@ -1700,6 +1962,8 @@ export function requestTraderPayout(input: {
             ...a,
             balance: Number((a.balance - input.grossAmountUsd).toFixed(2)),
             equity: Number((a.equity - input.grossAmountUsd).toFixed(2)),
+            totalWithdrawnUsd: Number((a.totalWithdrawnUsd + netPayoutUsd).toFixed(2)),
+            completedPayouts: a.completedPayouts + 1,
           }
         : a,
     ),
@@ -1718,6 +1982,197 @@ export function requestTraderPayout(input: {
   });
 
   return { ok: true, payout };
+}
+
+export function promoteEvaluationAccount(
+  accountId: string,
+  options?: { simulatePass?: boolean },
+): { ok: true; nextPhase: AccountPhase; certificateId: string } | { ok: false; message: string } {
+  const s = readState();
+  const acc = s.accounts.find((a) => a.id === accountId);
+  if (!acc || (acc.phase !== "phase_1" && acc.phase !== "phase_2")) {
+    return { ok: false, message: "Only Phase 1 or Phase 2 accounts can be promoted." };
+  }
+  const openPos = s.positions.filter((p) => p.accountId === acc.id);
+  const check = evaluatePhasePromotion({
+    phase: acc.phase,
+    status: acc.status,
+    startingBalance: acc.startingBalance,
+    balance: acc.balance,
+    equity: acc.equity,
+    profitTargetPct: acc.profitTargetPct,
+    tradingDaysCompleted: acc.tradingDaysCompleted,
+    minTradingDays: acc.minTradingDays,
+    openPositionsCount: openPos.length,
+  });
+
+  if (!check.eligible && !options?.simulatePass) {
+    return { ok: false, message: check.reason };
+  }
+
+  const nextPhase: AccountPhase = acc.phase === "phase_1" ? "phase_2" : "funded";
+  const nextLabel =
+    nextPhase === "phase_2"
+      ? `$${Math.round(acc.startingBalance / 1000)}K Phase 2 Verification`
+      : `$${Math.round(acc.startingBalance / 1000)}K Funded Live`;
+  const certId = `DOC-${Date.now()}`;
+  const refCode = `CERT-${acc.id}-${nextPhase.toUpperCase()}`;
+
+  const nextDocs: TraderDocumentItem[] = [
+    {
+      id: certId,
+      kind: "certificate",
+      title:
+        nextPhase === "funded"
+          ? `Funded Trader Official Certificate — $${Math.round(acc.startingBalance / 1000)}K`
+          : `Phase 1 Passed Certificate — $${Math.round(acc.startingBalance / 1000)}K`,
+      subtitle:
+        nextPhase === "funded"
+          ? `Verified Phase 2 completion on ${acc.id}`
+          : `Verified Phase 1 target completion on ${acc.id}`,
+      accountId: acc.id,
+      issuedAt: new Date().toISOString().slice(0, 10),
+      refCode,
+    },
+    ...s.documents,
+  ];
+
+  writeState({
+    ...s,
+    accounts: s.accounts.map((a) =>
+      a.id === acc.id
+        ? {
+            ...a,
+            phase: nextPhase,
+            label: nextLabel,
+            balance: a.startingBalance,
+            equity: a.startingBalance,
+            dailyStartEquity: a.startingBalance,
+            highWaterMarkEquity: a.startingBalance,
+            profitTargetPct: nextPhase === "phase_2" ? 5 : 0,
+            tradingDaysCompleted: 0,
+            nextPayoutEligibleDate:
+              nextPhase === "funded" ? "Available Now" : "After Phase 2 Pass",
+            equitySeries: [
+              { day: "Promoted", equity: a.startingBalance, balance: a.startingBalance },
+            ],
+          }
+        : a,
+    ),
+    positions: s.positions.filter((p) => p.accountId !== acc.id),
+    documents: nextDocs,
+    notifications: [
+      {
+        id: `NTF-${Date.now()}`,
+        category: "account",
+        title:
+          nextPhase === "funded"
+            ? `${acc.id} Upgraded to Funded Live!`
+            : `${acc.id} Advanced to Phase 2 Verification`,
+        body: `Certificate ${refCode} issued. Open Evaluation Passed to review credentials & agreements.`,
+        at: "Just now",
+        read: false,
+        href: "/evaluation-passed",
+      },
+      ...s.notifications,
+    ],
+  });
+
+  return { ok: true, nextPhase, certificateId: certId };
+}
+
+export function claimScalingUpgrade(
+  accountId: string,
+): { ok: true; newCapitalUsd: number; splitPct: number } | { ok: false; message: string } {
+  const s = readState();
+  const acc = s.accounts.find((a) => a.id === accountId);
+  if (!acc || acc.phase !== "funded") {
+    return { ok: false, message: "Scaling upgrades apply to active Funded accounts." };
+  }
+  const cumRetPct =
+    ((acc.equity - acc.startingBalance + acc.totalWithdrawnUsd) / acc.startingBalance) * 100;
+  const milestone = resolveScalingMilestone({
+    baseCapitalUsd: acc.startingBalance,
+    cumulativeReturnPct: Math.max(0, cumRetPct),
+    completedPayouts: acc.completedPayouts,
+  });
+
+  if (milestone.currentTier.level === 0) {
+    return {
+      ok: false,
+      message: `Complete +${milestone.returnGapPct}% more cumulative profit and ${milestone.payoutsGap} payout(s) to unlock ${milestone.nextTier?.name ?? "next tier"}.`,
+    };
+  }
+
+  const newCap = milestone.currentCapitalUsd;
+  const splitPct = milestone.currentTier.profitSplitPct;
+  const delta = Math.max(0, newCap - acc.startingBalance);
+
+  writeState({
+    ...s,
+    accounts: s.accounts.map((a) =>
+      a.id === acc.id
+        ? {
+            ...a,
+            startingBalance: newCap,
+            balance: Number((a.balance + delta).toFixed(2)),
+            equity: Number((a.equity + delta).toFixed(2)),
+            dailyStartEquity: Number((a.dailyStartEquity + delta).toFixed(2)),
+            highWaterMarkEquity: Math.max(a.highWaterMarkEquity, Number((a.equity + delta).toFixed(2))),
+            profitSplitPct: splitPct,
+            label: `$${Math.round(newCap / 1000)}K Scaled Funded`,
+          }
+        : a,
+    ),
+  });
+  return { ok: true, newCapitalUsd: newCap, splitPct };
+}
+
+export function signFundedAgreement(docId: string): void {
+  const s = readState();
+  if (s.signedAgreementIds.includes(docId)) return;
+  writeState({
+    ...s,
+    signedAgreementIds: [...s.signedAgreementIds, docId],
+  });
+}
+
+export function resetBreachedAccount(accountId: string): TraderAccount | null {
+  const s = readState();
+  const acc = s.accounts.find((a) => a.id === accountId);
+  if (!acc) return null;
+  const refreshed: TraderAccount = {
+    ...acc,
+    phase: "phase_1",
+    status: "active",
+    label: `$${Math.round(acc.startingBalance / 1000)}K Reset Phase 1`,
+    balance: acc.startingBalance,
+    equity: acc.startingBalance,
+    dailyStartEquity: acc.startingBalance,
+    highWaterMarkEquity: acc.startingBalance,
+    profitTargetPct: 8,
+    tradingDaysCompleted: 0,
+    breachReason: undefined,
+    equitySeries: [{ day: "Reset", equity: acc.startingBalance, balance: acc.startingBalance }],
+  };
+  writeState({
+    ...s,
+    activeAccountId: refreshed.id,
+    accounts: s.accounts.map((a) => (a.id === acc.id ? refreshed : a)),
+  });
+  return refreshed;
+}
+
+export function resetTraderDemoStore(): void {
+  if (typeof window !== "undefined") {
+    try {
+      window.localStorage.removeItem(STORAGE_KEY);
+    } catch {
+      /* ignore */
+    }
+  }
+  cachedRaw = undefined;
+  writeState(INITIAL_STATE);
 }
 
 export function completeChallengePurchase(input: {

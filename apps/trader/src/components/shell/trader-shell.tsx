@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   Activity,
   Award,
@@ -31,9 +31,12 @@ import {
   Menu,
   Moon,
   Plus,
+  Rocket,
   Scale,
+  Search,
   ShieldCheck,
   ShoppingBag,
+  SlidersHorizontal,
   Sparkles,
   Sun,
   Target,
@@ -44,8 +47,15 @@ import {
   Wallet,
 } from "lucide-react";
 import { evaluateNewsBlackout } from "@pfaas/platform-core";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
@@ -56,7 +66,7 @@ import {
   toggleTraderDarkMode,
   useTraderStore,
 } from "@/lib/trader-store";
-import { AccountPhaseBadge, formatUsd } from "@/components/trader/shared";
+import { formatUsd, phaseLabel } from "@/components/trader/shared";
 
 interface NavGroup {
   label: string;
@@ -64,11 +74,10 @@ interface NavGroup {
     href: string;
     label: string;
     icon: React.ComponentType<{ className?: string }>;
-    badge?: string;
   }>;
 }
 
-const NAV_GROUPS: NavGroup[] = [
+export const NAV_GROUPS: NavGroup[] = [
   {
     label: "Overview & Accounts",
     items: [
@@ -77,6 +86,7 @@ const NAV_GROUPS: NavGroup[] = [
       { href: "/objectives", label: "Objectives", icon: Target },
       { href: "/scaling-tracker", label: "Scaling Plan", icon: TrendingUp },
       { href: "/rules", label: "Trading Rules", icon: Scale },
+      { href: "/state-adaptive", label: "Lifecycle Hub", icon: Rocket },
     ],
   },
   {
@@ -88,6 +98,7 @@ const NAV_GROUPS: NavGroup[] = [
       { href: "/performance-analytics", label: "Performance", icon: BarChart3 },
       { href: "/risk-dashboard", label: "Risk Monitor", icon: Gauge },
       { href: "/risk-calculator", label: "Risk Calculator", icon: Calculator },
+      { href: "/simulator", label: "Challenge Simulator", icon: SlidersHorizontal },
       { href: "/trading-journal", label: "Trading Journal", icon: BookOpen },
       { href: "/trading-plan-builder", label: "Trading Plan", icon: ListChecks },
       { href: "/trading-calendar", label: "P&L Calendar", icon: Calendar },
@@ -175,7 +186,7 @@ function SidebarContent({
         {NAV_GROUPS.map((group) => (
           <div key={group.label} className="space-y-1">
             {!collapsed ? (
-              <div className="px-2.5 pb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+              <div className="px-2.5 pb-1 text-[11px] font-semibold tracking-tight text-muted-foreground">
                 {group.label}
               </div>
             ) : null}
@@ -191,7 +202,7 @@ function SidebarContent({
                   onClick={onNavigate}
                   title={collapsed ? item.label : undefined}
                   className={cn(
-                    "flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium transition-colors",
+                    "flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium whitespace-nowrap transition-colors",
                     active
                       ? "bg-primary text-primary-foreground shadow-sm"
                       : "text-sidebar-foreground/85 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
@@ -212,10 +223,56 @@ function SidebarContent({
 
 export function TraderShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() || "/dashboard";
+  const router = useRouter();
   const store = useTraderStore();
   const activeAccount = getActiveAccount(store);
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [cmdOpen, setCmdOpen] = useState(false);
+  const [cmdQuery, setCmdQuery] = useState("");
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setCmdOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  const searchResults = useMemo(() => {
+    const q = cmdQuery.trim().toLowerCase();
+    const pages = NAV_GROUPS.flatMap((g) =>
+      g.items.map((i) => ({
+        kind: "Page" as const,
+        title: i.label,
+        subtitle: g.label,
+        href: i.href,
+      })),
+    );
+    const symbols = store.quotes.map((sym) => ({
+      kind: "Instrument" as const,
+      title: `Trade ${sym.symbol}`,
+      subtitle: `Bid ${sym.bid} · Ask ${sym.ask} · ${sym.session}`,
+      href: `/web-terminal?symbol=${sym.symbol}`,
+    }));
+    const accounts = store.accounts.map((a) => ({
+      kind: "Account" as const,
+      title: `${a.id} · ${a.label}`,
+      subtitle: `${phaseLabel(a.phase)} · ${formatUsd(a.equity)}`,
+      accountId: a.id,
+      href: `/account-detail?id=${a.id}`,
+    }));
+    const combined = [...pages, ...symbols, ...accounts];
+    if (!q) return combined.slice(0, 12);
+    return combined
+      .filter((item) =>
+        `${item.title} ${item.subtitle} ${item.kind}`.toLowerCase().includes(q),
+      )
+      .slice(0, 14);
+  }, [cmdQuery, store.accounts, store.quotes]);
 
   if (pathname === "/login") {
     return <div className="min-h-screen bg-background">{children}</div>;
@@ -255,7 +312,7 @@ export function TraderShell({ children }: { children: React.ReactNode }) {
                 <Button
                   variant="outline"
                   size="icon"
-                  className="h-9 w-9 md:hidden"
+                  className="h-9 w-9 shrink-0 md:hidden"
                   aria-label="Open navigation menu"
                 >
                   <Menu className="h-4 w-4" />
@@ -275,10 +332,12 @@ export function TraderShell({ children }: { children: React.ReactNode }) {
 
             <Select value={activeAccount.id} onValueChange={setActiveAccountId}>
               <SelectTrigger
-                className="h-9 w-56 bg-card text-xs sm:w-72"
+                className="h-9 w-52 max-w-[340px] truncate bg-card text-xs sm:w-80"
                 aria-label="Active trading account"
               >
-                <SelectValue />
+                <span className="truncate font-medium">
+                  {activeAccount.id} · {activeAccount.label} ({formatUsd(activeAccount.equity)})
+                </span>
               </SelectTrigger>
               <SelectContent>
                 {store.accounts.map((acc) => (
@@ -289,23 +348,48 @@ export function TraderShell({ children }: { children: React.ReactNode }) {
               </SelectContent>
             </Select>
 
-            <div className="hidden items-center gap-2 lg:flex">
-              <AccountPhaseBadge phase={activeAccount.phase} />
+            <div className="hidden items-center gap-2 text-xs text-muted-foreground lg:flex">
+              <span className="whitespace-nowrap font-medium text-foreground">
+                {phaseLabel(activeAccount.phase)}
+              </span>
               {newsStatus.restrictedActive && newsStatus.activeEvent ? (
-                <Link href="/economic-calendar">
-                  <Badge
-                    variant="outline"
-                    className="border-amber-500/40 bg-amber-500/10 text-[11px] text-amber-800 dark:text-amber-300"
+                <>
+                  <span aria-hidden="true">·</span>
+                  <Link
+                    href="/economic-calendar"
+                    className="whitespace-nowrap font-medium text-amber-700 hover:underline dark:text-amber-300"
                   >
-                    News Window: {newsStatus.activeEvent.currency} in{" "}
-                    {newsStatus.activeEvent.minutesUntil}m
-                  </Badge>
-                </Link>
+                    News window: {newsStatus.activeEvent.currency} in {newsStatus.activeEvent.minutesUntil}m
+                  </Link>
+                </>
               ) : null}
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              className="hidden h-9 gap-2 px-3 text-xs text-muted-foreground md:inline-flex"
+              onClick={() => setCmdOpen(true)}
+              aria-label="Quick search command palette"
+            >
+              <Search className="h-3.5 w-3.5" />
+              <span className="whitespace-nowrap">Quick Jump</span>
+              <kbd className="rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-[10px]">
+                ⌘K
+              </kbd>
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-9 w-9 md:hidden"
+              onClick={() => setCmdOpen(true)}
+              aria-label="Quick search"
+            >
+              <Search className="h-4 w-4" />
+            </Button>
+
             <Button
               variant="ghost"
               size="icon"
@@ -331,7 +415,7 @@ export function TraderShell({ children }: { children: React.ReactNode }) {
               </Link>
             </Button>
 
-            <Button size="sm" asChild className="hidden sm:inline-flex">
+            <Button size="sm" asChild className="hidden whitespace-nowrap sm:inline-flex">
               <Link href="/marketplace">
                 <Plus className="mr-1.5 h-3.5 w-3.5" />
                 Buy Challenge
@@ -365,6 +449,54 @@ export function TraderShell({ children }: { children: React.ReactNode }) {
           </div>
         </footer>
       </div>
+
+      <Dialog open={cmdOpen} onOpenChange={setCmdOpen}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="text-base">Quick Jump & Workspace Search</DialogTitle>
+            <DialogDescription>
+              Jump directly to any portal tool, switch active accounts, or open an instrument ticket.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <Input
+              autoFocus
+              placeholder="Search pages, accounts, or symbols (e.g. XAUUSD, payout, simulator)..."
+              value={cmdQuery}
+              onChange={(e) => setCmdQuery(e.target.value)}
+            />
+            <div className="max-h-72 space-y-1 overflow-y-auto pr-1">
+              {searchResults.length === 0 ? (
+                <p className="py-6 text-center text-xs text-muted-foreground">
+                  No matching pages, accounts, or instruments.
+                </p>
+              ) : (
+                searchResults.map((item) => (
+                  <button
+                    key={`${item.kind}-${item.title}`}
+                    type="button"
+                    onClick={() => {
+                      if ("accountId" in item && item.accountId) {
+                        setActiveAccountId(item.accountId);
+                      }
+                      setCmdOpen(false);
+                      setCmdQuery("");
+                      router.push(item.href);
+                    }}
+                    className="flex w-full items-center justify-between rounded-lg border border-transparent px-3 py-2 text-left text-xs transition hover:border-border hover:bg-muted/60"
+                  >
+                    <div>
+                      <div className="font-medium text-foreground">{item.title}</div>
+                      <div className="text-[11px] text-muted-foreground">{item.subtitle}</div>
+                    </div>
+                    <span className="font-mono text-[11px] text-muted-foreground">{item.kind}</span>
+                  </button>
+                ))
+              )}
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

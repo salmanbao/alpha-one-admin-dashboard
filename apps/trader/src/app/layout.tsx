@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { Geist_Mono, Literata, Nunito_Sans } from "next/font/google";
 import "./globals.css";
-import { Toaster } from "@/components/ui/toaster";
 import { Providers } from "@/components/platform/providers";
 import { TraderShell } from "@/components/shell/trader-shell";
 
@@ -47,7 +46,6 @@ export default function RootLayout({
       >
         <Providers>
           <TraderShell>{children}</TraderShell>
-          <Toaster />
         </Providers>
       </body>
     </html>

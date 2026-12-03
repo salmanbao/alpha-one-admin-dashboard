@@ -10,8 +10,7 @@
     "./currency": "./src/currency.ts",
     "./checkout-payment-methods": "./src/checkout-payment-methods.ts",
     "./trader-math": "./src/trader-math.ts",
-    "./platform-context": "./src/platform-context.ts",
-    "./theme-engine": "./src/lib/platform/theme-engine.ts"
+    "./platform-context": "./src/platform-context.ts"
   },
   "peerDependencies": {
     "react": ">=18"

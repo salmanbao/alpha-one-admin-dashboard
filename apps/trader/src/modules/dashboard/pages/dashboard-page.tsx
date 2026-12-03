@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   Activity,
   AlertTriangle,
@@ -11,18 +12,21 @@ import {
   CalendarClock,
   CandlestickChart,
   CheckCircle2,
+  RefreshCw,
   ShieldAlert,
+  SlidersHorizontal,
   TrendingUp,
   Wallet,
 } from "lucide-react";
 import {
   computeDrawdownHeadroom,
+  evaluateConsistencyRule,
   evaluateNewsBlackout,
+  evaluatePhasePromotion,
   resolveScalingMilestone,
   summarizeTradePerformance,
 } from "@pfaas/platform-core";
 import { AreaSeries } from "@pfaas/ui/platform-charts";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
@@ -36,21 +40,24 @@ import {
 } from "@/components/ui/table";
 import { useToast } from "@/hooks/use-toast";
 import {
-  closeOpenPosition,
   ECONOMIC_CALENDAR_EVENTS,
   getActiveAccount,
+  partialClosePosition,
+  promoteEvaluationAccount,
+  simulateMarketTick,
   useTraderStore,
 } from "@/lib/trader-store";
 import {
   AccountContextBar,
-  AccountPhaseBadge,
   KpiMetricCard,
   PageHeader,
   formatUsd,
+  useUtcRolloverCountdown,
 } from "@/components/trader/shared";
 
 export function DashboardPage() {
   const store = useTraderStore();
+  const router = useRouter();
   const { toast } = useToast();
   const active = getActiveAccount(store);
 
@@ -69,10 +76,26 @@ export function DashboardPage() {
   const openPositions = store.positions.filter((p) => p.accountId === active.id);
   const closedTrades = store.closedTrades.filter((t) => t.accountId === active.id);
   const perf = summarizeTradePerformance(closedTrades);
+  const consistency = evaluateConsistencyRule(closedTrades, 45);
   const newsAlert = evaluateNewsBlackout(ECONOMIC_CALENDAR_EVENTS, 5);
+  const promotion = evaluatePhasePromotion({
+    phase: active.phase,
+    status: active.status,
+    startingBalance: active.startingBalance,
+    balance: active.balance,
+    equity: active.equity,
+    profitTargetPct: active.profitTargetPct,
+    tradingDaysCompleted: active.tradingDaysCompleted,
+    minTradingDays: active.minTradingDays,
+    openPositionsCount: openPositions.length,
+  });
 
   const cumulativeReturnPct = Number(
-    (((active.equity - active.startingBalance) / active.startingBalance) * 100).toFixed(2),
+    (
+      ((active.equity - active.startingBalance + active.totalWithdrawnUsd) /
+        active.startingBalance) *
+      100
+    ).toFixed(2),
   );
   const scaling = resolveScalingMilestone({
     baseCapitalUsd: active.startingBalance,
@@ -83,13 +106,13 @@ export function DashboardPage() {
   const netPnl = active.equity - active.startingBalance;
   const withdrawableUsd =
     active.phase === "funded" ? Math.max(0, active.balance - active.startingBalance) : 0;
+  const rolloverIn = useUtcRolloverCountdown();
 
   return (
     <div className="space-y-6">
       <PageHeader
         title="Trader Command Center"
         description="Real-time equity guardrails, evaluation progress, open market exposure, and payout readiness."
-        badge={<AccountPhaseBadge phase={active.phase} />}
         actions={
           <>
             <Button variant="outline" size="sm" asChild>
@@ -165,7 +188,7 @@ export function DashboardPage() {
             </div>
             <Link
               href="/economic-calendar"
-              className="inline-flex items-center text-xs font-semibold text-primary hover:underline"
+              className="inline-flex items-center text-xs font-semibold text-primary whitespace-nowrap hover:underline"
             >
               Open Economic Calendar
               <ArrowUpRight className="ml-1 h-3.5 w-3.5" />
@@ -185,7 +208,7 @@ export function DashboardPage() {
         <KpiMetricCard
           label="Daily Loss Buffer"
           value={formatUsd(headroom.dailyBufferUsd)}
-          hint={`Floor ${formatUsd(headroom.dailyFloorEquity)} (${headroom.dailyUsedPct}% used)`}
+          hint={`Floor ${formatUsd(headroom.dailyFloorEquity)} · Reset in ${rolloverIn}`}
           tone={
             headroom.overallStatus === "critical"
               ? "danger"
@@ -211,7 +234,7 @@ export function DashboardPage() {
           }
           hint={
             active.phase === "funded"
-              ? `${active.profitSplitPct}% split · Next window: ${active.nextPayoutEligibleDate}`
+              ? `${active.profitSplitPct}% split · Total withdrawn ${formatUsd(active.totalWithdrawnUsd)}`
               : `Target ${formatUsd(headroom.profitTargetUsd)} (${active.profitTargetPct}%)`
           }
           tone="positive"
@@ -221,7 +244,7 @@ export function DashboardPage() {
 
       <div className="grid gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-2">
-          <CardHeader className="flex flex-row items-center justify-between">
+          <CardHeader className="flex flex-row items-center justify-between gap-2">
             <div>
               <CardTitle className="text-base">Equity Curve & Drawdown Trajectory</CardTitle>
               <CardDescription>
@@ -254,7 +277,7 @@ export function DashboardPage() {
             <div className="space-y-1.5">
               <div className="flex justify-between text-xs">
                 <span className="text-muted-foreground">Daily Loss Used ({active.maxDailyLossPct}% limit)</span>
-                <span className="font-mono font-semibold">{headroom.dailyUsedPct}%</span>
+                <span className="font-mono font-semibold tabular-nums">{headroom.dailyUsedPct}%</span>
               </div>
               <Progress value={headroom.dailyUsedPct} className="h-2" />
             </div>
@@ -262,7 +285,7 @@ export function DashboardPage() {
             <div className="space-y-1.5">
               <div className="flex justify-between text-xs">
                 <span className="text-muted-foreground">Max Drawdown Used ({active.maxDrawdownPct}% limit)</span>
-                <span className="font-mono font-semibold">{headroom.maxUsedPct}%</span>
+                <span className="font-mono font-semibold tabular-nums">{headroom.maxUsedPct}%</span>
               </div>
               <Progress value={headroom.maxUsedPct} className="h-2" />
             </div>
@@ -286,24 +309,45 @@ export function DashboardPage() {
             </div>
 
             {active.profitTargetPct > 0 ? (
-              <div className="space-y-1.5">
-                <div className="flex justify-between text-xs">
-                  <span className="text-muted-foreground">
-                    Profit Target ({active.profitTargetPct}%)
-                  </span>
-                  <span className="font-mono font-semibold">{headroom.profitProgressPct}%</span>
+              <div className="space-y-2">
+                <div className="space-y-1.5">
+                  <div className="flex justify-between text-xs">
+                    <span className="text-muted-foreground">
+                      Profit Target ({active.profitTargetPct}%)
+                    </span>
+                    <span className="font-mono font-semibold tabular-nums">{headroom.profitProgressPct}%</span>
+                  </div>
+                  <Progress value={headroom.profitProgressPct} className="h-2" />
                 </div>
-                <Progress value={headroom.profitProgressPct} className="h-2" />
+                {promotion.eligible ? (
+                  <Button
+                    size="sm"
+                    className="w-full"
+                    onClick={() => {
+                      const res = promoteEvaluationAccount(active.id);
+                      if (res.ok) {
+                        toast({ title: `Account ${active.id} promoted to ${res.nextPhase}!` });
+                        router.push("/evaluation-passed");
+                      }
+                    }}
+                  >
+                    Claim Phase Upgrade
+                  </Button>
+                ) : (
+                  <p className="text-[11px] text-muted-foreground">{promotion.reason}</p>
+                )}
               </div>
             ) : (
               <div className="rounded-lg border border-border bg-muted/40 p-3 text-xs">
                 <div className="flex items-center justify-between font-semibold text-foreground">
                   <span>{scaling.currentTier.name}</span>
-                  <Badge variant="secondary">{scaling.currentTier.profitSplitPct}% Split</Badge>
+                  <span className="font-mono text-primary">
+                    {scaling.currentTier.profitSplitPct}% Split
+                  </span>
                 </div>
                 <p className="mt-1 text-muted-foreground">
                   {scaling.nextTier
-                    ? `Next tier (${scaling.nextTier.name} · ${formatUsd(scaling.nextCapitalUsd ?? 0)}): ${scaling.returnGapPct}% gain & ${scaling.payoutsGap} payouts left.`
+                    ? `Cumulative +${cumulativeReturnPct}% (${active.completedPayouts} payouts). Next tier ${scaling.nextTier.name} (${formatUsd(scaling.nextCapitalUsd ?? 0)}): ${scaling.returnGapPct}% gain & ${scaling.payoutsGap} payouts left.`
                     : "Maximum Prime Elite scaling tier reached."}
                 </p>
                 <Link
@@ -316,13 +360,23 @@ export function DashboardPage() {
               </div>
             )}
 
-            <div className="flex items-center justify-between border-t pt-3 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3 text-xs">
               <span className="flex items-center gap-1.5 text-muted-foreground">
                 <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-                Win Rate: <strong className="text-foreground">{perf.winRatePct}%</strong>
+                Win Rate: <strong className="font-mono text-foreground">{perf.winRatePct}%</strong>
               </span>
               <span className="text-muted-foreground">
-                PF: <strong className="text-foreground">{perf.profitFactor}</strong>
+                PF: <strong className="font-mono text-foreground">{perf.profitFactor}</strong>
+              </span>
+              <span className="text-muted-foreground">
+                Best Day:{" "}
+                <strong
+                  className={`font-mono ${
+                    consistency.passesRule ? "text-emerald-700 dark:text-emerald-400" : "text-amber-700 dark:text-amber-400"
+                  }`}
+                >
+                  {consistency.bestDaySharePct}%
+                </strong>
               </span>
             </div>
           </CardContent>
@@ -331,14 +385,27 @@ export function DashboardPage() {
 
       <div className="grid gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-2">
-          <CardHeader className="flex flex-row items-center justify-between">
+          <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
             <div>
               <CardTitle className="text-base">Open Positions ({openPositions.length})</CardTitle>
               <CardDescription>Live exposure on {active.id}</CardDescription>
             </div>
-            <Button variant="outline" size="sm" asChild>
-              <Link href="/trading-positions">Manage All</Link>
-            </Button>
+            <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  simulateMarketTick("random");
+                  toast({ title: "Market quotes stepped", description: "Open positions and equity marked to market." });
+                }}
+              >
+                <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
+                Step Quotes
+              </Button>
+              <Button variant="outline" size="sm" asChild>
+                <Link href="/trading-positions">Manage All</Link>
+              </Button>
+            </div>
           </CardHeader>
           <CardContent>
             {openPositions.length === 0 ? (
@@ -365,14 +432,14 @@ export function DashboardPage() {
                   {openPositions.map((pos) => (
                     <TableRow key={pos.id}>
                       <TableCell className="font-mono font-semibold">{pos.symbol}</TableCell>
-                      <TableCell>
-                        <Badge variant={pos.side === "BUY" ? "default" : "secondary"}>
+                      <TableCell className="text-xs font-semibold">
+                        <span className={pos.side === "BUY" ? "text-emerald-700 dark:text-emerald-400" : "text-destructive"}>
                           {pos.side}
-                        </Badge>
+                        </span>
                       </TableCell>
                       <TableCell className="font-mono tabular-nums">{pos.lots.toFixed(2)}</TableCell>
                       <TableCell className="font-mono tabular-nums">{pos.openPrice}</TableCell>
-                      <TableCell className="font-mono text-xs text-muted-foreground">
+                      <TableCell className="font-mono text-xs text-muted-foreground tabular-nums">
                         {pos.stopLoss} / {pos.takeProfit}
                       </TableCell>
                       <TableCell
@@ -387,10 +454,12 @@ export function DashboardPage() {
                           variant="outline"
                           size="sm"
                           onClick={() => {
-                            closeOpenPosition(pos.id);
+                            const closed = partialClosePosition(pos.id, 1);
                             toast({
                               title: `Closed ${pos.symbol} (${pos.side})`,
-                              description: `Realized ${formatUsd(pos.unrealizedPnl, true)} on ${active.id}.`,
+                              description: closed
+                                ? `Realized ${formatUsd(closed.netPnl, true)} on ${active.id}.`
+                                : undefined,
                             });
                           }}
                         >
@@ -408,7 +477,7 @@ export function DashboardPage() {
         <Card>
           <CardHeader>
             <CardTitle className="text-base">Trader Workflow Shortcuts</CardTitle>
-            <CardDescription>Daily execution, risk, and review tools</CardDescription>
+            <CardDescription>Daily execution, simulation, and review tools</CardDescription>
           </CardHeader>
           <CardContent className="grid gap-2.5">
             <Button variant="outline" className="justify-between" asChild>
@@ -421,10 +490,19 @@ export function DashboardPage() {
               </Link>
             </Button>
             <Button variant="outline" className="justify-between" asChild>
+              <Link href="/simulator">
+                <span className="flex items-center gap-2">
+                  <SlidersHorizontal className="h-4 w-4 text-primary" />
+                  Challenge Risk Simulator
+                </span>
+                <ArrowUpRight className="h-4 w-4 text-muted-foreground" />
+              </Link>
+            </Button>
+            <Button variant="outline" className="justify-between" asChild>
               <Link href="/trading-journal">
                 <span className="flex items-center gap-2">
                   <BookOpen className="h-4 w-4 text-primary" />
-                  Log Trade in Journal ({store.journal.length})
+                  Trading Journal ({store.journal.length})
                 </span>
                 <ArrowUpRight className="h-4 w-4 text-muted-foreground" />
               </Link>

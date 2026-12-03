@@ -1,13 +1,11 @@
 "use client";
 
+import { useSyncExternalStore } from "react";
 import Link from "next/link";
-import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import {
   getActiveAccount,
-  setActiveAccountId,
   useTraderStore,
   type TraderAccount,
 } from "@/lib/trader-store";
@@ -39,19 +37,44 @@ export function phaseLabel(phase: TraderAccount["phase"]): string {
   }
 }
 
+export function getUtcRolloverCountdownLabel(now = new Date()): string {
+  const target = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 22, 0, 0));
+  if (now.getTime() >= target.getTime()) {
+    target.setUTCDate(target.getUTCDate() + 1);
+  }
+  const diffMins = Math.max(0, Math.round((target.getTime() - now.getTime()) / 60000));
+  const hrs = Math.floor(diffMins / 60);
+  const mins = diffMins % 60;
+  return `${hrs}h ${String(mins).padStart(2, "0")}m`;
+}
+
+function subscribeRolloverClock(onStoreChange: () => void): () => void {
+  if (typeof window === "undefined") return () => {};
+  const id = window.setInterval(onStoreChange, 30_000);
+  return () => window.clearInterval(id);
+}
+
+export function useUtcRolloverCountdown(): string {
+  return useSyncExternalStore(
+    subscribeRolloverClock,
+    () => getUtcRolloverCountdownLabel(new Date()),
+    () => "22:00 UTC",
+  );
+}
+
 export function AccountPhaseBadge({ phase }: { phase: TraderAccount["phase"] }) {
   const styles: Record<TraderAccount["phase"], string> = {
-    funded: "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
-    phase_2: "border-primary/30 bg-primary/10 text-primary",
-    phase_1: "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300",
-    provisioning: "border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-300",
-    breached: "border-destructive/30 bg-destructive/10 text-destructive",
-    locked: "border-border bg-muted text-muted-foreground",
+    funded: "text-emerald-700 dark:text-emerald-400",
+    phase_2: "text-primary",
+    phase_1: "text-amber-700 dark:text-amber-400",
+    provisioning: "text-sky-700 dark:text-sky-400",
+    breached: "text-destructive",
+    locked: "text-muted-foreground",
   };
   return (
-    <Badge variant="outline" className={cn("font-medium", styles[phase])}>
+    <span className={cn("inline-flex items-center text-xs font-semibold whitespace-nowrap", styles[phase])}>
       {phaseLabel(phase)}
-    </Badge>
+    </span>
   );
 }
 
@@ -70,19 +93,19 @@ export function PageHeader({
     <div className="flex flex-col gap-3 border-b border-border/70 pb-4 sm:flex-row sm:items-end sm:justify-between">
       <div className="space-y-1">
         <div className="flex flex-wrap items-center gap-2.5">
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground text-balance">
             {title}
           </h1>
           {badge}
         </div>
         <p className="max-w-2xl text-sm text-muted-foreground">{description}</p>
       </div>
-      {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
+      {actions ? <div className="flex flex-wrap items-center gap-2 shrink-0">{actions}</div> : null}
     </div>
   );
 }
 
-export function AccountContextBar({ showSwitch = true }: { showSwitch?: boolean }) {
+export function AccountContextBar({ showSwitch: _showSwitch = true }: { showSwitch?: boolean }) {
   const store = useTraderStore();
   const active = getActiveAccount(store);
   const netReturnPct = Number(
@@ -90,60 +113,42 @@ export function AccountContextBar({ showSwitch = true }: { showSwitch?: boolean 
   );
 
   return (
-    <Card className="border-border/80 bg-card/80">
-      <CardContent className="flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-wrap items-center gap-3">
-          <AccountPhaseBadge phase={active.phase} />
-          <div>
-            <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
-              <span>{active.label}</span>
-              <span className="font-mono text-xs text-muted-foreground">({active.id})</span>
-            </div>
-            <p className="text-xs text-muted-foreground">
-              {active.platform} · {active.server} · Login #{active.loginId} · 1:{active.leverage}
-            </p>
-          </div>
+    <div className="flex flex-col gap-2.5 rounded-xl border border-border/80 bg-card/70 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+        <AccountPhaseBadge phase={active.phase} />
+        <span aria-hidden="true" className="text-muted-foreground">·</span>
+        <span className="font-semibold text-foreground">{active.label}</span>
+        <span className="font-mono text-muted-foreground">({active.id})</span>
+        <span aria-hidden="true" className="hidden text-muted-foreground sm:inline">·</span>
+        <span className="text-muted-foreground">
+          {active.platform} · {active.server} · Login #{active.loginId} · 1:{active.leverage}
+        </span>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-4 text-xs">
+        <div className="flex items-baseline gap-2">
+          <span className="text-muted-foreground">Equity</span>
+          <span className="font-mono text-sm font-semibold tabular-nums text-foreground">
+            {formatUsd(active.equity)}
+          </span>
+          <span
+            className={cn(
+              "font-mono font-medium tabular-nums",
+              netReturnPct >= 0 ? "text-emerald-700 dark:text-emerald-400" : "text-destructive",
+            )}
+          >
+            ({netReturnPct >= 0 ? "+" : ""}
+            {netReturnPct}%)
+          </span>
         </div>
-        <div className="flex flex-wrap items-center gap-4">
-          <div className="text-right">
-            <div className="text-[11px] uppercase tracking-wider text-muted-foreground">Equity</div>
-            <div className="font-mono text-sm font-semibold tabular-nums text-foreground">
-              {formatUsd(active.equity)}{" "}
-              <span
-                className={cn(
-                  "text-xs",
-                  netReturnPct >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-destructive",
-                )}
-              >
-                ({netReturnPct >= 0 ? "+" : ""}
-                {netReturnPct}%)
-              </span>
-            </div>
-          </div>
-          {showSwitch ? (
-            <Select value={active.id} onValueChange={setActiveAccountId}>
-              <SelectTrigger className="h-9 w-52 bg-background text-xs">
-                <SelectValue placeholder="Switch account" />
-              </SelectTrigger>
-              <SelectContent>
-                {store.accounts.map((acc) => (
-                  <SelectItem key={acc.id} value={acc.id}>
-                    {acc.id} — {acc.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          ) : (
-            <Link
-              href={`/account-detail?id=${active.id}`}
-              className="text-xs font-medium text-primary hover:underline"
-            >
-              View account detail
-            </Link>
-          )}
-        </div>
-      </CardContent>
-    </Card>
+        <Link
+          href={`/account-detail?id=${active.id}`}
+          className="font-medium text-primary whitespace-nowrap hover:underline"
+        >
+          Inspect account
+        </Link>
+      </div>
+    </div>
   );
 }
 
@@ -172,7 +177,7 @@ export function KpiMetricCard({
   return (
     <Card className="border-border/80">
       <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-1.5">
-        <CardDescription className="text-xs font-medium uppercase tracking-wide">
+        <CardDescription className="text-xs font-medium tracking-tight text-muted-foreground">
           {label}
         </CardDescription>
         {icon ? <span className="text-muted-foreground">{icon}</span> : null}

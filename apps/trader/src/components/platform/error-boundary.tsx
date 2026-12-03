@@ -1,27 +1,29 @@
 "use client";
 
-import React, { Component, ErrorInfo, ReactNode } from "react";
+import React, { Component, type ErrorInfo, type ReactNode } from "react";
+import Link from "next/link";
+import { AlertCircle, Check, HelpCircle, Loader2, RefreshCw } from "lucide-react";
 import { ErrorAlert } from "@/components/platform/error-alert";
 import { Button } from "@/components/ui/button";
-import { AlertCircle, ExternalLink, RefreshCw, Loader2 } from "lucide-react";
 
-/**
- * Enhanced ErrorBoundary — finding #10 (LOW).
- *
- * Upgrades the generic "Something went wrong" fallback with:
- *   • Specific error-type awareness (network, hydration, render)
- *   • Actionable recovery paths: retry, reload, report, copy error
- *   • Contextual help links per error class
- *   • Loading state during retry
- *   • Accessible `role="alert"` with `aria-live="assertive"`
- */
 export class ErrorBoundary extends Component<
   { fallback?: ReactNode; onReset?: () => void; children?: ReactNode; context?: string },
-  { hasError: boolean; error?: Error; errorInfo?: ErrorInfo; retrying: boolean }
+  { hasError: boolean; error?: Error; errorInfo?: ErrorInfo; retrying: boolean; copied: boolean }
 > {
-  constructor(props: any) {
+  constructor(props: {
+    fallback?: ReactNode;
+    onReset?: () => void;
+    children?: ReactNode;
+    context?: string;
+  }) {
     super(props);
-    this.state = { hasError: false, error: undefined, errorInfo: undefined, retrying: false };
+    this.state = {
+      hasError: false,
+      error: undefined,
+      errorInfo: undefined,
+      retrying: false,
+      copied: false,
+    };
   }
 
   static getDerivedStateFromError(error: Error) {
@@ -35,138 +37,131 @@ export class ErrorBoundary extends Component<
 
   handleRetry = async () => {
     this.setState({ retrying: true });
-    // Give React a tick to clear the error state
-    await new Promise((r) => setTimeout(r, 100));
-    this.setState({ hasError: false, error: undefined, errorInfo: undefined, retrying: false });
+    await new Promise((r) => setTimeout(r, 120));
+    this.setState({
+      hasError: false,
+      error: undefined,
+      errorInfo: undefined,
+      retrying: false,
+      copied: false,
+    });
   };
 
   handleReload = () => {
     if (this.props.onReset) {
       this.props.onReset();
-    } else {
+    } else if (typeof window !== "undefined") {
       window.location.reload();
     }
   };
 
-  handleReport = () => {
+  handleCopyDetails = async () => {
     const { error, errorInfo } = this.state;
     const report = [
-      "ErrorBoundary report",
+      "Trader Portal Diagnostic Report",
       `Context: ${this.props.context ?? "unspecified"}`,
-      `Message: ${error?.message}`,
-      `Stack: ${error?.stack}`,
-      `Component stack: ${errorInfo?.componentStack}`,
-      `URL: ${window.location.href}`,
-      `UA: ${navigator.userAgent}`,
+      `Message: ${error?.message ?? "Unknown error"}`,
+      `URL: ${typeof window !== "undefined" ? window.location.href : "ssr"}`,
       `Time: ${new Date().toISOString()}`,
+      `Stack: ${error?.stack ?? ""}`,
+      `Component stack: ${errorInfo?.componentStack ?? ""}`,
     ].join("\n");
-    navigator.clipboard.writeText(report);
-    // Toast would be ideal here but we're in an error state; alert is safe
-    alert("Error report copied to clipboard — paste into a support ticket.");
+
+    try {
+      await navigator.clipboard.writeText(report);
+      this.setState({ copied: true });
+      setTimeout(() => {
+        this.setState({ copied: false });
+      }, 2500);
+    } catch {
+      /* ignore clipboard denial */
+    }
   };
 
   render() {
     if (this.state.hasError) {
       const { error } = this.state;
-      const isNetwork = error?.message?.includes("Network") || error?.message?.includes("fetch");
-      const isHydration = error?.message?.includes("hydrat") || error?.message?.includes("Hydration");
-      const isChunkLoad = error?.message?.includes("ChunkLoad") || error?.message?.includes("Loading chunk");
+      const isNetwork =
+        error?.message?.includes("Network") || error?.message?.includes("fetch");
+      const isHydration =
+        error?.message?.includes("hydrat") || error?.message?.includes("Hydration");
+      const isChunkLoad =
+        error?.message?.includes("ChunkLoad") || error?.message?.includes("Loading chunk");
 
       let title = "Something went wrong";
-      let desc = "An unexpected error occurred. The development team has been notified automatically.";
-      let helpHref = "https://docs.example.com/troubleshooting";
-      let helpLabel = "View troubleshooting guide";
+      let desc =
+        "An unexpected rendering error occurred. You can retry safely or contact support with the diagnostic snapshot.";
+      let helpHref = "/help-center";
+      let helpLabel = "Help Center";
 
       if (isNetwork) {
-        title = "Connection lost";
-        desc = "We couldn&rsquo;t reach the server. This usually resolves itself in a few seconds.";
-        helpHref = "https://docs.example.com/network-issues";
-        helpLabel = "Network troubleshooting";
+        title = "Connection interrupted";
+        desc =
+          "We could not reach the trading data stream. Retry in a moment or reload the workspace.";
+        helpHref = "/support";
+        helpLabel = "Contact Support";
       } else if (isHydration) {
-        title = "Page mismatch";
-        desc = "The server-rendered HTML didn&rsquo;t match the client. A full reload fixes this.";
-        helpHref = "https://docs.example.com/hydration-errors";
-        helpLabel = "Hydration help";
+        title = "Workspace view mismatch";
+        desc =
+          "The browser view fell out of sync after an update. Reloading the page resolves this.";
       } else if (isChunkLoad) {
-        title = "Update available";
-        desc = "A new version of the app was deployed. Reload to get the latest code.";
-        helpHref = "https://docs.example.com/app-updates";
-        helpLabel = "About updates";
+        title = "Application update available";
+        desc = "A newer build was loaded. Reload the page to refresh workspace assets.";
       }
 
-      return this.props.fallback ?? (
-        <ErrorFallback
-          title={title}
-          description={desc}
-          helpHref={helpHref}
-          helpLabel={helpLabel}
-          onRetry={this.handleRetry}
-          onReload={this.handleReload}
-          onReport={this.handleReport}
-          retrying={this.state.retrying}
-        />
+      return (
+        this.props.fallback ?? (
+          <div className="mx-auto my-8 max-w-xl">
+            <ErrorAlert title={title} description={desc} tone="danger">
+              <div className="mt-3 flex w-full flex-wrap items-center gap-2">
+                <Button
+                  size="sm"
+                  onClick={this.handleRetry}
+                  disabled={this.state.retrying}
+                  className="gap-1.5"
+                >
+                  {this.state.retrying ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                  )}
+                  Try again
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={this.handleReload}
+                  className="gap-1.5"
+                >
+                  <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                  Reload page
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={this.handleCopyDetails}
+                  className="gap-1.5"
+                >
+                  {this.state.copied ? (
+                    <Check className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />
+                  ) : (
+                    <AlertCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                  )}
+                  {this.state.copied ? "Details copied" : "Copy error details"}
+                </Button>
+                <Button size="sm" variant="ghost" asChild>
+                  <Link href={helpHref} className="gap-1.5">
+                    <HelpCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                    {helpLabel}
+                  </Link>
+                </Button>
+              </div>
+            </ErrorAlert>
+          </div>
+        )
       );
     }
+
     return this.props.children;
   }
-}
-
-function ErrorFallback({
-  title,
-  description,
-  helpHref,
-  helpLabel,
-  onRetry,
-  onReload,
-  onReport,
-  retrying,
-}: {
-  title: string;
-  description: string;
-  helpHref: string;
-  helpLabel: string;
-  onRetry: () => void;
-  onReload: () => void;
-  onReport: () => void;
-  retrying: boolean;
-}) {
-  return (
-    <ErrorAlert
-      title={title}
-      description={description}
-      tone="danger"
-      onRetry={() => onRetry()}
-    >
-      <Button onClick={onRetry} disabled={retrying} className="flex-1 gap-2">
-        {retrying ? (
-          <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-        ) : (
-          <RefreshCw className="h-4 w-4" aria-hidden="true" />
-        )}
-        Try again
-      </Button>
-      <Button variant="outline" className="flex-1 gap-2" onClick={onReload}>
-        <RefreshCw className="h-4 w-4" aria-hidden="true" />
-        Reload page
-      </Button>
-      <div className="flex flex-wrap gap-2">
-        <Button variant="ghost" className="flex-1 gap-1.5" onClick={onReport}>
-          <AlertCircle className="h-4 w-4" aria-hidden="true" />
-          Copy error details
-        </Button>
-        <a
-          href={helpHref}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="flex-1 rounded-xl border border-outline-variant px-4 py-2 text-center text-sm font-medium text-on-surface hover:bg-surface-container-low"
-        >
-          <ExternalLink className="mr-1 h-4 w-4 inline" aria-hidden="true" />
-          {helpLabel}
-        </a>
-      </div>
-      <p className="text-center text-[11px] text-muted-foreground">
-        If this persists, contact support with the copied error details.
-      </p>
-    </ErrorAlert>
-  );
 }

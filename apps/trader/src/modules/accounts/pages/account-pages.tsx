@@ -1,22 +1,26 @@
 "use client";
 
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
+  AlertTriangle,
   ArrowRight,
   Award,
   CheckCircle2,
   Eye,
   KeyRound,
   Layers,
+  RotateCcw,
   Scale,
   ShieldCheck,
+  Sparkles,
   Target,
   TrendingUp,
 } from "lucide-react";
 import {
   DEFAULT_SCALING_TIERS,
   computeDrawdownHeadroom,
+  evaluatePhasePromotion,
   resolveScalingMilestone,
   summarizeTradePerformance,
 } from "@pfaas/platform-core";
@@ -33,8 +37,12 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { useToast } from "@/hooks/use-toast";
 import {
+  claimScalingUpgrade,
   getActiveAccount,
+  promoteEvaluationAccount,
+  resetBreachedAccount,
   setActiveAccountId,
   useTraderStore,
 } from "@/lib/trader-store";
@@ -111,7 +119,9 @@ export function MyAccountsPage() {
                 <div>
                   <div className="flex items-center gap-2">
                     <CardTitle className="text-base">{acc.label}</CardTitle>
-                    {acc.id === active.id ? <Badge variant="secondary">Active</Badge> : null}
+                    {acc.id === active.id ? (
+                      <span className="text-xs font-semibold text-primary">Selected</span>
+                    ) : null}
                   </div>
                   <CardDescription className="font-mono text-xs">
                     {acc.id} · {acc.platform} · {acc.server}
@@ -129,7 +139,7 @@ export function MyAccountsPage() {
                     <div className="text-muted-foreground">Return</div>
                     <div
                       className={`font-mono font-semibold tabular-nums ${
-                        returnPct >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-destructive"
+                        returnPct >= 0 ? "text-emerald-700 dark:text-emerald-400" : "text-destructive"
                       }`}
                     >
                       {returnPct >= 0 ? "+" : ""}
@@ -145,7 +155,7 @@ export function MyAccountsPage() {
                 <div className="space-y-1">
                   <div className="flex justify-between text-xs text-muted-foreground">
                     <span>Max Drawdown Utilization</span>
-                    <span className="font-mono">{dd.maxUsedPct}%</span>
+                    <span className="font-mono tabular-nums">{dd.maxUsedPct}%</span>
                   </div>
                   <Progress value={dd.maxUsedPct} className="h-1.5" />
                 </div>
@@ -181,6 +191,7 @@ export function MyAccountsPage() {
 export function AccountDetailPage() {
   const store = useTraderStore();
   const params = useSearchParams();
+  const { toast } = useToast();
   const requestedId = params.get("id");
   const account =
     store.accounts.find((a) => a.id === requestedId) ?? getActiveAccount(store);
@@ -198,6 +209,16 @@ export function AccountDetailPage() {
     highWaterMarkEquity: account.highWaterMarkEquity,
   });
 
+  const handleResetBreached = () => {
+    const refreshed = resetBreachedAccount(account.id);
+    if (refreshed) {
+      toast({
+        title: `Account ${refreshed.id} reset to Phase 1`,
+        description: `Balance restored to ${formatUsd(refreshed.startingBalance)}.`,
+      });
+    }
+  };
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -207,7 +228,7 @@ export function AccountDetailPage() {
         actions={
           <>
             <Button variant="outline" size="sm" asChild>
-              <Link href="/trading-credentials">Credentials</Link>
+              <Link href={`/trading-credentials?id=${account.id}`}>Credentials</Link>
             </Button>
             <Button size="sm" asChild>
               <Link href="/objectives">View Objectives</Link>
@@ -215,6 +236,31 @@ export function AccountDetailPage() {
           </>
         }
       />
+
+      {account.status === "breached" ? (
+        <Card className="border-destructive/40 bg-destructive/5">
+          <CardContent className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-2.5 text-sm">
+              <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-destructive" />
+              <div>
+                <div className="font-semibold text-destructive">Account Breached</div>
+                <p className="text-xs text-muted-foreground">
+                  {account.breachReason ?? "Drawdown guardrail threshold crossed during live trading."}
+                </p>
+              </div>
+            </div>
+            <div className="flex gap-2">
+              <Button variant="outline" size="sm" asChild>
+                <Link href="/account-breach">Full Incident Report</Link>
+              </Button>
+              <Button size="sm" onClick={handleResetBreached}>
+                <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
+                Reset Account (Demo)
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      ) : null}
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <KpiMetricCard label="Current Balance" value={formatUsd(account.balance)} hint={`Login #${account.loginId}`} />
@@ -244,7 +290,7 @@ export function AccountDetailPage() {
         <Card>
           <CardHeader>
             <CardTitle className="text-base">Account Parameters</CardTitle>
-            <CardDescription>Risk & statistical snapshot</CardDescription>
+            <CardDescription>Risk &amp; statistical snapshot</CardDescription>
           </CardHeader>
           <CardContent className="space-y-2.5 text-sm">
             <div className="flex justify-between">
@@ -257,23 +303,23 @@ export function AccountDetailPage() {
             </div>
             <div className="flex justify-between">
               <span className="text-muted-foreground">Trading Days</span>
-              <span className="font-mono font-semibold">
+              <span className="font-mono font-semibold tabular-nums">
                 {account.tradingDaysCompleted} / {account.minTradingDays}
               </span>
             </div>
             <div className="flex justify-between">
               <span className="text-muted-foreground">Closed Trades</span>
-              <span className="font-mono font-semibold">{perf.totalTrades}</span>
+              <span className="font-mono font-semibold tabular-nums">{perf.totalTrades}</span>
             </div>
             <div className="flex justify-between">
               <span className="text-muted-foreground">Win Rate / PF</span>
-              <span className="font-mono font-semibold">
+              <span className="font-mono font-semibold tabular-nums">
                 {perf.winRatePct}% · {perf.profitFactor}
               </span>
             </div>
             <div className="flex justify-between">
               <span className="text-muted-foreground">Expectancy</span>
-              <span className="font-mono font-semibold">{formatUsd(perf.expectancyUsd, true)}</span>
+              <span className="font-mono font-semibold tabular-nums">{formatUsd(perf.expectancyUsd, true)}</span>
             </div>
           </CardContent>
         </Card>
@@ -284,7 +330,11 @@ export function AccountDetailPage() {
 
 export function ObjectivesPage() {
   const store = useTraderStore();
+  const router = useRouter();
+  const { toast } = useToast();
   const active = getActiveAccount(store);
+  const openPosCount = store.positions.filter((p) => p.accountId === active.id).length;
+
   const dd = computeDrawdownHeadroom({
     startingBalance: active.startingBalance,
     balance: active.balance,
@@ -295,6 +345,18 @@ export function ObjectivesPage() {
     profitTargetPct: active.profitTargetPct,
     trailingDrawdown: active.trailingDrawdown,
     highWaterMarkEquity: active.highWaterMarkEquity,
+  });
+
+  const promo = evaluatePhasePromotion({
+    phase: active.phase,
+    status: active.status,
+    startingBalance: active.startingBalance,
+    balance: active.balance,
+    equity: active.equity,
+    profitTargetPct: active.profitTargetPct,
+    tradingDaysCompleted: active.tradingDaysCompleted,
+    minTradingDays: active.minTradingDays,
+    openPositionsCount: openPosCount,
   });
 
   const rows = [
@@ -333,6 +395,19 @@ export function ObjectivesPage() {
     },
   ];
 
+  const handlePromote = (simulatePass = false) => {
+    const res = promoteEvaluationAccount(active.id, { simulatePass });
+    if (!res.ok) {
+      toast({ title: "Promotion blocked", description: res.message, variant: "destructive" });
+      return;
+    }
+    toast({
+      title: res.nextPhase === "funded" ? "Account Funded!" : "Advanced to Phase 2",
+      description: `Certificate ${res.certificateId} generated for ${active.id}.`,
+    });
+    router.push("/evaluation-passed");
+  };
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -341,6 +416,33 @@ export function ObjectivesPage() {
         badge={<AccountPhaseBadge phase={active.phase} />}
       />
       <AccountContextBar />
+
+      {active.phase === "phase_1" || active.phase === "phase_2" ? (
+        <Card className={promo.eligible ? "border-emerald-500/40 bg-emerald-500/5" : "border-primary/25"}>
+          <CardContent className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <div className="flex items-center gap-2 text-sm font-semibold">
+                <Sparkles className="h-4 w-4 text-primary" />
+                <span>
+                  {promo.eligible ? "Ready for Phase Promotion" : "Promotion Readiness"}
+                </span>
+              </div>
+              <p className="mt-0.5 text-xs text-muted-foreground">{promo.reason}</p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {promo.eligible ? (
+                <Button size="sm" onClick={() => handlePromote(false)}>
+                  Claim Phase Upgrade
+                </Button>
+              ) : (
+                <Button size="sm" variant="outline" onClick={() => handlePromote(true)}>
+                  Simulate Target Met &amp; Test Promotion
+                </Button>
+              )}
+            </div>
+          </CardContent>
+        </Card>
+      ) : null}
 
       <Card>
         <CardHeader>
@@ -364,8 +466,8 @@ export function ObjectivesPage() {
               {rows.map((r) => (
                 <TableRow key={r.objective}>
                   <TableCell className="font-medium">{r.objective}</TableCell>
-                  <TableCell className="font-mono text-xs">{r.required}</TableCell>
-                  <TableCell className="font-mono text-xs">{r.current}</TableCell>
+                  <TableCell className="font-mono text-xs tabular-nums">{r.required}</TableCell>
+                  <TableCell className="font-mono text-xs tabular-nums">{r.current}</TableCell>
                   <TableCell className="text-right">
                     <Badge variant={r.passed ? "default" : "secondary"}>
                       {r.passed ? "Passing" : "In Progress"}
@@ -444,6 +546,7 @@ export function RulesPage() {
 
 export function ScalingTrackerPage() {
   const store = useTraderStore();
+  const { toast } = useToast();
   const active = getActiveAccount(store);
   const funded = store.accounts.find((a) => a.phase === "funded") ?? active;
 
@@ -460,18 +563,41 @@ export function ScalingTrackerPage() {
     completedPayouts: funded.completedPayouts,
   });
 
+  const canApplyUpgrade =
+    funded.phase === "funded" &&
+    scaling.currentCapitalUsd > funded.startingBalance;
+
+  const handleClaimUpgrade = () => {
+    const res = claimScalingUpgrade(funded.id);
+    if (!res.ok) {
+      toast({ title: "Upgrade not yet available", description: res.message, variant: "destructive" });
+      return;
+    }
+    toast({
+      title: `Capital Scaled to ${formatUsd(res.newCapitalUsd)}`,
+      description: `Profit split locked at ${res.splitPct}%.`,
+    });
+  };
+
   return (
     <div className="space-y-6">
       <PageHeader
         title="Capital Scaling Plan"
-        description="Track cumulative return and completed payout milestones to unlock 2.0x capital and 90/10 profit splits."
+        description="Track cumulative return ((Equity - Base + Withdrawn) / Base) and completed payouts to unlock 2.0x capital and 90/10 profit splits."
         actions={
-          <Button asChild>
-            <Link href="/payout-request">
-              Request Payout
-              <ArrowRight className="ml-1.5 h-4 w-4" />
-            </Link>
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            {canApplyUpgrade ? (
+              <Button variant="outline" onClick={handleClaimUpgrade}>
+                Claim {scaling.currentTier.name} Capital ({formatUsd(scaling.currentCapitalUsd)})
+              </Button>
+            ) : null}
+            <Button asChild>
+              <Link href="/payout-request">
+                Request Payout
+                <ArrowRight className="ml-1.5 h-4 w-4" />
+              </Link>
+            </Button>
+          </div>
         }
       />
 
@@ -538,14 +664,14 @@ export function ScalingTrackerPage() {
                       <ShieldCheck className="h-4 w-4 text-muted-foreground" />
                     )}
                   </div>
-                  <div className="mt-2 font-mono text-lg font-bold">
+                  <div className="mt-2 font-mono text-lg font-bold tabular-nums">
                     {formatUsd(funded.startingBalance * tier.multiplier)}
                   </div>
                   <div className="mt-1 text-xs text-muted-foreground">
                     {tier.profitSplitPct}% split · {tier.payoutCadenceDays}d cycle
                   </div>
                   <div className="mt-3 border-t pt-2 text-[11px] text-muted-foreground">
-                    Requires +{tier.requiredReturnPct}% return & {tier.requiredPayouts} payouts
+                    Requires +{tier.requiredReturnPct}% return &amp; {tier.requiredPayouts} payouts
                   </div>
                 </div>
               );

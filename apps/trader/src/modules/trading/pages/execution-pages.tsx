@@ -1,20 +1,39 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
   Activity,
+  AlertTriangle,
   ArrowDownUp,
+  BookOpen,
   CandlestickChart,
   Download,
   ExternalLink,
+  Pencil,
+  RefreshCw,
   Search,
   SlidersHorizontal,
 } from "lucide-react";
+import {
+  computeDrawdownHeadroom,
+  computePositionMetrics,
+  evaluateNewsBlackout,
+  getSymbolDecimals,
+  getSymbolPipStep,
+} from "@pfaas/platform-core";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -28,12 +47,17 @@ import {
 } from "@/components/ui/table";
 import { useToast } from "@/hooks/use-toast";
 import {
-  MARKET_WATCH_QUOTES,
+  ECONOMIC_CALENDAR_EVENTS,
   cancelPendingOrder,
-  closeOpenPosition,
+  closeAllAccountPositions,
+  fillPendingOrderNow,
   getActiveAccount,
+  partialClosePosition,
   placeSimulatedOrder,
+  simulateMarketTick,
+  updatePositionStops,
   useTraderStore,
+  type OpenPosition,
 } from "@/lib/trader-store";
 import {
   AccountContextBar,
@@ -42,6 +66,138 @@ import {
   formatUsd,
 } from "@/components/trader/shared";
 
+function defaultLevelsForSymbol(
+  symbol: string,
+  side: "BUY" | "SELL",
+  bid: number,
+  ask: number,
+) {
+  const pip = getSymbolPipStep(symbol);
+  const decimals = getSymbolDecimals(symbol);
+  const entry = side === "BUY" ? ask : bid;
+  const riskPips = symbol === "XAUUSD" ? 90 : symbol === "NAS100" || symbol === "US30" ? 45 : symbol === "BTCUSD" ? 450 : 28;
+  const rewardPips = riskPips * 2;
+  const sl = side === "BUY" ? entry - riskPips * pip : entry + riskPips * pip;
+  const tp = side === "BUY" ? entry + rewardPips * pip : entry - rewardPips * pip;
+  return {
+    sl: String(Number(sl.toFixed(decimals))),
+    tp: String(Number(tp.toFixed(decimals))),
+  };
+}
+
+function MiniPriceActionSvg({
+  symbol,
+  bid,
+  ask,
+  side,
+  stopLoss,
+  takeProfit,
+}: {
+  symbol: string;
+  bid: number;
+  ask: number;
+  side: "BUY" | "SELL";
+  stopLoss: number;
+  takeProfit: number;
+}) {
+  const pip = getSymbolPipStep(symbol);
+  const entry = side === "BUY" ? ask : bid;
+
+  const candles = useMemo(() => {
+    const seedOffset = symbol.split("").reduce((s, ch) => s + ch.charCodeAt(0), 0);
+    const pts: Array<{ o: number; h: number; l: number; c: number }> = [];
+    let prev = entry - pip * 22;
+    for (let i = 0; i < 16; i++) {
+      const wave = Math.sin((i + seedOffset) * 0.72) * 14 * pip + 1.4 * pip;
+      const o = prev;
+      const c = i === 15 ? entry : o + wave;
+      const h = Math.max(o, c) + (Math.abs(Math.cos(i + seedOffset)) * 7 + 3) * pip;
+      const l = Math.min(o, c) - (Math.abs(Math.sin(i + seedOffset)) * 7 + 3) * pip;
+      pts.push({ o, h, l, c });
+      prev = c;
+    }
+    return pts;
+  }, [entry, pip, symbol]);
+
+  const prices = [
+    ...candles.flatMap((c) => [c.h, c.l]),
+    entry,
+    ...(stopLoss > 0 ? [stopLoss] : []),
+    ...(takeProfit > 0 ? [takeProfit] : []),
+  ];
+  const minP = Math.min(...prices);
+  const maxP = Math.max(...prices);
+  const span = Math.max(pip * 4, maxP - minP);
+  const yOf = (val: number) => 154 - ((val - minP) / span) * 134;
+
+  return (
+    <div className="rounded-xl border border-border/80 bg-muted/25 p-3">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <span className="font-mono font-semibold text-foreground">
+          {symbol} Intraday Structure (M15)
+        </span>
+        <div className="flex flex-wrap items-center gap-3 font-mono text-[11px] text-muted-foreground tabular-nums">
+          <span>Entry: {entry}</span>
+          {stopLoss > 0 ? <span className="text-destructive">SL: {stopLoss}</span> : null}
+          {takeProfit > 0 ? <span className="text-emerald-700 dark:text-emerald-400">TP: {takeProfit}</span> : null}
+        </div>
+      </div>
+      <svg
+        viewBox="0 0 600 170"
+        className="h-44 w-full overflow-visible"
+        role="img"
+        aria-label={`${symbol} chart with Entry, Stop Loss, and Take Profit levels`}
+      >
+        {takeProfit > 0 ? (
+          <line
+            x1="0"
+            x2="585"
+            y1={yOf(takeProfit)}
+            y2={yOf(takeProfit)}
+            stroke="#4a7c59"
+            strokeWidth="1.5"
+            strokeDasharray="5 4"
+          />
+        ) : null}
+        <line
+          x1="0"
+          x2="585"
+          y1={yOf(entry)}
+          y2={yOf(entry)}
+          stroke="#705c30"
+          strokeWidth="1.25"
+          strokeDasharray="3 3"
+        />
+        {stopLoss > 0 ? (
+          <line
+            x1="0"
+            x2="585"
+            y1={yOf(stopLoss)}
+            y2={yOf(stopLoss)}
+            stroke="#b54848"
+            strokeWidth="1.5"
+            strokeDasharray="5 4"
+          />
+        ) : null}
+
+        {candles.map((c, idx) => {
+          const x = 22 + idx * 34;
+          const up = c.c >= c.o;
+          const top = Math.min(yOf(c.o), yOf(c.c));
+          const bodyH = Math.max(3, Math.abs(yOf(c.c) - yOf(c.o)));
+          const color = up ? "#4a7c59" : "#b54848";
+          return (
+            <g key={idx}>
+              <line x1={x} x2={x} y1={yOf(c.h)} y2={yOf(c.l)} stroke={color} strokeWidth="1.5" />
+              <rect x={x - 7} y={top} width="14" height={bodyH} rx="2" fill={color} />
+            </g>
+          );
+        })}
+      </svg>
+    </div>
+  );
+}
+
 export function OpenPositionsPage() {
   const store = useTraderStore();
   const { toast } = useToast();
@@ -49,20 +205,49 @@ export function OpenPositionsPage() {
   const positions = store.positions.filter((p) => p.accountId === active.id);
   const pending = store.pendingOrders.filter((o) => o.accountId === active.id);
 
+  const [editingPos, setEditingPos] = useState<OpenPosition | null>(null);
+  const [editSl, setEditSl] = useState("");
+  const [editTp, setEditTp] = useState("");
+
   const totalFloating = positions.reduce((s, p) => s + p.unrealizedPnl, 0);
 
   return (
     <div className="space-y-6">
       <PageHeader
         title="Open Positions & Working Orders"
-        description="Monitor live unrealized P&L, stops, targets, and working limit/stop orders."
+        description="Monitor live unrealized P&L, adjust protective stops, scale out partials, or execute working limit orders."
         actions={
-          <Button asChild>
-            <Link href="/web-terminal">
-              <CandlestickChart className="mr-1.5 h-4 w-4" />
-              New Execution
-            </Link>
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                simulateMarketTick("random");
+                toast({ title: "Market quotes stepped" });
+              }}
+            >
+              <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
+              Step Quotes
+            </Button>
+            {positions.length > 0 ? (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  const count = closeAllAccountPositions(active.id);
+                  toast({ title: `Closed ${count} open position(s) on ${active.id}` });
+                }}
+              >
+                Flatten All
+              </Button>
+            ) : null}
+            <Button size="sm" asChild>
+              <Link href="/web-terminal">
+                <CandlestickChart className="mr-1.5 h-4 w-4" />
+                New Execution
+              </Link>
+            </Button>
+          </div>
         }
       />
       <AccountContextBar />
@@ -103,11 +288,10 @@ export function OpenPositionsPage() {
                   <TableHead>Symbol</TableHead>
                   <TableHead>Side</TableHead>
                   <TableHead>Lots</TableHead>
-                  <TableHead>Entry</TableHead>
-                  <TableHead>Current</TableHead>
+                  <TableHead>Entry → Mark</TableHead>
                   <TableHead>SL / TP</TableHead>
                   <TableHead className="text-right">Net Floating</TableHead>
-                  <TableHead className="text-right">Action</TableHead>
+                  <TableHead className="text-right">Manage</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -115,19 +299,20 @@ export function OpenPositionsPage() {
                   <TableRow key={pos.id}>
                     <TableCell className="font-mono text-xs">{pos.id}</TableCell>
                     <TableCell className="font-mono font-semibold">{pos.symbol}</TableCell>
-                    <TableCell>
-                      <Badge variant={pos.side === "BUY" ? "default" : "secondary"}>
+                    <TableCell className="text-xs font-semibold">
+                      <span className={pos.side === "BUY" ? "text-emerald-700 dark:text-emerald-400" : "text-destructive"}>
                         {pos.side}
-                      </Badge>
+                      </span>
                     </TableCell>
-                    <TableCell className="font-mono">{pos.lots.toFixed(2)}</TableCell>
-                    <TableCell className="font-mono">{pos.openPrice}</TableCell>
-                    <TableCell className="font-mono">{pos.currentPrice}</TableCell>
-                    <TableCell className="font-mono text-xs text-muted-foreground">
+                    <TableCell className="font-mono tabular-nums">{pos.lots.toFixed(2)}</TableCell>
+                    <TableCell className="font-mono text-xs tabular-nums">
+                      {pos.openPrice} → {pos.currentPrice}
+                    </TableCell>
+                    <TableCell className="font-mono text-xs text-muted-foreground tabular-nums">
                       {pos.stopLoss} / {pos.takeProfit}
                     </TableCell>
                     <TableCell
-                      className={`text-right font-mono font-semibold ${
+                      className={`text-right font-mono font-semibold tabular-nums ${
                         pos.unrealizedPnl >= 0
                           ? "text-emerald-600 dark:text-emerald-400"
                           : "text-destructive"
@@ -136,19 +321,52 @@ export function OpenPositionsPage() {
                       {formatUsd(pos.unrealizedPnl, true)}
                     </TableCell>
                     <TableCell className="text-right">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => {
-                          closeOpenPosition(pos.id);
-                          toast({
-                            title: `Position ${pos.id} closed`,
-                            description: `${pos.symbol} settled for ${formatUsd(pos.unrealizedPnl, true)}.`,
-                          });
-                        }}
-                      >
-                        Close Position
-                      </Button>
+                      <div className="flex flex-wrap justify-end gap-1.5">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => {
+                            setEditingPos(pos);
+                            setEditSl(String(pos.stopLoss));
+                            setEditTp(String(pos.takeProfit));
+                          }}
+                        >
+                          <Pencil className="mr-1 h-3 w-3" />
+                          SL/TP
+                        </Button>
+                        {pos.lots >= 0.04 ? (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                              const closed = partialClosePosition(pos.id, 0.5);
+                              toast({
+                                title: `Scaled out 50% of ${pos.symbol}`,
+                                description: closed
+                                  ? `Realized ${formatUsd(closed.netPnl, true)}`
+                                  : undefined,
+                              });
+                            }}
+                          >
+                            Close 50%
+                          </Button>
+                        ) : null}
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => {
+                            const closed = partialClosePosition(pos.id, 1);
+                            toast({
+                              title: `Position ${pos.id} closed`,
+                              description: closed
+                                ? `${pos.symbol} settled for ${formatUsd(closed.netPnl, true)}.`
+                                : undefined,
+                            });
+                          }}
+                        >
+                          Close
+                        </Button>
+                      </div>
                     </TableCell>
                   </TableRow>
                 ))}
@@ -188,12 +406,24 @@ export function OpenPositionsPage() {
                     <TableCell>
                       <Badge variant="outline">{ord.orderType}</Badge>
                     </TableCell>
-                    <TableCell className="font-mono">{ord.lots.toFixed(2)}</TableCell>
-                    <TableCell className="font-mono">{ord.triggerPrice}</TableCell>
-                    <TableCell className="font-mono text-xs text-muted-foreground">
+                    <TableCell className="font-mono tabular-nums">{ord.lots.toFixed(2)}</TableCell>
+                    <TableCell className="font-mono tabular-nums">{ord.triggerPrice}</TableCell>
+                    <TableCell className="font-mono text-xs text-muted-foreground tabular-nums">
                       {ord.stopLoss} / {ord.takeProfit}
                     </TableCell>
                     <TableCell className="space-x-2 text-right">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          const pos = fillPendingOrderNow(ord.id);
+                          toast({
+                            title: pos ? `Filled ${ord.symbol} @ ${ord.triggerPrice}` : "Order not found",
+                          });
+                        }}
+                      >
+                        Simulate Fill
+                      </Button>
                       <Button variant="ghost" size="sm" asChild>
                         <Link href={`/order-detail?id=${ord.id}`}>Inspect</Link>
                       </Button>
@@ -215,6 +445,54 @@ export function OpenPositionsPage() {
           )}
         </CardContent>
       </Card>
+
+      <Dialog open={Boolean(editingPos)} onOpenChange={(open) => !open && setEditingPos(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Modify Protective Stops · {editingPos?.id}</DialogTitle>
+            <DialogDescription>
+              {editingPos?.symbol} {editingPos?.side} {editingPos?.lots}L · Entry {editingPos?.openPrice}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-4 py-2 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="mod-sl">Stop Loss</Label>
+              <Input
+                id="mod-sl"
+                type="number"
+                step="any"
+                value={editSl}
+                onChange={(e) => setEditSl(e.target.value)}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="mod-tp">Take Profit</Label>
+              <Input
+                id="mod-tp"
+                type="number"
+                step="any"
+                value={editTp}
+                onChange={(e) => setEditTp(e.target.value)}
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setEditingPos(null)}>
+              Cancel
+            </Button>
+            <Button
+              onClick={() => {
+                if (!editingPos) return;
+                updatePositionStops(editingPos.id, Number(editSl), Number(editTp));
+                toast({ title: `Updated stops on ${editingPos.id}` });
+                setEditingPos(null);
+              }}
+            >
+              Save Levels
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
@@ -267,7 +545,7 @@ export function TradeHistoryPage({ titleOverride }: { titleOverride?: string }) 
     <div className="space-y-6">
       <PageHeader
         title={titleOverride ?? "Trade History Ledger"}
-        description="Immutable execution log with R-multiple attribution, session tags, and CSV export."
+        description="Immutable execution log with R-multiple attribution, session tags, CSV export, and 1-click journal review."
         actions={
           <Button variant="outline" size="sm" onClick={exportCsv}>
             <Download className="mr-1.5 h-4 w-4" />
@@ -327,7 +605,7 @@ export function TradeHistoryPage({ titleOverride }: { titleOverride?: string }) 
                 <TableHead>Setup</TableHead>
                 <TableHead className="text-right">R-Mult</TableHead>
                 <TableHead className="text-right">Net P&L</TableHead>
-                <TableHead className="text-right">Inspect</TableHead>
+                <TableHead className="text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -335,15 +613,17 @@ export function TradeHistoryPage({ titleOverride }: { titleOverride?: string }) 
                 <TableRow key={t.id}>
                   <TableCell className="font-mono text-xs">{t.id}</TableCell>
                   <TableCell className="font-mono font-semibold">{t.symbol}</TableCell>
-                  <TableCell>
-                    <Badge variant={t.side === "BUY" ? "default" : "secondary"}>{t.side}</Badge>
+                  <TableCell className="text-xs font-semibold">
+                    <span className={t.side === "BUY" ? "text-emerald-700 dark:text-emerald-400" : "text-destructive"}>
+                      {t.side}
+                    </span>
                   </TableCell>
-                  <TableCell className="font-mono">{t.lots.toFixed(2)}</TableCell>
-                  <TableCell className="font-mono text-xs">
+                  <TableCell className="font-mono tabular-nums">{t.lots.toFixed(2)}</TableCell>
+                  <TableCell className="font-mono text-xs tabular-nums">
                     {t.entryPrice} → {t.exitPrice}
                   </TableCell>
                   <TableCell className="text-xs text-muted-foreground">{t.setupTag}</TableCell>
-                  <TableCell className="text-right font-mono text-xs">
+                  <TableCell className="text-right font-mono text-xs tabular-nums">
                     {typeof t.rMultiple === "number"
                       ? `${t.rMultiple >= 0 ? "+" : ""}${t.rMultiple.toFixed(2)}R`
                       : "—"}
@@ -356,12 +636,20 @@ export function TradeHistoryPage({ titleOverride }: { titleOverride?: string }) 
                     {formatUsd(t.netPnl, true)}
                   </TableCell>
                   <TableCell className="text-right">
-                    <Button variant="ghost" size="sm" asChild>
-                      <Link href={`/trade-detail?id=${t.id}`}>
-                        Detail
-                        <ExternalLink className="ml-1 h-3 w-3" />
-                      </Link>
-                    </Button>
+                    <div className="flex justify-end gap-1.5">
+                      <Button variant="ghost" size="sm" asChild>
+                        <Link href={`/trading-journal?tradeId=${t.id}`}>
+                          <BookOpen className="mr-1 h-3 w-3" />
+                          Journal
+                        </Link>
+                      </Button>
+                      <Button variant="ghost" size="sm" asChild>
+                        <Link href={`/trade-detail?id=${t.id}`}>
+                          Detail
+                          <ExternalLink className="ml-1 h-3 w-3" />
+                        </Link>
+                      </Button>
+                    </div>
                   </TableCell>
                 </TableRow>
               ))}
@@ -385,6 +673,7 @@ export function TradeDetailPage() {
   const params = useSearchParams();
   const id = params.get("id");
   const trade = store.closedTrades.find((t) => t.id === id) ?? store.closedTrades[0];
+  const existingJournal = store.journal.find((j) => j.tradeId === trade?.id);
 
   if (!trade) {
     return (
@@ -400,9 +689,17 @@ export function TradeDetailPage() {
         title={`Execution ${trade.id} · ${trade.symbol}`}
         description={`${trade.side} ${trade.lots} lots · ${trade.setupTag} (${trade.session ?? "NY"} Session)`}
         actions={
-          <Button variant="outline" size="sm" asChild>
-            <Link href={`/trade-replay?id=${trade.id}`}>Open Trade Replay</Link>
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" size="sm" asChild>
+              <Link href={`/trade-replay?id=${trade.id}`}>Open Trade Replay</Link>
+            </Button>
+            <Button size="sm" asChild>
+              <Link href={`/trading-journal?tradeId=${trade.id}`}>
+                <BookOpen className="mr-1.5 h-4 w-4" />
+                {existingJournal ? "View Journal Note" : "Journal This Trade"}
+              </Link>
+            </Button>
+          </div>
         }
       />
 
@@ -429,6 +726,31 @@ export function TradeDetailPage() {
           hint={`Comm ${formatUsd(trade.commissionUsd)} · Swap ${formatUsd(trade.swapUsd)}`}
         />
       </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Price Excursion & Risk Boundaries</CardTitle>
+          <CardDescription>
+            Execution trajectory between protective Stop Loss ({trade.stopLoss}) and Take Profit ({trade.takeProfit})
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <MiniPriceActionSvg
+            symbol={trade.symbol}
+            bid={trade.exitPrice}
+            ask={trade.exitPrice}
+            side={trade.side}
+            stopLoss={trade.stopLoss}
+            takeProfit={trade.takeProfit}
+          />
+          {existingJournal ? (
+            <div className="mt-4 rounded-xl border border-border bg-muted/30 p-4 text-sm">
+              <div className="font-semibold text-foreground">{existingJournal.title}</div>
+              <p className="mt-1 text-xs text-muted-foreground">{existingJournal.notes}</p>
+            </div>
+          ) : null}
+        </CardContent>
+      </Card>
     </div>
   );
 }
@@ -444,10 +766,11 @@ export function TradeReplayPage() {
     return <PageHeader title="Trade Replay" description="No trades available to replay." />;
   }
 
+  const midPrice = Number(((trade.entryPrice + trade.exitPrice) / 2).toFixed(getSymbolDecimals(trade.symbol)));
   const timeline = [
     { label: "Pre-Trade Setup Identified", price: trade.entryPrice, note: `Setup: ${trade.setupTag}. Stop loss anchored at ${trade.stopLoss}.` },
     { label: "Order Filled at Market", price: trade.entryPrice, note: `Executed ${trade.side} ${trade.lots} lots during ${trade.session ?? "New York"} session.` },
-    { label: "Mid-Trade Excursion & Risk Check", price: Number(((trade.entryPrice + trade.exitPrice) / 2).toFixed(4)), note: "Unrealized excursion aligned with higher timeframe bias; daily risk cap intact." },
+    { label: "Mid-Trade Excursion & Risk Check", price: midPrice, note: "Unrealized excursion aligned with higher timeframe bias; daily risk cap intact." },
     { label: "Target Exit Settled", price: trade.exitPrice, note: `Closed at ${trade.exitPrice} for ${formatUsd(trade.netPnl, true)} (${trade.rMultiple ?? 1}R).` },
   ];
 
@@ -455,14 +778,21 @@ export function TradeReplayPage() {
     <div className="space-y-6">
       <PageHeader
         title={`Trade Replay — ${trade.id}`}
-        description={`Step-by-step execution playback for ${trade.symbol} (${trade.side})`}
+        description={`Step-by-step candle playback for ${trade.symbol} (${trade.side} ${trade.lots}L)`}
+        actions={
+          <Button variant="outline" size="sm" asChild>
+            <Link href={`/trading-journal?tradeId=${trade.id}`}>Journal This Trade</Link>
+          </Button>
+        }
       />
 
       <Card>
-        <CardHeader className="flex flex-row items-center justify-between">
+        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
           <div>
             <CardTitle className="text-base">{timeline[step].label}</CardTitle>
-            <CardDescription>Snapshot Price: {timeline[step].price}</CardDescription>
+            <CardDescription className="font-mono text-xs">
+              Replay Price: {timeline[step].price} · SL {trade.stopLoss} · TP {trade.takeProfit}
+            </CardDescription>
           </div>
           <div className="flex gap-2">
             <Button
@@ -483,10 +813,18 @@ export function TradeReplayPage() {
           </div>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="rounded-xl border border-border bg-muted/40 p-5 text-sm">
+          <MiniPriceActionSvg
+            symbol={trade.symbol}
+            bid={timeline[step].price}
+            ask={timeline[step].price}
+            side={trade.side}
+            stopLoss={trade.stopLoss}
+            takeProfit={trade.takeProfit}
+          />
+          <div className="rounded-xl border border-border bg-muted/40 p-4 text-sm">
             {timeline[step].note}
           </div>
-          <div className="grid grid-cols-4 gap-2">
+          <div className="grid gap-2 sm:grid-cols-4">
             {timeline.map((t, i) => (
               <button
                 key={t.label}
@@ -524,7 +862,7 @@ export function OrderDetailPage() {
       />
       {order ? (
         <Card>
-          <CardContent className="grid gap-4 pt-6 sm:grid-cols-3 text-sm">
+          <CardContent className="grid gap-4 pt-6 text-sm sm:grid-cols-3">
             <div>
               <div className="text-xs text-muted-foreground">Instrument</div>
               <div className="font-mono font-semibold">{order.symbol} ({order.orderType})</div>
@@ -553,15 +891,22 @@ export function OrderDetailPage() {
 }
 
 export function MarketWatchPage() {
+  const store = useTraderStore();
   return (
     <div className="space-y-6">
       <PageHeader
         title="Market Watch & Spreads"
         description="Live raw institutional quotes, typical spreads, pip values, and session liquidity windows."
         actions={
-          <Button asChild>
-            <Link href="/web-terminal">Open Web Terminal</Link>
-          </Button>
+          <div className="flex gap-2">
+            <Button variant="outline" size="sm" onClick={() => simulateMarketTick("random")}>
+              <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
+              Step Quotes
+            </Button>
+            <Button size="sm" asChild>
+              <Link href="/web-terminal">Open Web Terminal</Link>
+            </Button>
+          </div>
         }
       />
 
@@ -580,14 +925,14 @@ export function MarketWatchPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {MARKET_WATCH_QUOTES.map((q) => (
+              {store.quotes.map((q) => (
                 <TableRow key={q.symbol}>
                   <TableCell className="font-mono font-semibold">{q.symbol}</TableCell>
-                  <TableCell className="font-mono">{q.bid}</TableCell>
-                  <TableCell className="font-mono">{q.ask}</TableCell>
-                  <TableCell className="font-mono text-xs">{q.spreadPips} pips</TableCell>
+                  <TableCell className="font-mono tabular-nums">{q.bid}</TableCell>
+                  <TableCell className="font-mono tabular-nums">{q.ask}</TableCell>
+                  <TableCell className="font-mono text-xs tabular-nums">{q.spreadPips} pips</TableCell>
                   <TableCell
-                    className={`font-mono text-xs font-semibold ${
+                    className={`font-mono text-xs font-semibold tabular-nums ${
                       q.changePct >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-destructive"
                     }`}
                   >
@@ -616,20 +961,71 @@ export function WebTerminalPage() {
   const { toast } = useToast();
   const active = getActiveAccount(store);
 
-  const initialSym = params.get("symbol") ?? "EURUSD";
-  const [symbol, setSymbol] = useState(
-    MARKET_WATCH_QUOTES.some((q) => q.symbol === initialSym) ? initialSym : "EURUSD",
+  const paramSym = params.get("symbol") ?? "EURUSD";
+  const initialQuote =
+    store.quotes.find((q) => q.symbol === paramSym) ?? store.quotes[0];
+  const initialLevels = defaultLevelsForSymbol(
+    initialQuote.symbol,
+    "BUY",
+    initialQuote.bid,
+    initialQuote.ask,
   );
+
+  const [symbol, setSymbol] = useState(initialQuote.symbol);
   const [side, setSide] = useState<"BUY" | "SELL">("BUY");
   const [orderKind, setOrderKind] = useState<"MARKET" | "LIMIT">("MARKET");
   const [lots, setLots] = useState("1.00");
   const [limitPrice, setLimitPrice] = useState("");
-  const [stopLoss, setStopLoss] = useState("1.0780");
-  const [takeProfit, setTakeProfit] = useState("1.0920");
+  const [stopLoss, setStopLoss] = useState(initialLevels.sl);
+  const [takeProfit, setTakeProfit] = useState(initialLevels.tp);
 
   const quote =
-    MARKET_WATCH_QUOTES.find((q) => q.symbol === symbol) ?? MARKET_WATCH_QUOTES[0];
+    store.quotes.find((q) => q.symbol === symbol) ?? store.quotes[0];
   const openPositions = store.positions.filter((p) => p.accountId === active.id);
+  const entryPrice =
+    orderKind === "LIMIT" && Number(limitPrice) > 0
+      ? Number(limitPrice)
+      : side === "BUY"
+        ? quote.ask
+        : quote.bid;
+
+  const previewMetrics = computePositionMetrics({
+    symbol: quote.symbol,
+    side,
+    lots: Math.max(0.01, Number(lots) || 0.1),
+    entryPrice,
+    currentPrice: entryPrice,
+    stopLoss: Number(stopLoss) || 0,
+    takeProfit: Number(takeProfit) || 0,
+    pipValuePerLot: quote.pipValuePerLot,
+    contractSizeUsd: quote.contractSizeUsd,
+    leverage: active.leverage,
+  });
+
+  const dd = computeDrawdownHeadroom({
+    startingBalance: active.startingBalance,
+    balance: active.balance,
+    equity: active.equity,
+    dailyStartEquity: active.dailyStartEquity,
+    maxDailyLossPct: active.maxDailyLossPct,
+    maxDrawdownPct: active.maxDrawdownPct,
+    profitTargetPct: active.profitTargetPct,
+    trailingDrawdown: active.trailingDrawdown,
+    highWaterMarkEquity: active.highWaterMarkEquity,
+  });
+
+  const newsGuard = evaluateNewsBlackout(ECONOMIC_CALENDAR_EVENTS, 5);
+  const pctOfDailyBuffer =
+    dd.dailyBufferUsd > 0 ? Math.round((previewMetrics.riskUsd / dd.dailyBufferUsd) * 100) : 100;
+
+  const switchSymbolOrSide = (nextSymbol: string, nextSide: "BUY" | "SELL") => {
+    const q = store.quotes.find((item) => item.symbol === nextSymbol) ?? quote;
+    const lv = defaultLevelsForSymbol(nextSymbol, nextSide, q.bid, q.ask);
+    setSymbol(nextSymbol);
+    setSide(nextSide);
+    setStopLoss(lv.sl);
+    setTakeProfit(lv.tp);
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -657,79 +1053,115 @@ export function WebTerminalPage() {
     <div className="space-y-6">
       <PageHeader
         title="Web Execution Terminal"
-        description="Instant paper-execution order ticket bridged directly to your active trader ledger."
+        description="Paper-execution workstation with interactive SL/TP structure chart, pre-trade drawdown guard, and instant fills."
         actions={
-          <Button variant="outline" size="sm" asChild>
-            <Link href="/risk-calculator">
-              <SlidersHorizontal className="mr-1.5 h-4 w-4" />
-              Size via Risk Calculator
-            </Link>
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                simulateMarketTick("random");
+                toast({ title: "Simulated market tick applied" });
+              }}
+            >
+              <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
+              Step Market Quotes
+            </Button>
+            <Button variant="outline" size="sm" asChild>
+              <Link href="/risk-calculator">
+                <SlidersHorizontal className="mr-1.5 h-4 w-4" />
+                Risk Calculator
+              </Link>
+            </Button>
+          </div>
         }
       />
       <AccountContextBar />
 
-      <div className="grid gap-6 lg:grid-cols-3">
-        <Card className="lg:col-span-2">
-          <CardHeader>
-            <CardTitle className="flex items-center justify-between text-base">
-              <span className="flex items-center gap-2">
-                <Activity className="h-4 w-4 text-primary" />
-                Instrument Watchlist
-              </span>
-              <span className="font-mono text-xs text-muted-foreground">
-                Selected: {quote.symbol} ({quote.bid} / {quote.ask})
-              </span>
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Symbol</TableHead>
-                  <TableHead>Bid</TableHead>
-                  <TableHead>Ask</TableHead>
-                  <TableHead>Spread</TableHead>
-                  <TableHead className="text-right">Select</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {MARKET_WATCH_QUOTES.map((q) => (
-                  <TableRow
-                    key={q.symbol}
-                    className={q.symbol === symbol ? "bg-primary/5" : undefined}
-                  >
-                    <TableCell className="font-mono font-semibold">{q.symbol}</TableCell>
-                    <TableCell className="font-mono">{q.bid}</TableCell>
-                    <TableCell className="font-mono">{q.ask}</TableCell>
-                    <TableCell className="font-mono text-xs">{q.spreadPips}</TableCell>
-                    <TableCell className="text-right">
-                      <Button
-                        variant={q.symbol === symbol ? "default" : "outline"}
-                        size="sm"
-                        onClick={() => {
-                          setSymbol(q.symbol);
-                          setStopLoss(String(Number((q.bid * 0.996).toFixed(3))));
-                          setTakeProfit(String(Number((q.ask * 1.008).toFixed(3))));
-                        }}
-                      >
-                        {q.symbol === symbol ? "Active" : "Load"}
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </CardContent>
-        </Card>
+      {active.phase === "funded" && newsGuard.restrictedActive && newsGuard.activeEvent ? (
+        <div className="flex flex-col gap-2 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-2">
+            <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+            <span>
+              <strong>Funded News Guardrail:</strong> {newsGuard.activeEvent.title} (
+              {newsGuard.activeEvent.currency}) in {newsGuard.activeEvent.minutesUntil}m. Avoid new{" "}
+              {newsGuard.activeEvent.currency}-correlated entries inside ±5m window.
+            </span>
+          </div>
+          <Link href="/economic-calendar" className="font-semibold text-primary whitespace-nowrap hover:underline">
+            Calendar
+          </Link>
+        </div>
+      ) : null}
 
-        <Card>
+      <div className="grid gap-6 lg:grid-cols-3">
+        <div className="space-y-5 lg:col-span-2">
+          <MiniPriceActionSvg
+            symbol={quote.symbol}
+            bid={quote.bid}
+            ask={quote.ask}
+            side={side}
+            stopLoss={Number(stopLoss) || 0}
+            takeProfit={Number(takeProfit) || 0}
+          />
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center justify-between text-base">
+                <span className="flex items-center gap-2">
+                  <Activity className="h-4 w-4 text-primary" />
+                  Instrument Watchlist
+                </span>
+                <span className="font-mono text-xs text-muted-foreground tabular-nums">
+                  {quote.symbol}: {quote.bid} / {quote.ask}
+                </span>
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Symbol</TableHead>
+                    <TableHead>Bid</TableHead>
+                    <TableHead>Ask</TableHead>
+                    <TableHead>Spread</TableHead>
+                    <TableHead className="text-right">Select</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {store.quotes.map((q) => (
+                    <TableRow
+                      key={q.symbol}
+                      className={q.symbol === symbol ? "bg-primary/5" : undefined}
+                    >
+                      <TableCell className="font-mono font-semibold">{q.symbol}</TableCell>
+                      <TableCell className="font-mono tabular-nums">{q.bid}</TableCell>
+                      <TableCell className="font-mono tabular-nums">{q.ask}</TableCell>
+                      <TableCell className="font-mono text-xs tabular-nums">{q.spreadPips}</TableCell>
+                      <TableCell className="text-right">
+                        <Button
+                          variant={q.symbol === symbol ? "default" : "outline"}
+                          size="sm"
+                          onClick={() => switchSymbolOrSide(q.symbol, side)}
+                        >
+                          {q.symbol === symbol ? "Active" : "Load"}
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+        </div>
+
+        <Card className="h-fit">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
               <ArrowDownUp className="h-4 w-4 text-primary" />
               Order Ticket · {symbol}
             </CardTitle>
-            <CardDescription>
+            <CardDescription className="font-mono text-xs">
               Spread {quote.spreadPips} pips · Pip value ${quote.pipValuePerLot}/lot
             </CardDescription>
           </CardHeader>
@@ -739,27 +1171,29 @@ export function WebTerminalPage() {
                 <Button
                   type="button"
                   variant={side === "BUY" ? "default" : "outline"}
-                  onClick={() => setSide("BUY")}
+                  onClick={() => switchSymbolOrSide(symbol, "BUY")}
+                  className="font-mono text-xs"
                 >
                   BUY @ {quote.ask}
                 </Button>
                 <Button
                   type="button"
                   variant={side === "SELL" ? "destructive" : "outline"}
-                  onClick={() => setSide("SELL")}
+                  onClick={() => switchSymbolOrSide(symbol, "SELL")}
+                  className="font-mono text-xs"
                 >
                   SELL @ {quote.bid}
                 </Button>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1.5">
+                <div className="min-w-0 space-y-1.5">
                   <Label>Order Type</Label>
                   <Select
                     value={orderKind}
                     onValueChange={(v) => setOrderKind(v as "MARKET" | "LIMIT")}
                   >
-                    <SelectTrigger>
+                    <SelectTrigger className="w-full">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -768,7 +1202,7 @@ export function WebTerminalPage() {
                     </SelectContent>
                   </Select>
                 </div>
-                <div className="space-y-1.5">
+                <div className="min-w-0 space-y-1.5">
                   <Label htmlFor="wt-lots">Volume (Lots)</Label>
                   <Input
                     id="wt-lots"
@@ -779,6 +1213,23 @@ export function WebTerminalPage() {
                     onChange={(e) => setLots(e.target.value)}
                   />
                 </div>
+              </div>
+
+              <div className="flex flex-wrap gap-1.5">
+                {["0.25", "0.50", "1.00", "2.00"].map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() => setLots(preset)}
+                    className={`rounded-md border px-2 py-1 font-mono text-[11px] transition ${
+                      lots === preset
+                        ? "border-primary bg-primary/10 font-semibold text-primary"
+                        : "border-border text-muted-foreground hover:bg-muted"
+                    }`}
+                  >
+                    {preset}L
+                  </button>
+                ))}
               </div>
 
               {orderKind === "LIMIT" ? (
@@ -796,7 +1247,7 @@ export function WebTerminalPage() {
               ) : null}
 
               <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1.5">
+                <div className="min-w-0 space-y-1.5">
                   <Label htmlFor="wt-sl">Stop Loss</Label>
                   <Input
                     id="wt-sl"
@@ -806,7 +1257,7 @@ export function WebTerminalPage() {
                     onChange={(e) => setStopLoss(e.target.value)}
                   />
                 </div>
-                <div className="space-y-1.5">
+                <div className="min-w-0 space-y-1.5">
                   <Label htmlFor="wt-tp">Take Profit</Label>
                   <Input
                     id="wt-tp"
@@ -818,7 +1269,28 @@ export function WebTerminalPage() {
                 </div>
               </div>
 
-              <Button type="submit" className="w-full">
+              <div className="space-y-1.5 rounded-lg border border-border bg-muted/35 p-3 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="whitespace-nowrap text-muted-foreground">SL Risk ({previewMetrics.slPips}p)</span>
+                  <span className="whitespace-nowrap font-mono font-semibold text-destructive tabular-nums">
+                    -{formatUsd(previewMetrics.riskUsd)} ({pctOfDailyBuffer}%)
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="whitespace-nowrap text-muted-foreground">TP Reward ({previewMetrics.tpPips}p)</span>
+                  <span className="whitespace-nowrap font-mono font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums">
+                    +{formatUsd(previewMetrics.rewardUsd)}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="whitespace-nowrap text-muted-foreground">R:R / Margin</span>
+                  <span className="whitespace-nowrap font-mono tabular-nums">
+                    1:{previewMetrics.riskRewardRatio} · {formatUsd(previewMetrics.marginRequiredUsd)}
+                  </span>
+                </div>
+              </div>
+
+              <Button type="submit" className="w-full" disabled={active.status === "breached" || active.status === "locked"}>
                 Submit {orderKind} {side}
               </Button>
             </form>
@@ -843,12 +1315,34 @@ export function WebTerminalPage() {
                   <span>
                     <strong className="font-mono">{p.symbol}</strong> {p.side} {p.lots}L
                   </span>
-                  <span className="font-mono font-semibold">
+                  <span
+                    className={`font-mono font-semibold tabular-nums ${
+                      p.unrealizedPnl >= 0 ? "text-emerald-700 dark:text-emerald-400" : "text-destructive"
+                    }`}
+                  >
                     {formatUsd(p.unrealizedPnl, true)}
                   </span>
-                  <Button variant="outline" size="sm" onClick={() => closeOpenPosition(p.id)}>
-                    Close
-                  </Button>
+                  <div className="flex gap-1.5">
+                    {p.lots >= 0.04 ? (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => partialClosePosition(p.id, 0.5)}
+                      >
+                        50%
+                      </Button>
+                    ) : null}
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        partialClosePosition(p.id, 1);
+                        toast({ title: `Closed ${p.symbol} (${p.id})` });
+                      }}
+                    >
+                      Close
+                    </Button>
+                  </div>
                 </div>
               ))}
             </div>

@@ -9,18 +9,23 @@ import {
   CheckCircle2,
   Clock3,
   Lock,
+  PenLine,
+  RotateCcw,
   ShieldCheck,
   UserCheck,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import {
   getActiveAccount,
+  resetBreachedAccount,
+  signFundedAgreement,
   submitKycVerification,
   useTraderStore,
   type KycState,
@@ -117,7 +122,7 @@ export function VerificationPage() {
         }
       />
 
-      <div className="grid grid-cols-3 gap-3 max-w-2xl">
+      <div className="grid max-w-2xl grid-cols-3 gap-3">
         {[
           { n: 1 as const, label: "1. Identity Details" },
           { n: 2 as const, label: "2. Document & Liveness" },
@@ -153,13 +158,15 @@ export function VerificationPage() {
           ) : step === 2 ? (
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="grid gap-4 sm:grid-cols-2">
-                <div className="space-y-1.5">
+                <div className="min-w-0 space-y-1.5">
                   <Label>Government ID Type</Label>
                   <Select
                     value={docType}
                     onValueChange={(v) => setDocType(v as KycState["documentType"])}
                   >
-                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectTrigger className="w-full truncate">
+                      <SelectValue />
+                    </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="Passport">Passport</SelectItem>
                       <SelectItem value="National ID">National ID</SelectItem>
@@ -178,7 +185,7 @@ export function VerificationPage() {
                 </div>
               </div>
               <div className="rounded-lg border border-dashed border-border p-4 text-xs text-muted-foreground">
-                Liveness selfie check & utility bill address match attached for {fullName}.
+                Liveness selfie check &amp; utility bill address match attached for {fullName}.
               </div>
               <div className="flex gap-2">
                 <Button type="button" variant="outline" onClick={() => setStep(1)}>
@@ -250,37 +257,123 @@ export function AccountProvisioningPage() {
 }
 
 export function EvaluationPassedPage() {
+  const store = useTraderStore();
+  const { toast } = useToast();
+  const agreementDoc =
+    store.documents.find((d) => d.kind === "agreement") ?? store.documents[0];
+  const latestCert = store.documents.find((d) => d.kind === "certificate");
+  const isSigned = agreementDoc
+    ? store.signedAgreementIds.includes(agreementDoc.id)
+    : false;
+  const [agreeChecked, setAgreeChecked] = useState(isSigned);
+
+  const handleSign = () => {
+    if (!agreementDoc || !agreeChecked) return;
+    signFundedAgreement(agreementDoc.id);
+    toast({
+      title: "Funded Trader Agreement Signed",
+      description: `Counter-signed on ${new Date().toISOString().slice(0, 10)}. Live payouts & scaling enabled.`,
+    });
+  };
+
   return (
     <div className="space-y-6">
       <PageHeader
         title="Evaluation Passed"
-        description="Your funded agreement and live credentials are ready."
+        description="Review your official certificate, sign the Funded Trader Services Agreement, and confirm KYC."
       />
-      <Card className="max-w-xl border-emerald-500/40 bg-emerald-500/5">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-lg">
-            <Award className="h-5 w-5 text-emerald-600" />
-            Congratulations — Evaluation Target Achieved
-          </CardTitle>
-          <CardDescription>Sign your funded trader agreement and verify KYC to activate payouts.</CardDescription>
-        </CardHeader>
-        <CardContent className="flex gap-3">
-          <Button asChild>
-            <Link href="/verification">Confirm KYC Status</Link>
-          </Button>
-          <Button variant="outline" asChild>
-            <Link href="/certificates">View Certificates</Link>
-          </Button>
-        </CardContent>
-      </Card>
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Card className="border-emerald-500/40 bg-emerald-500/5">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-lg">
+              <Award className="h-5 w-5 text-emerald-600" />
+              Congratulations — Evaluation Target Achieved
+            </CardTitle>
+            <CardDescription>
+              {latestCert
+                ? `${latestCert.title} (${latestCert.refCode})`
+                : "Your funded agreement and live credentials are ready."}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="rounded-lg border border-border/70 bg-background/70 p-3 text-xs text-muted-foreground">
+              Issued to <strong className="text-foreground">{store.profile.fullName}</strong> ({store.profile.traderId}). Your updated account phase and login credentials are synced in the Trading Accounts hub.
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button asChild>
+                <Link href="/verification">Confirm KYC Status</Link>
+              </Button>
+              {latestCert ? (
+                <Button variant="outline" asChild>
+                  <Link href={`/document-viewer?id=${latestCert.id}`}>Open Official Certificate</Link>
+                </Button>
+              ) : (
+                <Button variant="outline" asChild>
+                  <Link href="/certificates">View Certificates</Link>
+                </Button>
+              )}
+            </div>
+          </CardContent>
+        </Card>
+
+        {agreementDoc ? (
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">{agreementDoc.title}</CardTitle>
+              <CardDescription>{agreementDoc.subtitle} · Ref {agreementDoc.refCode}</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                By counter-signing below, you confirm independent contractor status, acknowledge the ±5 minute tier-1 news blackout window on Funded accounts, and authorize profit split distributions to your verified withdrawal methods.
+              </p>
+              <div className="flex items-center gap-2">
+                <Checkbox
+                  id="eval-sign-agree"
+                  checked={agreeChecked}
+                  disabled={isSigned}
+                  onCheckedChange={(v) => setAgreeChecked(Boolean(v))}
+                />
+                <Label htmlFor="eval-sign-agree" className="text-xs">
+                  I accept the Funded Trader Services Agreement ({agreementDoc.refCode})
+                </Label>
+              </div>
+              {isSigned ? (
+                <div className="inline-flex items-center gap-1.5 text-sm font-semibold text-emerald-700 dark:text-emerald-400">
+                  <CheckCircle2 className="h-4 w-4" />
+                  Agreement Executed &amp; Archived in Vault
+                </div>
+              ) : (
+                <Button size="sm" disabled={!agreeChecked} onClick={handleSign}>
+                  <PenLine className="mr-1.5 h-4 w-4" />
+                  Sign Funded Trader Agreement
+                </Button>
+              )}
+            </CardContent>
+          </Card>
+        ) : null}
+      </div>
     </div>
   );
 }
 
 export function AccountBreachPage() {
   const store = useTraderStore();
+  const router = useRouter();
+  const { toast } = useToast();
   const breached =
     store.accounts.find((a) => a.status === "breached") ?? getActiveAccount(store);
+
+  const handleReset = () => {
+    const refreshed = resetBreachedAccount(breached.id);
+    if (!refreshed) return;
+    toast({
+      title: `Account ${refreshed.id} Reset Completed`,
+      description: "Phase 1 balance and drawdown limits restored.",
+    });
+    router.push(`/account-detail?id=${refreshed.id}`);
+  };
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -298,10 +391,14 @@ export function AccountBreachPage() {
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-wrap gap-3">
-          <Button asChild>
-            <Link href="/marketplace">Start New Challenge (10% Reset Discount)</Link>
+          <Button onClick={handleReset}>
+            <RotateCcw className="mr-1.5 h-4 w-4" />
+            Reset Account Now (-10% Demo Reset)
           </Button>
           <Button variant="outline" asChild>
+            <Link href="/marketplace">Start New Challenge (10% Reset Discount)</Link>
+          </Button>
+          <Button variant="ghost" asChild>
             <Link href="/risk-consultation">Book Free Risk Desk Review</Link>
           </Button>
         </CardContent>
@@ -321,7 +418,7 @@ export function AccountLockedPage() {
         <CardContent className="flex flex-col items-start gap-4 py-6">
           <div className="flex items-center gap-2 font-semibold">
             <Lock className="h-5 w-5 text-amber-600" />
-            Action Required by Risk & Compliance
+            Action Required by Risk &amp; Compliance
           </div>
           <p className="text-sm text-muted-foreground">
             Please verify recent KYC documentation or reply to your open support inquiry to lift the lock.

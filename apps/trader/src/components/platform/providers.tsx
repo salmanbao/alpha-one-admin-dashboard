@@ -1,51 +1,61 @@
 "use client";
 
-/**
- * Trader App — Root Providers
- *
- * Mounts the platform context (tenant + auth + router) with trader-only
- * demo data, plus the toaster. No boot screen — the trader shell is
- * intentionally minimal.
- */
-
-import { useEffect } from "react";
-import { PlatformProvider } from "@pfaas/platform-core";
+import { useEffect, useMemo } from "react";
+import {
+  DEFAULT_AUTH_USER,
+  DEFAULT_TENANT_CONTEXT,
+  PlatformProvider,
+} from "@pfaas/platform-core";
 import { Toaster } from "@/components/ui/toaster";
-import { applyThemeMode } from "@/lib/platform/theme-engine";
-import { AccountProvider } from "@/lib/platform/account-context";
-import { TradingProvider } from "@/lib/trading/trading-context";
-import { ComplianceEngine } from "@/lib/compliance/compliance-engine";
-import { terraTenant, terraUser } from "@/lib/fixtures/terra-fixtures";
+import { ErrorBoundary } from "@/components/platform/error-boundary";
+import { useTraderStore } from "@/lib/trader-store";
 
 export function Providers({ children }: { children: React.ReactNode }) {
-  // Initialize theme mode consistently (light by default; dark toggled via
-  // the same applyThemeMode mechanism used by prop-admin and platform-admin).
+  const store = useTraderStore();
+
   useEffect(() => {
-    if (typeof window === "undefined") return;
-    try {
-      const stored = window.localStorage.getItem("pfaas:theme");
-      applyThemeMode(stored === "dark" ? "dark" : "light");
-    } catch { /* ignore */ }
-  }, []);
+    if (typeof document === "undefined") return;
+    document.documentElement.classList.toggle("dark", Boolean(store.profile.darkMode));
+  }, [store.profile.darkMode]);
+
+  const initialUser = useMemo(
+    () => ({
+      ...DEFAULT_AUTH_USER,
+      id: "trader-alex",
+      tenantId: store.profile.tenantId,
+      traderId: store.profile.traderId,
+      name: store.profile.fullName,
+      email: store.profile.email,
+      initials: store.profile.fullName
+        .split(" ")
+        .map((part) => part[0] ?? "")
+        .join("")
+        .slice(0, 2)
+        .toUpperCase(),
+    }),
+    [store.profile.email, store.profile.fullName, store.profile.tenantId, store.profile.traderId],
+  );
+
+  const initialTenant = useMemo(
+    () => ({
+      ...DEFAULT_TENANT_CONTEXT,
+      id: store.profile.tenantId,
+      name: store.profile.tenantName,
+      branding: {
+        ...DEFAULT_TENANT_CONTEXT.branding,
+        name: store.profile.tenantName,
+      },
+    }),
+    [store.profile.tenantId, store.profile.tenantName],
+  );
+
   return (
     <PlatformProvider
-      initialUser={terraUser}
-      initialTenant={terraTenant}
-      initialTenants={[]}
+      initialUser={initialUser}
+      initialTenant={initialTenant}
+      initialTenants={[initialTenant]}
     >
-      {/* Active trading account — one source of truth for every
-          account-scoped trader screen (see lib/platform/account-context).
-          TradingProvider holds the mock live session (positions/orders)
-          on top of the fixture data. */}
-      <AccountProvider>
-        <TradingProvider>
-          {/* R7 I2 — re-evaluates compliance rules whenever the trading
-              store changes; new breaks persist to pfaas:trader:compliance
-              and emit compliance.* events the inbox bridge consumes. */}
-          <ComplianceEngine />
-          {children}
-        </TradingProvider>
-      </AccountProvider>
+      <ErrorBoundary>{children}</ErrorBoundary>
       <Toaster />
     </PlatformProvider>
   );

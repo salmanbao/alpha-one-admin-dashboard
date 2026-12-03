@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   AlertCircle,
+  AlertTriangle,
   CheckCircle2,
   CreditCard,
   ShieldCheck,
@@ -76,15 +77,15 @@ export function MarketplacePage() {
           <Card key={plan.id} className={plan.popular ? "border-primary ring-1 ring-primary/30" : ""}>
             <CardHeader>
               <div className="flex items-center justify-between gap-2">
-                <Badge variant="outline">{plan.model}</Badge>
+                <span className="text-xs font-medium text-muted-foreground">{plan.model}</span>
                 {plan.popular ? (
                   <Badge className="bg-primary text-primary-foreground">
                     <Sparkles className="mr-1 h-3 w-3" />
-                    Most Popular
+                    Popular
                   </Badge>
                 ) : null}
               </div>
-              <CardTitle className="mt-2 text-lg">{plan.name}</CardTitle>
+              <CardTitle className="mt-1.5 text-lg">{plan.name}</CardTitle>
               <CardDescription>
                 Up to {plan.profitSplitPct}% profit split · {plan.payoutCadence}
               </CardDescription>
@@ -93,13 +94,13 @@ export function MarketplacePage() {
               <div className="flex items-baseline justify-between border-y border-border/70 py-3">
                 <div>
                   <div className="text-xs text-muted-foreground">Account Capital</div>
-                  <div className="font-serif text-xl font-semibold">
+                  <div className="font-serif text-xl font-semibold tabular-nums">
                     {formatUsd(plan.accountSizeUsd)}
                   </div>
                 </div>
                 <div className="text-right">
                   <div className="text-xs text-muted-foreground">One-time Fee</div>
-                  <div className="font-serif text-2xl font-bold text-primary">
+                  <div className="font-serif text-2xl font-bold tabular-nums text-primary">
                     ${plan.priceUsd}
                   </div>
                 </div>
@@ -165,37 +166,106 @@ export function ChallengeDetailPage() {
         title={plan.name}
         description={`${plan.model} · ${formatUsd(plan.accountSizeUsd)} capital allocation`}
         actions={
-          <Button asChild>
-            <Link href={`/checkout?plan=${plan.id}`}>Proceed to Checkout (${plan.priceUsd})</Link>
-          </Button>
+          <div className="flex gap-2">
+            <Button variant="outline" asChild>
+              <Link href="/challenge-comparison">Compare All Plans</Link>
+            </Button>
+            <Button asChild>
+              <Link href={`/checkout?plan=${plan.id}`}>Proceed to Checkout (${plan.priceUsd})</Link>
+            </Button>
+          </div>
         }
       />
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Program Specifications</CardTitle>
+          <CardTitle className="text-base">Phase Progression Matrix</CardTitle>
+          <CardDescription>Transparent targets, loss allowances, and payout terms across every stage</CardDescription>
         </CardHeader>
-        <CardContent className="grid gap-4 sm:grid-cols-3 text-sm">
-          <div>
-            <div className="text-xs text-muted-foreground">Phase 1 / Phase 2 Target</div>
-            <div className="font-mono font-semibold">
-              {plan.profitTargetStep1Pct}%{plan.profitTargetStep2Pct ? ` / ${plan.profitTargetStep2Pct}%` : " (Single Phase)"}
-            </div>
-          </div>
-          <div>
-            <div className="text-xs text-muted-foreground">Daily / Max Drawdown</div>
-            <div className="font-mono font-semibold">
-              {plan.maxDailyLossPct}% / {plan.maxDrawdownPct}% ({plan.trailingDrawdown ? "Trailing" : "Static"})
-            </div>
-          </div>
-          <div>
-            <div className="text-xs text-muted-foreground">Payout Cadence & Split</div>
-            <div className="font-mono font-semibold">
-              {plan.profitSplitPct}% · {plan.payoutCadence}
-            </div>
-          </div>
+        <CardContent>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Rule Parameter</TableHead>
+                <TableHead>Phase 1</TableHead>
+                <TableHead>{plan.profitTargetStep2Pct ? "Phase 2" : "Funded Live"}</TableHead>
+                {plan.profitTargetStep2Pct ? <TableHead>Funded Live</TableHead> : null}
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              <TableRow>
+                <TableCell className="font-medium">Profit Target</TableCell>
+                <TableCell className="font-mono">
+                  {plan.profitTargetStep1Pct > 0 ? `+${plan.profitTargetStep1Pct}%` : "Instant"}
+                </TableCell>
+                <TableCell className="font-mono">
+                  {plan.profitTargetStep2Pct ? `+${plan.profitTargetStep2Pct}%` : "Uncapped"}
+                </TableCell>
+                {plan.profitTargetStep2Pct ? <TableCell className="font-mono">Uncapped</TableCell> : null}
+              </TableRow>
+              <TableRow>
+                <TableCell className="font-medium">Daily Loss Cap (22:00 UTC)</TableCell>
+                <TableCell className="font-mono">{plan.maxDailyLossPct}%</TableCell>
+                <TableCell className="font-mono">{plan.maxDailyLossPct}%</TableCell>
+                {plan.profitTargetStep2Pct ? (
+                  <TableCell className="font-mono">{plan.maxDailyLossPct}%</TableCell>
+                ) : null}
+              </TableRow>
+              <TableRow>
+                <TableCell className="font-medium">Max Overall Drawdown</TableCell>
+                <TableCell className="font-mono">
+                  {plan.maxDrawdownPct}% ({plan.trailingDrawdown ? "Trailing" : "Static"})
+                </TableCell>
+                <TableCell className="font-mono">{plan.maxDrawdownPct}%</TableCell>
+                {plan.profitTargetStep2Pct ? (
+                  <TableCell className="font-mono">{plan.maxDrawdownPct}%</TableCell>
+                ) : null}
+              </TableRow>
+              <TableRow>
+                <TableCell className="font-medium">Minimum Trading Days</TableCell>
+                <TableCell className="font-mono">{plan.minTradingDays} days</TableCell>
+                <TableCell className="font-mono">
+                  {plan.profitTargetStep2Pct ? `${plan.minTradingDays} days` : "3 days"}
+                </TableCell>
+                {plan.profitTargetStep2Pct ? <TableCell className="font-mono">4 days / cycle</TableCell> : null}
+              </TableRow>
+              <TableRow>
+                <TableCell className="font-medium">Trader Profit Split &amp; Cadence</TableCell>
+                <TableCell className="text-xs text-muted-foreground">Evaluation</TableCell>
+                <TableCell className="font-mono">
+                  {plan.profitTargetStep2Pct ? "Evaluation" : `${plan.profitSplitPct}% · ${plan.payoutCadence}`}
+                </TableCell>
+                {plan.profitTargetStep2Pct ? (
+                  <TableCell className="font-mono">
+                    {plan.profitSplitPct}% · {plan.payoutCadence}
+                  </TableCell>
+                ) : null}
+              </TableRow>
+            </TableBody>
+          </Table>
         </CardContent>
       </Card>
+
+      <div className="grid gap-4 md:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Drawdown Mechanics</CardTitle>
+          </CardHeader>
+          <CardContent className="text-sm text-muted-foreground">
+            {plan.trailingDrawdown
+              ? "Trailing drawdown follows your highest closed or intraday high-water-mark equity until locked at initial starting capital."
+              : "Static drawdown remains fixed at initial starting capital regardless of unrealized or closed account gains."}
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Execution Policies</CardTitle>
+          </CardHeader>
+          <CardContent className="text-sm text-muted-foreground">
+            1:{plan.leverage} maximum leverage across FX, Metals &amp; Indices. Expert Advisors and weekend holding permitted on Standard/Pro plans; ±5 min tier-1 news restriction applies on Funded Live stage.
+          </CardContent>
+        </Card>
+      </div>
     </div>
   );
 }
@@ -259,7 +329,6 @@ export function CheckoutPage() {
   const router = useRouter();
   const { toast } = useToast();
 
-  // Live subscription to shared Platform Admin + Prop Firm Admin checkout payment rail governance
   useSyncExternalStore(
     subscribeCheckoutMethods,
     getCheckoutMethodsVersion,
@@ -288,6 +357,9 @@ export function CheckoutPage() {
     methods[0]?.id ?? "card",
   );
   const chosenMethod = methods.find((m) => m.id === selectedMethodId) ?? methods[0];
+  const kycCheckoutGate = Boolean(
+    chosenMethod?.kycRequiredBeforeCheckout && store.kyc.status !== "verified",
+  );
   const surchargeUsd = chosenMethod?.passFeeToTrader
     ? Number(((subtotal * chosenMethod.traderFeeSurchargePct) / 100).toFixed(2))
     : 0;
@@ -299,6 +371,14 @@ export function CheckoutPage() {
       toast({
         title: "No checkout method available",
         description: "No payment rail is enabled for your firm & currency.",
+        variant: "destructive",
+      });
+      return;
+    }
+    if (kycCheckoutGate) {
+      toast({
+        title: "KYC verification required",
+        description: `${chosenMethod.displayLabel} requires verified KYC status before checkout.`,
         variant: "destructive",
       });
       return;
@@ -328,13 +408,15 @@ export function CheckoutPage() {
         <div className="space-y-6 lg:col-span-2">
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">1. Challenge & Trading Platform</CardTitle>
+              <CardTitle className="text-base">1. Challenge &amp; Trading Platform</CardTitle>
             </CardHeader>
             <CardContent className="grid gap-4 sm:grid-cols-3">
-              <div className="space-y-1.5">
+              <div className="min-w-0 space-y-1.5">
                 <Label>Program Tier</Label>
                 <Select value={plan.id} onValueChange={setPlanId}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectTrigger className="w-full truncate">
+                    <SelectValue />
+                  </SelectTrigger>
                   <SelectContent>
                     {CHALLENGE_CATALOG.map((c) => (
                       <SelectItem key={c.id} value={c.id}>
@@ -344,13 +426,15 @@ export function CheckoutPage() {
                   </SelectContent>
                 </Select>
               </div>
-              <div className="space-y-1.5">
+              <div className="min-w-0 space-y-1.5">
                 <Label>Trading Platform</Label>
                 <Select
                   value={platform}
                   onValueChange={(v) => setPlatform(v as TradingPlatformType)}
                 >
-                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectTrigger className="w-full truncate">
+                    <SelectValue />
+                  </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="MetaTrader 5">MetaTrader 5</SelectItem>
                     <SelectItem value="cTrader">cTrader</SelectItem>
@@ -358,10 +442,12 @@ export function CheckoutPage() {
                   </SelectContent>
                 </Select>
               </div>
-              <div className="space-y-1.5">
+              <div className="min-w-0 space-y-1.5">
                 <Label>Checkout Currency</Label>
                 <Select value={currency} onValueChange={setCurrency}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectTrigger className="w-full truncate">
+                    <SelectValue />
+                  </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="USD">USD ($)</SelectItem>
                     <SelectItem value="EUR">EUR (€)</SelectItem>
@@ -382,7 +468,21 @@ export function CheckoutPage() {
                 Controlled live via Platform Admin provisioning and Prop Firm checkout toggles.
               </CardDescription>
             </CardHeader>
-            <CardContent>
+            <CardContent className="space-y-4">
+              {kycCheckoutGate ? (
+                <div className="flex flex-col gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs sm:flex-row sm:items-center sm:justify-between">
+                  <div className="flex items-center gap-2 text-amber-900 dark:text-amber-200">
+                    <AlertTriangle className="h-4 w-4 shrink-0" />
+                    <span>
+                      {chosenMethod?.displayLabel} requires KYC identity verification before completing payment.
+                    </span>
+                  </div>
+                  <Button variant="outline" size="sm" asChild>
+                    <Link href="/verification">Verify KYC</Link>
+                  </Button>
+                </div>
+              ) : null}
+
               {methods.length === 0 ? (
                 <div className="rounded-lg border border-destructive/40 bg-destructive/5 p-4 text-sm text-destructive">
                   No payment methods are currently enabled for {currency} at ${subtotal}. Try switching
@@ -415,9 +515,9 @@ export function CheckoutPage() {
                               </Badge>
                             ) : null}
                             {m.kycRequiredBeforeCheckout ? (
-                              <Badge variant="outline" className="text-[10px]">
-                                KYC Checked
-                              </Badge>
+                              <span className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
+                                KYC Verified
+                              </span>
                             ) : null}
                           </div>
                           <p className="text-xs text-muted-foreground">{m.subtitle}</p>
@@ -455,26 +555,26 @@ export function CheckoutPage() {
             <div className="space-y-2 border-t pt-3 text-sm">
               <div className="flex justify-between">
                 <span className="text-muted-foreground">Program Fee</span>
-                <span className="font-mono">${plan.priceUsd.toFixed(2)}</span>
+                <span className="font-mono tabular-nums">${plan.priceUsd.toFixed(2)}</span>
               </div>
               {discountRate > 0 ? (
-                <div className="flex justify-between text-emerald-600">
+                <div className="flex justify-between text-emerald-700 dark:text-emerald-400">
                   <span>Discount (10%)</span>
-                  <span className="font-mono">-${(plan.priceUsd - subtotal).toFixed(2)}</span>
+                  <span className="font-mono tabular-nums">-${(plan.priceUsd - subtotal).toFixed(2)}</span>
                 </div>
               ) : null}
               {surchargeUsd > 0 ? (
                 <div className="flex justify-between text-muted-foreground">
                   <span>Processor Fee</span>
-                  <span className="font-mono">+${surchargeUsd.toFixed(2)}</span>
+                  <span className="font-mono tabular-nums">+${surchargeUsd.toFixed(2)}</span>
                 </div>
               ) : null}
               <div className="flex justify-between border-t pt-2 text-base font-semibold">
                 <span>Total Due</span>
-                <span className="font-mono">${finalTotal.toFixed(2)}</span>
+                <span className="font-mono tabular-nums">${finalTotal.toFixed(2)}</span>
               </div>
             </div>
-            <Button type="submit" className="w-full" disabled={!chosenMethod}>
+            <Button type="submit" className="w-full" disabled={!chosenMethod || kycCheckoutGate}>
               <ShieldCheck className="mr-1.5 h-4 w-4" />
               Complete Purchase (${finalTotal.toFixed(2)})
             </Button>
@@ -616,7 +716,7 @@ export function PurchaseHistoryPage() {
                   <TableCell className="text-xs">{p.platform}</TableCell>
                   <TableCell className="text-xs text-muted-foreground">{p.paymentMethodLabel}</TableCell>
                   <TableCell className="font-mono text-xs">{p.provisionedAccountId ?? "—"}</TableCell>
-                  <TableCell className="text-right font-mono font-semibold">
+                  <TableCell className="text-right font-mono font-semibold tabular-nums">
                     ${p.amountPaidUsd.toFixed(2)}
                   </TableCell>
                   <TableCell className="text-right">
@@ -658,7 +758,7 @@ export function MyChallengesPage() {
               </CardDescription>
             </CardHeader>
             <CardContent className="flex items-center justify-between">
-              <div className="font-serif text-xl font-semibold">{formatUsd(acc.equity)}</div>
+              <div className="font-serif text-xl font-semibold tabular-nums">{formatUsd(acc.equity)}</div>
               <Button size="sm" asChild>
                 <Link href={`/account-detail?id=${acc.id}`}>Open Detail</Link>
               </Button>

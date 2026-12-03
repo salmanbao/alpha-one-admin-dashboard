@@ -6,6 +6,12 @@ import {
   summarizeTradePerformance,
   resolveScalingMilestone,
   evaluateNewsBlackout,
+  simulateChallengeTrajectory,
+  computePositionMetrics,
+  evaluateConsistencyRule,
+  evaluatePhasePromotion,
+  buildMonthlyCalendarGrid,
+  buildEquityDrawdownSeries,
 } from "./trader-math";
 
 test("calculatePositionRisk computes lots, TP ladder, and detects breach risk", () => {
@@ -86,4 +92,136 @@ test("evaluateNewsBlackout flags active high-impact window", () => {
   assert.equal(result.restrictedActive, true);
   assert.equal(result.activeEvent?.id, "n1");
   assert.equal(result.upcomingHighImpact.length, 1);
+});
+
+test("simulateChallengeTrajectory computes expectancy, loss streak buffer, and pass probability", () => {
+  const sim = simulateChallengeTrajectory({
+    accountSizeUsd: 100_000,
+    winRatePct: 52,
+    rewardToRisk: 2.0,
+    riskPerTradePct: 0.75,
+    profitTargetPct: 8,
+    maxDrawdownPct: 10,
+    maxDailyLossPct: 5,
+    tradesPerDay: 2,
+    plannedTrades: 30,
+  });
+  assert.equal(sim.expectancyR, 0.56);
+  assert.equal(sim.maxLossStreakBeforeMaxDd, 13);
+  assert.equal(sim.maxLossStreakBeforeDailyStop, 6);
+  assert.equal(sim.breachRiskRating, "low");
+  assert.ok(sim.expectedTradesToTarget && sim.expectedTradesToTarget > 0);
+  assert.equal(sim.series.length, 31);
+});
+
+test("computePositionMetrics calculates accurate SL/TP risk across FX, Gold, and Indices", () => {
+  const gold = computePositionMetrics({
+    symbol: "XAUUSD",
+    side: "BUY",
+    lots: 1.0,
+    entryPrice: 2644.2,
+    currentPrice: 2648.4,
+    stopLoss: 2635.0,
+    takeProfit: 2665.0,
+    pipValuePerLot: 10,
+    contractSizeUsd: 100_000,
+    leverage: 100,
+    commissionUsd: -7,
+  });
+  assert.equal(gold.slPips, 92);
+  assert.equal(gold.riskUsd, 920);
+  assert.equal(gold.tpPips, 208);
+  assert.equal(gold.rewardUsd, 2080);
+  assert.equal(gold.riskRewardRatio, 2.26);
+  assert.equal(gold.unrealizedPnlUsd, 413);
+
+  const nas = computePositionMetrics({
+    symbol: "NAS100",
+    side: "BUY",
+    lots: 2.0,
+    entryPrice: 20900,
+    currentPrice: 20925,
+    stopLoss: 20860,
+    takeProfit: 21000,
+    pipValuePerLot: 1,
+    contractSizeUsd: 20_000,
+    leverage: 100,
+  });
+  assert.equal(nas.slPips, 40);
+  assert.equal(nas.riskUsd, 80);
+  assert.equal(nas.rewardUsd, 200);
+});
+
+test("evaluateConsistencyRule detects concentration above 45% threshold", () => {
+  const failed = evaluateConsistencyRule(
+    [
+      { id: "1", symbol: "EURUSD", side: "BUY", netPnl: 3000, closedAt: "2026-11-20T10:00:00Z" },
+      { id: "2", symbol: "EURUSD", side: "BUY", netPnl: 1000, closedAt: "2026-11-21T10:00:00Z" },
+    ],
+    45,
+  );
+  assert.equal(failed.bestDaySharePct, 75);
+  assert.equal(failed.passesRule, false);
+  assert.ok(failed.additionalProfitNeededUsd > 2000);
+
+  const passed = evaluateConsistencyRule(
+    [
+      { id: "1", symbol: "EURUSD", side: "BUY", netPnl: 1000, closedAt: "2026-11-20T10:00:00Z" },
+      { id: "2", symbol: "EURUSD", side: "BUY", netPnl: 1000, closedAt: "2026-11-21T10:00:00Z" },
+      { id: "3", symbol: "EURUSD", side: "BUY", netPnl: 1000, closedAt: "2026-11-22T10:00:00Z" },
+    ],
+    45,
+  );
+  assert.equal(passed.passesRule, true);
+});
+
+test("evaluatePhasePromotion validates target, days, and flat open positions", () => {
+  const blockedOpen = evaluatePhasePromotion({
+    phase: "phase_2",
+    status: "active",
+    startingBalance: 100_000,
+    balance: 105_400,
+    equity: 105_400,
+    profitTargetPct: 5,
+    tradingDaysCompleted: 4,
+    minTradingDays: 4,
+    openPositionsCount: 1,
+  });
+  assert.equal(blockedOpen.eligible, false);
+
+  const ready = evaluatePhasePromotion({
+    phase: "phase_2",
+    status: "active",
+    startingBalance: 100_000,
+    balance: 105_400,
+    equity: 105_400,
+    profitTargetPct: 5,
+    tradingDaysCompleted: 4,
+    minTradingDays: 4,
+    openPositionsCount: 0,
+  });
+  assert.equal(ready.eligible, true);
+});
+
+test("buildMonthlyCalendarGrid aligns weeks Mon-Sun and summarizes weekly totals", () => {
+  const cal = buildMonthlyCalendarGrid(2026, 11, [
+    { id: "t1", symbol: "EURUSD", side: "BUY", netPnl: 500, closedAt: "2026-12-01T10:00:00Z" },
+    { id: "t2", symbol: "XAUUSD", side: "SELL", netPnl: -150, closedAt: "2026-12-02T12:00:00Z" },
+  ]);
+  assert.equal(cal.monthLabel, "December 2026");
+  assert.equal(cal.monthlyPnl, 350);
+  assert.equal(cal.tradingDays, 2);
+  assert.equal(cal.greenDays, 1);
+  assert.equal(cal.redDays, 1);
+  assert.equal(cal.weeks[0].weeklyPnl, 350);
+});
+
+test("buildEquityDrawdownSeries computes HWM and drawdown percentage", () => {
+  const dd = buildEquityDrawdownSeries([
+    { day: "D1", equity: 100_000 },
+    { day: "D2", equity: 105_000 },
+    { day: "D3", equity: 102_900 },
+  ]);
+  assert.equal(dd[2].hwm, 105_000);
+  assert.equal(dd[2].drawdownPct, 2);
 });

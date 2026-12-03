@@ -9,9 +9,21 @@ import {
   KeyRound,
   Monitor,
   Plus,
+  RotateCcw,
   ShieldCheck,
   Trash2,
 } from "lucide-react";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -31,6 +43,7 @@ import {
   createApiToken,
   getActiveAccount,
   markAllNotificationsRead,
+  resetTraderDemoStore,
   revokeApiToken,
   revokeSession,
   updateNotificationPrefs,
@@ -52,47 +65,90 @@ export function AccountSettingsPage() {
     toast({ title: "Profile settings updated" });
   };
 
+  const handleResetDemo = () => {
+    resetTraderDemoStore();
+    toast({
+      title: "Demo workspace restored",
+      description: "All seed accounts, trades, journal entries, and payouts reset to default.",
+    });
+  };
+
   return (
     <div className="space-y-6">
       <PageHeader
         title="Account & Profile Settings"
-        description="Manage personal details, regional timezone, and quick links to security controls."
+        description="Manage personal details, regional timezone, demo sandbox state, and security controls."
         actions={
           <Button variant="outline" size="sm" asChild>
-            <Link href="/profile-security">Security & 2FA</Link>
+            <Link href="/profile-security">Security &amp; 2FA</Link>
           </Button>
         }
       />
 
-      <Card className="max-w-2xl">
-        <CardHeader>
-          <CardTitle className="text-base">Trader Profile</CardTitle>
-          <CardDescription>Trader ID {store.profile.traderId}</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleSave} className="space-y-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="set-name">Full Legal Name</Label>
-              <Input id="set-name" value={name} onChange={(e) => setName(e.target.value)} />
-            </div>
-            <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-6 lg:grid-cols-3">
+        <Card className="lg:col-span-2">
+          <CardHeader>
+            <CardTitle className="text-base">Trader Profile</CardTitle>
+            <CardDescription>Trader ID {store.profile.traderId}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={handleSave} className="space-y-4">
               <div className="space-y-1.5">
-                <Label htmlFor="set-email">Email</Label>
-                <Input id="set-email" value={store.profile.email} disabled />
+                <Label htmlFor="set-name">Full Legal Name</Label>
+                <Input id="set-name" value={name} onChange={(e) => setName(e.target.value)} />
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label htmlFor="set-email">Email</Label>
+                  <Input id="set-email" value={store.profile.email} disabled />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="set-phone">Phone</Label>
+                  <Input id="set-phone" value={phone} onChange={(e) => setPhone(e.target.value)} />
+                </div>
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="set-phone">Phone</Label>
-                <Input id="set-phone" value={phone} onChange={(e) => setPhone(e.target.value)} />
+                <Label htmlFor="set-tz">Display Timezone</Label>
+                <Input id="set-tz" value={timezone} onChange={(e) => setTimezone(e.target.value)} />
               </div>
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="set-tz">Display Timezone</Label>
-              <Input id="set-tz" value={timezone} onChange={(e) => setTimezone(e.target.value)} />
-            </div>
-            <Button type="submit">Save Changes</Button>
-          </form>
-        </CardContent>
-      </Card>
+              <Button type="submit">Save Changes</Button>
+            </form>
+          </CardContent>
+        </Card>
+
+        <Card className="h-fit">
+          <CardHeader>
+            <CardTitle className="text-base">Demo Workspace State</CardTitle>
+            <CardDescription>
+              Restore default accounts, positions, calendar trades, and payouts stored in your browser.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button variant="outline" className="w-full">
+                  <RotateCcw className="mr-1.5 h-4 w-4" />
+                  Reset Demo Workspace Data
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Reset all demo portal data?</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    This restores seed accounts (ACC-90210, ACC-88412, ACC-77105), open positions, closed trade history, payouts, and journal entries back to clean baseline values.
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+                  <AlertDialogAction onClick={handleResetDemo}>
+                    Restore Baseline Data
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+          </CardContent>
+        </Card>
+      </div>
     </div>
   );
 }
