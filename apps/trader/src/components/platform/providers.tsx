@@ -29,9 +29,9 @@ export function Providers({ children }: { children: React.ReactNode }) {
   }, []);
   return (
     <PlatformProvider
-      platformTenant={terraTenant}
+      initialUser={terraUser}
+      initialTenant={terraTenant}
       initialTenants={[]}
-      users={[terraUser]}
     >
       {/* Active trading account — one source of truth for every
           account-scoped trader screen (see lib/platform/account-context).

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { Component, ErrorInfo, ReactNode } from "react";
-import { ErrorAlert, RetryButton } from "@/components/platform/error-alert";
+import { ErrorAlert } from "@/components/platform/error-alert";
 import { Button } from "@/components/ui/button";
 import { AlertCircle, ExternalLink, RefreshCw, Loader2 } from "lucide-react";
 
@@ -134,15 +134,17 @@ function ErrorFallback({
     <ErrorAlert
       title={title}
       description={description}
-      tone="destructive"
-      helpHref={helpHref}
-      helpLabel={helpLabel}
+      tone="danger"
       onRetry={() => onRetry()}
-      onReload={onReload}
-      onReport={onReport}
-      retrying={retrying}
     >
-      <RetryButton onClick={onRetry} loading={retrying} label="Try again" />
+      <Button onClick={onRetry} disabled={retrying} className="flex-1 gap-2">
+        {retrying ? (
+          <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+        ) : (
+          <RefreshCw className="h-4 w-4" aria-hidden="true" />
+        )}
+        Try again
+      </Button>
       <Button variant="outline" className="flex-1 gap-2" onClick={onReload}>
         <RefreshCw className="h-4 w-4" aria-hidden="true" />
         Reload page

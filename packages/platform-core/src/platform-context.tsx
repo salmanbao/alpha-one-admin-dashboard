@@ -172,7 +172,7 @@ function readStoredUser(
       return patch ? { ...found, ...patch } : found;
     } catch { /* ignore */ }
   }
-  return users[1] ?? users[0]; // Sarah Chen — prop-admin (default); trader fallback = first user
+  return users?.[1] ?? users?.[0]; // Sarah Chen — prop-admin (default); trader fallback = first user
 }
 
 function readStoredTenantId(): string | null {
@@ -273,42 +273,42 @@ export function PlatformProvider({
   // This deliberately syncs from external storage (localStorage) to React
   // state on tenant change; the rule against setState-in-effect targets
   // cascading renders on every tick, which doesn't apply here since the
-  // effect only fires on tenant.id change.
+  // effect only fires on tenant?.id change.
   useEffect(() => {
     if (typeof window === "undefined") return;
     try {
-      const stored = window.localStorage.getItem(`pfaas:hiddenWidgets:${tenant.id}`);
+      const stored = window.localStorage.getItem(`pfaas:hiddenWidgets:${tenant?.id}`);
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setHiddenWidgets(stored ? new Set(JSON.parse(stored) as string[]) : new Set());
-      setSidebarCollapsed(window.localStorage.getItem(`pfaas:sidebarCollapsed:${tenant.id}`) === "1");
+      setSidebarCollapsed(window.localStorage.getItem(`pfaas:sidebarCollapsed:${tenant?.id}`) === "1");
     } catch { /* ignore parse errors */ }
-  }, [tenant.id]);
+  }, [tenant?.id]);
 
   // Persist hidden widgets to per-tenant localStorage whenever they change
   useEffect(() => {
     if (typeof window === "undefined") return;
     try {
       window.localStorage.setItem(
-        `pfaas:hiddenWidgets:${tenant.id}`,
+        `pfaas:hiddenWidgets:${tenant?.id}`,
         JSON.stringify(Array.from(hiddenWidgets)),
       );
     } catch { /* ignore quota errors */ }
-  }, [hiddenWidgets, tenant.id]);
+  }, [hiddenWidgets, tenant?.id]);
 
   // Persist sidebar collapse per-tenant
   useEffect(() => {
     if (typeof window === "undefined") return;
     try {
-      window.localStorage.setItem(`pfaas:sidebarCollapsed:${tenant.id}`, sidebarCollapsed ? "1" : "0");
+      window.localStorage.setItem(`pfaas:sidebarCollapsed:${tenant?.id}`, sidebarCollapsed ? "1" : "0");
     } catch { /* ignore quota errors */ }
-  }, [sidebarCollapsed, tenant.id]);
+  }, [sidebarCollapsed, tenant?.id]);
 
   // Persist demo user/tenant selection so F5 doesn't reset identity
   useEffect(() => {
     if (typeof window === "undefined") return;
     try {
       window.localStorage.setItem(DEMO_USER_KEY, user.id);
-      window.localStorage.setItem(DEMO_TENANT_KEY, tenant.id);
+      window.localStorage.setItem(DEMO_TENANT_KEY, tenant?.id);
     } catch { /* ignore quota errors */ }
   }, [user, tenant]);
 
@@ -450,12 +450,12 @@ export function PlatformProvider({
   // Compute the module runtime context
   const runtime: ModuleRuntimeContext = useMemo(
     () => ({
-      application: user.application,
+      application: user?.application,
       tenant,
       user,
-      permissions: user.permissions,
-      enabledModules: tenant.enabledModules,
-      enabledFeatures: tenant.enabledFeatures,
+      permissions: user?.permissions,
+      enabledModules: tenant?.enabledModules,
+      enabledFeatures: tenant?.enabledFeatures,
     }),
     [user, tenant],
   );

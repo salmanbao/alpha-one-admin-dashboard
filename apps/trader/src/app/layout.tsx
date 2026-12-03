@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Geist_Mono, Literata, Nunito_Sans } from "next/font/google";
 import "./globals.css";
 import { Toaster } from "@/components/ui/toaster";
-import { TraderPlatformProvider } from "@/lib/platform/platform-context";
+import { Providers } from "@/components/platform/providers";
 import { TraderShell } from "@/components/shell/trader-shell";
 
 const literata = Literata({
@@ -45,10 +45,10 @@ export default function RootLayout({
       <body
         className={`${literata.variable} ${nunitoSans.variable} ${geistMono.variable} antialiased bg-background text-foreground`}
       >
-        <TraderPlatformProvider>
+        <Providers>
           <TraderShell>{children}</TraderShell>
           <Toaster />
-        </TraderPlatformProvider>
+        </Providers>
       </body>
     </html>
   );
