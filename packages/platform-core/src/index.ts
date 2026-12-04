@@ -102,3 +102,15 @@ export {
   type RouterState,
   type PlatformContextValue,
 } from "./platform-context";
+
+export {
+  deriveInitials,
+  validateProfileUpdate,
+  validatePasswordChange,
+  validateAvatarFile,
+  type ProfileValidationInput,
+  type ProfileValidationResult,
+  type PasswordChangeInput,
+  type ValidationResult,
+} from "./profile-helpers";
+

@@ -279,6 +279,11 @@ export interface TraderProfileState {
   country: string;
   timezone: string;
   referralCode: string;
+  avatarUrl?: string;
+  bio?: string;
+  preferredCurrency?: string;
+  preferredLanguage?: string;
+  passwordUpdatedAt?: string;
   twoFactorEnabled: boolean;
   darkMode: boolean;
   notifPrefs: {
@@ -554,6 +559,10 @@ const INITIAL_STATE: TraderStoreState = {
     country: "United States",
     timezone: "America/New_York (UTC-5)",
     referralCode: "ALEX-APEX15",
+    bio: "FX & Gold intraday swing trader focused on London/NY overlap execution and strict 0.75% risk-per-trade discipline.",
+    preferredCurrency: "USD",
+    preferredLanguage: "English (US)",
+    passwordUpdatedAt: "2026-11-10",
     twoFactorEnabled: true,
     darkMode: false,
     notifPrefs: {
@@ -1384,6 +1393,14 @@ function readState(): TraderStoreState {
       cachedState = {
         ...INITIAL_STATE,
         ...parsed,
+        profile: {
+          ...INITIAL_STATE.profile,
+          ...parsed.profile,
+          notifPrefs: {
+            ...INITIAL_STATE.profile.notifPrefs,
+            ...(parsed.profile.notifPrefs ?? {}),
+          },
+        },
         quotes:
           Array.isArray(parsed.quotes) && parsed.quotes.length > 0
             ? parsed.quotes
@@ -2327,6 +2344,17 @@ export function submitKycVerification(patch: Partial<KycState>): void {
 export function updateProfileSettings(patch: Partial<TraderProfileState>): void {
   const s = readState();
   writeState({ ...s, profile: { ...s.profile, ...patch } });
+}
+
+export function changeTraderPassword(): void {
+  const s = readState();
+  writeState({
+    ...s,
+    profile: {
+      ...s.profile,
+      passwordUpdatedAt: new Date().toISOString().slice(0, 10),
+    },
+  });
 }
 
 export function updateNotificationPrefs(

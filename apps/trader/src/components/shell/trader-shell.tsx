@@ -13,6 +13,7 @@ import {
   Calendar,
   CalendarClock,
   CandlestickChart,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   CreditCard,
@@ -27,6 +28,7 @@ import {
   LayoutDashboard,
   LifeBuoy,
   ListChecks,
+  LogOut,
   Megaphone,
   Menu,
   Moon,
@@ -34,6 +36,7 @@ import {
   Rocket,
   Scale,
   Search,
+  Settings,
   ShieldCheck,
   ShoppingBag,
   SlidersHorizontal,
@@ -42,11 +45,14 @@ import {
   Target,
   TrendingUp,
   Trophy,
+  User,
   UserCheck,
   Users,
   Wallet,
 } from "lucide-react";
-import { evaluateNewsBlackout } from "@pfaas/platform-core";
+import { deriveInitials, evaluateNewsBlackout } from "@pfaas/platform-core";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -55,6 +61,14 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
@@ -139,11 +153,13 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     label: "Identity & Security",
     items: [
+      { href: "/profile", label: "My Profile", icon: User },
       { href: "/verification", label: "KYC Verification", icon: UserCheck },
       { href: "/trading-credentials", label: "Platform Credentials", icon: KeyRound },
       { href: "/profile-security", label: "Profile & Security", icon: ShieldCheck },
       { href: "/notification-center", label: "Notifications", icon: Bell },
-      { href: "/account-settings", label: "Account Settings", icon: KeyRound },
+      { href: "/notification-preferences", label: "Alert Preferences", icon: SlidersHorizontal },
+      { href: "/account-settings", label: "Account Settings", icon: Settings },
     ],
   },
   {
@@ -422,6 +438,87 @@ export function TraderShell({ children }: { children: React.ReactNode }) {
                 Buy Challenge
               </Link>
             </Button>
+
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="ghost"
+                  className="h-9 gap-2 px-1.5"
+                  aria-label="User menu"
+                >
+                  <Avatar className="h-7 w-7 border border-border">
+                    {store.profile.avatarUrl ? (
+                      <AvatarImage
+                        src={store.profile.avatarUrl}
+                        alt={store.profile.fullName}
+                        className="object-cover"
+                      />
+                    ) : null}
+                    <AvatarFallback className="bg-primary/10 text-[10px] font-semibold text-primary">
+                      {deriveInitials(store.profile.fullName)}
+                    </AvatarFallback>
+                  </Avatar>
+                  <span className="hidden max-w-[120px] truncate text-xs font-medium lg:inline">
+                    {store.profile.fullName}
+                  </span>
+                  <ChevronDown className="hidden h-3 w-3 opacity-60 sm:inline" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-60">
+                <DropdownMenuLabel className="font-normal">
+                  <div className="space-y-1">
+                    <p className="text-sm font-medium leading-none">
+                      {store.profile.fullName}
+                    </p>
+                    <p className="truncate text-xs text-muted-foreground">
+                      {store.profile.email}
+                    </p>
+                    <div className="flex flex-wrap items-center gap-1 pt-1">
+                      <Badge variant="outline" className="font-mono text-[10px]">
+                        {store.profile.traderId}
+                      </Badge>
+                      <Badge
+                        variant={
+                          store.kyc.status === "verified" ? "default" : "secondary"
+                        }
+                        className="text-[10px]"
+                      >
+                        {store.kyc.status === "verified" ? "KYC Verified" : "KYC Pending"}
+                      </Badge>
+                    </div>
+                  </div>
+                </DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={() => router.push("/profile")}>
+                  <User className="mr-2 h-3.5 w-3.5" />
+                  My Profile
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => router.push("/account-settings")}>
+                  <Settings className="mr-2 h-3.5 w-3.5" />
+                  Account Settings
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => router.push("/profile-security")}>
+                  <ShieldCheck className="mr-2 h-3.5 w-3.5" />
+                  Security &amp; 2FA
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => router.push("/notification-preferences")}>
+                  <Bell className="mr-2 h-3.5 w-3.5" />
+                  Alert Preferences
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => router.push("/verification")}>
+                  <UserCheck className="mr-2 h-3.5 w-3.5" />
+                  KYC Verification
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  className="text-destructive focus:text-destructive"
+                  onClick={() => router.push("/login")}
+                >
+                  <LogOut className="mr-2 h-3.5 w-3.5" />
+                  Sign out
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         </header>
 

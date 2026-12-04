@@ -31,7 +31,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -174,6 +174,7 @@ export function Topbar() {
               >
                 <span className="flex w-full items-center gap-2">
                   <Avatar className="h-6 w-6">
+                    {u.avatarUrl ? <AvatarImage src={u.avatarUrl} alt={u.name} className="object-cover" /> : null}
                     <AvatarFallback className="text-[10px]">{u.initials}</AvatarFallback>
                   </Avatar>
                   <span className="flex-1 truncate text-sm font-medium">{u.name}</span>
@@ -305,6 +306,7 @@ export function Topbar() {
           <DropdownMenuTrigger asChild>
             <Button variant="ghost" className="h-9 gap-2 px-1.5" aria-label="User menu">
               <Avatar className="h-7 w-7">
+                {user.avatarUrl ? <AvatarImage src={user.avatarUrl} alt={user.name} className="object-cover" /> : null}
                 <AvatarFallback className="bg-muted text-[10px] font-semibold">{user.initials}</AvatarFallback>
               </Avatar>
             </Button>

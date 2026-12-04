@@ -31,7 +31,7 @@ import {
   UsersRound, KeyRound, Fingerprint, ShieldAlert, CreditCard,
   LifeBuoy, Server, Building2, BarChart3, GitBranch, HeartPulse,
   Package, Brain, Eye, Activity, ShieldCheck, Zap,
-  Bell, Wallet, Megaphone, Receipt, Users, History
+  Bell, Wallet, Megaphone, Receipt, Users, History, UserCog
 } from "lucide-react";
 import {
   CommandDialog,
@@ -94,6 +94,7 @@ const SETTINGS_ENTRIES: Array<{
   { id: "provider-incident-runbook", label: "Provider Incident Runbook", description: "Rapid response workflow for provider outages affecting payouts", icon: AlertTriangle, viewId: "provider-incident-runbook" },
   { id: "dashboards", label: "Dashboard Manager", description: "Operator dashboard layouts and widgets", icon: Settings, viewId: "dashboard-manager" },
   { id: "operators", label: "Operator Directory", description: "Console operators and their role assignments", icon: UsersRound, viewId: "operator-directory" },
+  { id: "my-profile", label: "My Profile", description: "Personal operator identity, avatar, and user preferences", icon: UserCog, viewId: "profile" },
   { id: "roles", label: "Role Management", description: "platform:* role definitions and permissions", icon: KeyRound, viewId: "role-management" },
   { id: "platform-staff", label: "Platform Staff", description: "Platform operators, invitations, and role assignments", icon: Users, viewId: "platform-staff" },
   { id: "platform-roles", label: "Platform Roles", description: "Role definitions and granular capability matrix", icon: KeyRound, viewId: "platform-roles" },

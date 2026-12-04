@@ -135,6 +135,7 @@ const navigation: NavigationItem[] = [
       { id: "super.notification-templates", label: "Notification Templates", href: "notification-templates", icon: FileCode, application: ["super-admin"], group: "Platform Config" },
 
       // ───────── Security ─────────
+      { id: "super.profile", label: "My Profile", href: "profile", icon: UserCog, application: ["super-admin"], group: "Security" },
       { id: "super.security", label: "Security Overview", href: "security-overview", icon: Lock, application: ["super-admin"], group: "Security" },
       { id: "super.sessions", label: "My Sessions", href: "my-sessions", icon: ShieldCheck, application: ["super-admin"], group: "Security" },
       { id: "super.tenant-sessions", label: "Tenant Sessions", href: "tenant-sessions", icon: MonitorSmartphone, application: ["super-admin"], group: "Security" },
@@ -251,6 +252,7 @@ const routes: RouteDefinition[] = [
   { path: "risk-engine", viewId: "risk-engine", label: "Risk & Evaluation Engine", application: ["super-admin"] },
   { path: "announcements", viewId: "announcements", label: "Announcements", application: ["super-admin"] },
   { path: "notifications", viewId: "notifications", label: "Notifications", application: ["super-admin"] },
+  { path: "profile", viewId: "profile", label: "My Profile", application: ["super-admin"] },
   { path: "security-overview", viewId: "security-overview", label: "Security Overview", application: ["super-admin"] },
   { path: "my-sessions", viewId: "my-sessions", label: "My Sessions", application: ["super-admin"] },
   { path: "tenant-sessions", viewId: "tenant-sessions", label: "Tenant Sessions", application: ["super-admin"] },

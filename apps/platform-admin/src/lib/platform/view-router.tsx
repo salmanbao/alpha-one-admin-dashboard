@@ -260,6 +260,13 @@ export const viewRegistry: Record<string, ViewComponent> = {
       })),
     { loading: ViewSkeleton },
   ),
+  "profile": dynamic(
+    () =>
+      import("@/modules/super-admin/profile-page").then((m) => ({
+        default: m.ProfilePage,
+      })),
+    { loading: ViewSkeleton },
+  ),
   "my-sessions": dynamic(
     () =>
       import("@/modules/super-admin/my-sessions-page").then((m) => ({

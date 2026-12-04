@@ -56,12 +56,22 @@ export function AccountSettingsPage() {
   const store = useTraderStore();
   const { toast } = useToast();
   const [name, setName] = useState(store.profile.fullName);
+  const [email, setEmail] = useState(store.profile.email);
   const [phone, setPhone] = useState(store.profile.phone);
+  const [country, setCountry] = useState(store.profile.country);
   const [timezone, setTimezone] = useState(store.profile.timezone);
+  const [bio, setBio] = useState(store.profile.bio ?? "");
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
-    updateProfileSettings({ fullName: name, phone, timezone });
+    updateProfileSettings({
+      fullName: name.trim() || store.profile.fullName,
+      email: email.trim() || store.profile.email,
+      phone: phone.trim(),
+      country: country.trim() || store.profile.country,
+      timezone: timezone.trim() || store.profile.timezone,
+      bio: bio.trim(),
+    });
     toast({ title: "Profile settings updated" });
   };
 
@@ -79,9 +89,14 @@ export function AccountSettingsPage() {
         title="Account & Profile Settings"
         description="Manage personal details, regional timezone, demo sandbox state, and security controls."
         actions={
-          <Button variant="outline" size="sm" asChild>
-            <Link href="/profile-security">Security &amp; 2FA</Link>
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" size="sm" asChild>
+              <Link href="/profile">Full Profile Hub</Link>
+            </Button>
+            <Button variant="outline" size="sm" asChild>
+              <Link href="/profile-security">Security &amp; 2FA</Link>
+            </Button>
+          </div>
         }
       />
 
@@ -93,23 +108,33 @@ export function AccountSettingsPage() {
           </CardHeader>
           <CardContent>
             <form onSubmit={handleSave} className="space-y-4">
-              <div className="space-y-1.5">
-                <Label htmlFor="set-name">Full Legal Name</Label>
-                <Input id="set-name" value={name} onChange={(e) => setName(e.target.value)} />
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label htmlFor="set-name">Full Legal Name</Label>
+                  <Input id="set-name" value={name} onChange={(e) => setName(e.target.value)} />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="set-email">Email</Label>
+                  <Input id="set-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+                </div>
               </div>
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-1.5">
-                  <Label htmlFor="set-email">Email</Label>
-                  <Input id="set-email" value={store.profile.email} disabled />
-                </div>
-                <div className="space-y-1.5">
                   <Label htmlFor="set-phone">Phone</Label>
                   <Input id="set-phone" value={phone} onChange={(e) => setPhone(e.target.value)} />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="set-country">Country</Label>
+                  <Input id="set-country" value={country} onChange={(e) => setCountry(e.target.value)} />
                 </div>
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="set-tz">Display Timezone</Label>
                 <Input id="set-tz" value={timezone} onChange={(e) => setTimezone(e.target.value)} />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="set-bio">Profile Bio</Label>
+                <Input id="set-bio" value={bio} onChange={(e) => setBio(e.target.value)} />
               </div>
               <Button type="submit">Save Changes</Button>
             </form>
@@ -160,6 +185,11 @@ export function ProfileSecurityPage() {
       <PageHeader
         title="Profile & Security Hub"
         description="Configure multi-factor authentication, active devices, and read-only API tokens."
+        actions={
+          <Button variant="outline" size="sm" asChild>
+            <Link href="/profile">Open My Profile</Link>
+          </Button>
+        }
       />
       <div className="grid gap-4 md:grid-cols-3">
         <Card>
