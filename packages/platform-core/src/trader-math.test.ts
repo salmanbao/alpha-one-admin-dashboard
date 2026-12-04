@@ -12,6 +12,7 @@ import {
   evaluatePhasePromotion,
   buildMonthlyCalendarGrid,
   buildEquityDrawdownSeries,
+  summarizeTradingPatterns,
 } from "./trader-math";
 
 test("calculatePositionRisk computes lots, TP ladder, and detects breach risk", () => {
@@ -225,3 +226,25 @@ test("buildEquityDrawdownSeries computes HWM and drawdown percentage", () => {
   assert.equal(dd[2].hwm, 105_000);
   assert.equal(dd[2].drawdownPct, 2);
 });
+
+test("summarizeTradingPatterns groups setups, hold durations, weekdays, and discipline edge", () => {
+  const summary = summarizeTradingPatterns(
+    [
+      { id: "1", symbol: "EURUSD", side: "BUY", netPnl: 1800, rMultiple: 2.1, durationMins: 195, setupTag: "London Break & Retest", closedAt: "2026-11-24T11:30:00Z" },
+      { id: "2", symbol: "EURUSD", side: "BUY", netPnl: 2200, rMultiple: 2.4, durationMins: 210, setupTag: "London Break & Retest", closedAt: "2026-11-26T11:30:00Z" },
+      { id: "3", symbol: "NAS100", side: "BUY", netPnl: -850, rMultiple: -1.0, durationMins: 45, setupTag: "Opening Range Drive", closedAt: "2026-11-27T15:00:00Z" },
+    ],
+    [
+      { followedPlan: true, emotion: "Calm & Disciplined", pnlUsd: 1800, rResult: 2.1 },
+      { followedPlan: false, emotion: "FOMO", pnlUsd: -850, rResult: -1.0 },
+    ],
+  );
+  assert.equal(summary.totalTrades, 3);
+  assert.equal(summary.topSetup?.setupTag, "London Break & Retest");
+  assert.equal(summary.topSetup?.edgeRating, "Core Edge");
+  assert.equal(summary.weakestSetup?.setupTag, "Opening Range Drive");
+  assert.equal(summary.weakestSetup?.edgeRating, "Leak");
+  assert.equal(summary.bestHoldWindow?.windowLabel, "Swing (>180m)");
+  assert.equal(summary.disciplineImpact.planEdgeDeltaUsd, 2650);
+});
+

@@ -53,6 +53,7 @@ export {
   evaluatePhasePromotion,
   buildMonthlyCalendarGrid,
   buildEquityDrawdownSeries,
+  summarizeTradingPatterns,
   type PositionRiskInput,
   type PositionRiskOutput,
   type DrawdownHeadroomInput,
@@ -73,6 +74,11 @@ export {
   type PhasePromotionCheck,
   type CalendarCell,
   type CalendarWeekRow,
+  type SetupPatternItem,
+  type HoldWindowPatternItem,
+  type WeekdayPatternItem,
+  type PatternJournalRecord,
+  type TradingPatternsSummary,
 } from "./trader-math";
 
 export {

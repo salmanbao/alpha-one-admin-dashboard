@@ -96,6 +96,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { href: "/trading-positions", label: "Open Positions", icon: Activity },
       { href: "/trade-history", label: "Trade History", icon: History },
       { href: "/performance-analytics", label: "Performance", icon: BarChart3 },
+      { href: "/trading-patterns", label: "Trading Patterns", icon: Sparkles },
       { href: "/risk-dashboard", label: "Risk Monitor", icon: Gauge },
       { href: "/risk-calculator", label: "Risk Calculator", icon: Calculator },
       { href: "/simulator", label: "Challenge Simulator", icon: SlidersHorizontal },

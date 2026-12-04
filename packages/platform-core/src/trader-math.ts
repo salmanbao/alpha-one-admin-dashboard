@@ -176,6 +176,7 @@ export interface TraderTradeRecord {
   rMultiple?: number;
   durationMins?: number;
   session?: "London" | "New York" | "Asian" | "Overlap";
+  setupTag?: string;
   closedAt: string;
 }
 
@@ -980,3 +981,285 @@ export function buildEquityDrawdownSeries(
     };
   });
 }
+
+export interface SetupPatternItem {
+  setupTag: string;
+  trades: number;
+  wins: number;
+  losses: number;
+  winRatePct: number;
+  profitFactor: number;
+  expectancyUsd: number;
+  avgRMultiple: number;
+  avgDurationMins: number;
+  netPnlUsd: number;
+  symbols: string[];
+  edgeRating: "Core Edge" | "Developing" | "Leak";
+}
+
+export interface HoldWindowPatternItem {
+  windowLabel: string;
+  trades: number;
+  wins: number;
+  winRatePct: number;
+  avgRMultiple: number;
+  netPnlUsd: number;
+}
+
+export interface WeekdayPatternItem {
+  weekday: string;
+  trades: number;
+  wins: number;
+  winRatePct: number;
+  netPnlUsd: number;
+}
+
+export interface PatternJournalRecord {
+  followedPlan: boolean;
+  emotion: string;
+  pnlUsd: number;
+  rResult: number;
+}
+
+export interface TradingPatternsSummary {
+  totalTrades: number;
+  bySetup: SetupPatternItem[];
+  byHoldWindow: HoldWindowPatternItem[];
+  byWeekday: WeekdayPatternItem[];
+  topSetup: SetupPatternItem | null;
+  weakestSetup: SetupPatternItem | null;
+  bestHoldWindow: HoldWindowPatternItem | null;
+  disciplineImpact: {
+    followedTrades: number;
+    followedWinRatePct: number;
+    followedAvgPnlUsd: number;
+    brokenTrades: number;
+    brokenWinRatePct: number;
+    brokenAvgPnlUsd: number;
+    planEdgeDeltaUsd: number;
+  };
+}
+
+export function summarizeTradingPatterns(
+  trades: readonly TraderTradeRecord[],
+  journal: readonly PatternJournalRecord[] = [],
+): TradingPatternsSummary {
+  const setupMap = new Map<
+    string,
+    {
+      trades: number;
+      wins: number;
+      losses: number;
+      grossProfit: number;
+      grossLoss: number;
+      netPnl: number;
+      rSum: number;
+      rCount: number;
+      durSum: number;
+      durCount: number;
+      symbols: Set<string>;
+    }
+  >();
+
+  const holdBuckets: Array<{
+    windowLabel: string;
+    match: (mins: number) => boolean;
+    trades: number;
+    wins: number;
+    rSum: number;
+    rCount: number;
+    netPnl: number;
+  }> = [
+    {
+      windowLabel: "Scalp (<60m)",
+      match: (m) => m < 60,
+      trades: 0,
+      wins: 0,
+      rSum: 0,
+      rCount: 0,
+      netPnl: 0,
+    },
+    {
+      windowLabel: "Intraday (60-180m)",
+      match: (m) => m >= 60 && m <= 180,
+      trades: 0,
+      wins: 0,
+      rSum: 0,
+      rCount: 0,
+      netPnl: 0,
+    },
+    {
+      windowLabel: "Swing (>180m)",
+      match: (m) => m > 180,
+      trades: 0,
+      wins: 0,
+      rSum: 0,
+      rCount: 0,
+      netPnl: 0,
+    },
+  ];
+
+  const weekdayOrder = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+  const weekdayMap = new Map<string, { trades: number; wins: number; netPnl: number }>(
+    weekdayOrder.slice(0, 5).map((w) => [w, { trades: 0, wins: 0, netPnl: 0 }]),
+  );
+
+  for (const t of trades) {
+    const tag = (t.setupTag ?? "Discretionary Setup").trim() || "Discretionary Setup";
+    const s = setupMap.get(tag) ?? {
+      trades: 0,
+      wins: 0,
+      losses: 0,
+      grossProfit: 0,
+      grossLoss: 0,
+      netPnl: 0,
+      rSum: 0,
+      rCount: 0,
+      durSum: 0,
+      durCount: 0,
+      symbols: new Set<string>(),
+    };
+    s.trades += 1;
+    if (t.netPnl >= 0) {
+      s.wins += 1;
+      s.grossProfit += t.netPnl;
+    } else {
+      s.losses += 1;
+      s.grossLoss += Math.abs(t.netPnl);
+    }
+    s.netPnl += t.netPnl;
+    if (typeof t.rMultiple === "number") {
+      s.rSum += t.rMultiple;
+      s.rCount += 1;
+    }
+    if (typeof t.durationMins === "number") {
+      s.durSum += t.durationMins;
+      s.durCount += 1;
+      const bucket = holdBuckets.find((b) => b.match(t.durationMins ?? 0));
+      if (bucket) {
+        bucket.trades += 1;
+        if (t.netPnl >= 0) bucket.wins += 1;
+        if (typeof t.rMultiple === "number") {
+          bucket.rSum += t.rMultiple;
+          bucket.rCount += 1;
+        }
+        bucket.netPnl += t.netPnl;
+      }
+    }
+    s.symbols.add(t.symbol);
+    setupMap.set(tag, s);
+
+    const parsedDate = Date.parse(t.closedAt);
+    if (!Number.isNaN(parsedDate)) {
+      const utcDay = new Date(parsedDate).getUTCDay();
+      const idx = (utcDay + 6) % 7;
+      const label = weekdayOrder[idx] ?? "Mon";
+      const cur = weekdayMap.get(label) ?? { trades: 0, wins: 0, netPnl: 0 };
+      cur.trades += 1;
+      if (t.netPnl >= 0) cur.wins += 1;
+      cur.netPnl += t.netPnl;
+      weekdayMap.set(label, cur);
+    }
+  }
+
+  const bySetup: SetupPatternItem[] = Array.from(setupMap.entries())
+    .map(([setupTag, s]) => {
+      const winRatePct = s.trades > 0 ? Number(((s.wins / s.trades) * 100).toFixed(1)) : 0;
+      const profitFactor =
+        s.grossLoss > 0
+          ? Number((s.grossProfit / s.grossLoss).toFixed(2))
+          : s.grossProfit > 0
+            ? 9.99
+            : 0;
+      const expectancyUsd = s.trades > 0 ? Number((s.netPnl / s.trades).toFixed(2)) : 0;
+      const avgRMultiple = s.rCount > 0 ? Number((s.rSum / s.rCount).toFixed(2)) : 0;
+      const avgDurationMins = s.durCount > 0 ? Math.round(s.durSum / s.durCount) : 0;
+      const netPnlUsd = Number(s.netPnl.toFixed(2));
+      const edgeRating: SetupPatternItem["edgeRating"] =
+        netPnlUsd > 0 && winRatePct >= 50
+          ? "Core Edge"
+          : netPnlUsd < 0
+            ? "Leak"
+            : "Developing";
+      return {
+        setupTag,
+        trades: s.trades,
+        wins: s.wins,
+        losses: s.losses,
+        winRatePct,
+        profitFactor,
+        expectancyUsd,
+        avgRMultiple,
+        avgDurationMins,
+        netPnlUsd,
+        symbols: Array.from(s.symbols).sort(),
+        edgeRating,
+      };
+    })
+    .sort((a, b) => b.netPnlUsd - a.netPnlUsd);
+
+  const byHoldWindow: HoldWindowPatternItem[] = holdBuckets.map((b) => ({
+    windowLabel: b.windowLabel,
+    trades: b.trades,
+    wins: b.wins,
+    winRatePct: b.trades > 0 ? Number(((b.wins / b.trades) * 100).toFixed(1)) : 0,
+    avgRMultiple: b.rCount > 0 ? Number((b.rSum / b.rCount).toFixed(2)) : 0,
+    netPnlUsd: Number(b.netPnl.toFixed(2)),
+  }));
+
+  const byWeekday: WeekdayPatternItem[] = Array.from(weekdayMap.entries())
+    .sort((a, b) => weekdayOrder.indexOf(a[0]) - weekdayOrder.indexOf(b[0]))
+    .map(([weekday, d]) => ({
+      weekday,
+      trades: d.trades,
+      wins: d.wins,
+      winRatePct: d.trades > 0 ? Number(((d.wins / d.trades) * 100).toFixed(1)) : 0,
+      netPnlUsd: Number(d.netPnl.toFixed(2)),
+    }));
+
+  const topSetup = bySetup[0] ?? null;
+  const weakestCandidate = bySetup.length > 0 ? bySetup[bySetup.length - 1] : null;
+  const weakestSetup =
+    weakestCandidate && weakestCandidate.netPnlUsd < 0 ? weakestCandidate : null;
+
+  const populatedHoldWindows = byHoldWindow.filter((w) => w.trades > 0);
+  const bestHoldWindow =
+    populatedHoldWindows.length > 0
+      ? [...populatedHoldWindows].sort((a, b) => b.netPnlUsd - a.netPnlUsd)[0]
+      : null;
+
+  const followed = journal.filter((j) => j.followedPlan);
+  const broken = journal.filter((j) => !j.followedPlan);
+  const followedWins = followed.filter((j) => j.pnlUsd >= 0).length;
+  const brokenWins = broken.filter((j) => j.pnlUsd >= 0).length;
+  const followedAvgPnlUsd =
+    followed.length > 0
+      ? Number((followed.reduce((sum, j) => sum + j.pnlUsd, 0) / followed.length).toFixed(2))
+      : 0;
+  const brokenAvgPnlUsd =
+    broken.length > 0
+      ? Number((broken.reduce((sum, j) => sum + j.pnlUsd, 0) / broken.length).toFixed(2))
+      : 0;
+
+  return {
+    totalTrades: trades.length,
+    bySetup,
+    byHoldWindow,
+    byWeekday,
+    topSetup,
+    weakestSetup,
+    bestHoldWindow,
+    disciplineImpact: {
+      followedTrades: followed.length,
+      followedWinRatePct:
+        followed.length > 0 ? Number(((followedWins / followed.length) * 100).toFixed(1)) : 0,
+      followedAvgPnlUsd,
+      brokenTrades: broken.length,
+      brokenWinRatePct:
+        broken.length > 0 ? Number(((brokenWins / broken.length) * 100).toFixed(1)) : 0,
+      brokenAvgPnlUsd,
+      planEdgeDeltaUsd: Number((followedAvgPnlUsd - brokenAvgPnlUsd).toFixed(2)),
+    },
+  };
+}
+
