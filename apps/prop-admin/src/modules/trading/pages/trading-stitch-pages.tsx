@@ -112,11 +112,8 @@ export function TradingOverviewStitchPage() {
         subtitle="Aggregate trading activity and capital distribution across all operational accounts"
         chip={
           <span className="inline-flex items-center gap-1.5 rounded-full bg-sfc-high px-2.5 py-0.5 text-xs font-semibold text-ink-variant">
-            <span className="relative flex h-2 w-2">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-tp opacity-75" />
-              <span className="relative inline-flex h-2 w-2 rounded-full bg-tp" />
-            </span>
-            Live Data · Synced just now
+            <span className="h-2 w-2 rounded-full bg-tp" />
+            Feed Connected
           </span>
         }
         actions={
@@ -493,6 +490,17 @@ export function TradersStitchPage() {
   const [messageTarget, setMessageTarget] = React.useState<Trader | null>(null);
   const [impersonateTarget, setImpersonateTarget] = React.useState<Trader | null>(null);
   const [bulkSuspendOpen, setBulkSuspendOpen] = React.useState(false);
+  const [columnsOpen, setColumnsOpen] = React.useState(false);
+  const [visibleCols, setVisibleCols] = React.useState<Set<string>>(
+    () => new Set(["country", "status", "phase", "trades", "winRate", "equity", "totalPnl"]),
+  );
+  const toggleCol = (col: string) =>
+    setVisibleCols((prev) => {
+      const next = new Set(prev);
+      if (next.has(col)) next.delete(col);
+      else next.add(col);
+      return next;
+    });
 
   const countries = React.useMemo(() => Array.from(new Set(traders.map((t) => t.country))).sort(), [traders]);
   // Status list derives from effective statuses so a session suspend shows
@@ -555,9 +563,30 @@ export function TradersStitchPage() {
             <StitchButton variant="surface" icon="download" onClick={handleExportAll}>
               Export CSV
             </StitchButton>
-            <StitchButton variant="surface" icon="view_column" onClick={() => toast({ title: "Column picker", description: "Choose visible columns." })}>
-              Columns
-            </StitchButton>
+            <div className="relative">
+              <StitchButton variant="surface" icon="view_column" onClick={() => setColumnsOpen((o) => !o)}>
+                Columns
+              </StitchButton>
+              {columnsOpen ? (
+                <div className="absolute right-0 top-10 z-40 w-44 rounded-xl bg-sfc-lowest p-2 shadow-xl ring-1 ring-sfc-high">
+                  <p className="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-ink-variant">Visible Columns</p>
+                  {[
+                    ["country", "Country"],
+                    ["status", "Status"],
+                    ["phase", "Phase"],
+                    ["trades", "Trades"],
+                    ["winRate", "Win %"],
+                    ["equity", "Equity"],
+                    ["totalPnl", "Total P&L"],
+                  ].map(([id, label]) => (
+                    <label key={id} className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-xs text-ink hover:bg-sfc">
+                      <Checkbox checked={visibleCols.has(id)} onCheckedChange={() => toggleCol(id)} className="border-ink-variant/40" />
+                      <span>{label}</span>
+                    </label>
+                  ))}
+                </div>
+              ) : null}
+            </div>
             <StitchButton variant="primary" icon="person_add" onClick={() => setAddOpen(true)}>
               Add {term("account")}
             </StitchButton>
@@ -682,22 +711,22 @@ export function TradersStitchPage() {
                   </div>
                 ),
               },
-              { header: "Country", cell: (t) => <StitchPill tone="muted">{t.country}</StitchPill> },
-              { header: "Status", cell: (t) => <StitchStateBadge state={effectiveTraderStatus(t)} tone={statusTone(effectiveTraderStatus(t))} meaning={`${effectiveTraderStatus(t)} trader`} /> },
-              { header: "Phase", cell: (t) => <StitchPill tone="muted">{t.challengePhase ?? "none"}</StitchPill> },
-              { header: "Trades", cell: (t) => t.trades, numeric: true },
-              { header: "Win %", cell: (t) => `${t.winRate}%`, numeric: true },
-              { header: "Equity", cell: (t) => formatMoney(t.equity, currency), numeric: true },
-              {
+              ...(visibleCols.has("country") ? [{ header: "Country", cell: (t: Trader) => <span className="text-xs font-medium text-ink-variant">{t.country}</span> }] : []),
+              ...(visibleCols.has("status") ? [{ header: "Status", cell: (t: Trader) => <StitchStateBadge state={effectiveTraderStatus(t)} tone={statusTone(effectiveTraderStatus(t))} meaning={`${effectiveTraderStatus(t)} trader`} /> }] : []),
+              ...(visibleCols.has("phase") ? [{ header: "Phase", cell: (t: Trader) => <span className="text-xs font-medium capitalize text-ink-variant">{(t.challengePhase ?? "none").replace("-", " ")}</span> }] : []),
+              ...(visibleCols.has("trades") ? [{ header: "Trades", cell: (t: Trader) => t.trades, numeric: true }] : []),
+              ...(visibleCols.has("winRate") ? [{ header: "Win %", cell: (t: Trader) => `${t.winRate}%`, numeric: true }] : []),
+              ...(visibleCols.has("equity") ? [{ header: "Equity", cell: (t: Trader) => formatMoney(t.equity, currency), numeric: true }] : []),
+              ...(visibleCols.has("totalPnl") ? [{
                 header: "Total P&L",
-                cell: (t) => (
+                cell: (t: Trader) => (
                   <span className={cn("font-semibold", t.totalPnl >= 0 ? "text-tp" : "text-terr")}>
                     {t.totalPnl >= 0 ? "+" : ""}
                     {formatMoney(t.totalPnl, currency)}
                   </span>
                 ),
                 numeric: true,
-              },
+              }] : []),
               {
                 header: "",
                 cell: (t) => <TraderRowMenu trader={t} onSuspend={() => setSuspendTarget(t)} onReactivate={() => setReactivateTarget(t)} onReset={() => setResetTarget(t)} onMessage={() => setMessageTarget(t)} onImpersonate={() => setImpersonateTarget(t)} />,

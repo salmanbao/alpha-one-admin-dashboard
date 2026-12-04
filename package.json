@@ -11,8 +11,14 @@
     "build": "npm run build --workspace=apps/prop-admin",
     "start": "npm run start --workspace=apps/prop-admin",
     "lint": "npm run lint --workspace=apps/prop-admin",
+    "dev:trader": "npm run dev --workspace=apps/trader",
+    "build:trader": "npm run build --workspace=apps/trader",
+    "start:trader": "npm run start --workspace=apps/trader",
+    "lint:trader": "npm run lint --workspace=apps/trader",
+    "dev:prop-admin": "npm run dev --workspace=apps/prop-admin",
     "build:prop-admin": "npm run build --workspace=apps/prop-admin",
-    "build:platform-admin": "npm run build --workspace=apps/platform-admin",
-    "build:trader": "npm run build --workspace=apps/trader"
+    "start:prop-admin": "npm run start --workspace=apps/prop-admin",
+    "lint:prop-admin": "npm run lint --workspace=apps/prop-admin",
+    "build:platform-admin": "npm run build --workspace=apps/platform-admin"
   }
 }

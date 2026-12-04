@@ -101,14 +101,12 @@ export function Sidebar() {
 }
 
 function SidebarHeader() {
-  const { user } = usePlatform();
   const appLabel = "Prop Firm Admin";
   return (
     <div className="flex h-12 items-center justify-between border-b px-3">
       <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
         {appLabel}
       </span>
-      <Badge variant="outline" className="text-[9px]">v1.8.0</Badge>
     </div>
   );
 }

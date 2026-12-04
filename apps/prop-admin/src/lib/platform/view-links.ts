@@ -37,5 +37,7 @@ export function buildViewUrl(view: string, params: Record<string, string> = {}):
  */
 export function openViewInNewTab(view: string, params: Record<string, string> = {}): void {
   if (typeof window === "undefined") return;
-  window.open(buildViewUrl(view, params), "_blank", "noopener,noreferrer");
+  const nextUrl = buildViewUrl(view, params);
+  window.history.pushState({}, "", nextUrl);
+  window.dispatchEvent(new PopStateEvent("popstate"));
 }

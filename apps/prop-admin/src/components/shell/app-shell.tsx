@@ -162,8 +162,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <footer className="mt-auto border-t bg-muted/30 px-4 py-4 text-center text-xs text-muted-foreground md:px-6">
           <div className="flex flex-col items-center justify-between gap-2 sm:flex-row">
             <span>
-              PFaaS Platform · Multi-tenant white-label infrastructure ·{" "}
-              <span className="font-medium text-foreground">v1.8.0</span>
+              PFaaS Platform · Multi-tenant prop firm operations
             </span>
             <span className="text-muted-foreground/70">
               Press <kbd className="rounded border bg-background px-1 text-[10px]">/</kbd> to search ·{" "}

@@ -86,27 +86,16 @@ export function OnboardingWizard() {
     emailInput: "",
   });
 
-  // Check if onboarding should show (first visit for this tenant)
+  // Expose an explicit trigger for Help / Settings without auto-popping on arrival.
   useEffect(() => {
     if (typeof window === "undefined") return;
-    // The platform pseudo-tenant IS the operator's own org — it is already
-    // "set up" by definition. Super-admins administer tenants rather than
-    // onboard them, so the wizard is meaningless in that context too.
-    // Round 7: trader-application users also shouldn't see the wizard —
-    // they're not the admin who sets up the tenant (modules / branding /
-    // team). The wizard is admin-onboarding, not trader-onboarding.
-    if (tenant.id === "platform") return;
-    if (
-      new URLSearchParams(window.location.search).get("autostart") === "1" ||
-      window.sessionStorage.getItem("pfaas:autostart") === "1"
-    ) return;
-    const onboarded = window.localStorage.getItem(`${ONBOARDED_KEY}:${tenant.id}`);
-    if (!onboarded) {
-      // Show onboarding after a short delay so the dashboard loads first
-      const timer = setTimeout(() => setOpen(true), 1500);
-      return () => clearTimeout(timer);
-    }
-  }, [tenant.id, runtime.application]);
+    const handleOpen = () => setOpen(true);
+    (window as unknown as { __openOnboardingWizard?: () => void }).__openOnboardingWizard = handleOpen;
+    window.addEventListener("pfaas:open-onboarding", handleOpen);
+    return () => {
+      window.removeEventListener("pfaas:open-onboarding", handleOpen);
+    };
+  }, []);
 
   const skipOnboarding = () => {
     if (typeof window !== "undefined") {

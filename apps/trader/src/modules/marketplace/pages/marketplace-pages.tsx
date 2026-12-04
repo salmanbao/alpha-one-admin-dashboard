@@ -20,6 +20,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -343,10 +344,14 @@ export function CheckoutPage() {
   const [platform, setPlatform] = useState<TradingPlatformType>("MetaTrader 5");
   const [coupon, setCoupon] = useState("");
   const [currency, setCurrency] = useState("USD");
+  const [addonSplit90, setAddonSplit90] = useState(false);
+  const [addonNoMinDays, setAddonNoMinDays] = useState(false);
 
   const plan = CHALLENGE_CATALOG.find((c) => c.id === planId) ?? CHALLENGE_CATALOG[2];
+  const addonMultiplier = 1 + (addonSplit90 ? 0.15 : 0) + (addonNoMinDays ? 0.1 : 0);
+  const baseWithAddons = Number((plan.priceUsd * addonMultiplier).toFixed(2));
   const discountRate = coupon.trim().toUpperCase() === "APEX10" ? 0.1 : 0;
-  const subtotal = Number((plan.priceUsd * (1 - discountRate)).toFixed(2));
+  const subtotal = Number((baseWithAddons * (1 - discountRate)).toFixed(2));
 
   const methods = getActiveTraderCheckoutMethods(store.profile.tenantId, {
     currency,
@@ -389,6 +394,7 @@ export function CheckoutPage() {
       paymentMethodLabel: chosenMethod.displayLabel,
       amountPaidUsd: finalTotal,
       discountCode: discountRate > 0 ? coupon.trim().toUpperCase() : undefined,
+      addons: { split90: addonSplit90, noMinDays: addonNoMinDays },
     });
     toast({
       title: `Order ${result.purchase.orderNumber} completed`,
@@ -454,6 +460,31 @@ export function CheckoutPage() {
                     <SelectItem value="GBP">GBP (£)</SelectItem>
                   </SelectContent>
                 </Select>
+              </div>
+              <div className="space-y-2.5 border-t pt-4 sm:col-span-3">
+                <div className="text-xs font-semibold text-foreground">Optional Account Upgrades</div>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <label className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-border p-3 text-xs hover:bg-muted/30">
+                    <Checkbox
+                      checked={addonSplit90}
+                      onCheckedChange={(v) => setAddonSplit90(Boolean(v))}
+                    />
+                    <div className="flex-1">
+                      <div className="font-semibold text-foreground">90/10 Profit Split (+15%)</div>
+                      <div className="text-muted-foreground">Lock 90% payout share from your first withdrawal.</div>
+                    </div>
+                  </label>
+                  <label className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-border p-3 text-xs hover:bg-muted/30">
+                    <Checkbox
+                      checked={addonNoMinDays}
+                      onCheckedChange={(v) => setAddonNoMinDays(Boolean(v))}
+                    />
+                    <div className="flex-1">
+                      <div className="font-semibold text-foreground">Zero Minimum Days (+10%)</div>
+                      <div className="text-muted-foreground">Pass evaluations as soon as profit target is reached.</div>
+                    </div>
+                  </label>
+                </div>
               </div>
             </CardContent>
           </Card>
@@ -557,10 +588,16 @@ export function CheckoutPage() {
                 <span className="text-muted-foreground">Program Fee</span>
                 <span className="font-mono tabular-nums">${plan.priceUsd.toFixed(2)}</span>
               </div>
+              {baseWithAddons > plan.priceUsd ? (
+                <div className="flex justify-between text-muted-foreground">
+                  <span>Account Add-ons</span>
+                  <span className="font-mono tabular-nums">+${(baseWithAddons - plan.priceUsd).toFixed(2)}</span>
+                </div>
+              ) : null}
               {discountRate > 0 ? (
                 <div className="flex justify-between text-emerald-700 dark:text-emerald-400">
-                  <span>Discount (10%)</span>
-                  <span className="font-mono tabular-nums">-${(plan.priceUsd - subtotal).toFixed(2)}</span>
+                  <span>Discount (APEX10 · 10%)</span>
+                  <span className="font-mono tabular-nums">-${(baseWithAddons - subtotal).toFixed(2)}</span>
                 </div>
               ) : null}
               {surchargeUsd > 0 ? (

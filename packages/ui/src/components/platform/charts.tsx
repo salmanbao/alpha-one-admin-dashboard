@@ -158,7 +158,7 @@ export function LineSeries({
         <XAxis dataKey={xKey} tick={AXIS_STYLE} tickLine={false} axisLine={false} minTickGap={20} />
         <YAxis tick={AXIS_STYLE} tickLine={false} axisLine={false} width={72} tickFormatter={(v) => formatValue ? formatValue(Number(v)) : String(v)} />
         <Tooltip contentStyle={tooltipStyle} formatter={(v: number) => formatValue ? formatValue(v) : v} />
-        <Line type="monotone" dataKey={yKey} stroke={color} strokeWidth={2} dot={false} />
+        <Line type="monotone" dataKey={yKey} stroke={color} strokeWidth={2} dot={false} isAnimationActive={false} />
       </LineChart>
     </ChartFrame>
   );
@@ -203,7 +203,7 @@ export function AreaSeries({
         <XAxis dataKey={xKey} tick={AXIS_STYLE} tickLine={false} axisLine={false} minTickGap={20} />
         <YAxis tick={AXIS_STYLE} tickLine={false} axisLine={false} width={72} tickFormatter={(v) => formatValue ? formatValue(Number(v)) : String(v)} />
         <Tooltip contentStyle={tooltipStyle} formatter={(v: number) => formatValue ? formatValue(v) : v} />
-        <Area type="monotone" dataKey={yKey} stroke={color} strokeWidth={2} fill={`url(#${gid})`} />
+        <Area type="monotone" dataKey={yKey} stroke={color} strokeWidth={2} fill={`url(#${gid})`} isAnimationActive={false} />
       </AreaChart>
     </ChartFrame>
   );
@@ -252,7 +252,7 @@ export function BarSeries({
         />
         <YAxis tick={AXIS_STYLE} tickLine={false} axisLine={false} width={72} tickFormatter={(v) => formatValue ? formatValue(Number(v)) : String(v)} />
         <Tooltip contentStyle={tooltipStyle} formatter={(v: number) => formatValue ? formatValue(v) : v} cursor={{ fill: "var(--muted)" }} />
-        <Bar dataKey={yKey} fill={color} radius={[4, 4, 0, 0]} />
+        <Bar dataKey={yKey} fill={color} radius={[4, 4, 0, 0]} isAnimationActive={false} />
       </BarChart>
     </ChartFrame>
   );
@@ -286,7 +286,7 @@ export function DonutSeries({
         }
       >
         <PieChart>
-          <Pie data={chartData} dataKey="value" nameKey="name" innerRadius={50} outerRadius={75} paddingAngle={2}>
+          <Pie data={chartData} dataKey="value" nameKey="name" innerRadius={50} outerRadius={75} paddingAngle={2} isAnimationActive={false}>
             {chartData.map((d, i) => (
               <Cell key={i} fill={d.fill} />
             ))}

@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "next dev -p 3002",
+    "dev": "next dev -p 3000 -H 0.0.0.0",
     "build": "next build && if [ -d .next/standalone/apps/trader ]; then cp -r .next/static .next/standalone/apps/trader/.next/ && cp -r public .next/standalone/apps/trader/; fi && if [ -d .next/standalone/.next ]; then cp -r .next/static .next/standalone/.next/ && cp -r public .next/standalone/; fi",
     "start": "NODE_ENV=production node .next/standalone/apps/trader/server.js",
     "lint": "eslint ."

@@ -60,6 +60,24 @@ import { useDetailOverlay } from "@/components/platform/detail-overlay";
 import { openViewInNewTab } from "@/lib/platform/view-links";
 import { simulateChallengeRules } from "@/lib/challenges/rule-simulation";
 import { markFunded, useChallengeFundingMap } from "@/modules/challenges/challenge-funding-store";
+import {
+  addChallengeNote,
+  bulkExtendChallenges,
+  effectiveChallenge,
+  extendChallengeDays,
+  forceFailChallenge,
+  useChallengeOverrideVersion,
+} from "@/modules/challenges/challenge-override-store";
+import { emitLifecycle } from "@pfaas/lifecycle";
+import { recordAudit } from "@/lib/audit";
+
+function formatChallengePhase(phase: string): string {
+  return phase.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+function formatChallengeStatus(status: string): string {
+  return status.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+}
 
 function MsIconSafe({ name = "more_vert" }: { name?: string }) {
   return <span aria-hidden className="ms-icon text-[18px] leading-none">{name}</span>;
@@ -118,10 +136,11 @@ function RowMenu({ items }: { items: { label: string; icon: string; action: () =
 /* ═══════════════ Challenges Overview (view-id: challenges) ═══════════════ */
 
 export function ChallengesOverviewStitchPage() {
-  const { navigate } = usePlatform();
+  const { runtime, navigate } = usePlatform();
   const { openPanel } = useDetailOverlay();
-  const tid = "tenant-alpha";
-  const challenges = getTenantChallenges(tid);
+  const tid = runtime.tenant?.id ?? "tenant-alpha";
+  useChallengeOverrideVersion();
+  const challenges = getTenantChallenges(tid).map(effectiveChallenge);
   const [extendTarget, setExtendTarget] = React.useState<Challenge | null>(null);
   const [failTarget, setFailTarget] = React.useState<Challenge | null>(null);
   // EVL-20 manual override hardening — reason + 2FA step-up are captured
@@ -130,6 +149,9 @@ export function ChallengesOverviewStitchPage() {
   const [failCode, setFailCode] = React.useState("");
   const [failError, setFailError] = React.useState<string | null>(null);
   const [payoutTarget, setPayoutTarget] = React.useState<Challenge | null>(null);
+  const [payoutAmount, setPayoutAmount] = React.useState("4800");
+  const [payoutMethod, setPayoutMethod] = React.useState("Bank Transfer");
+  const [payoutNote, setPayoutNote] = React.useState("");
 
   const closeFail = () => {
     setFailTarget(null);
@@ -139,6 +161,7 @@ export function ChallengesOverviewStitchPage() {
   };
 
   const confirmForceFail = () => {
+    if (!failTarget) return;
     // override.reason_required — a recorded reason is mandatory.
     if (failReason.trim().length < 10) {
       setFailError("A recorded reason is required (at least 10 characters) before an override can be applied.");
@@ -150,12 +173,47 @@ export function ChallengesOverviewStitchPage() {
       return;
     }
     setFailError(null);
-    const overrideId = `ovr-${Math.random().toString(36).slice(2, 8)}`;
+    const overrideId = `ovr-${Date.now().toString(36).slice(-6)}`;
+    forceFailChallenge(failTarget, failReason, overrideId);
     toast({
       title: "Override recorded",
-      description: `EVL-20 force-fail applied to ${failTarget?.traderName ?? "challenge"} — reason + 2FA step-up captured (audit ${overrideId}).`,
+      description: `EVL-20 force-fail applied to ${failTarget.traderName} — status updated to Failed (audit ${overrideId}).`,
     });
     closeFail();
+  };
+
+  const handleIssuePayout = () => {
+    if (!payoutTarget) return;
+    const amt = Math.max(100, Number(payoutAmount) || 0);
+    const ref = `WD-${Date.now().toString().slice(-5)}`;
+    emitLifecycle({
+      entity: { kind: "payout", id: ref },
+      name: "payout.requested",
+      actor: "prop-admin",
+      key: `${payoutTarget.id}:payout:${ref}`,
+      payload: {
+        reference: ref,
+        traderId: payoutTarget.traderId,
+        traderName: payoutTarget.traderName,
+        amount: amt,
+        currency: runtime.tenant?.currency ?? "USD",
+        method: payoutMethod.toLowerCase().replace(/\s+/g, "-"),
+        note: payoutNote.trim() || undefined,
+      },
+    });
+    recordAudit({
+      action: "Issued challenge payout",
+      entity: "payout",
+      entityId: ref,
+      summary: `${payoutTarget.traderName} — ${money(amt)} via ${payoutMethod}`,
+      severity: "info",
+    });
+    setPayoutTarget(null);
+    setPayoutNote("");
+    toast({
+      title: "Payout queued",
+      description: `${ref} for ${payoutTarget.traderName} (${money(amt)}) added to intake queue.`,
+    });
   };
 
   const active = challenges.filter((c) => c.status === "in-progress");
@@ -171,7 +229,7 @@ export function ChallengesOverviewStitchPage() {
       />
 
       <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StitchKpi label="Active" value={active.length} delta="+4 this week" icon="trending_up" hint="Click to open the active queue" onClick={() => navigate("challenges-active")} />
+        <StitchKpi label="Active" value={active.length} icon="trending_up" hint="Click to open the active queue" onClick={() => navigate("challenges-active")} />
         <StitchKpi label="Passed" value={passed.length} tone="positive" icon="workspace_premium" hint="Eligible for funding or payout" onClick={() => navigate("challenges-passed")} />
         <StitchKpi label="Failed" value={challenges.filter((c) => c.status === "failed").length} tone="negative" icon="trending_down" hint="Review re-engagement options" onClick={() => navigate("challenges-failed")} />
         <StitchKpi label="Avg Progress" value={`${Math.round(challenges.reduce((s, c) => s + c.progressPct, 0) / Math.max(1, challenges.length))}%`} icon="speed" hint="Across active challenges" />
@@ -198,17 +256,17 @@ export function ChallengesOverviewStitchPage() {
           columns={[
             { header: "Trader", cell: (c) => <span className="font-semibold text-ink">{c.traderName}</span> },
             { header: "Challenge", cell: (c) => c.name },
-            { header: "Phase", cell: (c) => <StitchPill tone="muted">{c.phase}</StitchPill> },
-            { header: "Progress", cell: (c) => <div className="flex items-center gap-2"><StitchProgress value={c.progressPct} tone={c.progressPct >= 70 ? "positive" : "warning"} className="w-20" /><span className="text-[11px] font-semibold text-ink">{c.progressPct}%</span></div> },
-            { header: "Days Left", cell: (c) => <span className={cn(c.daysLeft <= 3 && "font-bold text-terr")}>{c.daysLeft}</span>, numeric: true },
-            { header: "Status", cell: (c) => <StitchStateBadge state={c.status} tone={chTone(c.status)} meaning={`Challenge is ${c.status}`} /> },
+            { header: "Phase", cell: (c) => <span className="text-xs font-medium text-ink-variant">{formatChallengePhase(c.phase)}</span> },
+            { header: "Progress", cell: (c) => <div className="flex items-center gap-2"><StitchProgress value={c.progressPct} tone={c.progressPct >= 70 ? "positive" : "warning"} className="w-20" /><span className="text-[11px] font-semibold text-ink tabular-nums">{c.progressPct}%</span></div> },
+            { header: "Days Left", cell: (c) => <span className={cn("tabular-nums", c.daysLeft <= 3 && "font-bold text-terr")}>{c.daysLeft}d</span>, numeric: true },
+            { header: "Status", cell: (c) => <StitchStateBadge state={formatChallengeStatus(c.status)} tone={chTone(c.status)} meaning={`Challenge is ${formatChallengeStatus(c.status)}`} /> },
             {
               header: "",
               cell: (c) => (
                 <RowMenu items={[
                   { label: "Edit Challenge", icon: "edit", action: () => openPanel("challenge-edit", { id: c.id }) },
                   { label: "Open in New Tab", icon: "open_in_new", action: () => openViewInNewTab("challenge-edit", { id: c.id }) },
-                  { label: "Extend time", icon: "schedule", action: () => setExtendTarget(c) },
+                  { label: "Extend time (+7d)", icon: "schedule", action: () => setExtendTarget(c) },
                   { label: "Issue payout", icon: "payments", action: () => setPayoutTarget(c) },
                   { label: "Force fail", icon: "gpp_bad", action: () => setFailTarget(c), danger: true },
                 ]} />
@@ -224,10 +282,18 @@ export function ChallengesOverviewStitchPage() {
       <StitchConfirm
         open={!!extendTarget} onOpenChange={(o) => !o && setExtendTarget(null)} icon="schedule"
         title={`Extend time for ${extendTarget?.traderName ?? ""}?`}
-        body="Adds 7 calendar days to the challenge deadline. The trader is notified by email."
+        body="Adds 7 calendar days to the challenge deadline and records an audit event."
         confirmLabel="Extend 7 Days"
         destructive={false}
-        onConfirm={() => toast({ title: "Challenge extended" })}
+        onConfirm={() => {
+          if (!extendTarget) return;
+          extendChallengeDays(extendTarget, 7);
+          toast({
+            title: "Challenge extended (+7d)",
+            description: `${extendTarget.traderName} now has ${extendTarget.daysLeft + 7} days remaining.`,
+          });
+          setExtendTarget(null);
+        }}
       />
       {/* Force fail confirm — EVL-20 hardened: recorded reason + 2FA step-up */}
       <StitchSheet
@@ -274,13 +340,23 @@ export function ChallengesOverviewStitchPage() {
         title={`Issue payout — ${payoutTarget?.traderName ?? ""}`}
         footer={<>
           <StitchButton variant="surface" onClick={() => setPayoutTarget(null)}>Cancel</StitchButton>
-          <StitchButton variant="primary" onClick={() => { setPayoutTarget(null); toast({ title: "Payout queued" }); }}>Issue Payout</StitchButton>
+          <StitchButton variant="primary" onClick={handleIssuePayout}>Issue Payout</StitchButton>
         </>}
       >
         <div className="space-y-3">
-          <Field label="Amount"><Input className="stitch-input" type="number" defaultValue={4800} /></Field>
-          <Field label="Method"><Select_><option>Bank Transfer</option><option>USDT TRC-20</option><option>PayPal</option></Select_></Field>
-          <Field label="Note"><Textarea className="stitch-input" /></Field>
+          <Field label="Amount"><Input className="stitch-input" type="number" value={payoutAmount} onChange={(e) => setPayoutAmount(e.target.value)} /></Field>
+          <Field label="Method">
+            <select
+              className="h-9 w-full rounded-lg bg-sfc-lowest px-3 text-xs text-ink shadow-sm outline-none focus:ring-1 focus:ring-tp"
+              value={payoutMethod}
+              onChange={(e) => setPayoutMethod(e.target.value)}
+            >
+              <option>Bank Transfer</option>
+              <option>USDT TRC-20</option>
+              <option>PayPal</option>
+            </select>
+          </Field>
+          <Field label="Note"><Textarea className="stitch-input" value={payoutNote} onChange={(e) => setPayoutNote(e.target.value)} /></Field>
         </div>
       </StitchSheet>
     </div>
@@ -290,10 +366,14 @@ export function ChallengesOverviewStitchPage() {
 /* ═══════════════ Active Challenges (challenges-active) ═══════════════ */
 
 export function ActiveChallengesStitchPage() {
-  const challenges = getTenantChallenges("tenant-alpha").filter((c) => c.status === "in-progress");
-  const [noteTarget, setNoteTarget] = React.useState<Challenge | null>(null);
+  const { runtime } = usePlatform();
+  const tid = runtime.tenant?.id ?? "tenant-alpha";
+  useChallengeOverrideVersion();
+  const challenges = getTenantChallenges(tid).map(effectiveChallenge).filter((c) => c.status === "in-progress");
+  const [noteTarget, setNoteTarget] = React.useState<ReturnType<typeof effectiveChallenge> | null>(null);
+  const [noteBody, setNoteBody] = React.useState("");
+  const [notePinned, setNotePinned] = React.useState(false);
   const [bulkOpen, setBulkOpen] = React.useState(false);
-  const [selected, setSelected] = React.useState<Set<string>>(new Set());
   const { openPanel } = useDetailOverlay();
 
   return (
@@ -311,14 +391,16 @@ export function ActiveChallengesStitchPage() {
             <div className="flex items-start justify-between pb-3">
               <div className="min-w-0">
                 <p className="truncate font-serif text-sm font-bold text-ink">{c.traderName}</p>
-                <p className="truncate text-[11px] text-ink-variant">{c.name} · {c.phase}</p>
+                <p className="truncate text-[11px] text-ink-variant">{c.name} · {formatChallengePhase(c.phase)}</p>
               </div>
               <StitchPill tone={c.daysLeft <= 3 ? "negative" : "info"}>{c.daysLeft}d left</StitchPill>
             </div>
             <StitchProgress value={c.progressPct} tone={c.progressPct >= 70 ? "positive" : "warning"} />
             <div className="mt-2 flex items-center justify-between text-[11px] text-ink-variant">
               <span>{money(c.currentProfit)} of {money(c.profitTarget)}</span>
-              <button className="font-bold text-tp" onClick={(e) => { e.stopPropagation(); setNoteTarget(c); }}>+ Note</button>
+              <button className="font-bold text-tp" onClick={(e) => { e.stopPropagation(); setNoteTarget(c); }}>
+                {c.operatorNotes?.length ? `Notes (${c.operatorNotes.length})` : "+ Note"}
+              </button>
             </div>
           </StitchCard>
         ))}
@@ -330,25 +412,55 @@ export function ActiveChallengesStitchPage() {
 
       {/* Add note sheet */}
       <StitchSheet
-        open={!!noteTarget} onOpenChange={(o) => !o && setNoteTarget(null)} icon="sticky_note_2"
+        open={!!noteTarget} onOpenChange={(o) => { if (!o) { setNoteTarget(null); setNoteBody(""); setNotePinned(false); } }} icon="sticky_note_2"
         title={`Note — ${noteTarget?.traderName ?? ""}`}
         footer={<>
           <StitchButton variant="surface" onClick={() => setNoteTarget(null)}>Cancel</StitchButton>
-          <StitchButton variant="primary" onClick={() => { setNoteTarget(null); toast({ title: "Note saved" }); }}>Save Note</StitchButton>
+          <StitchButton
+            variant="primary"
+            disabled={!noteBody.trim()}
+            onClick={() => {
+              if (!noteTarget || !noteBody.trim()) return;
+              addChallengeNote(noteTarget, noteBody, notePinned);
+              setNoteTarget(null);
+              setNoteBody("");
+              setNotePinned(false);
+              toast({ title: "Note saved", description: `Attached to ${noteTarget.traderName}'s evaluation.` });
+            }}
+          >
+            Save Note
+          </StitchButton>
         </>}
       >
-        <Field label="Note"><Textarea className="stitch-input min-h-24" /></Field>
-        <div className="mt-2"><label className="flex items-center justify-between rounded-lg bg-sfc-low px-3 py-2.5 text-xs font-medium text-ink">Pin to top<Switch defaultChecked={false} /></label></div>
+        <div className="space-y-3">
+          {noteTarget?.operatorNotes?.length ? (
+            <div className="space-y-1.5 rounded-lg bg-sfc-low p-2.5 text-xs">
+              <p className="text-[10px] font-semibold uppercase tracking-wide text-ink-variant">Recorded Notes</p>
+              {noteTarget.operatorNotes.map((n) => (
+                <div key={n.id} className="rounded bg-sfc-lowest px-2.5 py-1.5 shadow-sm">
+                  <p className="text-ink">{n.body}</p>
+                  <p className="mt-0.5 text-[10px] text-ink-variant">{n.pinned ? "Pinned · " : ""}{new Date(n.createdAt).toLocaleString("en-US")}</p>
+                </div>
+              ))}
+            </div>
+          ) : null}
+          <Field label="Note"><Textarea className="stitch-input min-h-24" value={noteBody} onChange={(e) => setNoteBody(e.target.value)} placeholder="Add operational note for risk & support…" /></Field>
+          <div className="mt-2"><label className="flex items-center justify-between rounded-lg bg-sfc-low px-3 py-2.5 text-xs font-medium text-ink">Pin to top<Switch checked={notePinned} onCheckedChange={setNotePinned} /></label></div>
+        </div>
       </StitchSheet>
 
       {/* Bulk extend sheet */}
       <StitchConfirm
         open={bulkOpen} onOpenChange={setBulkOpen} icon="schedule"
         title="Bulk extend deadlines?"
-        body="All currently running challenges will be extended by 7 days and each trader notified."
+        body={`All ${challenges.length} running challenges in this tenant will be extended by 7 days.`}
         confirmLabel="Extend All"
         destructive={false}
-        onConfirm={() => toast({ title: "Bulk extension applied" })}
+        onConfirm={() => {
+          const count = bulkExtendChallenges(challenges, 7);
+          setBulkOpen(false);
+          toast({ title: "Bulk extension applied", description: `Extended ${count} active challenges by +7 days.` });
+        }}
       />
     </div>
   );
@@ -357,7 +469,10 @@ export function ActiveChallengesStitchPage() {
 /* ═══════════════ Passed Challenges (challenges-passed) ═══════════════ */
 
 export function PassedChallengesStitchPage() {
-  const passed = getTenantChallenges("tenant-alpha").filter((c) => c.status === "passed" || c.status === "funded");
+  const { runtime } = usePlatform();
+  const tid = runtime.tenant?.id ?? "tenant-alpha";
+  useChallengeOverrideVersion();
+  const passed = getTenantChallenges(tid).map(effectiveChallenge).filter((c) => c.status === "passed" || c.status === "funded");
   const [fundTarget, setFundTarget] = React.useState<Challenge | null>(null);
   const [bulkPayoutOpen, setBulkPayoutOpen] = React.useState(false);
   const { openPanel } = useDetailOverlay();
@@ -449,7 +564,10 @@ export function PassedChallengesStitchPage() {
 /* ═══════════════ Failed Challenges (challenges-failed) ═══════════════ */
 
 export function FailedChallengesStitchPage() {
-  const failed = getTenantChallenges("tenant-alpha").filter((c) => c.status === "failed");
+  const { runtime } = usePlatform();
+  const tid = runtime.tenant?.id ?? "tenant-alpha";
+  useChallengeOverrideVersion();
+  const failed = getTenantChallenges(tid).map(effectiveChallenge).filter((c) => c.status === "failed");
   const [reengageTarget, setReengageTarget] = React.useState<Challenge | null>(null);
   const [bulkRetryOpen, setBulkRetryOpen] = React.useState(false);
   const { openPanel } = useDetailOverlay();
@@ -471,9 +589,9 @@ export function FailedChallengesStitchPage() {
           columns={[
             { header: "Trader", cell: (c) => <span className="font-semibold text-ink">{c.traderName}</span> },
             { header: "Challenge", cell: (c) => c.name },
-            { header: "Phase", cell: (c) => <StitchPill tone="muted">{c.phase}</StitchPill> },
+            { header: "Phase", cell: (c) => <span className="text-xs font-medium text-ink-variant">{formatChallengePhase(c.phase)}</span> },
             { header: "Progress", cell: (c) => `${c.progressPct}%`, numeric: true },
-            { header: "Status", cell: (c) => <StitchStateBadge state="failed" tone="negative" meaning="Challenge breached a rule" /> },
+            { header: "Status", cell: (c) => <StitchStateBadge state="Failed" tone="negative" meaning="Challenge breached a rule" /> },
             {
               header: "",
               cell: (c) => (

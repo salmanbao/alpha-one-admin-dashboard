@@ -12,6 +12,7 @@ import { ChevronRight, Home } from "lucide-react";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { resolveTermsInString } from "@/lib/platform/terminology";
 import { resolveNavigation, findNavForView } from "@/lib/platform/navigation-engine";
+import { moduleRegistry } from "@/lib/platform/module-registry";
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -33,29 +34,68 @@ import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 
 export function Breadcrumbs() {
-  const { router, navigate, runtime, tenant } = usePlatform();
+  const { router, navigate, runtime, tenant, user } = usePlatform();
   const items = useMemo(() => resolveNavigation(runtime), [runtime]);
+  const isTraderUser = user.roles.includes("trader");
 
   const trail = useMemo(() => {
-    const found = findNavForView(items, router.view);
+    const preferredItems = isTraderUser
+      ? items
+      : items.filter((i) => i.id !== "self-service");
+    const fallbackItems = isTraderUser ? items : items.filter((i) => i.id === "self-service");
+
+    const matchIn = (pool: typeof items) => {
+      const parent = pool.find(
+        (i) => i.effectiveHref === router.view || i.children?.some((c) => c.href === router.view),
+      );
+      const found = findNavForView(pool, router.view);
+      return { parent, found };
+    };
+
+    const primaryMatch = matchIn(preferredItems);
     const out: { label: string; href?: string }[] = [];
-    // find parent (top-level item containing this view)
-    const parent = items.find((i) =>
-      i.effectiveHref === router.view || i.children?.some((c) => c.href === router.view),
-    );
-    if (parent) {
-      out.push({ label: resolveTermsInString(parent.label, tenant), href: parent.effectiveHref });
-      if (parent.children?.some((c) => c.href === router.view) && found) {
-        out.push({ label: resolveTermsInString(found.label, tenant) });
+
+    if (primaryMatch.parent) {
+      out.push({ label: resolveTermsInString(primaryMatch.parent.label, tenant), href: primaryMatch.parent.effectiveHref });
+      if (primaryMatch.parent.children?.some((c) => c.href === router.view) && primaryMatch.found) {
+        out.push({ label: resolveTermsInString(primaryMatch.found.label, tenant) });
       }
-    } else if (found) {
+      return out;
+    }
+
+    // Check module routes (e.g. route-only pages like breaches under Risk or firm-exposure under Economics)
+    if (!isTraderUser) {
+      for (const mod of moduleRegistry.getEnabledModules(runtime)) {
+        if (mod.manifest.id === "self-service") continue;
+        const routeDef = mod.routes?.find((r) => r.viewId === router.view || r.path === router.view);
+        if (routeDef) {
+          const parentNav = preferredItems.find((i) => i.id === mod.manifest.id);
+          if (parentNav && parentNav.effectiveHref !== router.view) {
+            out.push({
+              label: resolveTermsInString(parentNav.label, tenant),
+              href: parentNav.effectiveHref,
+            });
+          }
+          out.push({ label: resolveTermsInString(routeDef.label, tenant) });
+          return out;
+        }
+      }
+    }
+
+    const fallbackMatch = matchIn(fallbackItems);
+    if (fallbackMatch.parent) {
+      out.push({ label: resolveTermsInString(fallbackMatch.parent.label, tenant), href: fallbackMatch.parent.effectiveHref });
+      if (fallbackMatch.parent.children?.some((c) => c.href === router.view) && fallbackMatch.found) {
+        out.push({ label: resolveTermsInString(fallbackMatch.found.label, tenant) });
+      }
+    } else if (primaryMatch.found || fallbackMatch.found) {
+      const found = primaryMatch.found ?? fallbackMatch.found!;
       out.push({ label: resolveTermsInString(found.label, tenant) });
     } else {
-      // unknown view — use the view name
       out.push({ label: resolveTermsInString(router.view.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()), tenant) });
     }
     return out;
-  }, [items, router.view, tenant]);
+  }, [items, router.view, tenant, isTraderUser, runtime]);
 
   return (
     <Breadcrumb className="mb-3">

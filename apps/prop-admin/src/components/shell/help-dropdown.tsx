@@ -34,8 +34,6 @@ import { usePlatform } from "@/lib/platform/platform-context";
 import { moduleRegistry } from "@/lib/platform/module-registry";
 import { toast } from "@/hooks/use-toast";
 
-const PLATFORM_VERSION = "v1.8.0";
-
 export function HelpDropdown() {
   const { navigate, runtime } = usePlatform();
   // Round 7 fix: filter Contact Support by support-module-enabled so
@@ -89,10 +87,20 @@ export function HelpDropdown() {
     navigate("support-tickets");
   };
 
+  const openSetupWizard = () => {
+    if (typeof window === "undefined") return;
+    const open = (window as unknown as { __openOnboardingWizard?: () => void }).__openOnboardingWizard;
+    if (open) {
+      open();
+    } else {
+      window.dispatchEvent(new CustomEvent("pfaas:open-onboarding"));
+    }
+  };
+
   const showAbout = () => {
     toast({
-      title: `PFaaS Platform ${PLATFORM_VERSION}`,
-      description: "Multi-tenant Prop Firm as a Service dashboard. Built with Next.js + Terra palette.",
+      title: "PFaaS Platform",
+      description: "Multi-tenant Prop Firm as a Service operations console running in demo mode.",
     });
   };
 
@@ -118,6 +126,13 @@ export function HelpDropdown() {
         >
           <Boxes className="h-4 w-4" />
           <span>Architecture Overview</span>
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          onClick={openSetupWizard}
+          className="gap-2"
+        >
+          <Sparkles className="h-4 w-4" />
+          <span>Tenant Setup Wizard</span>
         </DropdownMenuItem>
         <DropdownMenuItem
           onClick={openKeyboardShortcuts}

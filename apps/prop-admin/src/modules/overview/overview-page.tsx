@@ -8,7 +8,7 @@ import { LiveActivityFeedWidget } from "@/components/platform/live-activity-feed
 import { LiveEquityCurveWidget } from "@/components/platform/live-equity-curve";
 import { LivePriceFeedWidget } from "@/components/platform/live-price-feed";
 import { useLiveData, syncLiveStats } from "@/lib/platform/live-data";
-import { Compass, LayoutDashboard, Sparkles, RefreshCw, Calendar, ShieldCheck, Users, Wallet, TrendingUp, Activity, AlertTriangle, Brain, Settings2, Radio } from "lucide-react";
+import { Compass, LayoutDashboard, RefreshCw, ShieldCheck, Users, Wallet, TrendingUp, Activity, AlertTriangle, Brain, Settings2, Radio } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { moduleRegistry } from "@/lib/platform/module-registry";
@@ -26,7 +26,6 @@ import {
   revenueSeries,
 } from "@/lib/platform/mock-data";
 import { formatCurrency, formatCompact } from "@/components/platform/status";
-import { DemoDataStamp } from "@/components/platform/demo-data";
 import { AnimatedNumber } from "@/components/platform/animated-number";
 import { makeTermResolver, plural, resolveTermsInString } from "@/lib/platform/terminology";
 import { roles } from "@/lib/platform/mock-data";
@@ -86,16 +85,7 @@ export function OverviewPage() {
         description={`${tenant.branding.name} · ${enabled.length} modules active · ${roleName}`}
         icon={LayoutDashboard}
         actions={
-          <div className="flex items-center gap-2">
-            <Badge variant="secondary" className="gap-1">
-              <Sparkles className="h-3 w-3" /> {tenant.plan} plan
-            </Badge>
-            <DemoDataStamp label="Simulated metrics" />
-            {hasAnalytics ? (
-              <Badge variant="outline" className="gap-1 hidden sm:inline-flex">
-                <Calendar className="h-3 w-3" /> {range}d window
-              </Badge>
-            ) : null}
+          <div className="flex flex-wrap items-center gap-2">
             <div className="flex items-center gap-1 rounded-md border bg-card p-0.5 text-xs" role="group" aria-label="Dashboard date range">
               {(["7", "30"] as const).map((r) => (
                 <button
@@ -104,7 +94,6 @@ export function OverviewPage() {
                   onClick={() => {
                     if (r === range) return;
                     setRange(r);
-                    // Remount widgets so the whole dashboard reflects the new window.
                     setRefreshKey((k) => k + 1);
                     toast({ title: "Date range applied", description: `Dashboard now showing the last ${r} days.` });
                   }}
@@ -115,13 +104,13 @@ export function OverviewPage() {
                 </button>
               ))}
             </div>
-            <Button size="sm" variant="outline" onClick={refresh} disabled={refreshing} className="gap-1.5">
+            <Button size="sm" variant="outline" onClick={refresh} disabled={refreshing} className="h-8 gap-1.5 px-2.5 text-xs">
               <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} />
-              <span className="hidden sm:inline">Refresh</span>
+              <span>Refresh</span>
             </Button>
-            <Button size="sm" variant="outline" onClick={() => setCustomizeOpen(true)} className="gap-1.5">
+            <Button size="sm" variant="outline" onClick={() => setCustomizeOpen(true)} className="h-8 gap-1.5 px-2.5 text-xs">
               <Settings2 className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Customize</span>
+              <span>Customize</span>
             </Button>
           </div>
         }
@@ -185,13 +174,10 @@ export function OverviewPage() {
               <div className="mb-3 flex items-center gap-2 border-b pb-2">
                 <Radio className="h-4 w-4 text-emerald-500" />
                 <h2 className="text-sm font-semibold text-foreground">Live Activity</h2>
-                <Badge variant="outline" className="ml-auto gap-1 text-[9px]">
-                  <span className="relative flex h-1.5 w-1.5">
-                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-                    <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                  </span>
-                  {live.isLive ? "LIVE" : "PAUSED"}
-                </Badge>
+                <span className="ml-auto inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                  <span className={`h-1.5 w-1.5 rounded-full ${live.isLive ? "bg-emerald-500" : "bg-muted-foreground/50"}`} />
+                  {live.isLive ? "Active" : "Paused"}
+                </span>
               </div>
               <LiveActivityFeedWidget />
             </div>
@@ -207,14 +193,11 @@ export function OverviewPage() {
             <div className="mt-3 rounded-lg border bg-card p-4 shadow-sm">
               <div className="mb-2 flex items-center gap-2 border-b pb-2">
                 <Activity className="h-4 w-4 text-teal-500" />
-                <span className="text-sm font-semibold text-foreground">Live Prices</span>
-                <Badge variant="outline" className="ml-auto gap-1 text-[9px]">
-                  <span className="relative flex h-1.5 w-1.5">
-                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-                    <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                  </span>
-                  LIVE
-                </Badge>
+                <span className="text-sm font-semibold text-foreground">Market Feed</span>
+                <span className="ml-auto inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                  Sim
+                </span>
               </div>
               <LivePriceFeedWidget />
             </div>

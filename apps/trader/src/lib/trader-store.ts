@@ -307,6 +307,11 @@ export interface TraderStoreState {
   activeAccountId: string;
   quotes: MarketQuoteItem[];
   signedAgreementIds: string[];
+  referralStats: {
+    referredTraders: number;
+    earnedCommissionUsd: number;
+    availableCommissionUsd: number;
+  };
   accounts: TraderAccount[];
   positions: OpenPosition[];
   pendingOrders: PendingOrder[];
@@ -563,6 +568,11 @@ const INITIAL_STATE: TraderStoreState = {
   activeAccountId: "ACC-90210",
   quotes: MARKET_WATCH_QUOTES.map((q) => ({ ...q })),
   signedAgreementIds: ["DOC-6"],
+  referralStats: {
+    referredTraders: 18,
+    earnedCommissionUsd: 1420,
+    availableCommissionUsd: 340,
+  },
   accounts: [
     {
       id: "ACC-90210",
@@ -1381,6 +1391,7 @@ function readState(): TraderStoreState {
         signedAgreementIds: Array.isArray(parsed.signedAgreementIds)
           ? parsed.signedAgreementIds
           : INITIAL_STATE.signedAgreementIds,
+        referralStats: parsed.referralStats ?? INITIAL_STATE.referralStats,
       };
       return cachedState;
     }
@@ -1550,6 +1561,18 @@ export function updatePositionStops(
         : p,
     ),
   });
+}
+
+export function movePositionToBreakeven(positionId: string): OpenPosition | null {
+  const s = readState();
+  const target = s.positions.find((p) => p.id === positionId);
+  if (!target) return null;
+  const updated: OpenPosition = { ...target, stopLoss: target.openPrice };
+  writeState({
+    ...s,
+    positions: s.positions.map((p) => (p.id === positionId ? updated : p)),
+  });
+  return updated;
 }
 
 export function partialClosePosition(
@@ -2181,6 +2204,7 @@ export function completeChallengePurchase(input: {
   paymentMethodLabel: string;
   amountPaidUsd: number;
   discountCode?: string;
+  addons?: { split90?: boolean; noMinDays?: boolean };
 }): { purchase: PurchaseRecord; account: TraderAccount } {
   const s = readState();
   const item =
@@ -2190,13 +2214,22 @@ export function completeChallengePurchase(input: {
   const orderNumber = `ORD-2026-${Math.floor(1000 + Math.random() * 8999)}`;
   const phase: AccountPhase =
     item.model === "Instant Funded" ? "funded" : "phase_1";
+  const effectiveSplit = input.addons?.split90
+    ? Math.max(90, item.profitSplitPct)
+    : item.profitSplitPct;
+  const effectiveMinDays = input.addons?.noMinDays ? 0 : item.minTradingDays;
+  const addonTags: string[] = [];
+  if (input.addons?.split90) addonTags.push("90% Split");
+  if (input.addons?.noMinDays) addonTags.push("0 Min Days");
+  const fullPlanLabel =
+    addonTags.length > 0 ? `${item.name} (${addonTags.join(", ")})` : item.name;
 
   const newAccount: TraderAccount = {
     id: accountId,
     label: `$${Math.round(item.accountSizeUsd / 1000)}K ${
       phase === "funded" ? "Instant Funded" : "Phase 1 Evaluation"
     }`,
-    programName: item.name,
+    programName: fullPlanLabel,
     phase,
     status: "active",
     platform: input.platform,
@@ -2213,8 +2246,8 @@ export function completeChallengePurchase(input: {
     maxDrawdownPct: item.maxDrawdownPct,
     profitTargetPct: item.profitTargetStep1Pct,
     tradingDaysCompleted: 0,
-    minTradingDays: item.minTradingDays,
-    profitSplitPct: item.profitSplitPct,
+    minTradingDays: effectiveMinDays,
+    profitSplitPct: effectiveSplit,
     completedPayouts: 0,
     totalWithdrawnUsd: 0,
     nextPayoutEligibleDate:
@@ -2228,7 +2261,7 @@ export function completeChallengePurchase(input: {
   const purchase: PurchaseRecord = {
     id: `PUR-${Date.now().toString().slice(-4)}`,
     orderNumber,
-    planName: item.name,
+    planName: fullPlanLabel,
     accountSizeUsd: item.accountSizeUsd,
     platform: input.platform,
     amountPaidUsd: Number(input.amountPaidUsd.toFixed(2)),
@@ -2422,4 +2455,37 @@ export function joinCompetition(compId: string): void {
         : c,
     ),
   });
+}
+
+export function claimReferralCommission():
+  | { ok: true; payout: PayoutRecord }
+  | { ok: false; message: string } {
+  const s = readState();
+  const avail = s.referralStats.availableCommissionUsd;
+  if (avail <= 0) {
+    return { ok: false, message: "No unclaimed affiliate commission available." };
+  }
+  const defaultMethod =
+    s.withdrawalMethods.find((m) => m.isDefault) ?? s.withdrawalMethods[0];
+  const payout: PayoutRecord = {
+    id: `PAY-AFF-${Math.floor(1000 + Math.random() * 8999)}`,
+    accountId: "PARTNER-AFFILIATE",
+    grossProfitUsd: avail,
+    traderSharePct: 100,
+    netPayoutUsd: avail,
+    methodLabel: defaultMethod?.label ?? "USDC (TRC-20 Wallet)",
+    status: "processing",
+    requestedAt: new Date().toISOString(),
+    txHashOrRef: `AFF-${Date.now().toString().slice(-6)}`,
+    reviewNote: "Partner referral commission claim (15% tier)",
+  };
+  writeState({
+    ...s,
+    payouts: [payout, ...s.payouts],
+    referralStats: {
+      ...s.referralStats,
+      availableCommissionUsd: 0,
+    },
+  });
+  return { ok: true, payout };
 }

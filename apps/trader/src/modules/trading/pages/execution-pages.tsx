@@ -52,6 +52,7 @@ import {
   closeAllAccountPositions,
   fillPendingOrderNow,
   getActiveAccount,
+  movePositionToBreakeven,
   partialClosePosition,
   placeSimulatedOrder,
   simulateMarketTick,
@@ -128,7 +129,9 @@ function MiniPriceActionSvg({
   const minP = Math.min(...prices);
   const maxP = Math.max(...prices);
   const span = Math.max(pip * 4, maxP - minP);
+  const dec = getSymbolDecimals(symbol);
   const yOf = (val: number) => 154 - ((val - minP) / span) * 134;
+  const midP = (minP + maxP) / 2;
 
   return (
     <div className="rounded-xl border border-border/80 bg-muted/25 p-3">
@@ -143,45 +146,105 @@ function MiniPriceActionSvg({
         </div>
       </div>
       <svg
-        viewBox="0 0 600 170"
+        viewBox="0 0 620 172"
         className="h-44 w-full overflow-visible"
         role="img"
         aria-label={`${symbol} chart with Entry, Stop Loss, and Take Profit levels`}
       >
+        {[maxP, midP, minP].map((lvl, idx) => (
+          <g key={idx}>
+            <line
+              x1="54"
+              x2="550"
+              y1={yOf(lvl)}
+              y2={yOf(lvl)}
+              stroke="currentColor"
+              strokeOpacity="0.08"
+              strokeWidth="1"
+            />
+            <text
+              x="556"
+              y={yOf(lvl) + 3}
+              fill="currentColor"
+              fillOpacity="0.55"
+              fontSize="9"
+              fontFamily="monospace"
+            >
+              {lvl.toFixed(dec)}
+            </text>
+          </g>
+        ))}
+
         {takeProfit > 0 ? (
-          <line
-            x1="0"
-            x2="585"
-            y1={yOf(takeProfit)}
-            y2={yOf(takeProfit)}
-            stroke="#4a7c59"
-            strokeWidth="1.5"
-            strokeDasharray="5 4"
-          />
+          <g>
+            <line
+              x1="54"
+              x2="550"
+              y1={yOf(takeProfit)}
+              y2={yOf(takeProfit)}
+              stroke="#4a7c59"
+              strokeWidth="1.5"
+              strokeDasharray="5 4"
+            />
+            <text
+              x="4"
+              y={yOf(takeProfit) + 3}
+              fill="#4a7c59"
+              fontSize="9"
+              fontWeight="700"
+              fontFamily="monospace"
+            >
+              TP
+            </text>
+          </g>
         ) : null}
-        <line
-          x1="0"
-          x2="585"
-          y1={yOf(entry)}
-          y2={yOf(entry)}
-          stroke="#705c30"
-          strokeWidth="1.25"
-          strokeDasharray="3 3"
-        />
-        {stopLoss > 0 ? (
+        <g>
           <line
-            x1="0"
-            x2="585"
-            y1={yOf(stopLoss)}
-            y2={yOf(stopLoss)}
-            stroke="#b54848"
-            strokeWidth="1.5"
-            strokeDasharray="5 4"
+            x1="54"
+            x2="550"
+            y1={yOf(entry)}
+            y2={yOf(entry)}
+            stroke="#705c30"
+            strokeWidth="1.25"
+            strokeDasharray="3 3"
           />
+          <text
+            x="4"
+            y={yOf(entry) + 3}
+            fill="#705c30"
+            fontSize="9"
+            fontWeight="700"
+            fontFamily="monospace"
+          >
+            ENTRY
+          </text>
+        </g>
+        {stopLoss > 0 ? (
+          <g>
+            <line
+              x1="54"
+              x2="550"
+              y1={yOf(stopLoss)}
+              y2={yOf(stopLoss)}
+              stroke="#b54848"
+              strokeWidth="1.5"
+              strokeDasharray="5 4"
+            />
+            <text
+              x="4"
+              y={yOf(stopLoss) + 3}
+              fill="#b54848"
+              fontSize="9"
+              fontWeight="700"
+              fontFamily="monospace"
+            >
+              SL
+            </text>
+          </g>
         ) : null}
 
         {candles.map((c, idx) => {
-          const x = 22 + idx * 34;
+          const x = 68 + idx * 30;
           const up = c.c >= c.o;
           const top = Math.min(yOf(c.o), yOf(c.c));
           const bodyH = Math.max(3, Math.abs(yOf(c.c) - yOf(c.o)));
@@ -189,7 +252,7 @@ function MiniPriceActionSvg({
           return (
             <g key={idx}>
               <line x1={x} x2={x} y1={yOf(c.h)} y2={yOf(c.l)} stroke={color} strokeWidth="1.5" />
-              <rect x={x - 7} y={top} width="14" height={bodyH} rx="2" fill={color} />
+              <rect x={x - 6} y={top} width="12" height={bodyH} rx="2" fill={color} />
             </g>
           );
         })}
@@ -334,6 +397,23 @@ export function OpenPositionsPage() {
                           <Pencil className="mr-1 h-3 w-3" />
                           SL/TP
                         </Button>
+                        {pos.stopLoss !== pos.openPrice ? (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => {
+                              const moved = movePositionToBreakeven(pos.id);
+                              if (moved) {
+                                toast({
+                                  title: `Moved ${pos.symbol} stop to breakeven`,
+                                  description: `SL locked at ${moved.openPrice}.`,
+                                });
+                              }
+                            }}
+                          >
+                            Move BE
+                          </Button>
+                        ) : null}
                         {pos.lots >= 0.04 ? (
                           <Button
                             variant="outline"
@@ -1215,21 +1295,44 @@ export function WebTerminalPage() {
                 </div>
               </div>
 
-              <div className="flex flex-wrap gap-1.5">
-                {["0.25", "0.50", "1.00", "2.00"].map((preset) => (
-                  <button
-                    key={preset}
-                    type="button"
-                    onClick={() => setLots(preset)}
-                    className={`rounded-md border px-2 py-1 font-mono text-[11px] transition ${
-                      lots === preset
-                        ? "border-primary bg-primary/10 font-semibold text-primary"
-                        : "border-border text-muted-foreground hover:bg-muted"
-                    }`}
-                  >
-                    {preset}L
-                  </button>
-                ))}
+              <div className="space-y-2">
+                <div className="flex flex-wrap gap-1.5">
+                  {["0.25", "0.50", "1.00", "2.00"].map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => setLots(preset)}
+                      className={`rounded-md border px-2 py-1 font-mono text-[11px] transition ${
+                        lots === preset
+                          ? "border-primary bg-primary/10 font-semibold text-primary"
+                          : "border-border text-muted-foreground hover:bg-muted"
+                      }`}
+                    >
+                      {preset}L
+                    </button>
+                  ))}
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[11px] text-muted-foreground">Risk %:</span>
+                  {[0.5, 1, 1.5, 2].map((pct) => (
+                    <button
+                      key={pct}
+                      type="button"
+                      onClick={() => {
+                        const riskDollar = (active.balance * pct) / 100;
+                        const slPipsSafe = Math.max(5, previewMetrics.slPips || 25);
+                        const computed = Math.max(
+                          0.01,
+                          Math.min(25, Number((riskDollar / (slPipsSafe * quote.pipValuePerLot)).toFixed(2))),
+                        );
+                        setLots(computed.toFixed(2));
+                      }}
+                      className="rounded-md border border-border px-2 py-0.5 font-mono text-[11px] text-muted-foreground transition hover:border-primary/50 hover:text-foreground"
+                    >
+                      {pct}%
+                    </button>
+                  ))}
+                </div>
               </div>
 
               {orderKind === "LIMIT" ? (
@@ -1323,6 +1426,22 @@ export function WebTerminalPage() {
                     {formatUsd(p.unrealizedPnl, true)}
                   </span>
                   <div className="flex gap-1.5">
+                    {p.stopLoss !== p.openPrice ? (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => {
+                          const moved = movePositionToBreakeven(p.id);
+                          if (moved) {
+                            toast({
+                              title: `Moved ${p.symbol} SL to breakeven (${moved.openPrice})`,
+                            });
+                          }
+                        }}
+                      >
+                        BE
+                      </Button>
+                    ) : null}
                     {p.lots >= 0.04 ? (
                       <Button
                         variant="ghost"

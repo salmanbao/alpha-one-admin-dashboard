@@ -99,6 +99,8 @@ const DEMO_STORES = [
   "trading-positions-ops",
   "bridge-infrastructure",
   "payout-compliance-ops",
+  "challenge-overrides",
+  "book-routing",
 ] as const;
 
 /**

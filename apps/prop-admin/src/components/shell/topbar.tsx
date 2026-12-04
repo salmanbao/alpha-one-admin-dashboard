@@ -196,11 +196,11 @@ export function Topbar() {
         </DropdownMenu>
         ) : null}
 
-        {/* What's new */}
-        <WhatsNewButton />
-
-        {/* Help dropdown — architecture overview, keyboard shortcuts, etc. */}
-        <HelpDropdown />
+        {/* What's new & Help — desktop/tablet */}
+        <span className="hidden sm:inline-flex items-center">
+          <WhatsNewButton />
+          <HelpDropdown />
+        </span>
 
         {/* Theme switcher */}
         <Button
@@ -293,6 +293,7 @@ export function Topbar() {
         <Button
           variant="ghost"
           size="icon"
+          className="hidden sm:inline-flex"
           aria-label="Command menu"
           onClick={() => setCommandOpen(true)}
         >

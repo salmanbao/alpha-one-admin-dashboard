@@ -124,10 +124,7 @@ export function ActivityTicker() {
   if (items.length === 0) {
     return (
       <div className="hidden h-9 items-center gap-2 overflow-hidden rounded-md border bg-muted/30 px-3 lg:flex lg:max-w-md xl:max-w-lg">
-        <span className="relative flex h-2 w-2 shrink-0">
-          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-muted opacity-75" />
-          <span className="relative inline-flex h-2 w-2 rounded-full bg-muted-foreground/50" />
-        </span>
+        <span className="h-2 w-2 shrink-0 rounded-full bg-muted-foreground/50" />
         <span className="truncate text-xs text-muted-foreground">No recent activity</span>
       </div>
     );
@@ -138,10 +135,7 @@ export function ActivityTicker() {
 
   return (
     <div className="hidden h-9 items-center gap-2 overflow-hidden rounded-md border bg-muted/30 px-3 lg:flex lg:max-w-md xl:max-w-lg">
-      <span className="relative flex h-2 w-2 shrink-0">
-        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-        <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
-      </span>
+      <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-500" />
       <Icon className={`h-3.5 w-3.5 shrink-0 ${toneColor[event.tone]}`} />
       <span
         key={idx}

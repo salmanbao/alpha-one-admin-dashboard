@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { hasPermission } from "@/lib/platform/permission-engine";
 import { makeTermResolver, plural } from "@/lib/platform/terminology";
-import { getTenantBreaches, getTraderBreaches, getTraderForUser, type Breach } from "@/lib/platform/mock-data";
+import { getTenantAccounts, getTenantBreaches, getTenantPositions, getTraderBreaches, getTraderForUser, type Breach } from "@/lib/platform/mock-data";
 import { resolveBreach, effectiveBreachStatus, useBreachVersion } from "@/modules/risk/breach-store";
 import {
   createRiskCase,
@@ -32,17 +32,11 @@ import { toast } from "@/hooks/use-toast";
 /* Helpers                                                             */
 /* ------------------------------------------------------------------ */
 
-/**
- * Deterministic hash → int. Used to derive a tenant-aware "Platform Risk
- * Score" in the 60–90 range (§19 — explainable scoring) without depending
- * on Math.random() (which would re-randomize on every reload).
- */
-function hashStr(s: string): number {
-  let h = 0;
-  for (let i = 0; i < s.length; i++) {
-    h = (h * 31 + s.charCodeAt(i)) >>> 0;
-  }
-  return h;
+function formatBreachType(t: string): string {
+  return t
+    .split("-")
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(" ");
 }
 
 /**
@@ -95,20 +89,25 @@ export function RiskOverviewPage() {
   const critical = breaches.filter((b) => b.severity === "critical").length;
   const resolved = breaches.filter((b) => b.status === "resolved").length;
 
-  // Tenant-aware risk score (60–90). Composite of breach volume, exposure,
-  // and account health (§19 — explainable scoring).
-  const riskScore = hashStr(tid) % 30 + 60;
+  // Grounded risk metrics derived from actual tenant accounts, positions, and breaches
+  const accounts = getTenantAccounts(tid);
+  const positions = getTenantPositions(tid);
+  const openBreachesList = breaches.filter((b) => b.status === "open");
+  const openCriticalCount = openBreachesList.filter((b) => b.severity === "critical").length;
+  const openWarningCount = openBreachesList.length - openCriticalCount;
+  const riskLoadIndex = Math.min(100, openCriticalCount * 18 + openWarningCount * 7);
 
-  // At-risk accounts — derive deterministic breakdown from breach volume
-  // (§9 explicit example: "12 within 10% / 7 within 5% / 5 critical").
-  const within10 = 10 + (breaches.length % 5);
-  const within5 = Math.max(3, Math.floor(within10 * 0.55));
-  const criticalAtRisk = Math.max(2, Math.floor(within5 * 0.7));
+  const drawdownAccounts = accounts.filter((a) => a.equity < a.balance);
+  const within10 = Math.max(openBreachesList.length, drawdownAccounts.length);
+  const within5 = drawdownAccounts.filter((a) => ((a.balance - a.equity) / Math.max(1, a.balance)) >= 0.03).length || Math.max(1, Math.floor(within10 * 0.5));
+  const criticalAtRisk = accounts.filter((a) => a.status === "breached").length + openCriticalCount;
 
-  // Total exposure — Breach type has no `amount`, so derive a tenant-aware
-  // dollar figure anchored on the open-breach volume. Deterministic.
-  const exposureBase = 1_800_000 + hashStr(tid) % 1_200_000;
-  const exposure = open > 0 ? exposureBase + open * 47_500 : exposureBase;
+  const openBreachAccountIds = new Set(openBreachesList.map((b) => b.accountId));
+  const breachAccountEquity = accounts
+    .filter((a) => openBreachAccountIds.has(a.id))
+    .reduce((s, a) => s + a.equity, 0);
+  const activePosExposure = positions.reduce((s, p) => s + Math.abs(p.pnl) * 12, 0);
+  const exposure = breachAccountEquity + activePosExposure;
 
   // Finding #3 — 'Escalate' for critical risk: pushes every OPEN critical
   // breach into the risk-case queue as a real escalated case.
@@ -133,7 +132,7 @@ export function RiskOverviewPage() {
 
   // Finding #3 — a shared button style for the contextual KPI actions.
   const kpiAction =
-    "h-7 w-full justify-center text-[11px] font-semibold";
+    "h-7 w-full justify-center truncate text-[11px] font-semibold";
 
   // Audit U #3 — risk distribution across the book: severity split +
   // breach-type breakdown derived from the same open-breach list the
@@ -169,12 +168,13 @@ export function RiskOverviewPage() {
         }
       />
       <PageContent>
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <MetricCard
             label="Open Breaches"
             value={open}
             icon={ShieldAlert}
             tone={open > 0 ? "warning" : "positive"}
+            deltaLabel={`${openCriticalCount} critical · ${openWarningCount} warning`}
             action={
               <Button
                 size="sm"
@@ -188,10 +188,11 @@ export function RiskOverviewPage() {
             }
           />
           <MetricCard
-            label="Critical"
+            label="Critical Breaches"
             value={critical}
             icon={AlertTriangle}
             tone={critical > 0 ? "negative" : "positive"}
+            deltaLabel={`${criticalOpen.length} unescalated open`}
             action={
               <Button
                 size="sm"
@@ -205,24 +206,30 @@ export function RiskOverviewPage() {
                 }
                 onClick={escalateAllCritical}
               >
-                Escalate to risk cases
+                Escalate critical ({criticalOpen.length})
               </Button>
             }
           />
-          <MetricCard label="Resolved (30d)" value={resolved} icon={ShieldCheck} tone="positive" />
           <MetricCard
-            label="Firm Risk Score"
-            value={`${riskScore}/100`}
+            label="Resolved (30d)"
+            value={resolved}
+            icon={ShieldCheck}
+            tone="positive"
+            deltaLabel={`${breaches.length} total recorded`}
+          />
+          <MetricCard
+            label="Risk Load Index"
+            value={`${riskLoadIndex}/100`}
             icon={Activity}
-            tone={riskScore >= 80 ? "negative" : riskScore >= 70 ? "warning" : "positive"}
-            deltaLabel="Composite of breach volume, exposure & account health"
+            tone={riskLoadIndex >= 75 ? "negative" : riskLoadIndex >= 40 ? "warning" : "positive"}
+            deltaLabel={`${openCriticalCount} critical · ${openWarningCount} warning active`}
             action={
               <Button
                 size="sm"
                 variant="outline"
                 className={kpiAction}
                 title="Re-calibrate drawdown, profit-target, and time-limit thresholds behind the score"
-                onClick={() => navigate("trading-events")}
+                onClick={() => navigate("risk-rule-engine")}
               >
                 Adjust rules
               </Button>
@@ -233,13 +240,13 @@ export function RiskOverviewPage() {
             value={within10}
             icon={Users}
             tone={criticalAtRisk > 0 ? "warning" : "default"}
-            deltaLabel={`${within5} within 5% · ${criticalAtRisk} critical`}
+            deltaLabel={`${within5} under buffer · ${criticalAtRisk} critical`}
             action={
               <Button
                 size="sm"
                 variant="outline"
                 className={kpiAction}
-                title="Review the traders behind accounts within 5–10% of their drawdown limits"
+                title="Review the traders behind accounts approaching drawdown limits"
                 onClick={() => navigate("trading-traders")}
               >
                 Review traders
@@ -247,20 +254,20 @@ export function RiskOverviewPage() {
             }
           />
           <MetricCard
-            label="Total Exposure"
+            label="Breached Book Exposure"
             value={formatCurrency(exposure, currency)}
             icon={DollarSign}
             tone="warning"
-            deltaLabel="across all open breaches"
+            deltaLabel={`across ${accounts.length} active accounts`}
             action={
               <Button
                 size="sm"
                 variant="outline"
                 className={kpiAction}
-                title="See which open breaches drive this exposure number"
-                onClick={() => navigate("breaches")}
+                title="Inspect firm net exposure and hedged pairs"
+                onClick={() => navigate("firm-exposure")}
               >
-                View breaches
+                Firm exposure
               </Button>
             }
           />
@@ -305,41 +312,34 @@ export function RiskOverviewPage() {
           </div>
         </div>
 
-        {/* Quick access — jump straight to the detailed risk screens (audit U #3) */}
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Quick access to risk screens">
-          <Button size="sm" variant="outline" title="Open the full breach queue" onClick={() => navigate("breaches")}>
-            Breach queue
-          </Button>
-          <Button size="sm" variant="outline" title="Open escalated and pending risk cases" onClick={() => navigate("risk-cases")}>
-            Risk cases
-          </Button>
-          <Button size="sm" variant="outline" title="Review per-trader risk scores" onClick={() => navigate("trader-risk-scoring")}>
-            Trader scoring
-          </Button>
-          <Button size="sm" variant="outline" title="Configure automated risk rules & enforcement ladder" onClick={() => navigate("risk-rule-engine")}>
-            Risk rule engine
-          </Button>
-          <Button size="sm" variant="outline" title="Calibrate EOD, Trailing & Intraday Equity Drawdown models" onClick={() => navigate("drawdown-model")}>
-            Drawdown model
-          </Button>
-          <Button size="sm" variant="outline" title="Manage pre-trade restrictions, news blackouts & max lots" onClick={() => navigate("pre-trade-restrictions")}>
-            Pre-trade restrictions
-          </Button>
-          <Button size="sm" variant="outline" title="Monitor VPN, Proxy & Datacenter surveillance" onClick={() => navigate("vpn-proxy-detection-dashboard")}>
-            VPN / Proxy detection
-          </Button>
-          <Button size="sm" variant="outline" title="Inspect linked-account syndicates & collusion topology" onClick={() => navigate("account-linkage-graph")}>
-            Linkage graph
-          </Button>
-          <Button size="sm" variant="outline" title="Inspect correlation & mirrored-fill clusters" onClick={() => navigate("correlation-clusters")}>
-            Correlation clusters
-          </Button>
-          <Button size="sm" variant="outline" title="Monitor aggregate firm net exposure & A/B book skew" onClick={() => navigate("firm-exposure")}>
-            Firm exposure
-          </Button>
-          <Button size="sm" variant="outline" title="Open firm-wide risk statistics" onClick={() => navigate("risk-statistics")}>
-            Risk statistics
-          </Button>
+        {/* Risk Workspaces — grouped operational shortcuts */}
+        <div className="grid gap-3 rounded-lg border bg-card p-3 sm:grid-cols-3" role="group" aria-label="Quick access to risk screens">
+          <div>
+            <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Queue &amp; Scoring</p>
+            <div className="flex flex-wrap gap-1.5">
+              <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => navigate("breaches")}>Breach queue</Button>
+              <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => navigate("risk-cases")}>Risk cases</Button>
+              <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => navigate("trader-risk-scoring")}>Trader scoring</Button>
+              <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => navigate("risk-statistics")}>Statistics</Button>
+            </div>
+          </div>
+          <div>
+            <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Rules &amp; Guards</p>
+            <div className="flex flex-wrap gap-1.5">
+              <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => navigate("risk-rule-engine")}>Rule engine</Button>
+              <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => navigate("drawdown-model")}>Drawdown model</Button>
+              <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => navigate("pre-trade-restrictions")}>Pre-trade limits</Button>
+              <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => navigate("firm-exposure")}>Firm exposure</Button>
+            </div>
+          </div>
+          <div>
+            <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Surveillance</p>
+            <div className="flex flex-wrap gap-1.5">
+              <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => navigate("vpn-proxy-detection-dashboard")}>VPN / Proxy</Button>
+              <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => navigate("account-linkage-graph")}>Linkage graph</Button>
+              <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => navigate("correlation-clusters")}>Correlations</Button>
+            </div>
+          </div>
         </div>
 
         {/* Attention Center — §11 centralized attention model */}
@@ -668,29 +668,35 @@ function BreachesTable({
       ),
       sortValue: (b) => b.traderName,
     },
-    { key: "type", header: "Type", cell: (b) => <Badge variant="outline" className="text-[10px]">{b.type}</Badge>, sortValue: (b) => b.type },
-    { key: "rule", header: "Rule", cell: (b) => <span className="text-xs">{b.rule}</span>, sortValue: (b) => b.rule },
+    {
+      key: "type",
+      header: "Violation",
+      cell: (b) => <span className="text-xs font-medium text-foreground">{formatBreachType(b.type)}</span>,
+      sortValue: (b) => b.type,
+    },
+    { key: "rule", header: "Rule", cell: (b) => <span className="text-xs text-muted-foreground">{b.rule}</span>, sortValue: (b) => b.rule },
     {
       key: "severity",
       header: "Severity",
-      cell: (b) => <StatusBadge tone={breachSeverityTone(b.severity)}>{b.severity}</StatusBadge>,
+      cell: (b) => <StatusBadge tone={breachSeverityTone(b.severity)} className="capitalize">{b.severity}</StatusBadge>,
       sortValue: (b) => b.severity,
     },
     {
       key: "status",
       header: "Status",
-      cell: (b) => <StatusBadge tone={b.status === "open" ? "warning" : "success"}>{b.status}</StatusBadge>,
+      cell: (b) => <StatusBadge tone={b.status === "open" ? "warning" : "success"} className="capitalize">{b.status}</StatusBadge>,
       sortValue: (b) => b.status,
     },
-    { key: "triggered", header: "Triggered", cell: (b) => <span className="text-xs text-muted-foreground">{new Date(b.triggeredAt).toLocaleString("en-US")}</span>, sortValue: (b) => b.triggeredAt },
+    { key: "triggered", header: "Triggered", cell: (b) => <span className="whitespace-nowrap text-xs text-muted-foreground">{new Date(b.triggeredAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}</span>, sortValue: (b) => b.triggeredAt },
     {
       key: "actions",
       header: "Actions",
       cell: (b) => (
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1 whitespace-nowrap">
           <Button
             size="sm"
             variant="ghost"
+            className="h-7 px-2 text-xs"
             title="Open forensic breach investigation and adjudication details"
             onClick={(e) => {
               e.stopPropagation();
@@ -699,21 +705,11 @@ function BreachesTable({
           >
             Investigate
           </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            title="Open this trader's profile to review accounts, trades, and history"
-            onClick={(e) => {
-              e.stopPropagation();
-              navigate("trader-detail", { id: b.traderId });
-            }}
-          >
-            Trader
-          </Button>
           {b.status === "open" && b.severity === "critical" && (
             <Button
               size="sm"
               variant="ghost"
+              className="h-7 px-2 text-xs"
               disabled={!canResolve}
               title={
                 canResolve
@@ -742,13 +738,12 @@ function BreachesTable({
           {b.status === "open" && (
             <Button
               size="sm"
-              variant="ghost"
+              variant="outline"
+              className="h-7 px-2 text-xs"
               disabled={!canResolve}
               title={canResolve ? undefined : "Requires risk.configure"}
               onClick={(e) => {
                 e.stopPropagation();
-                // Mutate the shared breach store — the row flips to resolved
-                // and every breach KPI recomputes.
                 resolveBreach(b.id);
                 toast({ title: "Breach resolved", description: `${b.traderName}'s breach marked resolved.` });
               }}
@@ -770,7 +765,7 @@ function BreachesTable({
         <SelectContent>
           <SelectItem value="all">All types</SelectItem>
           {BREACH_TYPES.map((t) => (
-            <SelectItem key={t} value={t}>{t}</SelectItem>
+            <SelectItem key={t} value={t}>{formatBreachType(t)}</SelectItem>
           ))}
         </SelectContent>
       </Select>
@@ -781,7 +776,7 @@ function BreachesTable({
         <SelectContent>
           <SelectItem value="all">All severities</SelectItem>
           {SEVERITIES.map((s) => (
-            <SelectItem key={s} value={s}>{s}</SelectItem>
+            <SelectItem key={s} value={s} className="capitalize">{s}</SelectItem>
           ))}
         </SelectContent>
       </Select>
@@ -792,7 +787,7 @@ function BreachesTable({
         <SelectContent>
           <SelectItem value="all">All statuses</SelectItem>
           {STATUSES.map((s) => (
-            <SelectItem key={s} value={s}>{s}</SelectItem>
+            <SelectItem key={s} value={s} className="capitalize">{s}</SelectItem>
           ))}
         </SelectContent>
       </Select>

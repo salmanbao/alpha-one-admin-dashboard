@@ -1012,12 +1012,12 @@ export function PendingPayoutsPage() {
                 <div
                   key={p.id}
                   className={cn(
-                    "relative space-y-1 rounded-md border bg-card p-3 transition-colors",
+                    "relative space-y-2 rounded-lg border bg-card p-3 transition-colors",
                     isSelected && "ring-2 ring-primary/30",
                   )}
                 >
-                  {/* Selection checkbox */}
-                  <div className="absolute left-2 top-2">
+                  {/* Trader performance summary — crisp unnested header bar */}
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-md bg-muted/40 px-3 py-2 text-xs">
                     <input
                       type="checkbox"
                       checked={isSelected}
@@ -1025,13 +1025,7 @@ export function PendingPayoutsPage() {
                       className="cursor-pointer accent-primary"
                       aria-label={isSelected ? `Deselect ${p.traderName}` : `Select ${p.traderName}`}
                     />
-                  </div>
-
-                  {/* Trader performance summary — profit target progress,
-                      drawdown usage proxy (PnL vs balance), trading activity.
-                      Reviewers approve with context instead of cross-referencing. */}
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-md border border-primary/20 bg-primary/5 px-3 py-1.5 text-xs">
-                    <span className="font-medium text-foreground">{p.traderName}</span>
+                    <span className="font-semibold text-foreground">{p.traderName}</span>
                     {perf ? (
                       <>
                         <TraderPerformanceChip trader={perf} compact />

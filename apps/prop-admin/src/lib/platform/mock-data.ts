@@ -83,7 +83,7 @@ export const tenants: TenantContext[] = [
     locale: "en-US",
     timezone: "America/New_York",
     currency: "USD",
-    enabledModules: ["trading", "challenges", "risk", "payouts", "settings", "audit", "self-service"],
+    enabledModules: ["trading", "challenges", "risk", "payouts", "analytics", "economics", "settings", "audit", "self-service"],
     enabledFeatures: ["challenges.two-phase", "risk.daily-drawdown"],
     terminology: {
       challenge: "Evaluation",
@@ -119,6 +119,7 @@ export const tenants: TenantContext[] = [
       "analytics",
       "affiliates",
       "accounting",
+      "economics",
       "ai",
       "audit",
       "settings",
@@ -167,6 +168,7 @@ export const tenants: TenantContext[] = [
       "crm",
       "kyc",
       "support",
+      "economics",
       "audit",
       "settings",
       "self-service",
@@ -259,6 +261,8 @@ export const roles: RoleDefinition[] = [
       "affiliate.configure",
       "accounting.read",
       "accounting.configure",
+      "economics.read",
+      "economics.configure",
       "marketing.read",
       "marketing.configure",
       "marketing.connect",
@@ -303,6 +307,7 @@ export const roles: RoleDefinition[] = [
       "risk.configure",
       "breach.read",
       "analytics.read",
+      "economics.read",
       "payout.read",
     ],
     color: "#b91c1c",
@@ -317,6 +322,8 @@ export const roles: RoleDefinition[] = [
       "payout.approve",
       "accounting.read",
       "accounting.configure",
+      "economics.read",
+      "economics.configure",
       "analytics.read",
       "trader.read",
       "account.read",
@@ -965,6 +972,29 @@ function seedPayouts(): Payout[] {
         processedAt: status === "paid" ? daysAgo(n) : undefined,
         reference: `WD-${10000 + n}`,
       });
+    }
+  }
+  // Ensure each tenant's funded traders have clean pending payouts alongside any AML-held items
+  for (const tid of ["tenant-alpha", "tenant-beta", "tenant-gamma"]) {
+    const tenantFunded = fundedTraders.filter((t) => t.tenantId === tid);
+    for (const [idx, t] of tenantFunded.entries()) {
+      const hasPending = out.some((p) => p.tenantId === tid && p.traderId === t.id && p.status === "pending");
+      if (!hasPending) {
+        n++;
+        out.push({
+          id: `pay-${tid}-pending-${idx + 1}`,
+          tenantId: tid,
+          traderId: t.id,
+          traderName: t.name,
+          amount: 2450 + idx * 920,
+          currency: tid === "tenant-beta" ? "GBP" : "USD",
+          method: idx % 2 === 0 ? "bank-transfer" : "crypto",
+          status: "pending",
+          profitSplit: 80 + (idx % 3) * 5,
+          createdAt: hoursAgo(4 + idx * 3),
+          reference: `WD-${10000 + n}`,
+        });
+      }
     }
   }
   return out;

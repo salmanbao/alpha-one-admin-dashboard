@@ -23,6 +23,7 @@ import * as React from "react";
 import { formatCurrencyValue, formatCompactCurrencyValue } from "@pfaas/platform-core";
 import { emitLifecycle } from "@pfaas/lifecycle";
 import { recordAudit } from "@/lib/audit";
+import { blockAccount } from "@/modules/trading/account-state-store";
 import { usePlatform } from "@/lib/platform/platform-context";
 import {
   getTenantAccounts,
@@ -950,13 +951,20 @@ export function ServerCatalogStitchPage() {
 /* ═══════════════════════════════════════════════════════════════ */
 
 export function BulkAccountOperationsStitchPage() {
-  const { navigate } = usePlatform();
-  const accounts = getTenantAccounts("tenant-alpha");
+  const { runtime, user } = usePlatform();
+  const tid = runtime.tenant?.id ?? "tenant-alpha";
+  const accounts = getTenantAccounts(tid);
   const [step, setStep] = React.useState(0);
   const [op, setOp] = React.useState("block");
-  const [selected, setSelected] = React.useState<Set<string>>(new Set(accounts.slice(0, 3).map((a) => a.id)));
+  const [reason, setReason] = React.useState("");
+  const [selected, setSelected] = React.useState<Set<string>>(() => new Set(accounts.slice(0, 3).map((a) => a.id)));
   const [executeOpen, setExecuteOpen] = React.useState(false);
   const [historyOpen, setHistoryOpen] = React.useState(false);
+  const [historyRuns, setHistoryRuns] = React.useState([
+    { id: "bulk-441", op: "Rotate passwords", count: 118, by: "Sarah Chen", at: "May 27 09:12", status: "completed" },
+    { id: "bulk-440", op: "Force bridge sync", count: 312, by: "System", at: "May 26 02:00", status: "completed" },
+    { id: "bulk-439", op: "Block accounts", count: 4, by: "Aiden Lloyd", at: "May 25 16:40", status: "partial" },
+  ]);
   const STEPS = ["Select Operation", "Select Accounts", "Configure", "Review & Execute"];
 
   const OPS = [
@@ -1020,7 +1028,7 @@ export function BulkAccountOperationsStitchPage() {
         <StitchCard>
           <StitchCardHeader icon="tune" title="Operation options" description={OPS.find((o) => o.v === op)?.d} />
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Reason (required)"><Textarea className="stitch-input" placeholder="Why is this bulk operation being run?" /></Field>
+            <Field label="Reason (required)"><Textarea className="stitch-input" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Why is this bulk operation being run?" /></Field>
             <Field label="Schedule"><select className="h-9 w-full rounded-lg bg-sfc-lowest px-3 text-xs text-ink shadow-sm outline-none"><option>Execute immediately</option><option>Next maintenance window</option></select></Field>
             <label className="flex items-center justify-between rounded-lg bg-sfc-low px-3 py-2.5 text-xs font-medium text-ink">Notify affected traders<Switch defaultChecked /></label>
           </div>
@@ -1047,7 +1055,6 @@ export function BulkAccountOperationsStitchPage() {
           <StitchButton variant="primary" icon="rocket_launch" onClick={() => setExecuteOpen(true)}>Execute Operation</StitchButton>
         )}
       </div>
-      {/* navigate is exercised through row actions and the back link */}
 
       {/* Execute confirm (step_4_review_execute_alertdialog_state) */}
       <StitchConfirm
@@ -1055,7 +1062,36 @@ export function BulkAccountOperationsStitchPage() {
         title={`Execute ${OPS.find((o) => o.v === op)?.l.toLowerCase()} on ${selected.size} accounts?`}
         body="This will be applied immediately to every selected account and recorded as a single audited bulk operation."
         confirmLabel="Execute"
-        onConfirm={() => { setExecuteOpen(false); toast({ title: "Bulk operation dispatched", description: `${selected.size} accounts queued.` }); setStep(0); }}
+        onConfirm={() => {
+          const targetAccounts = accounts.filter((a) => selected.has(a.id));
+          if (op === "block") {
+            targetAccounts.forEach((a) => blockAccount(a.id, a.login, reason || "Bulk operator block"));
+          } else {
+            recordAudit({
+              action: `Bulk ${OPS.find((o) => o.v === op)?.l ?? op}`,
+              entity: "account",
+              entityId: `bulk-${targetAccounts.length}`,
+              summary: `${targetAccounts.length} accounts processed${reason ? ` — ${reason}` : ""}`,
+              severity: "info",
+              actor: user.name,
+            });
+          }
+          setHistoryRuns((prev) => [
+            {
+              id: `bulk-${442 + prev.length}`,
+              op: OPS.find((o) => o.v === op)?.l ?? op,
+              count: targetAccounts.length,
+              by: user.name,
+              at: "Just now",
+              status: "completed",
+            },
+            ...prev,
+          ]);
+          setExecuteOpen(false);
+          toast({ title: "Bulk operation executed", description: `${targetAccounts.length} accounts processed and logged.` });
+          setStep(0);
+          setReason("");
+        }}
       />
 
       {/* History sheet (operation_history_sheet_state) */}
@@ -1066,11 +1102,7 @@ export function BulkAccountOperationsStitchPage() {
       >
         <StitchTable
           keyOf={(r) => r.id}
-          rows={[
-            { id: "bulk-441", op: "Rotate passwords", count: 118, by: "Sarah Chen", at: "May 27 09:12", status: "completed" },
-            { id: "bulk-440", op: "Force bridge sync", count: 312, by: "System", at: "May 26 02:00", status: "completed" },
-            { id: "bulk-439", op: "Block accounts", count: 4, by: "Aiden Lloyd", at: "May 25 16:40", status: "partial" },
-          ]}
+          rows={historyRuns}
           columns={[
             { header: "Run", cell: (r) => <StitchMonoChip>{r.id}</StitchMonoChip> },
             { header: "Operation", cell: (r) => r.op },

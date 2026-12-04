@@ -55,7 +55,7 @@ const navigation: NavigationItem[] = [
       { id: "self.journal", label: "Trading Journal", href: "trader-journal", icon: BookOpen, permission: ["challenge.read", "challenge.self"], module: "self-service" },
       { id: "self.economic-calendar", label: "Economic Calendar", href: "trader-economic-calendar", icon: CalendarClock, permission: ["challenge.read", "challenge.self"], module: "self-service" },
       { id: "self.certificates", label: "Certificates", href: "trader-certificates", icon: Award, permission: ["challenge.read", "challenge.self"], module: "self-service" },
-      { id: "risk.breaches", label: "My Breaches", href: "breaches", icon: ShieldAlert, permission: ["breach.read", "breach.self"], module: "risk" },
+      { id: "risk.breaches", label: "My Breaches", href: "breaches", icon: ShieldAlert, permission: ["breach.self"], module: "risk" },
       { id: "self.payout-eligibility", label: "Payout Eligibility", href: "payout-eligibility", icon: Wallet, permission: ["payout.read", "payout.self"], module: "payouts" },
       { id: "payouts.history", label: "My Withdrawals", href: "payouts-history", icon: CheckCircle2, permission: ["payout.read", "payout.self"], module: "payouts" },
       { id: "analytics.trader-performance", label: "My Performance", href: "trader-performance", icon: TrendingUp, permission: "analytics.read", module: "analytics" },

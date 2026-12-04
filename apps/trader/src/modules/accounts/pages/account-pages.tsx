@@ -534,7 +534,9 @@ export function RulesPage() {
                 <Scale className="h-4 w-4 text-primary" />
                 {r.title}
               </CardTitle>
-              <Badge variant="outline">{r.status}</Badge>
+              <span className="shrink-0 whitespace-nowrap text-xs font-semibold text-primary">
+                {r.status}
+              </span>
             </CardHeader>
             <CardContent className="text-sm text-muted-foreground">{r.detail}</CardContent>
           </Card>
