@@ -7,10 +7,10 @@
     "packages/*"
   ],
   "scripts": {
-    "dev": "npm run dev --workspace=apps/prop-admin",
-    "build": "npm run build --workspace=apps/prop-admin",
-    "start": "npm run start --workspace=apps/prop-admin",
-    "lint": "npm run lint --workspace=apps/prop-admin",
+    "dev": "npm run dev --workspace=apps/trader",
+    "build": "npm run build --workspace=apps/trader",
+    "start": "npm run start --workspace=apps/trader",
+    "lint": "npm run lint --workspace=apps/trader",
     "dev:trader": "npm run dev --workspace=apps/trader",
     "build:trader": "npm run build --workspace=apps/trader",
     "start:trader": "npm run start --workspace=apps/trader",
