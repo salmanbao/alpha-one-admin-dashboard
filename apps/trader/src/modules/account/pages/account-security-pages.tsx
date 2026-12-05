@@ -13,6 +13,7 @@ import {
   ShieldCheck,
   Trash2,
 } from "lucide-react";
+import { validateProfileUpdate } from "@pfaas/platform-core";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -62,12 +63,40 @@ export function AccountSettingsPage() {
   const [timezone, setTimezone] = useState(store.profile.timezone);
   const [bio, setBio] = useState(store.profile.bio ?? "");
 
+  const profileSig = JSON.stringify({
+    fullName: store.profile.fullName,
+    email: store.profile.email,
+    phone: store.profile.phone,
+    country: store.profile.country,
+    timezone: store.profile.timezone,
+    bio: store.profile.bio ?? "",
+  });
+  const [lastSig, setLastSig] = useState(profileSig);
+  if (lastSig !== profileSig) {
+    setLastSig(profileSig);
+    setName(store.profile.fullName);
+    setEmail(store.profile.email);
+    setPhone(store.profile.phone);
+    setCountry(store.profile.country);
+    setTimezone(store.profile.timezone);
+    setBio(store.profile.bio ?? "");
+  }
+
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
+    const check = validateProfileUpdate({ fullName: name, email, phone });
+    if (!check.ok) {
+      toast({
+        title: "Could not save profile",
+        description: check.error,
+        variant: "destructive",
+      });
+      return;
+    }
     updateProfileSettings({
-      fullName: name.trim() || store.profile.fullName,
-      email: email.trim() || store.profile.email,
-      phone: phone.trim(),
+      fullName: check.fullName,
+      email: check.email ?? store.profile.email,
+      phone: check.phone ?? "",
       country: country.trim() || store.profile.country,
       timezone: timezone.trim() || store.profile.timezone,
       bio: bio.trim(),

@@ -32,6 +32,7 @@ import {
   Check,
   Trash2,
   KeyRound,
+  Lock,
   RotateCcw,
 } from "lucide-react";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -44,6 +45,7 @@ import { toast } from "@/hooks/use-toast";
 import {
   deriveInitials,
   validateAvatarFile,
+  validatePasswordChange,
   validateProfileUpdate,
 } from "@pfaas/platform-core";
 
@@ -114,8 +116,45 @@ function readRevokedSessions(userId: string): string[] {
   return [];
 }
 
+const DEFAULT_PREFS: Record<string, boolean> = {
+  "Email notifications": true,
+  "In-app notifications": true,
+  "Desktop notifications": false,
+  "Weekly digest": true,
+  "AI insight alerts": true,
+};
+
+function readPropPrefs(userId: string): Record<string, boolean> {
+  if (typeof window === "undefined") return DEFAULT_PREFS;
+  try {
+    const stored =
+      window.localStorage.getItem(`pfaas:propProfilePrefs:${userId}`) ??
+      window.localStorage.getItem("pfaas:profilePrefs");
+    if (stored) {
+      return {
+        ...DEFAULT_PREFS,
+        ...(JSON.parse(stored) as Record<string, boolean>),
+      };
+    }
+  } catch { /* ignore */ }
+  return DEFAULT_PREFS;
+}
+
+function readPasswordUpdatedAt(userId: string): string {
+  if (typeof window === "undefined") return "2026-11-12";
+  try {
+    return (
+      window.localStorage.getItem(`pfaas:propPasswordUpdatedAt:${userId}`) ??
+      "2026-11-12"
+    );
+  } catch {
+    return "2026-11-12";
+  }
+}
+
 export function ProfilePage() {
-  const { user, tenant, updateUser, navigate } = usePlatform();
+  const { user, tenant, updateUser, navigate, themeMode, setThemeMode } =
+    usePlatform();
   const [avatarUrl, setAvatarUrl] = useState<string | null>(user.avatarUrl ?? null);
   const [displayName, setDisplayName] = useState(user.name);
   const [email, setEmail] = useState(user.email);
@@ -125,6 +164,12 @@ export function ProfilePage() {
   const [revokedIds, setRevokedIds] = useState<string[]>(() =>
     readRevokedSessions(user.id),
   );
+  const [passwordUpdatedAt, setPasswordUpdatedAt] = useState<string>(() =>
+    readPasswordUpdatedAt(user.id),
+  );
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
 
   // Email verification indicator (audit D #5)
   const [emailVerified, setEmailVerifiedState] = useState(false);
@@ -132,34 +177,19 @@ export function ProfilePage() {
     setEmailVerifiedState(isEmailVerified());
   }, []);
 
-  const PROFILE_PREFS_KEY = "pfaas:profilePrefs";
-  const [prefs, setPrefs] = useState<Record<string, boolean>>(() => {
-    const defaults = {
-      "Email notifications": true,
-      "In-app notifications": true,
-      "Desktop notifications": false,
-      "Weekly digest": true,
-      "AI insight alerts": true,
-    };
-    if (typeof window === "undefined") return defaults;
-    try {
-      const stored = window.localStorage.getItem(PROFILE_PREFS_KEY);
-      if (stored) {
-        return {
-          ...defaults,
-          ...(JSON.parse(stored) as Record<string, boolean>),
-        };
-      }
-    } catch { /* ignore parse errors */ }
-    return defaults;
-  });
+  const [prefs, setPrefs] = useState<Record<string, boolean>>(() =>
+    readPropPrefs(user.id),
+  );
 
   useEffect(() => {
     if (typeof window === "undefined") return;
     try {
-      window.localStorage.setItem(PROFILE_PREFS_KEY, JSON.stringify(prefs));
+      window.localStorage.setItem(
+        `pfaas:propProfilePrefs:${user.id}`,
+        JSON.stringify(prefs),
+      );
     } catch { /* ignore quota errors */ }
-  }, [prefs]);
+  }, [prefs, user.id]);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -172,6 +202,11 @@ export function ProfilePage() {
     setEmail(user.email);
     setExtra(readExtraDetails(user.id, tenant.timezone));
     setRevokedIds(readRevokedSessions(user.id));
+    setPrefs(readPropPrefs(user.id));
+    setPasswordUpdatedAt(readPasswordUpdatedAt(user.id));
+    setCurrentPassword("");
+    setNewPassword("");
+    setConfirmPassword("");
   }
 
   const handleAvatarUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -272,6 +307,37 @@ export function ProfilePage() {
       } catch { /* ignore */ }
     }
     toast({ title: "Active sessions refreshed" });
+  };
+
+  const handlePasswordSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const check = validatePasswordChange({
+      currentPassword,
+      newPassword,
+      confirmPassword,
+    });
+    if (!check.ok) {
+      toast({
+        title: "Password update failed",
+        description: check.error,
+        variant: "destructive",
+      });
+      return;
+    }
+    const today = new Date().toISOString().slice(0, 10);
+    setPasswordUpdatedAt(today);
+    if (typeof window !== "undefined") {
+      try {
+        window.localStorage.setItem(`pfaas:propPasswordUpdatedAt:${user.id}`, today);
+      } catch { /* ignore */ }
+    }
+    setCurrentPassword("");
+    setNewPassword("");
+    setConfirmPassword("");
+    toast({
+      title: "Password updated",
+      description: "Your firm administrator credentials have been updated.",
+    });
   };
 
   const sessions = SEED_SESSIONS.filter((s) => !revokedIds.includes(s.id));
@@ -547,15 +613,28 @@ export function ProfilePage() {
           </Card>
         </div>
 
-        {/* Quick preferences */}
+        {/* Quick preferences & appearance */}
         <Card>
           <CardHeader className="pb-2">
             <div className="flex items-center gap-2">
               <Bell className="h-4 w-4" />
-              <span className="text-sm font-medium">Quick Preferences</span>
+              <span className="text-sm font-medium">Preferences &amp; Workspace Theme</span>
             </div>
           </CardHeader>
           <CardContent className="space-y-3">
+            <div className="flex items-center justify-between rounded-md border p-3">
+              <div>
+                <p className="text-sm font-medium text-foreground">Dark Theme</p>
+                <p className="text-xs text-muted-foreground">
+                  Switch between light and high-contrast dark admin surfaces
+                </p>
+              </div>
+              <Switch
+                checked={themeMode === "dark"}
+                onCheckedChange={(dark) => setThemeMode(dark ? "dark" : "light")}
+                aria-label="Dark theme"
+              />
+            </div>
             {[
               {
                 label: "Email notifications",
@@ -598,6 +677,63 @@ export function ProfilePage() {
                 />
               </div>
             ))}
+          </CardContent>
+        </Card>
+
+        {/* Password & security credentials */}
+        <Card>
+          <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-2">
+            <div className="flex items-center gap-2">
+              <Lock className="h-4 w-4" />
+              <span className="text-sm font-medium">Password &amp; Credentials</span>
+            </div>
+            <span className="text-xs text-muted-foreground">
+              Last updated {passwordUpdatedAt}
+            </span>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={handlePasswordSubmit} className="space-y-4">
+              <div className="grid gap-4 md:grid-cols-3">
+                <div className="space-y-1.5">
+                  <Label htmlFor="prop-pwd-current">Current Password</Label>
+                  <Input
+                    id="prop-pwd-current"
+                    type="password"
+                    value={currentPassword}
+                    onChange={(e) => setCurrentPassword(e.target.value)}
+                    placeholder="Current password"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="prop-pwd-new">New Password</Label>
+                  <Input
+                    id="prop-pwd-new"
+                    type="password"
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    placeholder="Min 8 chars, upper & number"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="prop-pwd-confirm">Confirm New Password</Label>
+                  <Input
+                    id="prop-pwd-confirm"
+                    type="password"
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    placeholder="Repeat new password"
+                  />
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs text-muted-foreground">
+                  Enforces at least 8 characters, one uppercase letter, and one digit.
+                </p>
+                <Button type="submit" size="sm">
+                  Update Password
+                </Button>
+              </div>
+            </form>
           </CardContent>
         </Card>
 

@@ -134,15 +134,21 @@ export function ProfilePage() {
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
 
-  // Resync controlled inputs if workspace is reset to defaults.
-  const [lastSyncedName, setLastSyncedName] = useState(store.profile.fullName);
-  const [lastSyncedEmail, setLastSyncedEmail] = useState(store.profile.email);
-  if (
-    lastSyncedName !== store.profile.fullName ||
-    lastSyncedEmail !== store.profile.email
-  ) {
-    setLastSyncedName(store.profile.fullName);
-    setLastSyncedEmail(store.profile.email);
+  const profileSignature = JSON.stringify({
+    fullName: store.profile.fullName,
+    email: store.profile.email,
+    phone: store.profile.phone,
+    country: store.profile.country,
+    timezone: store.profile.timezone,
+    preferredCurrency: store.profile.preferredCurrency ?? "USD",
+    preferredLanguage: store.profile.preferredLanguage ?? "English (US)",
+    bio: store.profile.bio ?? "",
+  });
+
+  // Resync controlled inputs if workspace is reset or updated externally.
+  const [lastSyncedSig, setLastSyncedSig] = useState(profileSignature);
+  if (lastSyncedSig !== profileSignature) {
+    setLastSyncedSig(profileSignature);
     setFullName(store.profile.fullName);
     setEmail(store.profile.email);
     setPhone(store.profile.phone);
@@ -217,8 +223,18 @@ export function ProfilePage() {
       preferredLanguage,
       bio: bio.trim(),
     });
-    setLastSyncedName(checked.fullName);
-    setLastSyncedEmail(checked.email ?? store.profile.email);
+    setLastSyncedSig(
+      JSON.stringify({
+        fullName: checked.fullName,
+        email: checked.email ?? store.profile.email,
+        phone: checked.phone ?? "",
+        country: country.trim() || store.profile.country,
+        timezone,
+        preferredCurrency,
+        preferredLanguage,
+        bio: bio.trim(),
+      }),
+    );
     toast({
       title: "Profile saved",
       description: "Personal details and regional preferences updated.",

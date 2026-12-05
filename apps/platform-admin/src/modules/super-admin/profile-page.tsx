@@ -26,6 +26,7 @@ import {
 import {
   deriveInitials,
   validateAvatarFile,
+  validatePasswordChange,
   validateProfileUpdate,
 } from "@pfaas/platform-core";
 import { Page, PageContent, PageHeader } from "@/components/platform/page";
@@ -88,6 +89,18 @@ function readOperatorPrefs(userId: string): Record<string, boolean> {
   return PREF_DEFAULTS;
 }
 
+function readOperatorPasswordUpdatedAt(userId: string): string {
+  if (typeof window === "undefined") return "2026-11-23";
+  try {
+    return (
+      window.localStorage.getItem(`pfaas:platformPasswordUpdatedAt:${userId}`) ??
+      "2026-11-23"
+    );
+  } catch {
+    return "2026-11-23";
+  }
+}
+
 export function ProfilePage() {
   const { user, tenant, updateUser, navigate, themeMode, setThemeMode } =
     usePlatform();
@@ -105,6 +118,12 @@ export function ProfilePage() {
   const [prefs, setPrefs] = useState<Record<string, boolean>>(() =>
     readOperatorPrefs(user.id),
   );
+  const [passwordUpdatedAt, setPasswordUpdatedAt] = useState<string>(() =>
+    readOperatorPasswordUpdatedAt(user.id),
+  );
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
 
   // Resync controlled state if user switcher selects another operator.
   const [lastUserId, setLastUserId] = useState(user.id);
@@ -115,6 +134,10 @@ export function ProfilePage() {
     setEmail(user.email);
     setDetails(readOperatorDetails(user.id));
     setPrefs(readOperatorPrefs(user.id));
+    setPasswordUpdatedAt(readOperatorPasswordUpdatedAt(user.id));
+    setCurrentPassword("");
+    setNewPassword("");
+    setConfirmPassword("");
   }
 
   const handleAvatarUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -199,6 +222,40 @@ export function ProfilePage() {
         );
       } catch { /* ignore */ }
     }
+  };
+
+  const handlePasswordSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const check = validatePasswordChange({
+      currentPassword,
+      newPassword,
+      confirmPassword,
+    });
+    if (!check.ok) {
+      toast({
+        title: "Password update failed",
+        description: check.error,
+        variant: "destructive",
+      });
+      return;
+    }
+    const today = new Date().toISOString().slice(0, 10);
+    setPasswordUpdatedAt(today);
+    if (typeof window !== "undefined") {
+      try {
+        window.localStorage.setItem(
+          `pfaas:platformPasswordUpdatedAt:${user.id}`,
+          today,
+        );
+      } catch { /* ignore */ }
+    }
+    setCurrentPassword("");
+    setNewPassword("");
+    setConfirmPassword("");
+    toast({
+      title: "Password updated",
+      description: "Your operator console credentials have been rotated.",
+    });
   };
 
   const mfaState = user.mfa ?? "enabled";
@@ -527,6 +584,65 @@ export function ProfilePage() {
                 />
               </div>
             ))}
+          </CardContent>
+        </Card>
+
+        {/* Password & Credentials */}
+        <Card>
+          <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-2">
+            <div className="flex items-center gap-2">
+              <Lock className="h-4 w-4" />
+              <span className="text-sm font-medium">
+                Password &amp; Console Credentials
+              </span>
+            </div>
+            <span className="text-xs text-muted-foreground">
+              Last updated {passwordUpdatedAt}
+            </span>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={handlePasswordSubmit} className="space-y-4">
+              <div className="grid gap-4 md:grid-cols-3">
+                <div className="space-y-1.5">
+                  <Label htmlFor="op-pwd-current">Current Password</Label>
+                  <Input
+                    id="op-pwd-current"
+                    type="password"
+                    value={currentPassword}
+                    onChange={(e) => setCurrentPassword(e.target.value)}
+                    placeholder="Current password"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="op-pwd-new">New Password</Label>
+                  <Input
+                    id="op-pwd-new"
+                    type="password"
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    placeholder="Min 8 chars, upper & number"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="op-pwd-confirm">Confirm New Password</Label>
+                  <Input
+                    id="op-pwd-confirm"
+                    type="password"
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    placeholder="Repeat new password"
+                  />
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs text-muted-foreground">
+                  Requires at least 8 characters, one uppercase letter, and one digit.
+                </p>
+                <Button type="submit" size="sm">
+                  Update Password
+                </Button>
+              </div>
+            </form>
           </CardContent>
         </Card>
 

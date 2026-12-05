@@ -26,6 +26,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
       traderId: store.profile.traderId,
       name: store.profile.fullName,
       email: store.profile.email,
+      avatarUrl: store.profile.avatarUrl,
       initials: store.profile.fullName
         .split(" ")
         .map((part) => part[0] ?? "")
@@ -33,7 +34,13 @@ export function Providers({ children }: { children: React.ReactNode }) {
         .slice(0, 2)
         .toUpperCase(),
     }),
-    [store.profile.email, store.profile.fullName, store.profile.tenantId, store.profile.traderId],
+    [
+      store.profile.avatarUrl,
+      store.profile.email,
+      store.profile.fullName,
+      store.profile.tenantId,
+      store.profile.traderId,
+    ],
   );
 
   const initialTenant = useMemo(

@@ -34,6 +34,7 @@ import {
   Keyboard,
   History,
   Boxes,
+  UserCog,
 } from "lucide-react";
 import type { CommandAction } from "@/lib/platform/types";
 
@@ -121,6 +122,13 @@ export function CommandMenu() {
         icon: LayoutDashboard,
         shortcut: "G D",
         run: () => navigate("super-overview"),
+      },
+      {
+        id: "qa-profile",
+        label: "My Profile & User Settings",
+        group: "Quick actions",
+        icon: UserCog,
+        run: () => navigate("profile"),
       },
       {
         id: "qa-settings",

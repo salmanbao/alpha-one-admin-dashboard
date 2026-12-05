@@ -63,6 +63,7 @@ import {
   Sparkles,
   GitBranch,
   Brain,
+  UserCog,
 } from "lucide-react";
 
 interface SearchHit {
@@ -116,6 +117,7 @@ const SETTINGS_ENTRIES: Array<{
   { id: "modules", label: "Modules", description: "Toggle tenant entitlements", icon: SettingsIcon, viewId: "settings", tab: "modules" },
   { id: "roles", label: "Roles & Permissions", description: "RBAC role definitions", icon: Users, viewId: "settings", tab: "roles" },
   { id: "notifications", label: "Notifications Matrix", description: "Per-module notification preferences", icon: Bell, viewId: "settings", tab: "notifications" },
+  { id: "profile", label: "My Profile", description: "Personal account, avatar, preferences, password, and active sessions", icon: UserCog, viewId: "profile" },
   { id: "utilities", label: "Utilities", description: "Bulk export, cache, diagnostics", icon: Wrench, viewId: "utilities" },
 ];
 
