@@ -8,6 +8,8 @@ import {
   getSymbolDecimals,
   getSymbolPipStep,
   resolveScalingMilestone,
+  validateCompetitionAction,
+  type CompetitionStandingRow,
   type EconomicEventNotice,
   type TraderTradeRecord,
 } from "@pfaas/platform-core";
@@ -247,6 +249,7 @@ export interface SupportTicketItem {
 export interface CompetitionItem {
   id: string;
   title: string;
+  subtitle?: string;
   monthLabel: string;
   prizePoolUsd: number;
   entrants: number;
@@ -254,8 +257,26 @@ export interface CompetitionItem {
   joined: boolean;
   myRank?: number;
   myReturnPct?: number;
+  myDailyDrawdownUsedPct?: number;
+  myMaxDrawdownUsedPct?: number;
+  myTradesCount?: number;
+  myTradingDays?: number;
+  competitionAccountId?: string;
+  startingEquityUsd?: number;
+  maxDailyLossPct?: number;
+  maxDrawdownPct?: number;
+  minTradingDays?: number;
+  leverage?: number;
+  prizeSpotsPaid?: number;
+  allowedInstruments?: string;
+  eaAllowed?: boolean;
+  newsTradingAllowed?: boolean;
+  daysRemainingLabel?: string;
+  winnerHandle?: string;
+  winnerReturnPct?: number;
   rulesSummary: string;
-  prizes: Array<{ place: string; reward: string }>;
+  prizes: Array<{ place: string; reward: string; cashUsd?: number; accountGrant?: string }>;
+  standings?: CompetitionStandingRow[];
 }
 
 export interface TraderDocumentItem {
@@ -1281,6 +1302,7 @@ const INITIAL_STATE: TraderStoreState = {
     {
       id: "cmp-dec-2026",
       title: "December Institutional Open",
+      subtitle: "Flagship monthly multi-asset bracket competing on risk-adjusted return and drawdown discipline.",
       monthLabel: "Dec 1 – Dec 31, 2026",
       prizePoolUsd: 25_000,
       entrants: 1_840,
@@ -1288,25 +1310,138 @@ const INITIAL_STATE: TraderStoreState = {
       joined: true,
       myRank: 34,
       myReturnPct: 7.42,
-      rulesSummary: "5% max daily drawdown · 10% max overall loss · $100K demo equity",
+      myDailyDrawdownUsedPct: 1.15,
+      myMaxDrawdownUsedPct: 2.38,
+      myTradesCount: 19,
+      myTradingDays: 6,
+      competitionAccountId: "CMP-DEC-40821",
+      startingEquityUsd: 100_000,
+      maxDailyLossPct: 5,
+      maxDrawdownPct: 10,
+      minTradingDays: 5,
+      leverage: 50,
+      prizeSpotsPaid: 10,
+      allowedInstruments: "FX Majors, Crosses, XAUUSD, US30, NAS100",
+      eaAllowed: false,
+      newsTradingAllowed: false,
+      daysRemainingLabel: "26d left",
+      rulesSummary: "5% max daily drawdown · 10% max overall loss · $100K demo equity · Min 5 trading days",
       prizes: [
-        { place: "1st Place", reward: "$10,000 Cash + $200K Funded Account" },
-        { place: "2nd Place", reward: "$5,000 Cash + $100K Funded Account" },
-        { place: "3rd–10th", reward: "$1,000 Cash + $50K Challenge" },
+        { place: "1st Place", reward: "$10,000 Cash + $200K Funded Account", cashUsd: 10_000, accountGrant: "$200K Prime Funded" },
+        { place: "2nd Place", reward: "$5,000 Cash + $100K Funded Account", cashUsd: 5_000, accountGrant: "$100K 2-Step Funded" },
+        { place: "3rd Place", reward: "$2,500 Cash + $100K Challenge", cashUsd: 2_500, accountGrant: "$100K Challenge" },
+        { place: "4th–10th", reward: "$1,071 Cash + $50K Challenge", cashUsd: 1_071, accountGrant: "$50K Challenge" },
+      ],
+      standings: [
+        { rank: 1, handle: "MacroVanguard", country: "UK", returnPct: 23.64, equityUsd: 123_640, maxDrawdownPct: 1.82, winRatePct: 68, profitFactor: 2.61, tradesCount: 29 },
+        { rank: 2, handle: "NordicPips", country: "SE", returnPct: 20.18, equityUsd: 120_180, maxDrawdownPct: 2.41, winRatePct: 64, profitFactor: 2.34, tradesCount: 34 },
+        { rank: 3, handle: "GoldVector", country: "AE", returnPct: 18.75, equityUsd: 118_750, maxDrawdownPct: 3.12, winRatePct: 61, profitFactor: 2.18, tradesCount: 25 },
+        { rank: 4, handle: "LondonOpenFX", country: "DE", returnPct: 15.92, equityUsd: 115_920, maxDrawdownPct: 2.09, winRatePct: 59, profitFactor: 2.02, tradesCount: 21 },
+        { rank: 5, handle: "TokyoSessionX", country: "JP", returnPct: 14.48, equityUsd: 114_480, maxDrawdownPct: 2.94, winRatePct: 63, profitFactor: 1.98, tradesCount: 31 },
+        { rank: 6, handle: "ZurichYield", country: "CH", returnPct: 13.84, equityUsd: 113_840, maxDrawdownPct: 1.65, winRatePct: 66, profitFactor: 2.15, tradesCount: 18 },
+        { rank: 7, handle: "ApexQuantNY", country: "US", returnPct: 12.69, equityUsd: 112_690, maxDrawdownPct: 2.77, winRatePct: 57, profitFactor: 1.88, tradesCount: 26 },
+        { rank: 8, handle: "AlpineSwing", country: "AT", returnPct: 12.11, equityUsd: 112_110, maxDrawdownPct: 3.35, winRatePct: 56, profitFactor: 1.81, tradesCount: 22 },
+        { rank: 9, handle: "SterlingTape", country: "UK", returnPct: 11.74, equityUsd: 111_740, maxDrawdownPct: 2.88, winRatePct: 60, profitFactor: 1.92, tradesCount: 24 },
+        { rank: 10, handle: "VegaLondon", country: "NL", returnPct: 11.35, equityUsd: 111_350, maxDrawdownPct: 3.44, winRatePct: 58, profitFactor: 1.85, tradesCount: 27 },
+      ],
+    },
+    {
+      id: "cmp-gold-sprint",
+      title: "London–NY Gold & Indices Sprint",
+      subtitle: "High-tempo 20-day tournament restricted to XAUUSD, US30, and NAS100 overlap execution.",
+      monthLabel: "Dec 1 – Dec 20, 2026",
+      prizePoolUsd: 15_000,
+      entrants: 980,
+      status: "live",
+      joined: false,
+      startingEquityUsd: 100_000,
+      maxDailyLossPct: 4,
+      maxDrawdownPct: 8,
+      minTradingDays: 4,
+      leverage: 30,
+      prizeSpotsPaid: 10,
+      allowedInstruments: "XAUUSD, XAGUSD, US30, NAS100, SPX500",
+      eaAllowed: false,
+      newsTradingAllowed: true,
+      daysRemainingLabel: "15d left",
+      rulesSummary: "4% max daily drawdown · 8% max loss · Metals & US Indices only · News trading permitted",
+      prizes: [
+        { place: "1st Place", reward: "$6,000 Cash + $100K Prime Account", cashUsd: 6_000, accountGrant: "$100K Prime Funded" },
+        { place: "2nd Place", reward: "$3,000 Cash + $100K Challenge", cashUsd: 3_000, accountGrant: "$100K Challenge" },
+        { place: "3rd–10th", reward: "$750 Cash + $50K Challenge", cashUsd: 750, accountGrant: "$50K Challenge" },
+      ],
+      standings: [
+        { rank: 1, handle: "BullionDesk", country: "SG", returnPct: 17.85, equityUsd: 117_850, maxDrawdownPct: 1.94, winRatePct: 67, profitFactor: 2.48, tradesCount: 19 },
+        { rank: 2, handle: "NYOverlapPro", country: "US", returnPct: 15.22, equityUsd: 115_220, maxDrawdownPct: 2.26, winRatePct: 62, profitFactor: 2.19, tradesCount: 24 },
+        { rank: 3, handle: "KrakowMacro", country: "PL", returnPct: 13.41, equityUsd: 113_410, maxDrawdownPct: 2.68, winRatePct: 58, profitFactor: 1.97, tradesCount: 16 },
+        { rank: 10, handle: "SohoScalp", country: "UK", returnPct: 8.62, equityUsd: 108_620, maxDrawdownPct: 3.12, winRatePct: 55, profitFactor: 1.78, tradesCount: 21 },
       ],
     },
     {
       id: "cmp-jan-2027",
       title: "New Year Macro Cup",
+      subtitle: "Institutional Q1 kickoff bracket with automated strategy & EA support on $100K demo equity.",
       monthLabel: "Jan 4 – Jan 31, 2027",
       prizePoolUsd: 35_000,
       entrants: 620,
       status: "upcoming",
       joined: false,
-      rulesSummary: "4% max daily drawdown · 8% max loss · Zero EA restrictions",
+      startingEquityUsd: 100_000,
+      maxDailyLossPct: 4,
+      maxDrawdownPct: 8,
+      minTradingDays: 5,
+      leverage: 100,
+      prizeSpotsPaid: 5,
+      allowedInstruments: "All FX, Commodities, Crypto CFDs, Indices",
+      eaAllowed: true,
+      newsTradingAllowed: true,
+      daysRemainingLabel: "Starts in 30d",
+      rulesSummary: "4% max daily drawdown · 8% max loss · EAs & overnight holds permitted · Top 5 paid",
       prizes: [
-        { place: "1st Place", reward: "$15,000 Cash + $200K Prime Account" },
-        { place: "2nd–5th", reward: "$3,500 Cash + $100K Challenge" },
+        { place: "1st Place", reward: "$15,000 Cash + $200K Prime Account", cashUsd: 15_000, accountGrant: "$200K Prime Funded" },
+        { place: "2nd–5th", reward: "$5,000 Cash + $100K Challenge", cashUsd: 5_000, accountGrant: "$100K Challenge" },
+      ],
+      standings: [],
+    },
+    {
+      id: "cmp-nov-2026",
+      title: "November FX Precision Cup",
+      subtitle: "Completed monthly FX majors cup featuring 2,140 verified participants across 42 desks.",
+      monthLabel: "Nov 1 – Nov 30, 2026",
+      prizePoolUsd: 20_000,
+      entrants: 2_140,
+      status: "completed",
+      joined: true,
+      myRank: 18,
+      myReturnPct: 11.84,
+      myDailyDrawdownUsedPct: 1.42,
+      myMaxDrawdownUsedPct: 2.95,
+      myTradesCount: 31,
+      myTradingDays: 14,
+      competitionAccountId: "CMP-NOV-40821",
+      startingEquityUsd: 100_000,
+      maxDailyLossPct: 5,
+      maxDrawdownPct: 10,
+      minTradingDays: 5,
+      leverage: 50,
+      prizeSpotsPaid: 10,
+      allowedInstruments: "G10 FX Pairs & XAUUSD",
+      eaAllowed: false,
+      newsTradingAllowed: false,
+      daysRemainingLabel: "Settled",
+      winnerHandle: "MacroVanguard",
+      winnerReturnPct: 26.4,
+      rulesSummary: "5% max daily drawdown · 10% max overall loss · G10 FX & Gold · Settled Dec 1",
+      prizes: [
+        { place: "1st Place", reward: "$8,000 Cash + $200K Funded Account", cashUsd: 8_000, accountGrant: "$200K Prime Funded" },
+        { place: "2nd Place", reward: "$4,000 Cash + $100K Funded Account", cashUsd: 4_000, accountGrant: "$100K 2-Step Funded" },
+        { place: "3rd–10th", reward: "$1,000 Cash + $50K Challenge", cashUsd: 1_000, accountGrant: "$50K Challenge" },
+      ],
+      standings: [
+        { rank: 1, handle: "MacroVanguard", country: "UK", returnPct: 26.4, equityUsd: 126_400, maxDrawdownPct: 1.71, winRatePct: 71, profitFactor: 2.82, tradesCount: 36 },
+        { rank: 2, handle: "ZurichYield", country: "CH", returnPct: 22.95, equityUsd: 122_950, maxDrawdownPct: 2.04, winRatePct: 66, profitFactor: 2.41, tradesCount: 28 },
+        { rank: 3, handle: "LondonOpenFX", country: "DE", returnPct: 19.3, equityUsd: 119_300, maxDrawdownPct: 2.55, winRatePct: 62, profitFactor: 2.18, tradesCount: 33 },
+        { rank: 10, handle: "ApexQuantNY", country: "US", returnPct: 14.12, equityUsd: 114_120, maxDrawdownPct: 2.91, winRatePct: 58, profitFactor: 1.94, tradesCount: 29 },
       ],
     },
   ],
@@ -1409,6 +1544,26 @@ function readState(): TraderStoreState {
           ? parsed.signedAgreementIds
           : INITIAL_STATE.signedAgreementIds,
         referralStats: parsed.referralStats ?? INITIAL_STATE.referralStats,
+        competitions: Array.isArray(parsed.competitions)
+          ? [
+              ...INITIAL_STATE.competitions.map((seed) => {
+                const existing = parsed.competitions?.find((c) => c.id === seed.id);
+                if (!existing) return seed;
+                return {
+                  ...seed,
+                  ...existing,
+                  prizes: existing.prizes?.length ? existing.prizes : seed.prizes,
+                  standings:
+                    Array.isArray(existing.standings) && existing.standings.length > 0
+                      ? existing.standings
+                      : seed.standings,
+                };
+              }),
+              ...parsed.competitions.filter(
+                (c) => !INITIAL_STATE.competitions.some((seed) => seed.id === c.id),
+              ),
+            ]
+          : INITIAL_STATE.competitions,
       };
       return cachedState;
     }
@@ -2467,22 +2622,83 @@ export function replyToSupportTicket(ticketId: string, body: string): void {
   });
 }
 
-export function joinCompetition(compId: string): void {
+export function joinCompetition(
+  compId: string,
+): { ok: true; competitionAccountId: string } | { ok: false; message: string } {
   const s = readState();
+  const target = s.competitions.find((c) => c.id === compId);
+  if (!target) {
+    return { ok: false, message: "Competition not found." };
+  }
+  const check = validateCompetitionAction(target, "join");
+  if (!check.ok) {
+    return { ok: false, message: check.reason };
+  }
+  const accountId =
+    target.competitionAccountId ??
+    `CMP-${target.id.replace(/^cmp-/, "").slice(0, 4).toUpperCase()}-${s.profile.traderId.slice(-5)}`;
+  const newNotification: NotificationItem = {
+    id: `NTF-CMP-${Date.now().toString().slice(-5)}`,
+    title: `Registered: ${target.title}`,
+    body: `Tournament demo account ${accountId} provisioned (${formatUsdLabel(target.startingEquityUsd ?? 100_000)} balance).`,
+    category: "account",
+    at: "Just now",
+    read: false,
+    href: `/competitions/${target.id}`,
+  };
+
+  writeState({
+    ...s,
+    notifications: [newNotification, ...s.notifications],
+    competitions: s.competitions.map((c) =>
+      c.id === compId
+        ? {
+            ...c,
+            joined: true,
+            entrants: c.entrants + 1,
+            myRank: c.myRank ?? (c.status === "live" ? 412 : c.entrants + 1),
+            myReturnPct: c.myReturnPct ?? 0,
+            myDailyDrawdownUsedPct: c.myDailyDrawdownUsedPct ?? 0,
+            myMaxDrawdownUsedPct: c.myMaxDrawdownUsedPct ?? 0,
+            myTradesCount: c.myTradesCount ?? 0,
+            myTradingDays: c.myTradingDays ?? 0,
+            competitionAccountId: accountId,
+          }
+        : c,
+    ),
+  });
+  return { ok: true, competitionAccountId: accountId };
+}
+
+export function leaveCompetition(
+  compId: string,
+): { ok: true } | { ok: false; message: string } {
+  const s = readState();
+  const target = s.competitions.find((c) => c.id === compId);
+  if (!target) {
+    return { ok: false, message: "Competition not found." };
+  }
+  const check = validateCompetitionAction(target, "withdraw");
+  if (!check.ok) {
+    return { ok: false, message: check.reason };
+  }
   writeState({
     ...s,
     competitions: s.competitions.map((c) =>
       c.id === compId
         ? {
             ...c,
-            joined: true,
-            entrants: c.joined ? c.entrants : c.entrants + 1,
-            myRank: c.myRank ?? 412,
-            myReturnPct: c.myReturnPct ?? 0,
+            joined: false,
+            entrants: Math.max(0, c.entrants - 1),
           }
         : c,
     ),
   });
+  return { ok: true };
+}
+
+function formatUsdLabel(amount: number): string {
+  return `$${amount.toLocaleString("en-US")}`;
 }
 
 export function claimReferralCommission():

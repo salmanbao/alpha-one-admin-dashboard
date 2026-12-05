@@ -114,3 +114,17 @@ export {
   type ValidationResult,
 } from "./profile-helpers";
 
+export {
+  computeCompetitionPercentile,
+  filterAndSortCompetitions,
+  computePrizeCutoffGap,
+  validateCompetitionAction,
+  type CompetitionStatus,
+  type CompetitionSortBy,
+  type CompetitionStandingRow,
+  type CompetitionFilterable,
+  type CompetitionPercentileSummary,
+  type PrizeCutoffGapResult,
+} from "./competition-helpers";
+
+

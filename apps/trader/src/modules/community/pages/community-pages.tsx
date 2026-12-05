@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Award, CheckCircle2, Copy, Search, Trophy, Users, Wallet } from "lucide-react";
+import { Award, Copy, Search, Users, Wallet } from "lucide-react";
 import { summarizeTradePerformance } from "@pfaas/platform-core";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -19,10 +19,11 @@ import { useToast } from "@/hooks/use-toast";
 import {
   claimReferralCommission,
   getActiveAccount,
-  joinCompetition,
   useTraderStore,
 } from "@/lib/trader-store";
 import { KpiMetricCard, PageHeader, formatUsd } from "@/components/trader/shared";
+export { CompetitionsPage } from "./competitions-page";
+export { CompetitionDetailPage } from "./competition-detail-page";
 
 interface LeaderboardEntry {
   rank: number;
@@ -49,116 +50,7 @@ const BASE_LEADERBOARD: LeaderboardEntry[] = [
   { rank: 8, handle: "MapleScalper", country: "CA", tier: "Evaluation", returnPct: 9.8, winRate: "55%", profitFactor: 1.79, consistencyPct: 38, payoutsCount: 0, profitUsd: 9800 },
 ];
 
-export function CompetitionsPage() {
-  const store = useTraderStore();
-  const { toast } = useToast();
 
-  return (
-    <div className="space-y-6">
-      <PageHeader
-        title="Trading Competitions"
-        description="Compete in monthly simulated tournaments for cash rewards and funded challenges."
-        actions={
-          <Button variant="outline" size="sm" asChild>
-            <Link href="/leaderboard">Global Leaderboard</Link>
-          </Button>
-        }
-      />
-
-      <div className="grid gap-5 md:grid-cols-2">
-        {store.competitions.map((comp) => (
-          <Card key={comp.id}>
-            <CardHeader>
-              <div className="flex items-center justify-between text-xs text-muted-foreground">
-                <span className={comp.status === "live" ? "font-semibold text-emerald-700 dark:text-emerald-400" : "font-medium"}>
-                  {comp.status === "live" ? "Live Tournament" : comp.status === "upcoming" ? "Upcoming Registration" : "Completed"}
-                </span>
-                <span>{comp.monthLabel}</span>
-              </div>
-              <CardTitle className="mt-1.5 flex items-center gap-2 text-lg">
-                <Trophy className="h-5 w-5 text-primary" />
-                {comp.title}
-              </CardTitle>
-              <CardDescription>
-                {formatUsd(comp.prizePoolUsd)} Prize Pool · {comp.entrants.toLocaleString()} entrants
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <p className="text-xs text-muted-foreground">{comp.rulesSummary}</p>
-              {comp.joined ? (
-                <div className="rounded-lg bg-emerald-500/10 p-3 text-xs text-emerald-800 dark:text-emerald-300">
-                  Entered · Rank <strong>#{comp.myRank}</strong> ({comp.myReturnPct ?? 0}% return)
-                </div>
-              ) : null}
-              <div className="flex gap-2">
-                <Button variant="outline" size="sm" asChild>
-                  <Link href={`/competitions/${comp.id}`}>Rules &amp; Prizes</Link>
-                </Button>
-                {!comp.joined ? (
-                  <Button
-                    size="sm"
-                    onClick={() => {
-                      joinCompetition(comp.id);
-                      toast({ title: `Joined ${comp.title}` });
-                    }}
-                  >
-                    Enter Free
-                  </Button>
-                ) : null}
-              </div>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-export function CompetitionDetailPage({ id }: { id?: string }) {
-  const store = useTraderStore();
-  const { toast } = useToast();
-  const comp = store.competitions.find((c) => c.id === id) ?? store.competitions[0];
-
-  return (
-    <div className="space-y-6">
-      <PageHeader
-        title={comp.title}
-        description={`${comp.monthLabel} · ${formatUsd(comp.prizePoolUsd)} Prize Pool`}
-        actions={
-          !comp.joined ? (
-            <Button
-              onClick={() => {
-                joinCompetition(comp.id);
-                toast({ title: `Registered for ${comp.title}` });
-              }}
-            >
-              Join Competition
-            </Button>
-          ) : (
-            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
-              <CheckCircle2 className="h-4 w-4" />
-              Registered (#{comp.myRank})
-            </span>
-          )
-        }
-      />
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Prize Breakdown &amp; Rules</CardTitle>
-          <CardDescription>{comp.rulesSummary}</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-2">
-          {comp.prizes.map((p) => (
-            <div key={p.place} className="flex justify-between rounded-lg border border-border p-3 text-sm">
-              <span className="font-semibold">{p.place}</span>
-              <span className="text-muted-foreground">{p.reward}</span>
-            </div>
-          ))}
-        </CardContent>
-      </Card>
-    </div>
-  );
-}
 
 export function LeaderboardPage() {
   const store = useTraderStore();
