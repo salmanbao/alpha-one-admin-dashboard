@@ -127,4 +127,29 @@ export {
   type PrizeCutoffGapResult,
 } from "./competition-helpers";
 
+export {
+  matchesLeaderboardRegion,
+  filterAndSortLeaderboard,
+  summarizeLeaderboardField,
+  computeLeaderboardGap,
+  type LeaderboardTierFilter,
+  type LeaderboardRegionFilter,
+  type LeaderboardSortBy,
+  type LeaderboardEntryRecord,
+  type LeaderboardSummaryMetrics,
+  type LeaderboardGapMetrics,
+} from "./leaderboard-helpers";
 
+export {
+  PARTNER_TIERS,
+  resolvePartnerTier,
+  estimateRecurringCommission,
+  filterReferralLedger,
+  filterAnnouncementsFeed,
+  countAnnouncementsByTag,
+  type PartnerTierSpec,
+  type PartnerTierStatus,
+  type ReferralLedgerRecord,
+  type ReferralLedgerFilter,
+  type AnnouncementFeedRecord,
+} from "./community-hub-helpers";

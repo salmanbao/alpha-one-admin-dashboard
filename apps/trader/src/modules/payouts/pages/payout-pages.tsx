@@ -5,12 +5,16 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   AlertTriangle,
+  ArrowUpRight,
   CheckCircle2,
+  Clock,
   Copy,
   CreditCard,
   Landmark,
   Plus,
   Printer,
+  RotateCcw,
+  Search,
   ShieldCheck,
   Wallet,
 } from "lucide-react";
@@ -438,9 +442,30 @@ export function PayoutRequestPage() {
 
 export function PayoutHistoryPage() {
   const store = useTraderStore();
+  const [statusFilter, setStatusFilter] = useState<"ALL" | "paid" | "processing">("ALL");
+  const [query, setQuery] = useState("");
+
   const totalSettled = store.payouts
     .filter((p) => p.status === "paid")
     .reduce((s, p) => s + p.netPayoutUsd, 0);
+  const totalProcessing = store.payouts
+    .filter((p) => p.status !== "paid")
+    .reduce((s, p) => s + p.netPayoutUsd, 0);
+
+  const filteredPayouts = store.payouts.filter((p) => {
+    if (statusFilter === "paid" && p.status !== "paid") return false;
+    if (statusFilter === "processing" && p.status === "paid") return false;
+    const q = query.trim().toLowerCase();
+    if (
+      q &&
+      !`${p.id} ${p.accountId} ${p.methodLabel} ${p.txHashOrRef}`.toLowerCase().includes(q)
+    ) {
+      return false;
+    }
+    return true;
+  });
+
+  const maxNetUsd = Math.max(1, ...store.payouts.map((p) => p.netPayoutUsd));
 
   return (
     <div className="space-y-6">
@@ -462,49 +487,203 @@ export function PayoutHistoryPage() {
           tone="positive"
           icon={<Landmark className="h-4 w-4" />}
         />
-        <KpiMetricCard label="Payout Requests" value={String(store.payouts.length)} hint="All-time withdrawals" />
+        <KpiMetricCard
+          label="Payout Requests"
+          value={String(store.payouts.length)}
+          hint={
+            totalProcessing > 0
+              ? `${formatUsd(totalProcessing)} currently in queue`
+              : "All-time withdrawals"
+          }
+        />
         <KpiMetricCard label="Avg Settlement SLA" value="2.4 hrs" hint="USDC TRC-20 fast lane" />
       </div>
 
-      <Card>
-        <CardContent className="pt-4">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>ID</TableHead>
-                <TableHead>Account</TableHead>
-                <TableHead>Method</TableHead>
-                <TableHead>Split</TableHead>
-                <TableHead>Net Payout</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead className="text-right">Receipt</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {store.payouts.map((p) => (
-                <TableRow key={p.id}>
-                  <TableCell className="font-mono text-xs">{p.id}</TableCell>
-                  <TableCell className="font-mono text-xs">{p.accountId}</TableCell>
-                  <TableCell className="text-xs">{p.methodLabel}</TableCell>
-                  <TableCell className="font-mono text-xs tabular-nums">{p.traderSharePct}%</TableCell>
-                  <TableCell className="font-mono font-semibold tabular-nums text-emerald-700 dark:text-emerald-400">
-                    {formatUsd(p.netPayoutUsd)}
-                  </TableCell>
-                  <TableCell>
-                    <Badge variant={p.status === "paid" ? "default" : "secondary"}>
-                      {p.status.replace("_", " ")}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <Button variant="ghost" size="sm" asChild>
-                      <Link href={`/payout-detail?id=${p.id}`}>Inspect</Link>
-                    </Button>
-                  </TableCell>
-                </TableRow>
+      <Card className="gap-0 overflow-hidden border-border/85 py-0 shadow-xs">
+        <CardHeader className="flex flex-col gap-3 border-b border-border/65 bg-gradient-to-br from-emerald-500/[0.06] via-card to-card px-6 pt-5 pb-4 xl:flex-row xl:items-end xl:justify-between [.border-b]:pb-4">
+          <div className="space-y-1">
+            <CardTitle className="text-base font-semibold text-foreground">
+              Settlement &amp; Withdrawal Ledger
+            </CardTitle>
+            <CardDescription className="text-xs">
+              Audited profit split settlements, blockchain hashes, and bank transfer references.
+            </CardDescription>
+          </div>
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center shrink-0">
+            <div className="inline-flex flex-wrap items-center gap-1 rounded-lg border border-border bg-muted/40 p-1 shrink-0">
+              {[
+                { id: "ALL" as const, label: `All (${store.payouts.length})` },
+                {
+                  id: "paid" as const,
+                  label: `Settled (${store.payouts.filter((p) => p.status === "paid").length})`,
+                },
+                {
+                  id: "processing" as const,
+                  label: `In Queue (${store.payouts.filter((p) => p.status !== "paid").length})`,
+                },
+              ].map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setStatusFilter(t.id)}
+                  className={`rounded-md px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-colors ${
+                    statusFilter === t.id
+                      ? "bg-primary text-primary-foreground shadow-xs"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  {t.label}
+                </button>
               ))}
-            </TableBody>
-          </Table>
+            </div>
+            <div className="relative w-full sm:w-52">
+              <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+              <Input
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search ID, rail, or ref..."
+                className="h-9 pl-8 text-xs"
+              />
+            </div>
+          </div>
+        </CardHeader>
+
+        <CardContent className="p-0">
+          {filteredPayouts.length === 0 ? (
+            <div className="flex flex-col items-center justify-center gap-3 px-6 py-12 text-center">
+              <div className="space-y-1">
+                <p className="text-sm font-medium text-foreground">
+                  No payouts match &ldquo;{query.trim() || statusFilter}&rdquo;
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  Reset your search or status filter to view all withdrawal records.
+                </p>
+              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setStatusFilter("ALL");
+                  setQuery("");
+                }}
+              >
+                <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
+                Reset Filters
+              </Button>
+            </div>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow className="border-b border-border/70 bg-muted/35 hover:bg-muted/35">
+                  <TableHead className="pl-6 text-[11px] font-semibold tracking-tight text-muted-foreground">
+                    Payout Ref
+                  </TableHead>
+                  <TableHead className="text-[11px] font-semibold tracking-tight text-muted-foreground">
+                    Source Account
+                  </TableHead>
+                  <TableHead className="text-[11px] font-semibold tracking-tight text-muted-foreground">
+                    Settlement Rail
+                  </TableHead>
+                  <TableHead className="text-[11px] font-semibold tracking-tight text-muted-foreground">
+                    Split
+                  </TableHead>
+                  <TableHead className="text-[11px] font-semibold tracking-tight text-muted-foreground">
+                    Net Payout
+                  </TableHead>
+                  <TableHead className="text-[11px] font-semibold tracking-tight text-muted-foreground">
+                    Status
+                  </TableHead>
+                  <TableHead className="pr-6 text-right text-[11px] font-semibold tracking-tight text-muted-foreground">
+                    Receipt
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {filteredPayouts.map((p) => {
+                  const barPct = Math.max(8, Math.min(100, Math.round((p.netPayoutUsd / maxNetUsd) * 100)));
+                  const isPaid = p.status === "paid";
+                  const isCrypto = p.methodLabel.toLowerCase().includes("usdc") || p.methodLabel.toLowerCase().includes("crypto");
+                  return (
+                    <TableRow key={p.id} className="transition-colors hover:bg-muted/35">
+                      <TableCell className="pl-6 py-3.5 align-middle">
+                        <div className="font-mono text-xs font-semibold text-foreground">{p.id}</div>
+                        <div className="font-mono text-[11px] text-muted-foreground">
+                          {p.requestedAt.slice(0, 10)} · {p.txHashOrRef}
+                        </div>
+                      </TableCell>
+                      <TableCell className="py-3.5 align-middle">
+                        <div className="font-mono text-xs font-medium text-foreground">{p.accountId}</div>
+                        <div className="text-[11px] text-muted-foreground tabular-nums">
+                          Gross {formatUsd(p.grossProfitUsd)}
+                        </div>
+                      </TableCell>
+                      <TableCell className="py-3.5 align-middle">
+                        <div className="flex items-center gap-2 text-xs font-medium text-foreground">
+                          {isCrypto ? (
+                            <Wallet className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                          ) : (
+                            <Landmark className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                          )}
+                          <span>{p.methodLabel}</span>
+                        </div>
+                      </TableCell>
+                      <TableCell className="py-3.5 align-middle font-mono text-xs font-semibold text-foreground tabular-nums">
+                        {p.traderSharePct}%
+                      </TableCell>
+                      <TableCell className="py-3.5 align-middle">
+                        <div className="flex items-center gap-2.5">
+                          <div className="hidden h-1.5 w-14 overflow-hidden rounded-full bg-muted sm:block">
+                            <div
+                              className="h-full rounded-full bg-emerald-600 dark:bg-emerald-400"
+                              style={{ width: `${barPct}%` }}
+                            />
+                          </div>
+                          <span className="font-mono text-sm font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums">
+                            {formatUsd(p.netPayoutUsd)}
+                          </span>
+                        </div>
+                      </TableCell>
+                      <TableCell className="py-3.5 align-middle">
+                        {isPaid ? (
+                          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-400 whitespace-nowrap">
+                            <CheckCircle2 className="h-3.5 w-3.5" />
+                            Paid
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-700 dark:text-amber-400 whitespace-nowrap">
+                            <Clock className="h-3.5 w-3.5" />
+                            {p.status.replace("_", " ").replace(/^\w/, (c) => c.toUpperCase())}
+                          </span>
+                        )}
+                      </TableCell>
+                      <TableCell className="pr-6 py-3.5 text-right align-middle">
+                        <Button variant="ghost" size="sm" asChild>
+                          <Link href={`/payout-detail?id=${p.id}`} className="whitespace-nowrap">
+                            Inspect
+                            <ArrowUpRight className="ml-1 h-3.5 w-3.5" />
+                          </Link>
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          )}
         </CardContent>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/65 bg-muted/20 px-6 py-3 text-xs text-muted-foreground">
+          <span>
+            Showing {filteredPayouts.length} of {store.payouts.length} settlement records.
+          </span>
+          <Link
+            href="/withdrawal-methods"
+            className="inline-flex items-center gap-1 font-medium text-primary hover:underline whitespace-nowrap"
+          >
+            Manage Withdrawal Rails
+            <ArrowUpRight className="h-3.5 w-3.5" />
+          </Link>
+        </div>
       </Card>
     </div>
   );

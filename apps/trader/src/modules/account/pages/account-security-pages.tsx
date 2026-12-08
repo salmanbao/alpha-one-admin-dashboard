@@ -4,7 +4,9 @@ import { useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
+  Ban,
   Bell,
+  CheckCircle2,
   Copy,
   KeyRound,
   Monitor,
@@ -413,42 +415,93 @@ export function ApiTokensPage() {
         </CardContent>
       </Card>
 
-      <Card>
-        <CardContent className="pt-4">
+      <Card className="gap-0 overflow-hidden border-border/85 py-0 shadow-xs">
+        <CardHeader className="flex flex-col gap-2 border-b border-border/65 bg-gradient-to-br from-emerald-500/[0.06] via-card to-card px-6 pt-5 pb-4 sm:flex-row sm:items-end sm:justify-between [.border-b]:pb-4">
+          <div className="space-y-1">
+            <CardTitle className="flex items-center gap-2 text-base font-semibold text-foreground">
+              <KeyRound className="h-4 w-4 text-primary" />
+              Issued API Keys
+            </CardTitle>
+            <CardDescription className="text-xs">
+              Read-only credentials scoped to account telemetry and realized execution logs.
+            </CardDescription>
+          </div>
+          <div className="text-xs font-medium text-muted-foreground tabular-nums shrink-0">
+            {store.apiTokens.filter((t) => t.status === "active").length} active ·{" "}
+            {store.apiTokens.length} total
+          </div>
+        </CardHeader>
+        <CardContent className="p-0">
           <Table>
             <TableHeader>
-              <TableRow>
-                <TableHead>Name</TableHead>
-                <TableHead>Prefix</TableHead>
-                <TableHead>Scopes</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead className="text-right">Action</TableHead>
+              <TableRow className="border-b border-border/70 bg-muted/35 hover:bg-muted/35">
+                <TableHead className="pl-6 text-[11px] font-semibold tracking-tight text-muted-foreground">
+                  Token Label
+                </TableHead>
+                <TableHead className="text-[11px] font-semibold tracking-tight text-muted-foreground">
+                  Key Prefix
+                </TableHead>
+                <TableHead className="text-[11px] font-semibold tracking-tight text-muted-foreground">
+                  Authorized Scopes
+                </TableHead>
+                <TableHead className="text-[11px] font-semibold tracking-tight text-muted-foreground">
+                  Status
+                </TableHead>
+                <TableHead className="pr-6 text-right text-[11px] font-semibold tracking-tight text-muted-foreground">
+                  Access
+                </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {store.apiTokens.map((t) => (
-                <TableRow key={t.id}>
-                  <TableCell className="font-medium">{t.name}</TableCell>
-                  <TableCell className="font-mono text-xs">{t.prefix}</TableCell>
-                  <TableCell className="font-mono text-xs">{t.scopes.join(", ")}</TableCell>
-                  <TableCell>
-                    <Badge variant={t.status === "active" ? "default" : "secondary"}>
-                      {t.status}
-                    </Badge>
+                <TableRow key={t.id} className="transition-colors hover:bg-muted/35">
+                  <TableCell className="pl-6 py-3.5 align-middle">
+                    <div className="text-sm font-medium text-foreground">{t.name}</div>
+                    <div className="font-mono text-[11px] text-muted-foreground">ID {t.id}</div>
                   </TableCell>
-                  <TableCell className="text-right">
+                  <TableCell className="py-3.5 align-middle">
+                    <span className="font-mono text-xs font-semibold text-foreground/90">
+                      {t.prefix}
+                    </span>
+                  </TableCell>
+                  <TableCell className="py-3.5 align-middle">
+                    <span className="font-mono text-xs text-muted-foreground">
+                      {t.scopes.join(" · ")}
+                    </span>
+                  </TableCell>
+                  <TableCell className="py-3.5 align-middle">
+                    <span
+                      className={`inline-flex items-center gap-1.5 text-xs font-semibold capitalize ${
+                        t.status === "active"
+                          ? "text-emerald-700 dark:text-emerald-400"
+                          : "text-muted-foreground"
+                      }`}
+                    >
+                      {t.status === "active" ? (
+                        <CheckCircle2 className="h-3.5 w-3.5" />
+                      ) : (
+                        <Ban className="h-3.5 w-3.5" />
+                      )}
+                      {t.status}
+                    </span>
+                  </TableCell>
+                  <TableCell className="pr-6 py-3.5 text-right align-middle">
                     {t.status === "active" ? (
                       <Button
                         variant="ghost"
                         size="sm"
+                        className="h-7 gap-1 px-2 text-xs text-destructive hover:bg-destructive/10 hover:text-destructive"
                         onClick={() => {
                           revokeApiToken(t.id);
                           toast({ title: `Revoked ${t.name}` });
                         }}
                       >
-                        <Trash2 className="h-4 w-4 text-destructive" />
+                        <Trash2 className="h-3.5 w-3.5" />
+                        Revoke
                       </Button>
-                    ) : null}
+                    ) : (
+                      <span className="text-xs text-muted-foreground">Revoked</span>
+                    )}
                   </TableCell>
                 </TableRow>
               ))}

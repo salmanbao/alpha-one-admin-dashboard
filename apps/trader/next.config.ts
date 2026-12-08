@@ -8,5 +8,8 @@ export default {
   // standalone for self-hosted/Docker builds; let Vercel use native packaging.
   output: process.env.VERCEL ? undefined : "standalone",
   transpilePackages: ["@pfaas/ui", "@pfaas/lifecycle", "@pfaas/platform-core"],
+  experimental: {
+    optimizePackageImports: ["lucide-react", "recharts", "date-fns"],
+  },
   reactStrictMode: false,
 } satisfies NextConfig;

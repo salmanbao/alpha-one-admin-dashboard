@@ -1,16 +1,17 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import {
   ArrowRight,
+  ArrowUpRight,
   BarChart3,
   CheckCircle2,
   Search,
   SlidersHorizontal,
   Terminal,
   Trophy,
-  Users,
 } from "lucide-react";
 import {
   computeCompetitionPercentile,
@@ -49,7 +50,6 @@ import {
   type CompetitionItem,
 } from "@/lib/trader-store";
 import {
-  CompetitionMetaStrip,
   competitionStatusClass,
   competitionStatusLabel,
 } from "../components/competition-shared";
@@ -209,12 +209,12 @@ export function CompetitionsPage() {
 
       {/* Single Dominant Focal Anchor: Active Tournament Cockpit or Flagship Open Spotlight */}
       {spotlightComp ? (
-        <Card className="border-border/90">
-          <CardContent className="p-6">
+        <Card className="relative overflow-hidden border-[#2c4736]/70 bg-gradient-to-br from-[#13221a] via-[#17291f] to-[#0f1914] text-white shadow-sm">
+          <CardContent className="relative z-10 p-6">
             <div className="grid gap-6 lg:grid-cols-12 lg:items-center">
               <div className="space-y-4 lg:col-span-7">
-                <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                  <span className={competitionStatusClass(spotlightComp.status)}>
+                <div className="flex flex-wrap items-center gap-2 text-xs text-white/75">
+                  <span className="font-semibold text-[#96dfb0]">
                     {spotlightComp.joined ? "Featured Active Entry" : "Flagship Live Bracket"}
                   </span>
                   <span aria-hidden="true">·</span>
@@ -228,33 +228,33 @@ export function CompetitionsPage() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <h2 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl text-balance">
+                  <h2 className="text-xl font-semibold tracking-tight text-white sm:text-2xl text-balance">
                     {spotlightComp.title}
                   </h2>
-                  <p className="max-w-2xl text-sm text-muted-foreground">
+                  <p className="max-w-2xl text-sm text-white/80">
                     {spotlightComp.subtitle ?? spotlightComp.rulesSummary}
                   </p>
                 </div>
 
                 {spotlightComp.joined ? (
-                  <div className="grid grid-cols-2 gap-4 border-t border-border/70 pt-4 sm:grid-cols-4">
+                  <div className="grid grid-cols-2 gap-4 border-t border-white/15 pt-4 sm:grid-cols-4">
                     <div>
-                      <div className="text-xs text-muted-foreground">Current Rank</div>
-                      <div className="mt-0.5 font-mono text-lg font-semibold tabular-nums text-foreground">
+                      <div className="text-xs text-white/70">Current Rank</div>
+                      <div className="mt-0.5 font-mono text-lg font-semibold tabular-nums text-white">
                         #{spotlightComp.myRank}
                       </div>
                       {spotlightPercentile ? (
-                        <div className="text-xs text-emerald-700 dark:text-emerald-400">
+                        <div className="text-xs font-medium text-[#8ee0aa]">
                           Top {spotlightPercentile.topPct}%
                         </div>
                       ) : null}
                     </div>
                     <div>
-                      <div className="text-xs text-muted-foreground">Tournament Return</div>
-                      <div className="mt-0.5 font-mono text-lg font-semibold tabular-nums text-emerald-700 dark:text-emerald-400">
+                      <div className="text-xs text-white/70">Tournament Return</div>
+                      <div className="mt-0.5 font-mono text-lg font-semibold tabular-nums text-[#8ee0aa]">
                         +{(spotlightComp.myReturnPct ?? 0).toFixed(2)}%
                       </div>
-                      <div className="font-mono text-xs text-muted-foreground tabular-nums">
+                      <div className="font-mono text-xs text-white/70 tabular-nums">
                         {formatUsd(
                           Math.round(
                             (spotlightComp.startingEquityUsd ?? 100_000) *
@@ -264,52 +264,55 @@ export function CompetitionsPage() {
                       </div>
                     </div>
                     <div>
-                      <div className="text-xs text-muted-foreground">Prize Pool</div>
-                      <div className="mt-0.5 font-mono text-lg font-semibold tabular-nums text-foreground">
+                      <div className="text-xs text-white/70">Prize Pool</div>
+                      <div className="mt-0.5 font-mono text-lg font-semibold tabular-nums text-white">
                         {formatUsd(spotlightComp.prizePoolUsd)}
                       </div>
-                      <div className="text-xs text-muted-foreground">
+                      <div className="text-xs text-white/70">
                         Top {spotlightComp.prizeSpotsPaid ?? 10} paid
                       </div>
                     </div>
                     <div>
-                      <div className="text-xs text-muted-foreground">Demo Account</div>
-                      <div className="mt-0.5 font-mono text-sm font-semibold tabular-nums text-foreground">
+                      <div className="text-xs text-white/70">Demo Account</div>
+                      <div className="mt-0.5 font-mono text-sm font-semibold tabular-nums text-white">
                         {spotlightComp.competitionAccountId ?? "Provisioned"}
                       </div>
-                      <div className="font-mono text-xs text-muted-foreground tabular-nums">
+                      <div className="font-mono text-xs text-white/70 tabular-nums">
                         {spotlightComp.myTradesCount ?? 0} trades executed
                       </div>
                     </div>
                   </div>
                 ) : (
-                  <CompetitionMetaStrip
-                    items={[
-                      {
-                        label: "Total Prize Pool",
-                        value: formatUsd(spotlightComp.prizePoolUsd),
-                        tone: "positive",
-                      },
-                      {
-                        label: "Entrants",
-                        value: spotlightComp.entrants.toLocaleString(),
-                      },
-                      {
-                        label: "Risk Caps",
-                        value: `${spotlightComp.maxDailyLossPct ?? 5}% Daily / ${spotlightComp.maxDrawdownPct ?? 10}% Max`,
-                      },
-                    ]}
-                  />
+                  <div className="grid grid-cols-3 gap-3 border-y border-white/15 py-3">
+                    <div className="min-w-0">
+                      <div className="truncate text-xs text-white/70">Total Prize Pool</div>
+                      <div className="mt-0.5 truncate font-mono text-sm font-semibold tabular-nums text-[#8ee0aa]">
+                        {formatUsd(spotlightComp.prizePoolUsd)}
+                      </div>
+                    </div>
+                    <div className="min-w-0">
+                      <div className="truncate text-xs text-white/70">Entrants</div>
+                      <div className="mt-0.5 truncate font-mono text-sm font-semibold tabular-nums text-white">
+                        {spotlightComp.entrants.toLocaleString()}
+                      </div>
+                    </div>
+                    <div className="min-w-0">
+                      <div className="truncate text-xs text-white/70">Risk Caps</div>
+                      <div className="mt-0.5 truncate font-mono text-sm font-semibold tabular-nums text-white">
+                        {spotlightComp.maxDailyLossPct ?? 5}% Daily / {spotlightComp.maxDrawdownPct ?? 10}% Max
+                      </div>
+                    </div>
+                  </div>
                 )}
               </div>
 
-              <div className="flex flex-col justify-between gap-4 border-t border-border/70 pt-5 lg:col-span-5 lg:border-t-0 lg:border-l lg:pl-6 lg:pt-0">
+              <div className="flex flex-col justify-between gap-4 border-t border-white/15 pt-5 lg:col-span-5 lg:border-t-0 lg:border-l lg:pl-6 lg:pt-0">
                 {spotlightComp.joined ? (
                   <div className="space-y-3">
                     <div className="space-y-1.5">
                       <div className="flex items-center justify-between text-xs">
-                        <span className="text-muted-foreground">Daily Drawdown Used</span>
-                        <span className="font-mono font-medium tabular-nums text-foreground">
+                        <span className="text-white/75">Daily Drawdown Used</span>
+                        <span className="font-mono font-medium tabular-nums text-white">
                           {(spotlightComp.myDailyDrawdownUsedPct ?? 0).toFixed(2)}% /{" "}
                           {spotlightComp.maxDailyLossPct ?? 5}%
                         </span>
@@ -321,14 +324,14 @@ export function CompetitionsPage() {
                             (spotlightComp.maxDailyLossPct ?? 5)) *
                             100,
                         )}
-                        className="h-1.5"
+                        className="h-1.5 bg-white/15 [&>div]:bg-[#77d498]"
                       />
                     </div>
 
                     <div className="space-y-1.5">
                       <div className="flex items-center justify-between text-xs">
-                        <span className="text-muted-foreground">Max Overall Drawdown</span>
-                        <span className="font-mono font-medium tabular-nums text-foreground">
+                        <span className="text-white/75">Max Overall Drawdown</span>
+                        <span className="font-mono font-medium tabular-nums text-white">
                           {(spotlightComp.myMaxDrawdownUsedPct ?? 0).toFixed(2)}% /{" "}
                           {spotlightComp.maxDrawdownPct ?? 10}%
                         </span>
@@ -340,20 +343,20 @@ export function CompetitionsPage() {
                             (spotlightComp.maxDrawdownPct ?? 10)) *
                             100,
                         )}
-                        className="h-1.5"
+                        className="h-1.5 bg-white/15 [&>div]:bg-[#77d498]"
                       />
                     </div>
 
-                    <div className="flex items-center justify-between text-xs text-muted-foreground pt-1">
+                    <div className="flex items-center justify-between pt-1 text-xs text-white/75">
                       <span>Minimum Trading Days</span>
-                      <span className="font-mono font-semibold tabular-nums text-foreground">
+                      <span className="font-mono font-semibold tabular-nums text-white">
                         {spotlightComp.myTradingDays ?? 0} / {spotlightComp.minTradingDays ?? 5} days
                       </span>
                     </div>
                   </div>
                 ) : (
-                  <div className="space-y-2 text-xs text-muted-foreground">
-                    <div className="text-sm font-medium text-foreground">
+                  <div className="space-y-2 text-xs text-white/75">
+                    <div className="text-sm font-medium text-white">
                       Top 1st Place Award: {spotlightComp.prizes[0]?.reward}
                     </div>
                     <p>
@@ -363,14 +366,21 @@ export function CompetitionsPage() {
                 )}
 
                 <div className="flex flex-wrap gap-2">
-                  <Button asChild className="whitespace-nowrap">
+                  <Button
+                    asChild
+                    className="whitespace-nowrap bg-[#f7f4ee] text-[#13221a] hover:bg-white"
+                  >
                     <Link href={`/competitions/${spotlightComp.id}`}>
                       {spotlightComp.joined ? "View Standings & Rules" : "Inspect Rules & Prizes"}
                       <ArrowRight className="ml-1.5 h-4 w-4" />
                     </Link>
                   </Button>
                   {spotlightComp.joined ? (
-                    <Button variant="outline" asChild className="whitespace-nowrap">
+                    <Button
+                      variant="outline"
+                      asChild
+                      className="whitespace-nowrap border-white/25 bg-white/10 text-white hover:bg-white/20 hover:text-white"
+                    >
                       <Link href="/web-terminal">
                         <Terminal className="mr-1.5 h-4 w-4" />
                         Open Terminal
@@ -379,7 +389,7 @@ export function CompetitionsPage() {
                   ) : (
                     <Button
                       variant="outline"
-                      className="whitespace-nowrap"
+                      className="whitespace-nowrap border-white/25 bg-white/10 text-white hover:bg-white/20 hover:text-white"
                       onClick={() => handleJoin(spotlightComp)}
                     >
                       Enter Free
@@ -389,6 +399,18 @@ export function CompetitionsPage() {
               </div>
             </div>
           </CardContent>
+          <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 select-none">
+            <Image
+              src="/images/competition_featured_backdrop_1796653677606.jpg"
+              alt=""
+              fill
+              priority
+              sizes="(max-width: 1280px) 100vw, 1280px"
+              referrerPolicy="no-referrer"
+              className="object-cover object-center opacity-70"
+            />
+            <div className="absolute inset-0 bg-gradient-to-r from-[#0c1913]/92 via-[#102018]/82 to-[#0b1610]/88" />
+          </div>
         </Card>
       ) : null}
 
@@ -488,124 +510,214 @@ export function CompetitionsPage() {
               ? computeCompetitionPercentile(comp.myRank, comp.entrants)
               : null;
 
+            const headerToneClass =
+              comp.status === "live"
+                ? "bg-gradient-to-br from-emerald-500/[0.08] via-card to-card"
+                : comp.status === "upcoming"
+                  ? "bg-gradient-to-br from-amber-500/[0.08] via-card to-card"
+                  : "bg-gradient-to-br from-muted/55 via-card to-card";
+
             return (
               <Card
                 key={comp.id}
-                className="flex h-full flex-col justify-between border-border/85 transition-colors hover:border-border"
+                className="group flex h-full flex-col justify-between gap-0 overflow-hidden border-border/85 py-0 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md"
               >
-                <CardHeader className="space-y-3 pb-3">
+                <CardHeader className={`space-y-2.5 border-b border-border/65 px-6 pt-5 pb-4 [.border-b]:pb-4 ${headerToneClass}`}>
                   <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-                    <span className={competitionStatusClass(comp.status)}>
-                      {competitionStatusLabel(comp.status)}
-                    </span>
-                    <span className="font-mono tabular-nums">
-                      {comp.monthLabel}
-                      {comp.daysRemainingLabel ? ` · ${comp.daysRemainingLabel}` : ""}
-                    </span>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className={competitionStatusClass(comp.status)}>
+                        {competitionStatusLabel(comp.status)}
+                      </span>
+                      <span aria-hidden="true">·</span>
+                      <span className="font-mono tabular-nums">
+                        {comp.monthLabel}
+                      </span>
+                    </div>
+                    {comp.daysRemainingLabel ? (
+                      <span className="font-mono text-[11px] font-medium tabular-nums text-foreground/75">
+                        {comp.daysRemainingLabel}
+                      </span>
+                    ) : null}
                   </div>
 
-                  <div>
-                    <CardTitle className="text-lg font-semibold leading-snug text-foreground">
-                      <Link
-                        href={`/competitions/${comp.id}`}
-                        className="hover:text-primary transition-colors"
-                      >
-                        {comp.title}
-                      </Link>
-                    </CardTitle>
-                    <CardDescription className="mt-1 line-clamp-2 text-xs leading-relaxed">
-                      {comp.subtitle ?? comp.rulesSummary}
-                    </CardDescription>
+                  <div className="flex items-start justify-between gap-4">
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <CardTitle className="text-lg font-semibold leading-snug text-foreground">
+                        <Link
+                          href={`/competitions/${comp.id}`}
+                          className="inline-flex items-center gap-1 transition-colors group-hover:text-primary"
+                        >
+                          <span className="text-balance">{comp.title}</span>
+                          <ArrowUpRight className="h-4 w-4 shrink-0 opacity-40 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:opacity-100" />
+                        </Link>
+                      </CardTitle>
+                      <CardDescription className="line-clamp-2 text-xs leading-relaxed">
+                        {comp.subtitle ?? comp.rulesSummary}
+                      </CardDescription>
+                    </div>
+
+                    <div className="shrink-0 text-right">
+                      <div className="text-[11px] font-medium text-muted-foreground">
+                        Prize Pool
+                      </div>
+                      <div className="font-mono text-lg font-bold tracking-tight text-emerald-700 dark:text-emerald-400 tabular-nums">
+                        {formatUsd(comp.prizePoolUsd)}
+                      </div>
+                    </div>
                   </div>
                 </CardHeader>
 
-                <CardContent className="flex flex-1 flex-col justify-between space-y-4 pt-0">
+                <CardContent className="flex flex-1 flex-col justify-between space-y-4 px-6 pt-4 pb-5">
                   <div className="space-y-4">
-                    <CompetitionMetaStrip
-                      items={[
-                        {
-                          label: "Prize Pool",
-                          value: formatUsd(comp.prizePoolUsd),
-                          tone: "positive",
-                        },
-                        {
-                          label: "Entrants",
-                          value: comp.entrants.toLocaleString(),
-                        },
-                        {
-                          label: "Risk Limits",
-                          value: `${comp.maxDailyLossPct ?? 5}% / ${comp.maxDrawdownPct ?? 10}% DD`,
-                        },
-                      ]}
-                    />
+                    <div className="grid grid-cols-3 divide-x divide-border/60 border-b border-border/60 pb-3.5">
+                      <div className="min-w-0 pr-3">
+                        <div className="truncate text-[11px] text-muted-foreground">
+                          Entrants
+                        </div>
+                        <div className="mt-0.5 truncate font-mono text-sm font-semibold tabular-nums text-foreground">
+                          {comp.entrants.toLocaleString()}
+                        </div>
+                      </div>
+                      <div className="min-w-0 px-3">
+                        <div className="truncate text-[11px] text-muted-foreground">
+                          Daily / Max DD
+                        </div>
+                        <div className="mt-0.5 truncate font-mono text-sm font-semibold tabular-nums text-foreground">
+                          {comp.maxDailyLossPct ?? 5}% / {comp.maxDrawdownPct ?? 10}%
+                        </div>
+                      </div>
+                      <div className="min-w-0 pl-3">
+                        <div className="truncate text-[11px] text-muted-foreground">
+                          Paid Spots
+                        </div>
+                        <div className="mt-0.5 truncate font-mono text-sm font-semibold tabular-nums text-foreground">
+                          Top {comp.prizeSpotsPaid ?? 10}
+                        </div>
+                      </div>
+                    </div>
 
-                    <div className="space-y-1.5 text-xs">
-                      <div className="flex items-center justify-between">
-                        <span className="text-muted-foreground">1st Place</span>
-                        <span className="font-medium text-foreground truncate max-w-[70%] text-right">
+                    <div className="space-y-2 text-xs">
+                      <div className="flex items-center justify-between gap-3">
+                        <span className="inline-flex shrink-0 items-center gap-1.5 text-muted-foreground">
+                          <Trophy className="h-3.5 w-3.5 text-amber-700 dark:text-amber-400" />
+                          1st Place Award
+                        </span>
+                        <span className="max-w-[65%] truncate text-right font-semibold text-foreground">
                           {comp.prizes[0]?.reward ?? "Cash + Funded Account"}
                         </span>
                       </div>
-                      <div className="flex items-center justify-between">
-                        <span className="text-muted-foreground">Instruments</span>
-                        <span className="text-foreground truncate max-w-[70%] text-right">
+                      <div className="flex items-center justify-between gap-3">
+                        <span className="shrink-0 text-muted-foreground">
+                          Instruments
+                        </span>
+                        <span className="max-w-[65%] truncate text-right text-foreground/85">
                           {comp.allowedInstruments ?? "FX Majors & Metals"}
                         </span>
                       </div>
                     </div>
 
                     {comp.joined ? (
-                      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-3 text-xs">
-                        <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-700 dark:text-emerald-400">
-                          <CheckCircle2 className="h-3.5 w-3.5" />
-                          {comp.status === "completed" ? "Completed Entry" : "Entered"} · Rank{" "}
-                          <span className="font-mono tabular-nums">#{comp.myRank}</span>
-                        </span>
-                        <span className="font-mono text-muted-foreground tabular-nums">
-                          {comp.status === "upcoming"
-                            ? `${comp.competitionAccountId ?? "Pre-registered"}`
-                            : `+${(comp.myReturnPct ?? 0).toFixed(2)}%${pct ? ` · Top ${pct.topPct}%` : ""}`}
-                        </span>
+                      <div className="space-y-2 border-t border-border/60 pt-3 text-xs">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-700 dark:text-emerald-400">
+                            <CheckCircle2 className="h-3.5 w-3.5" />
+                            {comp.status === "completed" ? "Completed Entry" : "Entered"} · Rank{" "}
+                            <span className="font-mono tabular-nums">#{comp.myRank}</span>
+                          </span>
+                          <span className="font-mono font-medium text-foreground/80 tabular-nums">
+                            {comp.status === "upcoming"
+                              ? `${comp.competitionAccountId ?? "Pre-registered"}`
+                              : `+${(comp.myReturnPct ?? 0).toFixed(2)}%${pct ? ` · Top ${pct.topPct}%` : ""}`}
+                          </span>
+                        </div>
+                        {comp.status === "live" && comp.myMaxDrawdownUsedPct !== undefined ? (
+                          <div className="flex items-center gap-2.5 text-[11px] text-muted-foreground">
+                            <span className="shrink-0">Drawdown buffer</span>
+                            <Progress
+                              value={Math.min(
+                                100,
+                                (comp.myMaxDrawdownUsedPct / (comp.maxDrawdownPct ?? 10)) * 100,
+                              )}
+                              className="h-1.5 flex-1"
+                            />
+                            <span className="shrink-0 font-mono tabular-nums">
+                              {comp.myMaxDrawdownUsedPct.toFixed(1)}% / {comp.maxDrawdownPct ?? 10}%
+                            </span>
+                          </div>
+                        ) : null}
                       </div>
                     ) : comp.status === "completed" && comp.winnerHandle ? (
                       <div className="flex items-center justify-between border-t border-border/60 pt-3 text-xs text-muted-foreground">
-                        <span>Winner: {comp.winnerHandle}</span>
+                        <span>1st Place Winner: <strong className="font-medium text-foreground">{comp.winnerHandle}</strong></span>
                         <span className="font-mono font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums">
                           +{comp.winnerReturnPct?.toFixed(2)}%
                         </span>
                       </div>
                     ) : (
                       <div className="flex items-center justify-between border-t border-border/60 pt-3 text-xs text-muted-foreground">
-                        <span className="inline-flex items-center gap-1">
-                          <Users className="h-3.5 w-3.5" />
-                          Top {comp.prizeSpotsPaid ?? 10} positions paid
+                        <span>
+                          {formatUsd(comp.startingEquityUsd ?? 100_000)} demo allocation
                         </span>
-                        <span>$0 Entry Fee</span>
+                        <span className="font-medium text-foreground/85">$0 Entry Fee</span>
                       </div>
                     )}
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2 pt-1">
-                    <Button variant="outline" size="sm" asChild className="whitespace-nowrap">
-                      <Link href={`/competitions/${comp.id}`}>
-                        {comp.status === "completed"
-                          ? "Final Standings & Results"
-                          : "Rules & Standings"}
-                      </Link>
-                    </Button>
                     {!comp.joined && comp.status !== "completed" ? (
-                      <Button
-                        size="sm"
-                        className="whitespace-nowrap"
-                        onClick={() => handleJoin(comp)}
-                      >
-                        Enter Free
-                      </Button>
+                      <>
+                        <Button
+                          size="sm"
+                          className="flex-1 whitespace-nowrap"
+                          onClick={() => handleJoin(comp)}
+                        >
+                          Enter Free
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          asChild
+                          className="flex-1 whitespace-nowrap"
+                        >
+                          <Link href={`/competitions/${comp.id}`}>
+                            Rules &amp; Standings
+                          </Link>
+                        </Button>
+                      </>
                     ) : comp.joined && comp.status === "live" ? (
-                      <Button size="sm" variant="secondary" asChild className="whitespace-nowrap">
-                        <Link href="/web-terminal">Trade Arena</Link>
+                      <>
+                        <Button size="sm" asChild className="flex-1 whitespace-nowrap">
+                          <Link href="/web-terminal">
+                            <Terminal className="mr-1.5 h-3.5 w-3.5" />
+                            Trade Arena
+                          </Link>
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          asChild
+                          className="flex-1 whitespace-nowrap"
+                        >
+                          <Link href={`/competitions/${comp.id}`}>
+                            Rules &amp; Standings
+                          </Link>
+                        </Button>
+                      </>
+                    ) : (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        asChild
+                        className="w-full whitespace-nowrap"
+                      >
+                        <Link href={`/competitions/${comp.id}`}>
+                          {comp.status === "completed"
+                            ? "Final Standings & Results"
+                            : "Rules & Standings"}
+                          <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
+                        </Link>
                       </Button>
-                    ) : null}
+                    )}
                   </div>
                 </CardContent>
               </Card>

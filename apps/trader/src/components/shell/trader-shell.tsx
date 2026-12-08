@@ -211,6 +211,7 @@ function SidebarContent({
               const Icon = item.icon;
               const active =
                 pathname === item.href ||
+                (item.href === "/dashboard" && pathname === "/") ||
                 (item.href !== "/dashboard" && pathname.startsWith(`${item.href}/`));
               return (
                 <Link

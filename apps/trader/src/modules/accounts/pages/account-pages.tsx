@@ -5,8 +5,10 @@ import { useRouter, useSearchParams } from "next/navigation";
 import {
   AlertTriangle,
   ArrowRight,
+  ArrowUpRight,
   Award,
   CheckCircle2,
+  Clock,
   Eye,
   KeyRound,
   Layers,
@@ -362,20 +364,38 @@ export function ObjectivesPage() {
   const rows = [
     {
       objective: `Minimum Trading Days (${active.minTradingDays} days)`,
+      category: "Consistency Gate",
       required: `${active.minTradingDays} days`,
       current: `${active.tradingDaysCompleted} days`,
+      note:
+        active.tradingDaysCompleted >= active.minTradingDays
+          ? "Minimum cadence met"
+          : `${Math.max(0, active.minTradingDays - active.tradingDaysCompleted)} day(s) remaining`,
+      barPct: Math.min(
+        100,
+        Math.round((active.tradingDaysCompleted / Math.max(1, active.minTradingDays)) * 100),
+      ),
+      barTone: active.tradingDaysCompleted >= active.minTradingDays ? "emerald" : "primary",
       passed: active.tradingDaysCompleted >= active.minTradingDays,
     },
     {
       objective: `Max Daily Loss (${active.maxDailyLossPct}%)`,
+      category: "Intraday Risk Cap",
       required: `>= ${formatUsd(dd.dailyFloorEquity)}`,
-      current: `${formatUsd(active.equity)} (${dd.dailyUsedPct}% used)`,
+      current: formatUsd(active.equity),
+      note: `${dd.dailyUsedPct}% used · ${formatUsd(dd.dailyBufferUsd)} buffer`,
+      barPct: Math.max(6, Math.min(100, Math.round(dd.dailyUsedPct))),
+      barTone: dd.dailyBufferUsd <= 0 ? "red" : dd.dailyUsedPct >= 60 ? "amber" : "emerald",
       passed: dd.dailyBufferUsd > 0,
     },
     {
       objective: `Max Overall Drawdown (${active.maxDrawdownPct}% ${active.trailingDrawdown ? "Trailing" : "Static"})`,
+      category: "Account Protection",
       required: `>= ${formatUsd(dd.maxFloorEquity)}`,
-      current: `${formatUsd(active.equity)} (${dd.maxUsedPct}% used)`,
+      current: formatUsd(active.equity),
+      note: `${dd.maxUsedPct}% used · ${formatUsd(dd.maxBufferUsd)} buffer`,
+      barPct: Math.max(6, Math.min(100, Math.round(dd.maxUsedPct))),
+      barTone: dd.maxBufferUsd <= 0 ? "red" : dd.maxUsedPct >= 60 ? "amber" : "emerald",
       passed: dd.maxBufferUsd > 0,
     },
     {
@@ -383,17 +403,38 @@ export function ObjectivesPage() {
         active.profitTargetPct > 0
           ? `Profit Target (+${active.profitTargetPct}%)`
           : "Profit Split Eligibility",
+      category: active.profitTargetPct > 0 ? "Advancement Target" : "Withdrawal Gate",
       required:
         active.profitTargetPct > 0
           ? formatUsd(active.startingBalance + dd.profitTargetUsd)
           : "Positive net profit",
       current: formatUsd(active.equity),
+      note:
+        active.profitTargetPct > 0
+          ? `${Math.max(0, Math.round(dd.profitProgressPct))}% of target realized`
+          : `${formatUsd(active.balance - active.startingBalance, true)} net realized`,
+      barPct:
+        active.profitTargetPct > 0
+          ? Math.max(6, Math.min(100, Math.round(dd.profitProgressPct)))
+          : active.balance > active.startingBalance
+            ? 100
+            : 8,
+      barTone:
+        active.profitTargetPct > 0
+          ? dd.profitProgressPct >= 100
+            ? "emerald"
+            : "primary"
+          : active.balance > active.startingBalance
+            ? "emerald"
+            : "amber",
       passed:
         active.profitTargetPct > 0
           ? dd.profitProgressPct >= 100
           : active.balance > active.startingBalance,
     },
-  ];
+  ] as const;
+
+  const passedCount = rows.filter((r) => r.passed).length;
 
   const handlePromote = (simulatePass = false) => {
     const res = promoteEvaluationAccount(active.id, { simulatePass });
@@ -444,40 +485,110 @@ export function ObjectivesPage() {
         </Card>
       ) : null}
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-base">
-            <Target className="h-4 w-4 text-primary" />
-            Compliance Matrix — {active.id}
-          </CardTitle>
-          <CardDescription>Evaluated continuously on every closed trade and equity tick.</CardDescription>
+      <Card className="gap-0 overflow-hidden border-border/85 py-0 shadow-xs">
+        <CardHeader className="flex flex-col gap-3 border-b border-border/65 bg-gradient-to-br from-emerald-500/[0.06] via-card to-card px-6 pt-5 pb-4 sm:flex-row sm:items-end sm:justify-between [.border-b]:pb-4">
+          <div className="space-y-1">
+            <CardTitle className="flex items-center gap-2 text-base font-semibold text-foreground">
+              <Target className="h-4 w-4 text-primary" />
+              Compliance Matrix — {active.id}
+            </CardTitle>
+            <CardDescription className="text-xs">
+              Evaluated continuously on every closed trade and real-time equity tick.
+            </CardDescription>
+          </div>
+          <div className="flex items-center gap-2 text-xs font-semibold tabular-nums shrink-0">
+            <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+            <span className="text-emerald-700 dark:text-emerald-400">
+              {passedCount} of {rows.length} Gates Passing
+            </span>
+          </div>
         </CardHeader>
-        <CardContent>
+        <CardContent className="p-0">
           <Table>
             <TableHeader>
-              <TableRow>
-                <TableHead>Objective</TableHead>
-                <TableHead>Requirement</TableHead>
-                <TableHead>Current Standing</TableHead>
-                <TableHead className="text-right">Status</TableHead>
+              <TableRow className="border-b border-border/70 bg-muted/35 hover:bg-muted/35">
+                <TableHead className="pl-6 text-[11px] font-semibold tracking-tight text-muted-foreground">
+                  Objective Gate
+                </TableHead>
+                <TableHead className="text-[11px] font-semibold tracking-tight text-muted-foreground">
+                  Requirement
+                </TableHead>
+                <TableHead className="text-[11px] font-semibold tracking-tight text-muted-foreground">
+                  Current Standing
+                </TableHead>
+                <TableHead className="pr-6 text-right text-[11px] font-semibold tracking-tight text-muted-foreground">
+                  Verification
+                </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {rows.map((r) => (
-                <TableRow key={r.objective}>
-                  <TableCell className="font-medium">{r.objective}</TableCell>
-                  <TableCell className="font-mono text-xs tabular-nums">{r.required}</TableCell>
-                  <TableCell className="font-mono text-xs tabular-nums">{r.current}</TableCell>
-                  <TableCell className="text-right">
-                    <Badge variant={r.passed ? "default" : "secondary"}>
-                      {r.passed ? "Passing" : "In Progress"}
-                    </Badge>
-                  </TableCell>
-                </TableRow>
-              ))}
+              {rows.map((r) => {
+                const barClass =
+                  r.barTone === "emerald"
+                    ? "bg-emerald-500/80"
+                    : r.barTone === "amber"
+                      ? "bg-amber-500/80"
+                      : r.barTone === "red"
+                        ? "bg-red-500/85"
+                        : "bg-primary/80";
+
+                return (
+                  <TableRow key={r.objective} className="transition-colors hover:bg-muted/35">
+                    <TableCell className="pl-6 py-3.5 align-middle">
+                      <div className="text-sm font-medium text-foreground">{r.objective}</div>
+                      <div className="text-[11px] text-muted-foreground">{r.category}</div>
+                    </TableCell>
+                    <TableCell className="py-3.5 align-middle font-mono text-xs font-medium tabular-nums text-foreground/90">
+                      {r.required}
+                    </TableCell>
+                    <TableCell className="py-3.5 align-middle">
+                      <div className="flex flex-col gap-1">
+                        <div className="flex items-center gap-2.5">
+                          <span className="font-mono text-xs font-semibold tabular-nums text-foreground">
+                            {r.current}
+                          </span>
+                          <div className="hidden h-1.5 w-20 overflow-hidden rounded-full bg-muted sm:block">
+                            <div
+                              className={`h-full rounded-full ${barClass}`}
+                              style={{ width: `${r.barPct}%` }}
+                            />
+                          </div>
+                        </div>
+                        <span className="text-[11px] text-muted-foreground tabular-nums">{r.note}</span>
+                      </div>
+                    </TableCell>
+                    <TableCell className="pr-6 py-3.5 text-right align-middle">
+                      <span
+                        className={`inline-flex items-center gap-1.5 text-xs font-semibold ${
+                          r.passed
+                            ? "text-emerald-700 dark:text-emerald-400"
+                            : "text-amber-700 dark:text-amber-400"
+                        }`}
+                      >
+                        {r.passed ? (
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                        ) : (
+                          <Clock className="h-3.5 w-3.5" />
+                        )}
+                        {r.passed ? "Passing" : "In Progress"}
+                      </span>
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
             </TableBody>
           </Table>
         </CardContent>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 bg-muted/20 px-6 py-3 text-xs text-muted-foreground">
+          <span>Drawdown floors recalculate automatically at 17:00 EST daily rollover.</span>
+          <Link
+            href="/rules"
+            className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
+          >
+            Inspect Program Rules
+            <ArrowUpRight className="h-3.5 w-3.5" />
+          </Link>
+        </div>
       </Card>
     </div>
   );

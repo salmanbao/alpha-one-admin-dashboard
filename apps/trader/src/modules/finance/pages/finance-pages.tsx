@@ -1,8 +1,10 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
+  ArrowUpRight,
   Award,
   CheckCircle2,
   Copy,
@@ -11,11 +13,14 @@ import {
   FileText,
   PenLine,
   Printer,
+  RotateCcw,
+  Search,
   ShieldCheck,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import {
   Table,
   TableBody,
@@ -65,10 +70,24 @@ export function AccountStatementPage() {
   const store = useTraderStore();
   const active = getActiveAccount(store);
   const trades = store.closedTrades.filter((t) => t.accountId === active.id);
+  const [outcomeFilter, setOutcomeFilter] = useState<"ALL" | "WIN" | "LOSS">("ALL");
+  const [query, setQuery] = useState("");
 
   const totalNet = trades.reduce((s, t) => s + t.netPnl, 0);
   const totalFees = trades.reduce((s, t) => s + t.commissionUsd + t.swapUsd, 0);
   const totalGross = totalNet - totalFees;
+
+  const filteredTrades = trades.filter((t) => {
+    if (outcomeFilter === "WIN" && t.netPnl < 0) return false;
+    if (outcomeFilter === "LOSS" && t.netPnl >= 0) return false;
+    const q = query.trim().toLowerCase();
+    if (q && !`${t.id} ${t.symbol} ${t.side} ${t.setupTag}`.toLowerCase().includes(q)) {
+      return false;
+    }
+    return true;
+  });
+
+  const maxAbsPnl = Math.max(1, ...trades.map((t) => Math.abs(t.netPnl)));
 
   const downloadCsv = () => {
     const header = "TradeID,Account,Symbol,Side,Lots,NetPnL,ClosedAt\n";
@@ -123,45 +142,201 @@ export function AccountStatementPage() {
         />
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-base">
-            <FileSpreadsheet className="h-4 w-4 text-primary" />
-            Statement Ledger — {active.id} ({active.label})
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Ticket</TableHead>
-                <TableHead>Date</TableHead>
-                <TableHead>Symbol</TableHead>
-                <TableHead>Commission / Swap</TableHead>
-                <TableHead className="text-right">Net P&amp;L</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {trades.map((t) => (
-                <TableRow key={t.id}>
-                  <TableCell className="font-mono text-xs">{t.id}</TableCell>
-                  <TableCell className="font-mono text-xs">{t.closedAt.slice(0, 10)}</TableCell>
-                  <TableCell className="font-mono font-semibold">{t.symbol}</TableCell>
-                  <TableCell className="font-mono text-xs tabular-nums text-muted-foreground">
-                    {formatUsd(t.commissionUsd)} / {formatUsd(t.swapUsd)}
-                  </TableCell>
-                  <TableCell
-                    className={`text-right font-mono font-semibold tabular-nums ${
-                      t.netPnl >= 0 ? "text-emerald-700 dark:text-emerald-400" : "text-destructive"
-                    }`}
-                  >
-                    {formatUsd(t.netPnl, true)}
-                  </TableCell>
-                </TableRow>
+      <Card className="gap-0 overflow-hidden border-border/85 py-0 shadow-xs">
+        <CardHeader className="flex flex-col gap-3 border-b border-border/65 bg-gradient-to-br from-emerald-500/[0.06] via-card to-card px-6 pt-5 pb-4 xl:flex-row xl:items-end xl:justify-between [.border-b]:pb-4">
+          <div className="space-y-1">
+            <CardTitle className="flex items-center gap-2 text-base font-semibold text-foreground">
+              <FileSpreadsheet className="h-4 w-4 text-primary" />
+              Statement Ledger — {active.id} ({active.label})
+            </CardTitle>
+            <CardDescription className="text-xs">
+              Ticket-level execution audit with commissions, overnight swaps, and realized R-multiples.
+            </CardDescription>
+          </div>
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center shrink-0">
+            <div className="inline-flex flex-wrap items-center gap-1 rounded-lg border border-border bg-muted/40 p-1 shrink-0">
+              {[
+                { id: "ALL" as const, label: `All (${trades.length})` },
+                { id: "WIN" as const, label: `Winners (${trades.filter((t) => t.netPnl >= 0).length})` },
+                { id: "LOSS" as const, label: `Losers (${trades.filter((t) => t.netPnl < 0).length})` },
+              ].map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setOutcomeFilter(t.id)}
+                  className={`rounded-md px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-colors ${
+                    outcomeFilter === t.id
+                      ? "bg-primary text-primary-foreground shadow-xs"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  {t.label}
+                </button>
               ))}
-            </TableBody>
-          </Table>
+            </div>
+            <div className="relative w-full sm:w-52">
+              <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+              <Input
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search ticket or symbol..."
+                className="h-9 pl-8 text-xs"
+              />
+            </div>
+          </div>
+        </CardHeader>
+
+        <CardContent className="p-0">
+          {filteredTrades.length === 0 ? (
+            <div className="flex flex-col items-center justify-center gap-3 px-6 py-12 text-center">
+              <div className="space-y-1">
+                <p className="text-sm font-medium text-foreground">
+                  No ledger tickets match &ldquo;{query.trim() || outcomeFilter}&rdquo;
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  Reset filters to inspect all closed statement entries for {active.id}.
+                </p>
+              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setOutcomeFilter("ALL");
+                  setQuery("");
+                }}
+              >
+                <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
+                Reset Filters
+              </Button>
+            </div>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow className="border-b border-border/70 bg-muted/35 hover:bg-muted/35">
+                  <TableHead className="pl-6 text-[11px] font-semibold tracking-tight text-muted-foreground">
+                    Ticket &amp; Date
+                  </TableHead>
+                  <TableHead className="text-[11px] font-semibold tracking-tight text-muted-foreground">
+                    Instrument
+                  </TableHead>
+                  <TableHead className="text-[11px] font-semibold tracking-tight text-muted-foreground">
+                    Entry → Exit
+                  </TableHead>
+                  <TableHead className="text-[11px] font-semibold tracking-tight text-muted-foreground">
+                    Comm / Swap
+                  </TableHead>
+                  <TableHead className="text-[11px] font-semibold tracking-tight text-muted-foreground">
+                    R-Mult
+                  </TableHead>
+                  <TableHead className="text-right text-[11px] font-semibold tracking-tight text-muted-foreground">
+                    Net P&amp;L
+                  </TableHead>
+                  <TableHead className="pr-6 text-right text-[11px] font-semibold tracking-tight text-muted-foreground">
+                    Detail
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {filteredTrades.map((t) => {
+                  const barPct = Math.max(8, Math.min(100, Math.round((Math.abs(t.netPnl) / maxAbsPnl) * 100)));
+                  return (
+                    <TableRow key={t.id} className="transition-colors hover:bg-muted/35">
+                      <TableCell className="pl-6 py-3.5 align-middle">
+                        <div className="font-mono text-xs font-semibold text-foreground">{t.id}</div>
+                        <div className="font-mono text-[11px] text-muted-foreground">
+                          {t.closedAt.slice(0, 10)} · {t.setupTag}
+                        </div>
+                      </TableCell>
+                      <TableCell className="py-3.5 align-middle">
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono text-sm font-semibold text-foreground">{t.symbol}</span>
+                          <span
+                            className={`font-mono text-[11px] font-semibold ${
+                              t.side === "BUY"
+                                ? "text-emerald-700 dark:text-emerald-400"
+                                : "text-destructive"
+                            }`}
+                          >
+                            {t.side}
+                          </span>
+                        </div>
+                        <div className="font-mono text-[11px] text-muted-foreground tabular-nums">
+                          {t.lots.toFixed(2)} lots
+                        </div>
+                      </TableCell>
+                      <TableCell className="py-3.5 align-middle font-mono text-xs text-muted-foreground tabular-nums">
+                        {t.entryPrice} → {t.exitPrice}
+                      </TableCell>
+                      <TableCell className="py-3.5 align-middle font-mono text-xs text-muted-foreground tabular-nums">
+                        {formatUsd(t.commissionUsd)} / {formatUsd(t.swapUsd)}
+                      </TableCell>
+                      <TableCell className="py-3.5 align-middle font-mono text-xs font-semibold tabular-nums">
+                        {typeof t.rMultiple === "number" ? (
+                          <span
+                            className={
+                              t.rMultiple >= 0
+                                ? "text-emerald-700 dark:text-emerald-400"
+                                : "text-destructive"
+                            }
+                          >
+                            {t.rMultiple >= 0 ? "+" : ""}
+                            {t.rMultiple.toFixed(2)}R
+                          </span>
+                        ) : (
+                          "—"
+                        )}
+                      </TableCell>
+                      <TableCell className="py-3.5 text-right align-middle">
+                        <div className="flex items-center justify-end gap-2.5">
+                          <div className="hidden h-1.5 w-14 overflow-hidden rounded-full bg-muted sm:block">
+                            <div
+                              className={`h-full rounded-full ${
+                                t.netPnl >= 0
+                                  ? "bg-emerald-600 dark:bg-emerald-400"
+                                  : "bg-destructive"
+                              }`}
+                              style={{ width: `${barPct}%` }}
+                            />
+                          </div>
+                          <span
+                            className={`font-mono text-sm font-semibold tabular-nums ${
+                              t.netPnl >= 0
+                                ? "text-emerald-700 dark:text-emerald-400"
+                                : "text-destructive"
+                            }`}
+                          >
+                            {formatUsd(t.netPnl, true)}
+                          </span>
+                        </div>
+                      </TableCell>
+                      <TableCell className="pr-6 py-3.5 text-right align-middle">
+                        <Button variant="ghost" size="sm" asChild>
+                          <Link href={`/trade-detail?id=${t.id}`} className="whitespace-nowrap">
+                            Inspect
+                            <ArrowUpRight className="ml-1 h-3.5 w-3.5" />
+                          </Link>
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          )}
         </CardContent>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/65 bg-muted/20 px-6 py-3 text-xs text-muted-foreground">
+          <span>
+            Showing {filteredTrades.length} of {trades.length} settled tickets on {active.id}.
+          </span>
+          <Link
+            href="/performance-analytics"
+            className="inline-flex items-center gap-1 font-medium text-primary hover:underline whitespace-nowrap"
+          >
+            Open Performance Analytics
+            <ArrowUpRight className="h-3.5 w-3.5" />
+          </Link>
+        </div>
       </Card>
     </div>
   );
