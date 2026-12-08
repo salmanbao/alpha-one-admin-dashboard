@@ -10,6 +10,7 @@ import {
   CheckCircle2,
   Search,
   SlidersHorizontal,
+  Swords,
   Terminal,
   Trophy,
 } from "lucide-react";
@@ -151,12 +152,20 @@ export function CompetitionsPage() {
         title="Trading Competitions"
         description="Compete in monthly risk-adjusted tournaments for funded account grants and cash rewards with zero entry fees."
         actions={
-          <Button variant="outline" size="sm" asChild>
-            <Link href="/leaderboard" className="whitespace-nowrap">
-              <BarChart3 className="mr-1.5 h-4 w-4" />
-              Global Leaderboard
-            </Link>
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="outline" size="sm" asChild>
+              <Link href="/battle-arena" className="whitespace-nowrap">
+                <Swords className="mr-1.5 h-4 w-4" />
+                Battle Arena
+              </Link>
+            </Button>
+            <Button variant="outline" size="sm" asChild>
+              <Link href="/leaderboard" className="whitespace-nowrap">
+                <BarChart3 className="mr-1.5 h-4 w-4" />
+                Global Leaderboard
+              </Link>
+            </Button>
+          </div>
         }
       />
 

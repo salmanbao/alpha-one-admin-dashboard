@@ -25,6 +25,7 @@ import { selfServiceModule } from "@/modules/self-service/manifest";
 import { auditModule } from "@/modules/audit/audit-module";
 import { settingsModule } from "@/modules/settings/settings-module";
 import { economicsModule } from "@/modules/economics/manifest";
+import { battleArenaModule } from "@/modules/battle-arena/manifest";
 import { stitchModule } from "@/modules/stitch/manifest";
 
 let bootstrapped = false;
@@ -49,6 +50,7 @@ export function bootstrapModules() {
   moduleRegistry.register(aiModule);
   // R9 W3 UC-O6 — economics cockpit module (cohort economics + firm exposure).
   moduleRegistry.register(economicsModule);
+  moduleRegistry.register(battleArenaModule);
   // trader-facing self-service views grouped into one nav section
   // (navigation only — routes stay with their origin modules).
   moduleRegistry.register(selfServiceModule);

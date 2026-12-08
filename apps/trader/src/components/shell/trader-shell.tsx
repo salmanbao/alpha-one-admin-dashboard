@@ -42,6 +42,7 @@ import {
   SlidersHorizontal,
   Sparkles,
   Sun,
+  Swords,
   Target,
   TrendingUp,
   Trophy,
@@ -145,6 +146,7 @@ export const NAV_GROUPS: NavGroup[] = [
     label: "Community",
     items: [
       { href: "/competitions", label: "Competitions", icon: Trophy },
+      { href: "/battle-arena", label: "Battle Arena", icon: Swords },
       { href: "/leaderboard", label: "Leaderboard", icon: BarChart3 },
       { href: "/referrals", label: "Referrals", icon: Users },
       { href: "/announcements", label: "Announcements", icon: Megaphone },

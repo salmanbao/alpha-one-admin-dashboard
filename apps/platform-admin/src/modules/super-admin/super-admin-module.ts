@@ -66,6 +66,7 @@ import {
   Wallet,
   Funnel,
   Timer,
+  Swords,
 } from "lucide-react";
 import type { FrontendModule, NavigationItem, RouteDefinition } from "@/lib/platform/types";
 
@@ -127,6 +128,7 @@ const navigation: NavigationItem[] = [
       { id: "super.feature-flags", label: "Feature Flags", href: "feature-flags", icon: Flag, application: ["super-admin"], group: "Platform Config" },
       { id: "super.global-defaults", label: "Global Defaults", href: "global-defaults", icon: Settings2, application: ["super-admin"], group: "Platform Config" },
       { id: "super.challenge-programs", label: "Challenge Programs", href: "challenge-programs", icon: Target, application: ["super-admin"], group: "Platform Config", permission: "platform.modules.manage" },
+      { id: "super.battle-arena", label: "Battle Arena", href: "battle-arena", icon: Swords, application: ["super-admin"], group: "Platform Config" },
       { id: "super.reference-data", label: "Reference Data", href: "reference-data", icon: BookOpen, application: ["super-admin"], group: "Platform Config" },
       { id: "super.risk-engine", label: "Risk Engine", href: "risk-engine", icon: Gauge, application: ["super-admin"], group: "Platform Config" },
       { id: "super.fleet-risk", label: "Fleet Risk & Capital", href: "fleet-risk-exposure", icon: ShieldAlert, application: ["super-admin"], group: "Platform Config" },
@@ -354,6 +356,7 @@ const routes: RouteDefinition[] = [
   { path: "trader-disputes", viewId: "trader-disputes", label: "Trader Disputes", application: ["super-admin"], permission: ["payout.read", "payout.*"] },
   { path: "fleet-risk-exposure", viewId: "fleet-risk-exposure", label: "Fleet Risk & Funded Capital", application: ["super-admin"] },
   { path: "broker-servers", viewId: "broker-servers", label: "Trading Servers & Bridges", application: ["super-admin"] },
+  { path: "battle-arena", viewId: "battle-arena", label: "Battle Arena Governance", application: ["super-admin"] },
 ];
 
 export const superAdminModule: FrontendModule = {

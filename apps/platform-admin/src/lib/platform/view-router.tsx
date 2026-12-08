@@ -848,6 +848,13 @@ export const viewRegistry: Record<string, ViewComponent> = {
       })),
     { loading: ViewSkeleton },
   ),
+  "battle-arena": dynamic(
+    () =>
+      import("@/modules/super-admin/battle-arena-page").then((m) => ({
+        default: m.BattleArenaModulePage,
+      })),
+    { loading: ViewSkeleton },
+  ),
 };
 
 export function resolveView(viewId: string): ViewComponent | null {

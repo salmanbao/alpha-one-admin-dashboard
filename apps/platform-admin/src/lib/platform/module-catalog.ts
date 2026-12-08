@@ -36,6 +36,7 @@ import {
   Plug,
   Settings,
   ShieldCheck,
+  Swords,
   Target,
   TrendingUp,
   Wallet,
@@ -224,6 +225,19 @@ const CATALOG: CatalogEntry[] = [
     widgets: [
       { id: "crm-overview", title: "CRM Overview", module: "crm", category: "metric", permission: "crm.read", defaultSize: { w: 12, h: 1 } },
       { id: "crm-pipeline", title: "Pipeline", module: "crm", category: "chart", permission: "crm.read", defaultSize: { w: 6, h: 2 } },
+    ],
+  },
+  {
+    id: "battle-arena",
+    name: "Battle Arena",
+    description: "Head-to-head PvP trader duels supporting Same-Challenge Mirror and Cross-Challenge Open scoring.",
+    category: "growth",
+    accentColor: "#4a7c59",
+    optional: true,
+    dependencies: ["trading", "challenges"],
+    icon: Swords,
+    widgets: [
+      { id: "battle-arena-overview", title: "Battle Arena Live Duels", module: "battle-arena", category: "metric", permission: "battle_arena.read", defaultSize: { w: 12, h: 1 }, description: "Active PvP duels, escrow pool, and cross-challenge mix." },
     ],
   },
   // Advanced / compliance / AI.

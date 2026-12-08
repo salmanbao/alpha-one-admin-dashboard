@@ -96,6 +96,7 @@ const VIEWS: Record<string, ViewComponent> = {
   "automation-flows": dynamic(() => import("@/modules/marketing/pages/automation-flow-builder-page").then((m) => ({ default: m.AutomationFlowBuilderPage })), { loading: ViewSkeleton }),
   "bank-statement-import": dynamic(() => import("@/modules/stitch/pages/bank-statement-import").then((m) => ({ default: m.BankStatementImportStitchPage })), { loading: ViewSkeleton }),
   "banner-management": dynamic(() => import("@/modules/settings/pages/banner-management-page").then((m) => ({ default: m.BannerManagementPage })), { loading: ViewSkeleton }),
+  "battle-arena": dynamic(() => import("@/modules/battle-arena/pages/battle-arena-page").then((m) => ({ default: m.PropBattleArenaPage })), { loading: ViewSkeleton }),
   "bounce-queue": dynamic(() => import("@/modules/marketing/pages/bounce-queue-page").then((m) => ({ default: m.BounceQueuePage })), { loading: ViewSkeleton }),
   "brand-governance": dynamic(() => import("@/modules/settings/pages/brand-governance-page").then((m) => ({ default: m.BrandGovernancePage })), { loading: ViewSkeleton }),
   "breach-detail": dynamic(() => import("@/modules/risk/pages/breach-detail-page").then((m) => ({ default: m.BreachDetailPage })), { loading: ViewSkeleton }),
