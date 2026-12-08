@@ -7,7 +7,7 @@
     "packages/*"
   ],
   "scripts": {
-    "dev": "npm run dev --workspace=apps/trader",
+    "dev": "cd apps/trader && rm -f .next/dev/lock && ([ -x ./node_modules/.bin/next ] && exec ./node_modules/.bin/next dev -p 3000 -H 0.0.0.0 || exec ../../node_modules/.bin/next dev -p 3000 -H 0.0.0.0)",
     "build": "npm run build --workspace=apps/trader",
     "start": "npm run start --workspace=apps/trader",
     "lint": "npm run lint --workspace=apps/trader",

@@ -204,10 +204,10 @@ function CreateBattleForm({
       </DialogHeader>
 
       <div className="space-y-4 py-1">
-        <div className="space-y-1.5">
+        <div className="space-y-1.5 min-w-0">
           <Label className="text-xs font-medium">Competing Account</Label>
           <Select value={selectedAccountId} onValueChange={setSelectedAccountId}>
-            <SelectTrigger className="h-9 text-xs">
+            <SelectTrigger className="h-9 w-full min-w-0 text-xs [&>span]:truncate">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -273,14 +273,14 @@ function CreateBattleForm({
         </div>
 
         <div className="grid gap-3 sm:grid-cols-2">
-          <div className="space-y-1.5">
+          <div className="min-w-0 space-y-1.5">
             <Label className="text-xs font-medium">Target Challenger</Label>
             <Select
               value={targetTraderId}
               disabled={!policy.allowDirectInvites}
               onValueChange={setTargetTraderId}
             >
-              <SelectTrigger className="h-9 text-xs">
+              <SelectTrigger className="h-9 w-full min-w-0 text-xs [&>span]:truncate">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -294,13 +294,13 @@ function CreateBattleForm({
             </Select>
           </div>
 
-          <div className="space-y-1.5">
+          <div className="min-w-0 space-y-1.5">
             <Label className="text-xs font-medium">Battle Window</Label>
             <Select
               value={durationId}
               onValueChange={(v: BattleDurationId) => setDurationId(v)}
             >
-              <SelectTrigger className="h-9 text-xs">
+              <SelectTrigger className="h-9 w-full min-w-0 text-xs [&>span]:truncate">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -317,13 +317,13 @@ function CreateBattleForm({
         </div>
 
         <div className="grid gap-3 sm:grid-cols-3">
-          <div className="space-y-1.5">
+          <div className="min-w-0 space-y-1.5">
             <Label className="text-xs font-medium">Stake Format</Label>
             <Select
               value={stakeMode}
               onValueChange={(v: BattleStakeMode) => setStakeMode(v)}
             >
-              <SelectTrigger className="h-9 text-xs">
+              <SelectTrigger className="h-9 w-full min-w-0 text-xs [&>span]:truncate">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -336,7 +336,7 @@ function CreateBattleForm({
             </Select>
           </div>
 
-          <div className="space-y-1.5">
+          <div className="min-w-0 space-y-1.5">
             <Label className="text-xs font-medium">
               Entry Stake (Max ${policy.effectiveMaxEntryFeeUsd})
             </Label>
@@ -357,13 +357,13 @@ function CreateBattleForm({
             />
           </div>
 
-          <div className="space-y-1.5">
+          <div className="min-w-0 space-y-1.5">
             <Label className="text-xs font-medium">Win Condition</Label>
             <Select
               value={scoringMetric}
               onValueChange={(v: BattleScoringMetric) => setScoringMetric(v)}
             >
-              <SelectTrigger className="h-9 text-xs">
+              <SelectTrigger className="h-9 w-full min-w-0 text-xs [&>span]:truncate">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
