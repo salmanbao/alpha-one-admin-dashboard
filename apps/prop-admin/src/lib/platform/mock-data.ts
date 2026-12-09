@@ -83,7 +83,7 @@ export const tenants: TenantContext[] = [
     locale: "en-US",
     timezone: "America/New_York",
     currency: "USD",
-    enabledModules: ["trading", "challenges", "risk", "payouts", "analytics", "economics", "battle-arena", "settings", "audit", "self-service"],
+    enabledModules: ["ai-copilot", "trading", "challenges", "risk", "payouts", "analytics", "economics", "battle-arena", "settings", "audit", "self-service"],
     enabledFeatures: ["challenges.two-phase", "risk.daily-drawdown"],
     terminology: {
       challenge: "Evaluation",
@@ -112,6 +112,7 @@ export const tenants: TenantContext[] = [
     timezone: "Europe/London",
     currency: "GBP",
     enabledModules: [
+      "ai-copilot",
       "trading",
       "challenges",
       "risk",
@@ -160,6 +161,7 @@ export const tenants: TenantContext[] = [
     timezone: "America/Chicago",
     currency: "USD",
     enabledModules: [
+      "ai-copilot",
       "trading",
       "challenges",
       "risk",
@@ -210,6 +212,7 @@ export const platformTenant: TenantContext = {
   timezone: "UTC",
   currency: "USD",
   enabledModules: [
+    "ai-copilot",
     "trading",
     "challenges",
     "risk",

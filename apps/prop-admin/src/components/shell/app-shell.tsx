@@ -34,6 +34,7 @@ import { DemoDataBanner } from "@/components/platform/demo-data";
 // Relative import — the @/components/platform/* alias points at the shared
 // package; local platform components are opt-in via tsconfig paths.
 import { SessionExpiryBanner } from "../platform/session-expiry-banner";
+import { PropAiCopilotDrawer } from "./ai-copilot-drawer";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { setSearchOpen, runtime, sidebarCollapsed } = usePlatform();
@@ -175,6 +176,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <GlobalSearchDialog />
       <KeyboardShortcutsHelp />
       <OnboardingWizard />
+      <PropAiCopilotDrawer />
     </div>
   );
 }

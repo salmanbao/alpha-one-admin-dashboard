@@ -855,6 +855,13 @@ export const viewRegistry: Record<string, ViewComponent> = {
       })),
     { loading: ViewSkeleton },
   ),
+  "ai-copilot": dynamic(
+    () =>
+      import("@/modules/super-admin/ai-copilot-page").then((m) => ({
+        default: m.AiCopilotPage,
+      })),
+    { loading: ViewSkeleton },
+  ),
 };
 
 export function resolveView(viewId: string): ViewComponent | null {

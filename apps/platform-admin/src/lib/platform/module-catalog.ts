@@ -36,6 +36,7 @@ import {
   Plug,
   Settings,
   ShieldCheck,
+  Sparkles,
   Swords,
   Target,
   TrendingUp,
@@ -357,6 +358,15 @@ const CATALOG: CatalogEntry[] = [
     accentColor: "#0d9488",
     dependencies: ["settings"],
     icon: Bell,
+    widgets: [],
+  },
+  {
+    id: "ai-copilot",
+    name: "AI Task Copilot",
+    description: "Plain-language operator prompt workspace for Battle Arena, Payouts, Risk, KYC, and Checkout tasks.",
+    category: "core",
+    accentColor: "#4a7c59",
+    icon: Sparkles,
     widgets: [],
   },
 ];

@@ -95,6 +95,7 @@ const navigation: NavigationItem[] = [
       { id: "super.benchmarking", label: "Benchmarking", href: "tenant-benchmarking", icon: BarChart3, application: ["super-admin"], group: "Tenant Management" },
 
       // ───────── Operations ─────────
+      { id: "super.ai-copilot", label: "AI Task Copilot", href: "ai-copilot", icon: Sparkles, application: ["super-admin"], group: "Operations", order: 1 },
       { id: "super.operations", label: "Operations Home", href: "platform-operations", icon: Activity, application: ["super-admin"], group: "Operations", permission: "platform.operations.read" },
       { id: "super.emergency", label: "Emergency Controls", href: "emergency-controls", icon: ShieldAlert, application: ["super-admin"], group: "Operations", permission: "platform.emergency.manage" },
       { id: "super.halt", label: "Platform Halt", href: "platform-halt", icon: AlertOctagon, application: ["super-admin"], group: "Operations", permission: "platform.halt.manage" },
@@ -357,6 +358,7 @@ const routes: RouteDefinition[] = [
   { path: "fleet-risk-exposure", viewId: "fleet-risk-exposure", label: "Fleet Risk & Funded Capital", application: ["super-admin"] },
   { path: "broker-servers", viewId: "broker-servers", label: "Trading Servers & Bridges", application: ["super-admin"] },
   { path: "battle-arena", viewId: "battle-arena", label: "Battle Arena Governance", application: ["super-admin"] },
+  { path: "ai-copilot", viewId: "ai-copilot", label: "AI Task Copilot", application: ["super-admin"] },
 ];
 
 export const superAdminModule: FrontendModule = {

@@ -41,7 +41,9 @@ export * from "./components/platform/guards";
 export * from "./components/platform/account-health";
 export * from "./components/platform/state-explanations";
 export * from "./components/platform/error-alert";
+export * from "./components/platform/ai-copilot-surface";
 
 // Utilities & Hooks
 export { cn } from "./lib/utils";
 export { useToast, toast } from "./hooks/use-toast";
+

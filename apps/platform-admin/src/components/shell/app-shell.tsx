@@ -21,6 +21,7 @@ import { ImpersonationBanner } from "@/components/platform/impersonation-banner"
 import { SessionExpiryBanner } from "@/components/platform/session-expiry-banner";
 import { ReadOnlyGuard } from "@/components/platform/read-only-guard";
 import { ApprovalBridge } from "@/components/platform/approval-bridge";
+import { PlatformAiCopilotDrawer } from "./ai-copilot-drawer";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { setSearchOpen, sidebarCollapsed } = usePlatform();
@@ -87,6 +88,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <GlobalSearchDialog />
       <KeyboardShortcutsHelp />
       <OnboardingWizard />
+      <PlatformAiCopilotDrawer />
     </div>
   );
 }

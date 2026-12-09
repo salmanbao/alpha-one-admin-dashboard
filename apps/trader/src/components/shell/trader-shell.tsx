@@ -82,6 +82,8 @@ import {
   useTraderStore,
 } from "@/lib/trader-store";
 import { formatUsd, phaseLabel } from "@/components/trader/shared";
+import { setTraderCopilotOpen } from "@/lib/ai-copilot-hook";
+import { TraderAiCopilotDrawer } from "@/components/shell/trader-ai-copilot-drawer";
 
 interface NavGroup {
   label: string;
@@ -97,6 +99,7 @@ export const NAV_GROUPS: NavGroup[] = [
     label: "Overview & Accounts",
     items: [
       { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+      { href: "/ai-copilot", label: "AI Task Assistant", icon: Sparkles },
       { href: "/my-accounts", label: "My Accounts", icon: Layers },
       { href: "/objectives", label: "Objectives", icon: Target },
       { href: "/scaling-tracker", label: "Scaling Plan", icon: TrendingUp },
@@ -324,7 +327,7 @@ export function TraderShell({ children }: { children: React.ReactNode }) {
         </div>
       </aside>
 
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col overflow-x-hidden">
         <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-border/80 bg-background/95 px-4 backdrop-blur md:px-6">
           <div className="flex min-w-0 items-center gap-2.5">
             <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
@@ -387,6 +390,31 @@ export function TraderShell({ children }: { children: React.ReactNode }) {
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="hidden h-9 gap-1.5 border-primary/30 bg-primary/5 px-2.5 text-xs font-medium text-foreground hover:bg-primary/10 md:inline-flex"
+              onClick={() => setTraderCopilotOpen(true)}
+              aria-label="Ask AI Task Assistant"
+            >
+              <Sparkles className="h-3.5 w-3.5 text-primary" />
+              <span className="whitespace-nowrap">Ask AI</span>
+              <kbd className="rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-[10px]">
+                ⌘J
+              </kbd>
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="h-9 w-9 md:hidden"
+              onClick={() => setTraderCopilotOpen(true)}
+              aria-label="Ask AI Task Assistant"
+            >
+              <Sparkles className="h-4 w-4 text-primary" />
+            </Button>
+
             <Button
               variant="outline"
               size="sm"
@@ -598,6 +626,8 @@ export function TraderShell({ children }: { children: React.ReactNode }) {
           </div>
         </DialogContent>
       </Dialog>
+
+      <TraderAiCopilotDrawer />
     </div>
   );
 }

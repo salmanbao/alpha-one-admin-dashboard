@@ -1,0 +1,140 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  COPILOT_USER_STORIES,
+  getCopilotHistorySnapshot,
+  getUserStoriesForRole,
+  planCopilotPrompt,
+  recordCopilotRun,
+  resetCopilotHistoryStore,
+  togglePinnedCopilotPrompt,
+} from "./ai-copilot";
+
+test("each dashboard role has 8 distinct user stories covering its domain", () => {
+  for (const role of ["platform_admin", "prop_admin", "trader"] as const) {
+    const stories = getUserStoriesForRole(role);
+    assert.equal(stories.length, 8, `Expected 8 user stories for ${role}`);
+    const intents = new Set(stories.map((s) => s.intentId));
+    assert.equal(intents.size, 8, `Expected unique intentIds for ${role}`);
+  }
+  assert.equal(COPILOT_USER_STORIES.length, 24);
+});
+
+test("platform_admin prompt extracts kill-switch and cross-challenge parameters cleanly", () => {
+  const arenaPlan = planCopilotPrompt(
+    "platform_admin",
+    "Enable Cross-Challenge Battle Arena for Beta Trading with $750 max wager",
+  );
+  assert.equal(arenaPlan.matched, true);
+  assert.equal(arenaPlan.intentId, "platform_configure_arena_tenant");
+  assert.equal(
+    arenaPlan.parameters.find((p) => p.key === "tenantId")?.value,
+    "tenant-beta",
+  );
+  assert.equal(
+    arenaPlan.parameters.find((p) => p.key === "allowCrossChallenge")?.value,
+    true,
+  );
+  assert.equal(
+    arenaPlan.parameters.find((p) => p.key === "maxStakeUsd")?.value,
+    750,
+  );
+
+  const killPlan = planCopilotPrompt(
+    "platform_admin",
+    "Engage fleet kill switch for payouts due to bank outage",
+  );
+  assert.equal(killPlan.matched, true);
+  assert.equal(killPlan.intentId, "platform_toggle_kill_switch");
+  assert.equal(killPlan.requiresConfirmation, true);
+  assert.equal(killPlan.parameters.find((p) => p.key === "moduleId")?.value, "payouts");
+  assert.equal(killPlan.parameters.find((p) => p.key === "action")?.value, "engage");
+});
+
+test("prop_admin slash command and natural language extract Battle Arena & checkout params", () => {
+  const duelPlan = planCopilotPrompt(
+    "prop_admin",
+    "/sponsor-duel $250 same-challenge duel 24h",
+    { tenantId: "tenant-alpha", tenantName: "Alpha Capital" },
+  );
+  assert.equal(duelPlan.matched, true);
+  assert.equal(duelPlan.intentId, "prop_launch_sponsored_duel");
+  assert.equal(duelPlan.parameters.find((p) => p.key === "stakeUsd")?.value, 250);
+  assert.equal(
+    duelPlan.parameters.find((p) => p.key === "compatibilityMode")?.value,
+    "same_challenge",
+  );
+  assert.equal(duelPlan.parameters.find((p) => p.key === "durationId")?.value, "24h");
+
+  const checkoutPlan = planCopilotPrompt(
+    "prop_admin",
+    "Disable Crypto checkout payment method",
+  );
+  assert.equal(checkoutPlan.matched, true);
+  assert.equal(checkoutPlan.intentId, "prop_toggle_checkout_method");
+  assert.equal(checkoutPlan.parameters.find((p) => p.key === "methodId")?.value, "crypto");
+  assert.equal(checkoutPlan.parameters.find((p) => p.key === "enabled")?.value, false);
+});
+
+test("trader prompt parses lot sizing, battle duels, and high-impact payout gating", () => {
+  const sizePlan = planCopilotPrompt(
+    "trader",
+    "Calculate lot size for 1.5% risk on XAUUSD with 40 pip SL",
+    { activeAccountId: "ACC-90210", activeAccountBalance: 200000 },
+  );
+  assert.equal(sizePlan.matched, true);
+  assert.equal(sizePlan.intentId, "trader_calculate_lot_size");
+  assert.equal(sizePlan.requiresConfirmation, false);
+  assert.equal(sizePlan.parameters.find((p) => p.key === "symbol")?.value, "XAUUSD");
+  assert.equal(sizePlan.parameters.find((p) => p.key === "riskPct")?.value, 1.5);
+  assert.equal(sizePlan.parameters.find((p) => p.key === "stopLossPips")?.value, 40);
+
+  const payoutPlan = planCopilotPrompt(
+    "trader",
+    "Withdraw $2,400 from my funded account",
+  );
+  assert.equal(payoutPlan.matched, true);
+  assert.equal(payoutPlan.intentId, "trader_request_payout");
+  assert.equal(payoutPlan.requiresConfirmation, true);
+  assert.equal(payoutPlan.parameters.find((p) => p.key === "amountUsd")?.value, 2400);
+});
+
+test("ambiguous or empty prompts return disambiguation suggestions without failing", () => {
+  const emptyPlan = planCopilotPrompt("trader", "   ");
+  assert.equal(emptyPlan.matched, false);
+  assert.equal(emptyPlan.intentId, "needs_clarification");
+  assert.equal(emptyPlan.suggestions.length, 3);
+
+  const vaguePlan = planCopilotPrompt("prop_admin", "foobar xyzzy qwerty");
+  assert.equal(vaguePlan.matched, false);
+  assert.equal(vaguePlan.suggestions.length, 3);
+});
+
+test("run history and pinned prompts persist cleanly across mutations", () => {
+  resetCopilotHistoryStore();
+  const initialCount = getCopilotHistorySnapshot().runs.length;
+  recordCopilotRun({
+    role: "trader",
+    prompt: "Check drawdown headroom",
+    intentId: "trader_diagnose_drawdown",
+    title: "Diagnose Drawdown Headroom & Phase Target",
+    status: "completed",
+    impact: "read_only",
+    resultHeadline: "$9,400 daily loss buffer remaining",
+    resultDetail: "Account within safe risk band.",
+  });
+  assert.equal(getCopilotHistorySnapshot().runs.length, initialCount + 1);
+
+  const firstPin = togglePinnedCopilotPrompt({
+    role: "trader",
+    label: "Daily Drawdown Check",
+    prompt: "Check my remaining daily drawdown headroom and promotion progress",
+  });
+  assert.equal(firstPin.pinned, true);
+  const secondPin = togglePinnedCopilotPrompt({
+    role: "trader",
+    label: "Daily Drawdown Check",
+    prompt: "Check my remaining daily drawdown headroom and promotion progress",
+  });
+  assert.equal(secondPin.pinned, false);
+});

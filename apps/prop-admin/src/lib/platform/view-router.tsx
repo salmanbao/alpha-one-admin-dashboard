@@ -56,6 +56,7 @@ const VIEWS: Record<string, ViewComponent> = {
   "affiliates-list": dynamic(() => import("@/modules/affiliates/pages/affiliate-pages").then((m) => ({ default: m.AffiliatesListPage })), { loading: ViewSkeleton }),
   "affiliates-performance": dynamic(() => import("@/modules/affiliates/pages/affiliate-pages").then((m) => ({ default: m.AffiliatePerformancePage })), { loading: ViewSkeleton }),
   "ai": dynamic(() => import("@/modules/ai/pages/ai-pages").then((m) => ({ default: m.AiOverviewPage })), { loading: ViewSkeleton }),
+  "ai-copilot": dynamic(() => import("@/modules/ai-copilot/pages/ai-copilot-page").then((m) => ({ default: m.PropAiCopilotPage })), { loading: ViewSkeleton }),
   "ai-anomaly": dynamic(() => import("@/modules/ai/pages/ai-anomaly-page").then((m) => ({ default: m.AiAnomalyPage })), { loading: ViewSkeleton }),
   "ai-assistant": dynamic(() => import("@/modules/ai/pages/ai-pages").then((m) => ({ default: m.AiAssistantPage })), { loading: ViewSkeleton }),
   "ai-configure": dynamic(() => import("@/modules/ai/pages/ai-pages").then((m) => ({ default: m.AiConfigurePage })), { loading: ViewSkeleton }),

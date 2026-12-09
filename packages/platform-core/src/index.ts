@@ -198,3 +198,31 @@ export {
   type BattleEscrowSummary,
   type BattleArenaStoreState,
 } from "./battle-arena";
+
+export {
+  COPILOT_USER_STORIES,
+  COPILOT_STORAGE_KEY,
+  COPILOT_EVENT,
+  getUserStoriesForRole,
+  planCopilotPrompt,
+  subscribeCopilotHistory,
+  getCopilotHistoryVersion,
+  getCopilotHistorySnapshot,
+  recordCopilotRun,
+  togglePinnedCopilotPrompt,
+  clearCopilotHistoryForRole,
+  resetCopilotHistoryStore,
+  type CopilotRole,
+  type CopilotImpactLevel,
+  type CopilotParamType,
+  type CopilotParameterOption,
+  type CopilotParameter,
+  type CopilotExecutionStep,
+  type CopilotUserStory,
+  type CopilotSuggestion,
+  type CopilotPlan,
+  type CopilotRunRecord,
+  type CopilotPlanningContext,
+  type CopilotHistoryState,
+} from "./ai-copilot";
+

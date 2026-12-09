@@ -14,9 +14,11 @@ import {
   Command as CommandIcon,
   Moon,
   Search,
+  Sparkles,
   Sun,
   Users as UsersIcon,
 } from "lucide-react";
+import { setPlatformCopilotOpen } from "@/lib/platform/ai-copilot-hook";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { useTenants } from "@/lib/platform/tenant-store";
 import { resolveTermsInString } from "@/lib/platform/terminology";
@@ -86,6 +88,21 @@ export function Topbar() {
           /
         </kbd>
       </button>
+
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        onClick={() => setPlatformCopilotOpen(true)}
+        className="h-9 shrink-0 gap-1.5 border-primary/30 bg-primary/5 px-2.5 text-xs font-medium text-foreground hover:bg-primary/10"
+        aria-label="Ask AI Task Copilot"
+      >
+        <Sparkles className="h-3.5 w-3.5 text-primary" />
+        <span className="hidden sm:inline">Ask AI</span>
+        <kbd className="hidden rounded border bg-background px-1 py-0.5 font-mono text-[10px] text-muted-foreground lg:inline">
+          ⌘J
+        </kbd>
+      </Button>
 
       {/* Activity ticker — auto-rotating live events */}
       <ActivityTicker />
