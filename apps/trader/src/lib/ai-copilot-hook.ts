@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useSyncExternalStore } from "react";
+import { useCallback, useMemo, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import {
   ARENA_CHALLENGERS_DIRECTORY,
@@ -13,10 +13,17 @@ import {
   getSymbolPipStep,
   type BattleCompatibilityMode,
   type BattleDurationId,
+  type CopilotModeId,
   type CopilotPlan,
   type CopilotPlanningContext,
 } from "@pfaas/platform-core";
-import type { AiCopilotSurfaceProps, CopilotExecutionOutcome } from "@pfaas/ui";
+import type {
+  AiCopilotSurfaceProps,
+  CopilotBriefingView,
+  CopilotContextSelector,
+  CopilotExecutionOutcome,
+  CopilotLiveSnapshot,
+} from "@pfaas/ui";
 import {
   addJournalEntry,
   createSupportTicket,
@@ -72,9 +79,33 @@ export function useTraderCopilotSurfaceProps(): Omit<
   const arena = useTraderBattleArena(TRADER_ARENA_TENANT_ID);
   const { toast } = useToast();
 
+  const [selectedSymbol, setSelectedSymbol] = useState<string>("XAUUSD");
+  const [selectedTimeframe, setSelectedTimeframe] = useState<string>("15M");
+
+  const selectedQuote = useMemo(
+    () => store.quotes.find((q) => q.symbol === selectedSymbol) ?? store.quotes[0],
+    [store.quotes, selectedSymbol],
+  );
+
   const openPositionsOnActive = useMemo(
     () => store.positions.filter((p) => p.accountId === activeAccount.id).length,
     [store.positions, activeAccount.id],
+  );
+
+  const activeDrawdown = useMemo(
+    () =>
+      computeDrawdownHeadroom({
+        startingBalance: activeAccount.startingBalance,
+        balance: activeAccount.balance,
+        equity: activeAccount.equity,
+        dailyStartEquity: activeAccount.dailyStartEquity,
+        maxDailyLossPct: activeAccount.maxDailyLossPct,
+        maxDrawdownPct: activeAccount.maxDrawdownPct,
+        profitTargetPct: activeAccount.profitTargetPct,
+        trailingDrawdown: activeAccount.trailingDrawdown,
+        highWaterMarkEquity: activeAccount.highWaterMarkEquity,
+      }),
+    [activeAccount],
   );
 
   const planningContext: CopilotPlanningContext = useMemo(
@@ -82,8 +113,10 @@ export function useTraderCopilotSurfaceProps(): Omit<
       activeAccountId: activeAccount.id,
       tenantId: TRADER_ARENA_TENANT_ID,
       tenantName: TRADER_ARENA_TENANT_NAME,
+      defaultSymbol: selectedSymbol,
+      selectedTimeframe,
     }),
-    [activeAccount.id],
+    [activeAccount.id, selectedSymbol, selectedTimeframe],
   );
 
   const onExecutePlan = useCallback(
@@ -92,6 +125,78 @@ export function useTraderCopilotSurfaceProps(): Omit<
       vals: Record<string, string | number | boolean>,
     ): CopilotExecutionOutcome => {
       switch (plan.intentId) {
+        case "trader_market_analysis": {
+          const symbol = String(vals.symbol ?? selectedSymbol).toUpperCase();
+          const tf = String(vals.timeframe ?? selectedTimeframe).toUpperCase();
+          const riskPct = Math.max(0.25, Number(vals.riskPct) || 1);
+          const quote = store.quotes.find((q) => q.symbol === symbol) ?? store.quotes[0];
+          const news = evaluateNewsBlackout(ECONOMIC_CALENDAR_EVENTS, 5);
+          const risk = calculatePositionRisk({
+            accountBalance: activeAccount.balance,
+            riskPct,
+            stopLossPips: 30,
+            pipValuePerLot: quote?.pipValuePerLot ?? 10,
+            contractSizeUsd: quote?.contractSizeUsd ?? 100_000,
+            leverage: activeAccount.leverage,
+            dailyRemainingUsd: activeDrawdown.dailyBufferUsd,
+            maxDrawdownRemainingUsd: activeDrawdown.maxBufferUsd,
+          });
+          const bias =
+            (quote?.changePct ?? 0) >= 0 ? "Constructive / Bullish Bid" : "Intraday Pullback / Defensive";
+          return {
+            ok: true,
+            headline: `${symbol} · ${tf} Analysis (${bias})`,
+            detail: `${quote?.session ?? "London/NY"} session · Spread ${quote?.spreadPips ?? 1.8} pips. ${news.restrictedActive && news.activeEvent ? `Blackout warning: ${news.activeEvent.currency} ${news.activeEvent.title} in ${news.activeEvent.minutesUntil}m.` : "No immediate blackout restriction."} At ${riskPct}% risk (30-pip SL), normalized size = ${risk.recommendedLots} lots.`,
+            metrics: [
+              { label: "Bid / Ask", value: `${quote?.bid ?? "—"} / ${quote?.ask ?? "—"}` },
+              { label: "Spread", value: `${quote?.spreadPips ?? 0} pips` },
+              { label: `${riskPct}% Size (30p)`, value: `${risk.recommendedLots} lots` },
+              { label: "2R Target", value: `+$${risk.tp2ProfitUsd.toLocaleString()}` },
+            ],
+            sourcesChecked: [
+              `${symbol} Live Broker Feed`,
+              `Account ${activeAccount.id} Risk Limits`,
+              "Economic Calendar Blackout Rules",
+            ],
+            destinationLabel: "Open Web Terminal",
+            destinationTarget: `/web-terminal?symbol=${encodeURIComponent(symbol)}`,
+          };
+        }
+
+        case "trader_economic_calendar_brief": {
+          const currency = String(vals.currency ?? "ALL").toUpperCase();
+          const highOnly = Boolean(vals.highImpactOnly);
+          const matching = ECONOMIC_CALENDAR_EVENTS.filter((ev) => {
+            if (highOnly && ev.impact !== "high") return false;
+            if (currency !== "ALL" && ev.currency !== currency) return false;
+            return true;
+          });
+          const blackout = evaluateNewsBlackout(ECONOMIC_CALENDAR_EVENTS, 5);
+          const nextEv = matching[0];
+          return {
+            ok: true,
+            headline: nextEv
+              ? `${matching.length} scheduled release(s) · Next: ${nextEv.currency} ${nextEv.title}`
+              : `No matching ${currency} macro releases found`,
+            detail: blackout.restrictedActive && blackout.activeEvent
+              ? `Active blackout alert: ${blackout.activeEvent.currency} ${blackout.activeEvent.title} releases in ${blackout.activeEvent.minutesUntil} min (no new executions allowed within ±5m).`
+              : nextEv
+                ? `${nextEv.timeLabel} · Forecast ${nextEv.forecast ?? "N/A"} vs Prev ${nextEv.previous ?? "N/A"}. ${nextEv.propFirmRuleNote}`
+                : "Schedule clear for the selected filters.",
+            metrics: [
+              { label: "Matching Events", value: String(matching.length) },
+              { label: "Blackout Window", value: blackout.restrictedActive ? "ACTIVE (±5m)" : "Clear" },
+              { label: "Next Release", value: nextEv ? `${nextEv.minutesUntil}m` : "None" },
+              { label: "Currency Filter", value: currency },
+            ],
+            sourcesChecked: [
+              "Published Global Economic Schedule",
+              "Prop Firm Funded Blackout Policy",
+            ],
+            destinationLabel: "Open Economic Calendar",
+            destinationTarget: "/economic-calendar",
+          };
+        }
         case "trader_calculate_lot_size": {
           const symbol = String(vals.symbol ?? "XAUUSD").toUpperCase();
           const riskPct = Math.max(0.1, Number(vals.riskPct) || 1);
@@ -539,8 +644,12 @@ export function useTraderCopilotSurfaceProps(): Omit<
     },
     [
       activeAccount,
+      activeDrawdown.dailyBufferUsd,
+      activeDrawdown.maxBufferUsd,
       arena.policy,
       openPositionsOnActive,
+      selectedSymbol,
+      selectedTimeframe,
       store.accounts,
       store.kyc.status,
       store.positions,
@@ -560,12 +669,141 @@ export function useTraderCopilotSurfaceProps(): Omit<
     [router],
   );
 
+  const contextSelectors: CopilotContextSelector[] = useMemo(
+    () => [
+      {
+        id: "review-account",
+        label: "Review account",
+        value: activeAccount.id,
+        options: store.accounts.map((a) => ({
+          value: a.id,
+          label: `${a.id} · ${a.label} · Connected`,
+        })),
+        onChange: (val) => setActiveAccountId(val),
+        modes: ["chat", "analyze", "review"],
+      },
+      {
+        id: "market-symbol",
+        label: "Market",
+        value: selectedSymbol,
+        options: store.quotes.map((q) => ({
+          value: q.symbol,
+          label: `${q.symbol} · ${q.session}`,
+        })),
+        onChange: (val) => setSelectedSymbol(val),
+        modes: ["analyze"],
+      },
+      {
+        id: "market-timeframe",
+        label: "Timeframe",
+        value: selectedTimeframe,
+        options: [
+          { value: "5M", label: "5m" },
+          { value: "15M", label: "15m" },
+          { value: "1H", label: "1H" },
+          { value: "4H", label: "4H" },
+        ],
+        onChange: (val) => setSelectedTimeframe(val),
+        modes: ["analyze"],
+      },
+    ],
+    [activeAccount.id, store.accounts, store.quotes, selectedSymbol, selectedTimeframe],
+  );
+
+  const newsStatus = useMemo(
+    () => evaluateNewsBlackout(ECONOMIC_CALENDAR_EVENTS, 5),
+    [],
+  );
+
+  const liveSnapshots: Partial<Record<CopilotModeId, CopilotLiveSnapshot>> = useMemo(
+    () => ({
+      analyze: {
+        title: `${selectedQuote?.symbol ?? selectedSymbol} · ${selectedTimeframe.toLowerCase()}`,
+        subtitle: selectedQuote?.session ?? "Broker feed",
+        freshnessLabel: "Live · Broker quote feed",
+        metrics: [
+          { label: "Bid", value: String(selectedQuote?.bid ?? "—") },
+          { label: "Ask", value: String(selectedQuote?.ask ?? "—") },
+          { label: "Spread", value: `${selectedQuote?.spreadPips ?? 0} pips` },
+          {
+            label: "Session Delta",
+            value: `${(selectedQuote?.changePct ?? 0) >= 0 ? "+" : ""}${selectedQuote?.changePct ?? 0}%`,
+            tone: (selectedQuote?.changePct ?? 0) >= 0 ? "positive" : "warning",
+          },
+        ],
+      },
+      review: {
+        title: `${activeAccount.id} · ${activeAccount.label}`,
+        subtitle: `${activeAccount.platform} · Connected`,
+        freshnessLabel: "Fresh snapshot checked",
+        metrics: [
+          { label: "Live Equity", value: `$${activeAccount.equity.toLocaleString()}` },
+          { label: "Daily Cushion", value: `$${activeDrawdown.dailyBufferUsd.toLocaleString()}`, tone: "positive" },
+          { label: "Max DD Cushion", value: `$${activeDrawdown.maxBufferUsd.toLocaleString()}` },
+          { label: "Open Positions", value: String(openPositionsOnActive) },
+        ],
+      },
+      briefing: {
+        title: "Economic Calendar Blackout Monitor",
+        subtitle: "Global published macro schedule",
+        freshnessLabel: newsStatus.restrictedActive ? "Blackout Active (±5m)" : "No Active Blackout",
+        metrics: [
+          {
+            label: "Next High-Impact",
+            value: newsStatus.activeEvent
+              ? `${newsStatus.activeEvent.currency} (${newsStatus.activeEvent.minutesUntil}m)`
+              : "Check Schedule",
+            tone: newsStatus.restrictedActive ? "warning" : "default",
+          },
+          { label: "Scheduled Releases", value: String(ECONOMIC_CALENDAR_EVENTS.length) },
+          { label: "Active Account", value: activeAccount.id },
+          { label: "Rule Posture", value: newsStatus.restrictedActive ? "Stay Flat ±5m" : "Normal Execution" },
+        ],
+      },
+    }),
+    [
+      selectedQuote,
+      selectedSymbol,
+      selectedTimeframe,
+      activeAccount,
+      activeDrawdown.dailyBufferUsd,
+      activeDrawdown.maxBufferUsd,
+      openPositionsOnActive,
+      newsStatus,
+    ],
+  );
+
+  const briefingView: CopilotBriefingView = useMemo(
+    () => ({
+      title: "Economic calendar",
+      subtitle: "Select an upcoming release, inspect rule impact, or jump straight back into discussion.",
+      searchPlaceholder: "Search CPI, NFP, PMI, rates...",
+      sourceLabel: "Published economic schedule · UTC",
+      categories: ["All", "USD", "CAD", "EUR", "High Impact"],
+      externalLabel: "Full Calendar Page",
+      externalTarget: "/economic-calendar",
+      items: ECONOMIC_CALENDAR_EVENTS.map((ev) => ({
+        id: ev.id,
+        timeLabel: ev.timeLabel.replace("Today · ", ""),
+        dateLabel: ev.minutesUntil <= 1440 ? "Today" : "Upcoming",
+        category: ev.impact === "high" ? ev.currency : ev.currency,
+        badgeText: `${ev.currency} · ${ev.impact === "high" ? "High impact" : "Medium"}`,
+        badgeTone: ev.impact === "high" ? "high" : "medium",
+        title: ev.title,
+        meta: `Forecast ${ev.forecast ?? "Not supplied"} · Previous ${ev.previous ?? "Not supplied"} · ${ev.propFirmRuleNote}`,
+        actionLabel: "Analyze impact",
+        actionPrompt: `Check ${ev.currency} ${ev.title} high-impact news window on my account`,
+      })),
+    }),
+    [],
+  );
+
   return {
     role: "trader",
     roleLabel: "Trader Workspace",
     headline: "Trader AI Task Assistant",
     description:
-      "Calculate lot sizes, launch Battle Arena duels, request payouts, stage terminal orders, log journal entries, and contact support in one prompt.",
+      "Calculate lot sizes, analyze live setups, inspect economic blackouts, audit drawdown, launch Battle Arena duels, and request payouts in one workspace.",
     contextChips: [
       { label: "Active", value: activeAccount.id },
       { label: "Equity", value: `$${activeAccount.equity.toLocaleString()}` },
@@ -573,6 +811,9 @@ export function useTraderCopilotSurfaceProps(): Omit<
       { label: "Arena Duels", value: String(arena.matches.length) },
     ],
     planningContext,
+    contextSelectors,
+    liveSnapshots,
+    briefingView,
     onExecutePlan,
     onNavigateDestination,
   };

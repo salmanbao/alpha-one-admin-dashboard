@@ -8,9 +8,22 @@
 
 export type CopilotRole = "platform_admin" | "prop_admin" | "trader";
 
+export type CopilotModeId = "chat" | "analyze" | "briefing" | "review";
+
 export type CopilotImpactLevel = "read_only" | "operational" | "high_impact";
 
 export type CopilotParamType = "text" | "number" | "select" | "boolean";
+
+export interface CopilotModeDefinition {
+  id: CopilotModeId;
+  label: string;
+  placeholder: string;
+  footerStatus: string;
+  freshnessNote?: string;
+  guardrail: string;
+  defaultPrompt: string;
+  briefingActionLabel?: string;
+}
 
 export interface CopilotParameterOption {
   value: string;
@@ -62,6 +75,7 @@ export interface CopilotSuggestion {
 export interface CopilotPlan {
   id: string;
   role: CopilotRole;
+  mode?: CopilotModeId;
   rawPrompt: string;
   matched: boolean;
   confidence: number;
@@ -78,11 +92,14 @@ export interface CopilotPlan {
   parameters: CopilotParameter[];
   steps: CopilotExecutionStep[];
   suggestions: CopilotSuggestion[];
+  sourcesChecked: string[];
+  followUpPrompts: Array<{ label: string; prompt: string }>;
 }
 
 export interface CopilotRunRecord {
   id: string;
   role: CopilotRole;
+  mode?: CopilotModeId;
   prompt: string;
   intentId: string;
   title: string;
@@ -91,18 +108,22 @@ export interface CopilotRunRecord {
   resultHeadline: string;
   resultDetail: string;
   metrics?: Array<{ label: string; value: string }>;
+  sourcesChecked?: string[];
+  feedback?: "up" | "down";
   destinationLabel?: string;
   destinationTarget?: string;
   executedAt: string;
 }
 
 export interface CopilotPlanningContext {
+  mode?: CopilotModeId;
   tenantId?: string;
   tenantName?: string;
   activeAccountId?: string;
   activeAccountLabel?: string;
   activeAccountBalance?: number;
   defaultSymbol?: string;
+  selectedTimeframe?: string;
 }
 
 export interface CopilotHistoryState {
@@ -114,6 +135,126 @@ export interface CopilotHistoryState {
     prompt: string;
     createdAt: string;
   }>;
+}
+
+export function getCopilotModesForRole(role: CopilotRole): CopilotModeDefinition[] {
+  if (role === "trader") {
+    return [
+      {
+        id: "chat",
+        label: "AI Chat",
+        placeholder: "Ask AI Copilot about orders, lot sizing, Battle Arena duels or risk...",
+        footerStatus: "AI Chat · Workspace verified",
+        guardrail: "Deterministic workspace rules. High-impact orders and payouts require explicit confirmation.",
+        defaultPrompt: "Calculate lot size for 1% risk on XAUUSD with 35 pip SL",
+      },
+      {
+        id: "analyze",
+        label: "Analyze",
+        placeholder: "Ask for an analysis of the selected market, spread or setup levels...",
+        footerStatus: "Your broker data",
+        freshnessNote: "Live quote feed synced",
+        guardrail: "Analysis uses live broker feed & account limits. No trades are placed without confirmation.",
+        defaultPrompt: "Analyze XAUUSD 15m setup, spread safety and key R:R levels",
+      },
+      {
+        id: "briefing",
+        label: "Market news",
+        placeholder: "Ask about high-impact CPI, NFP, rate decisions or news blackout rules...",
+        footerStatus: "Published economic schedule",
+        guardrail: "Review upcoming restricted news windows before entering positions near announcements.",
+        defaultPrompt: "Check high-impact USD & CAD economic news windows impacting my account",
+        briefingActionLabel: "Open Economic Calendar",
+      },
+      {
+        id: "review",
+        label: "Account review",
+        placeholder: "Ask about balance, margin, daily drawdown or payout eligibility...",
+        footerStatus: "Fresh account snapshot required",
+        freshnessNote: "Fresh snapshot checked when you send",
+        guardrail: "Audits equity, daily floor, trailing floor, and flat-position rules against your live account.",
+        defaultPrompt: "Check my remaining daily drawdown headroom and promotion progress",
+      },
+    ];
+  }
+
+  if (role === "prop_admin") {
+    return [
+      {
+        id: "chat",
+        label: "AI Chat",
+        placeholder: "Ask AI Copilot to sponsor duels, approve payouts, toggle rails or adjust rules...",
+        footerStatus: "Prop Desk · Tenant verified",
+        guardrail: "Actions write to your firm audit trail and enforce Platform Super Admin ceilings.",
+        defaultPrompt: "Create a $100 Cross-Challenge Battle Arena duel for 72h",
+      },
+      {
+        id: "analyze",
+        label: "Arena & Economics",
+        placeholder: "Analyze firm revenue margin, funded exposure or Battle Arena stake limits...",
+        footerStatus: "Your firm ledger & Arena telemetry",
+        freshnessNote: "Live firm metrics synced",
+        guardrail: "Figures reflect live challenge ledger, funded exposure, and Battle Arena rake pools.",
+        defaultPrompt: "Show firm revenue margin and funded account exposure digest",
+      },
+      {
+        id: "briefing",
+        label: "Risk & queue",
+        placeholder: "Ask about open drawdown breaches, pending withdrawals or KYC backlog...",
+        footerStatus: "Live firm risk & payout queues",
+        guardrail: "Inspect open breach severity and KYC readiness before releasing queued withdrawals.",
+        defaultPrompt: "Scan open daily drawdown breaches and inspect risk rules",
+        briefingActionLabel: "Browse Risk & Payout Queues",
+      },
+      {
+        id: "review",
+        label: "Firm review",
+        placeholder: "Ask about payout ratio, challenge targets or Cross-Challenge unlock readiness...",
+        footerStatus: "Fresh firm snapshot required",
+        freshnessNote: "Fresh snapshot checked when you send",
+        guardrail: "Deterministic firm check against live breach counts, payout rails, and Challenge rules.",
+        defaultPrompt: "Show pending trader payouts over $2,000 and open payout review queue",
+      },
+    ];
+  }
+
+  return [
+    {
+      id: "chat",
+      label: "AI Chat",
+      placeholder: "Ask AI Copilot to configure Battle Arena, approve rails or queue ops tasks...",
+      footerStatus: "Super Admin · Audit-logged",
+      guardrail: "Cross-tenant changes log operator identity, timestamp, and impact to the immutable audit log.",
+      defaultPrompt: "Enable Cross-Challenge Battle Arena for Alpha Capital with $500 max wager",
+    },
+    {
+      id: "analyze",
+      label: "Fleet metrics",
+      placeholder: "Analyze cross-tenant payout exceptions, checkout adoption or Arena health...",
+      footerStatus: "Platform fleet telemetry",
+      freshnessNote: "Cross-tenant ledger synced",
+      guardrail: "Telemetry aggregates enabled tenants, payout holds, and maker-checker queues.",
+      defaultPrompt: "Inspect cross-tenant payout exceptions and compliance holds",
+    },
+    {
+      id: "briefing",
+      label: "System alerts",
+      placeholder: "Ask about active fleet kill switches, pending approvals or urgent ops tasks...",
+      footerStatus: "Platform incident & approval feeds",
+      guardrail: "Engaging or releasing fleet kill switches requires explicit confirmation before execution.",
+      defaultPrompt: "Create high priority ops task to audit payout exceptions before settlement",
+      briefingActionLabel: "Browse Kill-Switches & Alerts",
+    },
+    {
+      id: "review",
+      label: "Tenant review",
+      placeholder: "Ask about a tenant's enabled modules, plan tier or Battle Arena limits...",
+      footerStatus: "Fresh tenant snapshot required",
+      freshnessNote: "Fresh snapshot checked when you send",
+      guardrail: "Verifies real-time tenant entitlements, SLA standing, and platform overrides.",
+      defaultPrompt: "Check tenant health and active modules for Alpha Capital",
+    },
+  ];
 }
 
 /* ------------------------------------------------------------------ */
@@ -719,6 +860,20 @@ const INTENT_RULES: IntentMatcherRule[] = [
 
   // Trader
   {
+    intentId: "trader_market_analysis",
+    role: "trader",
+    slash: "/analyze",
+    primaryKeywords: ["analyze", "analysis", "setup", "trend", "spread", "levels", "bias", "rr"],
+    contextKeywords: ["xauusd", "eurusd", "gbpusd", "nas100", "btcusd", "15m", "1h", "4h", "market"],
+  },
+  {
+    intentId: "trader_economic_calendar_brief",
+    role: "trader",
+    slash: "/news",
+    primaryKeywords: ["news", "economic", "calendar", "cpi", "nfp", "fomc", "boc", "rate decision", "blackout"],
+    contextKeywords: ["high impact", "usd", "cad", "eur", "event"],
+  },
+  {
     intentId: "trader_calculate_lot_size",
     role: "trader",
     slash: "/size",
@@ -743,8 +898,8 @@ const INTENT_RULES: IntentMatcherRule[] = [
     intentId: "trader_diagnose_drawdown",
     role: "trader",
     slash: "/drawdown",
-    primaryKeywords: ["drawdown", "headroom", "floor", "objective", "promotion", "diagnose"],
-    contextKeywords: ["progress", "days", "target", "remaining"],
+    primaryKeywords: ["drawdown", "headroom", "floor", "objective", "promotion", "diagnose", "balance", "margin"],
+    contextKeywords: ["progress", "days", "target", "remaining", "account"],
   },
   {
     intentId: "trader_stage_terminal_order",
@@ -776,8 +931,43 @@ const INTENT_RULES: IntentMatcherRule[] = [
   },
 ];
 
+const EXTRA_CONTEXT_STORIES: CopilotUserStory[] = [
+  {
+    id: "tr-extra-market-analysis",
+    intentId: "trader_market_analysis",
+    role: "trader",
+    category: "Market Analysis",
+    slashCommand: "/analyze",
+    title: "Analyze Market Spread, Blackouts & R:R Levels",
+    summary:
+      "Inspect live broker Bid/Ask spread, session liquidity, active news windows, and risk-normalized R:R sizing on the selected symbol.",
+    samplePrompt: "Analyze XAUUSD 15m setup, spread safety and key R:R levels",
+    impact: "read_only",
+    destinationLabel: "Open Web Terminal",
+    destinationTarget: "/web-terminal",
+  },
+  {
+    id: "tr-extra-news-brief",
+    intentId: "trader_economic_calendar_brief",
+    role: "trader",
+    category: "Market News",
+    slashCommand: "/news",
+    title: "Brief Upcoming High-Impact Economic Releases",
+    summary:
+      "Check upcoming high-impact macro releases, forecast vs previous values, and trading blackout conflicts on your active account.",
+    samplePrompt: "Check high-impact USD & CAD economic news windows impacting my account",
+    impact: "read_only",
+    destinationLabel: "Open Economic Calendar",
+    destinationTarget: "/economic-calendar",
+  },
+];
+
 export function getUserStoriesForRole(role: CopilotRole): CopilotUserStory[] {
   return COPILOT_USER_STORIES.filter((s) => s.role === role);
+}
+
+function getAllStoriesForRole(role: CopilotRole): CopilotUserStory[] {
+  return [...COPILOT_USER_STORIES, ...EXTRA_CONTEXT_STORIES].filter((s) => s.role === role);
 }
 
 function buildPlanFromStory(
@@ -1233,6 +1423,79 @@ function buildPlanFromStory(
     }
 
     // ── Trader Portal ──
+    case "trader_market_analysis": {
+      const tfMatch = lower.match(/\b(5m|15m|1h|4h|1d)\b/i);
+      const timeframe = (tfMatch?.[1] ?? context?.selectedTimeframe ?? "15m").toUpperCase();
+      const riskPct = extractNumber(prompt, [/(\d+(?:\.\d+)?)\s*%/i], 1, 0.25, 3);
+      parameters = [
+        {
+          key: "symbol",
+          label: "Market Instrument",
+          type: "select",
+          value: symbol,
+          options: [
+            { value: "XAUUSD", label: "XAUUSD (Gold)" },
+            { value: "EURUSD", label: "EURUSD" },
+            { value: "GBPUSD", label: "GBPUSD" },
+            { value: "USDJPY", label: "USDJPY" },
+            { value: "NAS100", label: "NAS100" },
+            { value: "BTCUSD", label: "BTCUSD" },
+          ],
+        },
+        {
+          key: "timeframe",
+          label: "Chart Timeframe",
+          type: "select",
+          value: timeframe,
+          options: [
+            { value: "5M", label: "5m Scalping" },
+            { value: "15M", label: "15m Intraday" },
+            { value: "1H", label: "1H Swing" },
+            { value: "4H", label: "4H Structure" },
+          ],
+        },
+        { key: "riskPct", label: "Reference Risk Budget", type: "number", value: riskPct, unit: "%", min: 0.25, max: 3, step: 0.25 },
+      ];
+      steps = [
+        { id: "s1", title: `Read live ${symbol} broker quote & spread`, detail: "Check Bid/Ask spread, session state, and volatility.", status: "ready" },
+        { id: "s2", title: "Cross-check news windows & drawdown buffer", detail: "Verify high-impact blackout rules and calculate 1R/2R sizing.", status: "pending" },
+      ];
+      break;
+    }
+
+    case "trader_economic_calendar_brief": {
+      const currencyScope = lower.includes("cad")
+        ? "CAD"
+        : lower.includes("eur")
+          ? "EUR"
+          : lower.includes("gbp")
+            ? "GBP"
+            : lower.includes("usd")
+              ? "USD"
+              : "ALL";
+      parameters = [
+        {
+          key: "currency",
+          label: "Currency Filter",
+          type: "select",
+          value: currencyScope,
+          options: [
+            { value: "ALL", label: "All Currencies" },
+            { value: "USD", label: "USD Releases" },
+            { value: "CAD", label: "CAD Releases" },
+            { value: "EUR", label: "EUR Releases" },
+            { value: "GBP", label: "GBP Releases" },
+          ],
+        },
+        { key: "highImpactOnly", label: "High-Impact Blackout Events Only", type: "boolean", value: true },
+      ];
+      steps = [
+        { id: "s1", title: "Scan Economic Calendar release schedule", detail: `Filter ${currencyScope} events and blackout proximity.`, status: "ready" },
+        { id: "s2", title: "Evaluate active account rule impact", detail: "Identify symbols to pause or reduce risk ahead of release.", status: "pending" },
+      ];
+      break;
+    }
+
     case "trader_calculate_lot_size": {
       const riskPct = extractNumber(prompt, [/(\d+(?:\.\d+)?)\s*%/i, /risk\s*(\d+(?:\.\d+)?)/i], 1, 0.1, 5);
       const slPips = extractNumber(prompt, [/(\d+(?:\.\d+)?)\s*(?:pip|pips|pt|pts|stop|sl)/i], 35, 2, 500);
@@ -1491,9 +1754,13 @@ function buildPlanFromStory(
     }
   }
 
+  const sourcesChecked = deriveSourcesChecked(story, context);
+  const followUpPrompts = deriveFollowUps(story);
+
   return {
     id: `plan-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     role: story.role,
+    mode: context?.mode,
     rawPrompt: prompt,
     matched: true,
     confidence,
@@ -1510,7 +1777,71 @@ function buildPlanFromStory(
     parameters,
     steps,
     suggestions: [],
+    sourcesChecked,
+    followUpPrompts,
   };
+}
+
+function deriveSourcesChecked(
+  story: CopilotUserStory,
+  context?: CopilotPlanningContext,
+): string[] {
+  if (story.role === "trader") {
+    const acct = context?.activeAccountId ?? "Active Account";
+    const sym = context?.defaultSymbol ?? "XAUUSD";
+    return [
+      `Account ${acct} Equity & Floors`,
+      `${sym} Broker Quote Feed`,
+      "Prop Firm Risk & Arena Policy",
+    ];
+  }
+  if (story.role === "prop_admin") {
+    const firm = context?.tenantName ?? "Prop Firm Tenant";
+    return [
+      `${firm} Operational Ledger`,
+      "Tenant Breach & KYC Register",
+      "Platform Battle Arena Ceilings",
+    ];
+  }
+  return [
+    "Fleet Tenant Directory",
+    "Module Kill-Switch Registry",
+    "Platform Maker-Checker Audit Log",
+  ];
+}
+
+function deriveFollowUps(
+  story: CopilotUserStory,
+): Array<{ label: string; prompt: string }> {
+  if (story.role === "trader") {
+    if (story.intentId === "trader_market_analysis" || story.intentId === "trader_calculate_lot_size") {
+      return [
+        { label: "Check drawdown safety", prompt: "Check my remaining daily drawdown headroom and promotion progress" },
+        { label: "Check high-impact news", prompt: "Check high-impact USD & CAD economic news windows impacting my account" },
+        { label: "Stage XAUUSD BUY order", prompt: "Stage BUY 0.5 lots XAUUSD with 30 pip SL in Web Terminal" },
+      ];
+    }
+    if (story.intentId === "trader_diagnose_drawdown") {
+      return [
+        { label: "Size next trade at 0.5%", prompt: "Calculate lot size for 0.5% risk on XAUUSD with 35 pip SL" },
+        { label: "Check payout readiness", prompt: "Request $1,500 payout on my funded account via default method" },
+      ];
+    }
+    return [
+      { label: "Audit account risk", prompt: "Check my remaining daily drawdown headroom and promotion progress" },
+      { label: "Calculate 1% lot size", prompt: "Calculate lot size for 1% risk on XAUUSD with 35 pip SL" },
+    ];
+  }
+  if (story.role === "prop_admin") {
+    return [
+      { label: "Scan open breaches", prompt: "Scan open daily drawdown breaches and inspect risk rules" },
+      { label: "Check pending payouts", prompt: "Show pending trader payouts over $2,000 and open payout review queue" },
+    ];
+  }
+  return [
+    { label: "Check tenant health", prompt: "Check tenant health and active modules for Alpha Capital" },
+    { label: "Inspect payout exceptions", prompt: "Inspect cross-tenant payout exceptions and compliance holds" },
+  ];
 }
 
 /**
@@ -1523,22 +1854,25 @@ export function planCopilotPrompt(
   context?: CopilotPlanningContext,
 ): CopilotPlan {
   const prompt = rawPrompt.trim();
-  const stories = getUserStoriesForRole(role);
+  const stories = getAllStoriesForRole(role);
   const rules = INTENT_RULES.filter((r) => r.role === role);
 
   const buildFallbackSuggestions = (): CopilotSuggestion[] =>
-    stories.slice(0, 3).map((s) => ({
-      intentId: s.intentId,
-      title: s.title,
-      slashCommand: s.slashCommand,
-      samplePrompt: s.samplePrompt,
-      reason: s.summary,
-    }));
+    getUserStoriesForRole(role)
+      .slice(0, 3)
+      .map((s) => ({
+        intentId: s.intentId,
+        title: s.title,
+        slashCommand: s.slashCommand,
+        samplePrompt: s.samplePrompt,
+        reason: s.summary,
+      }));
 
   if (!prompt) {
     return {
       id: `plan-empty-${Date.now()}`,
       role,
+      mode: context?.mode,
       rawPrompt: "",
       matched: false,
       confidence: 0,
@@ -1554,6 +1888,8 @@ export function planCopilotPrompt(
       parameters: [],
       steps: [],
       suggestions: buildFallbackSuggestions(),
+      sourcesChecked: [],
+      followUpPrompts: [],
     };
   }
 
@@ -1566,7 +1902,7 @@ export function planCopilotPrompt(
     return buildPlanFromStory(story, prompt, 98, context);
   }
 
-  // Score weighted keyword matches across the role's intent catalog
+  // Score weighted keyword matches across the role's intent catalog with optional mode bias
   const scored = rules
     .map((rule) => {
       let score = 0;
@@ -1582,15 +1918,29 @@ export function planCopilotPrompt(
           score += 1;
         }
       }
+      if (context?.mode === "analyze") {
+        if (rule.intentId === "trader_market_analysis" || rule.intentId === "prop_firm_economics_digest" || rule.intentId === "platform_payout_exception_audit") {
+          score += 2;
+        }
+      } else if (context?.mode === "briefing") {
+        if (rule.intentId === "trader_economic_calendar_brief" || rule.intentId === "prop_scan_breaches_risk" || rule.intentId === "platform_triage_pending_inbox") {
+          score += 2;
+        }
+      } else if (context?.mode === "review") {
+        if (rule.intentId === "trader_diagnose_drawdown" || rule.intentId === "prop_triage_pending_payouts" || rule.intentId === "platform_inspect_tenant_health") {
+          score += 2;
+        }
+      }
       return { rule, score, primaryHits };
     })
-    .filter((item) => item.primaryHits > 0 || item.score >= 2)
+    .filter((item) => item.primaryHits > 0 || item.score >= 3)
     .sort((a, b) => b.score - a.score);
 
   if (scored.length === 0) {
     return {
       id: `plan-clarify-${Date.now()}`,
       role,
+      mode: context?.mode,
       rawPrompt: prompt,
       matched: false,
       confidence: 28,
@@ -1606,6 +1956,8 @@ export function planCopilotPrompt(
       parameters: [],
       steps: [],
       suggestions: buildFallbackSuggestions(),
+      sourcesChecked: [],
+      followUpPrompts: [],
     };
   }
 
@@ -1835,6 +2187,19 @@ export function togglePinnedCopilotPrompt(input: {
     ].slice(0, 24),
   });
   return { pinned: true };
+}
+
+export function setCopilotRunFeedback(
+  runId: string,
+  feedback: "up" | "down",
+): void {
+  const current = readPersistedState();
+  writePersistedState({
+    ...current,
+    runs: current.runs.map((run) =>
+      run.id === runId ? { ...run, feedback } : run,
+    ),
+  });
 }
 
 export function clearCopilotHistoryForRole(role: CopilotRole): void {

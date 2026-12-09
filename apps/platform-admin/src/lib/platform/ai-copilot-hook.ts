@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useSyncExternalStore } from "react";
+import { useCallback, useMemo, useState, useSyncExternalStore } from "react";
 import {
   decideArenaAccessRequest,
   decideCheckoutMethodAccessRequest,
@@ -9,10 +9,17 @@ import {
   updatePlatformMethodConfig,
   updatePlatformTenantArenaConfig,
   type CheckoutMethodId,
+  type CopilotModeId,
   type CopilotPlan,
   type CopilotPlanningContext,
 } from "@pfaas/platform-core";
-import type { AiCopilotSurfaceProps, CopilotExecutionOutcome } from "@pfaas/ui";
+import type {
+  AiCopilotSurfaceProps,
+  CopilotBriefingView,
+  CopilotContextSelector,
+  CopilotExecutionOutcome,
+  CopilotLiveSnapshot,
+} from "@pfaas/ui";
 import { usePlatform } from "./platform-context";
 import { useBattleArenaState } from "./battle-arena-hook";
 import { recordAudit, useConsoleStore } from "./console-store";
@@ -52,11 +59,21 @@ export function usePlatformCopilotSurfaceProps(): Omit<
   const killSwitches = useKillSwitches();
   const pendingVersion = usePendingTasksVersion();
 
-  const openPendingCount = useMemo(() => {
+  const [selectedTenantId, setSelectedTenantId] = useState<string>(
+    tenant.id === "platform" ? "tenant-alpha" : tenant.id,
+  );
+
+  const selectedTenantObj = useMemo(
+    () => tenantsList.find((t) => t.id === selectedTenantId) ?? tenantsList[0],
+    [tenantsList, selectedTenantId],
+  );
+
+  const openTasks = useMemo(() => {
     void pendingVersion;
-    return listOpenTasks().length;
+    return listOpenTasks();
   }, [pendingVersion]);
 
+  const openPendingCount = openTasks.length;
   const activeKillSwitches = killSwitches.filter((k) => k.disabled).length;
   const openApprovals = consoleState.approvals.filter(
     (a) => a.status === "pending_approval",
@@ -67,10 +84,10 @@ export function usePlatformCopilotSurfaceProps(): Omit<
 
   const planningContext: CopilotPlanningContext = useMemo(
     () => ({
-      tenantId: tenant.id,
-      tenantName: tenant.id === "platform" ? "Alpha Capital" : tenant.name,
+      tenantId: selectedTenantObj?.id ?? selectedTenantId,
+      tenantName: selectedTenantObj?.name ?? "Alpha Capital",
     }),
-    [tenant.id, tenant.name],
+    [selectedTenantObj, selectedTenantId],
   );
 
   const onExecutePlan = useCallback(
@@ -387,12 +404,134 @@ export function usePlatformCopilotSurfaceProps(): Omit<
     [navigate],
   );
 
+  const contextSelectors: CopilotContextSelector[] = useMemo(
+    () => [
+      {
+        id: "platform-target-tenant",
+        label: "Review tenant",
+        value: selectedTenantObj?.id ?? selectedTenantId,
+        options: tenantsList.map((t) => ({
+          value: t.id,
+          label: `${t.name} · ${t.plan.toUpperCase()}`,
+        })),
+        onChange: (val) => setSelectedTenantId(val),
+        modes: ["chat", "analyze", "review"],
+      },
+    ],
+    [selectedTenantObj, selectedTenantId, tenantsList],
+  );
+
+  const selectedArenaPolicy = useMemo(
+    () => arena.tenantConfigs[selectedTenantId],
+    [arena.tenantConfigs, selectedTenantId],
+  );
+
+  const liveSnapshots: Partial<Record<CopilotModeId, CopilotLiveSnapshot>> = useMemo(
+    () => ({
+      analyze: {
+        title: "Cross-Tenant Fleet Telemetry",
+        subtitle: `${tenantsList.length} managed prop firms`,
+        freshnessLabel: "Live · Platform fleet synced",
+        metrics: [
+          { label: "Active Tenants", value: String(tenantsList.length) },
+          { label: "Kill Switches", value: String(activeKillSwitches), tone: activeKillSwitches > 0 ? "danger" : "positive" },
+          { label: "Open Approvals", value: String(openApprovals) },
+          { label: "Arena Unlock Reqs", value: String(pendingArenaRequests) },
+        ],
+      },
+      briefing: {
+        title: "Platform Incident & Ops Monitor",
+        subtitle: "Kill-switches, pending approvals & ops queue",
+        freshnessLabel: activeKillSwitches > 0 ? "Safeguard Active" : "Fleet Nominal",
+        metrics: [
+          { label: "Engaged Switches", value: String(activeKillSwitches), tone: activeKillSwitches > 0 ? "danger" : "positive" },
+          { label: "Pending Ops Tasks", value: String(openPendingCount) },
+          { label: "Maker-Checker", value: String(openApprovals) },
+          { label: "Arena Requests", value: String(pendingArenaRequests) },
+        ],
+      },
+      review: {
+        title: `${selectedTenantObj?.name ?? "Alpha Capital"} · Entitlements`,
+        subtitle: `${(selectedTenantObj?.plan ?? "growth").toUpperCase()} tier · ${selectedTenantObj?.currency ?? "USD"}`,
+        freshnessLabel: "Fresh snapshot checked",
+        metrics: [
+          { label: "Enabled Modules", value: String(selectedTenantObj?.enabledModules.length ?? 0) },
+          { label: "Cross-Challenge", value: selectedArenaPolicy?.allowCrossChallenge ? "Enabled" : "Restricted" },
+          { label: "Max Arena Stake", value: `$${selectedArenaPolicy?.maxEntryFeeUsd ?? 500}` },
+          { label: "Fleet Switch", value: activeKillSwitches > 0 ? "Alerts Active" : "Nominal", tone: activeKillSwitches > 0 ? "warning" : "positive" },
+        ],
+      },
+    }),
+    [
+      tenantsList.length,
+      activeKillSwitches,
+      openApprovals,
+      pendingArenaRequests,
+      openPendingCount,
+      selectedTenantObj,
+      selectedArenaPolicy,
+    ],
+  );
+
+  const briefingView: CopilotBriefingView = useMemo(
+    () => ({
+      title: "System alerts, approvals & ops queue",
+      subtitle: "Inspect fleet kill switches, queued approvals, and ops tasks or return straight to discussion.",
+      searchPlaceholder: "Search kill switches, firms, approvals or ops tasks...",
+      sourceLabel: "Platform Super Admin audit & alert stores",
+      categories: ["All", "Kill Switches", "Approvals", "Ops Tasks", "High Impact"],
+      externalLabel: "Open Emergency Controls",
+      externalTarget: "emergency-controls",
+      items: [
+        ...arena.accessRequests
+          .filter((r) => r.status === "pending")
+          .map((req) => ({
+            id: `ar-${req.id}`,
+            timeLabel: "ARENA REQ",
+            dateLabel: req.tenantName,
+            category: "Approvals",
+            badgeText: "Cross-Challenge Request",
+            badgeTone: "medium" as const,
+            title: `${req.tenantName} requested Cross-Challenge Arena unlock ($${req.requestedCapUsd ?? 500} cap)`,
+            meta: req.justification,
+            actionLabel: "Approve in Copilot",
+            actionPrompt: `Enable Cross-Challenge Battle Arena for ${req.tenantName} with $${req.requestedCapUsd ?? 500} max wager`,
+          })),
+        ...killSwitches.map((ks) => ({
+          id: `ks-${ks.moduleId}`,
+          timeLabel: ks.disabled ? "HALTED" : "NOMINAL",
+          dateLabel: ks.moduleId,
+          category: "Kill Switches",
+          badgeText: ks.disabled ? "Kill-Switch Engaged" : "Healthy Module",
+          badgeTone: (ks.disabled ? "high" : "low") as "high" | "low",
+          title: `${ks.moduleName} (${ks.moduleId})`,
+          meta: ks.disabled ? `Disabled by ${ks.disabledBy ?? "Operator"}` : "Operating normally across all tenants",
+          actionLabel: ks.disabled ? "Release switch" : "Manage switch",
+          actionPrompt: `${ks.disabled ? "Release" : "Engage"} fleet kill switch for ${ks.moduleId}`,
+        })),
+        ...openTasks.slice(0, 5).map((task) => ({
+          id: `task-${task.id}`,
+          timeLabel: task.priority.toUpperCase(),
+          dateLabel: task.dueDate,
+          category: "Ops Tasks",
+          badgeText: `${task.category} · ${task.priority}`,
+          badgeTone: (task.priority === "urgent" || task.priority === "high" ? "high" : "medium") as "high" | "medium",
+          title: task.title,
+          meta: task.description,
+          actionLabel: "Triage task",
+          actionPrompt: `Review pending ops task: ${task.title}`,
+        })),
+      ],
+    }),
+    [arena.accessRequests, killSwitches, openTasks],
+  );
+
   return {
     role: "platform_admin",
     roleLabel: "Platform Super Admin",
     headline: "Platform AI Task Copilot",
     description:
-      "Execute cross-tenant Battle Arena policies, kill switches, payment rail approvals, ops tasks, and compliance checks from one prompt.",
+      "Execute cross-tenant Battle Arena policies, fleet telemetry checks, kill switches, payment rail approvals, ops tasks, and compliance checks from one workspace.",
     contextChips: [
       { label: "Tenants", value: String(tenantsList.length) },
       { label: "Pending Ops", value: String(openPendingCount) },
@@ -400,6 +539,9 @@ export function usePlatformCopilotSurfaceProps(): Omit<
       { label: "Open Approvals", value: String(openApprovals) },
     ],
     planningContext,
+    contextSelectors,
+    liveSnapshots,
+    briefingView,
     onExecutePlan,
     onNavigateDestination,
   };

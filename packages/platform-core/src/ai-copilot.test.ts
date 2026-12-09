@@ -3,10 +3,12 @@ import assert from "node:assert/strict";
 import {
   COPILOT_USER_STORIES,
   getCopilotHistorySnapshot,
+  getCopilotModesForRole,
   getUserStoriesForRole,
   planCopilotPrompt,
   recordCopilotRun,
   resetCopilotHistoryStore,
+  setCopilotRunFeedback,
   togglePinnedCopilotPrompt,
 } from "./ai-copilot";
 
@@ -16,6 +18,8 @@ test("each dashboard role has 8 distinct user stories covering its domain", () =
     assert.equal(stories.length, 8, `Expected 8 user stories for ${role}`);
     const intents = new Set(stories.map((s) => s.intentId));
     assert.equal(intents.size, 8, `Expected unique intentIds for ${role}`);
+    const modes = getCopilotModesForRole(role);
+    assert.equal(modes.length, 4, `Expected 4 modes for ${role}`);
   }
   assert.equal(COPILOT_USER_STORIES.length, 24);
 });
@@ -76,7 +80,7 @@ test("prop_admin slash command and natural language extract Battle Arena & check
   assert.equal(checkoutPlan.parameters.find((p) => p.key === "enabled")?.value, false);
 });
 
-test("trader prompt parses lot sizing, battle duels, and high-impact payout gating", () => {
+test("trader prompt parses lot sizing, battle duels, market analysis, news brief, and payout gating", () => {
   const sizePlan = planCopilotPrompt(
     "trader",
     "Calculate lot size for 1.5% risk on XAUUSD with 40 pip SL",
@@ -88,6 +92,27 @@ test("trader prompt parses lot sizing, battle duels, and high-impact payout gati
   assert.equal(sizePlan.parameters.find((p) => p.key === "symbol")?.value, "XAUUSD");
   assert.equal(sizePlan.parameters.find((p) => p.key === "riskPct")?.value, 1.5);
   assert.equal(sizePlan.parameters.find((p) => p.key === "stopLossPips")?.value, 40);
+  assert.ok(sizePlan.sourcesChecked.length >= 2);
+  assert.ok(sizePlan.followUpPrompts.length >= 2);
+
+  const analyzePlan = planCopilotPrompt(
+    "trader",
+    "Analyze NAS100 1h setup and spread",
+    { mode: "analyze", activeAccountId: "ACC-90210", selectedTimeframe: "1H" },
+  );
+  assert.equal(analyzePlan.matched, true);
+  assert.equal(analyzePlan.intentId, "trader_market_analysis");
+  assert.equal(analyzePlan.parameters.find((p) => p.key === "symbol")?.value, "NAS100");
+  assert.equal(analyzePlan.parameters.find((p) => p.key === "timeframe")?.value, "1H");
+
+  const newsPlan = planCopilotPrompt(
+    "trader",
+    "Check high-impact USD news windows",
+    { mode: "briefing" },
+  );
+  assert.equal(newsPlan.matched, true);
+  assert.equal(newsPlan.intentId, "trader_economic_calendar_brief");
+  assert.equal(newsPlan.parameters.find((p) => p.key === "currency")?.value, "USD");
 
   const payoutPlan = planCopilotPrompt(
     "trader",
@@ -110,11 +135,12 @@ test("ambiguous or empty prompts return disambiguation suggestions without faili
   assert.equal(vaguePlan.suggestions.length, 3);
 });
 
-test("run history and pinned prompts persist cleanly across mutations", () => {
+test("run history, pinned prompts, and feedback persist cleanly across mutations", () => {
   resetCopilotHistoryStore();
   const initialCount = getCopilotHistorySnapshot().runs.length;
-  recordCopilotRun({
+  const run = recordCopilotRun({
     role: "trader",
+    mode: "review",
     prompt: "Check drawdown headroom",
     intentId: "trader_diagnose_drawdown",
     title: "Diagnose Drawdown Headroom & Phase Target",
@@ -124,6 +150,10 @@ test("run history and pinned prompts persist cleanly across mutations", () => {
     resultDetail: "Account within safe risk band.",
   });
   assert.equal(getCopilotHistorySnapshot().runs.length, initialCount + 1);
+
+  setCopilotRunFeedback(run.id, "up");
+  const updated = getCopilotHistorySnapshot().runs.find((r) => r.id === run.id);
+  assert.equal(updated?.feedback, "up");
 
   const firstPin = togglePinnedCopilotPrompt({
     role: "trader",

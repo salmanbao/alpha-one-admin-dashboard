@@ -2,31 +2,44 @@
 
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import {
+  Activity,
   AlertTriangle,
+  ArrowLeft,
   ArrowRight,
   Bookmark,
+  Calendar,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Clock,
   Command,
+  ExternalLink,
   History,
   Play,
   RotateCcw,
+  Search,
+  SendHorizontal,
   ShieldAlert,
   Sparkles,
   Terminal,
+  ThumbsDown,
+  ThumbsUp,
   Trash2,
 } from "lucide-react";
 import {
   clearCopilotHistoryForRole,
   getCopilotHistorySnapshot,
   getCopilotHistoryVersion,
+  getCopilotModesForRole,
   getUserStoriesForRole,
   planCopilotPrompt,
   recordCopilotRun,
+  setCopilotRunFeedback,
   subscribeCopilotHistory,
   togglePinnedCopilotPrompt,
   type CopilotHistoryState,
   type CopilotImpactLevel,
+  type CopilotModeId,
   type CopilotPlan,
   type CopilotPlanningContext,
   type CopilotRole,
@@ -34,7 +47,6 @@ import {
   type CopilotUserStory,
 } from "@pfaas/platform-core";
 import { cn } from "../../lib/utils";
-import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../ui/card";
 import { Checkbox } from "../ui/checkbox";
@@ -62,8 +74,53 @@ export interface CopilotExecutionOutcome {
   headline: string;
   detail: string;
   metrics?: Array<{ label: string; value: string }>;
+  sourcesChecked?: string[];
   destinationLabel?: string;
   destinationTarget?: string;
+}
+
+export interface CopilotContextSelector {
+  id: string;
+  label: string;
+  value: string;
+  options: Array<{ value: string; label: string }>;
+  onChange: (value: string) => void;
+  modes?: CopilotModeId[];
+}
+
+export interface CopilotLiveSnapshot {
+  title: string;
+  subtitle?: string;
+  freshnessLabel: string;
+  metrics: Array<{
+    label: string;
+    value: string;
+    tone?: "default" | "positive" | "warning" | "danger";
+  }>;
+}
+
+export interface CopilotBriefingItem {
+  id: string;
+  timeLabel: string;
+  dateLabel?: string;
+  category: string;
+  badgeText: string;
+  badgeTone?: "high" | "medium" | "low";
+  title: string;
+  meta: string;
+  actionLabel: string;
+  actionPrompt: string;
+}
+
+export interface CopilotBriefingView {
+  title: string;
+  subtitle: string;
+  searchPlaceholder: string;
+  sourceLabel?: string;
+  categories: string[];
+  items: CopilotBriefingItem[];
+  externalLabel?: string;
+  externalTarget?: string;
 }
 
 export interface AiCopilotSurfaceProps {
@@ -73,6 +130,9 @@ export interface AiCopilotSurfaceProps {
   description: string;
   contextChips: Array<{ label: string; value: string }>;
   planningContext: CopilotPlanningContext;
+  contextSelectors?: CopilotContextSelector[];
+  liveSnapshots?: Partial<Record<CopilotModeId, CopilotLiveSnapshot>>;
+  briefingView?: CopilotBriefingView;
   onExecutePlan: (
     plan: CopilotPlan,
     editedValues: Record<string, string | number | boolean>,
@@ -92,18 +152,15 @@ const IMPACT_META: Record<
 > = {
   read_only: {
     label: "Safe Inspection",
-    className:
-      "border-emerald-600/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
+    className: "text-emerald-700 dark:text-emerald-300",
   },
   operational: {
     label: "Live Action",
-    className:
-      "border-amber-600/30 bg-amber-500/10 text-amber-800 dark:text-amber-300",
+    className: "text-amber-700 dark:text-amber-300",
   },
   high_impact: {
     label: "Confirmation Gate",
-    className:
-      "border-destructive/40 bg-destructive/10 text-destructive",
+    className: "text-destructive",
   },
 };
 
@@ -135,11 +192,15 @@ export function AiCopilotSurface({
   description,
   contextChips,
   planningContext,
+  contextSelectors,
+  liveSnapshots,
+  briefingView,
   onExecutePlan,
   onNavigateDestination,
   compact = false,
   onCloseAfterNavigate,
 }: AiCopilotSurfaceProps) {
+  const modes = useMemo(() => getCopilotModesForRole(role), [role]);
   const stories = useMemo(() => getUserStoriesForRole(role), [role]);
   const categories = useMemo(
     () => ["All", ...Array.from(new Set(stories.map((s) => s.category)))],
@@ -156,29 +217,74 @@ export function AiCopilotSurface({
     [history.pinnedPrompts, role],
   );
 
+  const [activeMode, setActiveMode] = useState<CopilotModeId>("chat");
+  const activeModeDef = useMemo(
+    () => modes.find((m) => m.id === activeMode) ?? modes[0]!,
+    [modes, activeMode],
+  );
+
   const [promptInput, setPromptInput] = useState<string>(stories[0]?.samplePrompt ?? "");
+  const [submittedPrompt, setSubmittedPrompt] = useState<string>(
+    stories[0]?.samplePrompt ?? "",
+  );
   const [selectedCategory, setSelectedCategory] = useState<string>("All");
   const [activePlan, setActivePlan] = useState<CopilotPlan>(() =>
-    planCopilotPrompt(role, stories[0]?.samplePrompt ?? "", planningContext),
+    planCopilotPrompt(role, stories[0]?.samplePrompt ?? "", {
+      ...planningContext,
+      mode: "chat",
+    }),
   );
   const [paramValues, setParamValues] = useState<Record<string, string | number | boolean>>(() =>
-    buildEditedMap(planCopilotPrompt(role, stories[0]?.samplePrompt ?? "", planningContext)),
+    buildEditedMap(
+      planCopilotPrompt(role, stories[0]?.samplePrompt ?? "", {
+        ...planningContext,
+        mode: "chat",
+      }),
+    ),
   );
   const [confirmChecked, setConfirmChecked] = useState<boolean>(false);
   const [lastOutcome, setLastOutcome] = useState<CopilotExecutionOutcome | null>(null);
+  const [lastRunId, setLastRunId] = useState<string | null>(null);
+  const [feedbackNotice, setFeedbackNotice] = useState<"up" | "down" | null>(null);
+  const [sourcesOpen, setSourcesOpen] = useState<boolean>(false);
 
-  // Sync plan when prompt is submitted / staged
+  // Inline briefing drill-down view (Economic Calendar / Risk & Payout Queues / Fleet Alerts)
+  const [showBriefingExplorer, setShowBriefingExplorer] = useState<boolean>(false);
+  const [briefingSearch, setBriefingSearch] = useState<string>("");
+  const [briefingCategory, setBriefingCategory] = useState<string>(
+    briefingView?.categories[0] ?? "All",
+  );
+
   const analyzePromptText = useCallback(
-    (text: string) => {
-      const nextPlan = planCopilotPrompt(role, text, planningContext);
+    (text: string, overrideMode?: CopilotModeId) => {
+      const targetMode = overrideMode ?? activeMode;
+      const nextPlan = planCopilotPrompt(role, text, {
+        ...planningContext,
+        mode: targetMode,
+      });
       setPromptInput(text);
+      setSubmittedPrompt(text.trim() || nextPlan.title);
       setActivePlan(nextPlan);
       setParamValues(buildEditedMap(nextPlan));
       setConfirmChecked(false);
       setLastOutcome(null);
+      setLastRunId(null);
+      setFeedbackNotice(null);
+      setShowBriefingExplorer(false);
     },
-    [role, planningContext],
+    [role, planningContext, activeMode],
   );
+
+  const handleSelectMode = (modeId: CopilotModeId) => {
+    setActiveMode(modeId);
+    const modeDef = modes.find((m) => m.id === modeId);
+    if (modeId === "briefing" && briefingView) {
+      setBriefingCategory(briefingView.categories[0] ?? "All");
+    }
+    if (modeDef) {
+      analyzePromptText(modeDef.defaultPrompt, modeId);
+    }
+  };
 
   const handleParamChange = (key: string, value: string | number | boolean) => {
     setParamValues((prev) => ({ ...prev, [key]: value }));
@@ -199,6 +305,22 @@ export function AiCopilotSurface({
     return stories.filter((s) => s.category === selectedCategory);
   }, [stories, selectedCategory]);
 
+  const filteredBriefingItems = useMemo(() => {
+    if (!briefingView) return [];
+    const q = briefingSearch.trim().toLowerCase();
+    return briefingView.items.filter((item) => {
+      if (briefingCategory === "High Impact") {
+        if (item.badgeTone !== "high") return false;
+      } else if (briefingCategory !== "All" && item.category !== briefingCategory) {
+        return false;
+      }
+      if (!q) return true;
+      return `${item.title} ${item.meta} ${item.badgeText} ${item.category}`
+        .toLowerCase()
+        .includes(q);
+    });
+  }, [briefingView, briefingCategory, briefingSearch]);
+
   const isPinned = useMemo(
     () =>
       rolePins.some(
@@ -207,14 +329,26 @@ export function AiCopilotSurface({
     [rolePins, promptInput],
   );
 
+  const visibleSelectors = useMemo(
+    () =>
+      (contextSelectors ?? []).filter(
+        (sel) => !sel.modes || sel.modes.includes(activeMode),
+      ),
+    [contextSelectors, activeMode],
+  );
+
+  const activeLiveSnapshot = liveSnapshots?.[activeMode];
+
   const handleRun = () => {
     if (!activePlan.matched) return;
     if (activePlan.requiresConfirmation && !confirmChecked) return;
 
     const outcome = onExecutePlan(activePlan, paramValues);
     setLastOutcome(outcome);
-    recordCopilotRun({
+    setFeedbackNotice(null);
+    const saved = recordCopilotRun({
       role,
+      mode: activeMode,
       prompt: promptInput.trim() || activePlan.rawPrompt,
       intentId: activePlan.intentId,
       title: activePlan.title,
@@ -223,9 +357,18 @@ export function AiCopilotSurface({
       resultHeadline: outcome.headline,
       resultDetail: outcome.detail,
       metrics: outcome.metrics,
+      sourcesChecked: outcome.sourcesChecked ?? activePlan.sourcesChecked,
       destinationLabel: outcome.destinationLabel ?? activePlan.destinationLabel,
       destinationTarget: outcome.destinationTarget ?? activePlan.destinationTarget,
     });
+    setLastRunId(saved.id);
+  };
+
+  const handleFeedback = (vote: "up" | "down") => {
+    setFeedbackNotice(vote);
+    if (lastRunId) {
+      setCopilotRunFeedback(lastRunId, vote);
+    }
   };
 
   const handleNavigate = (target: string) => {
@@ -255,37 +398,45 @@ export function AiCopilotSurface({
 
   const destTarget = lastOutcome?.destinationTarget ?? activePlan.destinationTarget;
   const destLabel = lastOutcome?.destinationLabel ?? activePlan.destinationLabel;
+  const effectiveSources = lastOutcome?.sourcesChecked ?? activePlan.sourcesChecked;
 
   return (
     <div className={cn("min-w-0 max-w-full space-y-5 overflow-x-hidden", compact && "space-y-4")}>
-      {/* Header + Context Strip */}
+      {/* Header + Top Context Summary */}
       <div className="flex min-w-0 flex-col gap-3 rounded-xl border border-border/80 bg-card p-4 sm:p-5">
-        <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+        <div className="flex min-w-0 flex-col gap-2.5 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0 space-y-1">
-            <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
-              <Sparkles className="h-3.5 w-3.5 text-primary" />
+            <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+              <Sparkles className="h-3.5 w-3.5 shrink-0 text-primary" />
               <span>{roleLabel}</span>
-              <span>·</span>
-              <span>Direct Prompt Execution</span>
+              <span aria-hidden="true">·</span>
+              <span>{activeModeDef.label}</span>
+              {activeModeDef.freshnessNote ? (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className="text-foreground/80">{activeModeDef.freshnessNote}</span>
+                </>
+              ) : null}
             </div>
-            <h1 className={cn("font-serif font-semibold tracking-tight text-foreground", compact ? "text-lg" : "text-2xl")}>
+            <h1
+              className={cn(
+                "font-serif font-semibold tracking-tight text-foreground",
+                compact ? "text-lg" : "text-2xl",
+              )}
+            >
               {headline}
             </h1>
             <p className="max-w-2xl text-xs text-muted-foreground sm:text-sm">
               {description}
             </p>
           </div>
+
           {!compact && contextChips.length > 0 ? (
-            <div className="flex flex-wrap gap-3 pt-1 sm:justify-end">
+            <div className="flex flex-wrap items-center gap-4 border-t border-border/60 pt-2 sm:border-t-0 sm:pt-0">
               {contextChips.map((chip) => (
-                <div
-                  key={chip.label}
-                  className="rounded-lg border border-border/70 bg-muted/40 px-3 py-1.5"
-                >
-                  <div className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
-                    {chip.label}
-                  </div>
-                  <div className="font-mono text-xs font-semibold tabular-nums text-foreground">
+                <div key={chip.label} className="min-w-0 text-left sm:text-right">
+                  <div className="text-[11px] text-muted-foreground">{chip.label}</div>
+                  <div className="font-mono text-sm font-semibold tabular-nums text-foreground">
                     {chip.value}
                   </div>
                 </div>
@@ -294,157 +445,445 @@ export function AiCopilotSurface({
           ) : null}
         </div>
 
-        {/* Prompt Input Bar */}
-        <div className="relative space-y-2.5 pt-1">
-          <div className="flex flex-col gap-2">
-            <Textarea
-              aria-label="Prompt command input"
-              value={promptInput}
-              onChange={(e) => setPromptInput(e.target.value)}
-              onKeyDown={(e) => {
-                if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
-                  e.preventDefault();
-                  analyzePromptText(promptInput);
-                }
-              }}
-              rows={compact ? 2 : 2}
-              placeholder={`Describe a ${roleLabel.toLowerCase()} task or type / for quick commands...`}
-              className="min-h-[68px] resize-none bg-background text-sm leading-relaxed"
-            />
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
-                <span className="inline-flex items-center gap-1">
-                  <Terminal className="h-3 w-3" />
-                  Type <code className="rounded bg-muted px-1 py-0.5 font-mono text-[10px] text-foreground">/</code> for slash commands
-                </span>
-                <span>·</span>
-                <span>Press <kbd className="rounded border bg-muted px-1 py-0.5 font-mono text-[10px] text-foreground">⌘Enter</kbd> to parse</span>
-              </div>
-              <div className="flex items-center gap-2">
-                {promptInput.trim() ? (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="h-8 gap-1.5 text-xs"
-                    onClick={() =>
-                      togglePinnedCopilotPrompt({
-                        role,
-                        label: activePlan.matched ? activePlan.title : promptInput.slice(0, 36),
-                        prompt: promptInput,
-                      })
-                    }
-                  >
-                    <Bookmark className={cn("h-3.5 w-3.5", isPinned && "fill-current text-primary")} />
-                    {isPinned ? "Saved" : "Save Prompt"}
-                  </Button>
+        {/* Context Selector Bar (Bynix-style Account / Market / Tenant Picker) */}
+        {visibleSelectors.length > 0 ? (
+          <div className="flex min-w-0 flex-wrap items-center justify-between gap-2.5 border-t border-border/60 pt-3">
+            <div className="flex min-w-0 flex-wrap items-center gap-2.5">
+              {visibleSelectors.map((sel) => (
+                <div key={sel.id} className="flex min-w-0 items-center gap-2">
+                  <span className="text-xs font-medium text-muted-foreground">
+                    {sel.label}
+                  </span>
+                  <Select value={sel.value} onValueChange={sel.onChange}>
+                    <SelectTrigger
+                      aria-label={sel.label}
+                      className="h-8 min-w-[140px] max-w-full bg-background text-xs font-medium"
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {sel.options.map((opt) => (
+                        <SelectItem key={opt.value} value={opt.value} className="text-xs">
+                          {opt.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              ))}
+            </div>
+            {activeModeDef.freshnessNote ? (
+              <span className="text-[11px] text-muted-foreground">
+                {activeModeDef.freshnessNote}
+              </span>
+            ) : null}
+          </div>
+        ) : null}
+
+        {/* Live Data Snapshot Strip (Market Quote / Account / Firm / Tenant Telemetry) */}
+        {activeLiveSnapshot ? (
+          <div className="min-w-0 rounded-lg border border-border/70 bg-muted/25 px-3.5 py-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-2">
+              <div className="flex min-w-0 items-center gap-2 text-xs font-semibold text-foreground">
+                <Activity className="h-3.5 w-3.5 shrink-0 text-primary" />
+                <span className="truncate">{activeLiveSnapshot.title}</span>
+                {activeLiveSnapshot.subtitle ? (
+                  <span className="font-normal text-muted-foreground">
+                    · {activeLiveSnapshot.subtitle}
+                  </span>
                 ) : null}
-                <Button
-                  type="button"
-                  size="sm"
-                  className="h-8 gap-1.5 text-xs font-medium"
-                  onClick={() => analyzePromptText(promptInput)}
-                >
-                  <Sparkles className="h-3.5 w-3.5" />
-                  Build Action Plan
-                </Button>
               </div>
+              <span className="text-[11px] font-medium text-muted-foreground">
+                {activeLiveSnapshot.freshnessLabel}
+              </span>
+            </div>
+            <div className="grid grid-cols-2 gap-3 border-t border-border/50 pt-2 sm:grid-cols-4">
+              {activeLiveSnapshot.metrics.map((m) => (
+                <div key={m.label} className="min-w-0">
+                  <div className="truncate text-[11px] text-muted-foreground">{m.label}</div>
+                  <div
+                    className={cn(
+                      "truncate font-mono text-xs font-semibold tabular-nums",
+                      m.tone === "positive"
+                        ? "text-emerald-700 dark:text-emerald-300"
+                        : m.tone === "warning"
+                          ? "text-amber-700 dark:text-amber-300"
+                          : m.tone === "danger"
+                            ? "text-destructive"
+                            : "text-foreground",
+                    )}
+                  >
+                    {m.value}
+                  </div>
+                </div>
+              ))}
             </div>
           </div>
+        ) : null}
 
-          {/* Slash Autocomplete Pop-In */}
-          {slashSuggestions.length > 0 ? (
-            <div className="min-w-0 overflow-hidden rounded-lg border border-border bg-popover p-1.5 shadow-md">
-              <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-                Matching Role Commands
+        {/* Role Mode Switcher (AI Chat / Analyze / Market News or Queue / Review) */}
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 pt-0.5">
+          <div className="flex min-w-0 flex-wrap items-center gap-1.5" role="tablist" aria-label="Copilot modes">
+            {modes.map((mode) => {
+              const selected = activeMode === mode.id && !showBriefingExplorer;
+              return (
+                <button
+                  key={mode.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={selected}
+                  onClick={() => {
+                    setShowBriefingExplorer(false);
+                    handleSelectMode(mode.id);
+                  }}
+                  className={cn(
+                    "whitespace-nowrap shrink-0 rounded-md border px-3 py-1.5 text-xs font-medium transition",
+                    selected
+                      ? "border-primary bg-primary/10 text-primary shadow-xs"
+                      : "border-transparent bg-transparent text-muted-foreground hover:bg-muted/60 hover:text-foreground",
+                  )}
+                >
+                  {mode.label}
+                </button>
+              );
+            })}
+          </div>
+
+          {briefingView && activeMode === "briefing" ? (
+            <Button
+              type="button"
+              variant={showBriefingExplorer ? "default" : "outline"}
+              size="sm"
+              className="h-8 shrink-0 gap-1.5 text-xs"
+              onClick={() => setShowBriefingExplorer((v) => !v)}
+            >
+              <Calendar className="h-3.5 w-3.5" />
+              <span>
+                {showBriefingExplorer
+                  ? "Back to discussion"
+                  : activeModeDef.briefingActionLabel ?? briefingView.title}
+              </span>
+            </Button>
+          ) : null}
+        </div>
+
+        {/* Inline Schedule / Queue Sub-View (Inspired by Bynix Economic Calendar View) */}
+        {showBriefingExplorer && briefingView ? (
+          <div className="min-w-0 space-y-3 border-t border-border/70 pt-4">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div className="min-w-0 space-y-0.5">
+                <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                  <Calendar className="h-4 w-4 text-primary" />
+                  <span>{briefingView.title}</span>
+                </div>
+                <p className="text-xs text-muted-foreground">{briefingView.subtitle}</p>
               </div>
-              <div className="divide-y divide-border/50">
-                {slashSuggestions.slice(0, 5).map((item) => (
+              {briefingView.externalTarget ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="h-8 gap-1.5 text-xs"
+                  onClick={() => handleNavigate(briefingView.externalTarget!)}
+                >
+                  <span>{briefingView.externalLabel ?? "Open Full View"}</span>
+                  <ExternalLink className="h-3.5 w-3.5" />
+                </Button>
+              ) : null}
+            </div>
+
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+              <div className="relative min-w-[200px] flex-1">
+                <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+                <Input
+                  value={briefingSearch}
+                  onChange={(e) => setBriefingSearch(e.target.value)}
+                  placeholder={briefingView.searchPlaceholder}
+                  className="h-8 bg-background pl-8 text-xs"
+                />
+              </div>
+              <div className="flex flex-wrap items-center gap-1">
+                {briefingView.categories.map((cat) => (
                   <button
-                    key={item.id}
+                    key={cat}
                     type="button"
-                    onClick={() => analyzePromptText(item.samplePrompt)}
-                    className="flex w-full min-w-0 items-center justify-between gap-3 rounded-md px-2.5 py-2 text-left text-xs transition hover:bg-muted"
+                    onClick={() => setBriefingCategory(cat)}
+                    className={cn(
+                      "whitespace-nowrap rounded-md border px-2.5 py-1 text-[11px] font-medium transition",
+                      briefingCategory === cat
+                        ? "border-primary bg-primary text-primary-foreground"
+                        : "border-border/70 bg-background text-muted-foreground hover:text-foreground",
+                    )}
                   >
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2">
-                        <code className="font-mono text-[11px] font-semibold text-primary">
-                          {item.slashCommand}
-                        </code>
-                        <span className="truncate font-medium text-foreground">
-                          {item.title}
-                        </span>
-                      </div>
-                      <p className="truncate text-[11px] text-muted-foreground">
-                        {item.samplePrompt}
-                      </p>
-                    </div>
-                    <ArrowRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                    {cat}
                   </button>
                 ))}
               </div>
             </div>
-          ) : null}
 
-          {/* Pinned Workflow Shortcuts */}
-          {rolePins.length > 0 ? (
-            <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-              <span className="text-[11px] font-medium text-muted-foreground">Saved:</span>
-              {rolePins.slice(0, 4).map((pin) => (
-                <button
-                  key={pin.id}
-                  type="button"
-                  onClick={() => analyzePromptText(pin.prompt)}
-                  className="rounded-md border border-border/80 bg-muted/40 px-2 py-1 text-[11px] font-medium text-foreground transition hover:border-primary/50 hover:bg-muted"
-                >
-                  {pin.label}
-                </button>
-              ))}
+            <div className="divide-y divide-border/70 overflow-hidden rounded-lg border border-border/80 bg-background">
+              {filteredBriefingItems.length === 0 ? (
+                <p className="px-4 py-6 text-center text-xs text-muted-foreground">
+                  No matching schedule or queue entries found. Clear search or switch filter tabs.
+                </p>
+              ) : (
+                filteredBriefingItems.map((item) => (
+                  <div
+                    key={item.id}
+                    className="flex min-w-0 flex-col justify-between gap-2 px-3.5 py-2.5 transition hover:bg-muted/40 sm:flex-row sm:items-center"
+                  >
+                    <div className="flex min-w-0 items-start gap-3">
+                      <div className="w-20 shrink-0 text-[11px] font-mono tabular-nums text-foreground">
+                        <div className="font-semibold">{item.timeLabel}</div>
+                        {item.dateLabel ? (
+                          <div className="text-[10px] text-muted-foreground">{item.dateLabel}</div>
+                        ) : null}
+                      </div>
+                      <div className="min-w-0 flex-1 space-y-0.5">
+                        <div className="flex flex-wrap items-center gap-2 text-xs">
+                          <span
+                            className={cn(
+                              "font-semibold",
+                              item.badgeTone === "high"
+                                ? "text-destructive"
+                                : item.badgeTone === "medium"
+                                  ? "text-amber-700 dark:text-amber-300"
+                                  : "text-emerald-700 dark:text-emerald-300",
+                            )}
+                          >
+                            {item.badgeText}
+                          </span>
+                          <span aria-hidden="true" className="text-muted-foreground">·</span>
+                          <span className="truncate font-semibold text-foreground">{item.title}</span>
+                        </div>
+                        <p className="truncate text-[11px] text-muted-foreground">{item.meta}</p>
+                      </div>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-7 shrink-0 gap-1 self-start text-[11px] sm:self-center"
+                      onClick={() => analyzePromptText(item.actionPrompt)}
+                    >
+                      <span>{item.actionLabel}</span>
+                      <ArrowRight className="h-3 w-3" />
+                    </Button>
+                  </div>
+                ))
+              )}
             </div>
-          ) : null}
-        </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-8 gap-1.5 text-xs"
+                onClick={() => setShowBriefingExplorer(false)}
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                <span>Back to discussion</span>
+              </Button>
+              {briefingView.sourceLabel ? (
+                <span className="text-[11px] text-muted-foreground">
+                  {briefingView.sourceLabel}
+                </span>
+              ) : null}
+            </div>
+          </div>
+        ) : (
+          /* Unified Bynix-Style Prompt Composer Box */
+          <div className="relative space-y-2">
+            <div className="rounded-xl border border-border/90 bg-background p-3 focus-within:border-primary/60">
+              <Textarea
+                aria-label="Prompt command input"
+                value={promptInput}
+                onChange={(e) => setPromptInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+                    e.preventDefault();
+                    analyzePromptText(promptInput);
+                  }
+                }}
+                rows={compact ? 2 : 2}
+                placeholder={activeModeDef.placeholder}
+                className="min-h-[60px] resize-none border-0 bg-transparent p-0 text-sm leading-relaxed shadow-none focus-visible:ring-0"
+              />
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-border/50 pt-2">
+                <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
+                  <span>{activeModeDef.footerStatus}</span>
+                  <span aria-hidden="true">·</span>
+                  <span className="inline-flex items-center gap-1">
+                    <Terminal className="h-3 w-3" />
+                    Type <code className="rounded bg-muted px-1 py-0.5 font-mono text-[10px] text-foreground">/</code>
+                  </span>
+                </div>
+                <div className="flex items-center gap-2">
+                  {promptInput.trim() ? (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="h-8 gap-1.5 px-2.5 text-xs"
+                      onClick={() =>
+                        togglePinnedCopilotPrompt({
+                          role,
+                          label: activePlan.matched ? activePlan.title : promptInput.slice(0, 36),
+                          prompt: promptInput,
+                        })
+                      }
+                    >
+                      <Bookmark className={cn("h-3.5 w-3.5", isPinned && "fill-current text-primary")} />
+                      <span>{isPinned ? "Saved" : "Save"}</span>
+                    </Button>
+                  ) : null}
+                  <Button
+                    type="button"
+                    size="sm"
+                    className="h-8 gap-1.5 px-3 text-xs font-medium"
+                    onClick={() => analyzePromptText(promptInput)}
+                    aria-label="Build Action Plan"
+                  >
+                    <span>Build Action Plan</span>
+                    <SendHorizontal className="h-3.5 w-3.5" />
+                  </Button>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-[11px] text-muted-foreground">
+              <span>{activeModeDef.guardrail}</span>
+              <span>Press <kbd className="rounded border bg-muted px-1 py-0.5 font-mono text-[10px] text-foreground">⌘Enter</kbd> to send</span>
+            </div>
+
+            {/* Slash Autocomplete Pop-In */}
+            {slashSuggestions.length > 0 ? (
+              <div className="min-w-0 overflow-hidden rounded-lg border border-border bg-popover p-1.5 shadow-md">
+                <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                  Matching Role Commands
+                </div>
+                <div className="divide-y divide-border/50">
+                  {slashSuggestions.slice(0, 5).map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => analyzePromptText(item.samplePrompt)}
+                      className="flex w-full min-w-0 items-center justify-between gap-3 rounded-md px-2.5 py-2 text-left text-xs transition hover:bg-muted"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2">
+                          <code className="font-mono text-[11px] font-semibold text-primary">
+                            {item.slashCommand}
+                          </code>
+                          <span className="truncate font-medium text-foreground">
+                            {item.title}
+                          </span>
+                        </div>
+                        <p className="truncate text-[11px] text-muted-foreground">
+                          {item.samplePrompt}
+                        </p>
+                      </div>
+                      <ArrowRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+
+            {/* Saved Workflow Shortcuts */}
+            {rolePins.length > 0 ? (
+              <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                <span className="text-[11px] font-medium text-muted-foreground">Saved:</span>
+                {rolePins.slice(0, 4).map((pin) => (
+                  <button
+                    key={pin.id}
+                    type="button"
+                    onClick={() => analyzePromptText(pin.prompt)}
+                    className="rounded-md border border-border/80 bg-muted/40 px-2.5 py-1 text-[11px] font-medium text-foreground transition hover:border-primary/50 hover:bg-muted"
+                  >
+                    {pin.label}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+          </div>
+        )}
       </div>
 
-      {/* Main Split: Action Plan Builder (Left / Top) + History / User Stories */}
+      {/* Main Split: Conversational Action Plan + Outcome (Left) / Role Stories & Run Audit (Right) */}
       <div className={cn("grid min-w-0 grid-cols-1 gap-5", !compact && "lg:grid-cols-12")}>
-        {/* Action Plan Review & Execution Column */}
+        {/* Left: Conversational Prompt Thread & Execution Panel */}
         <div className={cn("min-w-0 space-y-4", !compact && "lg:col-span-7")}>
           {activePlan.matched ? (
             <Card className="min-w-0 overflow-hidden border-border/80">
-              <CardHeader className="min-w-0 pb-3">
-                <div className="flex min-w-0 flex-wrap items-start justify-between gap-2">
+              <CardHeader className="min-w-0 grid-cols-1 space-y-2 pb-3">
+                {/* User Turn Echo */}
+                <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 border-b border-border/50 pb-2 text-xs text-muted-foreground">
+                  <span className="min-w-0 max-w-full truncate italic text-foreground/80">
+                    &ldquo;{submittedPrompt}&rdquo;
+                  </span>
+                  <span className="shrink-0 font-mono text-[11px] tabular-nums">
+                    {activePlan.confidence}% match
+                  </span>
+                </div>
+
+                <div className="flex min-w-0 flex-wrap items-start justify-between gap-2 pt-0.5">
                   <div className="min-w-0 flex-1 space-y-1">
+                    {/* Zero-Pill Typographic Metadata */}
                     <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                       <code className="font-mono font-semibold text-primary">
                         {activePlan.slashCommand}
                       </code>
-                      <span>·</span>
+                      <span aria-hidden="true">·</span>
                       <span>{activePlan.category}</span>
-                      <span>·</span>
-                      <span className="font-mono tabular-nums">
-                        {activePlan.confidence}% match
+                      <span aria-hidden="true">·</span>
+                      <span className={cn("font-medium", IMPACT_META[activePlan.impact].className)}>
+                        {IMPACT_META[activePlan.impact].label}
                       </span>
                     </div>
                     <CardTitle className="break-words text-base font-semibold">
                       {activePlan.title}
                     </CardTitle>
                   </div>
-                  <Badge
-                    variant="outline"
-                    className={cn("shrink-0 text-[11px]", IMPACT_META[activePlan.impact].className)}
-                  >
-                    {IMPACT_META[activePlan.impact].label}
-                  </Badge>
                 </div>
                 <CardDescription className="break-words text-xs leading-relaxed">
                   {activePlan.summary}
                 </CardDescription>
+
+                {/* Bynix-style Collapsible Sources Provenance Strip */}
+                {effectiveSources.length > 0 ? (
+                  <div className="pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setSourcesOpen((s) => !s)}
+                      className="inline-flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground transition hover:text-foreground"
+                    >
+                      <span>Sources checked ({effectiveSources.length})</span>
+                      {sourcesOpen ? (
+                        <ChevronUp className="h-3 w-3" />
+                      ) : (
+                        <ChevronDown className="h-3 w-3" />
+                      )}
+                    </button>
+                    {sourcesOpen ? (
+                      <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-foreground/80">
+                        {effectiveSources.map((src) => (
+                          <span key={src} className="inline-flex items-center gap-1">
+                            <CheckCircle2 className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
+                            <span>{src}</span>
+                          </span>
+                        ))}
+                      </div>
+                    ) : null}
+                  </div>
+                ) : null}
               </CardHeader>
 
               <CardContent className="min-w-0 space-y-4">
-                {/* Editable Parameter Inputs */}
+                {/* Editable Parameter Inputs (Flat surface contrast, no nested bordered clutter) */}
                 {activePlan.parameters.length > 0 ? (
-                  <div className="min-w-0 space-y-3 rounded-lg border border-border/70 bg-muted/30 p-3.5">
+                  <div className="min-w-0 space-y-3 rounded-lg bg-muted/40 p-3.5">
                     <div className="text-xs font-semibold text-foreground">
                       Review & Adjust Task Parameters
                     </div>
@@ -542,24 +981,21 @@ export function AiCopilotSurface({
                   </div>
                 ) : null}
 
-                {/* Step-by-Step Execution Checklist */}
-                <div className="space-y-2">
+                {/* Execution Checklist (Hairline dividers instead of card-in-card nesting) */}
+                <div className="space-y-2 border-t border-border/60 pt-3">
                   <div className="text-xs font-semibold text-foreground">
                     Execution Plan ({visibleSteps.length} steps)
                   </div>
-                  <div className="space-y-1.5">
+                  <div className="divide-y divide-border/50">
                     {visibleSteps.map((step, index) => (
-                      <div
-                        key={step.id}
-                        className="flex items-start gap-2.5 rounded-lg border border-border/60 bg-background px-3 py-2"
-                      >
+                      <div key={step.id} className="flex items-start gap-2.5 py-2">
                         <div className="mt-0.5 shrink-0">
                           {step.status === "completed" ? (
                             <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
                           ) : step.status === "blocked" ? (
                             <AlertTriangle className="h-4 w-4 text-destructive" />
                           ) : (
-                            <span className="flex h-4 w-4 items-center justify-center rounded-full border border-border bg-muted font-mono text-[10px] font-semibold text-foreground">
+                            <span className="flex h-4 w-4 items-center justify-center rounded-full bg-muted font-mono text-[10px] font-semibold text-foreground">
                               {index + 1}
                             </span>
                           )}
@@ -627,38 +1063,34 @@ export function AiCopilotSurface({
                   ) : null}
                 </div>
 
-                {/* Execution Result Summary */}
+                {/* Execution Result Summary + Tabular Metrics + Bynix Feedback Loop */}
                 {lastOutcome ? (
                   <div
                     className={cn(
-                      "min-w-0 space-y-2.5 rounded-lg border p-3.5",
+                      "min-w-0 space-y-3 rounded-lg border p-3.5",
                       lastOutcome.ok
                         ? "border-emerald-600/30 bg-emerald-500/10"
                         : "border-destructive/40 bg-destructive/10",
                     )}
                   >
-                    <div className="flex min-w-0 items-start justify-between gap-2">
-                      <div className="min-w-0 flex-1 space-y-0.5">
-                        <div className="flex items-start gap-1.5 text-xs font-semibold text-foreground">
-                          {lastOutcome.ok ? (
-                            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
-                          ) : (
-                            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />
-                          )}
-                          <span className="min-w-0 break-words">{lastOutcome.headline}</span>
-                        </div>
-                        <p className="break-words text-xs text-muted-foreground">
-                          {lastOutcome.detail}
-                        </p>
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="flex items-start gap-1.5 text-xs font-semibold text-foreground">
+                        {lastOutcome.ok ? (
+                          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                        ) : (
+                          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />
+                        )}
+                        <span className="min-w-0 break-words">{lastOutcome.headline}</span>
                       </div>
+                      <p className="break-words text-xs text-muted-foreground">
+                        {lastOutcome.detail}
+                      </p>
                     </div>
+
                     {lastOutcome.metrics && lastOutcome.metrics.length > 0 ? (
-                      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                      <div className="grid grid-cols-2 gap-3 border-t border-border/50 pt-2.5 sm:grid-cols-4">
                         {lastOutcome.metrics.map((m) => (
-                          <div
-                            key={m.label}
-                            className="min-w-0 rounded-md border border-border/70 bg-background px-2.5 py-1.5"
-                          >
+                          <div key={m.label} className="min-w-0">
                             <div className="truncate text-[10px] text-muted-foreground">{m.label}</div>
                             <div className="truncate font-mono text-xs font-semibold tabular-nums text-foreground">
                               {m.value}
@@ -667,10 +1099,57 @@ export function AiCopilotSurface({
                         ))}
                       </div>
                     ) : null}
+
+                    {/* Follow-up Prompts & Feedback Bar */}
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/50 pt-2.5 text-[11px]">
+                      {activePlan.followUpPrompts.length > 0 ? (
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="text-muted-foreground">Next:</span>
+                          {activePlan.followUpPrompts.map((fu) => (
+                            <button
+                              key={fu.label}
+                              type="button"
+                              onClick={() => analyzePromptText(fu.prompt)}
+                              className="rounded-md border border-border/70 bg-background px-2 py-0.5 text-[11px] font-medium text-foreground transition hover:border-primary/50"
+                            >
+                              {fu.label}
+                            </button>
+                          ))}
+                        </div>
+                      ) : <span />}
+
+                      <div className="flex items-center gap-1.5">
+                        {feedbackNotice ? (
+                          <span className="font-medium text-muted-foreground">
+                            Feedback saved. Thank you.
+                          </span>
+                        ) : (
+                          <>
+                            <span className="text-muted-foreground">Helpful?</span>
+                            <button
+                              type="button"
+                              aria-label="Thumbs up"
+                              onClick={() => handleFeedback("up")}
+                              className="rounded p-1 text-muted-foreground transition hover:bg-background hover:text-foreground"
+                            >
+                              <ThumbsUp className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              aria-label="Thumbs down"
+                              onClick={() => handleFeedback("down")}
+                              className="rounded p-1 text-muted-foreground transition hover:bg-background hover:text-foreground"
+                            >
+                              <ThumbsDown className="h-3.5 w-3.5" />
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    </div>
                   </div>
                 ) : null}
 
-                {/* Alternate Suggestions */}
+                {/* Related Workflows */}
                 {activePlan.suggestions.length > 0 ? (
                   <div className="flex min-w-0 flex-wrap items-center gap-2 border-t border-border/60 pt-3 text-xs">
                     <span className="text-[11px] text-muted-foreground">Related workflows:</span>
@@ -691,7 +1170,7 @@ export function AiCopilotSurface({
           ) : (
             /* Ambiguous / Empty Prompt Disambiguation State */
             <Card className="min-w-0 overflow-hidden border-border/80">
-              <CardHeader className="pb-3">
+              <CardHeader className="min-w-0 grid-cols-1 pb-3">
                 <CardTitle className="break-words text-base">{activePlan.title}</CardTitle>
                 <CardDescription className="break-words text-xs">{activePlan.summary}</CardDescription>
               </CardHeader>
@@ -729,10 +1208,10 @@ export function AiCopilotSurface({
           ) : null}
         </div>
 
-        {/* User Story Explorer & Run History Column */}
+        {/* Right: Role Workflow Stories + Audit History */}
         <div className={cn("min-w-0 space-y-4", !compact && "lg:col-span-5")}>
           <Card className="min-w-0 overflow-hidden border-border/80">
-            <CardHeader className="pb-3">
+            <CardHeader className="min-w-0 grid-cols-1 pb-3">
               <CardTitle className="break-words text-sm font-semibold">
                 {roleLabel} Prompt Workflows
               </CardTitle>
@@ -838,7 +1317,7 @@ function HistorySection({
 }) {
   return (
     <Card className="min-w-0 overflow-hidden border-border/80">
-      <CardHeader className="pb-2">
+      <CardHeader className="min-w-0 grid-cols-1 pb-2">
         <div className="flex min-w-0 items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-1.5">
             <History className="h-4 w-4 shrink-0 text-muted-foreground" />
@@ -958,7 +1437,8 @@ export function AiCopilotDrawer({
                 <span>{roleLabel} AI Task Copilot</span>
               </SheetTitle>
               <SheetDescription className="text-xs">
-                Execute {roleLabel.toLowerCase()} workflows via plain-language prompt or <kbd className="rounded border bg-muted px-1 font-mono text-[10px]">⌘J</kbd>.
+                Execute {roleLabel.toLowerCase()} workflows via plain-language prompt or{" "}
+                <kbd className="rounded border bg-muted px-1 font-mono text-[10px]">⌘J</kbd>.
               </SheetDescription>
             </div>
             {onOpenFullWorkspace ? (

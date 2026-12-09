@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useSyncExternalStore } from "react";
+import { useCallback, useMemo, useState, useSyncExternalStore } from "react";
 import {
   ARENA_CHALLENGERS_DIRECTORY,
   createBattleChallenge,
@@ -10,10 +10,17 @@ import {
   type BattleCompatibilityMode,
   type BattleDurationId,
   type CheckoutMethodId,
+  type CopilotModeId,
   type CopilotPlan,
   type CopilotPlanningContext,
 } from "@pfaas/platform-core";
-import type { AiCopilotSurfaceProps, CopilotExecutionOutcome } from "@pfaas/ui";
+import type {
+  AiCopilotSurfaceProps,
+  CopilotBriefingView,
+  CopilotContextSelector,
+  CopilotExecutionOutcome,
+  CopilotLiveSnapshot,
+} from "@pfaas/ui";
 import { usePlatform } from "./platform-context";
 import { usePropArenaPolicy, useTenantBattleMatches } from "./battle-arena-hook";
 import {
@@ -65,6 +72,9 @@ export function usePropCopilotSurfaceProps(): Omit<
   const { effectivePolicy, tenantConfig } = usePropArenaPolicy(tenantId, tenantName);
   const matches = useTenantBattleMatches(tenantId);
 
+  const [focusDesk, setFocusDesk] = useState<string>("all");
+
+  const firmStats = useMemo(() => getFirmStatistics(tenantId), [tenantId]);
   const pendingPayouts = useMemo(
     () => getTenantPayouts(tenantId).filter((p) => p.status === "pending"),
     [tenantId],
@@ -456,12 +466,129 @@ export function usePropCopilotSurfaceProps(): Omit<
     [navigate],
   );
 
+  const contextSelectors: CopilotContextSelector[] = useMemo(
+    () => [
+      {
+        id: "prop-desk-lens",
+        label: "Desk focus",
+        value: focusDesk,
+        options: [
+          { value: "all", label: `${tenantName} · Full Prop Desk` },
+          { value: "arena", label: "Battle Arena & Duels" },
+          { value: "risk", label: "Risk & Drawdown Breaches" },
+          { value: "payouts", label: "Withdrawals & KYC" },
+        ],
+        onChange: (val) => setFocusDesk(val),
+        modes: ["chat", "analyze", "review"],
+      },
+    ],
+    [focusDesk, tenantName],
+  );
+
+  const liveSnapshots: Partial<Record<CopilotModeId, CopilotLiveSnapshot>> = useMemo(
+    () => ({
+      analyze: {
+        title: `${tenantName} · Arena & Firm Economics`,
+        subtitle: effectivePolicy.crossChallengeEnabled ? "Cross-Challenge Enabled" : "Same-Challenge Only",
+        freshnessLabel: "Live · Tenant ledger synced",
+        metrics: [
+          { label: "Challenge Revenue", value: `$${firmStats.totalRevenue.toLocaleString(undefined, { maximumFractionDigits: 0 })}` },
+          { label: "Profit Margin", value: `${firmStats.profitMargin.toFixed(1)}%`, tone: "positive" },
+          { label: "Max Arena Stake", value: `$${effectivePolicy.effectiveMaxEntryFeeUsd}` },
+          { label: "Live Duels", value: String(liveDuelsCount) },
+        ],
+      },
+      briefing: {
+        title: `${tenantName} Risk & Payout Queues`,
+        subtitle: "Operational exceptions waiting review",
+        freshnessLabel: openBreaches.length > 0 ? "Open Exceptions" : "Queues Clear",
+        metrics: [
+          { label: "Open Breaches", value: String(openBreaches.length), tone: openBreaches.length > 0 ? "danger" : "positive" },
+          { label: "Pending Payouts", value: String(pendingPayouts.length), tone: pendingPayouts.length > 0 ? "warning" : "default" },
+          { label: "KYC Backlog", value: String(pendingKyc.length) },
+          { label: "Funded Accounts", value: String(firmStats.fundedAccounts) },
+        ],
+      },
+      review: {
+        title: `${tenantName} · Firm Health Audit`,
+        subtitle: `${firmStats.totalAccounts} active & evaluation accounts`,
+        freshnessLabel: "Fresh snapshot checked",
+        metrics: [
+          { label: "Net Margin", value: `$${firmStats.netProfit.toLocaleString(undefined, { maximumFractionDigits: 0 })}` },
+          { label: "Payout Ratio", value: `${firmStats.payoutRatio.toFixed(1)}%` },
+          { label: "Pending Withdrawal $", value: `$${pendingPayouts.reduce((s, p) => s + p.amount, 0).toLocaleString()}` },
+          { label: "Open Breaches", value: String(openBreaches.length) },
+        ],
+      },
+    }),
+    [
+      tenantName,
+      effectivePolicy,
+      firmStats,
+      liveDuelsCount,
+      openBreaches,
+      pendingPayouts,
+      pendingKyc,
+    ],
+  );
+
+  const briefingView: CopilotBriefingView = useMemo(
+    () => ({
+      title: "Risk, withdrawals & KYC queue",
+      subtitle: "Review live firm alerts and send any item straight into Copilot for resolution.",
+      searchPlaceholder: "Search trader, breach type, payout amount or KYC...",
+      sourceLabel: `${tenantName} operational queues`,
+      categories: ["All", "Breaches", "Payouts", "KYC", "High Impact"],
+      externalLabel: "Open Breaches Queue",
+      externalTarget: "breaches",
+      items: [
+        ...openBreaches.slice(0, 6).map((b) => ({
+          id: b.id,
+          timeLabel: b.severity.toUpperCase(),
+          dateLabel: b.accountId,
+          category: "Breaches",
+          badgeText: `Breach · ${b.type}`,
+          badgeTone: (b.severity === "critical" ? "high" : "medium") as "high" | "medium",
+          title: `${b.traderName} — ${b.rule}`,
+          meta: `Account ${b.accountId} · Triggered ${b.triggeredAt}`,
+          actionLabel: "Scan breach",
+          actionPrompt: `Scan open ${b.type.includes("daily") ? "daily drawdown" : "max drawdown"} breaches and inspect risk rules`,
+        })),
+        ...pendingPayouts.slice(0, 5).map((p) => ({
+          id: p.id,
+          timeLabel: `$${p.amount.toLocaleString()}`,
+          dateLabel: p.method,
+          category: "Payouts",
+          badgeText: `Payout · ${p.status}`,
+          badgeTone: (p.amount >= 3000 ? "high" : "medium") as "high" | "medium",
+          title: `${p.traderName} requested $${p.amount.toLocaleString()} (${p.profitSplit}% split)`,
+          meta: `${p.accountName ?? "Funded account"} · Settlement rail ${p.method}`,
+          actionLabel: "Review queue",
+          actionPrompt: `Show pending trader payouts over $${Math.max(500, Math.floor(p.amount / 2))} and open payout review queue`,
+        })),
+        ...pendingKyc.slice(0, 4).map((k) => ({
+          id: k.id,
+          timeLabel: k.riskLevel.toUpperCase(),
+          dateLabel: k.country,
+          category: "KYC",
+          badgeText: `KYC · ${k.status}`,
+          badgeTone: (k.riskLevel === "high" ? "high" : "low") as "high" | "low",
+          title: `${k.traderName} (${k.documentType})`,
+          meta: `Submitted ${k.submittedAt} · ${k.country} · Risk tier ${k.riskLevel}`,
+          actionLabel: "Inspect KYC",
+          actionPrompt: `Check pending ${k.riskLevel === "high" ? "high risk " : ""}KYC verifications holding funded payouts`,
+        })),
+      ],
+    }),
+    [tenantName, openBreaches, pendingPayouts, pendingKyc],
+  );
+
   return {
     role: "prop_admin",
     roleLabel: "Prop Firm Operator",
     headline: `${tenantName} AI Task Copilot`,
     description:
-      "Trigger sponsored Battle Arena duels, payout reviews, KYC checks, checkout rails, and risk scans using natural language.",
+      "Trigger sponsored Battle Arena duels, audit firm economics, triage breaches & withdrawals, toggle checkout rails, and adjust challenge plans.",
     contextChips: [
       { label: "Pending Payouts", value: String(pendingPayouts.length) },
       { label: "Open Breaches", value: String(openBreaches.length) },
@@ -469,6 +596,9 @@ export function usePropCopilotSurfaceProps(): Omit<
       { label: "Arena Duels", value: String(liveDuelsCount) },
     ],
     planningContext,
+    contextSelectors,
+    liveSnapshots,
+    briefingView,
     onExecutePlan,
     onNavigateDestination,
   };
