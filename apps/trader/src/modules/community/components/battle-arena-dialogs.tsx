@@ -683,9 +683,11 @@ export function AcceptBattleDialog({
 
 function BattleInspectorBody({
   match,
+  normalizationWeights,
   onClose,
 }: {
   match: BattleMatch;
+  normalizationWeights?: { returnWeight: number; drawdownPenalty: number; winRateBonus: number };
   onClose: () => void;
 }) {
   const { toast } = useToast();
@@ -734,11 +736,20 @@ function BattleInspectorBody({
     onClose();
   };
 
-  const samplePreview = computeNormalizedBattleScore({
-    returnPct: challenger.returnPct,
-    maxDrawdownUsedPct: challenger.maxDrawdownUsedPct,
-    winRatePct: challenger.winRatePct,
-  });
+  const weights = normalizationWeights ?? {
+    returnWeight: 10,
+    drawdownPenalty: 3,
+    winRateBonus: 0.15,
+  };
+
+  const samplePreview = computeNormalizedBattleScore(
+    {
+      returnPct: challenger.returnPct,
+      maxDrawdownUsedPct: challenger.maxDrawdownUsedPct,
+      winRatePct: challenger.winRatePct,
+    },
+    weights,
+  );
 
   return (
     <>
@@ -884,7 +895,8 @@ function BattleInspectorBody({
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-muted/20 px-3.5 py-2.5 text-muted-foreground">
           <span className="flex items-center gap-1.5">
             <ShieldCheck className="h-4 w-4 text-primary" />
-            Normalized Score Formula: (ROI% &times; 10) &minus; (MaxDD% &times; 3) + (Win% &times; 0.15)
+            Normalized Score Formula: (ROI% &times; {weights.returnWeight}) &minus; (MaxDD% &times;{" "}
+            {weights.drawdownPenalty}) + (Win% &times; {weights.winRateBonus})
             <span className="hidden font-mono text-[11px] sm:inline">
               [{samplePreview.toFixed(1)}]
             </span>
@@ -954,9 +966,11 @@ function BattleInspectorBody({
 
 export function BattleInspectorDialog({
   match,
+  normalizationWeights,
   onOpenChange,
 }: {
   match: BattleMatch | null;
+  normalizationWeights?: { returnWeight: number; drawdownPenalty: number; winRateBonus: number };
   onOpenChange: (next: boolean) => void;
 }) {
   return (
@@ -966,6 +980,7 @@ export function BattleInspectorDialog({
           <BattleInspectorBody
             key={match.id}
             match={match}
+            normalizationWeights={normalizationWeights}
             onClose={() => onOpenChange(false)}
           />
         )}

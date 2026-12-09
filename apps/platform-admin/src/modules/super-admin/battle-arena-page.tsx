@@ -342,7 +342,7 @@ export function BattleArenaModulePage() {
                 onCheckedChange={handleGlobalKillSwitch}
               />
               <span className="text-xs font-medium text-foreground">
-                {globalPolicy.globalKillSwitch ? "Global Kill-Switch Active" : "Platform Arena Live"}
+                {globalPolicy.globalKillSwitch ? "Global Kill-Switch Active" : "Kill-Switch Off · Live"}
               </span>
             </div>
           </div>

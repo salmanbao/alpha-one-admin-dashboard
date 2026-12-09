@@ -76,7 +76,7 @@ export function BattleArenaPage() {
   const store = useTraderStore();
   const activeAccount = getActiveAccount(store);
   const { toast } = useToast();
-  const { policy, tenantConfig, matches } = useTraderBattleArena();
+  const { globalPolicy, policy, tenantConfig, matches } = useTraderBattleArena();
 
   const traderId = store.profile.traderId;
   const traderName = store.profile.fullName;
@@ -540,6 +540,14 @@ export function BattleArenaPage() {
                             </span>
                           </>
                         )}
+                        {match.directTargetTraderId && (
+                          <>
+                            <span className="text-muted-foreground">·</span>
+                            <span className="font-semibold text-amber-700 dark:text-amber-400">
+                              Direct Invite
+                            </span>
+                          </>
+                        )}
                       </div>
                       <CardTitle className="text-base leading-snug">
                         {match.title}
@@ -824,6 +832,7 @@ export function BattleArenaPage() {
 
       <BattleInspectorDialog
         match={syncedInspectTarget}
+        normalizationWeights={globalPolicy.normalizationWeights}
         onOpenChange={(open) => !open && setInspectTarget(null)}
       />
     </div>
