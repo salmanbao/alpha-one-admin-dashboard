@@ -30,6 +30,20 @@ export interface CopilotParameterOption {
   label: string;
 }
 
+export interface CopilotParameterPreset {
+  label: string;
+  value: string | number | boolean;
+}
+
+export interface CopilotQuickAction {
+  id: string;
+  label: string;
+  hint: string;
+  prompt: string;
+  impact: CopilotImpactLevel;
+  autoRunIfSafe?: boolean;
+}
+
 export interface CopilotParameter {
   key: string;
   label: string;
@@ -40,6 +54,7 @@ export interface CopilotParameter {
   max?: number;
   step?: number;
   options?: CopilotParameterOption[];
+  presets?: CopilotParameterPreset[];
   hint?: string;
 }
 
@@ -253,6 +268,431 @@ export function getCopilotModesForRole(role: CopilotRole): CopilotModeDefinition
       freshnessNote: "Fresh snapshot checked when you send",
       guardrail: "Verifies real-time tenant entitlements, SLA standing, and platform overrides.",
       defaultPrompt: "Check tenant health and active modules for Alpha Capital",
+    },
+  ];
+}
+
+export function getQuickActionsForMode(
+  role: CopilotRole,
+  mode: CopilotModeId,
+): CopilotQuickAction[] {
+  if (role === "trader") {
+    if (mode === "analyze") {
+      return [
+        {
+          id: "tr-qa-xau",
+          label: "Analyze XAUUSD 15m",
+          hint: "Live spread, blackout check & 1% sizing",
+          prompt: "Analyze XAUUSD 15m setup, spread safety and key R:R levels",
+          impact: "read_only",
+          autoRunIfSafe: true,
+        },
+        {
+          id: "tr-qa-nas",
+          label: "Analyze NAS100 1H",
+          hint: "Index volatility & risk levels",
+          prompt: "Analyze NAS100 1H setup, spread safety and key R:R levels",
+          impact: "read_only",
+          autoRunIfSafe: true,
+        },
+        {
+          id: "tr-qa-eur",
+          label: "Analyze EURUSD 15m",
+          hint: "FX spread & session liquidity check",
+          prompt: "Analyze EURUSD 15m setup, spread safety and key R:R levels",
+          impact: "read_only",
+          autoRunIfSafe: true,
+        },
+        {
+          id: "tr-qa-size",
+          label: "Calculate 1% Lot Size",
+          hint: "Exact lots for 35 pip SL",
+          prompt: "Calculate lot size for 1% risk on XAUUSD with 35 pip SL",
+          impact: "read_only",
+          autoRunIfSafe: true,
+        },
+      ];
+    }
+    if (mode === "briefing") {
+      return [
+        {
+          id: "tr-qa-usd-news",
+          label: "Check USD High-Impact",
+          hint: "NFP, CPI & FOMC blackout windows",
+          prompt: "Check high-impact USD economic news windows impacting my account",
+          impact: "read_only",
+          autoRunIfSafe: true,
+        },
+        {
+          id: "tr-qa-cad-news",
+          label: "Check CAD Rate Events",
+          hint: "BOC rate statement & press conference",
+          prompt: "Check high-impact CAD economic news windows impacting my account",
+          impact: "read_only",
+          autoRunIfSafe: true,
+        },
+        {
+          id: "tr-qa-all-news",
+          label: "Full Blackout Check",
+          hint: "Check all upcoming restricted releases",
+          prompt: "Check high-impact USD & CAD economic news windows impacting my account",
+          impact: "read_only",
+          autoRunIfSafe: true,
+        },
+        {
+          id: "tr-qa-drawdown-news",
+          label: "Check Account Cushion",
+          hint: "Verify daily loss room before news",
+          prompt: "Check my remaining daily drawdown headroom and promotion progress",
+          impact: "read_only",
+          autoRunIfSafe: true,
+        },
+      ];
+    }
+    if (mode === "review") {
+      return [
+        {
+          id: "tr-qa-dd",
+          label: "Check Drawdown Cushion",
+          hint: "Daily & max floor room on active account",
+          prompt: "Check my remaining daily drawdown headroom and promotion progress",
+          impact: "read_only",
+          autoRunIfSafe: true,
+        },
+        {
+          id: "tr-qa-payout",
+          label: "Prepare Payout Request",
+          hint: "Checks KYC, flat positions & profit split",
+          prompt: "Request $1,500 payout on my funded account via default method",
+          impact: "high_impact",
+        },
+        {
+          id: "tr-qa-switch",
+          label: "Switch Active Account",
+          hint: "Move focus to Funded or Phase 1/2",
+          prompt: "Switch active workspace to my $200K Funded account",
+          impact: "operational",
+        },
+        {
+          id: "tr-qa-journal",
+          label: "Save Trade Lesson",
+          hint: "Record mindset & setup note",
+          prompt: "Log a calm XAUUSD London Breakout note in my trading journal",
+          impact: "operational",
+        },
+      ];
+    }
+    return [
+      {
+        id: "tr-qa-lot",
+        label: "Calculate Lot Size",
+        hint: "Solve safe lots for your risk %",
+        prompt: "Calculate lot size for 1% risk on XAUUSD with 35 pip SL",
+        impact: "read_only",
+        autoRunIfSafe: true,
+      },
+      {
+        id: "tr-qa-dd-chat",
+        label: "Check Drawdown Room",
+        hint: "Daily & trailing safety check",
+        prompt: "Check my remaining daily drawdown headroom and promotion progress",
+        impact: "read_only",
+        autoRunIfSafe: true,
+      },
+      {
+        id: "tr-qa-duel",
+        label: "Start Battle Duel",
+        hint: "Same or Cross-Challenge 1v1 match",
+        prompt: "Create a $100 Cross-Challenge battle duel for 72h",
+        impact: "operational",
+      },
+      {
+        id: "tr-qa-trade",
+        label: "Prepare Trade Ticket",
+        hint: "Stage BUY/SELL order safely",
+        prompt: "Stage BUY 0.5 lots XAUUSD with 30 pip SL in Web Terminal",
+        impact: "high_impact",
+      },
+    ];
+  }
+
+  if (role === "prop_admin") {
+    if (mode === "analyze") {
+      return [
+        {
+          id: "pf-qa-econ",
+          label: "Firm Revenue & Margin",
+          hint: "Challenge sales, payouts & net profit",
+          prompt: "Show firm revenue margin and funded account exposure digest",
+          impact: "read_only",
+          autoRunIfSafe: true,
+        },
+        {
+          id: "pf-qa-rules",
+          label: "Check Challenge Splits",
+          hint: "Audit 2-Step targets & split tiers",
+          prompt: "Configure 2-Step evaluation profit split tiers and drawdown limits",
+          impact: "read_only",
+          autoRunIfSafe: true,
+        },
+        {
+          id: "pf-qa-arena-policy",
+          label: "Update Arena Limits",
+          hint: "Adjust max wager cap & house rake",
+          prompt: "Set firm Battle Arena max stake to $300 and request Cross-Challenge unlock",
+          impact: "operational",
+        },
+        {
+          id: "pf-qa-payouts-an",
+          label: "Audit Pending Payouts",
+          hint: "Inspect withdrawals & KYC holds",
+          prompt: "Show pending trader payouts over $2,000 and open payout review queue",
+          impact: "read_only",
+          autoRunIfSafe: true,
+        },
+      ];
+    }
+    if (mode === "briefing") {
+      return [
+        {
+          id: "pf-qa-breach",
+          label: "Scan Risk Breaches",
+          hint: "Count open daily & max drawdown alerts",
+          prompt: "Scan open daily drawdown breaches and inspect risk rules",
+          impact: "read_only",
+          autoRunIfSafe: true,
+        },
+        {
+          id: "pf-qa-kyc",
+          label: "Check KYC Backlog",
+          hint: "Find identity reviews holding payouts",
+          prompt: "Check pending KYC verifications holding funded payouts",
+          impact: "read_only",
+          autoRunIfSafe: true,
+        },
+        {
+          id: "pf-qa-payouts-br",
+          label: "Review Payout Queue",
+          hint: "Triage pending trader withdrawals",
+          prompt: "Show pending trader payouts over $2,000 and open payout review queue",
+          impact: "read_only",
+          autoRunIfSafe: true,
+        },
+        {
+          id: "pf-qa-checkout-br",
+          label: "Toggle Checkout Rail",
+          hint: "Turn Cards, Crypto or Wire on/off",
+          prompt: "Enable Crypto checkout method for challenge buyers",
+          impact: "operational",
+        },
+      ];
+    }
+    if (mode === "review") {
+      return [
+        {
+          id: "pf-qa-payout-rev",
+          label: "Check Payouts > $2K",
+          hint: "Surface large pending withdrawals",
+          prompt: "Show pending trader payouts over $2,000 and open payout review queue",
+          impact: "read_only",
+          autoRunIfSafe: true,
+        },
+        {
+          id: "pf-qa-kyc-high",
+          label: "High-Risk KYC Queue",
+          hint: "Inspect flagged verification cases",
+          prompt: "Check pending high risk KYC verifications holding funded payouts",
+          impact: "read_only",
+          autoRunIfSafe: true,
+        },
+        {
+          id: "pf-qa-breach-rev",
+          label: "Max Drawdown Scan",
+          hint: "Check max loss violations",
+          prompt: "Scan open max drawdown breaches and inspect risk rules",
+          impact: "read_only",
+          autoRunIfSafe: true,
+        },
+        {
+          id: "pf-qa-econ-rev",
+          label: "Firm Health Snapshot",
+          hint: "Payout ratio & funded exposure",
+          prompt: "Show firm revenue margin and funded account exposure digest",
+          impact: "read_only",
+          autoRunIfSafe: true,
+        },
+      ];
+    }
+    return [
+      {
+        id: "pf-qa-sponsor",
+        label: "Publish Sponsored Duel",
+        hint: "Launch a $100 + $250 bonus duel",
+        prompt: "Create a $100 Cross-Challenge Battle Arena duel for 72h",
+        impact: "operational",
+      },
+      {
+        id: "pf-qa-payouts",
+        label: "Check Pending Payouts",
+        hint: "Review trader withdrawal liability",
+        prompt: "Show pending trader payouts over $2,000 and open payout review queue",
+        impact: "read_only",
+        autoRunIfSafe: true,
+      },
+      {
+        id: "pf-qa-breaches",
+        label: "Scan Open Breaches",
+        hint: "Surface daily & max drawdown alerts",
+        prompt: "Scan open daily drawdown breaches and inspect risk rules",
+        impact: "read_only",
+        autoRunIfSafe: true,
+      },
+      {
+        id: "pf-qa-checkout",
+        label: "Update Checkout Rail",
+        hint: "Enable or disable payment methods",
+        prompt: "Enable Crypto checkout method for challenge buyers",
+        impact: "operational",
+      },
+    ];
+  }
+
+  // Platform Super Admin
+  if (mode === "analyze") {
+    return [
+      {
+        id: "pa-qa-payout-ex",
+        label: "Payout Exceptions",
+        hint: "Audit stuck & compliance-held payouts",
+        prompt: "Inspect cross-tenant payout exceptions and compliance holds",
+        impact: "read_only",
+        autoRunIfSafe: true,
+      },
+      {
+        id: "pa-qa-alpha",
+        label: "Inspect Alpha Capital",
+        hint: "Active modules, tier & Arena caps",
+        prompt: "Check tenant health and active modules for Alpha Capital",
+        impact: "read_only",
+        autoRunIfSafe: true,
+      },
+      {
+        id: "pa-qa-beta",
+        label: "Inspect Beta Trading",
+        hint: "Active modules, tier & Arena caps",
+        prompt: "Check tenant health and active modules for Beta Trading",
+        impact: "read_only",
+        autoRunIfSafe: true,
+      },
+      {
+        id: "pa-qa-audit",
+        label: "Maker-Checker Digest",
+        hint: "Summarize open approvals & audit log",
+        prompt: "Summarize pending approvals and open auditor evidence pack",
+        impact: "read_only",
+        autoRunIfSafe: true,
+      },
+    ];
+  }
+  if (mode === "briefing") {
+    return [
+      {
+        id: "pa-qa-ops-new",
+        label: "Queue Urgent Ops Task",
+        hint: "Add priority task to Operations Inbox",
+        prompt: "Create high priority ops task to audit payout exceptions before settlement",
+        impact: "operational",
+      },
+      {
+        id: "pa-qa-ops-clear",
+        label: "Clear Open Ops Tasks",
+        hint: "Mark queued ops items reviewed",
+        prompt: "Clear and review all open platform ops tasks",
+        impact: "operational",
+      },
+      {
+        id: "pa-qa-payout-br",
+        label: "Audit Payout Holds",
+        hint: "Inspect cross-tenant settlement holds",
+        prompt: "Inspect cross-tenant payout exceptions and compliance holds",
+        impact: "read_only",
+        autoRunIfSafe: true,
+      },
+      {
+        id: "pa-qa-kill",
+        label: "Manage Kill Switch",
+        hint: "Halt or restore a fleet module safely",
+        prompt: "Engage fleet kill switch for Battle Arena due to feed latency",
+        impact: "high_impact",
+      },
+    ];
+  }
+  if (mode === "review") {
+    return [
+      {
+        id: "pa-qa-rev-alpha",
+        label: "Review Alpha Capital",
+        hint: "Modules, SLA & Battle Arena limits",
+        prompt: "Check tenant health and active modules for Alpha Capital",
+        impact: "read_only",
+        autoRunIfSafe: true,
+      },
+      {
+        id: "pa-qa-rev-beta",
+        label: "Review Beta Trading",
+        hint: "Modules, SLA & Battle Arena limits",
+        prompt: "Check tenant health and active modules for Beta Trading",
+        impact: "read_only",
+        autoRunIfSafe: true,
+      },
+      {
+        id: "pa-qa-rev-gamma",
+        label: "Review Gamma Futures",
+        hint: "Modules, SLA & Battle Arena limits",
+        prompt: "Check tenant health and active modules for Gamma Futures",
+        impact: "read_only",
+        autoRunIfSafe: true,
+      },
+      {
+        id: "pa-qa-rev-audit",
+        label: "Pending Approvals",
+        hint: "Inspect Maker-Checker queue",
+        prompt: "Summarize pending approvals and open auditor evidence pack",
+        impact: "read_only",
+        autoRunIfSafe: true,
+      },
+    ];
+  }
+  return [
+    {
+      id: "pa-qa-arena",
+      label: "Configure Battle Arena",
+      hint: "Allow Cross-Challenge & set stake cap",
+      prompt: "Enable Cross-Challenge Battle Arena for Alpha Capital with $500 max wager",
+      impact: "operational",
+    },
+    {
+      id: "pa-qa-rail",
+      label: "Approve Checkout Rail",
+      hint: "Provision Apple / Google Pay or Crypto",
+      prompt: "Approve Apple / Google Pay checkout request for Alpha Capital",
+      impact: "operational",
+    },
+    {
+      id: "pa-qa-health",
+      label: "Check Tenant Health",
+      hint: "Verify enabled modules & switches",
+      prompt: "Check tenant health and active modules for Alpha Capital",
+      impact: "read_only",
+      autoRunIfSafe: true,
+    },
+    {
+      id: "pa-qa-exceptions",
+      label: "Check Payout Exceptions",
+      hint: "Inspect failed & held settlements",
+      prompt: "Inspect cross-tenant payout exceptions and compliance holds",
+      impact: "read_only",
+      autoRunIfSafe: true,
     },
   ];
 }
@@ -1007,6 +1447,7 @@ function buildPlanFromStory(
           label: "Allow Cross-Challenge Duels",
           type: "boolean",
           value: allowCross,
+          hint: "Lets traders duel across different challenge sizes using normalized % returns.",
         },
         {
           key: "maxStakeUsd",
@@ -1017,6 +1458,13 @@ function buildPlanFromStory(
           min: 25,
           max: 2000,
           step: 25,
+          presets: [
+            { label: "$100", value: 100 },
+            { label: "$250", value: 250 },
+            { label: "$500", value: 500 },
+            { label: "$1,000", value: 1000 },
+          ],
+          hint: "Maximum entry wager allowed per Battle Arena match at this prop firm.",
         },
         {
           key: "approvePendingRequest",
@@ -1195,7 +1643,21 @@ function buildPlanFromStory(
             { value: "bank-transfer", label: "Bank Wire / SEPA" },
           ],
         },
-        { key: "minAmountUsd", label: "Minimum Exception Amount", type: "number", value: 1000, unit: "USD", min: 0, max: 50000, step: 500 },
+        {
+          key: "minAmountUsd",
+          label: "Minimum Exception Amount",
+          type: "number",
+          value: 1000,
+          unit: "USD",
+          min: 0,
+          max: 50000,
+          step: 500,
+          presets: [
+            { label: "All ($0+)", value: 0 },
+            { label: "$1,000+", value: 1000 },
+            { label: "$5,000+", value: 5000 },
+          ],
+        },
       ];
       steps = [
         { id: "s1", title: "Aggregate cross-tenant exception queues", detail: "Scan failed, stuck, and compliance-held withdrawals.", status: "ready" },
@@ -1269,7 +1731,23 @@ function buildPlanFromStory(
             { value: "cross_challenge", label: "Cross-Challenge Open" },
           ],
         },
-        { key: "stakeUsd", label: "Entry Stake / Bounty", type: "number", value: stake, unit: "USD", min: 10, max: 1000, step: 25 },
+        {
+          key: "stakeUsd",
+          label: "Entry Stake / Bounty",
+          type: "number",
+          value: stake,
+          unit: "USD",
+          min: 10,
+          max: 1000,
+          step: 25,
+          presets: [
+            { label: "$50", value: 50 },
+            { label: "$100", value: 100 },
+            { label: "$250", value: 250 },
+            { label: "$500", value: 500 },
+          ],
+          hint: "Entry wager matched by competitors. Firm bonus adds extra prize pool.",
+        },
         {
           key: "durationId",
           label: "Duel Duration",
@@ -1295,8 +1773,36 @@ function buildPlanFromStory(
       const maxStake = extractNumber(prompt, [/\$(\d+(?:,\d+)*)/i, /(\d+)\s*(?:max|cap|limit)/i], 300, 25, 2000);
       const requestUnlock = lower.includes("unlock") || lower.includes("request") || lower.includes("cross");
       parameters = [
-        { key: "maxStakeUsd", label: "Max Entry Wager Cap", type: "number", value: maxStake, unit: "USD", min: 25, max: 2000, step: 25 },
-        { key: "rakePct", label: "Firm House Rake", type: "number", value: 10, unit: "%", min: 5, max: 20, step: 1 },
+        {
+          key: "maxStakeUsd",
+          label: "Max Entry Wager Cap",
+          type: "number",
+          value: maxStake,
+          unit: "USD",
+          min: 25,
+          max: 2000,
+          step: 25,
+          presets: [
+            { label: "$150", value: 150 },
+            { label: "$300", value: 300 },
+            { label: "$500", value: 500 },
+          ],
+        },
+        {
+          key: "rakePct",
+          label: "Firm House Rake",
+          type: "number",
+          value: 10,
+          unit: "%",
+          min: 5,
+          max: 20,
+          step: 1,
+          presets: [
+            { label: "5%", value: 5 },
+            { label: "10%", value: 10 },
+            { label: "15%", value: 15 },
+          ],
+        },
         { key: "submitCrossRequest", label: "Submit Cross-Challenge Unlock Request to Platform", type: "boolean", value: requestUnlock },
       ];
       steps = [
@@ -1309,7 +1815,22 @@ function buildPlanFromStory(
     case "prop_triage_pending_payouts": {
       const threshold = extractNumber(prompt, [/\$?(\d+(?:,\d+)*)/i], 0, 0, 100000);
       parameters = [
-        { key: "minAmountUsd", label: "Filter Minimum Amount", type: "number", value: threshold, unit: "USD", min: 0, max: 100000, step: 250 },
+        {
+          key: "minAmountUsd",
+          label: "Filter Minimum Amount",
+          type: "number",
+          value: threshold,
+          unit: "USD",
+          min: 0,
+          max: 100000,
+          step: 250,
+          presets: [
+            { label: "All ($0+)", value: 0 },
+            { label: "$1,000+", value: 1000 },
+            { label: "$2,000+", value: 2000 },
+            { label: "$5,000+", value: 5000 },
+          ],
+        },
         { key: "checkKyc", label: "Flag Unverified KYC Traders", type: "boolean", value: true },
       ];
       steps = [
@@ -1454,7 +1975,22 @@ function buildPlanFromStory(
             { value: "4H", label: "4H Structure" },
           ],
         },
-        { key: "riskPct", label: "Reference Risk Budget", type: "number", value: riskPct, unit: "%", min: 0.25, max: 3, step: 0.25 },
+        {
+          key: "riskPct",
+          label: "Reference Risk Budget",
+          type: "number",
+          value: riskPct,
+          unit: "%",
+          min: 0.25,
+          max: 3,
+          step: 0.25,
+          presets: [
+            { label: "0.5%", value: 0.5 },
+            { label: "1%", value: 1 },
+            { label: "1.5%", value: 1.5 },
+            { label: "2%", value: 2 },
+          ],
+        },
       ];
       steps = [
         { id: "s1", title: `Read live ${symbol} broker quote & spread`, detail: "Check Bid/Ask spread, session state, and volatility.", status: "ready" },
@@ -1514,8 +2050,39 @@ function buildPlanFromStory(
             { value: "BTCUSD", label: "BTCUSD" },
           ],
         },
-        { key: "riskPct", label: "Account Risk %", type: "number", value: riskPct, unit: "%", min: 0.1, max: 5, step: 0.25 },
-        { key: "stopLossPips", label: "Stop Loss Distance", type: "number", value: slPips, unit: "pips", min: 2, max: 500, step: 5 },
+        {
+          key: "riskPct",
+          label: "Account Risk %",
+          type: "number",
+          value: riskPct,
+          unit: "%",
+          min: 0.1,
+          max: 5,
+          step: 0.25,
+          presets: [
+            { label: "0.5%", value: 0.5 },
+            { label: "1%", value: 1 },
+            { label: "1.5%", value: 1.5 },
+            { label: "2%", value: 2 },
+          ],
+          hint: "Percent of current balance risked if stop-loss hits.",
+        },
+        {
+          key: "stopLossPips",
+          label: "Stop Loss Distance",
+          type: "number",
+          value: slPips,
+          unit: "pips",
+          min: 2,
+          max: 500,
+          step: 5,
+          presets: [
+            { label: "20 pips", value: 20 },
+            { label: "35 pips", value: 35 },
+            { label: "50 pips", value: 50 },
+            { label: "80 pips", value: 80 },
+          ],
+        },
       ];
       steps = [
         { id: "s1", title: "Read active account equity & daily loss limit", detail: `Check headroom on ${context?.activeAccountId ?? "active account"}.`, status: "ready" },
@@ -1538,8 +2105,24 @@ function buildPlanFromStory(
             { value: "same_challenge", label: "Same-Challenge Mirror" },
             { value: "cross_challenge", label: "Cross-Challenge Open" },
           ],
+          hint: "Cross-Challenge scores competitors fairly by % return regardless of account size.",
         },
-        { key: "stakeUsd", label: "Entry Stake", type: "number", value: stake, unit: "USD", min: 10, max: 500, step: 25 },
+        {
+          key: "stakeUsd",
+          label: "Entry Stake",
+          type: "number",
+          value: stake,
+          unit: "USD",
+          min: 10,
+          max: 500,
+          step: 25,
+          presets: [
+            { label: "$25", value: 25 },
+            { label: "$50", value: 50 },
+            { label: "$100", value: 100 },
+            { label: "$250", value: 250 },
+          ],
+        },
         {
           key: "durationId",
           label: "Battle Window",
@@ -1576,7 +2159,23 @@ function buildPlanFromStory(
       const amount = extractNumber(prompt, [/\$(\d+(?:,\d+)*)/i, /(\d+(?:,\d+)*)\s*(?:usd|payout|withdraw)/i], 1500, 50, 50000);
       confirmationPrompt = `Confirm submitting a $${amount.toLocaleString()} withdrawal request from your funded account (requires KYC verified & flat open positions).`;
       parameters = [
-        { key: "amountUsd", label: "Gross Withdrawal Amount", type: "number", value: amount, unit: "USD", min: 50, max: 50000, step: 100 },
+        {
+          key: "amountUsd",
+          label: "Gross Withdrawal Amount",
+          type: "number",
+          value: amount,
+          unit: "USD",
+          min: 50,
+          max: 50000,
+          step: 100,
+          presets: [
+            { label: "$500", value: 500 },
+            { label: "$1,500", value: 1500 },
+            { label: "$3,000", value: 3000 },
+            { label: "$5,000", value: 5000 },
+          ],
+          hint: "Requires verified KYC and 0 open trades on your funded account.",
+        },
         { key: "autoSwitchFunded", label: "Use Primary Funded Account Automatically", type: "boolean", value: true },
       ];
       steps = [
@@ -1627,9 +2226,38 @@ function buildPlanFromStory(
             { value: "SELL", label: "SELL (Short)" },
           ],
         },
-        { key: "lots", label: "Lot Size", type: "number", value: lots, unit: "lots", min: 0.01, max: 20, step: 0.05 },
-        { key: "stopLossPips", label: "Stop Loss Distance", type: "number", value: slPips, unit: "pips", min: 5, max: 300, step: 5 },
-        { key: "placeOrder", label: "Execute Simulated Order Immediately", type: "boolean", value: executeNow },
+        {
+          key: "lots",
+          label: "Lot Size",
+          type: "number",
+          value: lots,
+          unit: "lots",
+          min: 0.01,
+          max: 20,
+          step: 0.05,
+          presets: [
+            { label: "0.25", value: 0.25 },
+            { label: "0.50", value: 0.5 },
+            { label: "1.0", value: 1 },
+            { label: "2.0", value: 2 },
+          ],
+        },
+        {
+          key: "stopLossPips",
+          label: "Stop Loss Distance",
+          type: "number",
+          value: slPips,
+          unit: "pips",
+          min: 5,
+          max: 300,
+          step: 5,
+          presets: [
+            { label: "20 pips", value: 20 },
+            { label: "30 pips", value: 30 },
+            { label: "50 pips", value: 50 },
+          ],
+        },
+        { key: "placeOrder", label: "Execute Simulated Order Immediately", type: "boolean", value: executeNow, hint: "Leave off to stage safely in Web Terminal without placing immediately." },
       ];
       steps = [
         { id: "s1", title: "Check active high-impact news blackout", detail: "Verify trading window before staging ticket.", status: "ready" },
@@ -1833,9 +2461,27 @@ function deriveFollowUps(
     ];
   }
   if (story.role === "prop_admin") {
+    if (story.intentId === "prop_scan_breaches_risk") {
+      return [
+        { label: "Check pending payouts", prompt: "Show pending trader payouts over $2,000 and open payout review queue" },
+        { label: "Inspect KYC backlog", prompt: "Check pending KYC verifications holding funded payouts" },
+      ];
+    }
+    if (story.intentId === "prop_launch_sponsored_duel" || story.intentId === "prop_update_arena_mode") {
+      return [
+        { label: "Check firm economics", prompt: "Show firm revenue margin and funded account exposure digest" },
+        { label: "Scan open breaches", prompt: "Scan open daily drawdown breaches and inspect risk rules" },
+      ];
+    }
     return [
       { label: "Scan open breaches", prompt: "Scan open daily drawdown breaches and inspect risk rules" },
-      { label: "Check pending payouts", prompt: "Show pending trader payouts over $2,000 and open payout review queue" },
+      { label: "Sponsor $100 duel", prompt: "Create a $100 Cross-Challenge Battle Arena duel for 72h" },
+    ];
+  }
+  if (story.intentId === "platform_configure_arena_tenant" || story.intentId === "platform_checkout_rail_approval") {
+    return [
+      { label: "Check tenant health", prompt: "Check tenant health and active modules for Alpha Capital" },
+      { label: "Maker-checker digest", prompt: "Summarize pending approvals and open auditor evidence pack" },
     ];
   }
   return [

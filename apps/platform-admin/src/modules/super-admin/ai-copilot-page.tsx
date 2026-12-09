@@ -1,8 +1,7 @@
 "use client";
 
-import { Sparkles } from "lucide-react";
 import { AiCopilotSurface } from "@pfaas/ui";
-import { Page, PageContent, PageHeader } from "@/components/platform/page";
+import { Page, PageContent } from "@/components/platform/page";
 import { usePlatformCopilotSurfaceProps } from "@/lib/platform/ai-copilot-hook";
 
 export function AiCopilotPage() {
@@ -10,11 +9,6 @@ export function AiCopilotPage() {
 
   return (
     <Page>
-      <PageHeader
-        title="AI Task Copilot"
-        description="Run cross-tenant operations, Battle Arena provisioning, kill-switches, and payout audits using plain-language prompts."
-        icon={Sparkles}
-      />
       <PageContent>
         <AiCopilotSurface {...surfaceProps} />
       </PageContent>

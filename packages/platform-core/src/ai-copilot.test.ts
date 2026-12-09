@@ -4,6 +4,7 @@ import {
   COPILOT_USER_STORIES,
   getCopilotHistorySnapshot,
   getCopilotModesForRole,
+  getQuickActionsForMode,
   getUserStoriesForRole,
   planCopilotPrompt,
   recordCopilotRun,
@@ -20,6 +21,10 @@ test("each dashboard role has 8 distinct user stories covering its domain", () =
     assert.equal(intents.size, 8, `Expected unique intentIds for ${role}`);
     const modes = getCopilotModesForRole(role);
     assert.equal(modes.length, 4, `Expected 4 modes for ${role}`);
+    for (const m of modes) {
+      const quick = getQuickActionsForMode(role, m.id);
+      assert.equal(quick.length, 4, `Expected 4 quick actions for ${role}/${m.id}`);
+    }
   }
   assert.equal(COPILOT_USER_STORIES.length, 24);
 });
@@ -39,10 +44,9 @@ test("platform_admin prompt extracts kill-switch and cross-challenge parameters 
     arenaPlan.parameters.find((p) => p.key === "allowCrossChallenge")?.value,
     true,
   );
-  assert.equal(
-    arenaPlan.parameters.find((p) => p.key === "maxStakeUsd")?.value,
-    750,
-  );
+  const maxStakeParam = arenaPlan.parameters.find((p) => p.key === "maxStakeUsd");
+  assert.equal(maxStakeParam?.value, 750);
+  assert.ok((maxStakeParam?.presets?.length ?? 0) >= 3);
 
   const killPlan = planCopilotPrompt(
     "platform_admin",
@@ -63,7 +67,9 @@ test("prop_admin slash command and natural language extract Battle Arena & check
   );
   assert.equal(duelPlan.matched, true);
   assert.equal(duelPlan.intentId, "prop_launch_sponsored_duel");
-  assert.equal(duelPlan.parameters.find((p) => p.key === "stakeUsd")?.value, 250);
+  const stakeParam = duelPlan.parameters.find((p) => p.key === "stakeUsd");
+  assert.equal(stakeParam?.value, 250);
+  assert.ok((stakeParam?.presets?.length ?? 0) >= 3);
   assert.equal(
     duelPlan.parameters.find((p) => p.key === "compatibilityMode")?.value,
     "same_challenge",
@@ -90,7 +96,9 @@ test("trader prompt parses lot sizing, battle duels, market analysis, news brief
   assert.equal(sizePlan.intentId, "trader_calculate_lot_size");
   assert.equal(sizePlan.requiresConfirmation, false);
   assert.equal(sizePlan.parameters.find((p) => p.key === "symbol")?.value, "XAUUSD");
-  assert.equal(sizePlan.parameters.find((p) => p.key === "riskPct")?.value, 1.5);
+  const riskParam = sizePlan.parameters.find((p) => p.key === "riskPct");
+  assert.equal(riskParam?.value, 1.5);
+  assert.ok((riskParam?.presets?.length ?? 0) >= 3);
   assert.equal(sizePlan.parameters.find((p) => p.key === "stopLossPips")?.value, 40);
   assert.ok(sizePlan.sourcesChecked.length >= 2);
   assert.ok(sizePlan.followUpPrompts.length >= 2);

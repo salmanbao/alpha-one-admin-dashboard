@@ -228,7 +228,7 @@ export function usePropCopilotSurfaceProps(): Omit<
               tenantName,
               requestedCapability: "unlock_cross_challenge",
               requestedCapUsd: maxEntryFeeUsd,
-              justification: "Requested via Prop Firm Admin AI Copilot",
+              justification: `Requested by ${actor} for ${tenantName}`,
               requestedBy: actor,
             });
             reqId = req.id;
@@ -485,52 +485,128 @@ export function usePropCopilotSurfaceProps(): Omit<
     [focusDesk, tenantName],
   );
 
-  const liveSnapshots: Partial<Record<CopilotModeId, CopilotLiveSnapshot>> = useMemo(
-    () => ({
-      analyze: {
-        title: `${tenantName} · Arena & Firm Economics`,
-        subtitle: effectivePolicy.crossChallengeEnabled ? "Cross-Challenge Enabled" : "Same-Challenge Only",
-        freshnessLabel: "Live · Tenant ledger synced",
-        metrics: [
-          { label: "Challenge Revenue", value: `$${firmStats.totalRevenue.toLocaleString(undefined, { maximumFractionDigits: 0 })}` },
-          { label: "Profit Margin", value: `${firmStats.profitMargin.toFixed(1)}%`, tone: "positive" },
-          { label: "Max Arena Stake", value: `$${effectivePolicy.effectiveMaxEntryFeeUsd}` },
-          { label: "Live Duels", value: String(liveDuelsCount) },
-        ],
-      },
+  const deskLabelMap: Record<string, string> = {
+    all: "Full Prop Desk",
+    arena: "Battle Arena & Duels",
+    risk: "Risk & Drawdown Breaches",
+    payouts: "Withdrawals & KYC",
+  };
+  const focusDeskLabel = deskLabelMap[focusDesk] ?? "Full Prop Desk";
+
+  const liveSnapshots: Partial<Record<CopilotModeId, CopilotLiveSnapshot>> = useMemo(() => {
+    const totalPendingUsd = pendingPayouts.reduce((s, p) => s + p.amount, 0);
+    const analyzeSnapshot: CopilotLiveSnapshot =
+      focusDesk === "arena"
+        ? {
+            title: `${tenantName} · Battle Arena & Duels`,
+            subtitle: effectivePolicy.crossChallengeEnabled
+              ? "Cross-Challenge Open + Same-Challenge"
+              : "Same-Challenge Mirror only",
+            freshnessLabel: "Live · Arena lobby synced",
+            metrics: [
+              { label: "Live Duels", value: String(liveDuelsCount), tone: "positive" },
+              { label: "Max Entry Cap", value: `$${effectivePolicy.effectiveMaxEntryFeeUsd}` },
+              { label: "House Rake", value: `${tenantConfig.defaultRakePct}%` },
+              { label: "Pending Breaches", value: String(openBreaches.length) },
+            ],
+          }
+        : focusDesk === "risk"
+          ? {
+              title: `${tenantName} · Risk & Breaches Desk`,
+              subtitle: `${openBreaches.length} open breach alert(s)`,
+              freshnessLabel: openBreaches.length > 0 ? "Needs review" : "All clear",
+              metrics: [
+                {
+                  label: "Open Breaches",
+                  value: String(openBreaches.length),
+                  tone: openBreaches.length > 0 ? "danger" : "positive",
+                },
+                { label: "Active Accounts", value: String(firmStats.totalAccounts) },
+                { label: "Funded Accounts", value: String(firmStats.fundedAccounts) },
+                { label: "Payout Ratio", value: `${firmStats.payoutRatio.toFixed(1)}%` },
+              ],
+            }
+          : focusDesk === "payouts"
+            ? {
+                title: `${tenantName} · Withdrawals & KYC Desk`,
+                subtitle: `${pendingPayouts.length} payout(s) & ${pendingKyc.length} KYC check(s) queued`,
+                freshnessLabel: "Live · Settlement queue synced",
+                metrics: [
+                  {
+                    label: "Pending Payouts",
+                    value: String(pendingPayouts.length),
+                    tone: pendingPayouts.length > 0 ? "warning" : "positive",
+                  },
+                  { label: "Pending Value", value: `$${totalPendingUsd.toLocaleString()}` },
+                  { label: "KYC Waiting", value: String(pendingKyc.length) },
+                  { label: "Profit Margin", value: `${firmStats.profitMargin.toFixed(1)}%` },
+                ],
+              }
+            : {
+                title: `${tenantName} · ${focusDeskLabel}`,
+                subtitle: effectivePolicy.crossChallengeEnabled
+                  ? "Cross-Challenge Enabled"
+                  : "Same-Challenge Only",
+                freshnessLabel: "Live · Firm data synced",
+                metrics: [
+                  {
+                    label: "Challenge Revenue",
+                    value: `$${firmStats.totalRevenue.toLocaleString(undefined, { maximumFractionDigits: 0 })}`,
+                  },
+                  { label: "Profit Margin", value: `${firmStats.profitMargin.toFixed(1)}%`, tone: "positive" },
+                  { label: "Max Arena Stake", value: `$${effectivePolicy.effectiveMaxEntryFeeUsd}` },
+                  { label: "Live Duels", value: String(liveDuelsCount) },
+                ],
+              };
+
+    return {
+      analyze: analyzeSnapshot,
       briefing: {
         title: `${tenantName} Risk & Payout Queues`,
-        subtitle: "Operational exceptions waiting review",
-        freshnessLabel: openBreaches.length > 0 ? "Open Exceptions" : "Queues Clear",
+        subtitle: "Open items waiting for operator review",
+        freshnessLabel: openBreaches.length > 0 ? "Open Items" : "Queues Clear",
         metrics: [
-          { label: "Open Breaches", value: String(openBreaches.length), tone: openBreaches.length > 0 ? "danger" : "positive" },
-          { label: "Pending Payouts", value: String(pendingPayouts.length), tone: pendingPayouts.length > 0 ? "warning" : "default" },
+          {
+            label: "Open Breaches",
+            value: String(openBreaches.length),
+            tone: openBreaches.length > 0 ? "danger" : "positive",
+          },
+          {
+            label: "Pending Payouts",
+            value: String(pendingPayouts.length),
+            tone: pendingPayouts.length > 0 ? "warning" : "default",
+          },
           { label: "KYC Backlog", value: String(pendingKyc.length) },
           { label: "Funded Accounts", value: String(firmStats.fundedAccounts) },
         ],
       },
       review: {
-        title: `${tenantName} · Firm Health Audit`,
+        title: `${tenantName} · ${focusDeskLabel}`,
         subtitle: `${firmStats.totalAccounts} active & evaluation accounts`,
         freshnessLabel: "Fresh snapshot checked",
         metrics: [
-          { label: "Net Margin", value: `$${firmStats.netProfit.toLocaleString(undefined, { maximumFractionDigits: 0 })}` },
+          {
+            label: "Net Margin",
+            value: `$${firmStats.netProfit.toLocaleString(undefined, { maximumFractionDigits: 0 })}`,
+          },
           { label: "Payout Ratio", value: `${firmStats.payoutRatio.toFixed(1)}%` },
-          { label: "Pending Withdrawal $", value: `$${pendingPayouts.reduce((s, p) => s + p.amount, 0).toLocaleString()}` },
+          { label: "Pending Payout $", value: `$${totalPendingUsd.toLocaleString()}` },
           { label: "Open Breaches", value: String(openBreaches.length) },
         ],
       },
-    }),
-    [
-      tenantName,
-      effectivePolicy,
-      firmStats,
-      liveDuelsCount,
-      openBreaches,
-      pendingPayouts,
-      pendingKyc,
-    ],
-  );
+    };
+  }, [
+    focusDesk,
+    focusDeskLabel,
+    tenantName,
+    effectivePolicy,
+    tenantConfig.defaultRakePct,
+    firmStats,
+    liveDuelsCount,
+    openBreaches,
+    pendingPayouts,
+    pendingKyc,
+  ]);
 
   const briefingView: CopilotBriefingView = useMemo(
     () => ({
@@ -588,7 +664,7 @@ export function usePropCopilotSurfaceProps(): Omit<
     roleLabel: "Prop Firm Operator",
     headline: `${tenantName} AI Task Copilot`,
     description:
-      "Trigger sponsored Battle Arena duels, audit firm economics, triage breaches & withdrawals, toggle checkout rails, and adjust challenge plans.",
+      "Run sponsored Battle Arena duels, check risk and payout queues, toggle checkout methods, and adjust challenge splits in plain English.",
     contextChips: [
       { label: "Pending Payouts", value: String(pendingPayouts.length) },
       { label: "Open Breaches", value: String(openBreaches.length) },

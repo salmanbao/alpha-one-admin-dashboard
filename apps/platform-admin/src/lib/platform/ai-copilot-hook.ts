@@ -127,7 +127,7 @@ export function usePlatformCopilotSurfaceProps(): Omit<
                 req.id,
                 "approved",
                 user.name,
-                "Approved via Platform AI Copilot",
+                `Approved by ${user.name}`,
               );
               approvedCount += 1;
             }
@@ -429,14 +429,14 @@ export function usePlatformCopilotSurfaceProps(): Omit<
   const liveSnapshots: Partial<Record<CopilotModeId, CopilotLiveSnapshot>> = useMemo(
     () => ({
       analyze: {
-        title: "Cross-Tenant Fleet Telemetry",
-        subtitle: `${tenantsList.length} managed prop firms`,
+        title: `Fleet Health · Focus: ${selectedTenantObj?.name ?? "Alpha Capital"}`,
+        subtitle: `${tenantsList.length} prop firms · ${(selectedTenantObj?.plan ?? "growth").toUpperCase()} tier`,
         freshnessLabel: "Live · Platform fleet synced",
         metrics: [
           { label: "Active Tenants", value: String(tenantsList.length) },
           { label: "Kill Switches", value: String(activeKillSwitches), tone: activeKillSwitches > 0 ? "danger" : "positive" },
           { label: "Open Approvals", value: String(openApprovals) },
-          { label: "Arena Unlock Reqs", value: String(pendingArenaRequests) },
+          { label: "Arena Stake Cap", value: `$${selectedArenaPolicy?.maxEntryFeeUsd ?? 500}` },
         ],
       },
       briefing: {
@@ -531,7 +531,7 @@ export function usePlatformCopilotSurfaceProps(): Omit<
     roleLabel: "Platform Super Admin",
     headline: "Platform AI Task Copilot",
     description:
-      "Execute cross-tenant Battle Arena policies, fleet telemetry checks, kill switches, payment rail approvals, ops tasks, and compliance checks from one workspace.",
+      "Check tenant health, update Battle Arena policies, review payment rails, manage emergency switches, and handle approvals in plain English.",
     contextChips: [
       { label: "Tenants", value: String(tenantsList.length) },
       { label: "Pending Ops", value: String(openPendingCount) },

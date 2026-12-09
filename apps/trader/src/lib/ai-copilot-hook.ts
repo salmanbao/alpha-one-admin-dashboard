@@ -198,7 +198,7 @@ export function useTraderCopilotSurfaceProps(): Omit<
           };
         }
         case "trader_calculate_lot_size": {
-          const symbol = String(vals.symbol ?? "XAUUSD").toUpperCase();
+          const symbol = String(vals.symbol ?? selectedSymbol).toUpperCase();
           const riskPct = Math.max(0.1, Number(vals.riskPct) || 1);
           const stopLossPips = Math.max(2, Number(vals.stopLossPips) || 35);
           const quote =
@@ -445,7 +445,7 @@ export function useTraderCopilotSurfaceProps(): Omit<
         }
 
         case "trader_stage_terminal_order": {
-          const symbol = String(vals.symbol ?? "XAUUSD").toUpperCase();
+          const symbol = String(vals.symbol ?? selectedSymbol).toUpperCase();
           const side = (String(vals.side ?? "BUY").toUpperCase() === "SELL"
             ? "SELL"
             : "BUY") as "BUY" | "SELL";
@@ -550,7 +550,7 @@ export function useTraderCopilotSurfaceProps(): Omit<
         }
 
         case "trader_log_journal": {
-          const symbol = String(vals.symbol ?? "XAUUSD").toUpperCase();
+          const symbol = String(vals.symbol ?? selectedSymbol).toUpperCase();
           const setup = String(vals.setup ?? "London Breakout").trim() || "Structured Setup";
           const emotion = String(
             vals.emotion ?? "Calm & Disciplined",
@@ -803,7 +803,7 @@ export function useTraderCopilotSurfaceProps(): Omit<
     roleLabel: "Trader Workspace",
     headline: "Trader AI Task Assistant",
     description:
-      "Calculate lot sizes, analyze live setups, inspect economic blackouts, audit drawdown, launch Battle Arena duels, and request payouts in one workspace.",
+      "Calculate lot sizes, check drawdown room, review news windows, launch Battle Arena duels, stage orders, and request payouts from one screen.",
     contextChips: [
       { label: "Active", value: activeAccount.id },
       { label: "Equity", value: `$${activeAccount.equity.toLocaleString()}` },
