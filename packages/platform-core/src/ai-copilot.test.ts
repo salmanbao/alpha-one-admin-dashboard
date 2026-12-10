@@ -13,12 +13,24 @@ import {
   togglePinnedCopilotPrompt,
 } from "./ai-copilot";
 
-test("each dashboard role has 8 distinct user stories covering its domain", () => {
+test("each dashboard role has comprehensive distinct user stories covering its domain", () => {
+  const expectedCounts = {
+    platform_admin: 8,
+    prop_admin: 8,
+    trader: 20,
+  } as const;
+
   for (const role of ["platform_admin", "prop_admin", "trader"] as const) {
     const stories = getUserStoriesForRole(role);
-    assert.equal(stories.length, 8, `Expected 8 user stories for ${role}`);
+    assert.equal(
+      stories.length,
+      expectedCounts[role],
+      `Expected ${expectedCounts[role]} user stories for ${role}`,
+    );
     const intents = new Set(stories.map((s) => s.intentId));
-    assert.equal(intents.size, 8, `Expected unique intentIds for ${role}`);
+    assert.equal(intents.size, expectedCounts[role], `Expected unique intentIds for ${role}`);
+    const slashes = new Set(stories.map((s) => s.slashCommand));
+    assert.equal(slashes.size, expectedCounts[role], `Expected unique slashCommands for ${role}`);
     const modes = getCopilotModesForRole(role);
     assert.equal(modes.length, 4, `Expected 4 modes for ${role}`);
     for (const m of modes) {
@@ -26,7 +38,7 @@ test("each dashboard role has 8 distinct user stories covering its domain", () =
       assert.equal(quick.length, 4, `Expected 4 quick actions for ${role}/${m.id}`);
     }
   }
-  assert.equal(COPILOT_USER_STORIES.length, 24);
+  assert.equal(COPILOT_USER_STORIES.length, 36);
 });
 
 test("platform_admin prompt extracts kill-switch and cross-challenge parameters cleanly", () => {
@@ -130,6 +142,44 @@ test("trader prompt parses lot sizing, battle duels, market analysis, news brief
   assert.equal(payoutPlan.intentId, "trader_request_payout");
   assert.equal(payoutPlan.requiresConfirmation, true);
   assert.equal(payoutPlan.parameters.find((p) => p.key === "amountUsd")?.value, 2400);
+});
+
+test("all 20 trader task directory sample prompts and slash commands map without collisions", () => {
+  const traderStories = getUserStoriesForRole("trader");
+  assert.equal(traderStories.length, 20);
+  for (const story of traderStories) {
+    const fromSample = planCopilotPrompt("trader", story.samplePrompt);
+    assert.equal(fromSample.matched, true, `Sample failed to match: ${story.id}`);
+    assert.equal(
+      fromSample.intentId,
+      story.intentId,
+      `Sample collided on ${story.id}: expected ${story.intentId}, got ${fromSample.intentId}`,
+    );
+
+    const fromSlash = planCopilotPrompt("trader", story.slashCommand);
+    assert.equal(fromSlash.matched, true, `Slash failed to match: ${story.slashCommand}`);
+    assert.equal(fromSlash.intentId, story.intentId);
+  }
+
+  const posPlan = planCopilotPrompt("trader", "Flatten and close all open positions now");
+  assert.equal(posPlan.intentId, "trader_manage_open_positions");
+  assert.equal(posPlan.parameters.find((p) => p.key === "action")?.value, "close_all");
+  assert.equal(posPlan.requiresConfirmation, true);
+
+  const simPlan = planCopilotPrompt("trader", "Simulate 60% win rate at 2.5R and 1.25% risk");
+  assert.equal(simPlan.intentId, "trader_simulate_pass_odds");
+  assert.equal(simPlan.parameters.find((p) => p.key === "winRatePct")?.value, 60);
+  assert.equal(simPlan.parameters.find((p) => p.key === "rewardToRisk")?.value, 2.5);
+  assert.equal(simPlan.parameters.find((p) => p.key === "riskPerTradePct")?.value, 1.25);
+
+  const marketPlan = planCopilotPrompt("trader", "/marketplace $200K Prime on TradeLocker");
+  assert.equal(marketPlan.intentId, "trader_marketplace_challenge");
+  assert.equal(marketPlan.parameters.find((p) => p.key === "challengeId")?.value, "eval-2step-200k");
+  assert.equal(marketPlan.parameters.find((p) => p.key === "platform")?.value, "TradeLocker");
+
+  const secPlan = planCopilotPrompt("trader", "Create read-only API key for analytics and check KYC");
+  assert.equal(secPlan.intentId, "trader_account_security_kyc");
+  assert.equal(secPlan.parameters.find((p) => p.key === "action")?.value, "create_read_token");
 });
 
 test("ambiguous or empty prompts return disambiguation suggestions without failing", () => {

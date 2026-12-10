@@ -5,12 +5,20 @@ import { useRouter } from "next/navigation";
 import {
   ARENA_CHALLENGERS_DIRECTORY,
   calculatePositionRisk,
+  computeCompetitionPercentile,
   computeDrawdownHeadroom,
+  computePrizeCutoffGap,
   createBattleChallenge,
+  evaluateConsistencyRule,
   evaluateNewsBlackout,
   evaluatePhasePromotion,
   getSymbolDecimals,
   getSymbolPipStep,
+  resolvePartnerTier,
+  resolveScalingMilestone,
+  simulateChallengeTrajectory,
+  summarizeTradePerformance,
+  summarizeTradingPatterns,
   type BattleCompatibilityMode,
   type BattleDurationId,
   type CopilotModeId,
@@ -25,15 +33,28 @@ import type {
   CopilotLiveSnapshot,
 } from "@pfaas/ui";
 import {
-  addJournalEntry,
-  createSupportTicket,
+  CHALLENGE_CATALOG,
   ECONOMIC_CALENDAR_EVENTS,
+  addJournalEntry,
+  addTradingPlanRule,
+  claimReferralCommission,
+  claimScalingUpgrade,
+  closeAllAccountPositions,
+  completeChallengePurchase,
+  createApiToken,
+  createSupportTicket,
   getActiveAccount,
+  joinCompetition,
+  markAllNotificationsRead,
+  movePositionToBreakeven,
   placeSimulatedOrder,
+  promoteEvaluationAccount,
   requestTraderPayout,
   setActiveAccountId,
   useTraderStore,
   type JournalEntry,
+  type TradingPlatformType,
+  type TradingPlanRule,
 } from "./trader-store";
 import {
   TRADER_ARENA_TENANT_ID,
@@ -634,6 +655,576 @@ export function useTraderCopilotSurfaceProps(): Omit<
           };
         }
 
+        case "trader_manage_open_positions": {
+          const action = String(vals.action ?? "preview");
+          const includeAllAccounts = Boolean(vals.includeAllAccounts);
+          const activePos = store.positions.filter((p) => p.accountId === activeAccount.id);
+          const activePending = store.pendingOrders.filter((o) => o.accountId === activeAccount.id);
+          const scopePositions = includeAllAccounts ? store.positions : activePos;
+          const totalFloating = scopePositions.reduce((s, p) => s + p.unrealizedPnl, 0);
+
+          if (action === "breakeven") {
+            let movedCount = 0;
+            for (const pos of activePos) {
+              if (pos.unrealizedPnl > 0) {
+                const updated = movePositionToBreakeven(pos.id);
+                if (updated) movedCount += 1;
+              }
+            }
+            toast({
+              title: movedCount > 0 ? `Moved ${movedCount} position(s) to breakeven` : "No eligible winning positions",
+              description:
+                movedCount > 0
+                  ? `Stop-losses shifted to entry price on ${activeAccount.id}.`
+                  : `No floating winners found on ${activeAccount.id}.`,
+            });
+            return {
+              ok: true,
+              headline:
+                movedCount > 0
+                  ? `Moved ${movedCount} winning position(s) to breakeven on ${activeAccount.id}`
+                  : `Audited ${activePos.length} position(s) on ${activeAccount.id} — 0 positive stops moved`,
+              detail: `Active account floating P&L: ${totalFloating >= 0 ? "+" : ""}$${Math.round(totalFloating).toLocaleString()} · Pending orders: ${activePending.length}.`,
+              metrics: [
+                { label: "Active Positions", value: String(activePos.length) },
+                { label: "Moved to BE", value: String(movedCount) },
+                { label: "Floating P&L", value: `${totalFloating >= 0 ? "+" : ""}$${Math.round(totalFloating).toLocaleString()}` },
+                { label: "Working Orders", value: String(activePending.length) },
+              ],
+              destinationLabel: "Open Positions",
+              destinationTarget: "/trading-positions",
+            };
+          }
+
+          if (action === "close_all") {
+            const closedCount = closeAllAccountPositions(activeAccount.id);
+            toast({
+              title: `Flattened ${closedCount} position(s) on ${activeAccount.id}`,
+              description: `${activeAccount.id} now has 0 open exposure and is flat for payouts or news.`,
+            });
+            return {
+              ok: true,
+              headline: `Flattened ${closedCount} open position(s) on ${activeAccount.id}`,
+              detail: `${activeAccount.id} is now 100% flat with ${activePending.length} working pending order(s) untouched.`,
+              metrics: [
+                { label: "Closed Now", value: String(closedCount) },
+                { label: "Open Exposure", value: "0 lots" },
+                { label: "Working Orders", value: String(activePending.length) },
+              ],
+              destinationLabel: "Open Positions",
+              destinationTarget: "/trading-positions",
+            };
+          }
+
+          return {
+            ok: true,
+            headline: `${activePos.length} open position(s) on ${activeAccount.id} (${store.positions.length} portfolio total)`,
+            detail: `Floating P&L (${includeAllAccounts ? "all accounts" : activeAccount.id}): ${totalFloating >= 0 ? "+" : ""}$${Math.round(totalFloating).toLocaleString()}. Working limit/stop orders: ${activePending.length}.`,
+            metrics: [
+              { label: "Active Open", value: String(activePos.length) },
+              { label: "Portfolio Open", value: String(store.positions.length) },
+              { label: "Floating P&L", value: `${totalFloating >= 0 ? "+" : ""}$${Math.round(totalFloating).toLocaleString()}` },
+              { label: "Pending Orders", value: String(activePending.length) },
+            ],
+            destinationLabel: "Open Positions",
+            destinationTarget: "/trading-positions",
+          };
+        }
+
+        case "trader_performance_digest": {
+          const scope = String(vals.accountScope ?? "active");
+          const maxConsistencyPct = Math.max(20, Math.min(80, Number(vals.maxConsistencyPct) || 45));
+          const activeTrades = store.closedTrades.filter((t) => t.accountId === activeAccount.id);
+          const trades = scope === "active" && activeTrades.length > 0 ? activeTrades : store.closedTrades;
+          const perf = summarizeTradePerformance(trades);
+          const consistency = evaluateConsistencyRule(trades, maxConsistencyPct);
+          const patterns = summarizeTradingPatterns(trades, store.journal);
+          const bestSym = perf.bySymbol[0];
+
+          return {
+            ok: true,
+            headline: `${perf.winRatePct}% Win Rate · PF ${perf.profitFactor} (${perf.totalTrades} closed trades)`,
+            detail: `Net P&L ${perf.netPnlUsd >= 0 ? "+" : ""}$${perf.netPnlUsd.toLocaleString()} · Consistency best-day share ${consistency.bestDaySharePct}% (${consistency.passesRule ? `passes ≤${maxConsistencyPct}%` : `exceeds ${maxConsistencyPct}%`}). ${patterns.topSetup ? `Core edge: ${patterns.topSetup.setupTag} (${patterns.topSetup.winRatePct}% win).` : ""}`,
+            metrics: [
+              { label: "Win Rate", value: `${perf.winRatePct}%` },
+              { label: "Profit Factor", value: String(perf.profitFactor) },
+              { label: "Top Symbol", value: bestSym ? `${bestSym.symbol} ($${bestSym.netPnl})` : "—" },
+              { label: "Best Day Share", value: `${consistency.bestDaySharePct}%` },
+            ],
+            sourcesChecked: [
+              `${scope === "active" ? activeAccount.id : "Portfolio"} Closed Trades (${perf.totalTrades})`,
+              "Trading Journal Discipline Tags",
+              `Consistency Cap (${maxConsistencyPct}%)`,
+            ],
+            destinationLabel: "Open Performance Analytics",
+            destinationTarget: "/performance-analytics",
+          };
+        }
+
+        case "trader_simulate_pass_odds": {
+          const winRatePct = Math.max(20, Math.min(90, Number(vals.winRatePct) || 55));
+          const rewardToRisk = Math.max(0.5, Math.min(6, Number(vals.rewardToRisk) || 2));
+          const riskPerTradePct = Math.max(0.25, Math.min(3, Number(vals.riskPerTradePct) || 0.75));
+          const targetPct = activeAccount.profitTargetPct > 0 ? activeAccount.profitTargetPct : 8;
+          const sim = simulateChallengeTrajectory({
+            accountSizeUsd: activeAccount.startingBalance,
+            winRatePct,
+            rewardToRisk,
+            riskPerTradePct,
+            profitTargetPct: targetPct,
+            maxDrawdownPct: activeAccount.maxDrawdownPct,
+            maxDailyLossPct: activeAccount.maxDailyLossPct,
+            tradesPerDay: 2,
+            plannedTrades: 40,
+          });
+
+          return {
+            ok: true,
+            headline: `Estimated ${sim.passProbabilityPct}% Pass Odds · ${sim.expectedTradesToTarget ?? "∞"} trades to +${targetPct}%`,
+            detail: `Expectancy +${sim.expectancyR}R/trade · Max losing streak before daily stop = ${sim.maxLossStreakBeforeDailyStop} trades (overall max DD = ${sim.maxLossStreakBeforeMaxDd}). Breach risk rating: ${sim.breachRiskRating.toUpperCase()}.`,
+            metrics: [
+              { label: "Pass Odds", value: `${sim.passProbabilityPct}%` },
+              { label: "Trades to Target", value: sim.expectedTradesToTarget ? String(sim.expectedTradesToTarget) : "N/A" },
+              { label: "Daily Streak Cap", value: `${sim.maxLossStreakBeforeDailyStop} losses` },
+              { label: "Breach Risk", value: sim.breachRiskRating.toUpperCase() },
+            ],
+            destinationLabel: "Open Challenge Simulator",
+            destinationTarget: "/simulator",
+          };
+        }
+
+        case "trader_check_scaling_promotion": {
+          const action = String(vals.action ?? "check");
+          if (action === "claim_scaling") {
+            const res = claimScalingUpgrade(activeAccount.id);
+            if (!res.ok) {
+              return {
+                ok: false,
+                headline: `Scaling upgrade not yet unlocked on ${activeAccount.id}`,
+                detail: res.message,
+                destinationLabel: "Open Scaling Plan",
+                destinationTarget: "/scaling-tracker",
+              };
+            }
+            toast({
+              title: `Scaling Upgrade Claimed on ${activeAccount.id}`,
+              description: `Capital scaled to $${res.newCapitalUsd.toLocaleString()} at ${res.splitPct}% profit split.`,
+            });
+            return {
+              ok: true,
+              headline: `Scaled ${activeAccount.id} to $${res.newCapitalUsd.toLocaleString()} (${res.splitPct}% split)`,
+              detail: "New funded capital ceiling and profit split are live immediately.",
+              metrics: [
+                { label: "New Capital", value: `$${res.newCapitalUsd.toLocaleString()}` },
+                { label: "Profit Split", value: `${res.splitPct}%` },
+              ],
+              destinationLabel: "Open Scaling Plan",
+              destinationTarget: "/scaling-tracker",
+            };
+          }
+
+          if (action === "promote_phase") {
+            const res = promoteEvaluationAccount(activeAccount.id);
+            if (!res.ok) {
+              return {
+                ok: false,
+                headline: `Phase promotion requirements pending on ${activeAccount.id}`,
+                detail: res.message,
+                destinationLabel: "Open Objectives",
+                destinationTarget: "/objectives",
+              };
+            }
+            toast({
+              title: `${activeAccount.id} Promoted!`,
+              description: `Advanced to ${res.nextPhase.replace("_", " ").toUpperCase()} (${res.certificateId}).`,
+            });
+            return {
+              ok: true,
+              headline: `Promoted ${activeAccount.id} to ${res.nextPhase.replace("_", " ").toUpperCase()}`,
+              detail: `Issued completion certificate ${res.certificateId}. Open Evaluation Passed to review agreements.`,
+              metrics: [
+                { label: "New Phase", value: res.nextPhase.replace("_", " ").toUpperCase() },
+                { label: "Certificate", value: res.certificateId },
+              ],
+              destinationLabel: "Open Evaluation Passed",
+              destinationTarget: "/evaluation-passed",
+            };
+          }
+
+          if (activeAccount.phase === "funded") {
+            const cumRetPct = Math.max(
+              0,
+              Number(
+                (
+                  ((activeAccount.equity - activeAccount.startingBalance + activeAccount.totalWithdrawnUsd) /
+                    activeAccount.startingBalance) *
+                  100
+                ).toFixed(1),
+              ),
+            );
+            const scaling = resolveScalingMilestone({
+              baseCapitalUsd: activeAccount.startingBalance,
+              cumulativeReturnPct: cumRetPct,
+              completedPayouts: activeAccount.completedPayouts,
+            });
+            return {
+              ok: true,
+              headline: `${scaling.currentTier.name} (${scaling.progressPct}% to ${scaling.nextTier?.name ?? "Max"})`,
+              detail: scaling.nextTier
+                ? `Cumulative return +${cumRetPct}% · ${activeAccount.completedPayouts} payouts. Need +${scaling.returnGapPct}% more profit and ${scaling.payoutsGap} more payout(s) for $${scaling.nextCapitalUsd?.toLocaleString()} (${scaling.nextTier.profitSplitPct}% split).`
+                : "Maximum Prime Elite 2.0x scaling tier active.",
+              metrics: [
+                { label: "Current Tier", value: scaling.currentTier.name },
+                { label: "Next Capital", value: scaling.nextCapitalUsd ? `$${scaling.nextCapitalUsd.toLocaleString()}` : "Maxed" },
+                { label: "Return Gap", value: `+${scaling.returnGapPct}%` },
+                { label: "Payouts Gap", value: String(scaling.payoutsGap) },
+              ],
+              destinationLabel: "Open Scaling Plan",
+              destinationTarget: "/scaling-tracker",
+            };
+          }
+
+          const promo = evaluatePhasePromotion({
+            phase: activeAccount.phase,
+            status: activeAccount.status,
+            startingBalance: activeAccount.startingBalance,
+            balance: activeAccount.balance,
+            equity: activeAccount.equity,
+            profitTargetPct: activeAccount.profitTargetPct,
+            tradingDaysCompleted: activeAccount.tradingDaysCompleted,
+            minTradingDays: activeAccount.minTradingDays,
+            openPositionsCount: openPositionsOnActive,
+          });
+
+          return {
+            ok: true,
+            headline: promo.eligible
+              ? `${activeAccount.id} Ready for Phase Upgrade`
+              : `${activeAccount.id} Phase Upgrade Progress ($${promo.profitRemainingUsd.toLocaleString()} to target)`,
+            detail: promo.reason,
+            metrics: [
+              { label: "Eligible Now", value: promo.eligible ? "Yes" : "Pending" },
+              { label: "Profit Left", value: `$${promo.profitRemainingUsd.toLocaleString()}` },
+              { label: "Days Left", value: String(promo.daysRemaining) },
+              { label: "Target Equity", value: `$${promo.targetEquityUsd.toLocaleString()}` },
+            ],
+            destinationLabel: "Open Objectives",
+            destinationTarget: "/objectives",
+          };
+        }
+
+        case "trader_trading_plan_rules": {
+          const mode = String(vals.mode ?? "audit");
+          const ruleCategory = String(vals.ruleCategory ?? "Risk Guardrail") as TradingPlanRule["category"];
+          const ruleText = String(vals.ruleText ?? "").trim();
+
+          if (mode === "add_rule" && ruleText.length >= 4) {
+            addTradingPlanRule(ruleCategory, ruleText);
+            toast({
+              title: "Added rule to Trading Plan",
+              description: `${ruleCategory}: ${ruleText}`,
+            });
+            return {
+              ok: true,
+              headline: `Added ${ruleCategory} guardrail to Trading Plan`,
+              detail: `"${ruleText}" is now active alongside ${store.tradingPlan.length} existing rules.`,
+              metrics: [
+                { label: "Category", value: ruleCategory },
+                { label: "Total Rules", value: String(store.tradingPlan.length + 1) },
+                { label: "Firm Daily Cap", value: `${activeAccount.maxDailyLossPct}%` },
+              ],
+              destinationLabel: "Open Trading Plan",
+              destinationTarget: "/trading-plan-builder",
+            };
+          }
+
+          const activeRules = store.tradingPlan.filter((r) => r.active);
+          const avgAdherence =
+            activeRules.length > 0
+              ? Math.round(
+                  activeRules.reduce((sum, r) => sum + r.adherencePct, 0) / activeRules.length,
+                )
+              : 100;
+
+          return {
+            ok: true,
+            headline: `${activeRules.length} Active Guardrails · ${avgAdherence}% Plan Adherence`,
+            detail: `Account ${activeAccount.id} firm rules: ${activeAccount.maxDailyLossPct}% max daily loss, ${activeAccount.maxDrawdownPct}% max loss (${activeAccount.trailingDrawdown ? "trailing" : "static"}), ${activeAccount.minTradingDays} min trading days.`,
+            metrics: [
+              { label: "Active Rules", value: String(activeRules.length) },
+              { label: "Avg Adherence", value: `${avgAdherence}%` },
+              { label: "Max Daily Loss", value: `${activeAccount.maxDailyLossPct}%` },
+              { label: "Max Loss Cap", value: `${activeAccount.maxDrawdownPct}%` },
+            ],
+            destinationLabel: "Open Trading Plan",
+            destinationTarget: "/trading-plan-builder",
+          };
+        }
+
+        case "trader_competitions_leaderboard": {
+          const compId = String(vals.compId ?? "cmp-dec-2026");
+          const action = String(vals.action ?? "status");
+          const comp =
+            store.competitions.find((c) => c.id === compId) ?? store.competitions[0];
+
+          if (!comp) {
+            return {
+              ok: false,
+              headline: "No competition found",
+              detail: "Open Competitions to browse live monthly brackets.",
+              destinationLabel: "Open Competitions",
+              destinationTarget: "/competitions",
+            };
+          }
+
+          if (action === "join") {
+            const res = joinCompetition(comp.id);
+            if (!res.ok) {
+              return {
+                ok: false,
+                headline: `Already registered or unavailable: ${comp.title}`,
+                detail: res.message,
+                destinationLabel: "Open Competitions",
+                destinationTarget: `/competitions/${comp.id}`,
+              };
+            }
+            toast({
+              title: `Joined ${comp.title}`,
+              description: `Demo account ${res.competitionAccountId} provisioned.`,
+            });
+            return {
+              ok: true,
+              headline: `Registered for ${comp.title} (${res.competitionAccountId})`,
+              detail: `$${comp.prizePoolUsd.toLocaleString()} prize pool · Top ${comp.prizeSpotsPaid ?? 10} finish spots paid · ${comp.rulesSummary}`,
+              metrics: [
+                { label: "Demo Account", value: res.competitionAccountId },
+                { label: "Prize Pool", value: `$${comp.prizePoolUsd.toLocaleString()}` },
+                { label: "Entrants", value: String(comp.entrants + 1) },
+              ],
+              destinationLabel: "Open Tournament",
+              destinationTarget: `/competitions/${comp.id}`,
+            };
+          }
+
+          const pct = comp.joined
+            ? computeCompetitionPercentile(comp.myRank, comp.entrants)
+            : null;
+          const cutoff = computePrizeCutoffGap(
+            comp.myRank,
+            comp.myReturnPct,
+            comp.standings ?? [],
+            comp.prizeSpotsPaid ?? 10,
+          );
+
+          return {
+            ok: true,
+            headline: comp.joined
+              ? `${comp.title}: Rank #${comp.myRank} (${pct?.tierLabel ?? "Entered"})`
+              : `${comp.title}: $${comp.prizePoolUsd.toLocaleString()} Prize Pool (Not Entered)`,
+            detail: comp.joined
+              ? `Return +${comp.myReturnPct ?? 0}% across ${comp.myTradesCount ?? 0} trades · Top ${pct?.topPct}% of ${comp.entrants} entrants · ${cutoff.inPrizeZone ? "Inside cash prize zone!" : `+${cutoff.gapPct}% return needed for Rank #${cutoff.cutoffRank} cash cutoff.`}`
+              : `${comp.entrants} entrants · ${comp.daysRemainingLabel ?? comp.monthLabel} · ${comp.rulesSummary}`,
+            metrics: [
+              { label: "Rank / Entrants", value: comp.joined ? `#${comp.myRank} / ${comp.entrants}` : `0 / ${comp.entrants}` },
+              { label: "My Return", value: comp.joined ? `+${comp.myReturnPct ?? 0}%` : "—" },
+              { label: "Cutoff Return", value: `+${cutoff.cutoffReturnPct}%` },
+              { label: "Gap to Prize", value: cutoff.inPrizeZone ? "In Zone" : `+${cutoff.gapPct}%` },
+            ],
+            destinationLabel: "Open Competitions",
+            destinationTarget: `/competitions/${comp.id}`,
+          };
+        }
+
+        case "trader_marketplace_challenge": {
+          const challengeId = String(vals.challengeId ?? "eval-2step-100k");
+          const platform = String(vals.platform ?? "MetaTrader 5") as TradingPlatformType;
+          const purchaseNow = Boolean(vals.purchaseNow);
+          const item =
+            CHALLENGE_CATALOG.find((c) => c.id === challengeId) ?? CHALLENGE_CATALOG[2];
+
+          if (purchaseNow) {
+            const { purchase, account } = completeChallengePurchase({
+              challengeId: item.id,
+              platform,
+              paymentMethodLabel: "Credit / Debit Card (Instant Demo)",
+              amountPaidUsd: item.priceUsd,
+            });
+            toast({
+              title: `Provisioned ${account.id}`,
+              description: `${item.name} on ${platform} (${purchase.orderNumber}) is now active.`,
+            });
+            return {
+              ok: true,
+              headline: `Purchased & Provisioned ${account.id} (${item.name})`,
+              detail: `Order ${purchase.orderNumber} ($${purchase.amountPaidUsd}) · Active immediately on ${platform}.`,
+              metrics: [
+                { label: "New Account", value: account.id },
+                { label: "Platform", value: platform },
+                { label: "Fee Paid", value: `$${purchase.amountPaidUsd}` },
+                { label: "Profit Split", value: `${account.profitSplitPct}%` },
+              ],
+              destinationLabel: "Open My Challenges",
+              destinationTarget: "/my-challenges",
+            };
+          }
+
+          return {
+            ok: true,
+            headline: `${item.name} · $${item.priceUsd} (${item.profitSplitPct}% Split)`,
+            detail: `${item.model} · Step 1 Target ${item.profitTargetStep1Pct}% · Max Daily Loss ${item.maxDailyLossPct}% / Max Loss ${item.maxDrawdownPct}% (${item.trailingDrawdown ? "Trailing" : "Static"}) · ${item.payoutCadence}. Turn on 'Complete Instant Demo Checkout' to buy now.`,
+            metrics: [
+              { label: "Account Size", value: `$${item.accountSizeUsd.toLocaleString()}` },
+              { label: "Challenge Fee", value: `$${item.priceUsd}` },
+              { label: "Profit Split", value: `${item.profitSplitPct}%` },
+              { label: "Drawdown", value: `${item.maxDailyLossPct}% / ${item.maxDrawdownPct}%` },
+            ],
+            destinationLabel: "Open Marketplace",
+            destinationTarget: "/marketplace",
+          };
+        }
+
+        case "trader_payout_eligibility_docs": {
+          const availableProfit = Math.max(0, activeAccount.balance - activeAccount.startingBalance);
+          const defaultMethod =
+            store.withdrawalMethods.find((m) => m.isDefault) ?? store.withdrawalMethods[0];
+          const kycReady = store.kyc.status === "verified";
+          const flatNow = openPositionsOnActive === 0;
+          const fundedReady = activeAccount.phase === "funded";
+          const allReady = kycReady && flatNow && fundedReady && Boolean(defaultMethod);
+
+          return {
+            ok: true,
+            headline: allReady
+              ? `${activeAccount.id} Eligible Now ($${availableProfit.toLocaleString()} withdrawable)`
+              : `${activeAccount.id} Payout Gates: ${[
+                  !fundedReady ? "Eval Phase" : null,
+                  !kycReady ? "KYC Pending" : null,
+                  !flatNow ? `${openPositionsOnActive} Open Pos` : null,
+                  !defaultMethod ? "No Payout Rail" : null,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}`,
+            detail: `Default rail: ${defaultMethod?.label ?? "None"} · Documents ready: ${store.documents.length} files (signed agreements: ${store.signedAgreementIds.length}, settled payouts: ${store.payouts.filter((p) => p.status === "paid").length}).`,
+            metrics: [
+              { label: "KYC Status", value: store.kyc.status.toUpperCase() },
+              { label: "Open Trades", value: String(openPositionsOnActive) },
+              { label: "Withdrawable", value: fundedReady ? `$${availableProfit.toLocaleString()}` : "$0" },
+              { label: "Vault Docs", value: String(store.documents.length) },
+            ],
+            destinationLabel: "Open Payout Eligibility",
+            destinationTarget: "/payout-eligibility",
+          };
+        }
+
+        case "trader_referral_rewards": {
+          const claimNow = Boolean(vals.claimNow);
+          const tier = resolvePartnerTier(store.referralStats.referredTraders);
+
+          if (claimNow) {
+            const res = claimReferralCommission();
+            if (!res.ok) {
+              return {
+                ok: false,
+                headline: "No claimable referral balance right now",
+                detail: res.message,
+                destinationLabel: "Open Referrals",
+                destinationTarget: "/referrals",
+              };
+            }
+            toast({
+              title: `Claimed $${res.payout.netPayoutUsd.toLocaleString()} Referral Commission`,
+              description: `Payout ${res.payout.id} routed to ${res.payout.methodLabel}.`,
+            });
+            return {
+              ok: true,
+              headline: `Submitted Affiliate Commission Claim ($${res.payout.netPayoutUsd.toLocaleString()})`,
+              detail: `Payout ID ${res.payout.id} queued to ${res.payout.methodLabel} under ${tier.currentTier.label} (${tier.currentTier.ratePct}% rate).`,
+              metrics: [
+                { label: "Claimed", value: `$${res.payout.netPayoutUsd.toLocaleString()}` },
+                { label: "Partner Tier", value: tier.currentTier.label },
+                { label: "Payout ID", value: res.payout.id },
+              ],
+              destinationLabel: "Open Referrals",
+              destinationTarget: "/referrals",
+            };
+          }
+
+          return {
+            ok: true,
+            headline: `${tier.currentTier.label} (${tier.currentTier.ratePct}% Share) · $${store.referralStats.availableCommissionUsd} Claimable`,
+            detail: `${store.referralStats.referredTraders} referred traders · $${store.referralStats.earnedCommissionUsd.toLocaleString()} lifetime earned · ${tier.nextTier ? `${tier.referralsToNextTier} more referrals to reach ${tier.nextTier.label} (${tier.nextTier.ratePct}%).` : "Top Partner tier unlocked."}`,
+            metrics: [
+              { label: "Partner Tier", value: tier.currentTier.label },
+              { label: "Referred", value: String(store.referralStats.referredTraders) },
+              { label: "Claimable", value: `$${store.referralStats.availableCommissionUsd}` },
+              { label: "Lifetime Paid", value: `$${store.referralStats.earnedCommissionUsd.toLocaleString()}` },
+            ],
+            destinationLabel: "Open Referrals",
+            destinationTarget: "/referrals",
+          };
+        }
+
+        case "trader_account_security_kyc": {
+          const action = String(vals.action ?? "audit");
+          const unreadBefore = store.notifications.filter((n) => !n.read).length;
+          const activeTokens = store.apiTokens.filter((t) => t.status === "active").length;
+
+          if (action === "mark_notifications_read") {
+            markAllNotificationsRead();
+            toast({
+              title: "Notifications cleared",
+              description: `Marked ${unreadBefore} unread alert(s) as read.`,
+            });
+            return {
+              ok: true,
+              headline: `Cleared ${unreadBefore} unread notification alert(s)`,
+              detail: `KYC remains ${store.kyc.status.toUpperCase()} · 2FA ${store.profile.twoFactorEnabled ? "Enabled" : "Off"} · ${store.sessions.length} active session(s).`,
+              metrics: [
+                { label: "Unread Alerts", value: "0" },
+                { label: "KYC Status", value: store.kyc.status.toUpperCase() },
+                { label: "Active Sessions", value: String(store.sessions.length) },
+              ],
+              destinationLabel: "Open Notifications",
+              destinationTarget: "/notification-center",
+            };
+          }
+
+          if (action === "create_read_token") {
+            const tokenName = String(vals.tokenName ?? "Copilot Read-Only Key");
+            const token = createApiToken(tokenName, ["accounts:read", "trades:read"]);
+            toast({
+              title: `API Token ${token.id} Created`,
+              description: `${token.name} (${token.prefix}) with read-only scopes.`,
+            });
+            return {
+              ok: true,
+              headline: `Generated Read-Only API Token ${token.id}`,
+              detail: `Prefix ${token.prefix} · Scopes: ${token.scopes.join(", ")}.`,
+              metrics: [
+                { label: "Token ID", value: token.id },
+                { label: "Active Keys", value: String(activeTokens + 1) },
+                { label: "2FA Guard", value: store.profile.twoFactorEnabled ? "On" : "Off" },
+              ],
+              destinationLabel: "Open Profile & Security",
+              destinationTarget: "/profile-security",
+            };
+          }
+
+          return {
+            ok: true,
+            headline: `KYC ${store.kyc.status.toUpperCase()} · 2FA ${store.profile.twoFactorEnabled ? "Protected" : "Off"} (${unreadBefore} unread alerts)`,
+            detail: `${store.sessions.length} active device session(s) · ${activeTokens} active read-only API token(s) · Last password update ${store.profile.passwordUpdatedAt ?? "N/A"}.`,
+            metrics: [
+              { label: "KYC", value: store.kyc.status.toUpperCase() },
+              { label: "2FA", value: store.profile.twoFactorEnabled ? "Enabled" : "Disabled" },
+              { label: "Unread Alerts", value: String(unreadBefore) },
+              { label: "Sessions / Keys", value: `${store.sessions.length} / ${activeTokens}` },
+            ],
+            destinationLabel: "Open Profile & Security",
+            destinationTarget: "/profile-security",
+          };
+        }
+
         default:
           return {
             ok: false,
@@ -651,11 +1242,27 @@ export function useTraderCopilotSurfaceProps(): Omit<
       selectedSymbol,
       selectedTimeframe,
       store.accounts,
+      store.apiTokens,
+      store.closedTrades,
+      store.competitions,
+      store.documents.length,
+      store.journal,
       store.kyc.status,
+      store.notifications,
+      store.payouts,
+      store.pendingOrders,
       store.positions,
       store.profile.fullName,
+      store.profile.passwordUpdatedAt,
       store.profile.traderId,
+      store.profile.twoFactorEnabled,
       store.quotes,
+      store.referralStats.availableCommissionUsd,
+      store.referralStats.earnedCommissionUsd,
+      store.referralStats.referredTraders,
+      store.sessions.length,
+      store.signedAgreementIds.length,
+      store.tradingPlan,
       store.withdrawalMethods,
       toast,
     ],
@@ -803,7 +1410,7 @@ export function useTraderCopilotSurfaceProps(): Omit<
     roleLabel: "Trader Workspace",
     headline: "Trader AI Task Assistant",
     description:
-      "Calculate lot sizes, check drawdown room, review news windows, launch Battle Arena duels, stage orders, and request payouts from one screen.",
+      "Calculate lot sizes, audit positions & performance, simulate challenge pass odds, manage scaling/rules, enter competitions, launch Battle Arena duels, and request payouts from one screen.",
     contextChips: [
       { label: "Active", value: activeAccount.id },
       { label: "Equity", value: `$${activeAccount.equity.toLocaleString()}` },

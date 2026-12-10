@@ -932,7 +932,7 @@ export function AiCopilotSurface({
             {slashSuggestions.length > 0 ? (
               <div className="min-w-0 overflow-hidden rounded-lg border border-border bg-popover p-1.5 shadow-md">
                 <div className="flex items-center justify-between px-2 py-1 text-[11px] font-semibold text-muted-foreground">
-                  <span>All {roleLabel} Commands</span>
+                  <span>All {roleLabel} Commands ({slashSuggestions.length})</span>
                   {showCommandsMenu ? (
                     <button
                       type="button"
@@ -943,8 +943,8 @@ export function AiCopilotSurface({
                     </button>
                   ) : null}
                 </div>
-                <div className="divide-y divide-border/50">
-                  {slashSuggestions.slice(0, 8).map((item) => (
+                <div className="max-h-72 divide-y divide-border/50 overflow-y-auto">
+                  {slashSuggestions.map((item) => (
                     <button
                       key={item.id}
                       type="button"
@@ -1465,9 +1465,14 @@ export function AiCopilotSurface({
         <div className={cn("min-w-0 space-y-4", !compact && "lg:col-span-5")}>
           <Card className="min-w-0 overflow-hidden border-border/80">
             <CardHeader className="min-w-0 grid-cols-1 pb-3">
-              <CardTitle className="break-words text-sm font-semibold">
-                {roleLabel} Task Directory
-              </CardTitle>
+              <div className="flex items-center justify-between gap-2">
+                <CardTitle className="break-words text-sm font-semibold">
+                  {roleLabel} Task Directory
+                </CardTitle>
+                <span className="shrink-0 font-mono text-[11px] tabular-nums text-muted-foreground">
+                  {filteredStories.length} / {stories.length} tasks
+                </span>
+              </div>
               <CardDescription className="break-words text-xs">
                 Pick any task to pre-fill options, or click Run on safe checks.
               </CardDescription>
@@ -1476,7 +1481,7 @@ export function AiCopilotSurface({
                 <Input
                   value={storySearch}
                   onChange={(e) => setStorySearch(e.target.value)}
-                  placeholder="Search tasks (e.g. payout, duel, breach)..."
+                  placeholder="Search tasks (e.g. payout, duel, positions, simulate)..."
                   className="h-8 bg-background pl-8 text-xs"
                 />
               </div>
@@ -1498,7 +1503,7 @@ export function AiCopilotSurface({
                 ))}
               </div>
             </CardHeader>
-            <CardContent className="space-y-2">
+            <CardContent className="max-h-[760px] space-y-2 overflow-y-auto pr-2">
               {filteredStories.length === 0 ? (
                 <p className="py-4 text-center text-xs text-muted-foreground">
                   No tasks match &ldquo;{storySearch}&rdquo;. Try clearing your search filter.

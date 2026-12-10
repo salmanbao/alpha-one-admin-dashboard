@@ -963,6 +963,36 @@ export const COPILOT_USER_STORIES: CopilotUserStory[] = [
     destinationTarget: "/risk-calculator",
   },
   {
+    id: "tr-story-market-analysis",
+    intentId: "trader_market_analysis",
+    role: "trader",
+    category: "Market Analysis",
+    slashCommand: "/analyze",
+    title: "Analyze Market Spread, Blackouts & R:R Levels",
+    summary:
+      "Inspect live broker Bid/Ask spread, session liquidity, active news windows, and risk-normalized R:R sizing on the selected symbol.",
+    samplePrompt:
+      "Analyze XAUUSD 15m setup, spread safety and key R:R levels",
+    impact: "read_only",
+    destinationLabel: "Open Web Terminal",
+    destinationTarget: "/web-terminal",
+  },
+  {
+    id: "tr-story-news-brief",
+    intentId: "trader_economic_calendar_brief",
+    role: "trader",
+    category: "Market News",
+    slashCommand: "/news",
+    title: "Brief Upcoming High-Impact Economic Releases",
+    summary:
+      "Check upcoming high-impact macro releases, forecast vs previous values, and trading blackout conflicts on your active account.",
+    samplePrompt:
+      "Check high-impact USD & CAD economic news windows impacting my account",
+    impact: "read_only",
+    destinationLabel: "Open Economic Calendar",
+    destinationTarget: "/economic-calendar",
+  },
+  {
     id: "tr-story-battle-duel",
     intentId: "trader_create_battle_duel",
     role: "trader",
@@ -1066,6 +1096,156 @@ export const COPILOT_USER_STORIES: CopilotUserStory[] = [
     impact: "operational",
     destinationLabel: "Open Support Tickets",
     destinationTarget: "/support",
+  },
+  {
+    id: "tr-story-open-positions",
+    intentId: "trader_manage_open_positions",
+    role: "trader",
+    category: "Execution",
+    slashCommand: "/positions",
+    title: "Audit, Breakeven or Flatten Open Positions",
+    summary:
+      "Review floating P&L and pending orders on your active account, move winning stops to breakeven, or flatten all positions before news/payouts.",
+    samplePrompt:
+      "Review my open positions and move profitable trades to breakeven",
+    impact: "high_impact",
+    destinationLabel: "Open Positions",
+    destinationTarget: "/trading-positions",
+  },
+  {
+    id: "tr-story-performance-digest",
+    intentId: "trader_performance_digest",
+    role: "trader",
+    category: "Analytics",
+    slashCommand: "/performance",
+    title: "Summarize Win Rate, Consistency & Setup Edge",
+    summary:
+      "Compute net P&L, profit factor, consistency rule score, top performing setup tag, and best trading session from your closed trade history.",
+    samplePrompt:
+      "Summarize my performance analytics, consistency rule score and best setup",
+    impact: "read_only",
+    destinationLabel: "Open Performance Analytics",
+    destinationTarget: "/performance-analytics",
+  },
+  {
+    id: "tr-story-simulator",
+    intentId: "trader_simulate_pass_odds",
+    role: "trader",
+    category: "Risk & Sizing",
+    slashCommand: "/simulate",
+    title: "Simulate Challenge Pass Odds & Losing Streak Buffer",
+    summary:
+      "Run a forward pass-probability projection using custom win rate, R:R multiple, and risk per trade against your evaluation target.",
+    samplePrompt:
+      "Simulate challenge pass odds at 55% win rate, 2R target and 0.75% risk",
+    impact: "read_only",
+    destinationLabel: "Open Challenge Simulator",
+    destinationTarget: "/simulator",
+  },
+  {
+    id: "tr-story-scaling-promotion",
+    intentId: "trader_check_scaling_promotion",
+    role: "trader",
+    category: "Accounts",
+    slashCommand: "/scaling",
+    title: "Check Scaling Plan Tier or Promote Phase",
+    summary:
+      "Track funded capital scaling milestones (+25% to 2.0x allocation) or check Phase 1/2 upgrade eligibility and issue certificates.",
+    samplePrompt:
+      "Check my scaling plan progress and phase promotion status",
+    impact: "operational",
+    destinationLabel: "Open Scaling Plan",
+    destinationTarget: "/scaling-tracker",
+  },
+  {
+    id: "tr-story-trading-plan-rules",
+    intentId: "trader_trading_plan_rules",
+    role: "trader",
+    category: "Accounts",
+    slashCommand: "/rules",
+    title: "Audit Trading Rules & Add Plan Guardrail",
+    summary:
+      "Inspect rule adherence across active checklist guardrails or add a new personal execution rule to your Trading Plan.",
+    samplePrompt:
+      "Audit my trading rules adherence and active plan guardrails",
+    impact: "operational",
+    destinationLabel: "Open Trading Plan",
+    destinationTarget: "/trading-plan-builder",
+  },
+  {
+    id: "tr-story-competitions",
+    intentId: "trader_competitions_leaderboard",
+    role: "trader",
+    category: "Community",
+    slashCommand: "/compete",
+    title: "Check Competition Rank or Join Tournament",
+    summary:
+      "Review live monthly tournament percentile, gap to Top-10 cash prize zone, or register a demo competition account in one step.",
+    samplePrompt:
+      "Check my December competition rank and prize cutoff gap",
+    impact: "operational",
+    destinationLabel: "Open Competitions",
+    destinationTarget: "/competitions",
+  },
+  {
+    id: "tr-story-marketplace-challenge",
+    intentId: "trader_marketplace_challenge",
+    role: "trader",
+    category: "Marketplace",
+    slashCommand: "/marketplace",
+    title: "Compare Challenge Plans or Start New Account",
+    summary:
+      "Compare 2-Step, 1-Step Express, and Instant Funded specs (fee, split, trailing vs static DD) and optionally provision a new account.",
+    samplePrompt:
+      "Compare $100K 2-Step Pro challenge specs on cTrader in Marketplace",
+    impact: "high_impact",
+    destinationLabel: "Open Marketplace",
+    destinationTarget: "/marketplace",
+  },
+  {
+    id: "tr-story-payout-eligibility",
+    intentId: "trader_payout_eligibility_docs",
+    role: "trader",
+    category: "Payouts",
+    slashCommand: "/payout-check",
+    title: "Verify Payout Eligibility, Statements & Tax Docs",
+    summary:
+      "Inspect all withdrawal readiness checks alongside signed agreements, payout certificates, monthly statements, and YTD tax records.",
+    samplePrompt:
+      "Check my payout eligibility checklist, certificates and tax statement",
+    impact: "read_only",
+    destinationLabel: "Open Payout Eligibility",
+    destinationTarget: "/payout-eligibility",
+  },
+  {
+    id: "tr-story-referral-rewards",
+    intentId: "trader_referral_rewards",
+    role: "trader",
+    category: "Community",
+    slashCommand: "/referrals",
+    title: "Check Partner Tier & Claim Referral Rewards",
+    summary:
+      "View partner commission tier, active trader referrals, and claim available affiliate earnings to your default withdrawal method.",
+    samplePrompt:
+      "Check my referral partner tier and available commission rewards",
+    impact: "operational",
+    destinationLabel: "Open Referrals",
+    destinationTarget: "/referrals",
+  },
+  {
+    id: "tr-story-security-kyc",
+    intentId: "trader_account_security_kyc",
+    role: "trader",
+    category: "Security & KYC",
+    slashCommand: "/security",
+    title: "Audit KYC, Security Sessions, Alerts & API Keys",
+    summary:
+      "Inspect KYC verification, 2FA, active device sessions, and unread alerts, or clear notifications and issue a read-only API token.",
+    samplePrompt:
+      "Audit my KYC verification status, active security sessions and unread alerts",
+    impact: "operational",
+    destinationLabel: "Open Profile & Security",
+    destinationTarget: "/profile-security",
   },
 ];
 
@@ -1369,38 +1549,79 @@ const INTENT_RULES: IntentMatcherRule[] = [
     primaryKeywords: ["support", "ticket", "agent", "eta", "issue", "problem"],
     contextKeywords: ["help", "priority"],
   },
+  {
+    intentId: "trader_manage_open_positions",
+    role: "trader",
+    slash: "/positions",
+    primaryKeywords: ["open positions", "positions", "breakeven", "break even", "flatten", "close all", "close trades", "pending orders"],
+    contextKeywords: ["floating", "stop loss", "sl", "profitable"],
+  },
+  {
+    intentId: "trader_performance_digest",
+    role: "trader",
+    slash: "/performance",
+    primaryKeywords: ["performance", "my win rate", "win rate stats", "profit factor", "consistency", "trading patterns", "expectancy", "setup edge"],
+    contextKeywords: ["analytics", "closed trades", "best setup", "summary", "win rate"],
+  },
+  {
+    intentId: "trader_simulate_pass_odds",
+    role: "trader",
+    slash: "/simulate",
+    primaryKeywords: ["simulate", "simulator", "pass odds", "pass probability", "trajectory", "losing streak", "projection"],
+    contextKeywords: ["win rate", "2r", "target", "challenge"],
+  },
+  {
+    intentId: "trader_check_scaling_promotion",
+    role: "trader",
+    slash: "/scaling",
+    primaryKeywords: ["scaling", "scale up", "scaling plan", "promote", "tier upgrade", "capital boost", "phase upgrade"],
+    contextKeywords: ["milestone", "claim", "phase 2", "funded"],
+  },
+  {
+    intentId: "trader_trading_plan_rules",
+    role: "trader",
+    slash: "/rules",
+    primaryKeywords: ["trading rules", "trading plan", "plan rule", "adherence", "guardrail", "prop rules"],
+    contextKeywords: ["checklist", "add rule", "rule"],
+  },
+  {
+    intentId: "trader_competitions_leaderboard",
+    role: "trader",
+    slash: "/compete",
+    primaryKeywords: ["competition", "competitions", "tournament", "leaderboard", "prize cutoff", "monthly bracket", "join competition"],
+    contextKeywords: ["rank", "percentile", "entrants"],
+  },
+  {
+    intentId: "trader_marketplace_challenge",
+    role: "trader",
+    slash: "/marketplace",
+    primaryKeywords: ["marketplace", "buy challenge", "new challenge", "purchase challenge", "challenge catalog", "challenge specs", "1-step", "2-step", "instant funded"],
+    contextKeywords: ["compare", "ctrader", "mt5", "tradelocker"],
+  },
+  {
+    intentId: "trader_payout_eligibility_docs",
+    role: "trader",
+    slash: "/payout-check",
+    primaryKeywords: ["payout eligibility", "payout check", "certificate", "certificates", "statement", "tax", "agreement", "documents"],
+    contextKeywords: ["checklist", "1099", "eligible"],
+  },
+  {
+    intentId: "trader_referral_rewards",
+    role: "trader",
+    slash: "/referrals",
+    primaryKeywords: ["referral", "referrals", "affiliate", "commission", "partner tier", "claim reward"],
+    contextKeywords: ["earned", "invite", "rewards"],
+  },
+  {
+    intentId: "trader_account_security_kyc",
+    role: "trader",
+    slash: "/security",
+    primaryKeywords: ["security", "kyc", "api token", "api key", "2fa", "notifications", "sessions", "unread alerts"],
+    contextKeywords: ["verification", "mark read", "audit"],
+  },
 ];
 
-const EXTRA_CONTEXT_STORIES: CopilotUserStory[] = [
-  {
-    id: "tr-extra-market-analysis",
-    intentId: "trader_market_analysis",
-    role: "trader",
-    category: "Market Analysis",
-    slashCommand: "/analyze",
-    title: "Analyze Market Spread, Blackouts & R:R Levels",
-    summary:
-      "Inspect live broker Bid/Ask spread, session liquidity, active news windows, and risk-normalized R:R sizing on the selected symbol.",
-    samplePrompt: "Analyze XAUUSD 15m setup, spread safety and key R:R levels",
-    impact: "read_only",
-    destinationLabel: "Open Web Terminal",
-    destinationTarget: "/web-terminal",
-  },
-  {
-    id: "tr-extra-news-brief",
-    intentId: "trader_economic_calendar_brief",
-    role: "trader",
-    category: "Market News",
-    slashCommand: "/news",
-    title: "Brief Upcoming High-Impact Economic Releases",
-    summary:
-      "Check upcoming high-impact macro releases, forecast vs previous values, and trading blackout conflicts on your active account.",
-    samplePrompt: "Check high-impact USD & CAD economic news windows impacting my account",
-    impact: "read_only",
-    destinationLabel: "Open Economic Calendar",
-    destinationTarget: "/economic-calendar",
-  },
-];
+const EXTRA_CONTEXT_STORIES: CopilotUserStory[] = [];
 
 export function getUserStoriesForRole(role: CopilotRole): CopilotUserStory[] {
   return COPILOT_USER_STORIES.filter((s) => s.role === role);
@@ -2380,6 +2601,349 @@ function buildPlanFromStory(
       ];
       break;
     }
+
+    case "trader_manage_open_positions": {
+      const action = lower.includes("flatten") || lower.includes("close all")
+        ? "close_all"
+        : lower.includes("breakeven") || lower.includes("break even")
+          ? "breakeven"
+          : "preview";
+      confirmationPrompt =
+        action === "close_all"
+          ? "Confirm closing ALL open live positions on your active account and realizing their current floating P&L."
+          : action === "breakeven"
+            ? "Confirm moving stop-losses to entry price (breakeven) on all open positions currently in profit."
+            : "Confirm running an execution state update check on your active open positions.";
+      parameters = [
+        {
+          key: "action",
+          label: "Position Action",
+          type: "select",
+          value: action,
+          options: [
+            { value: "preview", label: "Audit Open Positions & Pending Orders Only" },
+            { value: "breakeven", label: "Move Profitable Stops to Breakeven" },
+            { value: "close_all", label: "Flatten All Open Positions on Active Account" },
+          ],
+        },
+        { key: "includeAllAccounts", label: "Include Fleet-Wide Floating Summary", type: "boolean", value: true },
+      ];
+      steps = [
+        { id: "s1", title: "Inspect open positions & working limit orders", detail: "Check floating P&L, SL protection, and account margin load.", status: "ready" },
+        {
+          id: "s2",
+          title: action === "close_all" ? "Flatten all active positions" : action === "breakeven" ? "Shift profitable stops to breakeven" : "Summarize risk exposure",
+          detail: "Update live trader positions state cleanly.",
+          status: "pending",
+        },
+      ];
+      break;
+    }
+
+    case "trader_performance_digest": {
+      const scope = lower.includes("all accounts") ? "all" : "active";
+      parameters = [
+        {
+          key: "accountScope",
+          label: "Trade Sample Scope",
+          type: "select",
+          value: scope,
+          options: [
+            { value: "active", label: "Active Account Trades" },
+            { value: "all", label: "All Portfolio Closed Trades" },
+          ],
+        },
+        { key: "maxConsistencyPct", label: "Consistency Cap", type: "number", value: 45, unit: "%", min: 20, max: 60, step: 5 },
+      ];
+      steps = [
+        { id: "s1", title: "Aggregate closed trade profit factor & expectancy", detail: "Compute win rate, long/short edge, and top symbol.", status: "ready" },
+        { id: "s2", title: "Evaluate consistency score & setup patterns", detail: "Identify best session and setup tag edge.", status: "pending" },
+      ];
+      break;
+    }
+
+    case "trader_simulate_pass_odds": {
+      const winRatePct = extractNumber(prompt, [/(\d+(?:\.\d+)?)\s*%\s*win/i, /win(?:\s*rate)?\s*(\d+(?:\.\d+)?)/i], 55, 25, 85);
+      const rewardToRisk = extractNumber(prompt, [/(\d+(?:\.\d+)?)\s*r\b/i, /1\s*:\s*(\d+(?:\.\d+)?)/i], 2, 0.5, 5);
+      const riskPerTradePct = extractNumber(prompt, [/(\d+(?:\.\d+)?)\s*%\s*risk/i, /risk\s*(\d+(?:\.\d+)?)/i], 0.75, 0.25, 3);
+      parameters = [
+        {
+          key: "winRatePct",
+          label: "Win Rate",
+          type: "number",
+          value: winRatePct,
+          unit: "%",
+          min: 25,
+          max: 85,
+          step: 5,
+          presets: [
+            { label: "45%", value: 45 },
+            { label: "50%", value: 50 },
+            { label: "55%", value: 55 },
+            { label: "60%", value: 60 },
+          ],
+        },
+        {
+          key: "rewardToRisk",
+          label: "Average Reward-to-Risk",
+          type: "number",
+          value: rewardToRisk,
+          unit: "R",
+          min: 0.5,
+          max: 5,
+          step: 0.5,
+          presets: [
+            { label: "1.5R", value: 1.5 },
+            { label: "2.0R", value: 2 },
+            { label: "2.5R", value: 2.5 },
+            { label: "3.0R", value: 3 },
+          ],
+        },
+        {
+          key: "riskPerTradePct",
+          label: "Risk Per Trade",
+          type: "number",
+          value: riskPerTradePct,
+          unit: "%",
+          min: 0.25,
+          max: 3,
+          step: 0.25,
+          presets: [
+            { label: "0.5%", value: 0.5 },
+            { label: "0.75%", value: 0.75 },
+            { label: "1.0%", value: 1 },
+            { label: "1.5%", value: 1.5 },
+          ],
+        },
+      ];
+      steps = [
+        { id: "s1", title: "Load active account profit target & drawdown caps", detail: "Pull challenge rules into Monte Carlo trajectory.", status: "ready" },
+        { id: "s2", title: "Compute pass odds & losing-streak cushion", detail: `Simulate ${winRatePct}% win rate at ${rewardToRisk}R and ${riskPerTradePct}% risk.`, status: "pending" },
+      ];
+      break;
+    }
+
+    case "trader_check_scaling_promotion": {
+      const action = lower.includes("claim scaling") || lower.includes("upgrade capital")
+        ? "claim_scaling"
+        : lower.includes("promote")
+          ? "promote_phase"
+          : "check";
+      parameters = [
+        {
+          key: "action",
+          label: "Progression Action",
+          type: "select",
+          value: action,
+          options: [
+            { value: "check", label: "Check Scaling & Phase Readiness Only" },
+            { value: "claim_scaling", label: "Claim Unlocked Funded Scaling Upgrade" },
+            { value: "promote_phase", label: "Promote Eligible Evaluation Account" },
+          ],
+        },
+      ];
+      steps = [
+        { id: "s1", title: "Resolve funded scaling tier & phase targets", detail: "Measure cumulative return, payouts count, and trading days.", status: "ready" },
+        { id: "s2", title: "Evaluate upgrade action & certificate readiness", detail: "Report exact capital multiplier or phase requirements.", status: "pending" },
+      ];
+      break;
+    }
+
+    case "trader_trading_plan_rules": {
+      const mode = lower.includes("add rule") || lower.includes("add guardrail") ? "add_rule" : "audit";
+      const ruleCategory = lower.includes("news") || lower.includes("session")
+        ? "Session & News"
+        : lower.includes("entry")
+          ? "Entry Criteria"
+          : lower.includes("psych")
+            ? "Psychology"
+            : "Risk Guardrail";
+      parameters = [
+        {
+          key: "mode",
+          label: "Checklist Action",
+          type: "select",
+          value: mode,
+          options: [
+            { value: "audit", label: "Audit Plan Adherence & Firm Rules" },
+            { value: "add_rule", label: "Add New Guardrail to Trading Plan" },
+          ],
+        },
+        {
+          key: "ruleCategory",
+          label: "Rule Category",
+          type: "select",
+          value: ruleCategory,
+          options: [
+            { value: "Risk Guardrail", label: "Risk Guardrail" },
+            { value: "Session & News", label: "Session & News" },
+            { value: "Entry Criteria", label: "Entry Criteria" },
+            { value: "Psychology", label: "Psychology" },
+          ],
+        },
+        {
+          key: "ruleText",
+          label: "New Rule Description (if adding)",
+          type: "text",
+          value: "Never widen initial stop-loss after entry candle closes.",
+        },
+      ];
+      steps = [
+        { id: "s1", title: "Inspect active prop rules & plan adherence", detail: "Summarize firm daily/max loss rules and checklist adherence %.", status: "ready" },
+        { id: "s2", title: mode === "add_rule" ? "Append rule to Trading Plan" : "Return adherence breakdown", detail: "Keep personal rules aligned with firm compliance.", status: "pending" },
+      ];
+      break;
+    }
+
+    case "trader_competitions_leaderboard": {
+      const compId = lower.includes("gold") || lower.includes("sprint") ? "cmp-gold-sprint" : "cmp-dec-2026";
+      const action = lower.includes("join") || lower.includes("register") ? "join" : "status";
+      parameters = [
+        {
+          key: "compId",
+          label: "Monthly Bracket",
+          type: "select",
+          value: compId,
+          options: [
+            { value: "cmp-dec-2026", label: "December Institutional Open ($25K Prize)" },
+            { value: "cmp-gold-sprint", label: "London–NY Gold & Indices Sprint ($15K Prize)" },
+            { value: "cmp-jan-2027", label: "New Year Macro Cup ($35K Prize)" },
+          ],
+        },
+        {
+          key: "action",
+          label: "Tournament Action",
+          type: "select",
+          value: action,
+          options: [
+            { value: "status", label: "Inspect Rank & Prize Cutoff Gap" },
+            { value: "join", label: "Register & Provision Competition Account" },
+          ],
+        },
+      ];
+      steps = [
+        { id: "s1", title: "Read tournament standings & prize spots", detail: "Compute top percentile and return % gap to paid zone.", status: "ready" },
+        { id: "s2", title: action === "join" ? "Provision competition demo account" : "Return live rank telemetry", detail: "Sync competition bracket state.", status: "pending" },
+      ];
+      break;
+    }
+
+    case "trader_marketplace_challenge": {
+      const challengeId = lower.includes("200k")
+        ? "eval-2step-200k"
+        : lower.includes("1-step") || lower.includes("express")
+          ? "eval-1step-100k"
+          : lower.includes("instant")
+            ? "instant-25k"
+            : lower.includes("50k")
+              ? "eval-2step-50k"
+              : lower.includes("25k")
+                ? "eval-2step-25k"
+                : "eval-2step-100k";
+      const platform = lower.includes("ctrader")
+        ? "cTrader"
+        : lower.includes("tradelocker")
+          ? "TradeLocker"
+          : "MetaTrader 5";
+      const purchaseNow = lower.includes("buy now") || lower.includes("purchase now");
+      confirmationPrompt =
+        "Review challenge selection before provisioning. Leave 'Complete Instant Demo Checkout' off to inspect plan specs without buying.";
+      parameters = [
+        {
+          key: "challengeId",
+          label: "Challenge Program",
+          type: "select",
+          value: challengeId,
+          options: [
+            { value: "eval-2step-25k", label: "$25K 2-Step Classic ($199)" },
+            { value: "eval-2step-50k", label: "$50K 2-Step Standard ($319)" },
+            { value: "eval-2step-100k", label: "$100K 2-Step Pro ($529)" },
+            { value: "eval-1step-100k", label: "$100K 1-Step Express ($599)" },
+            { value: "eval-2step-200k", label: "$200K Prime Institutional ($979)" },
+            { value: "instant-25k", label: "$25K Instant Funded ($790)" },
+          ],
+        },
+        {
+          key: "platform",
+          label: "Trading Platform",
+          type: "select",
+          value: platform,
+          options: [
+            { value: "MetaTrader 5", label: "MetaTrader 5" },
+            { value: "cTrader", label: "cTrader" },
+            { value: "TradeLocker", label: "TradeLocker" },
+          ],
+        },
+        {
+          key: "purchaseNow",
+          label: "Complete Instant Demo Checkout",
+          type: "boolean",
+          value: purchaseNow,
+          hint: "Turn on to provision a new account immediately; leave off to inspect pricing & rules.",
+        },
+      ];
+      steps = [
+        { id: "s1", title: "Inspect challenge rules & split terms", detail: `Compare fee, drawdown type, and profit split for ${challengeId}.`, status: "ready" },
+        { id: "s2", title: purchaseNow ? "Provision new trading account" : "Open Marketplace checkout preview", detail: `Target bridge: ${platform}.`, status: "pending" },
+      ];
+      break;
+    }
+
+    case "trader_payout_eligibility_docs": {
+      parameters = [
+        { key: "includeTaxAndCerts", label: "Include Certificates, Statements & YTD Tax Summary", type: "boolean", value: true },
+      ];
+      steps = [
+        { id: "s1", title: "Check KYC, flat positions, min days & payout rail", detail: "Audit every payout gate on your active account.", status: "ready" },
+        { id: "s2", title: "Inventory certificates, statements & tax files", detail: "Verify signed agreements and 1099-ready YTD records.", status: "pending" },
+      ];
+      break;
+    }
+
+    case "trader_referral_rewards": {
+      const claimNow = lower.includes("claim");
+      parameters = [
+        {
+          key: "claimNow",
+          label: "Claim Available Commission Now",
+          type: "boolean",
+          value: claimNow,
+          hint: "Transfers available affiliate balance to your default withdrawal method.",
+        },
+      ];
+      steps = [
+        { id: "s1", title: "Resolve partner tier & commission rate", detail: "Compute progress toward next affiliate milestone.", status: "ready" },
+        { id: "s2", title: claimNow ? "Submit affiliate commission payout" : "Report claimable earnings", detail: "Sync referral ledger & payout history.", status: "pending" },
+      ];
+      break;
+    }
+
+    case "trader_account_security_kyc": {
+      const action = lower.includes("mark read") || lower.includes("clear alerts")
+        ? "mark_notifications_read"
+        : lower.includes("token") || lower.includes("api key")
+          ? "create_read_token"
+          : "audit";
+      parameters = [
+        {
+          key: "action",
+          label: "Security & Alerts Action",
+          type: "select",
+          value: action,
+          options: [
+            { value: "audit", label: "Audit KYC, 2FA, Sessions & Unread Alerts" },
+            { value: "mark_notifications_read", label: "Mark All Notifications Read" },
+            { value: "create_read_token", label: "Create Read-Only API Sync Token" },
+          ],
+        },
+        { key: "tokenName", label: "API Token Label (if creating)", type: "text", value: "Copilot Read-Only Analytics Key" },
+      ];
+      steps = [
+        { id: "s1", title: "Inspect KYC state, active sessions & alerts", detail: "Verify identity status, 2FA protection, and active keys.", status: "ready" },
+        { id: "s2", title: "Apply selected notification or token update", detail: "Keep device & notification hygiene clean.", status: "pending" },
+      ];
+      break;
+    }
   }
 
   const sourcesChecked = deriveSourcesChecked(story, context);
@@ -2449,15 +3013,28 @@ function deriveFollowUps(
         { label: "Stage XAUUSD BUY order", prompt: "Stage BUY 0.5 lots XAUUSD with 30 pip SL in Web Terminal" },
       ];
     }
-    if (story.intentId === "trader_diagnose_drawdown") {
+    if (story.intentId === "trader_diagnose_drawdown" || story.intentId === "trader_check_scaling_promotion") {
       return [
-        { label: "Size next trade at 0.5%", prompt: "Calculate lot size for 0.5% risk on XAUUSD with 35 pip SL" },
-        { label: "Check payout readiness", prompt: "Request $1,500 payout on my funded account via default method" },
+        { label: "Audit open positions", prompt: "Review my open positions and move profitable trades to breakeven" },
+        { label: "Check payout eligibility", prompt: "Check my payout eligibility checklist, certificates and tax statement" },
+        { label: "Simulate pass odds", prompt: "Simulate challenge pass odds at 55% win rate, 2R target and 0.75% risk" },
+      ];
+    }
+    if (story.intentId === "trader_performance_digest" || story.intentId === "trader_trading_plan_rules") {
+      return [
+        { label: "Log journal lesson", prompt: "Log a calm XAUUSD London Breakout note in my trading journal" },
+        { label: "Simulate pass odds", prompt: "Simulate challenge pass odds at 55% win rate, 2R target and 0.75% risk" },
+      ];
+    }
+    if (story.intentId === "trader_payout_eligibility_docs") {
+      return [
+        { label: "Flatten open positions", prompt: "Review my open positions and move profitable trades to breakeven" },
+        { label: "Request $1,500 payout", prompt: "Request $1,500 payout on my funded account via default method" },
       ];
     }
     return [
       { label: "Audit account risk", prompt: "Check my remaining daily drawdown headroom and promotion progress" },
-      { label: "Calculate 1% lot size", prompt: "Calculate lot size for 1% risk on XAUUSD with 35 pip SL" },
+      { label: "Performance & edge", prompt: "Summarize my performance analytics, consistency rule score and best setup" },
     ];
   }
   if (story.role === "prop_admin") {
@@ -2542,7 +3119,8 @@ export function planCopilotPrompt(
   const lower = prompt.toLowerCase();
 
   // Direct slash-command match wins immediately
-  const slashRule = rules.find((r) => lower.startsWith(r.slash));
+  const firstToken = lower.split(/\s+/)[0] ?? "";
+  const slashRule = rules.find((r) => r.slash === firstToken);
   if (slashRule) {
     const story = stories.find((s) => s.intentId === slashRule.intentId)!;
     return buildPlanFromStory(story, prompt, 98, context);
