@@ -178,6 +178,7 @@ const navigation: NavigationItem[] = [
 
       // ───────── Governance ─────────
       { id: "super.platform-roles", label: "Platform Roles", href: "platform-roles", icon: Settings2, application: ["super-admin"], group: "Governance" },
+      { id: "super.prop-firm-roles", label: "Prop Firm Role Templates", href: "platform-prop-firm-roles", icon: ShieldCheck, application: ["super-admin"], group: "Governance" },
       { id: "super.staff", label: "Platform Staff", href: "platform-staff", icon: Users, application: ["super-admin"], group: "Governance" },
       { id: "super.residency", label: "Data Residency", href: "residency-report", icon: Globe, application: ["super-admin"], group: "Governance" },
       { id: "super.pending-tasks", label: "Pending Tasks", href: "pending-tasks", icon: AlertTriangle, application: ["super-admin"], group: "Operations" },
@@ -358,6 +359,7 @@ const routes: RouteDefinition[] = [
   { path: "fleet-risk-exposure", viewId: "fleet-risk-exposure", label: "Fleet Risk & Funded Capital", application: ["super-admin"] },
   { path: "broker-servers", viewId: "broker-servers", label: "Trading Servers & Bridges", application: ["super-admin"] },
   { path: "battle-arena", viewId: "battle-arena", label: "Battle Arena Governance", application: ["super-admin"] },
+  { path: "platform-prop-firm-roles", viewId: "platform-prop-firm-roles", label: "Prop Firm Role Templates & Access Governance", application: ["super-admin"] },
   { path: "ai-copilot", viewId: "ai-copilot", label: "AI Task Copilot", application: ["super-admin"] },
 ];
 

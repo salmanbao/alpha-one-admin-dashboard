@@ -122,6 +122,12 @@ import {
 } from "./provider-pool-store";
 import { applySandboxRerunMarketplaceApp, readMarketplace } from "./marketplace-store";
 import { PROVIDERS, providerName } from "./provider-catalog";
+import {
+  getPlatformPropFirmRoles,
+  savePlatformPropFirmRoles,
+  PLATFORM_PROP_MODULES,
+  type PropFirmRoleType,
+} from "@/lib/platform-prop-firm-roles-store";
 import { toast } from "@/hooks/use-toast";
 
 let drawerOpenState = false;
@@ -238,6 +244,65 @@ export function usePlatformCopilotSurfaceProps(): Omit<
       const targetTenantName = targetTenant?.name ?? targetTenantId;
 
       switch (plan.intentId) {
+        case "platform_manage_prop_roles": {
+          const roleName = String(vals.roleName ?? "Operational Sub-Admin").trim();
+          const roleType = (String(vals.roleType ?? "sub-admin")) as PropFirmRoleType;
+          const targetTenant = String(vals.targetTenant ?? "all-tenants");
+          const readCount = Number(vals.readModulesCount) || 12;
+          const writeCount = Number(vals.writeModulesCount) || (roleType === "super-admin" ? 12 : 8);
+
+          const existing = getPlatformPropFirmRoles();
+          const roleId = "prop-role-" + Math.random().toString(36).substring(2, 8);
+
+          const newRole = {
+            id: roleId,
+            name: roleName,
+            description: `Configured via AI Copilot for ${targetTenant === "all-tenants" ? "all tenants" : targetTenant}. Full read coverage with ${writeCount} writable modules.`,
+            roleType,
+            color: roleType === "super-admin" ? "#b83230" : roleType === "risk-manager" ? "#7c3aed" : "#0f766e",
+            isSystem: false,
+            permissions: PLATFORM_PROP_MODULES.map((m, idx) => ({
+              moduleId: m.id,
+              moduleName: m.name,
+              canRead: idx < readCount,
+              canWrite: idx < writeCount,
+            })),
+            assignedTenantsCount: targetTenant === "all-tenants" ? 14 : 1,
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
+          };
+
+          savePlatformPropFirmRoles([newRole, ...existing]);
+
+          recordAudit({
+            actor: user.name,
+            action: "prop_roles.copilot_create",
+            target: roleName,
+            severity: "info",
+            tenantId: targetTenant === "all-tenants" ? undefined : targetTenant,
+            detail: `Created Prop Firm role template "${roleName}" (${roleType}) with ${readCount} read / ${writeCount} write modules.`,
+          });
+
+          toast({
+            title: "Prop Firm Role Template Configured",
+            description: `Successfully provisioned role "${roleName}" (${roleType}) across ${targetTenant === "all-tenants" ? "all connected tenants" : targetTenant}.`,
+          });
+
+          return {
+            ok: true,
+            headline: `Created Prop Firm Role: ${roleName}`,
+            detail: `Provisioned ${roleType} role with ${readCount} readable and ${writeCount} writable module resources for ${targetTenant === "all-tenants" ? "all prop firm tenants" : targetTenant}.`,
+            metrics: [
+              { label: "Role Type", value: roleType },
+              { label: "Deployment Scope", value: targetTenant === "all-tenants" ? "Global (14 Tenants)" : targetTenant },
+              { label: "Readable Modules", value: `${readCount} / 12` },
+              { label: "Writable Modules", value: `${writeCount} / 12` },
+            ],
+            destinationLabel: "Open Prop Firm Roles & Governance",
+            destinationTarget: "platform-prop-firm-roles",
+          };
+        }
+
         case "platform_configure_arena_tenant": {
           const allowCross = Boolean(vals.allowCrossChallenge);
           const maxStake = Math.max(25, Number(vals.maxStakeUsd) || 500);

@@ -582,6 +582,13 @@ export const viewRegistry: Record<string, ViewComponent> = {
       })),
     { loading: ViewSkeleton },
   ),
+  "platform-prop-firm-roles": dynamic(
+    () =>
+      import("@/modules/super-admin/platform-prop-firm-roles-page").then((m) => ({
+        default: m.PlatformPropFirmRolesPage,
+      })),
+    { loading: ViewSkeleton },
+  ),
   "platform-staff": dynamic(
     () =>
       import("@/modules/super-admin/platform-staff-page").then((m) => ({

@@ -20,8 +20,8 @@ import {
 
 test("each dashboard role has comprehensive distinct user stories covering its domain", () => {
   const expectedCounts = {
-    platform_admin: 24,
-    prop_admin: 23,
+    platform_admin: 25,
+    prop_admin: 24,
     trader: 20,
   } as const;
 
@@ -43,7 +43,7 @@ test("each dashboard role has comprehensive distinct user stories covering its d
       assert.equal(quick.length, 4, `Expected 4 quick actions for ${role}/${m.id}`);
     }
   }
-  assert.equal(COPILOT_USER_STORIES.length, 67);
+  assert.equal(COPILOT_USER_STORIES.length, 69);
 });
 
 test("platform_admin prompt extracts kill-switch and cross-challenge parameters cleanly", () => {
@@ -76,9 +76,9 @@ test("platform_admin prompt extracts kill-switch and cross-challenge parameters 
   assert.equal(killPlan.parameters.find((p) => p.key === "action")?.value, "engage");
 });
 
-test("all 24 platform_admin task directory sample prompts and slash commands map without collisions", () => {
+test("all 25 platform_admin task directory sample prompts and slash commands map without collisions", () => {
   const platformStories = getUserStoriesForRole("platform_admin");
-  assert.equal(platformStories.length, 24);
+  assert.equal(platformStories.length, 25);
   for (const story of platformStories) {
     const fromSample = planCopilotPrompt("platform_admin", story.samplePrompt);
     assert.equal(fromSample.matched, true, `Sample failed to match: ${story.id}`);
@@ -228,9 +228,9 @@ test("prop_admin slash command and natural language extract Battle Arena & check
   assert.equal(checkoutPlan.parameters.find((p) => p.key === "enabled")?.value, false);
 });
 
-test("all 23 prop_admin task directory sample prompts and slash commands map without collisions", () => {
+test("all 24 prop_admin task directory sample prompts and slash commands map without collisions", () => {
   const propStories = getUserStoriesForRole("prop_admin");
-  assert.equal(propStories.length, 23);
+  assert.equal(propStories.length, 24);
   for (const story of propStories) {
     const fromSample = planCopilotPrompt("prop_admin", story.samplePrompt);
     assert.equal(fromSample.matched, true, `Sample failed to match: ${story.id}`);
@@ -431,8 +431,8 @@ test("@ mention autocomplete detects, filters, inserts, and plans commands acros
   assert.equal(detectPromptCommandTrigger("@size ", 6), null);
 
   // 2. Filtering returns all role commands on `@` and narrows cleanly
-  assert.equal(filterMentionCommands("platform_admin", "").length, 24);
-  assert.equal(filterMentionCommands("prop_admin", "").length, 23);
+  assert.equal(filterMentionCommands("platform_admin", "").length, 25);
+  assert.equal(filterMentionCommands("prop_admin", "").length, 24);
   assert.equal(filterMentionCommands("trader", "").length, 20);
 
   const paFiltered = filterMentionCommands("platform_admin", "kill");

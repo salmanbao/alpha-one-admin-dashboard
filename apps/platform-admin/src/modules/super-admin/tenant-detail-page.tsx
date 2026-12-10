@@ -55,6 +55,7 @@ import { PayoutsTab } from "@/modules/super-admin/tenant-payouts-tab";
 import { TenantCheckoutMethodsWorkspace } from "@/modules/super-admin/tenant-checkout-methods-page";
 import type { AuthUser, TenantContext } from "@/lib/platform/types";
 import { moduleRegistry } from "@/lib/platform/module-registry";
+import { usePlatformPropFirmRoles } from "@/lib/platform-prop-firm-roles-store";
 import { ROLLOUT_STAGES } from "@/lib/platform/feature-flags-store";
 import {
   Page,
@@ -180,6 +181,7 @@ import {
   Wallet,
   ChevronRight,
   Rocket,
+  ShieldCheck,
 } from "lucide-react";
 
 /* ------------------------------------------------------------------ */
@@ -1330,6 +1332,8 @@ function ModulesTab({
 /* ------------------------------------------------------------------ */
 
 function UsersTab({ tenantId }: { tenantId: string }) {
+  const { navigate } = usePlatform();
+  const { roles: propFirmRoles } = usePlatformPropFirmRoles();
   const tenant = useTenants().find((t) => t.id === tenantId);
   const tenantName = tenant?.name ?? tenantId;
   const tenantUsers = useTenantUsersForTenant(tenantId);
@@ -1342,6 +1346,18 @@ function UsersTab({ tenantId }: { tenantId: string }) {
   const [inviteApp, setInviteApp] = useState<"prop-admin" | "trader">("prop-admin");
   const [editUserId, setEditUserId] = useState<string | null>(null);
   const [editRoles, setEditRoles] = useState<string[]>([]);
+
+  const availableRoles = useMemo(() => {
+    return propFirmRoles.map((r) => ({
+      id: r.id,
+      name: r.name,
+      roleType: r.roleType,
+      color: r.color,
+      readCount: r.permissions.filter((p) => p.canRead).length,
+      writeCount: r.permissions.filter((p) => p.canWrite).length,
+      desc: r.description,
+    }));
+  }, [propFirmRoles]);
 
   const userStatusTone = (s: string) =>
     s === "active" ? "success" : s === "suspended" ? "danger" : s === "invited" ? "warning" : "default";
@@ -1365,12 +1381,22 @@ function UsersTab({ tenantId }: { tenantId: string }) {
     },
     {
       key: "role",
-      header: "Role",
+      header: "Assigned Roles & Access",
       cell: (u) => (
         <div className="flex flex-wrap gap-1">
-          {u.roles.map((r) => (
-            <Badge key={r} variant="secondary" className="text-[10px]">{r}</Badge>
-          ))}
+          {u.roles.map((r) => {
+            const matched = propFirmRoles.find((p) => p.id === r || p.name.toLowerCase() === r.toLowerCase());
+            return (
+              <Badge key={r} variant="secondary" className="text-[10px] gap-1">
+                {matched?.name ?? r}
+                {matched && (
+                  <span className="text-[9px] text-muted-foreground opacity-80">
+                    ({matched.permissions.filter((p) => p.canRead).length}R / {matched.permissions.filter((p) => p.canWrite).length}W)
+                  </span>
+                )}
+              </Badge>
+            );
+          })}
         </div>
       ),
       sortValue: (u) => u.roles.join(","),
@@ -1461,16 +1487,31 @@ function UsersTab({ tenantId }: { tenantId: string }) {
   ];
 
   return (
-    <div className="space-y-3">
-      <div className="flex items-center justify-between">
-        <p className="text-sm font-medium">{tenantUsers.length} users in this tenant</p>
-        <Button
-          size="sm"
-          onClick={() => { setInviteName(""); setInviteEmail(""); setInviteRoles([]); setInviteApp("prop-admin"); setDialogMode("invite"); setDialogOpen(true); }}
-        >
-          <UserPlus className="mr-1 h-4 w-4" /> Invite user
-        </Button>
+    <div className="space-y-4">
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 bg-muted/30 p-3 rounded-lg border">
+        <div>
+          <p className="text-sm font-semibold">{tenantUsers.length} staff & operator accounts in this tenant</p>
+          <p className="text-xs text-muted-foreground">Manage user assignments across Super Admin, Sub-Admin, Risk, and Finance roles.</p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Button
+            size="sm"
+            variant="outline"
+            className="text-xs gap-1.5"
+            onClick={() => navigate("platform-prop-firm-roles")}
+          >
+            <ShieldCheck className="h-3.5 w-3.5 text-primary" /> Govern Role Templates
+          </Button>
+          <Button
+            size="sm"
+            className="text-xs gap-1.5"
+            onClick={() => { setInviteName(""); setInviteEmail(""); setInviteRoles(["prop-sub-admin"]); setInviteApp("prop-admin"); setDialogMode("invite"); setDialogOpen(true); }}
+          >
+            <UserPlus className="h-3.5 w-3.5" /> Invite user
+          </Button>
+        </div>
       </div>
+
       <DataTable
         columns={columns}
         data={tenantUsers}
@@ -1484,112 +1525,135 @@ function UsersTab({ tenantId }: { tenantId: string }) {
 
       {/* Invite / role dialog */}
       <AlertDialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <AlertDialogContent className="sm:max-w-md">
+        <AlertDialogContent className="sm:max-w-2xl max-h-[85vh] overflow-y-auto">
           <AlertDialogHeader>
-            <AlertDialogTitle>{dialogMode === "invite" ? "Invite user" : "Manage roles"}</AlertDialogTitle>
+            <AlertDialogTitle>{dialogMode === "invite" ? "Invite Prop Firm Operator" : "Manage User Roles & Access"}</AlertDialogTitle>
           </AlertDialogHeader>
           <AlertDialogDescription>
             {dialogMode === "invite"
-              ? `Invite a new operator to ${tenantName}. The invite is stored and appears in this list immediately.`
-              : `Update roles for this tenant user.`}
+              ? `Invite a new operator to ${tenantName}. Assign their role template with granular module read/write permissions.`
+              : `Update role classification and module permissions for this operator at ${tenantName}.`}
           </AlertDialogDescription>
           {dialogMode === "invite" && (
-            <form className="space-y-3" onSubmit={(e) => {
+            <form className="space-y-4" onSubmit={(e) => {
               e.preventDefault();
               const roles = inviteRoles.filter((r) => r);
-              if (!roles.length) return;
+              if (!roles.length) {
+                toast({ title: "Role Required", description: "Please select at least one role.", variant: "destructive" });
+                return;
+              }
               const result = inviteTenantUser(tenantId, tenantName, inviteName, inviteEmail, roles, inviteApp);
               toast({ title: result.title, description: result.description });
               setDialogOpen(false);
               setDialogMode(null);
               setEditUserId(null);
             }}>
-              <div className="space-y-2">
-                <Label className="text-xs font-medium">Full name</Label>
-                <Input value={inviteName} onChange={(e) => setInviteName(e.target.value)} placeholder="e.g. Jane Doe" />
-              </div>
-              <div className="space-y-2">
-                <Label className="text-xs font-medium">Email</Label>
-                <Input type="email" value={inviteEmail} onChange={(e) => setInviteEmail(e.target.value)} placeholder="e.g. jane@example.com" />
-              </div>
-              <div className="space-y-2">
-                <Label className="text-xs font-medium">Roles</Label>
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setInviteRoles(inviteRoles.includes("admin") ? inviteRoles.filter((r) => r !== "admin") : [...inviteRoles, "admin"])}
-                    className={`flex items-center gap-1 rounded-md border px-2 py-1 text-xs transition-colors ${inviteRoles.includes("admin") ? "border-primary bg-primary/10" : "hover:bg-muted/40"}`}
-                  >
-                    Admin
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setInviteRoles(inviteRoles.includes("support") ? inviteRoles.filter((r) => r !== "support") : [...inviteRoles, "support"])}
-                    className={`flex items-center gap-1 rounded-md border px-2 py-1 text-xs transition-colors ${inviteRoles.includes("support") ? "border-primary bg-primary/10" : "hover:bg-muted/40"}`}
-                  >
-                    Support
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setInviteRoles(inviteRoles.includes("compliance") ? inviteRoles.filter((r) => r !== "compliance") : [...inviteRoles, "compliance"])}
-                    className={`flex items-center gap-1 rounded-md border px-2 py-1 text-xs transition-colors ${inviteRoles.includes("compliance") ? "border-primary bg-primary/10" : "hover:bg-muted/40"}`}
-                  >
-                    Compliance
-                  </button>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-medium">Full name</Label>
+                  <Input value={inviteName} onChange={(e) => setInviteName(e.target.value)} placeholder="e.g. Jane Doe" required />
                 </div>
-                <p className="text-[10px] text-muted-foreground">Select one or more roles</p>
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-medium">Email address</Label>
+                  <Input type="email" value={inviteEmail} onChange={(e) => setInviteEmail(e.target.value)} placeholder="e.g. jane@propfirm.com" required />
+                </div>
               </div>
+
               <div className="space-y-2">
-                <Label className="text-xs font-medium">Application</Label>
+                <div className="flex items-center justify-between">
+                  <Label className="text-xs font-medium">Assign Prop Firm Role Template</Label>
+                  <span className="text-[10px] text-muted-foreground">Select one or more role profiles</span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-56 overflow-y-auto p-1 border rounded-md">
+                  {availableRoles.map((r) => {
+                    const isSelected = inviteRoles.includes(r.id);
+                    return (
+                      <div
+                        key={r.id}
+                        onClick={() =>
+                          setInviteRoles(isSelected ? inviteRoles.filter((id) => id !== r.id) : [...inviteRoles, r.id])
+                        }
+                        className={`p-2.5 rounded-md border text-left cursor-pointer transition-all ${
+                          isSelected
+                            ? "border-primary bg-primary/10 shadow-xs"
+                            : "border-border hover:bg-muted/40"
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-1 mb-1">
+                          <span className="text-xs font-semibold text-foreground truncate">{r.name}</span>
+                          <Badge variant="outline" className="text-[9px] uppercase px-1 py-0">{r.roleType}</Badge>
+                        </div>
+                        <div className="text-[11px] text-muted-foreground line-clamp-1 mb-1.5">{r.desc}</div>
+                        <div className="flex items-center gap-1.5 text-[10px] font-medium">
+                          <span className="text-emerald-600 dark:text-emerald-400">{r.readCount} Read</span>
+                          <span>•</span>
+                          <span className="text-blue-600 dark:text-blue-400">{r.writeCount} Write</span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label className="text-xs font-medium">Target Application Workspace</Label>
                 <Select value={inviteApp} onValueChange={(v) => setInviteApp(v as "prop-admin" | "trader")}>
                   <SelectTrigger className="w-full">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="prop-admin">Prop Admin</SelectItem>
-                    <SelectItem value="trader">Trader</SelectItem>
+                    <SelectItem value="prop-admin">Prop Firm Admin Workspace</SelectItem>
+                    <SelectItem value="trader">Trader Portal</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
+
               <div className="flex justify-end gap-2 pt-2">
                 <Button type="button" variant="outline" size="sm" onClick={() => setDialogOpen(false)}>
                   Cancel
                 </Button>
-                <Button type="submit" size="sm">Invite</Button>
+                <Button type="submit" size="sm">Send Invitation</Button>
               </div>
             </form>
           )}
+
           {dialogMode === "roles" && editUserId && (
-            <div className="space-y-3">
+            <div className="space-y-4 py-2">
               <p className="text-xs text-muted-foreground">
-                The user's roles determine which console sections and actions they can access.
+                Assigned role templates dictate which platform modules and read/write capabilities this operator can access.
               </p>
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => setEditRoles(editRoles.includes("admin") ? editRoles.filter((r) => r !== "admin") : [...editRoles, "admin"])}
-                  className={`flex items-center gap-1 rounded-md border px-2 py-1 text-xs transition-colors ${editRoles.includes("admin") ? "border-primary bg-primary/10" : "hover:bg-muted/40"}`}
-                >
-                  Admin
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setEditRoles(editRoles.includes("support") ? editRoles.filter((r) => r !== "support") : [...editRoles, "support"])}
-                  className={`flex items-center gap-1 rounded-md border px-2 py-1 text-xs transition-colors ${editRoles.includes("support") ? "border-primary bg-primary/10" : "hover:bg-muted/40"}`}
-                >
-                  Support
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setEditRoles(editRoles.includes("compliance") ? editRoles.filter((r) => r !== "compliance") : [...editRoles, "compliance"])}
-                  className={`flex items-center gap-1 rounded-md border px-2 py-1 text-xs transition-colors ${editRoles.includes("compliance") ? "border-primary bg-primary/10" : "hover:bg-muted/40"}`}
-                >
-                  Compliance
-                </button>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-64 overflow-y-auto p-1 border rounded-md">
+                {availableRoles.map((r) => {
+                  const isSelected = editRoles.includes(r.id);
+                  return (
+                    <div
+                      key={r.id}
+                      onClick={() =>
+                        setEditRoles(isSelected ? editRoles.filter((id) => id !== r.id) : [...editRoles, r.id])
+                      }
+                      className={`p-2.5 rounded-md border text-left cursor-pointer transition-all ${
+                        isSelected
+                          ? "border-primary bg-primary/10 shadow-xs"
+                          : "border-border hover:bg-muted/40"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-1 mb-1">
+                        <span className="text-xs font-semibold text-foreground truncate">{r.name}</span>
+                        <Badge variant="outline" className="text-[9px] uppercase px-1 py-0">{r.roleType}</Badge>
+                      </div>
+                      <div className="text-[11px] text-muted-foreground line-clamp-1 mb-1.5">{r.desc}</div>
+                      <div className="flex items-center gap-1.5 text-[10px] font-medium">
+                        <span className="text-emerald-600 dark:text-emerald-400">{r.readCount} Read</span>
+                        <span>•</span>
+                        <span className="text-blue-600 dark:text-blue-400">{r.writeCount} Write</span>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
-              <p className="text-[10px] text-muted-foreground">Select one or more roles</p>
             </div>
           )}
+
           <AlertDialogFooter>
             {dialogMode === "roles" && editUserId && (
               <div className="flex justify-end gap-2">
@@ -1604,7 +1668,7 @@ function UsersTab({ tenantId }: { tenantId: string }) {
                   setEditUserId(null);
                 }}
                 >
-                  Save roles
+                  Save Role Assignments
                 </Button>
               </div>
             )}

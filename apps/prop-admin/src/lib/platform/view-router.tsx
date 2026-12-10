@@ -346,6 +346,8 @@ const VIEWS: Record<string, ViewComponent> = {
   "system-health": dynamic(() => import("@/modules/settings/pages/system-health-page").then((m) => ({ default: m.SystemHealthPage })), { loading: ViewSkeleton }),
   "tax-vat-config": dynamic(() => import("@/modules/stitch/pages/tax-vat-config").then((m) => ({ default: m.TaxVatConfigStitchPage })), { loading: ViewSkeleton }),
   "team-members": dynamic(() => import("@/modules/stitch/pages/team-members").then((m) => ({ default: m.TeamMembersStitchPage })), { loading: ViewSkeleton }),
+  "team-roles": dynamic(() => import("@/modules/team-roles/pages/team-roles-page").then((m) => ({ default: m.TeamRolesPage })), { loading: ViewSkeleton }),
+  "settings-team": dynamic(() => import("@/modules/team-roles/pages/team-roles-page").then((m) => ({ default: m.TeamRolesPage })), { loading: ViewSkeleton }),
   "terms-policies": dynamic(() => import("@/modules/settings/pages/terms-policies-page").then((m) => ({ default: m.TermsPoliciesPage })), { loading: ViewSkeleton }),
   "token-detail": dynamic(() => import("@/modules/settings/pages/token-detail-page").then((m) => ({ default: m.TokenDetailPage })), { loading: ViewSkeleton }),
   "token-management": dynamic(() => import("@/modules/settings/pages/token-management-page").then((m) => ({ default: m.TokenManagementPage })), { loading: ViewSkeleton }),

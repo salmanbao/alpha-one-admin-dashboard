@@ -121,7 +121,7 @@ test("every prop_admin AI Copilot destination target resolves in prop-admin view
   );
 
   const stories = getUserStoriesForRole("prop_admin");
-  assert.equal(stories.length, 23);
+  assert.equal(stories.length, 24);
 
   for (const story of stories) {
     const cleanTarget = story.destinationTarget.split("?")[0];

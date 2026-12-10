@@ -27,6 +27,7 @@ import { settingsModule } from "@/modules/settings/settings-module";
 import { economicsModule } from "@/modules/economics/manifest";
 import { battleArenaModule } from "@/modules/battle-arena/manifest";
 import { aiCopilotModule } from "@/modules/ai-copilot/manifest";
+import { teamRolesModule } from "@/modules/team-roles/manifest";
 import { stitchModule } from "@/modules/stitch/manifest";
 
 let bootstrapped = false;
@@ -53,6 +54,7 @@ export function bootstrapModules() {
   moduleRegistry.register(economicsModule);
   moduleRegistry.register(battleArenaModule);
   moduleRegistry.register(aiCopilotModule);
+  moduleRegistry.register(teamRolesModule);
   // trader-facing self-service views grouped into one nav section
   // (navigation only — routes stay with their origin modules).
   moduleRegistry.register(selfServiceModule);

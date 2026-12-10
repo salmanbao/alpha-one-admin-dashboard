@@ -70,6 +70,7 @@ export { PlatformStaffPage } from "./platform-staff-page";
 export { PlatformTransactionsPage } from "./platform-transactions-page";
 export { SystemHealthPage } from "./system-health-page";
 export { AuditLogPage } from "./audit-log-page";
+export { PlatformPropFirmRolesPage } from "./platform-prop-firm-roles-page";
 
 import { usePlatform } from "@/lib/platform/platform-context";
 import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";

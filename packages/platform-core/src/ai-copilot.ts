@@ -1051,6 +1051,21 @@ export const COPILOT_USER_STORIES: CopilotUserStory[] = [
     destinationLabel: "Open Provider Pool",
     destinationTarget: "provider-pool",
   },
+  {
+    id: "pa-story-prop-roles",
+    intentId: "platform_manage_prop_roles",
+    role: "platform_admin",
+    category: "Governance",
+    slashCommand: "/prop-roles",
+    title: "Govern Prop Firm Role Templates & Module Access",
+    summary:
+      "Create or configure prop firm Super Admin, Sub-Admin, and specialized roles with granular Read/Write access across all 12 modules.",
+    samplePrompt:
+      "Create a prop firm sub-admin role with read access to trading and write access to risk and payouts",
+    impact: "operational",
+    destinationLabel: "Open Prop Firm Roles & Governance",
+    destinationTarget: "platform-prop-firm-roles",
+  },
 
   // ── Prop Firm Admin User Stories ──
   {
@@ -1397,6 +1412,21 @@ export const COPILOT_USER_STORIES: CopilotUserStory[] = [
     impact: "operational",
     destinationLabel: "Open Operator Security",
     destinationTarget: "operator-security",
+  },
+  {
+    id: "pf-story-team-roles",
+    intentId: "prop_manage_team_roles",
+    role: "prop_admin",
+    category: "Security & Audit",
+    slashCommand: "/team",
+    title: "Manage Prop Firm Staff Roles & Granular Resource Access",
+    summary:
+      "Invite staff operators, create sub-admin/super-admin roles, and configure read/write permissions across modules.",
+    samplePrompt:
+      "Manage prop firm staff roles and granular resource read/write access",
+    impact: "operational",
+    destinationLabel: "Open Team & Access",
+    destinationTarget: "team-roles",
   },
 
   // ── Trader Portal User Stories ──
@@ -1984,6 +2014,13 @@ const INTENT_RULES: IntentMatcherRule[] = [
     primaryKeywords: ["broker server", "broker cluster", "broker clusters", "provider pool", "quarantine", "quarantines", "marketplace app", "sandbox", "provider registry"],
     contextKeywords: ["release", "app review", "bridge"],
   },
+  {
+    intentId: "platform_manage_prop_roles",
+    role: "platform_admin",
+    slash: "/prop-roles",
+    primaryKeywords: ["prop firm role", "prop role", "sub-admin", "subadmin", "super admin role", "role template", "module access", "read write", "resource access", "prop admin role"],
+    contextKeywords: ["create role", "permissions", "matrix", "firm", "tenant", "read", "write", "governance"],
+  },
 
   // Prop Firm Admin
   {
@@ -2167,6 +2204,13 @@ const INTENT_RULES: IntentMatcherRule[] = [
     slash: "/audit-security",
     primaryKeywords: ["accounting", "reconciliation", "security policy", "security policies", "2fa", "ip allowlist", "audit trail"],
     contextKeywords: ["ledger", "transactions", "operator security", "enforce"],
+  },
+  {
+    intentId: "prop_manage_team_roles",
+    role: "prop_admin",
+    slash: "/team",
+    primaryKeywords: ["team", "staff", "role", "roles", "sub-admin", "sub admin", "permissions", "access control", "rbac", "invite staff"],
+    contextKeywords: ["manage", "create", "assign", "read", "write"],
   },
 
   // Trader
@@ -3425,6 +3469,81 @@ function buildPlanFromStory(
       break;
     }
 
+    case "platform_manage_prop_roles": {
+      const isSuper = lower.includes("super-admin") || lower.includes("super admin");
+      const isRisk = lower.includes("risk");
+      const isFinance = lower.includes("finance") || lower.includes("payout");
+      const roleType = isSuper ? "super-admin" : isRisk ? "risk-manager" : isFinance ? "finance-manager" : "sub-admin";
+      const roleName = isSuper
+        ? "Prop Firm Super Admin"
+        : isRisk
+        ? "Senior Risk & Integrity Officer"
+        : isFinance
+        ? "Finance & Settlement Controller"
+        : "Operational Sub-Admin";
+
+      parameters = [
+        {
+          key: "roleName",
+          label: "Role Template Name",
+          type: "text",
+          value: roleName,
+          hint: "Name of the prop firm role template to configure or create.",
+        },
+        {
+          key: "roleType",
+          label: "Role Classification",
+          type: "select",
+          value: roleType,
+          options: [
+            { value: "super-admin", label: "Super Admin (Full Tenant Access)" },
+            { value: "sub-admin", label: "Sub-Admin (Operational Delegation)" },
+            { value: "risk-manager", label: "Risk Manager (Risk & Trading Focus)" },
+            { value: "finance-manager", label: "Finance Manager (Payouts & Ledger Focus)" },
+            { value: "custom", label: "Custom Prop Role" },
+          ],
+        },
+        {
+          key: "targetTenant",
+          label: "Deployment Scope",
+          type: "select",
+          value: lower.includes("alpha") ? "tenant-alpha" : lower.includes("beta") ? "tenant-beta" : "all-tenants",
+          options: [
+            { value: "all-tenants", label: "Global Baseline (All Prop Firm Tenants)" },
+            { value: "tenant-alpha", label: "Alpha Capital Only" },
+            { value: "tenant-beta", label: "Beta Trading Only" },
+            { value: "tenant-gamma", label: "Gamma Futures Only" },
+          ],
+        },
+        {
+          key: "readModulesCount",
+          label: "Readable Modules",
+          type: "number",
+          value: 12,
+          min: 1,
+          max: 12,
+          unit: "modules",
+          hint: "Number of platform modules granting Read/Inspect visibility.",
+        },
+        {
+          key: "writeModulesCount",
+          label: "Writable Modules",
+          type: "number",
+          value: isSuper ? 12 : isRisk ? 2 : isFinance ? 2 : 8,
+          min: 0,
+          max: 12,
+          unit: "modules",
+          hint: "Number of platform modules granting Write/Execution authority.",
+        },
+      ];
+      steps = [
+        { id: "s1", title: "Analyze role classification & module scope", detail: `Validate ${roleType} structure across 12 core platform modules.`, status: "ready" },
+        { id: "s2", title: "Configure granular Read/Write matrix", detail: "Assign read permissions and configure write capabilities.", status: "pending" },
+        { id: "s3", title: "Publish role template & record governance audit", detail: "Save role to catalog, broadcast updates, and append immutable audit log.", status: "pending" },
+      ];
+      break;
+    }
+
     // ── Prop Firm Admin ──
     case "prop_launch_sponsored_duel": {
       const stake = extractNumber(prompt, [/\$(\d+(?:,\d+)*)/i, /(\d+)\s*usd/i], 100, 10, 1000);
@@ -4015,6 +4134,27 @@ function buildPlanFromStory(
       steps = [
         { id: "s1", title: "Audit transaction ledger & recent firm audit trail", detail: "Inspect reconciled vs pending ledger postings and security events.", status: "ready" },
         { id: "s2", title: enforceStrict ? "Enforce mandatory 2FA for all operator roles" : "Summarize accounting & security posture", detail: "Write operator security compliance check.", status: "pending" },
+      ];
+      break;
+    }
+
+    case "prop_manage_team_roles": {
+      parameters = [
+        {
+          key: "action",
+          label: "Team Management Action",
+          type: "select",
+          value: "view_roster",
+          options: [
+            { value: "view_roster", label: "View Staff Roster & Access" },
+            { value: "invite_staff", label: "Invite New Staff Operator" },
+            { value: "create_role", label: "Create Custom RBAC Role" },
+          ],
+        },
+      ];
+      steps = [
+        { id: "s1", title: "Read staff roster & custom role matrix", detail: "Audit active operators and granular resource permissions.", status: "ready" },
+        { id: "s2", title: "Open Team & Access management console", detail: "Manage staff invitations and module read/write scopes.", status: "pending" },
       ];
       break;
     }
