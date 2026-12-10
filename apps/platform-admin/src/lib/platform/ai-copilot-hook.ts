@@ -22,10 +22,106 @@ import type {
 } from "@pfaas/ui";
 import { usePlatform } from "./platform-context";
 import { useBattleArenaState } from "./battle-arena-hook";
-import { recordAudit, useConsoleStore } from "./console-store";
+import {
+  decideApproval,
+  isEligibleApprover,
+  recordAudit,
+  revokeSession,
+  startImpersonation,
+  useConsoleStore,
+} from "./console-store";
 import { readKillSwitches, toggleKillSwitch, useKillSwitches } from "./module-kill-switch-store";
-import { createPendingTask, listOpenTasks, reviewAllTasks, usePendingTasksVersion } from "./pending-tasks-store";
-import { readTenants, useTenants } from "./tenant-store";
+import {
+  createPendingTask,
+  listOpenTasks,
+  reviewAllTasks,
+  usePendingTasksVersion,
+} from "./pending-tasks-store";
+import { dataLocationFor, readTenants, updateTenant, useTenants } from "./tenant-store";
+import {
+  acknowledgeCorrelation,
+  correlationsFor,
+  effectiveSeverity,
+  readIncidentCenter,
+  readIncidents,
+  setIncidentOverride,
+  useIncidentCenter,
+} from "./incident-center-store";
+import { effectiveJobs, markJobStatus, readJobOverrides, useJobOverrides } from "./jobs-store";
+import { readBackupsDr, restorePITR, startDrill, verifyBackup } from "./backups-dr-store";
+import {
+  advanceRollout,
+  blastRadiusFor,
+  readFeatureFlags,
+  rollbackRollout,
+  setFlagEnabled,
+} from "./feature-flags-store";
+import {
+  computeClusterUtilization,
+  computeFleetRiskExposure,
+  computeInvoiceFinancialBreakdown,
+  DEFAULT_BROKER_CLUSTERS,
+} from "./fleet-governance";
+import { breaches, positions, tradingAccounts } from "./mock-data";
+import {
+  readTenantRiskProfiles,
+  updateTenantRiskProfile,
+  type RiskTier,
+} from "./tenant-risk-store";
+import { applyThresholds, readRules, readThresholds, toggleRule } from "./risk-engine-store";
+import {
+  approvePayout,
+  getAgingBuckets,
+  getPendingLiability,
+  holdPayout,
+  readPayouts,
+  readTenantPayouts,
+  releasePayout,
+  retryPayout,
+  usePayouts,
+} from "./payout-store";
+import { createInvoice, readInvoices, useInvoices } from "./invoice-store";
+import { escalateDunning, readDunningRecords, sendReminder, useDunningRecords } from "./dunning-store";
+import {
+  effectiveEntitlements,
+  effectiveMonthlyPrice,
+  renewalStatus,
+  summarizeTenantContracts,
+} from "./tenant-contracts";
+import {
+  isStaleProvisioning,
+  readProvisioningState,
+  reattachProvisioning,
+  resumeJob,
+  useProvisioningStore,
+} from "./provisioning-saga";
+import { readApiKeys } from "./api-key-store";
+import {
+  listDeliveries,
+  listWebhooks,
+  pauseWebhook,
+  resumeWebhook,
+  retryWebhook,
+  sendTestEvent,
+} from "./webhooks-store";
+import {
+  expireAnnouncement,
+  listAnnouncements,
+  publishAnnouncement,
+} from "./announcements-store";
+import { applyQuotaOverride, readAiQuotas, resetCounters } from "./ai-quota-store";
+import {
+  generateReport,
+  listComplianceSchedules,
+  listReports,
+} from "./compliance-reports-store";
+import {
+  quarantineAllocation,
+  readProviderPool,
+  releaseAllocation,
+} from "./provider-pool-store";
+import { applySandboxRerunMarketplaceApp, readMarketplace } from "./marketplace-store";
+import { PROVIDERS, providerName } from "./provider-catalog";
 import { toast } from "@/hooks/use-toast";
 
 let drawerOpenState = false;
@@ -58,6 +154,12 @@ export function usePlatformCopilotSurfaceProps(): Omit<
   const consoleState = useConsoleStore();
   const killSwitches = useKillSwitches();
   const pendingVersion = usePendingTasksVersion();
+  const incidentState = useIncidentCenter();
+  const jobOverrides = useJobOverrides();
+  const payoutsList = usePayouts();
+  const invoicesList = useInvoices();
+  const dunningList = useDunningRecords();
+  const provisioningState = useProvisioningStore();
 
   const [selectedTenantId, setSelectedTenantId] = useState<string>(
     tenant.id === "platform" ? "tenant-alpha" : tenant.id,
@@ -73,6 +175,25 @@ export function usePlatformCopilotSurfaceProps(): Omit<
     return listOpenTasks();
   }, [pendingVersion]);
 
+  const liveIncidents = useMemo(() => {
+    const seed = readIncidents();
+    return seed.map((inc) => ({
+      ...inc,
+      currentSeverity: effectiveSeverity(inc, incidentState.overrides),
+    }));
+  }, [incidentState]);
+
+  const openIncidents = useMemo(
+    () => liveIncidents.filter((i) => i.currentSeverity !== "resolved"),
+    [liveIncidents],
+  );
+
+  const liveJobs = useMemo(() => effectiveJobs(jobOverrides), [jobOverrides]);
+  const failedJobsCount = useMemo(
+    () => liveJobs.filter((j) => j.status === "failed").length,
+    [liveJobs],
+  );
+
   const openPendingCount = openTasks.length;
   const activeKillSwitches = killSwitches.filter((k) => k.disabled).length;
   const openApprovals = consoleState.approvals.filter(
@@ -81,6 +202,20 @@ export function usePlatformCopilotSurfaceProps(): Omit<
   const pendingArenaRequests = arena.accessRequests.filter(
     (r) => r.status === "pending",
   ).length;
+
+  const billingBreakdown = useMemo(
+    () => computeInvoiceFinancialBreakdown(invoicesList),
+    [invoicesList],
+  );
+  const fleetRisk = useMemo(
+    () => computeFleetRiskExposure(tenantsList, tradingAccounts, breaches, positions),
+    [tenantsList],
+  );
+
+  const payoutExceptionsCount = useMemo(
+    () => payoutsList.filter((p) => p.status === "failed" || p.status === "on-hold").length,
+    [payoutsList],
+  );
 
   const planningContext: CopilotPlanningContext = useMemo(
     () => ({
@@ -166,6 +301,7 @@ export function usePlatformCopilotSurfaceProps(): Omit<
             "battle-arena": "Battle Arena",
             payouts: "Payouts Engine",
             trading: "Trading Bridge",
+            risk: "Risk Engine",
             ai: "AI / Insights",
           };
           const modName = moduleNames[moduleId] ?? moduleId;
@@ -302,14 +438,20 @@ export function usePlatformCopilotSurfaceProps(): Omit<
           const liveDuels = getBattleArenaSnapshot().matches.filter(
             (m) => m.tenantId === targetTenantId && (m.status === "live" || m.status === "open"),
           ).length;
+          const exposureRow = computeFleetRiskExposure(
+            allTenants,
+            tradingAccounts,
+            breaches,
+            positions,
+          ).rows.find((r) => r.tenantId === targetTenantId);
           return {
             ok: true,
             headline: `${targetTenantName} (${targetTenant?.plan.toUpperCase() ?? "GROWTH"}) is ${targetTenant?.status ?? "active"}`,
-            detail: `${modulesCount} modules entitled · ${liveDuels} active Battle Arena matches · ${activeKs} fleet kill-switch engagement(s).`,
+            detail: `${modulesCount} modules entitled · ${liveDuels} active Battle Arena matches · ${exposureRow?.openBreaches ?? 0} open breach(es) · ${activeKs} fleet kill-switch engagement(s).`,
             metrics: [
               { label: "Entitled Modules", value: String(modulesCount) },
-              { label: "Currency / TZ", value: `${targetTenant?.currency ?? "USD"} · ${targetTenant?.timezone ?? "UTC"}` },
-              { label: "Active Arena Duels", value: String(liveDuels) },
+              { label: "Risk Tier", value: (exposureRow?.riskTier ?? "healthy").toUpperCase() },
+              { label: "Open Breaches", value: String(exposureRow?.openBreaches ?? 0) },
             ],
             destinationLabel: "Open Tenant Health",
             destinationTarget: "tenant-health",
@@ -319,14 +461,19 @@ export function usePlatformCopilotSurfaceProps(): Omit<
         case "platform_payout_exception_audit": {
           const minUsd = Number(vals.minAmountUsd) || 1000;
           const railFilter = String(vals.railFilter ?? "all");
+          const matchingExceptions = readPayouts().filter(
+            (p) =>
+              (p.status === "failed" || p.status === "on-hold" || p.status === "pending") &&
+              p.amount >= minUsd,
+          );
           return {
             ok: true,
-            headline: `Cross-tenant payout exception triage ready (>= $${minUsd.toLocaleString()})`,
-            detail: `Scoped settlement rail "${railFilter}" across ${allTenants.length} active prop firms. Open Payout Exceptions to retry stuck dispatches or inspect holds.`,
+            headline: `Cross-tenant payout exception triage: ${matchingExceptions.length} item(s) >= $${minUsd.toLocaleString()}`,
+            detail: `Scoped settlement rail "${railFilter}" across ${allTenants.length} active prop firms (${matchingExceptions.filter((p) => p.status === "failed").length} failed, ${matchingExceptions.filter((p) => p.status === "on-hold").length} on hold).`,
             metrics: [
+              { label: "Matching Rows", value: String(matchingExceptions.length) },
               { label: "Min Threshold", value: `$${minUsd.toLocaleString()}` },
               { label: "Rail Scope", value: railFilter },
-              { label: "Tenants Monitored", value: String(allTenants.length) },
             ],
             destinationLabel: "Open Payout Exceptions",
             destinationTarget: "payout-exceptions",
@@ -385,6 +532,1324 @@ export function usePlatformCopilotSurfaceProps(): Omit<
           };
         }
 
+        case "platform_triage_incidents": {
+          const action = String(vals.action ?? "inspect");
+          const providerId = String(vals.providerId ?? "metaapi");
+          const incidentId = String(vals.incidentId ?? "INC-001");
+          const incCenter = readIncidentCenter();
+          const allInc = readIncidents();
+          const corrGroups = correlationsFor(allInc, incCenter);
+
+          if (action === "ack_correlation") {
+            const grp =
+              corrGroups.find((g) => g.providerId === providerId) ?? corrGroups[0];
+            if (!grp) {
+              return {
+                ok: false,
+                headline: "No active root-cause correlation group found",
+                detail: "All multi-incident provider correlations are currently resolved or acknowledged.",
+                destinationLabel: "Open Incident Center",
+                destinationTarget: "incident-center",
+              };
+            }
+            acknowledgeCorrelation(
+              {
+                providerId: grp.providerId,
+                providerName: grp.providerName,
+                incidentIds: grp.incidents.map((i) => i.id),
+                tenantCount: grp.tenantIds.length,
+              },
+              user.name,
+            );
+            toast({
+              title: "Correlation acknowledged",
+              description: `${grp.providerName}: ${grp.incidents.length} incident(s) grouped across ${grp.tenantIds.length} tenant(s).`,
+            });
+            return {
+              ok: true,
+              headline: `Acknowledged ${grp.providerName} root-cause correlation`,
+              detail: `Grouped ${grp.incidents.map((i) => i.id).join(", ")} across ${grp.tenantIds.length} tenant(s) and recorded console.correlate_incidents audit row.`,
+              metrics: [
+                { label: "Provider", value: grp.providerName },
+                { label: "Grouped Incidents", value: String(grp.incidents.length) },
+                { label: "Affected Tenants", value: String(grp.tenantIds.length) },
+              ],
+              destinationLabel: "Open Incident Center",
+              destinationTarget: "incident-center",
+            };
+          }
+
+          if (action === "escalate" || action === "resolve") {
+            const targetInc = allInc.find((i) => i.id === incidentId) ?? allInc[0];
+            const nextSeverity = action === "resolve" ? "resolved" : "critical";
+            setIncidentOverride(targetInc.id, {
+              severity: nextSeverity,
+              owner: user.name,
+            });
+            recordAudit({
+              actor: user.name,
+              action: action === "resolve" ? "incident.resolved" : "incident.escalated",
+              target: targetInc.id,
+              severity: action === "resolve" ? "info" : "critical",
+              detail: `${targetInc.id} (${targetInc.title}) marked ${nextSeverity} via AI Copilot.`,
+            });
+            toast({
+              title: action === "resolve" ? "Incident resolved" : "Incident escalated to critical",
+              description: `${targetInc.id} updated by ${user.name}.`,
+              variant: action === "resolve" ? "default" : "destructive",
+            });
+            return {
+              ok: true,
+              headline: `${targetInc.id} set to ${nextSeverity.toUpperCase()}`,
+              detail: `${targetInc.title} assigned to ${user.name} and persisted to Incident Center.`,
+              metrics: [
+                { label: "Incident", value: targetInc.id },
+                { label: "New Severity", value: nextSeverity.toUpperCase() },
+                { label: "Open Correlations", value: String(corrGroups.length) },
+              ],
+              destinationLabel: "Open Incident Center",
+              destinationTarget: "incident-center",
+            };
+          }
+
+          const openList = allInc.filter(
+            (i) => effectiveSeverity(i, incCenter.overrides) !== "resolved",
+          );
+          const critCount = openList.filter(
+            (i) => effectiveSeverity(i, incCenter.overrides) === "critical",
+          ).length;
+          return {
+            ok: true,
+            headline: `${openList.length} open platform incident(s) across ${corrGroups.length} correlated provider group(s)`,
+            detail: `Critical: ${critCount} · Unacknowledged correlations: ${corrGroups.filter((g) => !g.ack).length}.`,
+            metrics: [
+              { label: "Open Incidents", value: String(openList.length) },
+              { label: "Critical", value: String(critCount) },
+              { label: "Correlations", value: String(corrGroups.length) },
+            ],
+            destinationLabel: "Open Incident Center",
+            destinationTarget: "incident-center",
+          };
+        }
+
+        case "platform_manage_jobs": {
+          const action = String(vals.action ?? "inspect");
+          const jobId = String(vals.jobId ?? "sync-accounts");
+          const allJobs = effectiveJobs(readJobOverrides());
+          const targetJob = allJobs.find((j) => j.id === jobId) ?? allJobs[0];
+
+          if (action === "retry_failed" || action === "run_now") {
+            markJobStatus(
+              targetJob.id,
+              targetJob.name,
+              {
+                status: "succeeded",
+                lastRunAt: Date.now(),
+                lastFailure: "—",
+                failureCount: 0,
+              },
+              {
+                action: action === "retry_failed" ? "job.retry" : "job.run_now",
+                detail: `Executed ${targetJob.name} immediately via AI Copilot`,
+                severity: "info",
+              },
+              user.name,
+            );
+            toast({
+              title: "Background job succeeded",
+              description: `${targetJob.name} executed cleanly (${targetJob.schedule}).`,
+            });
+            return {
+              ok: true,
+              headline: `${targetJob.name} executed & marked SUCCEEDED`,
+              detail: `Schedule ${targetJob.schedule} healthy · Failure counter reset cleanly.`,
+              metrics: [
+                { label: "Job", value: targetJob.name },
+                { label: "Status", value: "Succeeded" },
+                {
+                  label: "Failed Queue",
+                  value: String(effectiveJobs(readJobOverrides()).filter((j) => j.status === "failed").length),
+                },
+              ],
+              destinationLabel: "Open Background Jobs",
+              destinationTarget: "jobs-dashboard",
+            };
+          }
+
+          if (action === "pause" || action === "resume") {
+            const nextStatus = action === "pause" ? "paused" : "succeeded";
+            markJobStatus(
+              targetJob.id,
+              targetJob.name,
+              {
+                status: nextStatus,
+                nextRunAt: Date.now() + 60_000,
+              },
+              {
+                action: action === "pause" ? "job.pause" : "job.resume",
+                detail: `${action === "pause" ? "Paused" : "Resumed"} schedule via AI Copilot`,
+                severity: action === "pause" ? "warning" : "info",
+              },
+              user.name,
+            );
+            toast({
+              title: action === "pause" ? "Job paused" : "Job resumed",
+              description: `${targetJob.name} status is now ${nextStatus}.`,
+            });
+            return {
+              ok: true,
+              headline: `${targetJob.name} is now ${nextStatus.toUpperCase()}`,
+              detail: `Cron ${targetJob.schedule} persisted and logged to Console Audit.`,
+              metrics: [
+                { label: "Job", value: targetJob.name },
+                { label: "Schedule", value: targetJob.schedule ?? "on-demand" },
+                { label: "Status", value: nextStatus },
+              ],
+              destinationLabel: "Open Background Jobs",
+              destinationTarget: "jobs-dashboard",
+            };
+          }
+
+          const failedCount = allJobs.filter((j) => j.status === "failed").length;
+          const pausedCount = allJobs.filter((j) => j.status === "paused").length;
+          const runningCount = allJobs.filter((j) => j.status === "running").length;
+          return {
+            ok: true,
+            headline: `Scheduler status: ${allJobs.length} jobs (${failedCount} failed, ${pausedCount} paused)`,
+            detail: `${runningCount} active lock(s) running · ${allJobs.filter((j) => j.status === "failed").map((j) => j.name).join(", ") || "No failures"}.`,
+            metrics: [
+              { label: "Total Jobs", value: String(allJobs.length) },
+              { label: "Failed", value: String(failedCount) },
+              { label: "Paused", value: String(pausedCount) },
+            ],
+            destinationLabel: "Open Background Jobs",
+            destinationTarget: "jobs-dashboard",
+          };
+        }
+
+        case "platform_backups_dr": {
+          const action = String(vals.action ?? "verify");
+          const artifactId = String(vals.artifactId ?? "WAL-2026-10-26-18h").trim();
+
+          if (action === "verify") {
+            const res = verifyBackup(user.name);
+            toast({ title: res.title, description: res.description });
+            const drState = readBackupsDr();
+            return {
+              ok: true,
+              headline: "Backup SHA-256 checksums verified",
+              detail: res.description,
+              metrics: [
+                { label: "Verification", value: "Passed" },
+                { label: "DR History Events", value: String(drState.events.length) },
+              ],
+              destinationLabel: "Open Backups & DR",
+              destinationTarget: "backups-dr",
+            };
+          }
+
+          if (action === "drill") {
+            const res = startDrill(user.name);
+            toast({ title: res.title, description: res.description });
+            const drState = readBackupsDr();
+            return {
+              ok: true,
+              headline: "Isolated DR restore drill started",
+              detail: res.description,
+              metrics: [
+                { label: "Environment", value: "Isolated Staging" },
+                { label: "DR Events", value: String(drState.events.length) },
+              ],
+              destinationLabel: "Open Backups & DR",
+              destinationTarget: "backups-dr",
+            };
+          }
+
+          if (action === "restore_pitr") {
+            const res = restorePITR(artifactId, user.name);
+            toast({ title: res.title, description: res.description });
+            const drState = readBackupsDr();
+            return {
+              ok: true,
+              headline: `Point-in-Time Restore queued (${artifactId})`,
+              detail: res.description,
+              metrics: [
+                { label: "WAL Target", value: artifactId },
+                { label: "DR Events", value: String(drState.events.length) },
+              ],
+              destinationLabel: "Open Backups & DR",
+              destinationTarget: "backups-dr",
+            };
+          }
+
+          const drState = readBackupsDr();
+          const last = drState.events[0];
+          return {
+            ok: true,
+            headline: `Backups & DR posture healthy (${drState.events.length} logged events)`,
+            detail: `Latest action: ${last?.action ?? "verify"} (${last?.status ?? "completed"}) — ${last?.detail ?? "RPO nominal"}.`,
+            metrics: [
+              { label: "Logged Events", value: String(drState.events.length) },
+              { label: "Last Verification", value: drState.lastVerify ? "Verified" : "Pending" },
+            ],
+            destinationLabel: "Open Backups & DR",
+            destinationTarget: "backups-dr",
+          };
+        }
+
+        case "platform_manage_feature_flags": {
+          const flagId = String(vals.flagId ?? "ai-insights-beta");
+          const action = String(vals.action ?? "inspect");
+          const criterion = String(vals.criterion ?? "Error rate > 5% or p95 latency > 3s");
+          const flags = readFeatureFlags();
+          const targetFlag = flags.find((f) => f.id === flagId) ?? flags[0];
+          const radius = blastRadiusFor(targetFlag);
+
+          if (action === "advance_100") {
+            const updated = targetFlag.rollout
+              ? advanceRollout(targetFlag.id, 100, { actor: user.name, criterion, reason: "Promoted via AI Copilot" })
+              : setFlagEnabled(targetFlag.id, true, { actor: user.name, stage: 100, criterion, reason: "Enabled via AI Copilot" });
+            toast({
+              title: "Rollout advanced to 100%",
+              description: `${targetFlag.name} promoted (${radius.tenants.length} tenants, ${radius.accounts} accounts).`,
+            });
+            return {
+              ok: true,
+              headline: `${targetFlag.name} rolled out to 100%`,
+              detail: `Blast radius: ${radius.tenants.length} tenant(s), ${radius.accounts} account(s). Rollback guard: ${criterion}.`,
+              metrics: [
+                { label: "Flag", value: targetFlag.name },
+                { label: "Stage", value: `${updated?.rollout?.stage ?? 100}%` },
+                { label: "Affected Accounts", value: String(radius.accounts) },
+              ],
+              destinationLabel: "Open Feature Flags",
+              destinationTarget: "feature-flags",
+            };
+          }
+
+          if (action === "rollback") {
+            const updated = targetFlag.rollout
+              ? rollbackRollout(targetFlag.id, { actor: user.name, reason: "Rolled back via AI Copilot" })
+              : setFlagEnabled(targetFlag.id, false, { actor: user.name, reason: "Disabled via AI Copilot" });
+            toast({
+              title: "Feature rollout rolled back",
+              description: `${targetFlag.name} pulled back (${updated?.rollout?.stage ?? 0}%).`,
+              variant: "destructive",
+            });
+            return {
+              ok: true,
+              headline: `Rolled back ${targetFlag.name} to ${updated?.rollout?.stage ?? 0}%`,
+              detail: `Blast radius protected across ${radius.tenants.length} tenant(s) and ${radius.accounts} account(s).`,
+              metrics: [
+                { label: "Flag", value: targetFlag.name },
+                { label: "New Stage", value: `${updated?.rollout?.stage ?? 0}%` },
+                { label: "Status", value: updated?.enabled ? "Enabled" : "Disabled" },
+              ],
+              destinationLabel: "Open Feature Flags",
+              destinationTarget: "feature-flags",
+            };
+          }
+
+          if (action === "enable" || action === "disable") {
+            const enable = action === "enable";
+            const updated = setFlagEnabled(targetFlag.id, enable, {
+              actor: user.name,
+              stage: enable ? 100 : undefined,
+              criterion,
+              reason: "Updated via AI Copilot",
+            });
+            toast({
+              title: `Feature flag ${enable ? "enabled" : "disabled"}`,
+              description: `${targetFlag.name} (${targetFlag.scope}) updated.`,
+            });
+            return {
+              ok: true,
+              headline: `${targetFlag.name} ${enable ? "ENABLED" : "DISABLED"}`,
+              detail: `Scope: ${targetFlag.scope} · Blast radius: ${radius.tenants.length} tenant(s), ${radius.accounts} account(s).`,
+              metrics: [
+                { label: "Scope", value: targetFlag.scope },
+                { label: "Enabled", value: updated?.enabled ? "Yes" : "No" },
+                { label: "Accounts", value: String(radius.accounts) },
+              ],
+              destinationLabel: "Open Feature Flags",
+              destinationTarget: "feature-flags",
+            };
+          }
+
+          return {
+            ok: true,
+            headline: `${targetFlag.name} (${targetFlag.enabled ? "Enabled" : "Disabled"} · ${targetFlag.rollout?.stage ?? (targetFlag.enabled ? 100 : 0)}%)`,
+            detail: `Scope: ${targetFlag.scope} · Blast radius: ${radius.tenants.length} firm(s), ${radius.accounts} account(s).`,
+            metrics: [
+              { label: "Enabled", value: targetFlag.enabled ? "Yes" : "No" },
+              { label: "Stage", value: `${targetFlag.rollout?.stage ?? (targetFlag.enabled ? 100 : 0)}%` },
+              { label: "Affected Firms", value: String(radius.tenants.length) },
+            ],
+            destinationLabel: "Open Feature Flags",
+            destinationTarget: "feature-flags",
+          };
+        }
+
+        case "platform_fleet_risk_exposure": {
+          const action = String(vals.action ?? "inspect");
+          const riskTier = String(vals.riskTier ?? "Balanced") as RiskTier;
+          const maxLeverage = Math.max(10, Math.min(500, Number(vals.maxLeverage) || 100));
+          const summary = computeFleetRiskExposure(
+            allTenants,
+            tradingAccounts,
+            breaches,
+            positions,
+          );
+
+          if (action === "update_risk") {
+            const res = updateTenantRiskProfile(targetTenantId, {
+              riskTier,
+              maxLeverage,
+            });
+            if (!res.ok) {
+              return {
+                ok: false,
+                headline: res.title,
+                detail: res.description,
+                destinationLabel: "Open Fleet Risk Exposure",
+                destinationTarget: "fleet-risk-exposure",
+              };
+            }
+            recordAudit({
+              actor: user.name,
+              action: "risk.tenant_profile_updated",
+              target: targetTenantId,
+              tenantId: targetTenantId,
+              severity: "warning",
+              detail: `${targetTenantName} risk tier set to ${riskTier}, max leverage 1:${maxLeverage} via AI Copilot.`,
+            });
+            toast({ title: res.title, description: res.description });
+            return {
+              ok: true,
+              headline: `Updated ${targetTenantName} risk tier to ${riskTier} (1:${maxLeverage})`,
+              detail: `${res.description} Fleet funded exposure across all firms: $${summary.totalFundedCapital.toLocaleString()}.`,
+              metrics: [
+                { label: "Tenant Tier", value: riskTier },
+                { label: "Max Leverage", value: `1:${maxLeverage}` },
+                { label: "Fleet Funded Cap", value: `$${summary.totalFundedCapital.toLocaleString()}` },
+              ],
+              destinationLabel: "Open Fleet Risk Exposure",
+              destinationTarget: "fleet-risk-exposure",
+            };
+          }
+
+          const tenantProfile = readTenantRiskProfiles().find(
+            (p) => p.tenantId === targetTenantId,
+          );
+          return {
+            ok: true,
+            headline: `Fleet Funded Capital: $${summary.totalFundedCapital.toLocaleString()} (${summary.criticalFirms} critical firm)`,
+            detail: `${summary.totalFundedAccounts} funded / ${summary.totalChallengeAccounts} challenge accounts · ${summary.totalOpenBreaches} open breach(es) · ${targetTenantName} tier: ${tenantProfile?.riskTier ?? "Balanced"} (1:${tenantProfile?.maxLeverage ?? 100}).`,
+            metrics: [
+              { label: "Funded Capital", value: `$${summary.totalFundedCapital.toLocaleString()}` },
+              { label: "Open Breaches", value: String(summary.totalOpenBreaches) },
+              { label: "Critical Firms", value: String(summary.criticalFirms) },
+            ],
+            destinationLabel: "Open Fleet Risk Exposure",
+            destinationTarget: "fleet-risk-exposure",
+          };
+        }
+
+        case "platform_manage_risk_engine": {
+          const action = String(vals.action ?? "inspect");
+          const ruleId = String(vals.ruleId ?? "intraday-dd");
+          const enableRule = Boolean(vals.enableRule);
+          const nearMissPct = Math.max(50, Math.min(95, Number(vals.nearMissPct) || 80));
+          const criticalDdPct = Math.max(60, Math.min(99, Number(vals.criticalDdPct) || 90));
+
+          if (action === "toggle_rule") {
+            const rules = readRules();
+            const rule = rules.find((r) => r.id === ruleId) ?? rules[0];
+            toggleRule(rule, enableRule);
+            toast({
+              title: `Risk rule ${enableRule ? "enabled" : "disabled"}`,
+              description: `${rule.name} (${rule.scope})`,
+            });
+            const enabledCount = readRules().filter((r) => r.enabled).length;
+            return {
+              ok: true,
+              headline: `${rule.name} ${enableRule ? "ENABLED" : "DISABLED"}`,
+              detail: `${enabledCount}/${rules.length} global surveillance rules active across prop firms.`,
+              metrics: [
+                { label: "Rule", value: rule.name },
+                { label: "Enabled", value: enableRule ? "Yes" : "No" },
+                { label: "Active Rules", value: `${enabledCount}/${rules.length}` },
+              ],
+              destinationLabel: "Open Risk Engine",
+              destinationTarget: "risk-engine",
+            };
+          }
+
+          if (action === "tune_thresholds") {
+            const cur = readThresholds();
+            const res = applyThresholds({
+              ...cur,
+              nearMiss: String(nearMissPct),
+              criticalDd: String(criticalDdPct),
+            });
+            toast({ title: res.title, description: res.description });
+            return {
+              ok: true,
+              headline: `Updated fleet thresholds (Near-Miss ${nearMissPct}%, Critical DD ${criticalDdPct}%)`,
+              detail: res.description,
+              metrics: [
+                { label: "Near-Miss Alert", value: `${nearMissPct}%` },
+                { label: "Critical Drawdown", value: `${criticalDdPct}%` },
+                { label: "Rapid Velocity", value: `${cur.rapid}%/min` },
+              ],
+              destinationLabel: "Open Risk Engine",
+              destinationTarget: "risk-engine",
+            };
+          }
+
+          const rules = readRules();
+          const thr = readThresholds();
+          const enabledCount = rules.filter((r) => r.enabled).length;
+          return {
+            ok: true,
+            headline: `Risk Engine enforcing ${enabledCount}/${rules.length} automated rules`,
+            detail: `Near-miss alert at ${thr.nearMiss}% · Critical DD at ${thr.criticalDd}% · Equity drop alert at ${thr.equityDrop}%.`,
+            metrics: [
+              { label: "Active Rules", value: `${enabledCount}/${rules.length}` },
+              { label: "Near-Miss", value: `${thr.nearMiss}%` },
+              { label: "Critical DD", value: `${thr.criticalDd}%` },
+            ],
+            destinationLabel: "Open Risk Engine",
+            destinationTarget: "risk-engine",
+          };
+        }
+
+        case "platform_intervene_payout": {
+          const action = String(vals.action ?? "inspect");
+          const scopeId = String(vals.tenantId ?? "all");
+          const reason = String(vals.reason ?? "Verified via Platform AI Copilot settlement review").trim();
+          const scopedTenant = scopeId === "all" ? undefined : scopeId;
+          const rows = scopedTenant ? readTenantPayouts(scopedTenant) : readPayouts();
+          const liability = getPendingLiability(scopedTenant);
+          const buckets = getAgingBuckets(scopedTenant);
+
+          if (action === "approve_oldest") {
+            const target = rows.find((p) => p.status === "pending");
+            if (!target) {
+              return {
+                ok: false,
+                headline: "No pending payouts matched this scope",
+                detail: "Open Payout Operations to inspect completed, processing, or held batches.",
+                destinationLabel: "Open Payout Operations",
+                destinationTarget: "payout-operations",
+              };
+            }
+            const res = approvePayout(target.id, user.name, reason);
+            if (!res.ok) {
+              return { ok: false, headline: "Approval blocked", detail: res.error ?? "Could not approve payout." };
+            }
+            toast({ title: "Payout approved", description: `${target.id} ($${target.amount.toLocaleString()}) queued for settlement.` });
+            return {
+              ok: true,
+              headline: `Approved payout ${target.id} ($${target.amount.toLocaleString()})`,
+              detail: `${target.traderName} (${target.method}) moved to approved queue. Reason: ${reason}.`,
+              metrics: [
+                { label: "Payout ID", value: target.id },
+                { label: "Amount", value: `$${target.amount.toLocaleString()}` },
+                { label: "Remaining Pending", value: String(readPayouts().filter((p) => p.status === "pending").length) },
+              ],
+              destinationLabel: "Open Payout Operations",
+              destinationTarget: "payout-operations",
+            };
+          }
+
+          if (action === "retry_failed") {
+            const target = rows.find((p) => p.status === "failed");
+            if (!target) {
+              return {
+                ok: false,
+                headline: "No failed payouts awaiting retry",
+                detail: "All settlement rails are clean in this scope.",
+                destinationLabel: "Open Payout Operations",
+                destinationTarget: "payout-operations",
+              };
+            }
+            const res = retryPayout(target.id, user.name, reason);
+            if (!res.ok) {
+              return { ok: false, headline: "Retry blocked", detail: res.error ?? "Could not retry payout." };
+            }
+            toast({ title: "Payout retry dispatched", description: `${target.id} re-queued for settlement.` });
+            return {
+              ok: true,
+              headline: `Retried failed payout ${target.id} ($${target.amount.toLocaleString()})`,
+              detail: `Failure reason (${target.failureReason ?? "provider timeout"}) cleared and re-queued.`,
+              metrics: [
+                { label: "Payout ID", value: target.id },
+                { label: "Amount", value: `$${target.amount.toLocaleString()}` },
+                { label: "New Status", value: "Processing" },
+              ],
+              destinationLabel: "Open Payout Operations",
+              destinationTarget: "payout-operations",
+            };
+          }
+
+          if (action === "release_hold") {
+            const target = rows.find((p) => p.status === "on-hold");
+            if (!target) {
+              return {
+                ok: false,
+                headline: "No held payouts to release",
+                detail: "No payouts are currently in compliance hold.",
+                destinationLabel: "Open Payout Operations",
+                destinationTarget: "payout-operations",
+              };
+            }
+            const res = releasePayout(target.id, user.name, reason);
+            if (!res.ok) {
+              return { ok: false, headline: "Release blocked", detail: res.error ?? "Could not release hold." };
+            }
+            toast({ title: "Compliance hold released", description: `${target.id} returned to active payout queue.` });
+            return {
+              ok: true,
+              headline: `Released compliance hold on ${target.id}`,
+              detail: `${target.traderName} ($${target.amount.toLocaleString()}) restored to active queue.`,
+              metrics: [
+                { label: "Payout ID", value: target.id },
+                { label: "Amount", value: `$${target.amount.toLocaleString()}` },
+                { label: "Still Held", value: String(readPayouts().filter((p) => p.status === "on-hold").length) },
+              ],
+              destinationLabel: "Open Payout Operations",
+              destinationTarget: "payout-operations",
+            };
+          }
+
+          if (action === "hold_oldest") {
+            const target = rows.find((p) => p.status === "pending");
+            if (!target) {
+              return {
+                ok: false,
+                headline: "No pending payout available to hold",
+                detail: "Zero pending requests in this scope.",
+                destinationLabel: "Open Payout Operations",
+                destinationTarget: "payout-operations",
+              };
+            }
+            const res = holdPayout(target.id, user.name, reason);
+            if (!res.ok) {
+              return { ok: false, headline: "Hold failed", detail: res.error ?? "Could not place hold." };
+            }
+            toast({ title: "Payout placed on hold", description: `${target.id} frozen for manual review.` });
+            return {
+              ok: true,
+              headline: `Placed hold on ${target.id} ($${target.amount.toLocaleString()})`,
+              detail: `${target.traderName} held under "${reason}".`,
+              metrics: [
+                { label: "Payout ID", value: target.id },
+                { label: "Amount", value: `$${target.amount.toLocaleString()}` },
+                { label: "On Hold Total", value: String(readPayouts().filter((p) => p.status === "on-hold").length) },
+              ],
+              destinationLabel: "Open Payout Operations",
+              destinationTarget: "payout-operations",
+            };
+          }
+
+          const totalUsd = liability.byCurrency.USD ?? 0;
+          const agedGt24 = buckets["24-72h"] + buckets["72h-7d"] + buckets["7d+"];
+          return {
+            ok: true,
+            headline: `Cross-tenant pending liability: $${totalUsd.toLocaleString()} across ${liability.rows} payout(s)`,
+            detail: `Aging >24h: ${agedGt24} item(s) · Failed: ${rows.filter((p) => p.status === "failed").length} · On hold: ${rows.filter((p) => p.status === "on-hold").length}.`,
+            metrics: [
+              { label: "USD Liability", value: `$${totalUsd.toLocaleString()}` },
+              { label: "Active Queue", value: String(liability.rows) },
+              { label: "Failed / Hold", value: `${rows.filter((p) => p.status === "failed").length} / ${rows.filter((p) => p.status === "on-hold").length}` },
+            ],
+            destinationLabel: "Open Payout Operations",
+            destinationTarget: "payout-operations",
+          };
+        }
+
+        case "platform_billing_dunning": {
+          const action = String(vals.action ?? "inspect");
+
+          if (action === "create_invoice") {
+            const res = createInvoice(targetTenantId);
+            toast({ title: res.title, description: res.description });
+            const breakdown = computeInvoiceFinancialBreakdown(readInvoices());
+            return {
+              ok: true,
+              headline: `Created draft invoice ${res.invoice.invoiceNumber} for ${targetTenantName}`,
+              detail: `${res.description} Updated platform MRR: $${breakdown.mrr.toLocaleString()}.`,
+              metrics: [
+                { label: "Invoice", value: res.invoice.invoiceNumber ?? "Draft" },
+                { label: "Total w/ Tax", value: `$${res.invoice.total?.toLocaleString() ?? "0"}` },
+                { label: "Platform MRR", value: `$${breakdown.mrr.toLocaleString()}` },
+              ],
+              destinationLabel: "Open Platform Billing",
+              destinationTarget: "platform-billing",
+            };
+          }
+
+          const records = readDunningRecords();
+          const targetRec =
+            records.find((r) => r.tenantId === targetTenantId && r.status !== "normal" && r.status !== "cancelled") ??
+            records.find((r) => r.status !== "normal" && r.status !== "cancelled") ??
+            records[0];
+
+          if (action === "escalate_dunning") {
+            if (!targetRec) {
+              return { ok: false, headline: "No active dunning records", detail: "All tenant accounts are current." };
+            }
+            const res = escalateDunning(targetRec.id);
+            toast({ title: res.title, description: res.description, variant: "destructive" });
+            return {
+              ok: true,
+              headline: `Escalated dunning for ${targetRec.tenantName} ($${targetRec.amount.toLocaleString()})`,
+              detail: res.description,
+              metrics: [
+                { label: "Tenant", value: targetRec.tenantName },
+                { label: "Overdue Balance", value: `$${targetRec.amount.toLocaleString()}` },
+                { label: "Days Past Due", value: `${targetRec.daysOverdue}d` },
+              ],
+              destinationLabel: "Open Send Billing & Dunning",
+              destinationTarget: "send-billing",
+            };
+          }
+
+          if (action === "send_reminder") {
+            if (!targetRec) {
+              return { ok: false, headline: "No active dunning records", detail: "All tenant accounts are current." };
+            }
+            const res = sendReminder(targetRec.id);
+            toast({ title: res.title, description: res.description });
+            return {
+              ok: true,
+              headline: `Dispatched payment reminder to ${targetRec.tenantName}`,
+              detail: res.description,
+              metrics: [
+                { label: "Tenant", value: targetRec.tenantName },
+                { label: "Balance", value: `$${targetRec.amount.toLocaleString()}` },
+                { label: "Next Action", value: targetRec.nextAction },
+              ],
+              destinationLabel: "Open Send Billing & Dunning",
+              destinationTarget: "send-billing",
+            };
+          }
+
+          const breakdown = computeInvoiceFinancialBreakdown(readInvoices());
+          return {
+            ok: true,
+            headline: `Platform MRR: $${breakdown.mrr.toLocaleString()} (ARR $${breakdown.arr.toLocaleString()})`,
+            detail: `Outstanding invoices: $${breakdown.outstandingTotal.toLocaleString()} · Past due: ${breakdown.pastDueCount} · Active dunning queue: ${records.length} firm(s).`,
+            metrics: [
+              { label: "MRR", value: `$${breakdown.mrr.toLocaleString()}` },
+              { label: "Outstanding", value: `$${breakdown.outstandingTotal.toLocaleString()}` },
+              { label: "Dunning Records", value: String(records.length) },
+            ],
+            destinationLabel: "Open Platform Billing",
+            destinationTarget: "platform-billing",
+          };
+        }
+
+        case "platform_tenant_lifecycle_action": {
+          const action = String(vals.action ?? "inspect");
+          const reason = String(vals.reason ?? "Contract & residency review via Platform AI Copilot").trim();
+
+          if (action === "activate" || action === "trial" || action === "suspend") {
+            const nextStatus = action === "activate" ? "active" : action === "trial" ? "trial" : "suspended";
+            updateTenant(targetTenantId, { status: nextStatus });
+            recordAudit({
+              actor: user.name,
+              action: `tenant.lifecycle_${nextStatus}`,
+              target: targetTenantId,
+              tenantId: targetTenantId,
+              severity: nextStatus === "suspended" ? "critical" : "info",
+              detail: `${targetTenantName} lifecycle status set to "${nextStatus}" via AI Copilot. Reason: ${reason}.`,
+            });
+            toast({
+              title: `Tenant status → ${nextStatus}`,
+              description: `${targetTenantName} updated by ${user.name}.`,
+              variant: nextStatus === "suspended" ? "destructive" : "default",
+            });
+            return {
+              ok: true,
+              headline: `${targetTenantName} transitioned to ${nextStatus.toUpperCase()}`,
+              detail: `Reason logged: "${reason}". Status change persisted across firm workspace and billing checks.`,
+              metrics: [
+                { label: "Tenant", value: targetTenantName },
+                { label: "Lifecycle", value: nextStatus.toUpperCase() },
+                { label: "Contracted Price", value: targetTenant ? `$${effectiveMonthlyPrice(targetTenant).toLocaleString()}/mo` : "—" },
+              ],
+              destinationLabel: "Open Tenant Lifecycle",
+              destinationTarget: "tenant-lifecycle",
+            };
+          }
+
+          const contractSummary = summarizeTenantContracts(allTenants);
+          const mrr = targetTenant ? effectiveMonthlyPrice(targetTenant) : 0;
+          const renew = targetTenant ? renewalStatus(targetTenant.contract?.renewsAt) : "unconfigured";
+          const entitlements = targetTenant ? effectiveEntitlements(targetTenant) : null;
+          const kycLoc = targetTenant ? dataLocationFor(targetTenant, "kyc") : { location: "eu-central", pinned: false };
+
+          return {
+            ok: true,
+            headline: `${targetTenantName} · $${mrr.toLocaleString()}/mo (${renew.replace("_", " ")})`,
+            detail: `KYC data residency: ${kycLoc.location} (${kycLoc.pinned ? "pinned" : "default"}) · Entitlements: ${entitlements?.seats ?? 0} seats, ${entitlements?.storageGb ?? 0}GB · Fleet contracted MRR: $${contractSummary.contractedMrr.toLocaleString()}.`,
+            metrics: [
+              { label: "Tenant MRR", value: `$${mrr.toLocaleString()}` },
+              { label: "KYC Residency", value: kycLoc.location },
+              { label: "Expiring Soon", value: String(contractSummary.expiringSoonCount) },
+            ],
+            destinationLabel: "Open Contracts & Residency",
+            destinationTarget: "tenant-contracts",
+          };
+        }
+
+        case "platform_manage_provisioning_saga": {
+          const action = String(vals.action ?? "inspect");
+          const provState = readProvisioningState();
+          const staleTenants = allTenants.filter((t) => isStaleProvisioning(t));
+
+          if (action === "resume_blocked") {
+            const blockedJob = provState.jobs.find((j) => j.state === "blocked" || j.state === "running");
+            if (!blockedJob) {
+              return {
+                ok: false,
+                headline: "No blocked or stalled provisioning jobs found",
+                detail: "Launch a new tenant wizard in Create Tenant to run the 9-step saga pipeline.",
+                destinationLabel: "Open Provisioning Saga",
+                destinationTarget: "provisioning-saga",
+              };
+            }
+            const resumed = resumeJob(blockedJob.id);
+            recordAudit({
+              actor: user.name,
+              action: "provisioning.copilot_resume",
+              target: blockedJob.id,
+              tenantId: blockedJob.tenantId,
+              severity: "info",
+              detail: `Retried failed step on provisioning job ${blockedJob.id} (${blockedJob.tenantName}) via AI Copilot.`,
+            });
+            toast({
+              title: resumed ? "Provisioning saga resumed" : "Saga runner already active",
+              description: `${blockedJob.tenantName} (${blockedJob.id}) advancing.`,
+            });
+            return {
+              ok: true,
+              headline: resumed
+                ? `Resumed provisioning saga for ${blockedJob.tenantName}`
+                : `${blockedJob.tenantName} saga worker already active`,
+              detail: `Failed step retried cleanly (${blockedJob.blocker?.message ?? "runner re-armed"}).`,
+              metrics: [
+                { label: "Job ID", value: blockedJob.id },
+                { label: "Tenant", value: blockedJob.tenantName },
+                { label: "Pipeline State", value: resumed ? "Running" : blockedJob.state },
+              ],
+              destinationLabel: "Open Provisioning Saga",
+              destinationTarget: "provisioning-saga",
+            };
+          }
+
+          if (action === "reattach_stale") {
+            const stale = staleTenants[0];
+            if (!stale) {
+              return {
+                ok: false,
+                headline: "Zero orphaned provisioning tenants detected",
+                detail: "All onboarding tenants have healthy active or completed saga workers.",
+                destinationLabel: "Open Provisioning Saga",
+                destinationTarget: "provisioning-saga",
+              };
+            }
+            const job = reattachProvisioning({
+              tenantId: stale.id,
+              tenantName: stale.name,
+              slug: stale.slug,
+              plan: stale.plan,
+              createdBy: user.name,
+            });
+            toast({ title: "Stale tenant re-attached", description: `Started fresh saga ${job.id} for ${stale.name}.` });
+            return {
+              ok: true,
+              headline: `Re-attached stale tenant ${stale.name} (${job.id})`,
+              detail: "9-step saga runner started and tenant status restored to provisioning.",
+              metrics: [
+                { label: "Tenant", value: stale.name },
+                { label: "New Saga", value: job.id },
+                { label: "Remaining Stale", value: String(Math.max(0, staleTenants.length - 1)) },
+              ],
+              destinationLabel: "Open Provisioning Saga",
+              destinationTarget: "provisioning-saga",
+            };
+          }
+
+          const blockedCount = provState.jobs.filter((j) => j.state === "blocked").length;
+          return {
+            ok: true,
+            headline: `${provState.jobs.length} saga job(s) · ${blockedCount} blocked · ${staleTenants.length} stale tenant(s)`,
+            detail: `Completed jobs: ${provState.jobs.filter((j) => j.state === "completed").length} · Running: ${provState.jobs.filter((j) => j.state === "running").length}.`,
+            metrics: [
+              { label: "Total Sagas", value: String(provState.jobs.length) },
+              { label: "Blocked", value: String(blockedCount) },
+              { label: "Stale Drafts", value: String(staleTenants.length) },
+            ],
+            destinationLabel: "Open Provisioning Saga",
+            destinationTarget: "provisioning-saga",
+          };
+        }
+
+        case "platform_security_sessions_impersonation": {
+          const action = String(vals.action ?? "inspect");
+
+          if (action === "start_view_as") {
+            const session = startImpersonation({
+              tenantId: targetTenantId,
+              tenantName: targetTenantName,
+              operator: { id: user.id, name: user.name },
+              persona: { id: `${targetTenantId}-admin`, name: `${targetTenantName} Admin` },
+            });
+            toast({
+              title: "Read-only View-As session started",
+              description: `Scoped to ${targetTenantName} for 15 minutes (audit logged).`,
+            });
+            return {
+              ok: true,
+              headline: `Started 15m audited View-As session on ${targetTenantName}`,
+              detail: `Session ${session.id} opened read-only by ${user.name}. Console authorization remains locked to platform operator identity.`,
+              metrics: [
+                { label: "Target Firm", value: targetTenantName },
+                { label: "Window", value: "15 minutes" },
+                { label: "Access Mode", value: "Read-Only" },
+              ],
+              destinationLabel: "Open Impersonation Audit",
+              destinationTarget: "impersonation-audit",
+            };
+          }
+
+          if (action === "revoke_stale_sessions") {
+            const nonCurrent = consoleState.sessions.filter((s) => !s.current);
+            for (const s of nonCurrent) {
+              revokeSession(s.id, { id: user.id, name: user.name });
+            }
+            toast({
+              title: "Non-current console sessions revoked",
+              description: `Cleared ${nonCurrent.length} secondary session(s).`,
+            });
+            return {
+              ok: true,
+              headline: `Revoked ${nonCurrent.length} non-current console session(s)`,
+              detail: "Current operator session preserved; revocation audit rows written.",
+              metrics: [
+                { label: "Revoked", value: String(nonCurrent.length) },
+                { label: "Active Sessions", value: "1 (Current)" },
+              ],
+              destinationLabel: "Open Console Sessions",
+              destinationTarget: "my-sessions",
+            };
+          }
+
+          const activeImps = consoleState.impersonations.filter((i) => !i.endedAt).length;
+          return {
+            ok: true,
+            headline: `${consoleState.sessions.length} active console session(s) · ${activeImps} active View-As session(s)`,
+            detail: "15-minute session TTL & four-eyes View-As audit controls active.",
+            metrics: [
+              { label: "Console Sessions", value: String(consoleState.sessions.length) },
+              { label: "Active View-As", value: String(activeImps) },
+            ],
+            destinationLabel: "Open Security Overview",
+            destinationTarget: "security-overview",
+          };
+        }
+
+        case "platform_decide_approval": {
+          const action = String(vals.action ?? "approve");
+          const reqId = String(vals.requestId ?? "NEXT_ELIGIBLE").trim();
+          const pending = consoleState.approvals.filter(
+            (a) => a.status === "pending_approval",
+          );
+
+          if (action === "inspect") {
+            return {
+              ok: true,
+              headline: `${pending.length} pending Maker-Checker approval request(s)`,
+              detail: `${pending.filter((a) => isEligibleApprover(user, a.initiator)).length} eligible for immediate sign-off by ${user.name}.`,
+              metrics: [
+                { label: "Pending Queue", value: String(pending.length) },
+                { label: "Total Tracked", value: String(consoleState.approvals.length) },
+              ],
+              destinationLabel: "Open Approval Center",
+              destinationTarget: "approval-center",
+            };
+          }
+
+          const operatorRef = { id: user.id, name: user.name };
+          const target =
+            reqId && reqId !== "NEXT_ELIGIBLE"
+              ? consoleState.approvals.find((a) => a.id === reqId)
+              : pending.find((a) => a.origin !== "demo" && isEligibleApprover(user, a.initiator)) ??
+                pending[0];
+
+          if (!target) {
+            return {
+              ok: false,
+              headline: "No pending approval requests to decide",
+              detail: "Maker-Checker queue is empty.",
+              destinationLabel: "Open Approval Center",
+              destinationTarget: "approval-center",
+            };
+          }
+
+          const result = decideApproval(target.id, operatorRef, action === "reject" ? "reject" : "approve");
+          if (!result.ok) {
+            return {
+              ok: false,
+              headline: `Maker-Checker check blocked (${result.code})`,
+              detail: result.message,
+              destinationLabel: "Open Approval Center",
+              destinationTarget: "approval-center",
+            };
+          }
+
+          toast({
+            title: `Request ${action === "reject" ? "rejected" : "approved"}`,
+            description: `${result.request.actionLabel} (initiated by ${result.request.initiator.name}).`,
+          });
+          return {
+            ok: true,
+            headline: `${action === "reject" ? "Rejected" : "Approved"} "${result.request.actionLabel}"`,
+            detail: `Two-operator separation verified (${result.request.initiator.name} ≠ ${user.name}).`,
+            metrics: [
+              { label: "Request ID", value: result.request.id },
+              { label: "Decision", value: result.request.status.replace("_", " ") },
+              { label: "Remaining Pending", value: String(Math.max(0, pending.length - 1)) },
+            ],
+            destinationLabel: "Open Approval Center",
+            destinationTarget: "approval-center",
+          };
+        }
+
+        case "platform_manage_webhooks_apikeys": {
+          const action = String(vals.action ?? "inspect");
+          const webhookId = String(vals.webhookId ?? "wh-001");
+          const hooks = listWebhooks();
+          const keys = readApiKeys();
+          const deliveries = listDeliveries();
+          const targetWh = hooks.find((w) => w.id === webhookId) ?? hooks[0];
+
+          if (action === "send_test") {
+            const dlv = sendTestEvent(targetWh.id, user.name);
+            toast({
+              title: "Webhook test ping sent",
+              description: `${targetWh.name}: HTTP ${dlv?.responseCode ?? 200} (${dlv?.status ?? "success"}).`,
+            });
+            return {
+              ok: true,
+              headline: `Dispatched test ping to ${targetWh.name} (${dlv?.responseCode ?? 200})`,
+              detail: `Endpoint URL: ${targetWh.url} · Delivery latency ${dlv?.duration ?? 140}ms logged.`,
+              metrics: [
+                { label: "Endpoint", value: targetWh.name },
+                { label: "Response", value: String(dlv?.responseCode ?? 200) },
+                { label: "Total Deliveries", value: String(listDeliveries().length) },
+              ],
+              destinationLabel: "Open Webhooks",
+              destinationTarget: "webhooks",
+            };
+          }
+
+          if (action === "retry_failing") {
+            const failing = hooks.find((w) => w.status === "failing") ?? targetWh;
+            const res = retryWebhook(failing.id, user.name);
+            toast({ title: "Webhook re-drive queued", description: `${failing.name} restored to active delivery.` });
+            return {
+              ok: true,
+              headline: `Re-drove ${res?.name ?? failing.name} to ACTIVE`,
+              detail: "Retry queued and endpoint health restored.",
+              metrics: [
+                { label: "Endpoint", value: failing.name },
+                { label: "Status", value: "Active" },
+                { label: "Success Rate", value: `${res?.successRate ?? 99}%` },
+              ],
+              destinationLabel: "Open Webhooks",
+              destinationTarget: "webhooks",
+            };
+          }
+
+          if (action === "pause_active") {
+            const active = hooks.find((w) => w.id === webhookId && w.status === "active") ?? hooks.find((w) => w.status === "active");
+            if (!active) {
+              return { ok: false, headline: "No active webhook to pause", detail: "Select an active endpoint." };
+            }
+            pauseWebhook(active.id, user.name);
+            toast({ title: "Webhook paused", description: `${active.name} deliveries suspended.` });
+            return {
+              ok: true,
+              headline: `Paused webhook ${active.name}`,
+              detail: `Deliveries to ${active.url} suspended by ${user.name}.`,
+              metrics: [
+                { label: "Endpoint", value: active.name },
+                { label: "Status", value: "Paused" },
+              ],
+              destinationLabel: "Open Webhooks",
+              destinationTarget: "webhooks",
+            };
+          }
+
+          if (action === "resume_paused") {
+            const paused = hooks.find((w) => w.id === webhookId && w.status === "paused") ?? hooks.find((w) => w.status === "paused");
+            if (!paused) {
+              return { ok: false, headline: "No paused webhook found", detail: "All endpoints are currently active or failing." };
+            }
+            resumeWebhook(paused.id, user.name);
+            toast({ title: "Webhook resumed", description: `${paused.name} deliveries restarted.` });
+            return {
+              ok: true,
+              headline: `Resumed webhook ${paused.name}`,
+              detail: `Deliveries to ${paused.url} restarted.`,
+              metrics: [
+                { label: "Endpoint", value: paused.name },
+                { label: "Status", value: "Active" },
+              ],
+              destinationLabel: "Open Webhooks",
+              destinationTarget: "webhooks",
+            };
+          }
+
+          const activeKeys = keys.filter((k) => k.status === "active").length;
+          const badHooks = hooks.filter((w) => w.status === "failing" || w.status === "paused").length;
+          return {
+            ok: true,
+            headline: `${activeKeys} active API keys · ${hooks.length} webhook endpoints (${badHooks} failing/paused)`,
+            detail: `${deliveries.length} recent delivery attempt(s) logged across ${allTenants.length} firms.`,
+            metrics: [
+              { label: "Active API Keys", value: String(activeKeys) },
+              { label: "Webhooks", value: String(hooks.length) },
+              { label: "Failing / Paused", value: String(badHooks) },
+            ],
+            destinationLabel: "Open Webhooks",
+            destinationTarget: "webhooks",
+          };
+        }
+
+        case "platform_broadcast_announcement": {
+          const action = String(vals.action ?? "publish");
+          const title = String(vals.title ?? "Platform Operational Update").trim();
+          const scope = String(vals.scope ?? "All tenants");
+          const severity = String(vals.severity ?? "info") as "info" | "warning" | "critical";
+          const message = String(vals.message ?? "All trading bridges remain active during scheduled telemetry maintenance.").trim();
+
+          if (action === "expire_latest") {
+            const visible = listAnnouncements().find((a) => a.status === "visible");
+            if (!visible) {
+              return { ok: false, headline: "No visible announcement to expire", detail: "All notices are already expired or scheduled." };
+            }
+            expireAnnouncement(visible.id, user.name);
+            toast({ title: "Announcement expired", description: `"${visible.title}" removed from portals.` });
+            return {
+              ok: true,
+              headline: `Expired announcement "${visible.title}"`,
+              detail: `No longer shown to ${visible.scope}.`,
+              metrics: [
+                { label: "Expired ID", value: visible.id },
+                { label: "Remaining Visible", value: String(listAnnouncements().filter((a) => a.status === "visible").length) },
+              ],
+              destinationLabel: "Open Announcements",
+              destinationTarget: "announcements",
+            };
+          }
+
+          if (action === "inspect") {
+            const all = listAnnouncements();
+            const visible = all.filter((a) => a.status === "visible").length;
+            return {
+              ok: true,
+              headline: `${visible} visible announcement(s) (${all.length} total)`,
+              detail: `Latest: "${all[0]?.title ?? "None"}" (${all[0]?.scope ?? "—"}).`,
+              metrics: [
+                { label: "Visible", value: String(visible) },
+                { label: "Total", value: String(all.length) },
+              ],
+              destinationLabel: "Open Announcements",
+              destinationTarget: "announcements",
+            };
+          }
+
+          const created = publishAnnouncement({ title, message, scope, severity }, user.name);
+          toast({ title: "Announcement published", description: `"${created.title}" → ${created.scope}.` });
+          return {
+            ok: true,
+            headline: `Broadcast "${created.title}" to ${created.scope}`,
+            detail: `Severity: ${created.severity.toUpperCase()} · Visible immediately in target firm portals.`,
+            metrics: [
+              { label: "Notice ID", value: created.id },
+              { label: "Scope", value: created.scope },
+              { label: "Severity", value: created.severity.toUpperCase() },
+            ],
+            destinationLabel: "Open Announcements",
+            destinationTarget: "announcements",
+          };
+        }
+
+        case "platform_ai_quota_compliance": {
+          const action = String(vals.action ?? "inspect");
+          const monthlyQuota = Math.max(10000, Number(vals.monthlyQuota) || 75000);
+          const reportType = String(vals.reportType ?? "soc2") as "soc2" | "gdpr" | "pci";
+
+          if (action === "increase_quota") {
+            const quotas = readAiQuotas();
+            const match = quotas.find((q) => q.tenant === targetTenantName) ?? quotas[0];
+            const res = applyQuotaOverride(match.tenant, match.model, monthlyQuota);
+            toast({ title: res.title, description: res.description });
+            return {
+              ok: true,
+              headline: `Updated ${match.tenant} AI quota to ${monthlyQuota.toLocaleString()} tokens/mo`,
+              detail: res.description,
+              metrics: [
+                { label: "Tenant", value: match.tenant },
+                { label: "Model", value: match.model },
+                { label: "New Quota", value: monthlyQuota.toLocaleString() },
+              ],
+              destinationLabel: "Open AI Usage & Quota",
+              destinationTarget: "ai-usage-quota",
+            };
+          }
+
+          if (action === "generate_compliance_report") {
+            const report = generateReport(
+              {
+                type: reportType,
+                period: "2026-10-01 to 2026-12-10",
+                sections: ["Access Control", "Audit Trail", "Encryption", "Data Residency"],
+              },
+              user.name,
+            );
+            toast({ title: "Compliance report queued", description: `${report.name} generating (${report.sections.length} sections).` });
+            return {
+              ok: true,
+              headline: `Queued ${reportType.toUpperCase()} compliance export (${report.id})`,
+              detail: `${report.sections.length} audit sections staged · Track completion in Compliance Reports.`,
+              metrics: [
+                { label: "Report ID", value: report.id },
+                { label: "Framework", value: reportType.toUpperCase() },
+                { label: "Total Reports", value: String(listReports().length) },
+              ],
+              destinationLabel: "Open Compliance Reports",
+              destinationTarget: "compliance-reports",
+            };
+          }
+
+          if (action === "reset_counters") {
+            const res = resetCounters();
+            toast({ title: res.title, description: res.description });
+            return {
+              ok: true,
+              headline: "Reset monthly AI token usage counters",
+              detail: res.description,
+              metrics: [
+                { label: "Tenants Reset", value: String(readAiQuotas().length) },
+                { label: "Overages", value: "0" },
+              ],
+              destinationLabel: "Open AI Usage & Quota",
+              destinationTarget: "ai-usage-quota",
+            };
+          }
+
+          const quotas = readAiQuotas();
+          const flagged = quotas.filter((q) => q.status !== "normal").length;
+          const reports = listReports();
+          const schedules = listComplianceSchedules();
+          return {
+            ok: true,
+            headline: `AI Quotas: ${flagged} warning/exceeded · ${reports.length} compliance report(s)`,
+            detail: `${schedules.length} automated compliance schedules active.`,
+            metrics: [
+              { label: "Quota Warnings", value: String(flagged) },
+              { label: "Reports", value: String(reports.length) },
+              { label: "Schedules", value: String(schedules.length) },
+            ],
+            destinationLabel: "Open AI Usage & Quota",
+            destinationTarget: "ai-usage-quota",
+          };
+        }
+
+        case "platform_manage_marketplace_providers": {
+          const action = String(vals.action ?? "inspect");
+          const appId = String(vals.appId ?? "s1");
+          const pool = readProviderPool();
+
+          if (action === "release_quarantine") {
+            releaseAllocation(targetTenantName, user.name);
+            toast({ title: "Pool quarantine released", description: `${targetTenantName} returned to shared US delivery pool.` });
+            return {
+              ok: true,
+              headline: `Released ${targetTenantName} from messaging pool quarantine`,
+              detail: "Traffic returned to shared-us-east pool and audit row written.",
+              metrics: [
+                { label: "Tenant", value: targetTenantName },
+                { label: "Pool", value: "shared-us-east" },
+                {
+                  label: "Quarantined Count",
+                  value: String(readProviderPool().allocations.filter((a) => a.status === "quarantined").length),
+                },
+              ],
+              destinationLabel: "Open Provider Pool",
+              destinationTarget: "provider-pool",
+            };
+          }
+
+          if (action === "quarantine_tenant") {
+            quarantineAllocation(targetTenantName, "abuse report", user.name);
+            toast({ title: "Tenant pool isolated", description: `${targetTenantName} routed to isolated-quarantine.`, variant: "destructive" });
+            return {
+              ok: true,
+              headline: `Isolated ${targetTenantName} into quarantine pool`,
+              detail: "Protects shared IP sender reputation across active prop firms.",
+              metrics: [
+                { label: "Tenant", value: targetTenantName },
+                { label: "Pool", value: "isolated-quarantine" },
+              ],
+              destinationLabel: "Open Provider Pool",
+              destinationTarget: "provider-pool",
+            };
+          }
+
+          if (action === "rerun_sandbox") {
+            applySandboxRerunMarketplaceApp(appId);
+            const sub = readMarketplace().find((s) => s.id === appId);
+            toast({ title: "Marketplace sandbox re-run", description: `${sub?.app ?? appId} checks executed cleanly.` });
+            return {
+              ok: true,
+              headline: `Re-ran sandbox checks for ${sub?.app ?? appId}`,
+              detail: "Security & webhook verification suite refreshed in App Marketplace.",
+              metrics: [
+                { label: "Submission", value: sub?.app ?? appId },
+                { label: "Status", value: sub?.state ?? "in_review" },
+              ],
+              destinationLabel: "Open Marketplace Review",
+              destinationTarget: "marketplace-review",
+            };
+          }
+
+          const clusters = computeClusterUtilization(DEFAULT_BROKER_CLUSTERS, tradingAccounts);
+          const quarantined = pool.allocations.filter((a) => a.status === "quarantined").length;
+          const pendingApps = readMarketplace().filter(
+            (s) => s.state === "submitted" || s.state === "in_review",
+          ).length;
+          const degradedProviders = PROVIDERS.filter((p) => p.status !== "operational").map((p) => providerName(p.id));
+          return {
+            ok: true,
+            headline: `${clusters.length} broker clusters · ${quarantined} pool quarantine · ${pendingApps} app review(s)`,
+            detail: `Degraded catalog providers: ${degradedProviders.join(", ") || "All operational"}.`,
+            metrics: [
+              { label: "Broker Clusters", value: String(clusters.length) },
+              { label: "Pool Quarantined", value: String(quarantined) },
+              { label: "App Reviews", value: String(pendingApps) },
+            ],
+            destinationLabel: "Open Provider Pool",
+            destinationTarget: "provider-pool",
+          };
+        }
+
         default:
           return {
             ok: false,
@@ -393,7 +1858,14 @@ export function usePlatformCopilotSurfaceProps(): Omit<
           };
       }
     },
-    [user.id, user.name, openApprovals, pendingArenaRequests],
+    [
+      user,
+      openApprovals,
+      pendingArenaRequests,
+      consoleState.approvals,
+      consoleState.sessions,
+      consoleState.impersonations,
+    ],
   );
 
   const onNavigateDestination = useCallback(
@@ -429,45 +1901,48 @@ export function usePlatformCopilotSurfaceProps(): Omit<
   const liveSnapshots: Partial<Record<CopilotModeId, CopilotLiveSnapshot>> = useMemo(
     () => ({
       analyze: {
-        title: `Fleet Health · Focus: ${selectedTenantObj?.name ?? "Alpha Capital"}`,
-        subtitle: `${tenantsList.length} prop firms · ${(selectedTenantObj?.plan ?? "growth").toUpperCase()} tier`,
-        freshnessLabel: "Live · Platform fleet synced",
+        title: `Fleet Telemetry · Focus: ${selectedTenantObj?.name ?? "Alpha Capital"}`,
+        subtitle: `${tenantsList.length} prop firms · MRR $${billingBreakdown.mrr.toLocaleString()} · Funded $${(fleetRisk.totalFundedCapital / 1_000_000).toFixed(2)}M`,
+        freshnessLabel: openIncidents.length > 0 ? `${openIncidents.length} Open Incidents` : "Fleet Nominal",
         metrics: [
-          { label: "Active Tenants", value: String(tenantsList.length) },
-          { label: "Kill Switches", value: String(activeKillSwitches), tone: activeKillSwitches > 0 ? "danger" : "positive" },
-          { label: "Open Approvals", value: String(openApprovals) },
-          { label: "Arena Stake Cap", value: `$${selectedArenaPolicy?.maxEntryFeeUsd ?? 500}` },
+          { label: "Open Incidents", value: String(openIncidents.length), tone: openIncidents.length > 0 ? "warning" : "positive" },
+          { label: "Failed Jobs", value: String(failedJobsCount), tone: failedJobsCount > 0 ? "danger" : "positive" },
+          { label: "Payout Exceptions", value: String(payoutExceptionsCount), tone: payoutExceptionsCount > 0 ? "warning" : "positive" },
+          { label: "Platform MRR", value: `$${billingBreakdown.mrr.toLocaleString()}` },
         ],
       },
       briefing: {
-        title: "Platform Incident & Ops Monitor",
-        subtitle: "Kill-switches, pending approvals & ops queue",
-        freshnessLabel: activeKillSwitches > 0 ? "Safeguard Active" : "Fleet Nominal",
+        title: "Platform Operations & Incident Monitor",
+        subtitle: "Incidents, cron scheduler, payouts, dunning & kill switches",
+        freshnessLabel: activeKillSwitches > 0 || openIncidents.length > 0 ? "Attention Required" : "Fleet Nominal",
         metrics: [
-          { label: "Engaged Switches", value: String(activeKillSwitches), tone: activeKillSwitches > 0 ? "danger" : "positive" },
-          { label: "Pending Ops Tasks", value: String(openPendingCount) },
+          { label: "Open Incidents", value: String(openIncidents.length), tone: openIncidents.length > 0 ? "warning" : "positive" },
+          { label: "Failed Cron Jobs", value: String(failedJobsCount), tone: failedJobsCount > 0 ? "danger" : "positive" },
           { label: "Maker-Checker", value: String(openApprovals) },
-          { label: "Arena Requests", value: String(pendingArenaRequests) },
+          { label: "Engaged Switches", value: String(activeKillSwitches), tone: activeKillSwitches > 0 ? "danger" : "positive" },
         ],
       },
       review: {
-        title: `${selectedTenantObj?.name ?? "Alpha Capital"} · Entitlements`,
-        subtitle: `${(selectedTenantObj?.plan ?? "growth").toUpperCase()} tier · ${selectedTenantObj?.currency ?? "USD"}`,
+        title: `${selectedTenantObj?.name ?? "Alpha Capital"} · Entitlements & Risk`,
+        subtitle: `${(selectedTenantObj?.plan ?? "growth").toUpperCase()} tier · ${selectedTenantObj?.currency ?? "USD"} · Contract $${selectedTenantObj ? effectiveMonthlyPrice(selectedTenantObj).toLocaleString() : "1,900"}/mo`,
         freshnessLabel: "Fresh snapshot checked",
         metrics: [
           { label: "Enabled Modules", value: String(selectedTenantObj?.enabledModules.length ?? 0) },
           { label: "Cross-Challenge", value: selectedArenaPolicy?.allowCrossChallenge ? "Enabled" : "Restricted" },
           { label: "Max Arena Stake", value: `$${selectedArenaPolicy?.maxEntryFeeUsd ?? 500}` },
-          { label: "Fleet Switch", value: activeKillSwitches > 0 ? "Alerts Active" : "Nominal", tone: activeKillSwitches > 0 ? "warning" : "positive" },
+          { label: "Open Approvals", value: String(openApprovals) },
         ],
       },
     }),
     [
       tenantsList.length,
+      billingBreakdown.mrr,
+      fleetRisk.totalFundedCapital,
+      openIncidents.length,
+      failedJobsCount,
+      payoutExceptionsCount,
       activeKillSwitches,
       openApprovals,
-      pendingArenaRequests,
-      openPendingCount,
       selectedTenantObj,
       selectedArenaPolicy,
     ],
@@ -475,14 +1950,57 @@ export function usePlatformCopilotSurfaceProps(): Omit<
 
   const briefingView: CopilotBriefingView = useMemo(
     () => ({
-      title: "System alerts, approvals & ops queue",
-      subtitle: "Inspect fleet kill switches, queued approvals, and ops tasks or return straight to discussion.",
-      searchPlaceholder: "Search kill switches, firms, approvals or ops tasks...",
-      sourceLabel: "Platform Super Admin audit & alert stores",
-      categories: ["All", "Kill Switches", "Approvals", "Ops Tasks", "High Impact"],
-      externalLabel: "Open Emergency Controls",
-      externalTarget: "emergency-controls",
+      title: "Platform incidents, scheduler & governance queue",
+      subtitle: "Inspect live provider incidents, failed background jobs, overdue dunning, approvals, and kill switches.",
+      searchPlaceholder: "Search incidents, jobs, firms, approvals or kill switches...",
+      sourceLabel: "Platform Super Admin telemetry, billing & governance stores",
+      categories: ["All", "Incidents", "Jobs", "Approvals", "Kill Switches", "Ops Tasks"],
+      externalLabel: "Open Incident Center",
+      externalTarget: "incident-center",
       items: [
+        ...openIncidents.slice(0, 4).map((inc) => ({
+          id: `inc-${inc.id}`,
+          timeLabel: inc.currentSeverity.toUpperCase(),
+          dateLabel: inc.providerId ? providerName(inc.providerId) : inc.affectedTenantIds.join(", ") || "Platform",
+          category: "Incidents",
+          badgeText: inc.currentSeverity === "critical" ? "Critical Incident" : "Active Incident",
+          badgeTone: (inc.currentSeverity === "critical" || inc.currentSeverity === "high" ? "high" : "medium") as "high" | "medium",
+          title: `${inc.id} · ${inc.title}`,
+          meta: `${inc.currentImpact} · Owner: ${inc.owner}`,
+          actionLabel: "Triage in Copilot",
+          actionPrompt: inc.providerId
+            ? `Acknowledge ${inc.providerId} provider correlation and triage ${inc.id}`
+            : `Escalate incident ${inc.id}`,
+        })),
+        ...liveJobs
+          .filter((j) => j.status === "failed" || j.status === "paused")
+          .map((job) => ({
+            id: `job-${job.id}`,
+            timeLabel: job.status.toUpperCase(),
+            dateLabel: job.schedule ?? "on-demand",
+            category: "Jobs",
+            badgeText: job.status === "failed" ? `${job.failureCount} Failure(s)` : "Paused Schedule",
+            badgeTone: (job.status === "failed" ? "high" : "medium") as "high" | "medium",
+            title: `${job.name} (${job.id})`,
+            meta: job.status === "failed" ? `Last error: ${job.lastFailure}` : "Schedule paused awaiting operator resume",
+            actionLabel: job.status === "failed" ? "Retry in Copilot" : "Resume job",
+            actionPrompt:
+              job.status === "failed"
+                ? `Retry failed background job ${job.id} now`
+                : `Resume paused background job ${job.id}`,
+          })),
+        ...dunningList.slice(0, 2).map((dun) => ({
+          id: `dun-${dun.id}`,
+          timeLabel: `${dun.daysOverdue}d PAST DUE`,
+          dateLabel: dun.tenantName,
+          category: "Ops Tasks",
+          badgeText: `$${dun.amount.toLocaleString()} Overdue`,
+          badgeTone: "high" as const,
+          title: `Dunning follow-up: ${dun.tenantName}`,
+          meta: `Last reminder: ${dun.lastReminderAt} · Next: ${dun.nextAction} · Status: ${dun.status}`,
+          actionLabel: "Manage dunning",
+          actionPrompt: `Escalate overdue dunning record for ${dun.tenantName}`,
+        })),
         ...arena.accessRequests
           .filter((r) => r.status === "pending")
           .map((req) => ({
@@ -509,7 +2027,7 @@ export function usePlatformCopilotSurfaceProps(): Omit<
           actionLabel: ks.disabled ? "Release switch" : "Manage switch",
           actionPrompt: `${ks.disabled ? "Release" : "Engage"} fleet kill switch for ${ks.moduleId}`,
         })),
-        ...openTasks.slice(0, 5).map((task) => ({
+        ...openTasks.slice(0, 3).map((task) => ({
           id: `task-${task.id}`,
           timeLabel: task.priority.toUpperCase(),
           dateLabel: task.dueDate,
@@ -523,7 +2041,7 @@ export function usePlatformCopilotSurfaceProps(): Omit<
         })),
       ],
     }),
-    [arena.accessRequests, killSwitches, openTasks],
+    [openIncidents, liveJobs, dunningList, arena.accessRequests, killSwitches, openTasks],
   );
 
   return {
@@ -531,12 +2049,13 @@ export function usePlatformCopilotSurfaceProps(): Omit<
     roleLabel: "Platform Super Admin",
     headline: "Platform AI Task Copilot",
     description:
-      "Check tenant health, update Battle Arena policies, review payment rails, manage emergency switches, and handle approvals in plain English.",
+      "Operate incidents, cron jobs, backups, feature flags, fleet risk, payouts, billing, tenant lifecycles, security sessions, webhooks, and compliance from one command.",
     contextChips: [
       { label: "Tenants", value: String(tenantsList.length) },
-      { label: "Pending Ops", value: String(openPendingCount) },
-      { label: "Kill Switches", value: String(activeKillSwitches) },
-      { label: "Open Approvals", value: String(openApprovals) },
+      { label: "Incidents", value: String(openIncidents.length) },
+      { label: "Failed Jobs", value: String(failedJobsCount) },
+      { label: "Approvals", value: String(openApprovals) },
+      { label: "Blocked Sagas", value: String(provisioningState.jobs.filter((j) => j.state === "blocked").length) },
     ],
     planningContext,
     contextSelectors,

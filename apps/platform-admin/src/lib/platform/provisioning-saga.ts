@@ -564,6 +564,10 @@ export function resumeJob(jobId: string): boolean {
   return false;
 }
 
+export function readProvisioningState(): ProvisioningState {
+  return state;
+}
+
 export function useProvisioningStore(): ProvisioningState {
   return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 }

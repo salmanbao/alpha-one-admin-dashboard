@@ -706,6 +706,11 @@ export function enrollCompetitionTrader(compId: string, trader: string): void {
 /* Reactive read                                                       */
 /* ------------------------------------------------------------------ */
 
+/** Non-reactive snapshot of operator competitions for workflow queries. */
+export function getOperatorCompetitions(): Competition[] {
+  return [...state];
+}
+
 /** Full operator competition list — subscribes to the store. */
 export function useOperatorCompetitions(): Competition[] {
   const raw = useSyncExternalStore(

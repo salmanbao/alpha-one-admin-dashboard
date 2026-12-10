@@ -109,3 +109,32 @@ test("upgraded prop-admin operational views point to real domain modules instead
     );
   }
 });
+
+test("every prop_admin AI Copilot destination target resolves in prop-admin view-router", async () => {
+  const { getUserStoriesForRole } = await import("../../../../../packages/platform-core/src/ai-copilot");
+  const routerSrc = fs.readFileSync(
+    path.resolve(process.cwd(), "apps/prop-admin/src/lib/platform/view-router.tsx"),
+    "utf8",
+  );
+  const registered = new Set(
+    [...routerSrc.matchAll(/^\s*"([^"]+)":\s*dynamic\(/gm)].map((m) => m[1]),
+  );
+
+  const stories = getUserStoriesForRole("prop_admin");
+  assert.equal(stories.length, 23);
+
+  for (const story of stories) {
+    const cleanTarget = story.destinationTarget.split("?")[0];
+    assert.ok(
+      registered.has(cleanTarget),
+      `Expected prop_admin copilot destination "${cleanTarget}" (story ${story.id}) in view-router.tsx`,
+    );
+  }
+
+  for (const dynamicTarget of ["drawdown-model", "crm", "marketing-campaigns", "affiliates"]) {
+    assert.ok(
+      registered.has(dynamicTarget),
+      `Expected dynamic prop_admin copilot destination "${dynamicTarget}" in view-router.tsx`,
+    );
+  }
+});

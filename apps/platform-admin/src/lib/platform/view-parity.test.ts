@@ -101,3 +101,35 @@ test("super-admin pages contain zero (demo) toast stubs or empty onClick handler
     );
   }
 });
+
+test("every platform_admin AI Copilot destination target resolves in platform-admin viewRegistry", async () => {
+  const { getUserStoriesForRole } = await import("../../../../../packages/platform-core/src/ai-copilot");
+  const routerSrc = readSrc("lib/platform/view-router.tsx");
+  const registryKeys = new Set(extractViewRegistryKeys(routerSrc));
+
+  const stories = getUserStoriesForRole("platform_admin");
+  assert.equal(stories.length, 24);
+
+  for (const story of stories) {
+    const cleanTarget = story.destinationTarget.split("?")[0];
+    assert.ok(
+      registryKeys.has(cleanTarget),
+      `Expected platform_admin copilot destination "${cleanTarget}" (story ${story.id}) in viewRegistry`,
+    );
+  }
+
+  for (const dynamicTarget of [
+    "platform-billing",
+    "send-billing",
+    "tenant-contracts",
+    "impersonation-audit",
+    "my-sessions",
+    "compliance-reports",
+    "marketplace-review",
+  ]) {
+    assert.ok(
+      registryKeys.has(dynamicTarget),
+      `Expected dynamic platform_admin copilot destination "${dynamicTarget}" in viewRegistry`,
+    );
+  }
+});

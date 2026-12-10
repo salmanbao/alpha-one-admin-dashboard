@@ -15,8 +15,8 @@ import {
 
 test("each dashboard role has comprehensive distinct user stories covering its domain", () => {
   const expectedCounts = {
-    platform_admin: 8,
-    prop_admin: 8,
+    platform_admin: 24,
+    prop_admin: 23,
     trader: 20,
   } as const;
 
@@ -38,7 +38,7 @@ test("each dashboard role has comprehensive distinct user stories covering its d
       assert.equal(quick.length, 4, `Expected 4 quick actions for ${role}/${m.id}`);
     }
   }
-  assert.equal(COPILOT_USER_STORIES.length, 36);
+  assert.equal(COPILOT_USER_STORIES.length, 67);
 });
 
 test("platform_admin prompt extracts kill-switch and cross-challenge parameters cleanly", () => {
@@ -71,6 +71,131 @@ test("platform_admin prompt extracts kill-switch and cross-challenge parameters 
   assert.equal(killPlan.parameters.find((p) => p.key === "action")?.value, "engage");
 });
 
+test("all 24 platform_admin task directory sample prompts and slash commands map without collisions", () => {
+  const platformStories = getUserStoriesForRole("platform_admin");
+  assert.equal(platformStories.length, 24);
+  for (const story of platformStories) {
+    const fromSample = planCopilotPrompt("platform_admin", story.samplePrompt);
+    assert.equal(fromSample.matched, true, `Sample failed to match: ${story.id}`);
+    assert.equal(
+      fromSample.intentId,
+      story.intentId,
+      `Sample collided on ${story.id}: expected ${story.intentId}, got ${fromSample.intentId}`,
+    );
+
+    const fromSlash = planCopilotPrompt("platform_admin", story.slashCommand);
+    assert.equal(fromSlash.matched, true, `Slash failed to match: ${story.slashCommand}`);
+    assert.equal(fromSlash.intentId, story.intentId);
+  }
+
+  const incidentPlan = planCopilotPrompt(
+    "platform_admin",
+    "Acknowledge metaapi provider correlation and escalate INC-001",
+  );
+  assert.equal(incidentPlan.intentId, "platform_triage_incidents");
+  assert.equal(incidentPlan.parameters.find((p) => p.key === "providerId")?.value, "metaapi");
+  assert.equal(incidentPlan.parameters.find((p) => p.key === "incidentId")?.value, "INC-001");
+
+  const jobsPlan = planCopilotPrompt("platform_admin", "/jobs retry sync-accounts");
+  assert.equal(jobsPlan.intentId, "platform_manage_jobs");
+  assert.equal(jobsPlan.parameters.find((p) => p.key === "action")?.value, "retry_failed");
+  assert.equal(jobsPlan.parameters.find((p) => p.key === "jobId")?.value, "sync-accounts");
+
+  const drPlan = planCopilotPrompt("platform_admin", "Start an isolated DR restore drill");
+  assert.equal(drPlan.intentId, "platform_backups_dr");
+  assert.equal(drPlan.requiresConfirmation, true);
+  assert.equal(drPlan.parameters.find((p) => p.key === "action")?.value, "drill");
+
+  const flagPlan = planCopilotPrompt(
+    "platform_admin",
+    "Advance ai-insights feature flag rollout to 100%",
+  );
+  assert.equal(flagPlan.intentId, "platform_manage_feature_flags");
+  assert.equal(flagPlan.parameters.find((p) => p.key === "flagId")?.value, "ai-insights-beta");
+  assert.equal(flagPlan.parameters.find((p) => p.key === "action")?.value, "advance_100");
+
+  const fleetRiskPlan = planCopilotPrompt(
+    "platform_admin",
+    "Set Beta Trading risk tier to Conservative with 1:50 max leverage",
+  );
+  assert.equal(fleetRiskPlan.intentId, "platform_fleet_risk_exposure");
+  assert.equal(fleetRiskPlan.parameters.find((p) => p.key === "action")?.value, "update_risk");
+  assert.equal(fleetRiskPlan.parameters.find((p) => p.key === "tenantId")?.value, "tenant-beta");
+  assert.equal(fleetRiskPlan.parameters.find((p) => p.key === "riskTier")?.value, "Conservative");
+  assert.equal(fleetRiskPlan.parameters.find((p) => p.key === "maxLeverage")?.value, 50);
+
+  const enginePlan = planCopilotPrompt(
+    "platform_admin",
+    "Tune risk engine thresholds to 75% near-miss and 88% critical",
+  );
+  assert.equal(enginePlan.intentId, "platform_manage_risk_engine");
+  assert.equal(enginePlan.parameters.find((p) => p.key === "action")?.value, "tune_thresholds");
+  assert.equal(enginePlan.parameters.find((p) => p.key === "nearMissPct")?.value, 75);
+  assert.equal(enginePlan.parameters.find((p) => p.key === "criticalDdPct")?.value, 88);
+
+  const payoutOpsPlan = planCopilotPrompt("platform_admin", "/payout-ops retry failed");
+  assert.equal(payoutOpsPlan.intentId, "platform_intervene_payout");
+  assert.equal(payoutOpsPlan.requiresConfirmation, true);
+  assert.equal(payoutOpsPlan.parameters.find((p) => p.key === "action")?.value, "retry_failed");
+
+  const billingPlan = planCopilotPrompt("platform_admin", "/billing escalate dunning Gamma Futures");
+  assert.equal(billingPlan.intentId, "platform_billing_dunning");
+  assert.equal(billingPlan.parameters.find((p) => p.key === "action")?.value, "escalate_dunning");
+  assert.equal(billingPlan.parameters.find((p) => p.key === "tenantId")?.value, "tenant-gamma");
+
+  const lifecyclePlan = planCopilotPrompt("platform_admin", "Suspend tenant Beta Trading");
+  assert.equal(lifecyclePlan.intentId, "platform_tenant_lifecycle_action");
+  assert.equal(lifecyclePlan.requiresConfirmation, true);
+  assert.equal(lifecyclePlan.parameters.find((p) => p.key === "action")?.value, "suspend");
+  assert.equal(lifecyclePlan.parameters.find((p) => p.key === "tenantId")?.value, "tenant-beta");
+
+  const sagaPlan = planCopilotPrompt("platform_admin", "/provisioning resume blocked DNS step");
+  assert.equal(sagaPlan.intentId, "platform_manage_provisioning_saga");
+  assert.equal(sagaPlan.parameters.find((p) => p.key === "action")?.value, "resume_blocked");
+
+  const secPlan = planCopilotPrompt(
+    "platform_admin",
+    "Start 15m read-only View-As session for Alpha Capital",
+  );
+  assert.equal(secPlan.intentId, "platform_security_sessions_impersonation");
+  assert.equal(secPlan.requiresConfirmation, true);
+  assert.equal(secPlan.parameters.find((p) => p.key === "action")?.value, "start_view_as");
+
+  const approvePlan = planCopilotPrompt("platform_admin", "/approve reject next");
+  assert.equal(approvePlan.intentId, "platform_decide_approval");
+  assert.equal(approvePlan.requiresConfirmation, true);
+  assert.equal(approvePlan.parameters.find((p) => p.key === "action")?.value, "reject");
+
+  const webhookPlan = planCopilotPrompt("platform_admin", "/developer retry failing webhook wh-005");
+  assert.equal(webhookPlan.intentId, "platform_manage_webhooks_apikeys");
+  assert.equal(webhookPlan.parameters.find((p) => p.key === "action")?.value, "retry_failing");
+  assert.equal(webhookPlan.parameters.find((p) => p.key === "webhookId")?.value, "wh-005");
+
+  const announcePlan = planCopilotPrompt(
+    "platform_admin",
+    "Publish warning maintenance announcement to All tenants",
+  );
+  assert.equal(announcePlan.intentId, "platform_broadcast_announcement");
+  assert.equal(announcePlan.parameters.find((p) => p.key === "action")?.value, "publish");
+  assert.equal(announcePlan.parameters.find((p) => p.key === "severity")?.value, "warning");
+
+  const quotaPlan = planCopilotPrompt(
+    "platform_admin",
+    "Generate GDPR compliance report for platform audit",
+  );
+  assert.equal(quotaPlan.intentId, "platform_ai_quota_compliance");
+  assert.equal(quotaPlan.parameters.find((p) => p.key === "action")?.value, "generate_compliance_report");
+  assert.equal(quotaPlan.parameters.find((p) => p.key === "reportType")?.value, "gdpr");
+
+  const providerPlan = planCopilotPrompt(
+    "platform_admin",
+    "Release Gamma Futures from messaging provider pool quarantine",
+  );
+  assert.equal(providerPlan.intentId, "platform_manage_marketplace_providers");
+  assert.equal(providerPlan.parameters.find((p) => p.key === "action")?.value, "release_quarantine");
+  assert.equal(providerPlan.parameters.find((p) => p.key === "tenantId")?.value, "tenant-gamma");
+});
+
 test("prop_admin slash command and natural language extract Battle Arena & checkout params", () => {
   const duelPlan = planCopilotPrompt(
     "prop_admin",
@@ -96,6 +221,65 @@ test("prop_admin slash command and natural language extract Battle Arena & check
   assert.equal(checkoutPlan.intentId, "prop_toggle_checkout_method");
   assert.equal(checkoutPlan.parameters.find((p) => p.key === "methodId")?.value, "crypto");
   assert.equal(checkoutPlan.parameters.find((p) => p.key === "enabled")?.value, false);
+});
+
+test("all 23 prop_admin task directory sample prompts and slash commands map without collisions", () => {
+  const propStories = getUserStoriesForRole("prop_admin");
+  assert.equal(propStories.length, 23);
+  for (const story of propStories) {
+    const fromSample = planCopilotPrompt("prop_admin", story.samplePrompt);
+    assert.equal(fromSample.matched, true, `Sample failed to match: ${story.id}`);
+    assert.equal(
+      fromSample.intentId,
+      story.intentId,
+      `Sample collided on ${story.id}: expected ${story.intentId}, got ${fromSample.intentId}`,
+    );
+
+    const fromSlash = planCopilotPrompt("prop_admin", story.slashCommand);
+    assert.equal(fromSlash.matched, true, `Slash failed to match: ${story.slashCommand}`);
+    assert.equal(fromSlash.intentId, story.intentId);
+  }
+
+  const approvePayout = planCopilotPrompt(
+    "prop_admin",
+    "Approve oldest pending payout with verified transaction reference",
+  );
+  assert.equal(approvePayout.intentId, "prop_process_payout_decision");
+  assert.equal(approvePayout.requiresConfirmation, true);
+  assert.equal(approvePayout.parameters.find((p) => p.key === "decision")?.value, "approved");
+
+  const rejectPayout = planCopilotPrompt("prop_admin", "/payout-decide reject PAY-1001");
+  assert.equal(rejectPayout.intentId, "prop_process_payout_decision");
+  assert.equal(rejectPayout.parameters.find((p) => p.key === "decision")?.value, "rejected");
+  assert.equal(rejectPayout.parameters.find((p) => p.key === "reference")?.value, "PAY-1001");
+
+  const couponPlan = planCopilotPrompt("prop_admin", "/coupons create SUMMER25 25%");
+  assert.equal(couponPlan.intentId, "prop_manage_commercial_coupons");
+  assert.equal(couponPlan.parameters.find((p) => p.key === "createCoupon")?.value, true);
+  assert.equal(couponPlan.parameters.find((p) => p.key === "code")?.value, "SUMMER25");
+  assert.equal(couponPlan.parameters.find((p) => p.key === "discountPct")?.value, 25);
+
+  const appealPlan = planCopilotPrompt("prop_admin", "/appeals accept");
+  assert.equal(appealPlan.intentId, "prop_resolve_trader_appeals");
+  assert.equal(appealPlan.requiresConfirmation, true);
+  assert.equal(appealPlan.parameters.find((p) => p.key === "action")?.value, "accepted");
+
+  const clusterPlan = planCopilotPrompt("prop_admin", "Escalate IP-overlap collusion cluster");
+  assert.equal(clusterPlan.intentId, "prop_triage_collusion_clusters");
+  assert.equal(clusterPlan.parameters.find((p) => p.key === "action")?.value, "escalate");
+
+  const restrictionPlan = planCopilotPrompt(
+    "prop_admin",
+    "Add high-impact news window on XAUUSD",
+  );
+  assert.equal(restrictionPlan.intentId, "prop_manage_pre_trade_guardrails");
+  assert.equal(restrictionPlan.parameters.find((p) => p.key === "mode")?.value, "add_news");
+  assert.equal(restrictionPlan.parameters.find((p) => p.key === "symbol")?.value, "XAUUSD");
+
+  const splitHoldPlan = planCopilotPrompt("prop_admin", "/split-holds release ACC-10008");
+  assert.equal(splitHoldPlan.intentId, "prop_manage_profit_split_holds");
+  assert.equal(splitHoldPlan.parameters.find((p) => p.key === "releaseHold")?.value, true);
+  assert.equal(splitHoldPlan.parameters.find((p) => p.key === "accountId")?.value, "ACC-10008");
 });
 
 test("trader prompt parses lot sizing, battle duels, market analysis, news brief, and payout gating", () => {

@@ -27,10 +27,84 @@ import {
   getChallengePhaseConfigs,
   getFirmStatistics,
   getTenantAccounts,
+  getTenantAffiliates,
+  getTenantAudit,
   getTenantBreaches,
+  getTenantCampaigns,
+  getTenantChallenges,
+  getTenantContacts,
   getTenantKyc,
   getTenantPayouts,
+  getTenantPositions,
+  getTenantTickets,
+  getTenantTraders,
+  getTenantTransactions,
 } from "./mock-data";
+import {
+  applyPayoutDecision,
+  effectivePayoutStatus,
+  usePayoutVersion,
+} from "@/modules/payouts/payout-store";
+import { decideAppeal, getAppeals } from "@/lib/appeals-store";
+import {
+  getPayoutFraudFlags,
+  setPayoutFraudVerdict,
+  useFraudVersion,
+} from "@/lib/payout-fraud-store";
+import {
+  dismissCluster,
+  escalateCluster,
+  getClusterCases,
+  useClustersVersion,
+} from "@/lib/clusters-store";
+import { createFirmExposureStore } from "@/lib/exposure-store";
+import {
+  acknowledgeExpiryAlert,
+  getExpiryAlerts,
+  getScreeningStats,
+  triggerRescreening,
+} from "@/lib/portfolio-screening-store";
+import {
+  getSecurityState,
+  getSecurityStats,
+  updatePolicy,
+} from "@/lib/operator-security-store";
+import {
+  addNewsWindow,
+  addSymbolRestriction,
+  getPreTradeStats,
+} from "@/lib/pre-trade-restriction-store";
+import {
+  getScalingMilestones,
+  getScalingStats,
+  updateMilestone,
+} from "@/lib/scaling-plan-store";
+import {
+  getAllTierProgress,
+  getProfitSplitStats,
+  releaseFirstPayoutHold,
+} from "@/lib/profit-split-tiers-store";
+import {
+  addCoupon,
+  getCommercialStats,
+  getCoupons,
+} from "@/lib/challenge-commercial-policy-store";
+import {
+  getDrawdownConfigs,
+  getDrawdownStats,
+  recalculateWatermarks,
+} from "@/lib/drawdown-model-store";
+import {
+  getRiskAlerts,
+  getRiskRules,
+  setRiskRuleEnabled,
+} from "@/lib/risk-rules-store";
+import {
+  closeCompetitionRegistration,
+  getOperatorCompetitions,
+  startCompetition,
+  toggleCompetitionPause,
+} from "@/lib/competitions-operator-store";
 import { recordAudit } from "@/lib/audit";
 import { toast } from "@/hooks/use-toast";
 
@@ -71,13 +145,19 @@ export function usePropCopilotSurfaceProps(): Omit<
 
   const { effectivePolicy, tenantConfig } = usePropArenaPolicy(tenantId, tenantName);
   const matches = useTenantBattleMatches(tenantId);
+  const payoutVersion = usePayoutVersion();
+  const fraudVersion = useFraudVersion();
+  const clustersVersion = useClustersVersion();
 
   const [focusDesk, setFocusDesk] = useState<string>("all");
 
   const firmStats = useMemo(() => getFirmStatistics(tenantId), [tenantId]);
   const pendingPayouts = useMemo(
-    () => getTenantPayouts(tenantId).filter((p) => p.status === "pending"),
-    [tenantId],
+    () =>
+      getTenantPayouts(tenantId).filter(
+        (p) => effectivePayoutStatus(p) === "pending",
+      ),
+    [tenantId, payoutVersion],
   );
   const openBreaches = useMemo(
     () => getTenantBreaches(tenantId).filter((b) => b.status === "open"),
@@ -89,6 +169,18 @@ export function usePropCopilotSurfaceProps(): Omit<
         (k) => k.status === "pending" || k.status === "review",
       ),
     [tenantId],
+  );
+  const openFraudFlags = useMemo(
+    () => getPayoutFraudFlags().filter((f) => f.status === "open" || f.status === "escalated"),
+    [fraudVersion],
+  );
+  const openAppeals = useMemo(
+    () => getAppeals().filter((a) => a.status === "open" || a.status === "under-review"),
+    [fraudVersion],
+  );
+  const openClusterCount = useMemo(
+    () => getClusterCases(tenantId).filter((c) => c.status === "candidate").length,
+    [tenantId, clustersVersion],
   );
   const liveDuelsCount = useMemo(
     () => matches.filter((m) => m.status === "live" || m.status === "open").length,
@@ -269,7 +361,7 @@ export function usePropCopilotSurfaceProps(): Omit<
           const minAmountUsd = Math.max(0, Number(vals.minAmountUsd) || 0);
           const checkKyc = Boolean(vals.checkKyc);
           const allPending = getTenantPayouts(tenantId).filter(
-            (p) => p.status === "pending" && p.amount >= minAmountUsd,
+            (p) => effectivePayoutStatus(p) === "pending" && p.amount >= minAmountUsd,
           );
           const totalUsd = allPending.reduce((sum, p) => sum + p.amount, 0);
           const kycMap = new Map(getTenantKyc(tenantId).map((k) => [k.traderId, k.status]));
@@ -282,7 +374,7 @@ export function usePropCopilotSurfaceProps(): Omit<
             ok: true,
             headline: `Found ${allPending.length} pending payout(s) totaling $${totalUsd.toLocaleString()}`,
             detail: lead
-              ? `Largest/latest queue item: ${lead.traderName} ($${lead.amount.toLocaleString()} via ${lead.method})${unverifiedCount > 0 ? `. ${unverifiedCount} pending trader(s) do not have approved KYC.` : ". All queued traders pass KYC status."}`
+              ? `Lead item: ${lead.traderName} ($${lead.amount.toLocaleString()} · ref ${lead.reference} via ${lead.method})${unverifiedCount > 0 ? `. ${unverifiedCount} pending trader(s) lack approved KYC.` : ". All queued traders pass KYC status."}`
               : `No pending withdrawals exceed $${minAmountUsd.toLocaleString()} for ${tenantName}.`,
             metrics: [
               { label: "Pending Requests", value: String(allPending.length) },
@@ -291,6 +383,147 @@ export function usePropCopilotSurfaceProps(): Omit<
             ],
             destinationLabel: "Open Pending Payouts",
             destinationTarget: "payouts-pending",
+          };
+        }
+
+        case "prop_process_payout_decision": {
+          const rawRef = String(vals.reference ?? "OLDEST_PENDING").trim();
+          const decision = String(vals.decision ?? "approved") as
+            | "approved"
+            | "rejected"
+            | "escalated";
+          const txRef =
+            String(vals.providerTransactionId ?? "").trim() ||
+            `TX-COPILOT-${Date.now().toString().slice(-5)}`;
+
+          const livePending = getTenantPayouts(tenantId).filter(
+            (p) => effectivePayoutStatus(p) === "pending",
+          );
+          const target =
+            rawRef && rawRef !== "OLDEST_PENDING"
+              ? getTenantPayouts(tenantId).find(
+                  (p) => p.reference.toLowerCase() === rawRef.toLowerCase(),
+                )
+              : livePending[livePending.length - 1] ?? livePending[0];
+
+          if (!target) {
+            return {
+              ok: false,
+              headline: "No matching pending payout found",
+              detail:
+                rawRef !== "OLDEST_PENDING"
+                  ? `Reference ${rawRef} was not found in ${tenantName}.`
+                  : `All queued withdrawals for ${tenantName} are already processed.`,
+              destinationLabel: "Open Pending Payouts",
+              destinationTarget: "payouts-pending",
+            };
+          }
+
+          const res = applyPayoutDecision(target.reference, decision, {
+            operatorName: actor,
+            providerTransactionId: decision === "approved" ? txRef : undefined,
+            automated: false,
+            reason: `Copilot ${decision} by ${actor}`,
+          });
+
+          if (!res.ok) {
+            return {
+              ok: false,
+              headline: `Payout ${target.reference} blocked by compliance chokepoint`,
+              detail: res.reason,
+              metrics: [
+                { label: "Trader", value: target.traderName },
+                { label: "Amount", value: `$${target.amount.toLocaleString()}` },
+                { label: "Blocking Case", value: res.caseId },
+              ],
+              destinationLabel: "Open Pending Payouts",
+              destinationTarget: "payouts-pending",
+            };
+          }
+
+          toast({
+            title: `Payout ${decision}`,
+            description: `${target.traderName} ($${target.amount.toLocaleString()}) · ${target.reference}`,
+          });
+
+          return {
+            ok: true,
+            headline: `${decision.toUpperCase()} payout ${target.reference} (${target.traderName})`,
+            detail:
+              decision === "approved"
+                ? `Approved $${target.amount.toLocaleString()} (${target.method}) with provider TX ${txRef}.`
+                : `Recorded ${decision} settlement status for $${target.amount.toLocaleString()}.`,
+            metrics: [
+              { label: "Reference", value: target.reference },
+              { label: "Amount", value: `$${target.amount.toLocaleString()}` },
+              { label: "Decision", value: decision.toUpperCase() },
+            ],
+            destinationLabel: "Open Pending Payouts",
+            destinationTarget: "payouts-pending",
+          };
+        }
+
+        case "prop_manage_profit_split_holds": {
+          const accountId = String(vals.accountId ?? "ACC-10008").trim().toUpperCase();
+          const releaseHold = Boolean(vals.releaseHold);
+          const stats = getProfitSplitStats();
+          const progressList = getAllTierProgress();
+          const target = progressList.find(
+            (p) => p.accountId.toUpperCase() === accountId,
+          );
+
+          if (releaseHold) {
+            const released = releaseFirstPayoutHold(accountId, actor);
+            if (!released) {
+              return {
+                ok: false,
+                headline: `No active releasable first-payout hold on ${accountId}`,
+                detail: target
+                  ? `Account ${target.accountId} (${target.traderName}) hold=${target.firstPayoutHold.isOnHold ? "active" : "already released"}.`
+                  : `Account ${accountId} not found in tier ledger.`,
+                metrics: [
+                  { label: "Tracked Accounts", value: String(stats.totalAccounts) },
+                  { label: "Active Holds", value: String(stats.firstPayoutHoldsActive) },
+                  { label: "Avg Split", value: `${stats.averageSplitPct.toFixed(0)}%` },
+                ],
+                destinationLabel: "Open Profit Split Tiers",
+                destinationTarget: "profit-split-tiers",
+              };
+            }
+
+            toast({
+              title: "First-payout hold released",
+              description: `${accountId} cleared for first withdrawal.`,
+            });
+
+            const after = getProfitSplitStats();
+            return {
+              ok: true,
+              headline: `Released first-payout hold on ${accountId}`,
+              detail: `${target?.traderName ?? accountId} passed release verification. ${after.firstPayoutHoldsActive} active hold(s) remain across ${after.totalAccounts} accounts.`,
+              metrics: [
+                { label: "Account", value: accountId },
+                { label: "Active Holds Left", value: String(after.firstPayoutHoldsActive) },
+                { label: "Released Holds", value: String(after.firstPayoutHoldsReleased) },
+              ],
+              destinationLabel: "Open Profit Split Tiers",
+              destinationTarget: "profit-split-tiers",
+            };
+          }
+
+          return {
+            ok: true,
+            headline: `${stats.firstPayoutHoldsActive} active first-payout hold(s) across ${stats.totalAccounts} accounts`,
+            detail: target
+              ? `${target.accountId} (${target.traderName}): ${target.tradingDays} trading days · ${target.cumulativeProfitPct.toFixed(1)}% profit · hold ${target.firstPayoutHold.isOnHold ? "ACTIVE" : "RELEASED"}.`
+              : `Average funded split is ${stats.averageSplitPct.toFixed(1)}% with ${stats.firstPayoutHoldsReleased} released holds.`,
+            metrics: [
+              { label: "Active Holds", value: String(stats.firstPayoutHoldsActive) },
+              { label: "Released Holds", value: String(stats.firstPayoutHoldsReleased) },
+              { label: "Avg Split", value: `${stats.averageSplitPct.toFixed(1)}%` },
+            ],
+            destinationLabel: "Open Profit Split Tiers",
+            destinationTarget: "profit-split-tiers",
           };
         }
 
@@ -373,6 +606,276 @@ export function usePropCopilotSurfaceProps(): Omit<
           };
         }
 
+        case "prop_review_payout_fraud_queue": {
+          const action = String(vals.action ?? "inspect");
+          const reason = String(vals.reason ?? "Reviewed via Copilot").trim();
+          const allFlags = getPayoutFraudFlags();
+          const openFlags = allFlags.filter((f) => f.status === "open" || f.status === "escalated");
+
+          if (action !== "inspect") {
+            const target = openFlags[openFlags.length - 1] ?? allFlags[0];
+            if (!target) {
+              return {
+                ok: true,
+                headline: "Payout Fraud Queue is clean",
+                detail: "No structuring, rapid-cycle, or method-reuse flags require a verdict right now.",
+                metrics: [
+                  { label: "Total Flags", value: String(allFlags.length) },
+                  { label: "Open Flags", value: "0" },
+                ],
+                destinationLabel: "Open Payout Fraud Queue",
+                destinationTarget: "payout-fraud-queue",
+              };
+            }
+            const verdict = action as "cleared" | "blocked" | "escalated";
+            setPayoutFraudVerdict(target.reference, verdict, reason);
+            toast({
+              title: `Fraud flag ${verdict}`,
+              description: `${target.traderName} (${target.signals.join(", ")})`,
+            });
+            return {
+              ok: true,
+              headline: `Marked fraud flag ${target.id} as ${verdict.toUpperCase()}`,
+              detail: `${target.traderName} ($${target.amount.toLocaleString()}) · signals: ${target.signals.join(", ")}.`,
+              metrics: [
+                { label: "Flag ID", value: target.id },
+                { label: "Verdict", value: verdict.toUpperCase() },
+                { label: "Signals", value: String(target.signals.length) },
+              ],
+              destinationLabel: "Open Payout Fraud Queue",
+              destinationTarget: "payout-fraud-queue",
+            };
+          }
+
+          const blockedCount = allFlags.filter((f) => f.status === "blocked").length;
+          return {
+            ok: true,
+            headline: `${openFlags.length} open fraud flag(s) across ${allFlags.length} total cases`,
+            detail:
+              openFlags.length > 0
+                ? `Lead case: ${openFlags[0]?.traderName} ($${openFlags[0]?.amount.toLocaleString()}) — ${openFlags[0]?.signals.join(", ")}.`
+                : `All detected structuring, rapid-cycle, and method-reuse signals are resolved (${blockedCount} currently blocked).`,
+            metrics: [
+              { label: "Open / Escalated", value: String(openFlags.length) },
+              { label: "Active Blocked Holds", value: String(blockedCount) },
+              { label: "Total Signals Logged", value: String(allFlags.length) },
+            ],
+            destinationLabel: "Open Payout Fraud Queue",
+            destinationTarget: "payout-fraud-queue",
+          };
+        }
+
+        case "prop_triage_collusion_clusters": {
+          const action = String(vals.action ?? "inspect");
+          const reason = String(vals.reason ?? "Operator review").trim();
+          const clusters = getClusterCases(tenantId);
+          const candidates = clusters.filter((c) => c.status === "candidate");
+
+          if (action === "escalate") {
+            const strong = candidates.find((c) => c.signals.length >= 2);
+            if (!strong) {
+              return {
+                ok: false,
+                headline: "No multi-signal candidate cluster eligible for escalation",
+                detail: `${candidates.length} candidate cluster(s) found; escalation requires >= 2 distinct correlation signals.`,
+                destinationLabel: "Open Correlation Clusters",
+                destinationTarget: "correlation-clusters",
+              };
+            }
+            const ok = escalateCluster(strong.id, actor);
+            toast({
+              title: ok ? "Cluster escalated to fraud queue" : "Escalation skipped",
+              description: `${strong.id} · ${strong.signals.join(", ")}`,
+            });
+            return {
+              ok,
+              headline: ok
+                ? `Escalated collusion cluster ${strong.id} to Payout Fraud Queue`
+                : `Could not escalate cluster ${strong.id}`,
+              detail: `Accounts #${strong.accountLogins.join(", #")} · signals: ${strong.signals.join(", ")}.`,
+              metrics: [
+                { label: "Cluster", value: strong.id },
+                { label: "Linked Accounts", value: String(strong.accountIds.length) },
+                { label: "Signals", value: strong.signals.join(", ") },
+              ],
+              destinationLabel: "Open Correlation Clusters",
+              destinationTarget: "correlation-clusters",
+            };
+          }
+
+          if (action === "dismiss" && candidates[0]) {
+            dismissCluster(candidates[0].id, reason, actor);
+            return {
+              ok: true,
+              headline: `Dismissed candidate cluster ${candidates[0].id}`,
+              detail: `Recorded dismissal note across ${candidates[0].accountLogins.length} linked account(s).`,
+              destinationLabel: "Open Correlation Clusters",
+              destinationTarget: "correlation-clusters",
+            };
+          }
+
+          const escalated = clusters.filter((c) => c.status === "escalated").length;
+          return {
+            ok: true,
+            headline: `Detected ${clusters.length} correlation cluster(s) (${candidates.length} candidate)`,
+            detail:
+              candidates[0]
+                ? `Top candidate ${candidates[0].id}: ${candidates[0].signals.join(" + ")} across ${candidates[0].accountLogins.length} account(s).`
+                : `${escalated} cluster(s) already escalated into fraud enforcement.`,
+            metrics: [
+              { label: "Candidate Rings", value: String(candidates.length) },
+              { label: "Escalated", value: String(escalated) },
+              { label: "Total Clusters", value: String(clusters.length) },
+            ],
+            destinationLabel: "Open Correlation Clusters",
+            destinationTarget: "correlation-clusters",
+          };
+        }
+
+        case "prop_manage_pre_trade_guardrails": {
+          const mode = String(vals.mode ?? "audit");
+          const symbol = String(vals.symbol ?? "XAUUSD").trim().toUpperCase() || "XAUUSD";
+          const label = String(vals.label ?? "High-Impact Guardrail").trim();
+
+          if (mode === "add_news") {
+            const start = new Date(Date.now() + 15 * 60 * 1000).toISOString();
+            const end = new Date(Date.now() + 135 * 60 * 1000).toISOString();
+            const win = addNewsWindow(
+              {
+                name: label,
+                symbol,
+                startTime: start,
+                endTime: end,
+                severity: "high",
+                description: `Copilot scheduled 2h volatility blackout on ${symbol}`,
+                enabled: true,
+              },
+              actor,
+            );
+            toast({ title: "News blackout scheduled", description: `${win.name} (${symbol})` });
+            return {
+              ok: true,
+              headline: `Added high-impact news window "${win.name}" on ${symbol}`,
+              detail: `Trade execution engine blocks ${symbol} entries for the next 2-hour window.`,
+              metrics: [
+                { label: "Rule ID", value: win.id },
+                { label: "Instrument", value: symbol },
+                { label: "Severity", value: "HIGH" },
+              ],
+              destinationLabel: "Open Pre-Trade Restrictions",
+              destinationTarget: "pre-trade-restrictions",
+            };
+          }
+
+          if (mode === "add_symbol_deny") {
+            const rule = addSymbolRestriction(
+              {
+                name: label,
+                symbols: symbol,
+                action: "deny",
+                appliesToPrograms: [],
+                reason: `Blocked by ${actor} via Copilot guardrail`,
+                enabled: true,
+              },
+              actor,
+            );
+            toast({ title: "Symbol deny rule published", description: `${symbol} added to deny list` });
+            return {
+              ok: true,
+              headline: `Blocked new orders on ${symbol} via Pre-Trade Guardrails`,
+              detail: `Rule "${rule.name}" active across all challenge and funded programs.`,
+              metrics: [
+                { label: "Rule ID", value: rule.id },
+                { label: "Action", value: "DENY" },
+                { label: "Symbols", value: symbol },
+              ],
+              destinationLabel: "Open Pre-Trade Restrictions",
+              destinationTarget: "pre-trade-restrictions",
+            };
+          }
+
+          const stats = getPreTradeStats();
+          return {
+            ok: true,
+            headline: `Pre-Trade Engine enforcing ${stats.activeNewsWindows} news windows & ${stats.activeSymbolRestrictions} symbol rules`,
+            detail: `${stats.activeLeverageTiers} leverage tiers active · ${stats.totalBlockedTrades} trade attempt(s) blocked to date.`,
+            metrics: [
+              { label: "News Windows", value: String(stats.activeNewsWindows) },
+              { label: "Symbol Rules", value: String(stats.activeSymbolRestrictions) },
+              { label: "Leverage Tiers", value: String(stats.activeLeverageTiers) },
+              { label: "Blocked Trades", value: String(stats.totalBlockedTrades) },
+            ],
+            destinationLabel: "Open Pre-Trade Restrictions",
+            destinationTarget: "pre-trade-restrictions",
+          };
+        }
+
+        case "prop_audit_drawdown_risk_rules": {
+          const action = String(vals.action ?? "audit");
+          const configs = getDrawdownConfigs();
+          const rules = getRiskRules();
+          const alerts = getRiskAlerts();
+
+          if (action === "recalculate") {
+            recalculateWatermarks();
+            toast({ title: "Watermarks recalculated", description: "Synced trailing equity floors across active accounts." });
+            const ddStats = getDrawdownStats();
+            return {
+              ok: true,
+              headline: `Recalculated ${ddStats.totalWatermarks} active drawdown watermark(s)`,
+              detail: `${ddStats.trailingConfigs} trailing & ${ddStats.staticConfigs} static configurations active · average DD ${ddStats.averageDrawdownPct.toFixed(2)}%.`,
+              metrics: [
+                { label: "Watermarks", value: String(ddStats.totalWatermarks) },
+                { label: "Trailing Configs", value: String(ddStats.trailingConfigs) },
+                { label: "Static Configs", value: String(ddStats.staticConfigs) },
+              ],
+              destinationLabel: "Open Drawdown Model",
+              destinationTarget: "drawdown-model",
+            };
+          }
+
+          if (action === "toggle_consistency") {
+            const consistency = rules.find((r) => r.id === "rule-consistency") ?? rules[0];
+            if (consistency) {
+              const nextEnabled = !consistency.enabled;
+              setRiskRuleEnabled(consistency.id, nextEnabled);
+              toast({
+                title: nextEnabled ? "Risk rule enabled" : "Risk rule paused",
+                description: consistency.name,
+              });
+              return {
+                ok: true,
+                headline: `${nextEnabled ? "Enabled" : "Disabled"} risk rule "${consistency.name}"`,
+                detail: `Threshold ${consistency.operator} ${consistency.threshold} · severity ${consistency.severity}.`,
+                metrics: [
+                  { label: "Rule", value: consistency.name },
+                  { label: "Status", value: nextEnabled ? "ENABLED" : "DISABLED" },
+                  { label: "Enabled Rules", value: `${rules.filter((r) => (r.id === consistency.id ? nextEnabled : r.enabled)).length}/${rules.length}` },
+                ],
+                destinationLabel: "Open Risk Rule Engine",
+                destinationTarget: "risk-rule-engine",
+              };
+            }
+          }
+
+          const ddStats = getDrawdownStats();
+          const enabledRules = rules.filter((r) => r.enabled).length;
+          const openAlertCount = alerts.filter((a) => a.status === "open").length;
+          return {
+            ok: true,
+            headline: `${enabledRules}/${rules.length} automated risk rules active · ${ddStats.enabledConfigs}/${configs.length} drawdown models enabled`,
+            detail: `${ddStats.trailingConfigs} trailing & ${ddStats.staticConfigs} static configs · ${openAlertCount} open automated alert(s).`,
+            metrics: [
+              { label: "Active Risk Rules", value: `${enabledRules}/${rules.length}` },
+              { label: "Open Engine Alerts", value: String(openAlertCount) },
+              { label: "Trailing Models", value: String(ddStats.trailingConfigs) },
+              { label: "Static Models", value: String(ddStats.staticConfigs) },
+            ],
+            destinationLabel: "Open Risk Rule Engine",
+            destinationTarget: "risk-rule-engine",
+          };
+        }
+
         case "prop_inspect_kyc_backlog": {
           const riskFilter = String(vals.riskFilter ?? "all");
           const queue = getTenantKyc(tenantId).filter((k) => {
@@ -399,6 +902,57 @@ export function usePropCopilotSurfaceProps(): Omit<
           };
         }
 
+        case "prop_audit_portfolio_aml_screening": {
+          const triggerSweep = Boolean(vals.triggerSweep);
+          const acknowledge = Boolean(vals.acknowledgeAlerts);
+          let jobId: string | undefined;
+
+          if (triggerSweep) {
+            const job = triggerRescreening("portfolio", "manual");
+            jobId = job.id;
+            recordAudit({
+              actor,
+              action: "screening.copilot_rescreen",
+              entity: "portfolio-screening",
+              entityId: job.id,
+              summary: `Triggered manual portfolio AML rescreening sweep (${job.id}).`,
+              severity: "info",
+            });
+          }
+
+          let ackCount = 0;
+          if (acknowledge) {
+            for (const alert of getExpiryAlerts().filter((a) => !a.acknowledgedAt)) {
+              acknowledgeExpiryAlert(alert.id, actor);
+              ackCount += 1;
+            }
+          }
+
+          const stats = getScreeningStats();
+          if (triggerSweep || ackCount > 0) {
+            toast({
+              title: triggerSweep ? "Portfolio AML sweep started" : "KYC expiry alerts acknowledged",
+              description: jobId ? `Job ${jobId} running across ${stats.totalTraders} screened traders.` : `${ackCount} alert(s) acknowledged.`,
+            });
+          }
+
+          return {
+            ok: true,
+            headline: jobId
+              ? `Launched Portfolio AML Rescreening Job ${jobId}`
+              : `${stats.screenedTraders}/${stats.totalTraders} traders screened · ${stats.openAlerts} expiry alert(s)`,
+            detail: `${stats.potentialMatches} potential & ${stats.confirmedMatches} confirmed PEP/sanctions match(es); ${stats.kycExpiringSoon} KYC doc(s) expiring soon.`,
+            metrics: [
+              { label: "Screened Traders", value: `${stats.screenedTraders}/${stats.totalTraders}` },
+              { label: "Match Flags", value: String(stats.potentialMatches + stats.confirmedMatches) },
+              { label: "Expiring KYC Alerts", value: String(stats.openAlerts) },
+              { label: "Sweep Job", value: jobId ?? `${stats.completedJobs} completed` },
+            ],
+            destinationLabel: "Open Portfolio Screening",
+            destinationTarget: "portfolio-screening",
+          };
+        }
+
         case "prop_firm_economics_digest": {
           const stats = getFirmStatistics(tenantId);
           return {
@@ -416,6 +970,33 @@ export function usePropCopilotSurfaceProps(): Omit<
             ],
             destinationLabel: "Open Economics Cockpit",
             destinationTarget: "economics-cockpit",
+          };
+        }
+
+        case "prop_monitor_firm_exposure": {
+          const focusSymbol = String(vals.focusSymbol ?? "ALL").toUpperCase();
+          const store = createFirmExposureStore({
+            includeSimulatedAccounts: Boolean(vals.includeSimulated),
+          });
+          const topSymbol =
+            focusSymbol !== "ALL"
+              ? store.symbolExposures.find((s) => s.symbol === focusSymbol) ?? store.symbolExposures[0]
+              : [...store.symbolExposures].sort((a, b) => b.grossNotional - a.grossNotional)[0];
+
+          return {
+            ok: true,
+            headline: `Gross Notional $${store.totalGrossNotional.toLocaleString()} · Net Bias $${store.totalNetNotional.toLocaleString()}`,
+            detail: topSymbol
+              ? `Top concentration: ${topSymbol.symbol} ($${topSymbol.grossNotional.toLocaleString()} gross · ${topSymbol.direction}) · ${store.hedgedPairs.length} opposing hedged pair(s) flagged across ${store.programLiabilities.length} programs.`
+              : `${store.positions.length} open positions monitored.`,
+            metrics: [
+              { label: "Gross Notional", value: `$${store.totalGrossNotional.toLocaleString()}` },
+              { label: "Net Notional", value: `$${store.totalNetNotional.toLocaleString()}` },
+              { label: "Hedged Pairs", value: String(store.hedgedPairs.length) },
+              { label: "Top Symbol", value: topSymbol?.symbol ?? "N/A" },
+            ],
+            destinationLabel: "Open Firm Exposure",
+            destinationTarget: "firm-exposure",
           };
         }
 
@@ -447,6 +1028,320 @@ export function usePropCopilotSurfaceProps(): Omit<
           };
         }
 
+        case "prop_manage_scaling_milestones": {
+          const updateFirst = Boolean(vals.updateMilestone1);
+          const profitTargetPct = Math.max(5, Math.min(35, Number(vals.profitTargetPct) || 10));
+          const milestones = getScalingMilestones();
+
+          if (updateFirst && milestones[0]) {
+            updateMilestone(milestones[0].id, { profitTargetPct }, actor);
+            toast({
+              title: "Scaling milestone updated",
+              description: `${milestones[0].name} profit target set to ${profitTargetPct}%.`,
+            });
+          }
+
+          const stats = getScalingStats();
+          return {
+            ok: true,
+            headline: updateFirst && milestones[0]
+              ? `Updated "${milestones[0].name}" target to ${profitTargetPct}%`
+              : `${milestones.length} Scaling Milestones configured · Avg split ${stats.averageSplitPct.toFixed(0)}%`,
+            detail: `${stats.activeAccounts} account(s) actively progressing toward capital upgrades (${stats.milestonesReached} milestones unlocked).`,
+            metrics: [
+              { label: "Milestones", value: String(milestones.length) },
+              { label: "Scaling Accounts", value: String(stats.activeAccounts) },
+              { label: "Milestones Reached", value: String(stats.milestonesReached) },
+            ],
+            destinationLabel: "Open Scaling Plan",
+            destinationTarget: "scaling-plan",
+          };
+        }
+
+        case "prop_manage_commercial_coupons": {
+          const createCoupon = Boolean(vals.createCoupon);
+          const code = String(vals.code ?? "LAUNCH20").trim().toUpperCase() || "LAUNCH20";
+          const discountPct = Math.max(5, Math.min(80, Number(vals.discountPct) || 20));
+          const maxUses = Math.max(10, Number(vals.maxUses) || 250);
+
+          if (createCoupon) {
+            const existing = getCoupons().find((c) => c.code.toUpperCase() === code);
+            if (!existing) {
+              addCoupon(
+                {
+                  code,
+                  description: `${discountPct}% Challenge Promo launched by ${actor}`,
+                  discountType: "percentage",
+                  discountValue: discountPct,
+                  maxUses,
+                  applicablePrograms: [],
+                  enabled: true,
+                },
+                actor,
+              );
+              toast({
+                title: `Promo coupon ${code} created`,
+                description: `${discountPct}% off · max ${maxUses} redemptions.`,
+              });
+            }
+          }
+
+          const stats = getCommercialStats();
+          return {
+            ok: true,
+            headline: createCoupon
+              ? `Coupon ${code} (${discountPct}% off) active in Challenge Checkout`
+              : `${stats.activeCoupons} active coupon(s) · ${stats.freeRetriesIssued} free retries issued`,
+            detail: `${stats.totalCouponUses} total redemptions, ${stats.feeCreditsApplied} fee credits, and ${stats.refundsApplied} refunds logged.`,
+            metrics: [
+              { label: "Active Coupons", value: String(stats.activeCoupons) },
+              { label: "Coupon Uses", value: String(stats.totalCouponUses) },
+              { label: "Free Retries", value: String(stats.freeRetriesIssued) },
+            ],
+            destinationLabel: "Open Commercial Policy",
+            destinationTarget: "challenge-commercial-policy",
+          };
+        }
+
+        case "prop_operate_competitions": {
+          const action = String(vals.action ?? "status");
+          const comps = getOperatorCompetitions();
+
+          if (action === "start_upcoming") {
+            const upcoming = comps.find((c) => c.status === "upcoming");
+            if (upcoming) {
+              startCompetition(upcoming.id);
+              toast({ title: "Competition started", description: `${upcoming.name} is now active.` });
+              return {
+                ok: true,
+                headline: `Started competition "${upcoming.name}"`,
+                detail: `Leaderboard tracking live for ${upcoming.participants} entrants ($${upcoming.prizePool.toLocaleString()} prize pool).`,
+                metrics: [
+                  { label: "Competition", value: upcoming.name },
+                  { label: "Entrants", value: String(upcoming.participants) },
+                  { label: "Prize Pool", value: `$${upcoming.prizePool.toLocaleString()}` },
+                ],
+                destinationLabel: "Open Competitions",
+                destinationTarget: "competitions",
+              };
+            }
+          } else if (action === "toggle_pause") {
+            const active = comps.find((c) => c.status === "active");
+            if (active) {
+              toggleCompetitionPause(active.id);
+              toast({
+                title: active.paused ? "Competition resumed" : "Competition paused",
+                description: active.name,
+              });
+              return {
+                ok: true,
+                headline: `${active.paused ? "Resumed" : "Paused"} "${active.name}"`,
+                detail: `Leaderboard scoring state toggled by ${actor}.`,
+                destinationLabel: "Open Competitions",
+                destinationTarget: "competitions",
+              };
+            }
+          } else if (action === "close_registration") {
+            const openReg = comps.find((c) => c.registrationOpen);
+            if (openReg) {
+              closeCompetitionRegistration(openReg.id);
+              toast({ title: "Registration closed", description: openReg.name });
+              return {
+                ok: true,
+                headline: `Closed registration for "${openReg.name}"`,
+                detail: `Locked roster at ${openReg.participants} entrants.`,
+                destinationLabel: "Open Competitions",
+                destinationTarget: "competitions",
+              };
+            }
+          }
+
+          const activeCount = comps.filter((c) => c.status === "active").length;
+          const totalPool = comps.reduce((s, c) => s + c.prizePool, 0);
+          const totalEntrants = comps.reduce((s, c) => s + c.participants, 0);
+          return {
+            ok: true,
+            headline: `${comps.length} competitions managed (${activeCount} live · $${totalPool.toLocaleString()} prize pool)`,
+            detail: `${totalEntrants.toLocaleString()} total entrants across active, upcoming, and completed firm brackets.`,
+            metrics: [
+              { label: "Active", value: String(activeCount) },
+              { label: "Total Entrants", value: totalEntrants.toLocaleString() },
+              { label: "Combined Pool", value: `$${totalPool.toLocaleString()}` },
+            ],
+            destinationLabel: "Open Competitions",
+            destinationTarget: "competitions",
+          };
+        }
+
+        case "prop_review_accounts_traders": {
+          const phaseFilter = String(vals.phaseFilter ?? "all");
+          const traders = getTenantTraders(tenantId);
+          const accounts = getTenantAccounts(tenantId).filter(
+            (a) => phaseFilter === "all" || a.phase === phaseFilter,
+          );
+          const challenges = getTenantChallenges(tenantId);
+          const positions = getTenantPositions(tenantId);
+          const floatingPnl = positions.reduce((s, p) => s + p.pnl, 0);
+          const breached = accounts.filter((a) => a.status === "breached").length;
+
+          return {
+            ok: true,
+            headline: `${accounts.length} ${phaseFilter === "all" ? "" : `${phaseFilter} `}account(s) across ${traders.length} traders`,
+            detail: `${positions.length} open position(s) (floating P&L ${floatingPnl >= 0 ? "+" : "-"}$${Math.abs(floatingPnl).toLocaleString(undefined, { maximumFractionDigits: 0 })}) · ${challenges.filter((c) => c.status === "in-progress").length} evaluations in progress · ${breached} breached.`,
+            metrics: [
+              { label: "Accounts", value: String(accounts.length) },
+              { label: "Active Traders", value: String(traders.filter((t) => t.status === "active").length) },
+              { label: "Open Positions", value: String(positions.length) },
+              { label: "Floating P&L", value: `${floatingPnl >= 0 ? "+" : "-"}$${Math.abs(floatingPnl).toFixed(0)}` },
+            ],
+            destinationLabel: "Open Trading Accounts",
+            destinationTarget: "trading-accounts",
+          };
+        }
+
+        case "prop_resolve_trader_appeals": {
+          const action = String(vals.action ?? "inspect");
+          const reason = String(vals.reason ?? "Verified feed logs during dispute window").trim();
+          const allAppeals = getAppeals();
+          const open = allAppeals.filter((a) => a.status === "open" || a.status === "under-review");
+
+          if (action === "accepted" || action === "rejected") {
+            const target = open[open.length - 1] ?? open[0];
+            if (!target) {
+              return {
+                ok: true,
+                headline: "Appeals queue is empty",
+                detail: `No open outage claims or breach-dispute appeals remain in ${tenantName}.`,
+                metrics: [
+                  { label: "Total Appeals", value: String(allAppeals.length) },
+                  { label: "Open Queue", value: "0" },
+                ],
+                destinationLabel: "Open Appeals Queue",
+                destinationTarget: "appeals-queue",
+              };
+            }
+            const decided = decideAppeal(tenantId, target.id, action, reason);
+            toast({
+              title: `Appeal ${action}`,
+              description: `${target.id} (${target.kind}) ${action}.`,
+            });
+            return {
+              ok: Boolean(decided),
+              headline: `${action === "accepted" ? "Accepted" : "Rejected"} appeal ${target.id} (${target.accountId})`,
+              detail:
+                action === "accepted"
+                  ? "Verdict published to trader inbox and any linked open hard-breach alert was reversed."
+                  : `Rejection recorded with reason: "${reason}".`,
+              metrics: [
+                { label: "Appeal ID", value: target.id },
+                { label: "Kind", value: target.kind },
+                { label: "Verdict", value: action.toUpperCase() },
+              ],
+              destinationLabel: "Open Appeals Queue",
+              destinationTarget: "appeals-queue",
+            };
+          }
+
+          return {
+            ok: true,
+            headline: `${open.length} open appeal(s) waiting for operator verdict`,
+            detail:
+              open[0]
+                ? `Next in queue: ${open[0].id} (${open[0].kind} · account ${open[0].accountId}).`
+                : `No pending trader appeals; ${allAppeals.length} historical appeal(s) logged.`,
+            metrics: [
+              { label: "Open Queue", value: String(open.length) },
+              { label: "Total Logged", value: String(allAppeals.length) },
+            ],
+            destinationLabel: "Open Appeals Queue",
+            destinationTarget: "appeals-queue",
+          };
+        }
+
+        case "prop_triage_support_crm_growth": {
+          const focus = String(vals.focus ?? "all");
+          const tickets = getTenantTickets(tenantId);
+          const openTickets = tickets.filter((t) => t.status === "open" || t.status === "in-progress");
+          const urgentTickets = openTickets.filter((t) => t.priority === "urgent" || t.priority === "high").length;
+          const contacts = getTenantContacts(tenantId);
+          const pipelineValue = contacts.reduce((s, c) => s + c.value, 0);
+          const campaigns = getTenantCampaigns(tenantId);
+          const campaignRevenue = campaigns.reduce((s, c) => s + c.revenue, 0);
+          const affiliates = getTenantAffiliates(tenantId);
+          const pendingComm = affiliates.reduce((s, a) => s + a.commissionPending, 0);
+
+          const destinationTarget =
+            focus === "crm"
+              ? "crm"
+              : focus === "marketing"
+                ? "marketing-campaigns"
+                : focus === "affiliates"
+                  ? "affiliates"
+                  : "support-tickets";
+
+          return {
+            ok: true,
+            headline: `${openTickets.length} open tickets (${urgentTickets} urgent/high) · $${pipelineValue.toLocaleString()} CRM pipeline`,
+            detail: `Campaign revenue $${campaignRevenue.toLocaleString()} across ${campaigns.length} campaigns · ${affiliates.length} affiliates ($${pendingComm.toLocaleString()} pending payout).`,
+            metrics: [
+              { label: "Open Tickets", value: `${openTickets.length} (${urgentTickets} prio)` },
+              { label: "CRM Contacts", value: String(contacts.length) },
+              { label: "Campaign Rev", value: `$${campaignRevenue.toLocaleString()}` },
+              { label: "Affiliate Due", value: `$${pendingComm.toLocaleString()}` },
+            ],
+            destinationLabel:
+              focus === "crm"
+                ? "Open CRM Overview"
+                : focus === "marketing"
+                  ? "Open Campaigns"
+                  : focus === "affiliates"
+                    ? "Open Affiliates"
+                    : "Open Support Tickets",
+            destinationTarget,
+          };
+        }
+
+        case "prop_audit_accounting_security": {
+          const enforceStrict2fa = Boolean(vals.enforceStrict2fa);
+          if (enforceStrict2fa) {
+            updatePolicy(
+              "twoFactorPolicy",
+              { enabled: true, enforceForAllRoles: true },
+              actor,
+            );
+            toast({
+              title: "Mandatory 2FA enforced",
+              description: "Required 2FA enabled across all operator roles.",
+            });
+          }
+
+          const txs = getTenantTransactions(tenantId);
+          const pendingTxs = txs.filter((t) => t.status === "pending").length;
+          const totalAmount = txs.reduce((s, t) => s + Math.abs(t.amount), 0);
+          const auditCount = getTenantAudit(tenantId).length;
+          const secState = getSecurityState();
+          const secStats = getSecurityStats();
+
+          return {
+            ok: true,
+            headline: enforceStrict2fa
+              ? `Enforced mandatory 2FA · ${txs.length} ledger items (${pendingTxs} pending)`
+              : `${txs.length} ledger transactions ($${totalAmount.toLocaleString()}) · ${auditCount} audit entries`,
+            detail: `2FA ${secState.twoFactorPolicy.enforceForAllRoles ? "enforced for all roles" : "enforced for admin/super-admin"} · IP allowlist ${secState.ipPolicy.enabled ? "ON" : "OFF"} · ${secStats.criticalEvents} critical security event(s).`,
+            metrics: [
+              { label: "Pending Reconcile", value: String(pendingTxs) },
+              { label: "Audit Entries", value: String(auditCount) },
+              {
+                label: "2FA Coverage",
+                value: secState.twoFactorPolicy.enforceForAllRoles ? "All Roles" : "Admins",
+              },
+              { label: "Security Alerts", value: String(secStats.criticalEvents + secStats.warningEvents) },
+            ],
+            destinationLabel: "Open Operator Security",
+            destinationTarget: "operator-security",
+          };
+        }
+
         default:
           return {
             ok: false,
@@ -474,9 +1369,10 @@ export function usePropCopilotSurfaceProps(): Omit<
         value: focusDesk,
         options: [
           { value: "all", label: `${tenantName} · Full Prop Desk` },
-          { value: "arena", label: "Battle Arena & Duels" },
-          { value: "risk", label: "Risk & Drawdown Breaches" },
-          { value: "payouts", label: "Withdrawals & KYC" },
+          { value: "arena", label: "Battle Arena & Competitions" },
+          { value: "risk", label: "Risk, Fraud & Collusion" },
+          { value: "payouts", label: "Withdrawals, Split Holds & KYC" },
+          { value: "growth", label: "Challenges, CRM & Support" },
         ],
         onChange: (val) => setFocusDesk(val),
         modes: ["chat", "analyze", "review"],
@@ -487,50 +1383,60 @@ export function usePropCopilotSurfaceProps(): Omit<
 
   const deskLabelMap: Record<string, string> = {
     all: "Full Prop Desk",
-    arena: "Battle Arena & Duels",
-    risk: "Risk & Drawdown Breaches",
-    payouts: "Withdrawals & KYC",
+    arena: "Battle Arena & Competitions",
+    risk: "Risk, Fraud & Collusion",
+    payouts: "Withdrawals, Split Holds & KYC",
+    growth: "Challenges, CRM & Support",
   };
   const focusDeskLabel = deskLabelMap[focusDesk] ?? "Full Prop Desk";
 
   const liveSnapshots: Partial<Record<CopilotModeId, CopilotLiveSnapshot>> = useMemo(() => {
     const totalPendingUsd = pendingPayouts.reduce((s, p) => s + p.amount, 0);
+    const comps = getOperatorCompetitions();
+    const tickets = getTenantTickets(tenantId).filter(
+      (t) => t.status === "open" || t.status === "in-progress",
+    );
     const analyzeSnapshot: CopilotLiveSnapshot =
       focusDesk === "arena"
         ? {
-            title: `${tenantName} · Battle Arena & Duels`,
+            title: `${tenantName} · Battle Arena & Competitions`,
             subtitle: effectivePolicy.crossChallengeEnabled
               ? "Cross-Challenge Open + Same-Challenge"
               : "Same-Challenge Mirror only",
-            freshnessLabel: "Live · Arena lobby synced",
+            freshnessLabel: "Live · Arena & tournament state",
             metrics: [
               { label: "Live Duels", value: String(liveDuelsCount), tone: "positive" },
               { label: "Max Entry Cap", value: `$${effectivePolicy.effectiveMaxEntryFeeUsd}` },
               { label: "House Rake", value: `${tenantConfig.defaultRakePct}%` },
-              { label: "Pending Breaches", value: String(openBreaches.length) },
+              { label: "Competitions", value: String(comps.length) },
             ],
           }
         : focusDesk === "risk"
           ? {
-              title: `${tenantName} · Risk & Breaches Desk`,
-              subtitle: `${openBreaches.length} open breach alert(s)`,
-              freshnessLabel: openBreaches.length > 0 ? "Needs review" : "All clear",
+              title: `${tenantName} · Risk, Fraud & Collusion Desk`,
+              subtitle: `${openBreaches.length} open breaches · ${openFraudFlags.length} fraud flags · ${openClusterCount} clusters`,
+              freshnessLabel:
+                openBreaches.length + openFraudFlags.length > 0 ? "Needs triage" : "All clear",
               metrics: [
                 {
                   label: "Open Breaches",
                   value: String(openBreaches.length),
                   tone: openBreaches.length > 0 ? "danger" : "positive",
                 },
-                { label: "Active Accounts", value: String(firmStats.totalAccounts) },
-                { label: "Funded Accounts", value: String(firmStats.fundedAccounts) },
-                { label: "Payout Ratio", value: `${firmStats.payoutRatio.toFixed(1)}%` },
+                {
+                  label: "Fraud Flags",
+                  value: String(openFraudFlags.length),
+                  tone: openFraudFlags.length > 0 ? "warning" : "positive",
+                },
+                { label: "Collusion Rings", value: String(openClusterCount) },
+                { label: "Open Appeals", value: String(openAppeals.length) },
               ],
             }
           : focusDesk === "payouts"
             ? {
-                title: `${tenantName} · Withdrawals & KYC Desk`,
+                title: `${tenantName} · Withdrawals, Holds & KYC`,
                 subtitle: `${pendingPayouts.length} payout(s) & ${pendingKyc.length} KYC check(s) queued`,
-                freshnessLabel: "Live · Settlement queue synced",
+                freshnessLabel: "Live · Settlement & AML synced",
                 metrics: [
                   {
                     label: "Pending Payouts",
@@ -538,33 +1444,48 @@ export function usePropCopilotSurfaceProps(): Omit<
                     tone: pendingPayouts.length > 0 ? "warning" : "positive",
                   },
                   { label: "Pending Value", value: `$${totalPendingUsd.toLocaleString()}` },
+                  { label: "Split Holds", value: String(getProfitSplitStats().firstPayoutHoldsActive) },
                   { label: "KYC Waiting", value: String(pendingKyc.length) },
-                  { label: "Profit Margin", value: `${firmStats.profitMargin.toFixed(1)}%` },
                 ],
               }
-            : {
-                title: `${tenantName} · ${focusDeskLabel}`,
-                subtitle: effectivePolicy.crossChallengeEnabled
-                  ? "Cross-Challenge Enabled"
-                  : "Same-Challenge Only",
-                freshnessLabel: "Live · Firm data synced",
-                metrics: [
-                  {
-                    label: "Challenge Revenue",
-                    value: `$${firmStats.totalRevenue.toLocaleString(undefined, { maximumFractionDigits: 0 })}`,
-                  },
-                  { label: "Profit Margin", value: `${firmStats.profitMargin.toFixed(1)}%`, tone: "positive" },
-                  { label: "Max Arena Stake", value: `$${effectivePolicy.effectiveMaxEntryFeeUsd}` },
-                  { label: "Live Duels", value: String(liveDuelsCount) },
-                ],
-              };
+            : focusDesk === "growth"
+              ? {
+                  title: `${tenantName} · Challenges, CRM & Support`,
+                  subtitle: `${tickets.length} open tickets · ${getCommercialStats().activeCoupons} coupons live`,
+                  freshnessLabel: "Live · Commercial & Support",
+                  metrics: [
+                    { label: "Funded Accounts", value: String(firmStats.fundedAccounts), tone: "positive" },
+                    { label: "Active Coupons", value: String(getCommercialStats().activeCoupons) },
+                    { label: "Open Tickets", value: String(tickets.length) },
+                    { label: "Profit Margin", value: `${firmStats.profitMargin.toFixed(1)}%` },
+                  ],
+                }
+              : {
+                  title: `${tenantName} · ${focusDeskLabel}`,
+                  subtitle: effectivePolicy.crossChallengeEnabled
+                    ? "Cross-Challenge Enabled"
+                    : "Same-Challenge Only",
+                  freshnessLabel: "Live · All firm stores synced",
+                  metrics: [
+                    {
+                      label: "Challenge Revenue",
+                      value: `$${firmStats.totalRevenue.toLocaleString(undefined, { maximumFractionDigits: 0 })}`,
+                    },
+                    { label: "Profit Margin", value: `${firmStats.profitMargin.toFixed(1)}%`, tone: "positive" },
+                    { label: "Max Arena Stake", value: `$${effectivePolicy.effectiveMaxEntryFeeUsd}` },
+                    { label: "Live Duels", value: String(liveDuelsCount) },
+                  ],
+                };
 
     return {
       analyze: analyzeSnapshot,
       briefing: {
-        title: `${tenantName} Risk & Payout Queues`,
+        title: `${tenantName} Risk, Fraud & Settlement Queues`,
         subtitle: "Open items waiting for operator review",
-        freshnessLabel: openBreaches.length > 0 ? "Open Items" : "Queues Clear",
+        freshnessLabel:
+          openBreaches.length + openFraudFlags.length + openAppeals.length > 0
+            ? "Open Items"
+            : "Queues Clear",
         metrics: [
           {
             label: "Open Breaches",
@@ -576,8 +1497,8 @@ export function usePropCopilotSurfaceProps(): Omit<
             value: String(pendingPayouts.length),
             tone: pendingPayouts.length > 0 ? "warning" : "default",
           },
-          { label: "KYC Backlog", value: String(pendingKyc.length) },
-          { label: "Funded Accounts", value: String(firmStats.fundedAccounts) },
+          { label: "Fraud + Clusters", value: String(openFraudFlags.length + openClusterCount) },
+          { label: "Appeals + KYC", value: String(openAppeals.length + pendingKyc.length) },
         ],
       },
       review: {
@@ -598,6 +1519,7 @@ export function usePropCopilotSurfaceProps(): Omit<
   }, [
     focusDesk,
     focusDeskLabel,
+    tenantId,
     tenantName,
     effectivePolicy,
     tenantConfig.defaultRakePct,
@@ -606,19 +1528,22 @@ export function usePropCopilotSurfaceProps(): Omit<
     openBreaches,
     pendingPayouts,
     pendingKyc,
+    openFraudFlags,
+    openAppeals,
+    openClusterCount,
   ]);
 
   const briefingView: CopilotBriefingView = useMemo(
     () => ({
-      title: "Risk, withdrawals & KYC queue",
-      subtitle: "Review live firm alerts and send any item straight into Copilot for resolution.",
-      searchPlaceholder: "Search trader, breach type, payout amount or KYC...",
+      title: "Risk, fraud, appeals & payout queues",
+      subtitle: "Review live firm alerts across all queues and send any item into Copilot.",
+      searchPlaceholder: "Search trader, breach type, fraud flag, appeal, or KYC...",
       sourceLabel: `${tenantName} operational queues`,
-      categories: ["All", "Breaches", "Payouts", "KYC", "High Impact"],
+      categories: ["All", "Breaches", "Payouts", "Fraud & Clusters", "Appeals", "KYC"],
       externalLabel: "Open Breaches Queue",
       externalTarget: "breaches",
       items: [
-        ...openBreaches.slice(0, 6).map((b) => ({
+        ...openBreaches.slice(0, 5).map((b) => ({
           id: b.id,
           timeLabel: b.severity.toUpperCase(),
           dateLabel: b.accountId,
@@ -638,9 +1563,33 @@ export function usePropCopilotSurfaceProps(): Omit<
           badgeText: `Payout · ${p.status}`,
           badgeTone: (p.amount >= 3000 ? "high" : "medium") as "high" | "medium",
           title: `${p.traderName} requested $${p.amount.toLocaleString()} (${p.profitSplit}% split)`,
-          meta: `${p.accountName ?? "Funded account"} · Settlement rail ${p.method}`,
-          actionLabel: "Review queue",
-          actionPrompt: `Show pending trader payouts over $${Math.max(500, Math.floor(p.amount / 2))} and open payout review queue`,
+          meta: `${p.accountName ?? "Funded account"} · Ref ${p.reference} · Rail ${p.method}`,
+          actionLabel: "Approve / decide",
+          actionPrompt: `Approve oldest pending payout with verified transaction reference`,
+        })),
+        ...openFraudFlags.slice(0, 4).map((f) => ({
+          id: f.id,
+          timeLabel: f.status.toUpperCase(),
+          dateLabel: `$${f.amount.toLocaleString()}`,
+          category: "Fraud & Clusters",
+          badgeText: `Fraud · ${f.signals[0] ?? "flag"}`,
+          badgeTone: "high" as const,
+          title: `${f.traderName} flagged (${f.signals.join(", ")})`,
+          meta: `${f.reference} · Account ${f.accountLogin}`,
+          actionLabel: "Review fraud",
+          actionPrompt: "Review payout fraud queue for structuring and rapid-cycle abuse flags",
+        })),
+        ...openAppeals.slice(0, 4).map((a) => ({
+          id: a.id,
+          timeLabel: a.kind.toUpperCase(),
+          dateLabel: a.accountId,
+          category: "Appeals",
+          badgeText: `Appeal · ${a.status}`,
+          badgeTone: "medium" as const,
+          title: `${a.id} · Account ${a.accountId}`,
+          meta: a.notes ?? "Outage / breach dispute appeal waiting for verdict",
+          actionLabel: "Decide appeal",
+          actionPrompt: "Review open outage claims and breach-dispute appeals in queue",
         })),
         ...pendingKyc.slice(0, 4).map((k) => ({
           id: k.id,
@@ -656,7 +1605,7 @@ export function usePropCopilotSurfaceProps(): Omit<
         })),
       ],
     }),
-    [tenantName, openBreaches, pendingPayouts, pendingKyc],
+    [tenantName, openBreaches, pendingPayouts, openFraudFlags, openAppeals, pendingKyc],
   );
 
   return {
@@ -664,12 +1613,12 @@ export function usePropCopilotSurfaceProps(): Omit<
     roleLabel: "Prop Firm Operator",
     headline: `${tenantName} AI Task Copilot`,
     description:
-      "Run sponsored Battle Arena duels, check risk and payout queues, toggle checkout methods, and adjust challenge splits in plain English.",
+      "Execute Prop Firm operations end-to-end in plain English: approve payouts, clear fraud & collusion queues, decide appeals, launch duels/coupons, manage pre-trade guardrails, and audit exposure & 2FA.",
     contextChips: [
       { label: "Pending Payouts", value: String(pendingPayouts.length) },
       { label: "Open Breaches", value: String(openBreaches.length) },
+      { label: "Fraud & Appeals", value: String(openFraudFlags.length + openAppeals.length) },
       { label: "KYC Backlog", value: String(pendingKyc.length) },
-      { label: "Arena Duels", value: String(liveDuelsCount) },
     ],
     planningContext,
     contextSelectors,
