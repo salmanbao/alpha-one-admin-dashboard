@@ -158,7 +158,7 @@ export function getCopilotModesForRole(role: CopilotRole): CopilotModeDefinition
       {
         id: "chat",
         label: "AI Chat",
-        placeholder: "Ask AI Copilot about orders, lot sizing, Battle Arena duels or risk...",
+        placeholder: "Ask AI Copilot or type @ to pick any trader command (orders, sizing, duels, risk)...",
         footerStatus: "AI Chat · Workspace verified",
         guardrail: "Deterministic workspace rules. High-impact orders and payouts require explicit confirmation.",
         defaultPrompt: "Calculate lot size for 1% risk on XAUUSD with 35 pip SL",
@@ -166,7 +166,7 @@ export function getCopilotModesForRole(role: CopilotRole): CopilotModeDefinition
       {
         id: "analyze",
         label: "Analyze",
-        placeholder: "Ask for an analysis of the selected market, spread or setup levels...",
+        placeholder: "Ask for an analysis of the selected market, or type @ to insert any command...",
         footerStatus: "Your broker data",
         freshnessNote: "Live quote feed synced",
         guardrail: "Analysis uses live broker feed & account limits. No trades are placed without confirmation.",
@@ -175,7 +175,7 @@ export function getCopilotModesForRole(role: CopilotRole): CopilotModeDefinition
       {
         id: "briefing",
         label: "Market news",
-        placeholder: "Ask about high-impact CPI, NFP, rate decisions or news blackout rules...",
+        placeholder: "Ask about high-impact CPI, NFP, rate decisions or type @ for commands...",
         footerStatus: "Published economic schedule",
         guardrail: "Review upcoming restricted news windows before entering positions near announcements.",
         defaultPrompt: "Check high-impact USD & CAD economic news windows impacting my account",
@@ -184,7 +184,7 @@ export function getCopilotModesForRole(role: CopilotRole): CopilotModeDefinition
       {
         id: "review",
         label: "Account review",
-        placeholder: "Ask about balance, margin, daily drawdown or payout eligibility...",
+        placeholder: "Ask about balance, margin, drawdown, payout eligibility or type @ for commands...",
         footerStatus: "Fresh account snapshot required",
         freshnessNote: "Fresh snapshot checked when you send",
         guardrail: "Audits equity, daily floor, trailing floor, and flat-position rules against your live account.",
@@ -198,7 +198,7 @@ export function getCopilotModesForRole(role: CopilotRole): CopilotModeDefinition
       {
         id: "chat",
         label: "AI Chat",
-        placeholder: "Ask AI Copilot to approve payouts, clear fraud/appeals, sponsor duels, add coupons or guardrails...",
+        placeholder: "Ask AI Copilot or type @ to pick any prop firm command (payouts, fraud, duels, guardrails)...",
         footerStatus: "Prop Desk · Tenant verified",
         guardrail: "Actions write to your firm audit trail and enforce Platform Super Admin ceilings.",
         defaultPrompt: "Create a $100 Cross-Challenge Battle Arena duel for 72h",
@@ -206,7 +206,7 @@ export function getCopilotModesForRole(role: CopilotRole): CopilotModeDefinition
       {
         id: "analyze",
         label: "Arena & Economics",
-        placeholder: "Analyze firm margin, net notional exposure, hedged pairs, or Challenge & Scaling targets...",
+        placeholder: "Analyze firm margin, exposure, Challenge targets or type @ for commands...",
         footerStatus: "Your firm ledger, exposure & Arena telemetry",
         freshnessNote: "Live firm metrics synced",
         guardrail: "Figures reflect live challenge ledger, open notional exposure, and Battle Arena rake pools.",
@@ -215,7 +215,7 @@ export function getCopilotModesForRole(role: CopilotRole): CopilotModeDefinition
       {
         id: "briefing",
         label: "Risk & queue",
-        placeholder: "Triage open breaches, payout fraud flags, collusion clusters, appeals or KYC/AML queues...",
+        placeholder: "Triage open breaches, fraud flags, appeals, KYC/AML or type @ for commands...",
         footerStatus: "Live firm risk, fraud, appeals & KYC queues",
         guardrail: "Inspect open breach severity, fraud holds, and AML/KYC readiness before moving funds.",
         defaultPrompt: "Scan open daily drawdown breaches and inspect risk rules",
@@ -224,7 +224,7 @@ export function getCopilotModesForRole(role: CopilotRole): CopilotModeDefinition
       {
         id: "review",
         label: "Firm review",
-        placeholder: "Approve queued payouts, release split holds, audit competitions, accounts or 2FA security...",
+        placeholder: "Approve queued payouts, release holds, audit competitions or type @ for commands...",
         footerStatus: "Fresh firm snapshot required",
         freshnessNote: "Fresh snapshot checked when you send",
         guardrail: "Deterministic firm check against live breach counts, AML chokepoints, and Challenge rules.",
@@ -237,7 +237,7 @@ export function getCopilotModesForRole(role: CopilotRole): CopilotModeDefinition
     {
       id: "chat",
       label: "AI Chat",
-      placeholder: "Ask AI Copilot to configure Arena, triage incidents, retry jobs, approve payouts or broadcast notices...",
+      placeholder: "Ask AI Copilot or type @ to pick any super-admin command (incidents, jobs, payouts, kill switches)...",
       footerStatus: "Super Admin · Audit-logged",
       guardrail: "Cross-tenant changes log operator identity, timestamp, and impact to the immutable audit log.",
       defaultPrompt: "Enable Cross-Challenge Battle Arena for Alpha Capital with $500 max wager",
@@ -245,7 +245,7 @@ export function getCopilotModesForRole(role: CopilotRole): CopilotModeDefinition
     {
       id: "analyze",
       label: "Fleet metrics",
-      placeholder: "Analyze funded risk exposure, billing MRR/dunning, broker clusters or AI usage quotas...",
+      placeholder: "Analyze funded exposure, billing MRR/dunning, AI quotas or type @ for commands...",
       footerStatus: "Platform fleet telemetry",
       freshnessNote: "Cross-tenant ledger synced",
       guardrail: "Telemetry aggregates funded exposure, payout liabilities, billing dunning, and maker-checker queues.",
@@ -254,7 +254,7 @@ export function getCopilotModesForRole(role: CopilotRole): CopilotModeDefinition
     {
       id: "briefing",
       label: "System alerts",
-      placeholder: "Triage open incidents, failed jobs, kill switches, webhooks or blocked provisioning sagas...",
+      placeholder: "Triage open incidents, failed jobs, kill switches or type @ for commands...",
       footerStatus: "Platform incident, job & approval feeds",
       guardrail: "Kill switches, Maker-Checker approvals, and PITR restores require explicit confirmation.",
       defaultPrompt: "Triage open incidents and acknowledge MetaApi provider correlation",
@@ -263,7 +263,7 @@ export function getCopilotModesForRole(role: CopilotRole): CopilotModeDefinition
     {
       id: "review",
       label: "Tenant review",
-      placeholder: "Check tenant health, contracts, provisioning sagas, payout liabilities or View-As sessions...",
+      placeholder: "Check tenant health, contracts, provisioning sagas or type @ for commands...",
       footerStatus: "Fresh tenant snapshot required",
       freshnessNote: "Fresh snapshot checked when you send",
       guardrail: "Verifies real-time tenant entitlements, SLA standing, contract renewals, and platform overrides.",
@@ -5010,6 +5010,142 @@ function deriveFollowUps(
   ];
 }
 
+export interface ActiveMentionTrigger {
+  trigger: "@" | "/";
+  query: string;
+  startIndex: number;
+  endIndex: number;
+}
+
+export function formatStoryMentionHandle(
+  story: Pick<CopilotUserStory, "slashCommand">,
+): string {
+  return `@${story.slashCommand.replace(/^\/+/, "")}`;
+}
+
+/**
+ * Detect whether the cursor is currently inside an active `@` command mention
+ * (at the start or after whitespace/opening delimiter, ignoring email addresses)
+ * or a leading `/` slash command.
+ */
+export function detectPromptCommandTrigger(
+  text: string,
+  caretIndex: number,
+): ActiveMentionTrigger | null {
+  const clamped = Math.max(0, Math.min(caretIndex, text.length));
+  const before = text.slice(0, clamped);
+  const after = text.slice(clamped);
+  const tailMatch = after.match(/^[a-z0-9_-]*/i);
+  const tailLen = tailMatch ? tailMatch[0].length : 0;
+
+  const atMatch = before.match(/(?:^|[\s(\[{,;])(@([a-z0-9_-]*))$/i);
+  if (atMatch && atMatch[1] !== undefined) {
+    const tokenWithSigil = atMatch[1];
+    const query = atMatch[2] ?? "";
+    const startIndex = clamped - tokenWithSigil.length;
+    return {
+      trigger: "@",
+      query,
+      startIndex,
+      endIndex: clamped + tailLen,
+    };
+  }
+
+  const slashMatch = before.match(/^\s*(\/([a-z0-9_-]*))$/i);
+  if (slashMatch && slashMatch[1] !== undefined) {
+    const tokenWithSigil = slashMatch[1];
+    const query = slashMatch[2] ?? "";
+    const startIndex = clamped - tokenWithSigil.length;
+    return {
+      trigger: "/",
+      query,
+      startIndex,
+      endIndex: clamped + tailLen,
+    };
+  }
+
+  return null;
+}
+
+/**
+ * Filter and rank all available commands for a role when typing `@` or `/`.
+ * Empty query returns every command defined for the role.
+ */
+export function filterMentionCommands(
+  role: CopilotRole,
+  query: string,
+): CopilotUserStory[] {
+  const stories = getUserStoriesForRole(role);
+  const q = query.trim().toLowerCase().replace(/^[@/]+/, "");
+  if (!q) return stories;
+
+  return stories
+    .map((story, idx) => {
+      const handle = story.slashCommand.replace(/^\/+/, "").toLowerCase();
+      const titleLower = story.title.toLowerCase();
+      const categoryLower = story.category.toLowerCase();
+      const summaryLower = story.summary.toLowerCase();
+      const sampleLower = story.samplePrompt.toLowerCase();
+
+      let score = 0;
+      if (handle === q) score = 100;
+      else if (handle.startsWith(q)) score = 80;
+      else if (handle.includes(q)) score = 60;
+      else if (titleLower.startsWith(q)) score = 50;
+      else if (categoryLower.startsWith(q)) score = 40;
+      else if (
+        titleLower.includes(q) ||
+        categoryLower.includes(q) ||
+        summaryLower.includes(q) ||
+        sampleLower.includes(q)
+      ) {
+        score = 20;
+      }
+
+      return { story, score, idx };
+    })
+    .filter((entry) => entry.score > 0)
+    .sort((a, b) => b.score - a.score || a.idx - b.idx)
+    .map((entry) => entry.story);
+}
+
+/**
+ * Replace the active `@query` or `/query` token with the chosen command handle
+ * and return the updated prompt plus new caret offset.
+ */
+export function applyMentionSelection(
+  text: string,
+  trigger: ActiveMentionTrigger,
+  story: Pick<CopilotUserStory, "slashCommand">,
+): { nextText: string; nextCaret: number } {
+  const handle = `${trigger.trigger}${story.slashCommand.replace(/^\/+/, "")}`;
+  const before = text.slice(0, trigger.startIndex);
+  const after = text.slice(trigger.endIndex);
+  const needsSpace = !/^\s/.test(after);
+  const inserted = needsSpace ? `${handle} ` : handle;
+  const nextText = `${before}${inserted}${after}`;
+  const nextCaret = before.length + handle.length + 1;
+  return { nextText, nextCaret };
+}
+
+/**
+ * Find the first `@command` token in a prompt string if it matches a command for the role.
+ */
+export function findMatchedMentionInPrompt(
+  role: CopilotRole,
+  text: string,
+): CopilotUserStory | null {
+  const stories = getAllStoriesForRole(role);
+  const lower = text.toLowerCase();
+  const mentionMatches = Array.from(lower.matchAll(/(?:^|[\s(\[{,;])@([a-z0-9_-]+)\b/gi));
+  for (const match of mentionMatches) {
+    const candidateSlash = `/${match[1]?.toLowerCase() ?? ""}`;
+    const story = stories.find((s) => s.slashCommand.toLowerCase() === candidateSlash);
+    if (story) return story;
+  }
+  return null;
+}
+
 /**
  * Deterministically parse a user prompt into an actionable plan or clear
  * disambiguation suggestions for the given role.
@@ -5044,7 +5180,7 @@ export function planCopilotPrompt(
       confidence: 0,
       intentId: "needs_clarification",
       title: "Describe what you want to do",
-      summary: "Type a task in plain language or select one of your role workflows below.",
+      summary: "Type a task in plain language, type @ to pick any command, or select a workflow below.",
       category: "Assistant",
       slashCommand: "/help",
       impact: "read_only",
@@ -5061,12 +5197,23 @@ export function planCopilotPrompt(
 
   const lower = prompt.toLowerCase();
 
-  // Direct slash-command match wins immediately
+  // Direct slash-command match at start wins immediately
   const firstToken = lower.split(/\s+/)[0] ?? "";
   const slashRule = rules.find((r) => r.slash === firstToken);
   if (slashRule) {
     const story = stories.find((s) => s.intentId === slashRule.intentId)!;
     return buildPlanFromStory(story, prompt, 98, context);
+  }
+
+  // Direct @command mention match anywhere in the prompt (at start or after whitespace/punctuation)
+  const mentionMatches = Array.from(lower.matchAll(/(?:^|[\s(\[{,;])@([a-z0-9_-]+)\b/gi));
+  for (const match of mentionMatches) {
+    const candidateSlash = `/${match[1]?.toLowerCase() ?? ""}`;
+    const mentionRule = rules.find((r) => r.slash === candidateSlash);
+    if (mentionRule) {
+      const story = stories.find((s) => s.intentId === mentionRule.intentId)!;
+      return buildPlanFromStory(story, prompt, 98, context);
+    }
   }
 
   // Score weighted keyword matches across the role's intent catalog with optional mode bias

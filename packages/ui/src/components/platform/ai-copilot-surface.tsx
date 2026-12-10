@@ -1,11 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
   Activity,
   AlertTriangle,
   ArrowLeft,
   ArrowRight,
+  AtSign,
   Bookmark,
   Calendar,
   CheckCircle2,
@@ -28,7 +29,12 @@ import {
   X,
 } from "lucide-react";
 import {
+  applyMentionSelection,
   clearCopilotHistoryForRole,
+  detectPromptCommandTrigger,
+  filterMentionCommands,
+  findMatchedMentionInPrompt,
+  formatStoryMentionHandle,
   getCopilotHistorySnapshot,
   getCopilotHistoryVersion,
   getCopilotModesForRole,
@@ -248,9 +254,17 @@ export function AiCopilotSurface({
   const [submittedPrompt, setSubmittedPrompt] = useState<string>(
     stories[0]?.samplePrompt ?? "",
   );
+  const [caretPos, setCaretPos] = useState<number>(0);
+  const [highlightedIdx, setHighlightedIdx] = useState<number>(0);
+  const [dismissedTriggerKey, setDismissedTriggerKey] = useState<string | null>(null);
   const [showCommandsMenu, setShowCommandsMenu] = useState<boolean>(false);
   const [selectedCategory, setSelectedCategory] = useState<string>("All");
   const [storySearch, setStorySearch] = useState<string>("");
+
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const composerContainerRef = useRef<HTMLDivElement | null>(null);
+  const optionRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const commandListboxId = useId();
 
   const [activePlan, setActivePlan] = useState<CopilotPlan>(() =>
     planCopilotPrompt(role, stories[0]?.samplePrompt ?? "", {
@@ -408,16 +422,101 @@ export function AiCopilotSurface({
     setParamValues((prev) => ({ ...prev, [key]: value }));
   };
 
-  const slashSuggestions = useMemo(() => {
-    const trimmed = promptInput.trim().toLowerCase();
-    if (showCommandsMenu) return stories;
-    if (!trimmed.startsWith("/")) return [];
-    return stories.filter(
-      (s) =>
-        s.slashCommand.toLowerCase().includes(trimmed) ||
-        s.title.toLowerCase().includes(trimmed),
-    );
-  }, [promptInput, stories, showCommandsMenu]);
+  const activeTrigger = useMemo(
+    () => detectPromptCommandTrigger(promptInput, caretPos),
+    [promptInput, caretPos],
+  );
+  const triggerKey = activeTrigger
+    ? `${activeTrigger.trigger}:${activeTrigger.startIndex}:${activeTrigger.query}`
+    : null;
+  const isTriggerMenuOpen = Boolean(activeTrigger && dismissedTriggerKey !== triggerKey);
+  const isCommandMenuOpen = isTriggerMenuOpen || showCommandsMenu;
+
+  const commandItems = useMemo(() => {
+    if (isTriggerMenuOpen && activeTrigger) {
+      return filterMentionCommands(role, activeTrigger.query);
+    }
+    if (showCommandsMenu) {
+      return stories;
+    }
+    return [];
+  }, [isTriggerMenuOpen, activeTrigger, showCommandsMenu, role, stories]);
+
+  const safeHighlightedIdx =
+    commandItems.length > 0 ? Math.min(highlightedIdx, commandItems.length - 1) : 0;
+
+  const attachedMentionStory = useMemo(
+    () => findMatchedMentionInPrompt(role, promptInput),
+    [role, promptInput],
+  );
+
+  useEffect(() => {
+    if (!isCommandMenuOpen || commandItems.length === 0) return;
+    optionRefs.current[safeHighlightedIdx]?.scrollIntoView({ block: "nearest" });
+  }, [isCommandMenuOpen, commandItems.length, safeHighlightedIdx]);
+
+  useEffect(() => {
+    if (!isCommandMenuOpen) return;
+    const handlePointerDown = (event: PointerEvent) => {
+      const target = event.target as Node | null;
+      if (composerContainerRef.current && target && !composerContainerRef.current.contains(target)) {
+        setShowCommandsMenu(false);
+        if (triggerKey) {
+          setDismissedTriggerKey(triggerKey);
+        }
+      }
+    };
+    document.addEventListener("pointerdown", handlePointerDown);
+    return () => document.removeEventListener("pointerdown", handlePointerDown);
+  }, [isCommandMenuOpen, triggerKey]);
+
+  const handleSelectCommandItem = useCallback(
+    (item: CopilotUserStory) => {
+      if (isTriggerMenuOpen && activeTrigger) {
+        const { nextText, nextCaret } = applyMentionSelection(promptInput, activeTrigger, item);
+        setPromptInput(nextText);
+        setCaretPos(nextCaret);
+        setDismissedTriggerKey(null);
+        setShowCommandsMenu(false);
+        setHighlightedIdx(0);
+        requestAnimationFrame(() => {
+          const el = textareaRef.current;
+          if (el) {
+            el.focus();
+            el.setSelectionRange(nextCaret, nextCaret);
+          }
+        });
+        return;
+      }
+      analyzePromptText(item.samplePrompt, {
+        autoRunIfSafe: item.impact === "read_only",
+      });
+    },
+    [isTriggerMenuOpen, activeTrigger, promptInput, analyzePromptText],
+  );
+
+  const handleInsertAtTrigger = useCallback(() => {
+    const el = textareaRef.current;
+    const pos = el?.selectionStart ?? promptInput.length;
+    const before = promptInput.slice(0, pos);
+    const after = promptInput.slice(el?.selectionEnd ?? pos);
+    const needsLeadingSpace = before.length > 0 && !/[\s(\[{,;]$/.test(before);
+    const insertToken = needsLeadingSpace ? " @" : "@";
+    const nextText = `${before}${insertToken}${after}`;
+    const nextCaret = before.length + insertToken.length;
+    setPromptInput(nextText);
+    setCaretPos(nextCaret);
+    setDismissedTriggerKey(null);
+    setShowCommandsMenu(false);
+    setHighlightedIdx(0);
+    requestAnimationFrame(() => {
+      const target = textareaRef.current;
+      if (target) {
+        target.focus();
+        target.setSelectionRange(nextCaret, nextCaret);
+      }
+    });
+  }, [promptInput]);
 
   const filteredStories = useMemo(() => {
     const q = storySearch.trim().toLowerCase();
@@ -520,7 +619,7 @@ export function AiCopilotSurface({
   const impactMeta = IMPACT_META[activePlan.impact];
 
   return (
-    <div className={cn("min-w-0 max-w-full space-y-5 overflow-x-hidden", compact && "space-y-4")}>
+    <div className={cn("min-w-0 max-w-full space-y-5 overflow-x-clip", compact && "space-y-4")}>
       {/* Step 1: Context, Mode Switcher & Plain-Language Prompt Box */}
       <div className="flex min-w-0 flex-col gap-3 rounded-xl border border-border/80 bg-card p-4 sm:p-5">
         <div className="flex min-w-0 flex-col gap-2.5 sm:flex-row sm:items-start sm:justify-between">
@@ -809,89 +908,295 @@ export function AiCopilotSurface({
             </div>
           </div>
         ) : (
-          /* Unified Prompt Composer + 1-Click Quick Tasks */
+          /* Unified Prompt Composer + Floating @ Command Autocomplete + 1-Click Quick Tasks */
           <div className="relative space-y-2.5">
-            <div className="rounded-xl border border-border/90 bg-background p-3 focus-within:border-primary/60">
-              <div className="flex items-start gap-2">
-                <Textarea
-                  aria-label="Prompt command input"
-                  value={promptInput}
-                  onChange={(e) => setPromptInput(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" && !e.shiftKey) {
-                      e.preventDefault();
-                      analyzePromptText(promptInput, { autoRunIfSafe: true });
-                    }
-                  }}
-                  rows={2}
-                  placeholder={activeModeDef.placeholder}
-                  className="min-h-[54px] flex-1 resize-none border-0 bg-transparent p-0 text-sm leading-relaxed shadow-none focus-visible:ring-0"
-                />
-                {promptInput.trim() ? (
-                  <button
-                    type="button"
-                    aria-label="Clear prompt"
-                    onClick={() => {
-                      setPromptInput("");
-                      setShowCommandsMenu(false);
+            <div ref={composerContainerRef} className="relative">
+              <div className="rounded-xl border border-border/90 bg-background p-3 focus-within:border-primary/60">
+                <div className="flex items-start gap-2">
+                  <Textarea
+                    ref={textareaRef}
+                    aria-label="Prompt command input"
+                    aria-autocomplete="list"
+                    aria-expanded={isCommandMenuOpen}
+                    aria-controls={isCommandMenuOpen ? commandListboxId : undefined}
+                    value={promptInput}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      const pos = e.target.selectionStart ?? val.length;
+                      setPromptInput(val);
+                      setCaretPos(pos);
+                      setHighlightedIdx(0);
+                      setDismissedTriggerKey(null);
                     }}
-                    className="rounded-md p-1 text-muted-foreground transition hover:bg-muted hover:text-foreground"
-                  >
-                    <X className="h-3.5 w-3.5" />
-                  </button>
-                ) : null}
-              </div>
-
-              <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-border/50 pt-2">
-                <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
-                  <span>{activeModeDef.footerStatus}</span>
-                  <span aria-hidden="true">·</span>
-                  <button
-                    type="button"
-                    onClick={() => setShowCommandsMenu((v) => !v)}
-                    className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-medium text-foreground/80 transition hover:bg-muted hover:text-foreground"
-                  >
-                    <Terminal className="h-3 w-3" />
-                    <span>{showCommandsMenu ? "Hide commands" : "Browse commands"}</span>
-                  </button>
-                </div>
-                <div className="flex items-center gap-1.5">
+                    onClick={(e) => {
+                      const pos = e.currentTarget.selectionStart ?? promptInput.length;
+                      setCaretPos(pos);
+                    }}
+                    onSelect={(e) => {
+                      const pos = e.currentTarget.selectionStart ?? promptInput.length;
+                      setCaretPos(pos);
+                    }}
+                    onKeyUp={(e) => {
+                      if (
+                        e.key === "ArrowDown" ||
+                        e.key === "ArrowUp" ||
+                        e.key === "Enter" ||
+                        e.key === "Tab" ||
+                        e.key === "Escape"
+                      ) {
+                        return;
+                      }
+                      const pos = e.currentTarget.selectionStart ?? promptInput.length;
+                      setCaretPos(pos);
+                    }}
+                    onKeyDown={(e) => {
+                      if (isCommandMenuOpen) {
+                        if (e.key === "ArrowDown" && commandItems.length > 0) {
+                          e.preventDefault();
+                          setHighlightedIdx((prev) => (prev + 1) % commandItems.length);
+                          return;
+                        }
+                        if (e.key === "ArrowUp" && commandItems.length > 0) {
+                          e.preventDefault();
+                          setHighlightedIdx(
+                            (prev) => (prev - 1 + commandItems.length) % commandItems.length,
+                          );
+                          return;
+                        }
+                        if (
+                          (e.key === "Tab" || (e.key === "Enter" && !e.shiftKey)) &&
+                          isTriggerMenuOpen &&
+                          commandItems.length > 0
+                        ) {
+                          e.preventDefault();
+                          const selected = commandItems[safeHighlightedIdx];
+                          if (selected) handleSelectCommandItem(selected);
+                          return;
+                        }
+                        if (e.key === "Escape") {
+                          e.preventDefault();
+                          setShowCommandsMenu(false);
+                          if (triggerKey) setDismissedTriggerKey(triggerKey);
+                          return;
+                        }
+                      }
+                      if (e.key === "Enter" && !e.shiftKey) {
+                        e.preventDefault();
+                        analyzePromptText(promptInput, { autoRunIfSafe: true });
+                      }
+                    }}
+                    rows={2}
+                    placeholder={activeModeDef.placeholder}
+                    className="min-h-[54px] flex-1 resize-none border-0 bg-transparent p-0 text-sm leading-relaxed shadow-none focus-visible:ring-0"
+                  />
                   {promptInput.trim() ? (
+                    <button
+                      type="button"
+                      aria-label="Clear prompt"
+                      onClick={() => {
+                        setPromptInput("");
+                        setCaretPos(0);
+                        setDismissedTriggerKey(null);
+                        setShowCommandsMenu(false);
+                      }}
+                      className="rounded-md p-1 text-muted-foreground transition hover:bg-muted hover:text-foreground"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  ) : null}
+                </div>
+
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-border/50 pt-2">
+                  <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
+                    <span>{activeModeDef.footerStatus}</span>
+                    <span aria-hidden="true">·</span>
+                    <button
+                      type="button"
+                      aria-label="Mention command with @"
+                      onClick={handleInsertAtTrigger}
+                      className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-medium text-foreground/85 transition hover:bg-muted hover:text-foreground"
+                    >
+                      <AtSign className="h-3 w-3 text-primary" />
+                      <span>@ Commands</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowCommandsMenu((v) => !v);
+                        setHighlightedIdx(0);
+                      }}
+                      className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-medium text-foreground/80 transition hover:bg-muted hover:text-foreground"
+                    >
+                      <Terminal className="h-3 w-3" />
+                      <span>{showCommandsMenu ? "Hide commands" : "Browse commands"}</span>
+                    </button>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    {promptInput.trim() ? (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="h-8 gap-1.5 px-2.5 text-xs"
+                        onClick={() =>
+                          togglePinnedCopilotPrompt({
+                            role,
+                            label: activePlan.matched ? activePlan.title : promptInput.slice(0, 36),
+                            prompt: promptInput,
+                          })
+                        }
+                      >
+                        <Bookmark className={cn("h-3.5 w-3.5", isPinned && "fill-current text-primary")} />
+                        <span>{isPinned ? "Saved" : "Save"}</span>
+                      </Button>
+                    ) : null}
                     <Button
                       type="button"
-                      variant="ghost"
                       size="sm"
-                      className="h-8 gap-1.5 px-2.5 text-xs"
-                      onClick={() =>
-                        togglePinnedCopilotPrompt({
-                          role,
-                          label: activePlan.matched ? activePlan.title : promptInput.slice(0, 36),
-                          prompt: promptInput,
-                        })
-                      }
+                      className="h-8 gap-1.5 px-3 text-xs font-medium"
+                      onClick={() => analyzePromptText(promptInput, { autoRunIfSafe: true })}
+                      aria-label="Run or Prepare Task"
                     >
-                      <Bookmark className={cn("h-3.5 w-3.5", isPinned && "fill-current text-primary")} />
-                      <span>{isPinned ? "Saved" : "Save"}</span>
+                      <span>Prepare & Run</span>
+                      <SendHorizontal className="h-3.5 w-3.5" />
                     </Button>
-                  ) : null}
-                  <Button
-                    type="button"
-                    size="sm"
-                    className="h-8 gap-1.5 px-3 text-xs font-medium"
-                    onClick={() => analyzePromptText(promptInput, { autoRunIfSafe: true })}
-                    aria-label="Run or Prepare Task"
-                  >
-                    <span>Prepare & Run</span>
-                    <SendHorizontal className="h-3.5 w-3.5" />
-                  </Button>
+                  </div>
                 </div>
               </div>
+
+              {/* Floating ChatGPT-style @ / Slash Command Autocomplete Popover */}
+              {isCommandMenuOpen ? (
+                <div
+                  id={commandListboxId}
+                  role="listbox"
+                  aria-label={`${roleLabel} available commands`}
+                  className="absolute left-0 right-0 top-full z-50 mt-1.5 overflow-hidden rounded-xl border border-border bg-popover text-popover-foreground shadow-xl"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 bg-muted/35 px-3 py-2 text-[11px] text-muted-foreground">
+                    <div className="flex items-center gap-2 font-medium text-foreground">
+                      <AtSign className="h-3.5 w-3.5 text-primary" />
+                      <span>
+                        {isTriggerMenuOpen && activeTrigger
+                          ? activeTrigger.query
+                            ? `Commands matching "${activeTrigger.trigger}${activeTrigger.query}"`
+                            : `All ${roleLabel} Commands`
+                          : `All ${roleLabel} Commands`}
+                      </span>
+                      <span className="font-mono text-[11px] text-muted-foreground">
+                        ({commandItems.length} / {stories.length})
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <span className="hidden sm:inline text-[10px]">
+                        ↑↓ navigate · Enter/Tab insert · Esc close
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowCommandsMenu(false);
+                          if (triggerKey) setDismissedTriggerKey(triggerKey);
+                        }}
+                        className="rounded px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
+                      >
+                        Close
+                      </button>
+                    </div>
+                  </div>
+
+                  {commandItems.length === 0 ? (
+                    <div className="px-3.5 py-4 text-xs text-muted-foreground">
+                      No command matched{" "}
+                      <code className="font-mono font-semibold text-foreground">
+                        {activeTrigger ? `${activeTrigger.trigger}${activeTrigger.query}` : ""}
+                      </code>
+                      . Keep typing a keyword, delete to see all {stories.length} commands, or press Esc.
+                    </div>
+                  ) : (
+                    <div className="max-h-72 divide-y divide-border/50 overflow-y-auto p-1">
+                      {commandItems.map((item, idx) => {
+                        const isActive = idx === safeHighlightedIdx;
+                        const impactInfo = IMPACT_META[item.impact];
+                        const mentionHandle = formatStoryMentionHandle(item);
+                        return (
+                          <button
+                            key={item.id}
+                            ref={(el) => {
+                              optionRefs.current[idx] = el;
+                            }}
+                            type="button"
+                            role="option"
+                            aria-selected={isActive}
+                            onMouseEnter={() => setHighlightedIdx(idx)}
+                            onMouseDown={(e) => {
+                              e.preventDefault();
+                            }}
+                            onClick={() => handleSelectCommandItem(item)}
+                            className={cn(
+                              "flex w-full min-w-0 items-center justify-between gap-3 rounded-lg px-2.5 py-2 text-left text-xs transition",
+                              isActive
+                                ? "bg-primary/10 text-foreground"
+                                : "hover:bg-muted/70 text-foreground",
+                            )}
+                          >
+                            <div className="min-w-0 flex-1 space-y-0.5">
+                              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                                <code className="rounded bg-primary/10 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-primary">
+                                  {mentionHandle}
+                                </code>
+                                <span className="truncate font-semibold text-foreground">
+                                  {item.title}
+                                </span>
+                                <span className="text-[10px] text-muted-foreground">
+                                  · {item.category}
+                                </span>
+                                <span className={cn("text-[10px] font-medium", impactInfo.className)}>
+                                  · {impactInfo.shortLabel}
+                                </span>
+                              </div>
+                              <p className="truncate text-[11px] text-muted-foreground">
+                                {item.summary}
+                              </p>
+                            </div>
+                            <span className="shrink-0 text-[10px] font-medium text-muted-foreground">
+                              {isTriggerMenuOpen ? (isActive ? "Enter ↵" : "Insert") : "Run"}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              ) : null}
             </div>
+
+            {attachedMentionStory && !isCommandMenuOpen ? (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-primary/25 bg-primary/5 px-3 py-1.5 text-[11px]">
+                <div className="flex min-w-0 flex-wrap items-center gap-1.5 text-foreground">
+                  <code className="font-mono font-semibold text-primary">
+                    {formatStoryMentionHandle(attachedMentionStory)}
+                  </code>
+                  <span className="truncate text-muted-foreground">
+                    {attachedMentionStory.title} — add details or press Enter to execute
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    analyzePromptText(attachedMentionStory.samplePrompt, {
+                      autoRunIfSafe: attachedMentionStory.impact === "read_only",
+                    })
+                  }
+                  className="shrink-0 font-medium text-primary hover:underline"
+                >
+                  Use example
+                </button>
+              </div>
+            ) : null}
 
             <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-[11px] text-muted-foreground">
               <span>{activeModeDef.guardrail}</span>
               <span>
-                Press <kbd className="rounded border bg-muted px-1 py-0.5 font-mono text-[10px] text-foreground">Enter</kbd> to send
+                Type <kbd className="rounded border bg-muted px-1 py-0.5 font-mono text-[10px] text-foreground">@</kbd> for commands · <kbd className="rounded border bg-muted px-1 py-0.5 font-mono text-[10px] text-foreground">Enter</kbd> to send
               </span>
             </div>
 
@@ -922,53 +1227,6 @@ export function AiCopilotSurface({
                       <span className="line-clamp-1 text-[11px] text-muted-foreground">
                         {qa.hint}
                       </span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            ) : null}
-
-            {/* Slash Autocomplete or "Browse commands" Pop-In */}
-            {slashSuggestions.length > 0 ? (
-              <div className="min-w-0 overflow-hidden rounded-lg border border-border bg-popover p-1.5 shadow-md">
-                <div className="flex items-center justify-between px-2 py-1 text-[11px] font-semibold text-muted-foreground">
-                  <span>All {roleLabel} Commands ({slashSuggestions.length})</span>
-                  {showCommandsMenu ? (
-                    <button
-                      type="button"
-                      onClick={() => setShowCommandsMenu(false)}
-                      className="text-[11px] text-muted-foreground hover:text-foreground"
-                    >
-                      Close
-                    </button>
-                  ) : null}
-                </div>
-                <div className="max-h-72 divide-y divide-border/50 overflow-y-auto">
-                  {slashSuggestions.map((item) => (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() =>
-                        analyzePromptText(item.samplePrompt, {
-                          autoRunIfSafe: item.impact === "read_only",
-                        })
-                      }
-                      className="flex w-full min-w-0 items-center justify-between gap-3 rounded-md px-2.5 py-2 text-left text-xs transition hover:bg-muted"
-                    >
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2">
-                          <code className="font-mono text-[11px] font-semibold text-primary">
-                            {item.slashCommand}
-                          </code>
-                          <span className="truncate font-medium text-foreground">
-                            {item.title}
-                          </span>
-                        </div>
-                        <p className="truncate text-[11px] text-muted-foreground">
-                          {item.samplePrompt}
-                        </p>
-                      </div>
-                      <ArrowRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                     </button>
                   ))}
                 </div>

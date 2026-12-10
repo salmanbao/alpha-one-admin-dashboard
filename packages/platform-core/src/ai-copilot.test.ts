@@ -2,6 +2,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   COPILOT_USER_STORIES,
+  applyMentionSelection,
+  detectPromptCommandTrigger,
+  filterMentionCommands,
+  findMatchedMentionInPrompt,
+  formatStoryMentionHandle,
   getCopilotHistorySnapshot,
   getCopilotModesForRole,
   getQuickActionsForMode,
@@ -410,3 +415,77 @@ test("run history, pinned prompts, and feedback persist cleanly across mutations
   });
   assert.equal(secondPin.pinned, false);
 });
+
+test("@ mention autocomplete detects, filters, inserts, and plans commands across all 3 dashboard roles", () => {
+  // 1. Trigger detection edge cases
+  const rootTrigger = detectPromptCommandTrigger("@", 1);
+  assert.deepEqual(rootTrigger, { trigger: "@", query: "", startIndex: 0, endIndex: 1 });
+
+  const midSentence = detectPromptCommandTrigger("Please check @pay", 17);
+  assert.deepEqual(midSentence, { trigger: "@", query: "pay", startIndex: 13, endIndex: 17 });
+
+  const midToken = detectPromptCommandTrigger("run @kill-switch fast", 9);
+  assert.deepEqual(midToken, { trigger: "@", query: "kill", startIndex: 4, endIndex: 16 });
+
+  assert.equal(detectPromptCommandTrigger("alex@pfaas.io", 13), null);
+  assert.equal(detectPromptCommandTrigger("@size ", 6), null);
+
+  // 2. Filtering returns all role commands on `@` and narrows cleanly
+  assert.equal(filterMentionCommands("platform_admin", "").length, 24);
+  assert.equal(filterMentionCommands("prop_admin", "").length, 23);
+  assert.equal(filterMentionCommands("trader", "").length, 20);
+
+  const paFiltered = filterMentionCommands("platform_admin", "kill");
+  assert.equal(paFiltered[0]?.slashCommand, "/kill-switch");
+
+  const propFiltered = filterMentionCommands("prop_admin", "fraud");
+  assert.equal(propFiltered[0]?.slashCommand, "/fraud-queue");
+
+  const trFiltered = filterMentionCommands("trader", "size");
+  assert.equal(trFiltered[0]?.slashCommand, "/size");
+
+  // 3. Applying selection replaces the active @token cleanly
+  const applied = applyMentionSelection("Please check @pay", midSentence!, {
+    slashCommand: "/payout-ops",
+  });
+  assert.equal(applied.nextText, "Please check @payout-ops ");
+  assert.equal(applied.nextCaret, "Please check @payout-ops ".length);
+
+  // 4. Every @command across all 3 roles resolves deterministically in planCopilotPrompt
+  for (const role of ["platform_admin", "prop_admin", "trader"] as const) {
+    for (const story of getUserStoriesForRole(role)) {
+      const handle = formatStoryMentionHandle(story);
+      const plan = planCopilotPrompt(role, handle);
+      assert.equal(plan.matched, true, `@mention failed for ${role}: ${handle}`);
+      assert.equal(plan.intentId, story.intentId);
+      assert.equal(plan.confidence, 98);
+      assert.equal(findMatchedMentionInPrompt(role, `run ${handle} now`)?.intentId, story.intentId);
+    }
+  }
+
+  // 5. @command mentions combined with natural-language arguments still extract parameters
+  const paMentionPlan = planCopilotPrompt(
+    "platform_admin",
+    "Please run @payout-ops retry failed for Beta Trading",
+  );
+  assert.equal(paMentionPlan.intentId, "platform_intervene_payout");
+  assert.equal(paMentionPlan.parameters.find((p) => p.key === "tenantId")?.value, "tenant-beta");
+  assert.equal(paMentionPlan.parameters.find((p) => p.key === "action")?.value, "retry_failed");
+
+  const propMentionPlan = planCopilotPrompt(
+    "prop_admin",
+    "Run @payout-queue over $3,000",
+  );
+  assert.equal(propMentionPlan.intentId, "prop_triage_pending_payouts");
+  assert.equal(propMentionPlan.parameters.find((p) => p.key === "minAmountUsd")?.value, 3000);
+
+  const trMentionPlan = planCopilotPrompt(
+    "trader",
+    "Use @size 100k account 0.5% risk EURUSD 25 pip SL",
+  );
+  assert.equal(trMentionPlan.intentId, "trader_calculate_lot_size");
+  assert.equal(trMentionPlan.parameters.find((p) => p.key === "symbol")?.value, "EURUSD");
+  assert.equal(trMentionPlan.parameters.find((p) => p.key === "riskPct")?.value, 0.5);
+  assert.equal(trMentionPlan.parameters.find((p) => p.key === "stopLossPips")?.value, 25);
+});
+
