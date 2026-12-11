@@ -83,6 +83,31 @@ export function toggleChurnRule(id: string, actor = "operator"): ChurnRule | und
   return next;
 }
 
+/** Create a new automated churn-prevention rule (persists + audits). */
+export function createChurnRule(
+  input: { name: string; trigger: string; action: string },
+  actor = "operator",
+): ChurnRule {
+  const created: ChurnRule = {
+    id: `rule-${Date.now().toString(36)}`,
+    name: input.name.trim(),
+    trigger: input.trigger.trim(),
+    action: input.action.trim(),
+    triggered30d: 0,
+    saved30d: 0,
+    status: "active",
+  };
+  commit([created, ...rules]);
+  recordAudit({
+    actor,
+    action: "churn.rule_created",
+    target: created.id,
+    detail: `Created churn rule "${created.name}" (${created.trigger} → ${created.action})`,
+    severity: "info",
+  });
+  return created;
+}
+
 /* ------------------------------------------------------------------ */
 
 const listeners = new Set<() => void>();

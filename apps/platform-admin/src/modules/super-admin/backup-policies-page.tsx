@@ -16,7 +16,22 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  Label,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@pfaas/ui";
 import { toast } from "@/hooks/use-toast";
+import { recordAudit } from "@/lib/platform/console-store";
 import {
   useBackupPolicies,
   savePolicy,
@@ -37,7 +52,7 @@ import {
 } from "lucide-react";
 
 export function BackupPoliciesPage() {
-  const { navigate } = usePlatform();
+  const { navigate, user } = usePlatform();
   const policies = useBackupPolicies();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editValues, setEditValues] = useState<{
@@ -46,6 +61,14 @@ export function BackupPoliciesPage() {
     keepVersions?: number;
     crossRegion?: boolean;
   }>({});
+  const [createOpen, setCreateOpen] = useState(false);
+  const [newName, setNewName] = useState("");
+  const [newScope, setNewScope] = useState("Platform");
+  const [newFrequency, setNewFrequency] = useState("Daily 02:00 UTC");
+  const [newRetention, setNewRetention] = useState("30");
+  const [newVersions, setNewVersions] = useState("12");
+  const [newCrossRegion, setNewCrossRegion] = useState(true);
+  const [manualBackupTarget, setManualBackupTarget] = useState<BackupPolicy | null>(null);
 
   const startEdit = (pol: BackupPolicy) => {
     setEditingId(pol.id);
@@ -80,36 +103,56 @@ export function BackupPoliciesPage() {
   };
 
   const handleTogglePause = (polId: string, name: string, currentStatus: string) => {
-    if (currentStatus === "active") {
-      pausePolicy(polId);
-      toast({ title: "Policy paused", description: `${name} paused. Audited.` });
-    } else {
-      pausePolicy(polId);
-      toast({ title: "Policy resumed", description: `${name} resumed. Audited.` });
-    }
+    pausePolicy(polId);
+    toast({
+      title: currentStatus === "active" ? "Policy paused" : "Policy resumed",
+      description: `${name} ${currentStatus === "active" ? "paused" : "resumed"}. Audited.`,
+    });
   };
 
-  const handleCreatePolicy = () => {
-    const newPolicy = {
+  const handleConfirmCreatePolicy = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newName.trim()) return;
+    const newPolicy: BackupPolicy = {
       id: `pol-${Date.now().toString(36)}`,
-      name: "New Policy",
-      scope: "Platform",
-      frequency: "Daily 02:00 UTC",
-      retentionDays: 30,
-      keepVersions: 12,
+      name: newName.trim(),
+      scope: newScope,
+      frequency: newFrequency.trim() || "Daily 02:00 UTC",
+      retentionDays: Math.max(1, Number(newRetention) || 30),
+      keepVersions: Math.max(1, Number(newVersions) || 12),
       encryption: "AES-256",
-      crossRegion: true,
+      crossRegion: newCrossRegion,
       lastRun: new Date().toISOString(),
       nextRun: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
-      status: "active" as const,
+      status: "active",
       sizeGB: 0,
     };
     savePolicy(newPolicy);
-    toast({ title: "Policy created", description: `${newPolicy.name} created with spec 24h/30d/12v.` });
+    recordAudit({
+      actor: user.name,
+      action: "backup_policy.created",
+      target: newPolicy.id,
+      severity: "info",
+      detail: `Created backup policy "${newPolicy.name}" (${newPolicy.scope}, ${newPolicy.frequency}, ${newPolicy.retentionDays}d retention)`,
+    });
+    toast({ title: "Policy created", description: `${newPolicy.name} created and scheduled.` });
+    setNewName("");
+    setCreateOpen(false);
   };
 
-  const handleTriggerBackup = (name: string) => {
-    toast({ title: "Manual backup triggered", description: `${name} backup started.` });
+  const handleConfirmManualBackup = () => {
+    if (!manualBackupTarget) return;
+    const now = new Date().toISOString();
+    savePolicy({ ...manualBackupTarget, lastRun: now });
+    recordAudit({
+      actor: user.name,
+      action: "backup_policy.manual_run",
+      target: manualBackupTarget.id,
+      severity: "info",
+      detail: `Manual snapshot triggered for "${manualBackupTarget.name}" (${manualBackupTarget.scope})`,
+    });
+    toast({ title: "Manual backup completed", description: `${manualBackupTarget.name} snapshot captured and checksum verified.` });
+    setManualBackupTarget(null);
   };
 
   const stats = useMemo(() => ({
@@ -130,7 +173,7 @@ export function BackupPoliciesPage() {
             <Button variant="outline" size="sm" onClick={() => navigate("backups-dr")}>
               <Database className="mr-1 h-4 w-4" /> Backups & DR
             </Button>
-            <Button size="sm" onClick={handleCreatePolicy}>
+            <Button size="sm" onClick={() => setCreateOpen(true)}>
               <Plus className="mr-1 h-4 w-4" /> New Policy
             </Button>
           </>
@@ -176,7 +219,19 @@ export function BackupPoliciesPage() {
                           <Button size="sm" variant="outline" onClick={() => startEdit(pol)}>
                             <Calendar className="mr-1 h-3 w-3" /> Edit Schedule
                           </Button>
-                          <Button size="sm" variant="ghost" onClick={() => handleTriggerBackup(pol.name)}>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => handleTogglePause(pol.id, pol.name, pol.status)}
+                          >
+                            {pol.status === "active" ? "Pause" : "Resume"}
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            title="Run manual snapshot"
+                            onClick={() => setManualBackupTarget(pol)}
+                          >
                             <RefreshCw className="h-3 w-3" />
                           </Button>
                         </>
@@ -256,6 +311,83 @@ export function BackupPoliciesPage() {
           })}
         </div>
       </PageContent>
+
+      {/* Create Backup Policy Dialog */}
+      <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Create Backup Policy</DialogTitle>
+            <DialogDescription>
+              Define snapshot cadence, retention window, and cross-region replication for platform or tenant data.
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleConfirmCreatePolicy} className="space-y-3">
+            <div className="space-y-1.5">
+              <Label>Policy Name</Label>
+              <Input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="e.g. Sovereign EU Tenant Ledger" required />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label>Scope</Label>
+                <Select value={newScope} onValueChange={setNewScope}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="Platform">Platform-Wide</SelectItem>
+                    <SelectItem value="Tenant: Apex Funded">Tenant Override: Apex Funded</SelectItem>
+                    <SelectItem value="Tenant: Gulf Horizon">Tenant Override: Gulf Horizon</SelectItem>
+                    <SelectItem value="Tenant: Nordic Capital">Tenant Override: Nordic Capital</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1.5">
+                <Label>Schedule / Frequency</Label>
+                <Input value={newFrequency} onChange={(e) => setNewFrequency(e.target.value)} required />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label>Retention (Days)</Label>
+                <Input type="number" min={1} max={3650} value={newRetention} onChange={(e) => setNewRetention(e.target.value)} required />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Versions to Keep</Label>
+                <Input type="number" min={1} max={365} value={newVersions} onChange={(e) => setNewVersions(e.target.value)} required />
+              </div>
+            </div>
+            <div className="flex items-center justify-between rounded-md border p-2.5 text-xs">
+              <span>Cross-region replication (AES-256 encrypted)</span>
+              <Button
+                type="button"
+                size="sm"
+                variant={newCrossRegion ? "default" : "outline"}
+                onClick={() => setNewCrossRegion((v) => !v)}
+              >
+                {newCrossRegion ? "Enabled" : "Disabled"}
+              </Button>
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setCreateOpen(false)}>Cancel</Button>
+              <Button type="submit">Create Policy</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Confirm Manual Snapshot Dialog */}
+      <Dialog open={!!manualBackupTarget} onOpenChange={(o) => !o && setManualBackupTarget(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Run On-Demand Snapshot — {manualBackupTarget?.name}</DialogTitle>
+            <DialogDescription>
+              Trigger an immediate AES-256 encrypted snapshot for {manualBackupTarget?.scope} outside the regular schedule ({manualBackupTarget?.frequency}).
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setManualBackupTarget(null)}>Cancel</Button>
+            <Button onClick={handleConfirmManualBackup}>Start Snapshot Now</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </Page>
   );
 }

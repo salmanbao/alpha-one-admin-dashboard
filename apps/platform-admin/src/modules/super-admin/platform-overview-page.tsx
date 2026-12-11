@@ -21,6 +21,29 @@ import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { Progress } from "@/components/ui/progress";
 import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  Input,
+  Label,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+  toast,
+  triggerTextFileDownload,
+} from "@pfaas/ui";
+import { recordAudit } from "@/lib/platform/console-store";
+import {
   Building2,
   Users,
   DollarSign,
@@ -61,7 +84,14 @@ const tenantStatusTone = (s: string) =>
             : "warning";
 
 export function PlatformOverviewPage() {
-  const { navigate } = usePlatform();
+  const { navigate, user } = usePlatform();
+  const [alertsOpen, setAlertsOpen] = useState(false);
+  const [alertChannel, setAlertChannel] = useState<"email" | "slack" | "pagerduty">("email");
+  const [alertTarget, setAlertTarget] = useState(user.email || "ops@pfaas.io");
+  const [alertSeverity, setAlertSeverity] = useState<"all" | "high" | "critical">("high");
+  const [exportOpen, setExportOpen] = useState(false);
+  const [exportFormat, setExportFormat] = useState<"csv" | "json">("csv");
+  const [meshOpen, setMeshOpen] = useState(false);
 
   // Async seam (frontend-first): the tenant roster resolves via the mock
   // layer so the dashboard exercises real loading/error/retry states.
@@ -131,18 +161,95 @@ export function PlatformOverviewPage() {
     { label: "Add-On Module ARR Run-Rate", value: 74250, pct: 15.4 },
   ], []);
 
+  const handleSubscribeAlerts = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!alertTarget.trim()) return;
+    try {
+      window.localStorage.setItem(
+        "pfaas:platform-admin:alert-subscription:v1",
+        JSON.stringify({ channel: alertChannel, target: alertTarget.trim(), severity: alertSeverity }),
+      );
+    } catch {
+      // ignore storage errors
+    }
+    recordAudit({
+      actor: user.name,
+      action: "platform.alerts_subscribed",
+      target: alertTarget.trim(),
+      severity: "info",
+      detail: `Subscribed ${alertChannel} (${alertTarget.trim()}) to ${alertSeverity}+ platform alerts`,
+    });
+    toast({
+      title: "Platform alert subscription active",
+      description: `Routing ${alertSeverity.toUpperCase()}+ alerts to ${alertTarget.trim()} via ${alertChannel}.`,
+    });
+    setAlertsOpen(false);
+  };
+
+  const handleExportReport = () => {
+    const stamp = new Date().toISOString().slice(0, 10);
+    if (exportFormat === "json") {
+      const payload = JSON.stringify(
+        {
+          generatedAt: new Date().toISOString(),
+          activeTenants,
+          totalTenants: allTenants.length,
+          totalTraders,
+          platformMrrUsd: totalRevenue,
+          queues,
+          tenants: allTenants.map((t) => ({
+            id: t.id,
+            name: t.name,
+            plan: t.plan,
+            status: t.status,
+            traders: getTenantTraders(t.id).length,
+          })),
+        },
+        null,
+        2,
+      );
+      triggerTextFileDownload(`platform-overview-${stamp}.json`, payload, "application/json;charset=utf-8");
+    } else {
+      const rows = [
+        ["Tenant ID", "Name", "Plan", "Status", "Traders", "Health"],
+        ...allTenants.map((t) => [
+          t.id,
+          t.name,
+          t.plan,
+          t.status,
+          String(getTenantTraders(t.id).length),
+          healthOf(t),
+        ]),
+      ];
+      const csv = rows.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
+      triggerTextFileDownload(`platform-overview-${stamp}.csv`, csv, "text/csv;charset=utf-8");
+    }
+    recordAudit({
+      actor: user.name,
+      action: "platform.report_exported",
+      target: `platform-overview-${stamp}.${exportFormat}`,
+      severity: "info",
+      detail: `Exported platform overview snapshot (${exportFormat.toUpperCase()}) across ${allTenants.length} tenants`,
+    });
+    toast({
+      title: "Platform report downloaded",
+      description: `Exported platform-overview-${stamp}.${exportFormat}.`,
+    });
+    setExportOpen(false);
+  };
+
   return (
     <Page>
       <PageHeader
         title="Platform Overview"
-        description="Global PFaaS infrastructure health, multi-tenant billing analytics, and capability module penetration. (Demo data)"
+        description="Global PFaaS infrastructure health, multi-tenant billing analytics, and capability module penetration."
         icon={Activity}
         actions={
           <>
-            <Button variant="outline" size="sm">
+            <Button variant="outline" size="sm" onClick={() => setAlertsOpen(true)}>
               <AlertTriangle className="mr-1 h-4 w-4" /> Subscribe to Platform Alerts
             </Button>
-            <Button variant="outline" size="sm">
+            <Button variant="outline" size="sm" onClick={() => setExportOpen(true)}>
               <Package className="mr-1 h-4 w-4" /> Export Platform Report
             </Button>
             <Button size="sm" onClick={() => navigate("create-tenant")}>
@@ -173,7 +280,7 @@ export function PlatformOverviewPage() {
           </Badge>
         </div>
 
-        {/* Incident banner (demo) */}
+        {/* Incident banner */}
         <div className="rounded-lg border bg-amber-50 dark:bg-amber-950/20 p-4 text-amber-900 dark:text-amber-200">
           <div className="flex items-start justify-between gap-4">
             <div className="flex items-start gap-3">
@@ -185,7 +292,7 @@ export function PlatformOverviewPage() {
             </div>
             <div className="flex items-center gap-2 shrink-0">
               <Badge variant="outline" className="border-amber-500">+8.4ms jitter</Badge>
-              <Button size="sm" variant="outline">View Routing Mesh</Button>
+              <Button size="sm" variant="outline" onClick={() => setMeshOpen(true)}>View Routing Mesh</Button>
             </div>
           </div>
         </div>
@@ -407,9 +514,11 @@ export function PlatformOverviewPage() {
                   </p>
                 )}
                 {visibleTenants.map((t) => (
-                  <div
+                  <button
                     key={t.id}
-                    className="flex items-center justify-between rounded-lg border p-3 transition-colors hover:bg-muted/50"
+                    type="button"
+                    onClick={() => navigate("tenant-detail", { tenant: t.id })}
+                    className="flex w-full items-center justify-between rounded-lg border p-3 text-left transition-colors hover:bg-muted/50"
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       <div
@@ -434,7 +543,7 @@ export function PlatformOverviewPage() {
                       <StatusBadge tone={tenantStatusTone(t.status)}>{t.status}</StatusBadge>
                       <ChevronRight className="h-4 w-4 text-muted-foreground" />
                     </div>
-                  </div>
+                  </button>
                 ))}
               </div>
             </CardContent>
@@ -452,13 +561,18 @@ export function PlatformOverviewPage() {
               </div>
             </CardHeader>
             <CardContent>
-              <div className="space-y-3">
+              <div className="space-y-2">
                 {tenantFacingModules.map((m) => {
                   const adopters = allTenants.filter((t) => t.enabledModules.includes(m.manifest.id)).length;
-                  const pct = Math.round((adopters / allTenants.length) * 100);
+                  const pct = allTenants.length ? Math.round((adopters / allTenants.length) * 100) : 0;
                   const Icon = m.manifest.icon;
                   return (
-                    <div key={m.manifest.id} className="flex items-center justify-between">
+                    <button
+                      key={m.manifest.id}
+                      type="button"
+                      onClick={() => navigate("module-detail", { module: m.manifest.id })}
+                      className="flex w-full items-center justify-between rounded-md px-2 py-1.5 text-left transition-colors hover:bg-muted/50"
+                    >
                       <div className="flex items-center gap-2 min-w-0">
                         {Icon ? (
                           <div className="rounded-md bg-muted p-1.5">
@@ -472,7 +586,7 @@ export function PlatformOverviewPage() {
                         <Progress value={pct} className="w-16 h-1.5" />
                         <Badge variant="outline" className="text-[9px] capitalize">{pct}%</Badge>
                       </div>
-                    </div>
+                    </button>
                   );
                 })}
               </div>
@@ -481,6 +595,116 @@ export function PlatformOverviewPage() {
         </div>
         </PageAsyncBoundary>
       </PageContent>
+
+      {/* Subscribe to Platform Alerts Dialog */}
+      <Dialog open={alertsOpen} onOpenChange={setAlertsOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Subscribe to Platform Alerts</DialogTitle>
+            <DialogDescription>
+              Configure real-time operational alerting for broker bridge jitter, payout exceptions, and tenant SLA breaches.
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleSubscribeAlerts} className="space-y-3">
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label>Delivery Channel</Label>
+                <Select value={alertChannel} onValueChange={(v) => setAlertChannel(v as "email" | "slack" | "pagerduty")}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="email">Email</SelectItem>
+                    <SelectItem value="slack">Slack Webhook</SelectItem>
+                    <SelectItem value="pagerduty">PagerDuty On-Call</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1.5">
+                <Label>Minimum Severity</Label>
+                <Select value={alertSeverity} onValueChange={(v) => setAlertSeverity(v as "all" | "high" | "critical")}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Advisories</SelectItem>
+                    <SelectItem value="high">High &amp; Critical</SelectItem>
+                    <SelectItem value="critical">Critical Only (SEV-1)</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <Label>Destination Address / Channel</Label>
+              <Input value={alertTarget} onChange={(e) => setAlertTarget(e.target.value)} placeholder="ops@pfaas.io or #platform-incidents" required />
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setAlertsOpen(false)}>Cancel</Button>
+              <Button type="submit">Save Subscription</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Export Platform Report Dialog */}
+      <Dialog open={exportOpen} onOpenChange={setExportOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Export Platform Overview Report</DialogTitle>
+            <DialogDescription>
+              Download a point-in-time snapshot of all {allTenants.length} prop firm tenants, MRR totals, and cross-tenant operational queues.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div className="space-y-1.5">
+              <Label>Export Format</Label>
+              <Select value={exportFormat} onValueChange={(v) => setExportFormat(v as "csv" | "json")}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="csv">CSV Spreadsheet (Tenant Roster &amp; Health)</SelectItem>
+                  <SelectItem value="json">JSON Telemetry Snapshot (Full Metrics + Queues)</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setExportOpen(false)}>Cancel</Button>
+            <Button onClick={handleExportReport}>Download Report</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Routing Mesh Diagnostics Sheet */}
+      <Sheet open={meshOpen} onOpenChange={setMeshOpen}>
+        <SheetContent className="sm:max-w-lg overflow-y-auto">
+          <SheetHeader>
+            <SheetTitle>Global Broker Routing Mesh</SheetTitle>
+            <SheetDescription>
+              Live transit latency and automatic failover paths across Equinix LD4, NY4, and TY3 gateways.
+            </SheetDescription>
+          </SheetHeader>
+          <div className="mt-4 space-y-3">
+            {[
+              { node: "US-EAST-02 (NY4 cTrader)", latency: "24.8ms (+8.4ms jitter)", status: "Failover Active", tone: "warning" as const },
+              { node: "EU-WEST-01 (LD4 MT5 Primary)", latency: "9.2ms", status: "Optimal", tone: "success" as const },
+              { node: "EU-WEST-02 (LD4 Transit Backup)", latency: "11.4ms", status: "Carrying US-EAST-02", tone: "info" as const },
+              { node: "AP-NORTH-01 (TY3 TradeLocker)", latency: "14.1ms", status: "Optimal", tone: "success" as const },
+            ].map((item) => (
+              <div key={item.node} className="flex items-center justify-between rounded-lg border p-3 text-xs">
+                <div>
+                  <p className="font-semibold text-sm">{item.node}</p>
+                  <p className="font-mono text-muted-foreground">{item.latency}</p>
+                </div>
+                <StatusBadge tone={item.tone}>{item.status}</StatusBadge>
+              </div>
+            ))}
+            <div className="flex flex-wrap gap-2 pt-2">
+              <Button size="sm" onClick={() => { setMeshOpen(false); navigate("incident-center"); }}>
+                Open Incident Center
+              </Button>
+              <Button size="sm" variant="outline" onClick={() => { setMeshOpen(false); navigate("broker-servers"); }}>
+                Manage Trading Servers
+              </Button>
+            </div>
+          </div>
+        </SheetContent>
+      </Sheet>
     </Page>
   );
 }

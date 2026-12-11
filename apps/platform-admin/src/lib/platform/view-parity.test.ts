@@ -133,3 +133,69 @@ test("every platform_admin AI Copilot destination target resolves in platform-ad
     );
   }
 });
+
+function stripComments(src: string): string {
+  return src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:])\/\/.*$/gm, "$1");
+}
+
+test("every literal navigate(<viewId>) target in super-admin pages resolves in viewRegistry", () => {
+  const routerSrc = readSrc("lib/platform/view-router.tsx");
+  const registryKeys = new Set(extractViewRegistryKeys(routerSrc));
+  const dir = path.join(ROOT, "modules/super-admin");
+  const files = fs.readdirSync(dir).filter((f) => f.endsWith(".tsx") || f.endsWith(".ts"));
+
+  for (const file of files) {
+    const src = stripComments(fs.readFileSync(path.join(dir, file), "utf8"));
+    const re = /\bnavigate\(\s*["']([a-z0-9-]+)(?:\?[^"']*)?["']/gi;
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(src)) !== null) {
+      const target = m[1];
+      assert.ok(
+        registryKeys.has(target),
+        `Broken navigate("${target}") target in modules/super-admin/${file} — not found in viewRegistry`,
+      );
+    }
+  }
+});
+
+test("no orphaned dialog/modal/sheet open state in super-admin pages", () => {
+  const dir = path.join(ROOT, "modules/super-admin");
+  const files = fs.readdirSync(dir).filter((f) => f.endsWith(".tsx"));
+
+  for (const file of files) {
+    const src = stripComments(fs.readFileSync(path.join(dir, file), "utf8"));
+    const re = /const\s*\[\s*([a-zA-Z0-9_]+(?:Dialog|Modal|Sheet|Drawer)Open)\s*,\s*set[A-Za-z0-9_]+\s*\]\s*=\s*useState/g;
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(src)) !== null) {
+      const stateVar = m[1];
+      const matches = src.match(new RegExp(`\\b${stateVar}\\b`, "g")) ?? [];
+      assert.ok(
+        matches.length >= 2,
+        `Orphaned modal state "${stateVar}" in modules/super-admin/${file} (declared but never rendered)`,
+      );
+    }
+  }
+});
+
+test("zero stub creation literals or demo action buttons in super-admin pages", () => {
+  const dir = path.join(ROOT, "modules/super-admin");
+  const files = fs.readdirSync(dir).filter((f) => f.endsWith(".tsx"));
+  const forbidden: Array<{ label: string; pattern: RegExp }> = [
+    { label: "Rule form: toast stub", pattern: /Rule form:/ },
+    { label: "Simulate request (demo) button", pattern: /Simulate request \(demo\)/ },
+    { label: "Hardcoded Untitled draft creation", pattern: /title:\s*"Untitled draft"/ },
+    { label: "Hardcoded Untitled schedule creation", pattern: /name:\s*"Untitled schedule"/ },
+    { label: "Hardcoded Custom Tier creation", pattern: /name:\s*"Custom Tier"/ },
+  ];
+
+  for (const file of files) {
+    const src = stripComments(fs.readFileSync(path.join(dir, file), "utf8"));
+    for (const rule of forbidden) {
+      assert.ok(
+        !rule.pattern.test(src),
+        `Found forbidden stub (${rule.label}) in modules/super-admin/${file}`,
+      );
+    }
+  }
+});
+

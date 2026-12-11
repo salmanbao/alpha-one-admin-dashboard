@@ -13,25 +13,48 @@
  * Acceptance test: action → reload → state + audit row + toast agree.
  */
 
-import { useState, useMemo } from "react";
+import { useState } from "react";
 import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  Input,
+  Label,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  Textarea,
+} from "@pfaas/ui";
 import { Database, CheckCircle2, Clock, RefreshCw, ShieldCheck, AlertTriangle, HardDrive } from "lucide-react";
 import { StatusBadge } from "@/components/platform/status";
-import { useBackupsDr, verifyBackup, startDrill, restorePITR, type BackupState } from "@/lib/platform/backups-dr-store";
+import { useBackupsDr, verifyBackup, startDrill, restorePITR } from "@/lib/platform/backups-dr-store";
+import { recordAudit } from "@/lib/platform/console-store";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { toast } from "@/hooks/use-toast";
 import { PLATFORM_FACTS } from "@/lib/platform/operations-signals";
 
-const DEFAULT_BACKUP_STATE: BackupState = {
-  lastVerify: undefined,
-  lastDrill: undefined,
-  drillStatus: undefined,
-  lastRestore: undefined,
-  events: [],
-};
+interface BackupArtifact {
+  id: string;
+  type: "WAL" | "Full";
+  size: string;
+  checksum: string;
+  retention: string;
+  location: string;
+}
+
+const BACKUP_ARTIFACTS: BackupArtifact[] = [
+  { id: "WAL-2026-10-26-18h", type: "WAL", size: "2.1 GB", checksum: "sha256:a8f2…91c4", retention: "7d", location: "s3://pfaas-backups/wal/" },
+  { id: "FULL-2026-10-24-36h", type: "Full", size: "14.7 GB", checksum: "sha256:3e7b…d20a", retention: "30d", location: "s3://pfaas-backups/full/" },
+];
 
 function formatISO(iso?: string): string {
   if (!iso) return "—";
@@ -56,16 +79,73 @@ export function BackupsDrPage() {
   const backup = useBackupsDr();
   const [drillProgress, setDrillProgress] = useState<number>(0);
 
+  // Restore PITR dialog state
+  const [pitrArtifact, setPitrArtifact] = useState<BackupArtifact | null>(null);
+  const [pitrTimestamp, setPitrTimestamp] = useState<string>(() => new Date().toISOString().slice(0, 16) + "Z");
+  const [pitrEnvironment, setPitrEnvironment] = useState<"isolated-staging" | "production-cutover">("isolated-staging");
+  const [pitrReason, setPitrReason] = useState<string>("");
+
+  // Start restore drill dialog state
+  const [drillDialogOpen, setDrillDialogOpen] = useState<boolean>(false);
+  const [drillSnapshotId, setDrillSnapshotId] = useState<string>(BACKUP_ARTIFACTS[0].id);
+  const [drillRegion, setDrillRegion] = useState<string>("ld4-london");
+  const [drillCheckSchema, setDrillCheckSchema] = useState<boolean>(true);
+  const [drillCheckServices, setDrillCheckServices] = useState<boolean>(true);
+
+  const actor = user?.name ?? "Console operator";
+
   const handleVerify = () => {
-    const result = verifyBackup(user?.name ?? "Console operator");
+    const result = verifyBackup(actor);
     toast({ title: result.title, description: result.description });
   };
 
-  const handleStartDrill = () => {
-    const result = startDrill(user?.name ?? "Console operator");
-    toast({ title: result.title, description: result.description });
+  const openPitrDialog = (artifact: BackupArtifact) => {
+    setPitrArtifact(artifact);
+    setPitrTimestamp(new Date().toISOString().slice(0, 16) + "Z");
+    setPitrEnvironment("isolated-staging");
+    setPitrReason("");
+  };
+
+  const handleConfirmPitr = () => {
+    if (!pitrArtifact) return;
+    if (pitrReason.trim().length < 5) {
+      toast({
+        title: "Audit reason required",
+        description: "Enter at least 5 characters explaining why this PITR restore is being initiated.",
+        variant: "destructive",
+      });
+      return;
+    }
+    const result = restorePITR(pitrArtifact.id, actor);
+    recordAudit({
+      actor,
+      action: "backups.restore_pitr_configured",
+      target: pitrArtifact.id,
+      severity: pitrEnvironment === "production-cutover" ? "critical" : "warning",
+      detail: `Target env: ${pitrEnvironment} · timestamp: ${pitrTimestamp} · reason: ${pitrReason.trim()}`,
+    });
+    toast({
+      title: result.title,
+      description: `${pitrArtifact.id} queued to ${pitrEnvironment === "isolated-staging" ? "Isolated Staging" : "Production Cutover"} at ${pitrTimestamp}.`,
+    });
+    setPitrArtifact(null);
+  };
+
+  const handleConfirmDrill = () => {
+    const result = startDrill(actor);
+    recordAudit({
+      actor,
+      action: "backups.drill_configured",
+      target: drillSnapshotId,
+      severity: "info",
+      detail: `Failover region: ${drillRegion} · checks: ${[drillCheckSchema && "schema-checksum", drillCheckServices && "service-health"].filter(Boolean).join(", ") || "basic"}`,
+    });
+    toast({
+      title: result.title,
+      description: `Running isolated DR drill from ${drillSnapshotId} in ${drillRegion}.`,
+    });
+    setDrillDialogOpen(false);
     setDrillProgress(0);
-    // Simulate progress
     const interval = setInterval(() => {
       setDrillProgress((p) => {
         if (p >= 100) {
@@ -74,21 +154,14 @@ export function BackupsDrPage() {
         }
         return p + 25;
       });
-    }, 1000);
-  };
-
-  const handleRestorePITR = (artifactId: string) => {
-    const result = restorePITR(artifactId, user?.name ?? "Console operator");
-    toast({ title: result.title, description: result.description });
+    }, 800);
   };
 
   const events = backup.events ?? [];
 
-  // KPIs using store state + seeded fallbacks
-  const lastWAL = formatISO(backup.lastVerify); // using lastVerify as WAL backup proxy
-  const lastFull = formatISO(backup.lastDrill); // using lastDrill as full backup proxy
+  const lastWAL = formatISO(backup.lastVerify);
+  const lastFull = formatISO(backup.lastDrill);
   const lastDrill = formatISO(backup.lastDrill);
-  const lastRestore = formatISO(backup.lastRestore);
 
   return (
     <Page>
@@ -181,10 +254,7 @@ export function BackupsDrPage() {
         <Card>
           <CardHeader className="pb-2"><span className="text-sm font-medium">Backup artifacts</span></CardHeader>
           <CardContent className="space-y-2">
-            {[
-              { id: "WAL-2026-10-26-18h", type: "WAL", size: "2.1 GB", checksum: "sha256:a8f2…", retention: "7d", location: "s3://pfaas-backups/wal/" },
-              { id: "FULL-2026-10-24-36h", type: "Full", size: "14.7 GB", checksum: "sha256:3e7b…", retention: "30d", location: "s3://pfaas-backups/full/" },
-            ].map((a) => (
+            {BACKUP_ARTIFACTS.map((a) => (
               <div key={a.id} className="flex items-center gap-3 rounded-md border p-2 text-xs">
                 <HardDrive className="h-4 w-4 text-muted-foreground" />
                 <div className="flex-1 min-w-0">
@@ -192,7 +262,7 @@ export function BackupsDrPage() {
                   <p className="text-muted-foreground truncate">{a.type} · {a.size} · {a.checksum}</p>
                 </div>
                 <Badge variant="outline" className="text-[10px]">{a.retention}</Badge>
-                <Button size="sm" variant="outline" className="text-xs h-7" onClick={() => handleRestorePITR(a.id)}>
+                <Button size="sm" variant="outline" className="text-xs h-7" onClick={() => openPitrDialog(a)}>
                   Restore PITR
                 </Button>
               </div>
@@ -226,7 +296,7 @@ export function BackupsDrPage() {
           <Button variant="default" onClick={handleVerify}>
             <RefreshCw className="mr-1 h-4 w-4" /> Verify backup now
           </Button>
-          <Button variant="outline" onClick={handleStartDrill}>
+          <Button variant="outline" onClick={() => setDrillDialogOpen(true)}>
             <ShieldCheck className="mr-1 h-4 w-4" /> Start restore drill
           </Button>
         </div>
@@ -241,6 +311,157 @@ export function BackupsDrPage() {
             The last restore drill was 14 days ago. The recommended cadence is every 7 days. Running a drill verifies that backups can be restored and that all services recover correctly. The drill runs in an isolated environment and does not affect production data.
           </p>
         </div>
+
+        {/* Point-in-Time Recovery (PITR) Dialog */}
+        <Dialog open={pitrArtifact !== null} onOpenChange={(open) => { if (!open) setPitrArtifact(null); }}>
+          <DialogContent className="max-w-lg">
+            {pitrArtifact && (
+              <>
+                <DialogHeader>
+                  <DialogTitle>Point-in-Time Recovery (PITR)</DialogTitle>
+                  <DialogDescription>
+                    Configure recovery timestamp, target cluster, and mandatory audit justification before initiating restore.
+                  </DialogDescription>
+                </DialogHeader>
+                <div className="space-y-4">
+                  <div className="rounded-md border bg-muted/40 p-3 text-xs space-y-1">
+                    <div className="flex items-center justify-between">
+                      <span className="font-semibold text-foreground">{pitrArtifact.id}</span>
+                      <Badge variant="outline" className="text-[10px]">{pitrArtifact.type} · {pitrArtifact.size}</Badge>
+                    </div>
+                    <p className="font-mono text-muted-foreground">{pitrArtifact.checksum}</p>
+                    <p className="text-muted-foreground">Source: {pitrArtifact.location}</p>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label htmlFor="pitr-timestamp" className="text-xs">Target UTC recovery timestamp</Label>
+                    <Input
+                      id="pitr-timestamp"
+                      value={pitrTimestamp}
+                      onChange={(e) => setPitrTimestamp(e.target.value)}
+                      placeholder="2026-10-26T18:00Z"
+                      className="font-mono text-xs"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="text-xs">Target environment</Label>
+                    <Select
+                      value={pitrEnvironment}
+                      onValueChange={(v) => setPitrEnvironment(v as "isolated-staging" | "production-cutover")}
+                    >
+                      <SelectTrigger>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="isolated-staging">Isolated Staging Sandbox (Recommended — zero prod impact)</SelectItem>
+                        <SelectItem value="production-cutover">Production Cutover Cluster (Requires incident ticket)</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  {pitrEnvironment === "production-cutover" && (
+                    <div className="rounded-md border border-destructive/40 bg-destructive/10 p-2.5 text-xs text-destructive">
+                      Production cutover pauses live order-routing writers while WAL replay completes. Ensure incident approval is logged.
+                    </div>
+                  )}
+
+                  <div className="space-y-1.5">
+                    <Label htmlFor="pitr-reason" className="text-xs">Audit justification (required)</Label>
+                    <Textarea
+                      id="pitr-reason"
+                      rows={3}
+                      value={pitrReason}
+                      onChange={(e) => setPitrReason(e.target.value)}
+                      placeholder="Incident ID or verification reason (min 5 characters)…"
+                    />
+                  </div>
+                </div>
+                <DialogFooter>
+                  <Button variant="outline" onClick={() => setPitrArtifact(null)}>Cancel</Button>
+                  <Button
+                    variant={pitrEnvironment === "production-cutover" ? "destructive" : "default"}
+                    onClick={handleConfirmPitr}
+                    disabled={pitrReason.trim().length < 5}
+                  >
+                    Initiate PITR Restore
+                  </Button>
+                </DialogFooter>
+              </>
+            )}
+          </DialogContent>
+        </Dialog>
+
+        {/* Configure Disaster Recovery Drill Dialog */}
+        <Dialog open={drillDialogOpen} onOpenChange={setDrillDialogOpen}>
+          <DialogContent className="max-w-lg">
+            <DialogHeader>
+              <DialogTitle>Configure Disaster Recovery Drill</DialogTitle>
+              <DialogDescription>
+                Runs in an isolated verification enclave with zero impact on live tenants or broker bridges.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4">
+              <div className="space-y-1.5">
+                <Label className="text-xs">Source snapshot artifact</Label>
+                <Select value={drillSnapshotId} onValueChange={setDrillSnapshotId}>
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {BACKUP_ARTIFACTS.map((a) => (
+                      <SelectItem key={a.id} value={a.id}>
+                        {a.id} ({a.type} · {a.size})
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label className="text-xs">Isolated failover region</Label>
+                <Select value={drillRegion} onValueChange={setDrillRegion}>
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="ld4-london">LD4 London (Primary EU Failover)</SelectItem>
+                    <SelectItem value="ny4-new-york">NY4 New York (US East Failover)</SelectItem>
+                    <SelectItem value="eu-central-1">Frankfurt eu-central-1 (Cold Standby)</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="space-y-2 rounded-md border p-3 text-xs">
+                <p className="font-medium text-foreground">Verification checks</p>
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={drillCheckSchema}
+                    onChange={(e) => setDrillCheckSchema(e.target.checked)}
+                    className="h-3.5 w-3.5 rounded border-input"
+                  />
+                  <span>Validate ledger &amp; schema SHA-256 checksums post-replay</span>
+                </label>
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={drillCheckServices}
+                    onChange={(e) => setDrillCheckServices(e.target.checked)}
+                    className="h-3.5 w-3.5 rounded border-input"
+                  />
+                  <span>Probe rule engine, billing worker, and tenant auth health</span>
+                </label>
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setDrillDialogOpen(false)}>Cancel</Button>
+              <Button onClick={handleConfirmDrill}>
+                <ShieldCheck className="mr-1.5 h-4 w-4" /> Launch Isolated Drill
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </PageContent>
     </Page>
   );

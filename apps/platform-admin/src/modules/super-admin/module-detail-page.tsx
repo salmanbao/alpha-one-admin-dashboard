@@ -94,7 +94,7 @@ export function ModuleDetailPage({ params }: { params?: Record<string, string> }
         icon={Blocks}
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <Button size="sm" variant="outline" onClick={() => navigate("modules")}>
+            <Button size="sm" variant="outline" onClick={() => navigate("module-catalog")}>
               <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
               All Modules
             </Button>
@@ -327,6 +327,14 @@ export function ModuleDetailPage({ params }: { params?: Record<string, string> }
                         </p>
                       </div>
                       <div className="flex items-center gap-2">
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="h-7 px-2 text-xs"
+                          onClick={() => navigate("tenant-detail", { tenant: t.id })}
+                        >
+                          Inspect Tenant
+                        </Button>
                         <span className="text-xs text-muted-foreground">
                           {isEntitled ? "Enabled" : "Disabled"}
                         </span>

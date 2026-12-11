@@ -30,6 +30,7 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog";
+import { Textarea } from "@pfaas/ui";
 import { formatCurrency } from "@/components/platform/status";
 import { getTenantTraders } from "@/lib/platform/mock-data";
 import { applyDueScheduledPlans, updateTenant, useTenants } from "@/lib/platform/tenant-store";
@@ -876,9 +877,46 @@ function OverageMonitoringPanel({
   tenantRows: TenantContext[];
   plans: Plan[];
 }) {
+  const { navigate, user } = usePlatform();
   const [alertsArmed, setAlertsArmed] = useState<Record<string, boolean>>({});
   // finding #4 — tenant-facing notice (mounted fresh per open)
   const [notice, setNotice] = useState<UsageNoticePrefill | null>(null);
+  // Enterprise bespoke quota expansion dialog
+  const [expansionTarget, setExpansionTarget] = useState<TenantOverage | null>(null);
+  const [proposedLimit, setProposedLimit] = useState<string>("");
+  const [expansionNotes, setExpansionNotes] = useState<string>("");
+
+  const openEnterpriseExpansion = (f: TenantOverage) => {
+    setExpansionTarget(f);
+    setProposedLimit(String(Math.ceil(Math.max(f.binding.used, f.binding.limit) * 1.5)));
+    setExpansionNotes("");
+  };
+
+  const submitEnterpriseExpansion = () => {
+    if (!expansionTarget) return;
+    const numericLimit = Number(proposedLimit);
+    if (!Number.isFinite(numericLimit) || numericLimit <= expansionTarget.binding.limit) {
+      toast({
+        title: "Proposed limit must exceed current cap",
+        description: `Enter a limit above ${compact(expansionTarget.binding.limit)}.`,
+        variant: "destructive",
+      });
+      return;
+    }
+    const unit = expansionTarget.binding.key === "storageGb" ? " GB" : "";
+    recordAudit({
+      actor: user?.name ?? "Console operator",
+      action: "plans.enterprise_quota_expansion_proposed",
+      target: expansionTarget.tenant.id,
+      severity: "info",
+      detail: `${expansionTarget.tenant.name} ${expansionTarget.binding.label}: ${compact(expansionTarget.binding.limit)}${unit} → ${compact(numericLimit)}${unit}${expansionNotes.trim() ? ` · ${expansionNotes.trim()}` : ""}`,
+    });
+    toast({
+      title: "Enterprise quota expansion logged",
+      description: `Proposal for ${expansionTarget.tenant.name} (${compact(numericLimit)}${unit} ${expansionTarget.binding.label.toLowerCase()}) recorded and routed to Contracts.`,
+    });
+    setExpansionTarget(null);
+  };
 
   const { flagged, healthy, upsellMrr } = useMemo(() => {
     const flagged: TenantOverage[] = [];
@@ -1099,8 +1137,13 @@ function OverageMonitoringPanel({
                         <ArrowUpRight className="h-3 w-3" /> Upgrade to {f.upgrade.plan.name}
                       </Button>
                     ) : (
-                      <Button size="sm" variant="outline" className="h-7 gap-1 text-xs" disabled>
-                        Contact sales — top tier
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-7 gap-1 text-xs"
+                        onClick={() => openEnterpriseExpansion(f)}
+                      >
+                        <ArrowUpRight className="h-3 w-3" /> Expand Enterprise Quota
                       </Button>
                     )}
                     <Button
@@ -1196,6 +1239,70 @@ function OverageMonitoringPanel({
         {notice ? (
           <UsageNoticeDialog prefill={notice} onClose={() => setNotice(null)} />
         ) : null}
+        <Dialog open={expansionTarget !== null} onOpenChange={(open) => { if (!open) setExpansionTarget(null); }}>
+          <DialogContent className="max-w-lg">
+            {expansionTarget && (
+              <>
+                <DialogHeader>
+                  <DialogTitle>Enterprise Custom Quota &amp; Contract Expansion</DialogTitle>
+                  <DialogDescription>
+                    {expansionTarget.tenant.name} is on the top Enterprise tier. Configure a bespoke quota addendum or open Contracts &amp; Quotas directly.
+                  </DialogDescription>
+                </DialogHeader>
+                <div className="space-y-4">
+                  <div className="rounded-md border bg-muted/40 p-3 text-xs space-y-1">
+                    <div className="flex items-center justify-between">
+                      <span className="font-semibold text-foreground">{expansionTarget.binding.label}</span>
+                      <span className="tabular-nums font-medium">{expansionTarget.binding.pctUsed}% utilized</span>
+                    </div>
+                    <p className="text-muted-foreground">
+                      Current usage: {compact(expansionTarget.binding.used)} / {compact(expansionTarget.binding.limit)}
+                      {expansionTarget.binding.key === "storageGb" ? " GB" : ""} (↑ {expansionTarget.binding.growth}% / 30d)
+                    </p>
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="ent-proposed-limit" className="text-xs">
+                      Proposed custom ceiling ({expansionTarget.binding.label})
+                    </Label>
+                    <Input
+                      id="ent-proposed-limit"
+                      type="number"
+                      min={expansionTarget.binding.limit + 1}
+                      value={proposedLimit}
+                      onChange={(e) => setProposedLimit(e.target.value)}
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="ent-notes" className="text-xs">Commercial / contract addendum notes</Label>
+                    <Textarea
+                      id="ent-notes"
+                      rows={3}
+                      value={expansionNotes}
+                      onChange={(e) => setExpansionNotes(e.target.value)}
+                      placeholder="Committed monthly minimum, dedicated broker cluster capacity, or renewal term…"
+                    />
+                  </div>
+                </div>
+                <DialogFooter className="flex-wrap gap-2 sm:justify-between">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      setExpansionTarget(null);
+                      navigate("tenant-contracts");
+                    }}
+                  >
+                    Open Contracts &amp; Quotas
+                  </Button>
+                  <div className="flex items-center gap-2">
+                    <Button variant="outline" size="sm" onClick={() => setExpansionTarget(null)}>Cancel</Button>
+                    <Button size="sm" onClick={submitEnterpriseExpansion}>Log Quota Proposal</Button>
+                  </div>
+                </DialogFooter>
+              </>
+            )}
+          </DialogContent>
+        </Dialog>
       </CardContent>
     </Card>
   );

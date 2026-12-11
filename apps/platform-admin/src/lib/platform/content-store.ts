@@ -121,6 +121,30 @@ export function createContent(
   return item;
 }
 
+/** Update an existing content item's metadata and SEO attributes (persists + audits). */
+export function updateContent(
+  id: string,
+  patch: Partial<Pick<ContentItem, "title" | "type" | "slug" | "metaTitle" | "seoScore" | "status">>,
+  actor = "operator",
+): ContentItem | undefined {
+  const target = items.find((c) => c.id === id);
+  if (!target) return undefined;
+  const next: ContentItem = {
+    ...target,
+    ...patch,
+    updatedAt: new Date().toISOString(),
+  };
+  commit(items.map((c) => (c.id === id ? next : c)));
+  recordAudit({
+    actor,
+    action: "content.update",
+    target: id,
+    detail: `Updated "${next.title}" (${next.slug}, SEO ${next.seoScore})`,
+    severity: "info",
+  });
+  return next;
+}
+
 /** Queue a full-site SEO audit (persists an audit row; results feed the SEO Health card). */
 export function runSeoAudit(actor = "operator"): number {
   const audited = items.length;

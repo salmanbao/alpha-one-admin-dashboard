@@ -18,8 +18,23 @@ import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  Textarea,
+  triggerTextFileDownload,
+} from "@pfaas/ui";
 import { toast } from "@/hooks/use-toast";
-import { recordAudit, useConsoleStore } from "@/lib/platform/console-store";
+import { recordAudit } from "@/lib/platform/console-store";
 import { usePlatform } from "@/lib/platform/platform-context";
 import {
   TrendingDown,
@@ -32,12 +47,16 @@ import {
   Pause,
   Play,
   Gift,
-  MessageSquare,
 } from "lucide-react";
 import { useTenants } from "@/lib/platform/tenant-store";
 import { tenantHealthScore, tenantForecast, type TenantForecast } from "@/lib/platform/tenant-health";
 import { readPlans } from "@/lib/platform/plan-catalog-store";
-import { listChurnRules, toggleChurnRule, useChurnRulesVersion } from "@/lib/platform/churn-rules-store";
+import {
+  createChurnRule,
+  listChurnRules,
+  toggleChurnRule,
+  useChurnRulesVersion,
+} from "@/lib/platform/churn-rules-store";
 import type { TenantContext } from "@/lib/platform/types";
 
 const stageTones: Record<string, "success" | "warning" | "info" | "danger"> = {
@@ -102,8 +121,19 @@ export function ChurnPreventionPage() {
   }, [filtered, stageFilter]);
 
   const [interventionDialogOpen, setInterventionDialogOpen] = useState(false);
-  const [selectedAccount, setSelectedAccount] = useState<{ name: string; tenantId: string } | null>(null);
+  const [selectedAccount, setSelectedAccount] = useState<{ name: string; tenantId: string; mrr: number } | null>(null);
+  const [outreachChannel, setOutreachChannel] = useState<"email" | "slack" | "call">("email");
   const [interventionNote, setInterventionNote] = useState("");
+  const [offerDialogOpen, setOfferDialogOpen] = useState(false);
+  const [offerDiscountPct, setOfferDiscountPct] = useState("10");
+  const [offerDurationMonths, setOfferDurationMonths] = useState("3");
+  const [offerReason, setOfferReason] = useState("Proactive retention credit for at-risk prop firm");
+  const [newRuleOpen, setNewRuleOpen] = useState(false);
+  const [ruleName, setRuleName] = useState("");
+  const [ruleTrigger, setRuleTrigger] = useState("");
+  const [ruleAction, setRuleAction] = useState("");
+  const [reportOpen, setReportOpen] = useState(false);
+  const [intervenedIds, setIntervenedIds] = useState<string[]>([]);
 
   const recordIntervention = (account: string, tenantId: string, action: string, note: string) => {
     recordAudit({
@@ -114,6 +144,7 @@ export function ChurnPreventionPage() {
       severity: "info",
       detail: `${action}: ${note}`,
     });
+    setIntervenedIds((prev) => (prev.includes(tenantId) ? prev : [...prev, tenantId]));
     toast({ title: "Intervention recorded", description: `${action} for ${account} — audit row written.` });
   };
 
@@ -129,19 +160,71 @@ export function ChurnPreventionPage() {
     });
   };
 
-  const handleRetentionReport = () => {
+  const handleSubmitOutreach = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedAccount || interventionNote.trim().length < 5) return;
+    recordIntervention(
+      selectedAccount.name,
+      selectedAccount.tenantId,
+      `Outreach (${outreachChannel})`,
+      interventionNote.trim(),
+    );
+    setInterventionNote("");
+    setInterventionDialogOpen(false);
+  };
+
+  const handleSubmitOffer = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedAccount) return;
+    recordIntervention(
+      selectedAccount.name,
+      selectedAccount.tenantId,
+      `Retention offer (${offerDiscountPct}% × ${offerDurationMonths}mo)`,
+      offerReason.trim() || "Retention credit applied",
+    );
+    setOfferDialogOpen(false);
+  };
+
+  const handleSubmitNewRule = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!ruleName.trim() || !ruleTrigger.trim() || !ruleAction.trim()) return;
+    const created = createChurnRule(
+      { name: ruleName, trigger: ruleTrigger, action: ruleAction },
+      user.name,
+    );
+    toast({ title: "Intervention rule created", description: `"${created.name}" is now active.` });
+    setRuleName("");
+    setRuleTrigger("");
+    setRuleAction("");
+    setNewRuleOpen(false);
+  };
+
+  const handleDownloadRetentionCsv = () => {
+    const rows = [
+      ["Tenant", "MRR (USD)", "Risk Score", "Stage", "Signals"],
+      ...filtered.map((u) => [
+        u.name,
+        String(u.mrr),
+        String(u.riskScore),
+        intervenedIds.includes(u.tenantId) ? "intervention-sent" : u.stage,
+        u.signals.join("; "),
+      ]),
+    ];
+    const csv = rows.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
+    triggerTextFileDownload(
+      `retention-report-${new Date().toISOString().slice(0, 10)}.csv`,
+      csv,
+      "text/csv;charset=utf-8",
+    );
     recordAudit({
       actor: user.name,
       action: "churn.retention_report",
       target: "retention",
       severity: "info",
-      detail: "Monthly retention report queued for delivery",
+      detail: `Exported retention report CSV across ${filtered.length} tenants`,
     });
-    toast({ title: "Retention report queued", description: "Monthly retention report queued for delivery." });
-  };
-
-  const handleNewRule = () => {
-    toast({ title: "New rule", description: "Rule form: trigger condition → action sequence → audience." });
+    toast({ title: "Retention report downloaded", description: "CSV report exported and audited." });
+    setReportOpen(false);
   };
 
   return (
@@ -152,10 +235,10 @@ export function ChurnPreventionPage() {
         icon={TrendingDown}
         actions={
           <>
-            <Button variant="outline" size="sm" onClick={handleRetentionReport}>
+            <Button variant="outline" size="sm" onClick={() => setReportOpen(true)}>
               <DollarSign className="mr-1 h-4 w-4" /> Retention Report
             </Button>
-            <Button size="sm" onClick={handleNewRule}>
+            <Button size="sm" onClick={() => setNewRuleOpen(true)}>
               <Play className="mr-1 h-4 w-4" /> New Rule
             </Button>
           </>
@@ -228,16 +311,24 @@ export function ChurnPreventionPage() {
                             ))}
                           </div>
                         </td>
-                        <td className="px-4 py-3"><StatusBadge tone={stageTones[u.stage]}>{u.stage}</StatusBadge></td>
+                        <td className="px-4 py-3">
+                          <StatusBadge tone={stageTones[intervenedIds.includes(u.tenantId) ? "intervention-sent" : u.stage]}>
+                            {intervenedIds.includes(u.tenantId) ? "intervention-sent" : u.stage}
+                          </StatusBadge>
+                        </td>
                         <td className="px-4 py-3">
                           <div className="flex items-center gap-1">
                             <Button size="sm" variant="ghost" className="h-7 px-2 text-[10px]" onClick={() => {
-                              setSelectedAccount({ name: u.name, tenantId: u.tenantId });
+                              setSelectedAccount({ name: u.name, tenantId: u.tenantId, mrr: u.mrr });
+                              setInterventionNote(`Checking in on ${u.name}'s platform utilization and offering onboarding support.`);
                               setInterventionDialogOpen(true);
                             }}>
                               <Send className="h-3 w-3" /> Outreach
                             </Button>
-                            <Button size="sm" variant="outline" className="h-7 px-2 text-[10px]" onClick={() => recordIntervention(u.name, u.tenantId, "Retention offer", "10% × 3mo retention offer applied via churn-prevention page")}>
+                            <Button size="sm" variant="outline" className="h-7 px-2 text-[10px]" onClick={() => {
+                              setSelectedAccount({ name: u.name, tenantId: u.tenantId, mrr: u.mrr });
+                              setOfferDialogOpen(true);
+                            }}>
                               <Gift className="h-3 w-3" /> Offer
                             </Button>
                           </div>
@@ -245,11 +336,15 @@ export function ChurnPreventionPage() {
                       </tr>
                     ))}
                     {stageFiltered.length === 0 && (
-                      <div className="flex flex-col items-center justify-center p-8 text-center">
-                        <Users className="h-8 w-8 text-muted-foreground" />
-                        <p className="mt-2 font-medium">No accounts in this stage</p>
-                        <p className="text-sm text-muted-foreground">Try a different stage filter.</p>
-                      </div>
+                      <tr>
+                        <td colSpan={7} className="p-8 text-center">
+                          <div className="flex flex-col items-center justify-center">
+                            <Users className="h-8 w-8 text-muted-foreground" />
+                            <p className="mt-2 font-medium">No accounts in this stage</p>
+                            <p className="text-sm text-muted-foreground">Try a different stage filter.</p>
+                          </div>
+                        </td>
+                      </tr>
                     )}
                   </tbody>
                 </table>
@@ -311,6 +406,141 @@ export function ChurnPreventionPage() {
           </Card>
         </PageAsyncBoundary>
       </PageContent>
+
+      {/* Outreach Dialog */}
+      <Dialog open={interventionDialogOpen} onOpenChange={setInterventionDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Send Success Outreach — {selectedAccount?.name}</DialogTitle>
+            <DialogDescription>
+              Log a proactive customer-success outreach touchpoint and move the tenant into Intervention Sent.
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleSubmitOutreach} className="space-y-3">
+            <div className="space-y-1.5">
+              <Label>Outreach Channel</Label>
+              <Select value={outreachChannel} onValueChange={(v) => setOutreachChannel(v as "email" | "slack" | "call")}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="email">Executive Email</SelectItem>
+                  <SelectItem value="slack">Shared Slack Channel</SelectItem>
+                  <SelectItem value="call">CSM Strategy Call</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <Label>Message / Intervention Note</Label>
+              <Textarea
+                rows={3}
+                value={interventionNote}
+                onChange={(e) => setInterventionNote(e.target.value)}
+                placeholder="Describe outreach message and follow-up plan..."
+                required
+              />
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setInterventionDialogOpen(false)}>Cancel</Button>
+              <Button type="submit">Send &amp; Record Audit</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Apply Retention Offer Dialog */}
+      <Dialog open={offerDialogOpen} onOpenChange={setOfferDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Apply Retention Offer — {selectedAccount?.name}</DialogTitle>
+            <DialogDescription>
+              Configure a time-boxed subscription discount for this prop firm tenant (current MRR: ${selectedAccount?.mrr ?? 0}).
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleSubmitOffer} className="space-y-3">
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label>Discount (%)</Label>
+                <Input type="number" min={5} max={50} value={offerDiscountPct} onChange={(e) => setOfferDiscountPct(e.target.value)} required />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Duration (Months)</Label>
+                <Input type="number" min={1} max={12} value={offerDurationMonths} onChange={(e) => setOfferDurationMonths(e.target.value)} required />
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <Label>Commercial Justification</Label>
+              <Textarea rows={2} value={offerReason} onChange={(e) => setOfferReason(e.target.value)} required />
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setOfferDialogOpen(false)}>Cancel</Button>
+              <Button type="submit">Apply Retention Offer</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* New Intervention Rule Dialog */}
+      <Dialog open={newRuleOpen} onOpenChange={setNewRuleOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Create Automated Churn Intervention Rule</DialogTitle>
+            <DialogDescription>
+              Define a trigger condition and automated action sequence evaluated every 15 minutes against live tenant signals.
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleSubmitNewRule} className="space-y-3">
+            <div className="space-y-1.5">
+              <Label>Rule Name</Label>
+              <Input value={ruleName} onChange={(e) => setRuleName(e.target.value)} placeholder="e.g. Payout backlog SLA breach" required />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Trigger Condition</Label>
+              <Input value={ruleTrigger} onChange={(e) => setRuleTrigger(e.target.value)} placeholder="e.g. Active traders -35% WoW or 3+ failed invoices" required />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Action Sequence</Label>
+              <Textarea rows={2} value={ruleAction} onChange={(e) => setRuleAction(e.target.value)} placeholder="e.g. Alert CSM on Slack → send 15% 2-month retention offer" required />
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setNewRuleOpen(false)}>Cancel</Button>
+              <Button type="submit">Publish Active Rule</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Retention Report Preview & Export Dialog */}
+      <Dialog open={reportOpen} onOpenChange={setReportOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Monthly Retention &amp; Churn Risk Report</DialogTitle>
+            <DialogDescription>
+              Review fleet risk totals before downloading the CSV report for executive review.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid grid-cols-2 gap-3 text-xs">
+            <div className="rounded-md border bg-muted/30 p-3">
+              <p className="text-muted-foreground">At-Risk Tenants</p>
+              <p className="mt-1 text-lg font-bold">{stats.atRiskCount}</p>
+            </div>
+            <div className="rounded-md border bg-muted/30 p-3">
+              <p className="text-muted-foreground">MRR Exposed</p>
+              <p className="mt-1 text-lg font-bold">{formatCurrency(stats.mrrAtRisk)}</p>
+            </div>
+            <div className="rounded-md border bg-muted/30 p-3">
+              <p className="text-muted-foreground">Active Automation Rules</p>
+              <p className="mt-1 text-lg font-bold">{rules.filter((r) => r.status === "active").length}</p>
+            </div>
+            <div className="rounded-md border bg-muted/30 p-3">
+              <p className="text-muted-foreground">Interventions Logged (Session)</p>
+              <p className="mt-1 text-lg font-bold">{intervenedIds.length}</p>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setReportOpen(false)}>Close</Button>
+            <Button onClick={handleDownloadRetentionCsv}>Download CSV Report</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </Page>
   );
 }

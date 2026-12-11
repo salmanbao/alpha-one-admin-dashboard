@@ -12,18 +12,38 @@ import { useAsyncMock, mockAsync } from "@/lib/platform/async-mock";
 import { PageAsyncBoundary } from "@/components/platform/guards";
 import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
 import { StatusBadge } from "@/components/platform/status";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  Input,
+  Label,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  triggerTextFileDownload,
+} from "@pfaas/ui";
 import { toast } from "@/hooks/use-toast";
+import { usePlatform } from "@/lib/platform/platform-context";
 import {
   listSchedules,
   runSchedule,
   pauseSchedule,
   resumeSchedule,
   createSchedule,
+  updateSchedule,
   downloadLastRun,
   useSchedulesVersion,
+  type ReportSchedule,
+  type ScheduleCategory,
 } from "@/lib/platform/report-schedules-store";
 import {
   CalendarClock,
@@ -32,10 +52,11 @@ import {
   Pause,
   Mail,
   CheckCircle2,
-  Clock,
   Download,
   FileText,
   BarChart3,
+  AlertTriangle,
+  Pencil,
 } from "lucide-react";
 
 const categoryMeta: Record<string, { icon: typeof FileText; color: string }> = {
@@ -51,10 +72,21 @@ const statusTones: Record<string, "success" | "warning" | "danger"> = {
   delivered: "success",
 };
 
+const FREQUENCY_OPTIONS = [
+  "Daily 06:00 UTC",
+  "Daily 23:00 UTC",
+  "Weekly (Mon 07:00 UTC)",
+  "Weekly (Fri 18:00 UTC)",
+  "Monthly (1st 08:00 UTC)",
+  "Quarterly (1st 09:00 UTC)",
+];
+
+const FORMAT_OPTIONS = ["CSV", "PDF", "PDF + CSV", "JSON"];
+
 export function ScheduledReportsPage() {
-  // Async seam (frontend-first): hydrate via the mock layer so the
-  // loading skeleton + error/retry states are exercised; the persisted
-  // schedule store is authoritative once loaded.
+  const { user } = usePlatform();
+  const actor = user?.name ?? "Console operator";
+
   const {
     data: hydrated,
     loading,
@@ -65,15 +97,91 @@ export function ScheduledReportsPage() {
   const schedules = listSchedules();
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
 
+  // Create / Edit schedule dialog state
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [formName, setFormName] = useState("");
+  const [formCategory, setFormCategory] = useState<ScheduleCategory>("analytics");
+  const [formFrequency, setFormFrequency] = useState(FREQUENCY_OPTIONS[2]);
+  const [formFormat, setFormFormat] = useState("CSV");
+  const [formRecipients, setFormRecipients] = useState("platform@pfaas.com");
+
+  const openCreateDialog = () => {
+    setEditingId(null);
+    setFormName("");
+    setFormCategory("analytics");
+    setFormFrequency(FREQUENCY_OPTIONS[2]);
+    setFormFormat("CSV");
+    setFormRecipients("platform@pfaas.com");
+    setDialogOpen(true);
+  };
+
+  const openEditDialog = (sch: ReportSchedule) => {
+    setEditingId(sch.id);
+    setFormName(sch.name);
+    setFormCategory(sch.category);
+    setFormFrequency(sch.frequency);
+    setFormFormat(sch.format);
+    setFormRecipients(sch.recipients.join(", "));
+    setDialogOpen(true);
+  };
+
+  const handleSaveSchedule = () => {
+    const trimmedName = formName.trim();
+    const parsedRecipients = formRecipients
+      .split(/[,;\s]+/)
+      .map((r) => r.trim())
+      .filter((r) => r.includes("@"));
+
+    if (!trimmedName) {
+      toast({ title: "Report name required", description: "Enter a descriptive report schedule name.", variant: "destructive" });
+      return;
+    }
+    if (parsedRecipients.length === 0) {
+      toast({ title: "Valid recipient required", description: "Provide at least one email address.", variant: "destructive" });
+      return;
+    }
+
+    if (editingId) {
+      const updated = updateSchedule(
+        editingId,
+        {
+          name: trimmedName,
+          category: formCategory,
+          frequency: formFrequency,
+          format: formFormat,
+          recipients: parsedRecipients,
+        },
+        actor,
+      );
+      if (updated) {
+        toast({ title: "Schedule updated", description: `Saved "${updated.name}" (${updated.frequency}).` });
+      }
+    } else {
+      const created = createSchedule(
+        {
+          name: trimmedName,
+          category: formCategory,
+          frequency: formFrequency,
+          format: formFormat,
+          recipients: parsedRecipients,
+        },
+        actor,
+      );
+      toast({ title: "Schedule created", description: `"${created.name}" created and active for ${created.recipients.length} recipient(s).` });
+    }
+    setDialogOpen(false);
+  };
+
   const handleRun = (id: string) => {
-    const sch = runSchedule(id);
+    const sch = runSchedule(id, actor);
     if (sch) toast({ title: "Report generated", description: `${sch.name} generated and queued for ${sch.recipients.length} recipient(s).` });
   };
 
   const handleToggle = (id: string) => {
     const current = schedules.find((s) => s.id === id);
     if (!current) return;
-    const next = current.status === "active" ? pauseSchedule(id) : resumeSchedule(id);
+    const next = current.status === "active" ? pauseSchedule(id, actor) : resumeSchedule(id, actor);
     if (!next) return;
     toast({
       title: next.status === "active" ? "Schedule resumed" : "Schedule paused",
@@ -82,19 +190,31 @@ export function ScheduledReportsPage() {
   };
 
   const handleDownload = (id: string) => {
-    const sch = downloadLastRun(id);
-    if (sch) toast({ title: "Download started", description: `Fetching last generated file for ${sch.name}.` });
-  };
-
-  const handleNewSchedule = () => {
-    const sch = createSchedule({
-      name: "Untitled schedule",
-      category: "analytics",
-      frequency: "Weekly (Mon 07:00 UTC)",
-      recipients: ["platform@pfaas.com"],
-      format: "CSV",
-    });
-    toast({ title: "Schedule created", description: `"${sch.name}" created and active.` });
+    const sch = downloadLastRun(id, actor);
+    if (!sch) return;
+    const slug = sch.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+    const isJson = sch.format.toUpperCase().includes("JSON");
+    const filename = `${slug}-${sch.lastRun.slice(0, 10)}.${isJson ? "json" : "csv"}`;
+    const body = isJson
+      ? JSON.stringify(
+          {
+            reportId: sch.id,
+            name: sch.name,
+            category: sch.category,
+            frequency: sch.frequency,
+            generatedAt: sch.lastRun,
+            recipients: sch.recipients,
+            deliveryStatus: sch.lastDelivery,
+          },
+          null,
+          2,
+        )
+      : [
+          "report_id,name,category,frequency,format,last_run,delivery_status,recipients",
+          `${sch.id},"${sch.name.replace(/"/g, '""')}",${sch.category},"${sch.frequency}","${sch.format}",${sch.lastRun},${sch.lastDelivery},"${sch.recipients.join("; ")}"`,
+        ].join("\n");
+    triggerTextFileDownload(filename, body, isJson ? "application/json;charset=utf-8" : "text/csv;charset=utf-8");
+    toast({ title: "Report downloaded", description: `Saved ${filename} (${sch.format}).` });
   };
 
   const filtered = useMemo(() => {
@@ -115,7 +235,7 @@ export function ScheduledReportsPage() {
         description="Auto-delivered analytics and finance reports."
         icon={CalendarClock}
         actions={
-          <Button size="sm" onClick={handleNewSchedule}>
+          <Button size="sm" onClick={openCreateDialog}>
             <Plus className="mr-1 h-4 w-4" /> New Schedule
           </Button>
         }
@@ -197,12 +317,15 @@ export function ScheduledReportsPage() {
                         <td className="px-4 py-3">
                           <div className="flex items-center gap-1">
                             <Button size="sm" variant="ghost" className="h-7 px-2 text-[10px]" onClick={() => handleRun(sch.id)}>
-                              <Play className="h-3 w-3" /> Run Now
+                              <Play className="h-3 w-3 mr-1" /> Run Now
                             </Button>
-                            <Button size="sm" variant="ghost" className="h-7 px-2 text-[10px]" onClick={() => handleToggle(sch.id)}>
+                            <Button size="sm" variant="ghost" className="h-7 px-2 text-[10px]" title="Edit schedule" onClick={() => openEditDialog(sch)}>
+                              <Pencil className="h-3 w-3" />
+                            </Button>
+                            <Button size="sm" variant="ghost" className="h-7 px-2 text-[10px]" title={sch.status === "active" ? "Pause schedule" : "Resume schedule"} onClick={() => handleToggle(sch.id)}>
                               {sch.status === "active" ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3" />}
                             </Button>
-                            <Button size="sm" variant="ghost" className="h-7 px-2 text-[10px]" onClick={() => handleDownload(sch.id)}>
+                            <Button size="sm" variant="ghost" className="h-7 px-2 text-[10px]" title="Download last generated report" onClick={() => handleDownload(sch.id)}>
                               <Download className="h-3 w-3" />
                             </Button>
                           </div>
@@ -222,11 +345,87 @@ export function ScheduledReportsPage() {
             </div>
           </CardContent>
         </Card>
+
+        {/* Create / Edit Report Schedule Dialog */}
+        <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+          <DialogContent className="max-w-lg">
+            <DialogHeader>
+              <DialogTitle>{editingId ? "Edit Report Schedule" : "Create Scheduled Report"}</DialogTitle>
+              <DialogDescription>
+                Configure automated report delivery cadence, output format, and distribution list.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4">
+              <div className="space-y-1.5">
+                <Label htmlFor="sch-name" className="text-xs">Report name</Label>
+                <Input
+                  id="sch-name"
+                  value={formName}
+                  onChange={(e) => setFormName(e.target.value)}
+                  placeholder="e.g. Weekly Tenant MRR & Liability Digest"
+                />
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Category</Label>
+                  <Select value={formCategory} onValueChange={(v) => setFormCategory(v as ScheduleCategory)}>
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="finance">Finance</SelectItem>
+                      <SelectItem value="analytics">Analytics</SelectItem>
+                      <SelectItem value="growth">Growth</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Output format</Label>
+                  <Select value={formFormat} onValueChange={setFormFormat}>
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {FORMAT_OPTIONS.map((fmt) => (
+                        <SelectItem key={fmt} value={fmt}>{fmt}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs">Delivery cadence</Label>
+                <Select value={formFrequency} onValueChange={setFormFrequency}>
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {FREQUENCY_OPTIONS.map((freq) => (
+                      <SelectItem key={freq} value={freq}>{freq}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="sch-recipients" className="text-xs">Recipients (comma-separated emails)</Label>
+                <Input
+                  id="sch-recipients"
+                  value={formRecipients}
+                  onChange={(e) => setFormRecipients(e.target.value)}
+                  placeholder="finance@pfaas.com, ops@pfaas.com"
+                />
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setDialogOpen(false)}>Cancel</Button>
+              <Button onClick={handleSaveSchedule} disabled={!formName.trim()}>
+                {editingId ? "Save Changes" : "Create Schedule"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
         </PageAsyncBoundary>
       </PageContent>
     </Page>
   );
 }
-
-// AlertTriangle used in MetricCard
-import { AlertTriangle } from "lucide-react";

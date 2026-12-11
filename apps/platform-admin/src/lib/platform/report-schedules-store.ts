@@ -152,6 +152,26 @@ export function createSchedule(
   return schedule;
 }
 
+/** Update an existing schedule's configuration (persists + audits). */
+export function updateSchedule(
+  id: string,
+  patch: Partial<Pick<ReportSchedule, "name" | "category" | "frequency" | "recipients" | "format">>,
+  actor = "operator",
+): ReportSchedule | undefined {
+  const target = schedules.find((s) => s.id === id);
+  if (!target) return undefined;
+  const next: ReportSchedule = { ...target, ...patch };
+  commit(schedules.map((s) => (s.id === id ? next : s)));
+  recordAudit({
+    actor,
+    action: "report.update",
+    target: id,
+    detail: `Updated schedule "${next.name}" (${next.frequency}, ${next.format}) → ${next.recipients.join(", ")}`,
+    severity: "info",
+  });
+  return next;
+}
+
 /** Record a download of the last generated file (persists + audits). */
 export function downloadLastRun(id: string, actor = "operator"): ReportSchedule | undefined {
   const target = schedules.find((s) => s.id === id);
