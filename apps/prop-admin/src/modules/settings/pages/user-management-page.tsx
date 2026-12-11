@@ -81,7 +81,7 @@ interface UserRow {
 const REVENUE_PER_TRADER = 260;
 
 export function UserManagementPage() {
-  const { runtime } = usePlatform();
+  const { runtime, navigate } = usePlatform();
   useUserManagementVersion(); // re-render on user-management store writes
   const tid = runtime.tenant?.id ?? "platform";
   const currency = runtime.tenant?.currency ?? "USD";
@@ -336,6 +336,14 @@ export function UserManagementPage() {
         icon={Users}
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => navigate("team-roles", { tab: "roles" })}
+            >
+              <ShieldCheck className="mr-1 h-4 w-4" /> Team &amp; Sub-Admin Roles
+            </Button>
             <Button
               size="sm"
               variant="outline"

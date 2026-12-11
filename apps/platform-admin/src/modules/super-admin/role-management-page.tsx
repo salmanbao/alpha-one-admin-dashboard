@@ -155,7 +155,7 @@ export function RoleManagementPage() {
       />
       <PageContent>
         <div className="grid gap-4 mb-6 sm:flex sm:items-center sm:justify-between">
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Button
               size="sm"
               variant="outline"
@@ -171,6 +171,14 @@ export function RoleManagementPage() {
               className="flex items-center gap-2"
             >
               <Lock className="h-4 w-4" /> Manage permissions
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => navigate("platform-prop-firm-roles")}
+              className="flex items-center gap-2"
+            >
+              <Shield className="h-4 w-4" /> Prop Firm Role Governance
             </Button>
           </div>
           <Select value={appFilter} onValueChange={setAppFilter}>

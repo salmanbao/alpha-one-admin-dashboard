@@ -70,6 +70,13 @@ export function PlatformRolesPage() {
         icon={ShieldCheck}
         actions={
           <>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => navigate("platform-prop-firm-roles")}
+            >
+              Prop Firm Roles
+            </Button>
             {/* Role editor lives behind Platform Roles */}
             <Button size="sm" variant="outline" onClick={() => navigate("role-management")}>
               Role editor

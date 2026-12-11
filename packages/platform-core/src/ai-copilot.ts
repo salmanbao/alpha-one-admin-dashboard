@@ -4139,22 +4139,143 @@ function buildPlanFromStory(
     }
 
     case "prop_manage_team_roles": {
+      const wantsCreateRole = /\b(create|new|add|define|configure)\b.*\b(role|sub-admin|sub admin|super-admin|super admin|rbac)\b/i.test(lower);
+      const wantsInvite = /\b(invite|onboard|add)\b.*\b(staff|member|operator|manager|user)\b|@/i.test(lower);
+      const wantsMatrix = /\b(matrix|compare|comparison|audit|least privilege|entitlement)\b/i.test(lower);
+      const action = wantsCreateRole
+        ? "create_role"
+        : wantsInvite
+          ? "invite_staff"
+          : wantsMatrix
+            ? "audit_matrix"
+            : "view_roster";
+
+      const detectedRoleType = /\bsuper[- ]?admin\b/i.test(lower)
+        ? "super-admin"
+        : /\brisk\b/i.test(lower)
+          ? "risk-manager"
+          : /\bfinance|payout|treasury\b/i.test(lower)
+            ? "finance-manager"
+            : /\bsupport|crm\b/i.test(lower)
+              ? "support-lead"
+              : /\bviewer|read[- ]?only|auditor\b/i.test(lower)
+                ? "viewer"
+                : /\boperator\b/i.test(lower)
+                  ? "operator"
+                  : "sub-admin";
+
+      const detectedPreset =
+        detectedRoleType === "super-admin"
+          ? "full-rw"
+          : detectedRoleType === "risk-manager"
+            ? "risk-ops"
+            : detectedRoleType === "finance-manager"
+              ? "finance-ops"
+              : detectedRoleType === "support-lead"
+                ? "support-ops"
+                : detectedRoleType === "viewer"
+                  ? "read-only"
+                  : "sub-admin";
+
+      const emailMatch = prompt.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i);
+      const quotedMatch = prompt.match(/["“]([^"”]{2,50})["”]/);
+      const defaultRoleName =
+        quotedMatch?.[1] ??
+        (detectedRoleType === "risk-manager"
+          ? "Senior Risk Sub-Admin"
+          : detectedRoleType === "finance-manager"
+            ? "Treasury & Payouts Sub-Admin"
+            : detectedRoleType === "support-lead"
+              ? "Support Operations Lead"
+              : detectedRoleType === "viewer"
+                ? "Compliance Read-Only Auditor"
+                : detectedRoleType === "super-admin"
+                  ? "Regional Super Admin"
+                  : "Operations Sub-Admin");
+
+      requiresConfirmation = action === "create_role" || action === "invite_staff";
       parameters = [
         {
           key: "action",
-          label: "Team Management Action",
+          label: "Team & Access Workflow",
           type: "select",
-          value: "view_roster",
+          value: action,
           options: [
-            { value: "view_roster", label: "View Staff Roster & Access" },
-            { value: "invite_staff", label: "Invite New Staff Operator" },
-            { value: "create_role", label: "Create Custom RBAC Role" },
+            { value: "view_roster", label: "Review Staff Roster & Roles" },
+            { value: "create_role", label: "Create Custom Role with R/W Matrix" },
+            { value: "invite_staff", label: "Invite Staff Operator (2FA)" },
+            { value: "audit_matrix", label: "Audit Permission Matrix & Gaps" },
           ],
+        },
+        {
+          key: "roleName",
+          label: "Role Title (for Create Role)",
+          type: "text",
+          value: defaultRoleName,
+        },
+        {
+          key: "roleType",
+          label: "Role Classification",
+          type: "select",
+          value: detectedRoleType,
+          options: [
+            { value: "super-admin", label: "Super Admin" },
+            { value: "sub-admin", label: "Sub-Admin" },
+            { value: "risk-manager", label: "Risk Manager" },
+            { value: "finance-manager", label: "Finance Manager" },
+            { value: "support-lead", label: "Support Lead" },
+            { value: "operator", label: "Desk Operator" },
+            { value: "viewer", label: "Read-Only Auditor" },
+            { value: "custom", label: "Custom Policy" },
+          ],
+        },
+        {
+          key: "preset",
+          label: "Module Permission Preset",
+          type: "select",
+          value: detectedPreset,
+          options: [
+            { value: "sub-admin", label: "Delegated Sub-Admin (12R / 11W)" },
+            { value: "full-rw", label: "Full Super-Admin (12R / 12W)" },
+            { value: "risk-ops", label: "Risk Operations (6R / 2W)" },
+            { value: "finance-ops", label: "Finance & Payouts (5R / 2W)" },
+            { value: "support-ops", label: "Support & CRM (6R / 1W)" },
+            { value: "read-only", label: "Read-Only Audit (12R / 0W)" },
+          ],
+        },
+        {
+          key: "staffName",
+          label: "Staff Name (for Invite)",
+          type: "text",
+          value: "Jordan Blake",
+        },
+        {
+          key: "staffEmail",
+          label: "Corporate Email (for Invite)",
+          type: "text",
+          value: emailMatch?.[0] ?? "jordan.blake@alphacapital.io",
         },
       ];
       steps = [
-        { id: "s1", title: "Read staff roster & custom role matrix", detail: "Audit active operators and granular resource permissions.", status: "ready" },
-        { id: "s2", title: "Open Team & Access management console", detail: "Manage staff invitations and module read/write scopes.", status: "pending" },
+        {
+          id: "s1",
+          title: "Load firm staff roster, roles, and module entitlements",
+          detail: "Check existing RBAC policies, platform-synced templates, and active tenant modules.",
+          status: "ready",
+        },
+        {
+          id: "s2",
+          title:
+            action === "create_role"
+              ? `Provision "${defaultRoleName}" with ${detectedPreset} R/W scope`
+              : action === "invite_staff"
+                ? "Dispatch 2FA-enforced staff invitation & record audit trail"
+                : action === "audit_matrix"
+                  ? "Audit least-privilege matrix & tenant module entitlement gaps"
+                  : "Summarize active operators and defined RBAC roles",
+          detail: "Persist updates to Team & Role Access store and log to firm audit trail.",
+          status: "pending",
+        },
       ];
       break;
     }

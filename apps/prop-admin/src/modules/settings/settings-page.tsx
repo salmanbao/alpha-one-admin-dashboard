@@ -90,6 +90,7 @@ const SETTINGS_CARDS: SettingsCardSpec[] = [
   { id: "social-media", title: "Social Media Links", description: "Configure footer social links and sharing channels.", icon: Share2, viewId: "social-media-links", category: "Branding" },
 
   // Security
+  { id: "team-roles", title: "Team & Role Access", description: "Create sub-admin/super-admin roles with granular Read & Write module permissions.", icon: Users, viewId: "team-roles", category: "Security" },
   { id: "users", title: "User Management", description: "Tenant users, group membership, role assignments, status.", icon: UsersRound, viewId: "user-management", category: "Security" },
   { id: "tokens", title: "API Tokens", description: "Long-lived API tokens with scoped permissions and rotation.", icon: KeyRound, viewId: "token-management", category: "Security" },
   { id: "device-activities", title: "Device Activities", description: "Login device fingerprinting, IP history, session audit.", icon: Fingerprint, viewId: "device-activities", category: "Security" },
@@ -829,12 +830,25 @@ function ModulesTab() {
 }
 
 function RolesTab() {
+  const { navigate } = usePlatform();
   const roles = allRoles;
   return (
     <Card>
-      <CardHeader><span className="text-sm font-medium">Roles & Permissions</span></CardHeader>
+      <CardHeader className="flex flex-row items-center justify-between gap-2">
+        <span className="text-sm font-medium">Roles &amp; Permissions</span>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          className="h-7 gap-1 text-xs"
+          onClick={() => navigate("team-roles", { tab: "roles" })}
+        >
+          Manage Sub-Admin &amp; Custom Roles
+          <ChevronRight className="h-3.5 w-3.5" />
+        </Button>
+      </CardHeader>
       <CardContent className="space-y-3">
-        <p className="text-xs text-muted-foreground">Roles map to explicit permissions. Visibility is controlled by permissions, not role names (spec section 12).</p>
+        <p className="text-xs text-muted-foreground">Baseline system permission mappings below. Use the full Team &amp; Role Access console to create custom sub-admin roles, configure per-module Read/Write matrices, and assign firm staff.</p>
         <div className="space-y-2">
           {roles.map((r) => (
             <div key={r.id} className="rounded-md border p-3">

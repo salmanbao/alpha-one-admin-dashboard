@@ -4,7 +4,7 @@
  * and define granular read/write module resource access.
  */
 
-import { Users, Shield, UserCog } from "lucide-react";
+import { Users, Shield, UserCog, Table2 } from "lucide-react";
 import type { FrontendModule, NavigationItem, RouteDefinition } from "@/lib/platform/types";
 
 const navigation: NavigationItem[] = [
@@ -16,8 +16,9 @@ const navigation: NavigationItem[] = [
     href: "team-roles",
     permission: "users.manage",
     children: [
-      { id: "team.staff", label: "Staff Members", href: "team-roles", icon: Users, permission: "users.manage" },
-      { id: "team.roles", label: "Roles & Permissions", href: "team-roles?tab=roles", icon: Shield, permission: "users.manage" },
+      { id: "team.staff", label: "Staff & Sub-Admins", href: "team-roles", icon: Users, permission: "users.manage" },
+      { id: "team.roles", label: "Roles & Resource Access", href: "team-roles?tab=roles", icon: Shield, permission: "users.manage" },
+      { id: "team.matrix", label: "Permission Matrix", href: "team-roles?tab=matrix", icon: Table2, permission: "users.manage" },
     ],
   },
 ];

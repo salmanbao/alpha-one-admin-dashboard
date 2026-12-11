@@ -61,7 +61,10 @@ const SEED_USERS: TenantUser[] = seedUsers
 function readRaw(): TenantUser[] {
   if (typeof window === "undefined") return SEED_USERS.map((u) => ({ ...u }));
   try {
-    const stored = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? "[]");
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return SEED_USERS.map((u) => ({ ...u }));
+    const stored = JSON.parse(raw);
+    if (!Array.isArray(stored)) return SEED_USERS.map((u) => ({ ...u }));
     return stored.filter(
       (u): u is TenantUser =>
         !!u &&

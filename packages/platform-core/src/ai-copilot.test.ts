@@ -285,6 +285,25 @@ test("all 24 prop_admin task directory sample prompts and slash commands map wit
   assert.equal(splitHoldPlan.intentId, "prop_manage_profit_split_holds");
   assert.equal(splitHoldPlan.parameters.find((p) => p.key === "releaseHold")?.value, true);
   assert.equal(splitHoldPlan.parameters.find((p) => p.key === "accountId")?.value, "ACC-10008");
+
+  const createRolePlan = planCopilotPrompt(
+    "prop_admin",
+    'Create a "Risk Desk Sub-Admin" role with risk read/write access',
+  );
+  assert.equal(createRolePlan.intentId, "prop_manage_team_roles");
+  assert.equal(createRolePlan.requiresConfirmation, true);
+  assert.equal(createRolePlan.parameters.find((p) => p.key === "action")?.value, "create_role");
+  assert.equal(createRolePlan.parameters.find((p) => p.key === "roleName")?.value, "Risk Desk Sub-Admin");
+  assert.equal(createRolePlan.parameters.find((p) => p.key === "roleType")?.value, "risk-manager");
+
+  const inviteStaffPlan = planCopilotPrompt(
+    "prop_admin",
+    "Invite staff operator maya@alphacapital.io as finance manager",
+  );
+  assert.equal(inviteStaffPlan.intentId, "prop_manage_team_roles");
+  assert.equal(inviteStaffPlan.requiresConfirmation, true);
+  assert.equal(inviteStaffPlan.parameters.find((p) => p.key === "action")?.value, "invite_staff");
+  assert.equal(inviteStaffPlan.parameters.find((p) => p.key === "staffEmail")?.value, "maya@alphacapital.io");
 });
 
 test("trader prompt parses lot sizing, battle duels, market analysis, news brief, and payout gating", () => {

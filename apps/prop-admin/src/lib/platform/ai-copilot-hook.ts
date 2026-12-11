@@ -70,6 +70,19 @@ import {
   updatePolicy,
 } from "@/lib/operator-security-store";
 import {
+  getTeamRolesStoreSnapshot,
+  createCustomRole,
+  inviteStaffMember,
+  buildPropPermissionsPreset,
+  computePropRoleCoverage,
+  computePropEntitlementGaps,
+  validatePropRoleInput,
+  validateStaffInviteInput,
+  PROP_ROLE_TYPE_META,
+  isValidPropRoleType,
+  type PropPermissionPresetId,
+} from "@/lib/team-roles-store";
+import {
   addNewsWindow,
   addSymbolRestriction,
   getPreTradeStats,
@@ -1342,6 +1355,174 @@ export function usePropCopilotSurfaceProps(): Omit<
           };
         }
 
+        case "prop_manage_team_roles": {
+          const action = String(vals.action ?? "view_roster");
+          const store = getTeamRolesStoreSnapshot();
+
+          if (action === "create_role") {
+            const roleName = String(vals.roleName ?? "Operations Sub-Admin").trim() || "Operations Sub-Admin";
+            const roleType = isValidPropRoleType(vals.roleType) ? vals.roleType : "sub-admin";
+            const presetRaw = String(vals.preset ?? "sub-admin");
+            const validPresets: PropPermissionPresetId[] = [
+              "full-rw",
+              "sub-admin",
+              "risk-ops",
+              "finance-ops",
+              "support-ops",
+              "read-only",
+              "none",
+            ];
+            const preset: PropPermissionPresetId = validPresets.includes(
+              presetRaw as PropPermissionPresetId,
+            )
+              ? (presetRaw as PropPermissionPresetId)
+              : "sub-admin";
+            const permissions = buildPropPermissionsPreset(preset);
+            const input = {
+              name: roleName,
+              description: `${PROP_ROLE_TYPE_META[roleType].label} created via Copilot by ${actor}.`,
+              roleType,
+              color: PROP_ROLE_TYPE_META[roleType].defaultColor,
+              permissions,
+            };
+            const check = validatePropRoleInput(input, store.roles);
+            if (!check.valid) {
+              return {
+                ok: false,
+                headline: `Could not create role "${roleName}"`,
+                detail: check.errors.join(" "),
+                destinationLabel: "Open Roles & Access",
+                destinationTarget: "team-roles?tab=roles",
+              };
+            }
+            const created = createCustomRole(input);
+            const cov = computePropRoleCoverage(created);
+            recordAudit({
+              action: "Created prop firm role",
+              entity: "role",
+              entityId: created.id,
+              module: "settings",
+              summary: `${created.name} (${PROP_ROLE_TYPE_META[created.roleType].label}) — ${cov.readCount}R / ${cov.writeCount}W via Copilot`,
+              severity: created.roleType === "super-admin" ? "warning" : "info",
+            });
+            toast({
+              title: `Role "${created.name}" created`,
+              description: `${cov.readCount}/${cov.totalModules} Read · ${cov.writeCount}/${cov.totalModules} Write access configured.`,
+            });
+            return {
+              ok: true,
+              headline: `Created "${created.name}" (${PROP_ROLE_TYPE_META[created.roleType].label})`,
+              detail: `Configured with ${cov.readCount}/${cov.totalModules} Read and ${cov.writeCount}/${cov.totalModules} Write permissions across ${tenantName}.`,
+              metrics: [
+                { label: "Role Type", value: PROP_ROLE_TYPE_META[created.roleType].shortLabel },
+                { label: "Read Modules", value: `${cov.readCount}/${cov.totalModules}` },
+                { label: "Write Modules", value: `${cov.writeCount}/${cov.totalModules}` },
+              ],
+              destinationLabel: "Open Roles & Access",
+              destinationTarget: "team-roles?tab=roles",
+            };
+          }
+
+          if (action === "invite_staff") {
+            const staffName = String(vals.staffName ?? "Jordan Blake").trim() || "Jordan Blake";
+            const staffEmail = String(vals.staffEmail ?? "").trim().toLowerCase();
+            const roleType = isValidPropRoleType(vals.roleType) ? vals.roleType : "sub-admin";
+            const matchedRole =
+              store.roles.find((r) => r.roleType === roleType) ?? store.roles[0]!;
+            const check = validateStaffInviteInput(
+              {
+                name: staffName,
+                email: staffEmail,
+                roleId: matchedRole.id,
+                tenantAccess: `${tenantName} Operations Desk`,
+                tenantId,
+              },
+              store.staff,
+              store.roles,
+            );
+            if (!check.valid) {
+              return {
+                ok: false,
+                headline: "Staff invitation blocked",
+                detail: check.errors.join(" "),
+                destinationLabel: "Open Team & Access",
+                destinationTarget: "team-roles",
+              };
+            }
+            const invited = inviteStaffMember({
+              name: staffName,
+              email: staffEmail,
+              roleId: matchedRole.id,
+              tenantAccess: `${tenantName} Operations Desk`,
+              tenantId,
+            });
+            recordAudit({
+              action: "Invited prop firm operator",
+              entity: "staff",
+              entityId: invited.id,
+              module: "settings",
+              summary: `${invited.name} (${invited.email}) assigned ${invited.roleName} via Copilot`,
+              severity: "info",
+            });
+            toast({
+              title: "Staff invitation sent",
+              description: `${invited.name} invited as ${invited.roleName}.`,
+            });
+            return {
+              ok: true,
+              headline: `Invited ${invited.name} as ${invited.roleName}`,
+              detail: `2FA onboarding invite dispatched to ${invited.email} scoped to ${invited.tenantAccess}.`,
+              metrics: [
+                { label: "Operator", value: invited.name },
+                { label: "Assigned Role", value: invited.roleName },
+                { label: "Status", value: "INVITED" },
+              ],
+              destinationLabel: "Open Staff Roster",
+              destinationTarget: "team-roles",
+            };
+          }
+
+          if (action === "audit_matrix") {
+            const totalGaps = store.roles.reduce(
+              (sum, r) => sum + computePropEntitlementGaps(r, runtime.enabledModules).length,
+              0,
+            );
+            const privilegedRoles = store.roles.filter((r) =>
+              r.permissions.some(
+                (p) => p.canWrite && ["settings", "payouts", "risk"].includes(p.moduleId),
+              ),
+            ).length;
+            return {
+              ok: true,
+              headline: `Audited ${store.roles.length} RBAC roles across 12 modules (${privilegedRoles} privileged write roles)`,
+              detail: `${totalGaps} entitlement gap(s) detected against ${tenantName}'s ${runtime.enabledModules.length} enabled modules.`,
+              metrics: [
+                { label: "Defined Roles", value: String(store.roles.length) },
+                { label: "Privileged Write", value: String(privilegedRoles) },
+                { label: "Entitlement Gaps", value: String(totalGaps) },
+              ],
+              destinationLabel: "Open Permission Matrix",
+              destinationTarget: "team-roles?tab=matrix",
+            };
+          }
+
+          const activeCount = store.staff.filter((s) => s.status === "active").length;
+          const invitedCount = store.staff.filter((s) => s.status === "invited").length;
+          const platformCount = store.roles.filter((r) => r.source === "platform").length;
+          return {
+            ok: true,
+            headline: `${store.staff.length} staff operators · ${store.roles.length} granular RBAC roles`,
+            detail: `${activeCount} active, ${invitedCount} pending invite(s), and ${platformCount} Platform-synced role template(s) configured for ${tenantName}.`,
+            metrics: [
+              { label: "Active Staff", value: String(activeCount) },
+              { label: "Pending Invites", value: String(invitedCount) },
+              { label: "Defined Roles", value: String(store.roles.length) },
+            ],
+            destinationLabel: "Open Team & Access",
+            destinationTarget: "team-roles",
+          };
+        }
+
         default:
           return {
             ok: false,
@@ -1350,13 +1531,19 @@ export function usePropCopilotSurfaceProps(): Omit<
           };
       }
     },
-    [actor, effectivePolicy, tenantConfig.defaultScoringMetric, tenantId, tenantName],
+    [actor, effectivePolicy, runtime.enabledModules, tenantConfig.defaultScoringMetric, tenantId, tenantName],
   );
 
   const onNavigateDestination = useCallback(
     (target: string) => {
       if (!target) return;
-      navigate(target);
+      const [viewId, qs] = target.split("?");
+      if (qs) {
+        const params = Object.fromEntries(new URLSearchParams(qs));
+        navigate(viewId, params);
+      } else {
+        navigate(viewId);
+      }
     },
     [navigate],
   );

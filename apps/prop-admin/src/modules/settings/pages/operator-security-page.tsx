@@ -29,7 +29,7 @@ import {
 import { usePlatform } from "@/lib/platform/platform-context";
 
 export function OperatorSecurityPage() {
-  const { runtime } = usePlatform();
+  const { runtime, navigate } = usePlatform();
   const tid = runtime.tenant?.id ?? "platform";
   useSecurityVersion(); // re-render on any mutation
 
@@ -41,6 +41,16 @@ export function OperatorSecurityPage() {
       <PageHeader
         title="Operator Security Policy Pack"
         description="Password, session, 2FA, IP, SSO, and offboarding policies. Security event log (last 500) and enforcement helpers (`validatePassword`, `isIPAllowed`, `checkSessionTimeout`). All mutations persist and are audited."
+        actions={
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => navigate("team-roles", { tab: "roles" })}
+          >
+            Team &amp; Role Access Console
+          </Button>
+        }
       />
       <PageContent>
         <div className="grid gap-4 md:grid-cols-4">
