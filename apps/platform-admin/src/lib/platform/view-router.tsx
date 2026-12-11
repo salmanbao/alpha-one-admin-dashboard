@@ -869,6 +869,13 @@ export const viewRegistry: Record<string, ViewComponent> = {
       })),
     { loading: ViewSkeleton },
   ),
+  "platform-certificates": dynamic(
+    () =>
+      import("@/modules/super-admin/platform-certificates-page").then((m) => ({
+        default: m.PlatformCertificatesPage,
+      })),
+    { loading: ViewSkeleton },
+  ),
 };
 
 export function resolveView(viewId: string): ViewComponent | null {

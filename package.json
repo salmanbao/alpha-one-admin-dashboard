@@ -20,5 +20,10 @@
     "start:prop-admin": "npm run start --workspace=apps/prop-admin",
     "lint:prop-admin": "npm run lint --workspace=apps/prop-admin",
     "build:platform-admin": "npm run build --workspace=apps/platform-admin"
+  },
+  "dependencies": {
+    "@types/qrcode": "^1.5.6",
+    "jspdf": "^4.2.1",
+    "qrcode": "^1.5.4"
   }
 }

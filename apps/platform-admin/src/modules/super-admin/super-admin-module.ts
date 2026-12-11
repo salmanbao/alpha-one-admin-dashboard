@@ -67,6 +67,7 @@ import {
   Funnel,
   Timer,
   Swords,
+  Award,
 } from "lucide-react";
 import type { FrontendModule, NavigationItem, RouteDefinition } from "@/lib/platform/types";
 
@@ -179,6 +180,7 @@ const navigation: NavigationItem[] = [
       // ───────── Governance ─────────
       { id: "super.platform-roles", label: "Platform Roles", href: "platform-roles", icon: Settings2, application: ["super-admin"], group: "Governance" },
       { id: "super.prop-firm-roles", label: "Prop Firm Role Templates", href: "platform-prop-firm-roles", icon: ShieldCheck, application: ["super-admin"], group: "Governance" },
+      { id: "super.certificates", label: "Certificate Governance", href: "platform-certificates", icon: Award, application: ["super-admin"], group: "Governance" },
       { id: "super.staff", label: "Platform Staff", href: "platform-staff", icon: Users, application: ["super-admin"], group: "Governance" },
       { id: "super.residency", label: "Data Residency", href: "residency-report", icon: Globe, application: ["super-admin"], group: "Governance" },
       { id: "super.pending-tasks", label: "Pending Tasks", href: "pending-tasks", icon: AlertTriangle, application: ["super-admin"], group: "Operations" },
@@ -360,6 +362,7 @@ const routes: RouteDefinition[] = [
   { path: "broker-servers", viewId: "broker-servers", label: "Trading Servers & Bridges", application: ["super-admin"] },
   { path: "battle-arena", viewId: "battle-arena", label: "Battle Arena Governance", application: ["super-admin"] },
   { path: "platform-prop-firm-roles", viewId: "platform-prop-firm-roles", label: "Prop Firm Role Templates & Access Governance", application: ["super-admin"] },
+  { path: "platform-certificates", viewId: "platform-certificates", label: "Certificate Governance", application: ["super-admin"] },
   { path: "ai-copilot", viewId: "ai-copilot", label: "AI Task Copilot", application: ["super-admin"] },
 ];
 

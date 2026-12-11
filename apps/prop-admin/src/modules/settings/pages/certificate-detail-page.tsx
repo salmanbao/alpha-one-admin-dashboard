@@ -1,65 +1,13 @@
 "use client";
 
-/**
- * Certificate Detail Page — single issued certificate view + edit form.
- *
- * Reached from the Issued Certificates list (3-dot menu → View Certificate)
- * or directly via router.params.id. Breadcrumb: Certificates > [Certificate ID].
- *
- * Layout follows the AGENTS.md progressive disclosure principle: the form is
- * read-only by default with an "Edit" toggle that unlocks the editable
- * fields (Certificate Type, Template, Linked Withdrawal, Status). Account,
- * Trader Name, Challenge Name, Created Date, and Certificate URL remain
- * read-only — they reflect data set when the certificate was issued.
- *
- * Destructive "Delete Certificate" action requires an AlertDialog
- * confirmation per AGENTS.md. Save variants (Save / Save & add another /
- * Save & continue editing) match the established pattern on
- * certificate-management-page and other settings detail editors.
- *
- * Terra palette — emerald / amber / rose accents, no blue / indigo.
- */
-
-import { useMemo, useState } from "react";
-import { usePlatform } from "@/lib/platform/platform-context";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import {
-  getTenantTraders,
-  traders as allTraders,
-  getCertificateTemplates,
-  type CertificateTemplate,
-  type Trader,
-} from "@/lib/platform/mock-data";
-import {
-  CERT_TYPES,
-  getIssuedCertificate,
-  getIssuedCertificates,
-  type CertStatus,
-  type CertType,
-  type IssuedCertificate,
-} from "@/modules/settings/pages/certificates-issued-page";
-import { Page, PageContent } from "@/components/platform/page";
-import { ExplainableStateBadge } from "@/components/platform/state-explanations";
-import { formatCurrency, StatusBadge } from "@/components/platform/status";
-import {
-  Breadcrumb,
-  BreadcrumbItem,
-  BreadcrumbLink,
-  BreadcrumbList,
-  BreadcrumbPage,
-  BreadcrumbSeparator,
-} from "@/components/ui/breadcrumb";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Separator } from "@/components/ui/separator";
-import { Badge } from "@/components/ui/badge";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+  buildVerificationUrl,
+  CERT_TYPE_LABELS,
+  createDefaultCertFields,
+  formatCertDate,
+  type CertTemplateRecord,
+} from "@pfaas/platform-core";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -69,683 +17,582 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
-import { LabelWithHelp } from "@/components/platform/contextual-help";
-import { toast } from "@/hooks/use-toast";
-import { cn } from "@/lib/utils";
+  Button,
+  CertificateCanvas,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  Input,
+  Label,
+  Separator,
+  StatusBadge,
+  Textarea,
+} from "@pfaas/ui";
+import { usePlatform } from "@/lib/platform/platform-context";
+import { recordAudit } from "@/lib/audit";
 import {
-  Award,
-  Pencil,
-  Save,
-  Plus,
-  Check,
-  Trash2,
-  ExternalLink,
+  deletePropCertificate,
+  getPropCertsServerSnapshot,
+  getPropCertsSnapshot,
+  recordCertificateEmailResent,
+  reinstatePropCertificate,
+  reissuePropCertificate,
+  revokePropCertificate,
+  subscribePropCerts,
+  updatePropCertificate,
+} from "@/lib/certificates-store";
+import { Page, PageContent, PageHeader } from "@/components/platform/page";
+import { toast } from "@/hooks/use-toast";
+import {
+  ArrowLeft,
   Copy,
-  ChevronRight,
-  ScrollText,
-  User,
-  Trophy,
-  CreditCard,
-  Calendar,
+  Mail,
+  RefreshCw,
+  RotateCcw,
+  Save,
   ShieldAlert,
+  Trash2,
 } from "lucide-react";
 
-/* ------------------------------------------------------------------ */
-/* Local helpers                                                       */
-/* ------------------------------------------------------------------ */
+export function CertificateDetailPage({ params }: { params?: Record<string, string> }) {
+  const { user, navigate } = usePlatform();
+  const actorName = user?.name ?? "Firm Administrator";
 
-/** Account (trader) options for the Account dropdown. */
-function getAccountOptions(tid: string): Trader[] {
-  const tenantTraders = getTenantTraders(tid);
-  const pool = tenantTraders.length > 0 ? tenantTraders : allTraders;
-  // De-duplicate by email and cap at 20 for the dropdown.
-  const seen = new Set<string>();
-  const out: Trader[] = [];
-  for (const t of pool) {
-    if (seen.has(t.email)) continue;
-    seen.add(t.email);
-    out.push(t);
-    if (out.length >= 20) break;
-  }
-  return out;
-}
+  const state = useSyncExternalStore(
+    subscribePropCerts,
+    getPropCertsSnapshot,
+    getPropCertsServerSnapshot,
+  );
 
-/** Mock linked withdrawals list. */
-function getWithdrawalOptions(cert: IssuedCertificate) {
-  const base = [
-    { id: `wd-${1000 + (cert.id.length % 200)}`, amount: cert.withdrawalAmount },
-    { id: `wd-${2000 + (cert.id.length % 200)}`, amount: cert.withdrawalAmount + 1250 },
-    { id: `wd-${3000 + (cert.id.length % 200)}`, amount: cert.withdrawalAmount + 2750 },
-  ];
-  // Ensure the certificate's own withdrawal id is always selectable.
-  if (cert.withdrawalId && !base.some((w) => w.id === cert.withdrawalId)) {
-    base.unshift({ id: cert.withdrawalId, amount: cert.withdrawalAmount });
-  }
-  return base;
-}
+  const requestedId = params?.id ?? "";
+  const cert = useMemo(
+    () => state.issued.find((c) => c.id === requestedId) ?? state.issued[0] ?? null,
+    [state.issued, requestedId],
+  );
 
-/** Tone for the Certificate Type badge (read-only display). */
-function certTypeTone(
-  certType: CertType,
-): "info" | "warning" | "success" | "muted" {
-  switch (certType) {
-    case "Challenge Passed":
-      return "success";
-    case "Funded Trader":
-      return "info";
-    case "Competition Winner":
-      return "warning";
-    default:
-      return "muted";
-  }
-}
+  const [traderName, setTraderName] = useState(cert?.traderName ?? "");
+  const [traderEmail, setTraderEmail] = useState(cert?.traderEmail ?? "");
+  const [accountId, setAccountId] = useState(cert?.accountId ?? "");
+  const [accountSize, setAccountSize] = useState(cert?.accountSize ?? "");
+  const [challengeName, setChallengeName] = useState(cert?.challengeName ?? "");
+  const [payoutAmount, setPayoutAmount] = useState(cert?.payoutAmount ?? "");
+  const [profitSplit, setProfitSplit] = useState(cert?.profitSplit ?? "");
+  const [metricDisplay, setMetricDisplay] = useState(cert?.metricDisplay ?? "");
+  const [notes, setNotes] = useState(cert?.notes ?? "");
 
-/** Icon for a Certificate Type. */
-function certTypeIcon(certType: CertType) {
-  switch (certType) {
-    case "Funded Trader":
-      return Award;
-    case "Competition Winner":
-      return Trophy;
-    case "Challenge Passed":
-    default:
-      return Check;
-  }
-}
-
-/* ------------------------------------------------------------------ */
-/* Page component                                                      */
-/* ------------------------------------------------------------------ */
-
-export function CertificateDetailPage() {
-  const { runtime, navigate, router } = usePlatform();
-  const tid = runtime.tenant?.id ?? "platform";
-  const currency = runtime.tenant?.currency ?? "USD";
-
-  const id = router.params.id ?? "";
-  const seedCert = useMemo(() => getIssuedCertificate(id, tid), [id, tid]);
-
-  // Working copy — local state so edits don't mutate mock data.
-  const [working, setWorking] = useState<IssuedCertificate>(seedCert);
-  const [editing, setEditing] = useState(false);
+  const [revokeOpen, setRevokeOpen] = useState(false);
+  const [revokeReason, setRevokeReason] = useState("");
+  const [revokeError, setRevokeError] = useState("");
   const [deleteOpen, setDeleteOpen] = useState(false);
 
-  // Recompute working when the seed changes (e.g. navigating to another id).
-  // useEffect-less sync via key prop on the inner form below avoids stale
-  // state when the user navigates between certificates.
-  const accounts = useMemo(() => getAccountOptions(tid), [tid]);
-  const templates = useMemo(() => getCertificateTemplates(), []);
-  const withdrawals = useMemo(() => getWithdrawalOptions(seedCert), [seedCert]);
+  useEffect(() => {
+    if (!cert) return;
+    setTraderName(cert.traderName);
+    setTraderEmail(cert.traderEmail);
+    setAccountId(cert.accountId);
+    setAccountSize(cert.accountSize);
+    setChallengeName(cert.challengeName);
+    setPayoutAmount(cert.payoutAmount);
+    setProfitSplit(cert.profitSplit);
+    setMetricDisplay(cert.metricDisplay);
+    setNotes(cert.notes ?? "");
+  }, [cert?.id]);
 
-  const update = (patch: Partial<IssuedCertificate>) =>
-    setWorking((w) => ({ ...w, ...patch }));
+  const template: CertTemplateRecord | null = useMemo(() => {
+    if (!cert) return null;
+    const match = state.templates.find((t) => t.id === cert.templateId);
+    if (match) return match;
+    const theme = cert.certType === "payout" ? "obsidian-exec" : "classic-gold";
+    return {
+      id: cert.templateId,
+      name: cert.templateName,
+      description: "",
+      certType: cert.certType,
+      triggerEvent: "manual",
+      theme,
+      scope: "firm_local",
+      publishedToFirms: false,
+      version: 1,
+      active: true,
+      autoIssueOnTrigger: false,
+      fields: createDefaultCertFields(cert.certType, theme),
+      qr: { enabled: true, x: 83, y: 77, size: 112, showLabel: true },
+      signatory: {
+        enabled: true,
+        name: "Claire Henderson",
+        title: "Managing Director",
+        signatureStyle: "script",
+      },
+      updatedAt: cert.issuedAt,
+      updatedBy: cert.issuedBy,
+    };
+  }, [cert, state.templates]);
 
-  const onToggleEdit = () => {
-    if (editing) {
-      // Discard changes on cancel-style toggle off.
-      setWorking(seedCert);
-    }
-    setEditing((e) => !e);
-  };
+  if (!cert || !template) {
+    return (
+      <Page>
+        <PageHeader
+          title="Certificate Not Found"
+          description="The requested certificate record could not be located."
+          actions={
+            <Button variant="outline" size="sm" onClick={() => navigate("certificates-issued")}>
+              <ArrowLeft className="mr-1.5 h-4 w-4" />
+              Back to Registry
+            </Button>
+          }
+        />
+      </Page>
+    );
+  }
 
-  const onSave = () => {
-    setEditing(false);
-    toast({
-      title: "Certificate updated",
-      description: `Changes to ${working.id} were saved.`,
+  const verificationUrl = buildVerificationUrl(
+    cert.verificationCode,
+    state.policy.verificationDomainPattern,
+    cert.tenantName,
+  );
+
+  const handleSave = (e: React.FormEvent) => {
+    e.preventDefault();
+    const updated = updatePropCertificate(cert.id, {
+      traderName: traderName.trim(),
+      traderEmail: traderEmail.trim(),
+      accountId: accountId.trim(),
+      accountSize: accountSize.trim(),
+      challengeName: challengeName.trim(),
+      payoutAmount: payoutAmount.trim(),
+      profitSplit: profitSplit.trim(),
+      metricDisplay: metricDisplay.trim(),
+      notes: notes.trim() || undefined,
     });
-  };
-
-  const onSaveAndContinue = () => {
-    toast({
-      title: "Changes saved",
-      description: `Certificate ${working.id} updated. Continuing edits.`,
-    });
-  };
-
-  const onSaveAndAdd = () => {
-    toast({
-      title: "Certificate saved",
-      description: "Redirecting to a fresh certificate form (demo).",
-    });
-    // The "new certificate form" view isn't implemented yet — the Issued
-    // Certificates list page is the closest parent. We navigate there so the
-    // operator can use the "Issue Certificate" button to start a new record.
-    navigate("certificates-issued");
-  };
-
-  const onDelete = () => {
-    setDeleteOpen(false);
-    toast({
-      title: "Certificate deleted",
-      description: `${working.id} was permanently deleted.`,
-      // tone: "destructive" — the platform toast API doesn't expose a tone
-      // prop in this version; the description carries the gravity.
-    });
-    navigate("certificates-issued");
-  };
-
-  const onCopyUrl = async () => {
-    try {
-      if (navigator?.clipboard?.writeText) {
-        await navigator.clipboard.writeText(working.certUrl);
-        toast({
-          title: "URL copied",
-          description: "Certificate URL copied to clipboard.",
-        });
-      } else {
-        throw new Error("Clipboard API unavailable");
-      }
-    } catch {
+    if (updated) {
+      recordAudit({
+        action: "Updated issued certificate",
+        entity: "certificate",
+        entityId: updated.id,
+        summary: `Updated metadata and recomputed seal (${updated.fingerprint}) for ${updated.verificationCode}.`,
+      });
       toast({
-        title: "Couldn't copy automatically",
-        description: "Copy the URL manually from the field below.",
+        title: "Certificate saved",
+        description: `Persisted changes and updated seal ${updated.fingerprint}.`,
       });
     }
   };
 
-  const onAccountChange = (email: string) => {
-    const t = accounts.find((a) => a.email === email);
-    if (!t) return;
-    update({
-      accountEmail: t.email,
-      traderName: t.name,
-      traderId: t.id,
+  const handleConfirmRevoke = () => {
+    const res = revokePropCertificate(cert.id, revokeReason, actorName);
+    if (!res.ok) {
+      setRevokeError(res.error);
+      return;
+    }
+    recordAudit({
+      action: "Revoked trader certificate",
+      entity: "certificate",
+      entityId: cert.id,
+      summary: `Revoked ${cert.verificationCode}: ${res.certificate.revokedReason}`,
+      severity: "warning",
     });
-  };
-
-  const onWithdrawalChange = (wdId: string) => {
-    const wd = withdrawals.find((w) => w.id === wdId);
-    if (!wd) return;
-    update({ withdrawalId: wd.id, withdrawalAmount: wd.amount });
+    setRevokeOpen(false);
+    setRevokeReason("");
+    setRevokeError("");
+    toast({
+      title: "Certificate revoked",
+      description: `${cert.verificationCode} is now flagged revoked.`,
+    });
   };
 
   return (
     <Page>
-      {/* Breadcrumb */}
-      <Breadcrumb>
-        <BreadcrumbList>
-          <BreadcrumbItem>
-            <BreadcrumbLink
-              asChild
-              className="cursor-pointer text-muted-foreground"
-            >
-              <button
-                type="button"
-                onClick={() => navigate("certificates-issued")}
-              >
-                Certificates
-              </button>
-            </BreadcrumbLink>
-          </BreadcrumbItem>
-          <BreadcrumbSeparator>
-            <ChevronRight className="h-3.5 w-3.5" />
-          </BreadcrumbSeparator>
-          <BreadcrumbItem>
-            <BreadcrumbPage className="font-mono text-xs">
-              {working.id}
-            </BreadcrumbPage>
-          </BreadcrumbItem>
-        </BreadcrumbList>
-      </Breadcrumb>
-
-      {/* Header row */}
-      <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
-        <div className="flex items-start gap-3">
-          <div className="rounded-lg border bg-muted p-2">
-            <Award className="h-5 w-5 text-foreground" />
-          </div>
-          <div>
-            <h1 className="text-xl font-semibold tracking-tight text-foreground">
-              {working.traderName}
-              <span className="ml-2 text-sm font-normal text-muted-foreground">
-                · {working.id}
-              </span>
-            </h1>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {working.challengeName} · {working.certType}
-            </p>
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <ExplainableStateBadge
-            status={working.status}
-            entityType="certificate"
-            detail={`Certificate URL: ${working.certUrl}`}
-          />
-          <Badge variant="outline" className="capitalize">
-            {working.certType}
-          </Badge>
-          <Button
-            size="sm"
-            variant={editing ? "default" : "outline"}
-            onClick={onToggleEdit}
-            aria-pressed={editing}
-          >
-            {editing ? (
-              <>
-                <Check className="h-3.5 w-3.5" /> Done
-              </>
-            ) : (
-              <>
-                <Pencil className="h-3.5 w-3.5" /> Edit
-              </>
-            )}
-          </Button>
-        </div>
-      </div>
-
-      <PageContent>
-        {/* Key remount on id change so local working state resets */}
-        <CertificateForm
-          key={seedCert.id}
-          working={working}
-          editing={editing}
-          accounts={accounts}
-          templates={templates}
-          withdrawals={withdrawals}
-          currency={currency}
-          onAccountChange={onAccountChange}
-          onWithdrawalChange={onWithdrawalChange}
-          onFieldChange={update}
-          onCopyUrl={onCopyUrl}
-        />
-
-        <Separator />
-
-        {/* Bottom action bar — one primary action + destructive w/ confirm */}
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
-            <AlertDialogTrigger asChild>
-              <Button
-                size="sm"
-                variant="outline"
-                className="text-rose-700 hover:bg-rose-50 hover:text-rose-800 dark:text-rose-400 dark:hover:bg-rose-950"
-              >
-                <Trash2 className="h-3.5 w-3.5" /> Delete Certificate
-              </Button>
-            </AlertDialogTrigger>
-            <AlertDialogContent>
-              <AlertDialogHeader>
-                <AlertDialogTitle className="flex items-center gap-2">
-                  <ShieldAlert className="h-5 w-5 text-rose-600" />
-                  Delete certificate?
-                </AlertDialogTitle>
-                <AlertDialogDescription>
-                  The certificate will be permanently deleted. The trader
-                  will lose access to their certificate URL.
-                </AlertDialogDescription>
-              </AlertDialogHeader>
-              <AlertDialogFooter>
-                <AlertDialogCancel>Cancel</AlertDialogCancel>
-                <AlertDialogAction
-                  className={cn(
-                    "bg-rose-600 text-white hover:bg-rose-700 dark:bg-rose-700 dark:hover:bg-rose-800",
-                  )}
-                  onClick={onDelete}
-                >
-                  Delete permanently
-                </AlertDialogAction>
-              </AlertDialogFooter>
-            </AlertDialogContent>
-          </AlertDialog>
-
+      <PageHeader
+        title={`Certificate ${cert.verificationCode}`}
+        description={`${CERT_TYPE_LABELS[cert.certType]} · Issued ${formatCertDate(cert.issuedAt)} by ${cert.issuedBy}`}
+        actions={
           <div className="flex flex-wrap items-center gap-2">
-            <Button size="sm" variant="outline" onClick={onSaveAndAdd}>
-              <Plus className="h-3.5 w-3.5" /> Save and add another
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => navigate("certificates-issued")}
+            >
+              <ArrowLeft className="mr-1.5 h-4 w-4" />
+              Registry
             </Button>
-            <Button size="sm" variant="outline" onClick={onSaveAndContinue}>
-              <Save className="h-3.5 w-3.5" /> Save and continue editing
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                void navigator.clipboard?.writeText(verificationUrl);
+                toast({
+                  title: "Verification URL copied",
+                  description: verificationUrl,
+                });
+              }}
+            >
+              <Copy className="mr-1.5 h-3.5 w-3.5" />
+              Copy Verify Link
             </Button>
-            <Button size="sm" onClick={onSave}>
-              <Save className="h-3.5 w-3.5" /> Save
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                const updated = recordCertificateEmailResent(cert.id);
+                if (updated) {
+                  recordAudit({
+                    action: "Resent certificate email",
+                    entity: "certificate",
+                    entityId: cert.id,
+                    summary: `Resent ${cert.verificationCode} to ${cert.traderEmail}.`,
+                  });
+                  toast({
+                    title: "Email resent",
+                    description: `Delivered to ${cert.traderEmail} (count: ${updated.emailSentCount}).`,
+                  });
+                }
+              }}
+            >
+              <Mail className="mr-1.5 h-3.5 w-3.5" />
+              Resend Email
             </Button>
+          </div>
+        }
+      />
+
+      <PageContent className="space-y-6">
+        <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
+          {/* LEFT: LIVE RENDERED CERTIFICATE + LIFECYCLE CONTROLS */}
+          <div className="space-y-4 xl:col-span-7">
+            <div className="rounded-lg border border-border bg-card p-5 space-y-4">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5">
+                  <StatusBadge
+                    tone={
+                      cert.status === "active"
+                        ? "success"
+                        : cert.status === "revoked"
+                          ? "danger"
+                          : "warning"
+                    }
+                  >
+                    {cert.status.toUpperCase()}
+                  </StatusBadge>
+                  <span className="font-mono text-xs text-muted-foreground">
+                    Seal {cert.fingerprint}
+                  </span>
+                </div>
+                <span className="text-xs text-muted-foreground tabular-nums">
+                  {cert.verificationCount} QR scans · {cert.emailSentCount} emails
+                </span>
+              </div>
+
+              {cert.status === "revoked" ? (
+                <div className="rounded-md border border-rose-500/40 bg-rose-500/5 px-3 py-2 text-xs text-rose-700 dark:text-rose-300">
+                  Revoked by {cert.revokedBy} on {formatCertDate(cert.revokedAt ?? cert.issuedAt)} —{" "}
+                  {cert.revokedReason}
+                </div>
+              ) : null}
+
+              {cert.status === "superseded" && cert.supersededById ? (
+                <div className="rounded-md border border-amber-500/40 bg-amber-500/5 px-3 py-2 text-xs text-amber-800 dark:text-amber-300 flex items-center justify-between">
+                  <span>Superseded by reissued certificate {cert.supersededById}.</span>
+                  <Button
+                    variant="link"
+                    size="sm"
+                    className="h-auto p-0 text-xs"
+                    onClick={() => navigate(`certificate-detail?id=${cert.supersededById}`)}
+                  >
+                    View Replacement
+                  </Button>
+                </div>
+              ) : null}
+
+              <CertificateCanvas
+                template={template}
+                data={{
+                  traderName: traderName || cert.traderName,
+                  accountSize: accountSize || cert.accountSize,
+                  challengeName: challengeName || cert.challengeName,
+                  payoutAmount: payoutAmount || cert.payoutAmount,
+                  profitSplit: profitSplit || cert.profitSplit,
+                  issuedDateIso: cert.issuedAt,
+                  verificationCode: cert.verificationCode,
+                  firmName: cert.tenantName,
+                }}
+                customFonts={state.fonts}
+                verificationUrl={verificationUrl}
+                fingerprint={cert.fingerprint}
+                showHashFooter={state.policy.showCryptographicHash}
+                showExportBar
+                onExportComplete={(fmt) =>
+                  toast({
+                    title: `${fmt.toUpperCase()} downloaded`,
+                    description: `Exported ${cert.verificationCode}.${fmt}.`,
+                  })
+                }
+              />
+
+              <Separator />
+
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  {cert.status === "active" ? (
+                    <>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          const res = reissuePropCertificate(cert.id, actorName);
+                          if (res.ok) {
+                            recordAudit({
+                              action: "Reissued trader certificate",
+                              entity: "certificate",
+                              entityId: res.replacement.id,
+                              summary: `Reissued ${cert.id} as ${res.replacement.id} (${res.replacement.verificationCode}).`,
+                            });
+                            toast({
+                              title: "Replacement issued",
+                              description: `Opened new certificate ${res.replacement.verificationCode}.`,
+                            });
+                            navigate(`certificate-detail?id=${res.replacement.id}`);
+                          }
+                        }}
+                      >
+                        <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
+                        Reissue Replacement
+                      </Button>
+                      <Button
+                        variant="destructive"
+                        size="sm"
+                        onClick={() => {
+                          setRevokeReason("");
+                          setRevokeError("");
+                          setRevokeOpen(true);
+                        }}
+                      >
+                        <ShieldAlert className="mr-1.5 h-3.5 w-3.5" />
+                        Revoke
+                      </Button>
+                    </>
+                  ) : cert.status === "revoked" ? (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        reinstatePropCertificate(cert.id);
+                        recordAudit({
+                          action: "Reinstated trader certificate",
+                          entity: "certificate",
+                          entityId: cert.id,
+                          summary: `Reinstated ${cert.verificationCode}.`,
+                        });
+                        toast({
+                          title: "Certificate reinstated",
+                          description: `${cert.verificationCode} is verifiable again.`,
+                        });
+                      }}
+                    >
+                      <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
+                      Reinstate
+                    </Button>
+                  ) : null}
+                </div>
+
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="text-rose-600 hover:text-rose-700"
+                  onClick={() => setDeleteOpen(true)}
+                >
+                  <Trash2 className="mr-1.5 h-3.5 w-3.5" />
+                  Delete Record
+                </Button>
+              </div>
+            </div>
+          </div>
+
+          {/* RIGHT: PERSISTED METADATA EDITOR */}
+          <div className="xl:col-span-5">
+            <form
+              onSubmit={handleSave}
+              className="rounded-lg border border-border bg-card p-5 space-y-4"
+            >
+              <div>
+                <h2 className="text-sm font-semibold">Credential Metadata</h2>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  Editing live fields updates the preview immediately and recomputes the
+                  cryptographic seal on save.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="space-y-1">
+                  <Label htmlFor="det-trader-name">Trader Name</Label>
+                  <Input
+                    id="det-trader-name"
+                    value={traderName}
+                    onChange={(e) => setTraderName(e.target.value)}
+                    required
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="det-trader-email">Trader Email</Label>
+                  <Input
+                    id="det-trader-email"
+                    type="email"
+                    value={traderEmail}
+                    onChange={(e) => setTraderEmail(e.target.value)}
+                    required
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-3 gap-3">
+                <div className="space-y-1">
+                  <Label htmlFor="det-acct-id">Account ID</Label>
+                  <Input
+                    id="det-acct-id"
+                    value={accountId}
+                    onChange={(e) => setAccountId(e.target.value)}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="det-acct-size">Account Size</Label>
+                  <Input
+                    id="det-acct-size"
+                    value={accountSize}
+                    onChange={(e) => setAccountSize(e.target.value)}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="det-split">Profit Split</Label>
+                  <Input
+                    id="det-split"
+                    value={profitSplit}
+                    onChange={(e) => setProfitSplit(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <Label htmlFor="det-challenge">Challenge Program</Label>
+                  <Input
+                    id="det-challenge"
+                    value={challengeName}
+                    onChange={(e) => setChallengeName(e.target.value)}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="det-payout">Payout Amount</Label>
+                  <Input
+                    id="det-payout"
+                    value={payoutAmount}
+                    onChange={(e) => setPayoutAmount(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <Label htmlFor="det-metric">Achievement Metric</Label>
+                <Input
+                  id="det-metric"
+                  value={metricDisplay}
+                  onChange={(e) => setMetricDisplay(e.target.value)}
+                />
+              </div>
+
+              <div className="space-y-1">
+                <Label htmlFor="det-notes">Audit / Compliance Notes</Label>
+                <Textarea
+                  id="det-notes"
+                  rows={3}
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  placeholder="Optional internal notes regarding issuance or verification..."
+                />
+              </div>
+
+              <div className="flex justify-end pt-1">
+                <Button type="submit" size="sm">
+                  <Save className="mr-1.5 h-3.5 w-3.5" />
+                  Save Changes
+                </Button>
+              </div>
+            </form>
           </div>
         </div>
       </PageContent>
-    </Page>
-  );
-}
 
-/* ------------------------------------------------------------------ */
-/* Form sub-component                                                  */
-/* ------------------------------------------------------------------ */
-
-function CertificateForm({
-  working,
-  editing,
-  accounts,
-  templates,
-  withdrawals,
-  currency,
-  onAccountChange,
-  onWithdrawalChange,
-  onFieldChange,
-  onCopyUrl,
-}: {
-  working: IssuedCertificate;
-  editing: boolean;
-  accounts: Trader[];
-  templates: CertificateTemplate[];
-  withdrawals: { id: string; amount: number }[];
-  currency: string;
-  onAccountChange: (email: string) => void;
-  onWithdrawalChange: (wdId: string) => void;
-  onFieldChange: (patch: Partial<IssuedCertificate>) => void;
-  onCopyUrl: () => void;
-}) {
-  const selectedTemplate = templates.find((t) => t.id === working.templateId);
-
-  return (
-    <div className="grid gap-4 lg:grid-cols-2">
-      {/* Account section */}
-      <FormSection
-        title="Account"
-        icon={User}
-        description="Identifies the trader who earned this certificate."
-      >
-        <div className="space-y-3">
-          <div className="space-y-1.5">
-            <LabelWithHelp
-              help="The trader account that earned this certificate. Changing this re-links the certificate to a different trader."
-              className="text-sm font-medium"
-            >
-              Account
-            </LabelWithHelp>
-            <Select
-              value={working.accountEmail}
-              onValueChange={onAccountChange}
-              disabled={!editing}
-            >
-              <SelectTrigger className="w-full" disabled={!editing}>
-                <SelectValue placeholder="Select trader account…" />
-              </SelectTrigger>
-              <SelectContent>
-                {accounts.map((a) => (
-                  <SelectItem key={a.id} value={a.email}>
-                    {a.email} — {a.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          <ReadOnlyField
-            label="Trader Name"
-            value={working.traderName}
-            help="Auto-filled from the selected account."
-          />
-          <ReadOnlyField
-            label="Challenge Name"
-            value={working.challengeName}
-            help="The challenge that triggered this certificate (set when issued)."
-          />
-        </div>
-      </FormSection>
-
-      {/* Certificate section */}
-      <FormSection
-        title="Certificate"
-        icon={ScrollText}
-        description="The certificate type and the template used to render it."
-      >
-        <div className="space-y-3">
-          <div className="space-y-1.5">
-            <LabelWithHelp
-              help="Challenge Passed = trader met profit target without breaching risk rules. Funded Trader = trader reached funded status. Competition Winner = trader won a leaderboard competition."
-              className="text-sm font-medium"
-            >
-              Certificate Type
-            </LabelWithHelp>
-            <Select
-              value={working.certType}
-              onValueChange={(v) =>
-                onFieldChange({ certType: v as CertType })
-              }
-              disabled={!editing}
-            >
-              <SelectTrigger className="w-full" disabled={!editing}>
-                <SelectValue placeholder="Select certificate type…" />
-              </SelectTrigger>
-              <SelectContent>
-                {CERT_TYPES.map((t) => {
-                  const Icon = certTypeIcon(t);
-                  return (
-                    <SelectItem key={t} value={t}>
-                      <span className="inline-flex items-center gap-1.5">
-                        <Icon className="h-3 w-3" />
-                        {t}
-                      </span>
-                    </SelectItem>
-                  );
-                })}
-              </SelectContent>
-            </Select>
-            <div className="pt-1">
-              <StatusBadge tone={certTypeTone(working.certType)}>
-                {working.certType}
-              </StatusBadge>
-            </div>
-          </div>
-
-          <div className="space-y-1.5">
-            <LabelWithHelp
-              help="Templates control the visual layout of the rendered certificate (standard, premium, trophy). Managed under Certificate Management."
-              className="text-sm font-medium"
-            >
-              Template
-            </LabelWithHelp>
-            <Select
-              value={working.templateId}
-              onValueChange={(v) => onFieldChange({ templateId: v })}
-              disabled={!editing}
-            >
-              <SelectTrigger className="w-full" disabled={!editing}>
-                <SelectValue placeholder="Select template…" />
-              </SelectTrigger>
-              <SelectContent>
-                {templates.map((t) => (
-                  <SelectItem key={t.id} value={t.id}>
-                    {t.name}{" "}
-                    <span className="text-xs text-muted-foreground">
-                      · {t.layout}
-                    </span>
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            {selectedTemplate ? (
-              <p className="text-xs text-muted-foreground" title={selectedTemplate.description}>
-                {selectedTemplate.description}
-              </p>
+      {/* Revoke Dialog */}
+      <Dialog open={revokeOpen} onOpenChange={setRevokeOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Revoke {cert.verificationCode}</DialogTitle>
+            <DialogDescription>
+              Provide an audit reason for revoking this trader credential.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2">
+            <Label htmlFor="detail-revoke-reason">Reason</Label>
+            <Textarea
+              id="detail-revoke-reason"
+              rows={3}
+              value={revokeReason}
+              onChange={(e) => {
+                setRevokeReason(e.target.value);
+                setRevokeError("");
+              }}
+              placeholder="e.g. Confirmed breach reversal or payment chargeback..."
+            />
+            {revokeError ? (
+              <p className="text-xs text-rose-600 dark:text-rose-400">{revokeError}</p>
             ) : null}
           </div>
-        </div>
-      </FormSection>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setRevokeOpen(false)}>
+              Cancel
+            </Button>
+            <Button variant="destructive" onClick={handleConfirmRevoke}>
+              Revoke Certificate
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
-      {/* Withdrawal section */}
-      <FormSection
-        title="Withdrawal"
-        icon={CreditCard}
-        description="Optional withdrawal linked to this certificate."
-      >
-        <div className="space-y-3">
-          <div className="space-y-1.5">
-            <LabelWithHelp
-              help="If this certificate was issued as a result of a funded-trader milestone withdrawal, link it here. Otherwise leave empty."
-              className="text-sm font-medium"
+      {/* Delete Confirmation */}
+      <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete certificate record?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This permanently removes {cert.verificationCode} from your firm registry. For
+              compliance retention, prefer Revoke unless deleting an accidental test issuance.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                deletePropCertificate(cert.id);
+                recordAudit({
+                  action: "Deleted certificate record",
+                  entity: "certificate",
+                  entityId: cert.id,
+                  summary: `Deleted ${cert.verificationCode} (${cert.traderName}).`,
+                  severity: "warning",
+                });
+                toast({
+                  title: "Record deleted",
+                  description: `${cert.verificationCode} removed from registry.`,
+                });
+                navigate("certificates-issued");
+              }}
             >
-              Linked Withdrawal
-            </LabelWithHelp>
-            <Select
-              value={working.withdrawalId ?? ""}
-              onValueChange={onWithdrawalChange}
-              disabled={!editing}
-            >
-              <SelectTrigger className="w-full" disabled={!editing}>
-                <SelectValue placeholder="No linked withdrawal" />
-              </SelectTrigger>
-              <SelectContent>
-                {withdrawals.map((w) => (
-                  <SelectItem key={w.id} value={w.id}>
-                    {w.id} — {formatCurrency(w.amount, currency)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          <ReadOnlyField
-            label="Amount"
-            value={formatCurrency(working.withdrawalAmount, currency)}
-            help="Auto-filled from the selected withdrawal."
-          />
-        </div>
-      </FormSection>
-
-      {/* Metadata + Status section */}
-      <FormSection
-        title="Metadata & Status"
-        icon={Calendar}
-        description="Audit fields and the certificate's lifecycle status."
-      >
-        <div className="space-y-3">
-          <ReadOnlyField
-            label="Created Date"
-            value={new Date(working.createdAt).toLocaleDateString()}
-            help="Set when the certificate was first issued. Read-only."
-          />
-
-          <div className="space-y-1.5">
-            <LabelWithHelp
-              help="The publicly verifiable certificate URL. Anyone with the link can verify the certificate while its status is Valid."
-              className="text-sm font-medium"
-            >
-              Certificate URL
-            </LabelWithHelp>
-            <div className="flex items-center gap-1.5">
-              <Input
-                value={working.certUrl}
-                readOnly
-                className="flex-1 font-mono text-xs"
-                aria-label="Certificate URL"
-              />
-              <Button
-                size="sm"
-                variant="outline"
-                className="h-8 shrink-0 px-2"
-                onClick={onCopyUrl}
-                aria-label="Copy certificate URL"
-              >
-                <Copy className="h-3.5 w-3.5" />
-              </Button>
-              <a
-                href={working.certUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex h-8 shrink-0 items-center gap-1 rounded-md border bg-background px-2 text-xs text-emerald-700 hover:bg-muted dark:text-emerald-400"
-                aria-label="Open certificate URL in new tab"
-              >
-                <ExternalLink className="h-3.5 w-3.5" />
-              </a>
-            </div>
-          </div>
-
-          <Separator />
-
-          <div className="space-y-1.5">
-            <LabelWithHelp
-              help="Valid = active & verifiable. Expired = past its validity period. Revoked = manually invalidated by an admin; the URL stops working."
-              className="text-sm font-medium"
-            >
-              Status
-            </LabelWithHelp>
-            <Select
-              value={working.status}
-              onValueChange={(v) =>
-                onFieldChange({ status: v as CertStatus })
-              }
-              disabled={!editing}
-            >
-              <SelectTrigger className="w-full" disabled={!editing}>
-                <SelectValue placeholder="Select status…" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="valid">Valid</SelectItem>
-                <SelectItem value="expired">Expired</SelectItem>
-                <SelectItem value="revoked">Revoked</SelectItem>
-              </SelectContent>
-            </Select>
-            <div className="pt-1">
-              <ExplainableStateBadge
-                status={working.status}
-                entityType="certificate"
-                detail={`Certificate URL: ${working.certUrl}`}
-              />
-            </div>
-          </div>
-        </div>
-      </FormSection>
-    </div>
-  );
-}
-
-/* ------------------------------------------------------------------ */
-/* Small building blocks                                               */
-/* ------------------------------------------------------------------ */
-
-function FormSection({
-  title,
-  icon: Icon,
-  description,
-  children,
-}: {
-  title: string;
-  icon: React.ComponentType<{ className?: string }>;
-  description?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <section className="flex flex-col gap-3 rounded-lg border bg-card p-4">
-      <header className="flex items-start gap-2">
-        <div className="rounded-md bg-muted p-1.5">
-          <Icon className="h-3.5 w-3.5 text-muted-foreground" />
-        </div>
-        <div>
-          <p className="text-sm font-medium text-foreground">{title}</p>
-          {description ? (
-            <p className="text-xs text-muted-foreground">{description}</p>
-          ) : null}
-        </div>
-      </header>
-      <Separator />
-      {children}
-    </section>
-  );
-}
-
-function ReadOnlyField({
-  label,
-  value,
-  help,
-}: {
-  label: string;
-  value: string;
-  help?: string;
-}) {
-  return (
-    <div className="space-y-1.5">
-      <LabelWithHelp
-        help={help ?? "Read-only."}
-        className="text-sm font-medium"
-      >
-        {label}
-      </LabelWithHelp>
-      <div className="flex h-9 items-center rounded-md border bg-muted/30 px-3 text-sm text-foreground">
-        {value}
-      </div>
-    </div>
+              Delete Permanently
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </Page>
   );
 }

@@ -42,6 +42,7 @@ export * from "./components/platform/account-health";
 export * from "./components/platform/state-explanations";
 export * from "./components/platform/error-alert";
 export * from "./components/platform/ai-copilot-surface";
+export * from "./components/platform/certificate-canvas";
 
 // Utilities & Hooks
 export { cn } from "./lib/utils";
