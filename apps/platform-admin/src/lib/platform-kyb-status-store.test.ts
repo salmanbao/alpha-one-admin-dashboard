@@ -1,0 +1,101 @@
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+import {
+  advanceEngineRollout,
+  buildPublicStatusFeedJson,
+  createSeedPlatformKybStatusState,
+  decideTenantKyb,
+  pinTenantToEngineVersion,
+  publishStatusIncident,
+  resolveStatusIncident,
+  updateComponentHealth,
+} from "./platform-kyb-status-store";
+
+describe("platform-kyb-status-store", () => {
+  it("approves a tenant KYB case with mandatory audit reason and clears underwriting", () => {
+    const seed = createSeedPlatformKybStatusState();
+    assert.throws(
+      () =>
+        decideTenantKyb(seed, {
+          caseId: "KYB-9041",
+          decision: "approved",
+          reason: "ok",
+          actor: "ops@pfaas.io",
+        }),
+      /at least 5 characters/,
+    );
+
+    const next = decideTenantKyb(seed, {
+      caseId: "KYB-9041",
+      decision: "approved",
+      reason: "DMCC corporate registry and UBO IDs verified.",
+      actor: "compliance@pfaas.io",
+      now: "2026-04-14T09:00:00Z",
+    });
+    const updated = next.kybCases.find((c) => c.id === "KYB-9041");
+    assert.equal(updated?.status, "approved");
+    assert.equal(updated?.paymentUnderwritingStatus, "approved");
+    assert.equal(next.auditLog[0]?.action, "KYB_APPROVED");
+  });
+
+  it("advances rule engine rollout and pins a tenant to a single version exclusively", () => {
+    const seed = createSeedPlatformKybStatusState();
+    const promoted = advanceEngineRollout(seed, {
+      version: "v2.5.0-canary",
+      nextStage: "ga",
+      rolloutPct: 100,
+      reason: "Passed 72h canary SLO with zero discrepancies.",
+      actor: "release@pfaas.io",
+    });
+    const rel = promoted.engineReleases.find((r) => r.version === "v2.5.0-canary");
+    assert.equal(rel?.stage, "ga");
+    assert.equal(rel?.rolloutPct, 100);
+
+    const pinned = pinTenantToEngineVersion(promoted, {
+      tenantId: "tnt-apex",
+      version: "v2.5.0-canary",
+      reason: "Migrating Apex to Cobalt GA engine.",
+      actor: "release@pfaas.io",
+    });
+    const oldRel = pinned.engineReleases.find((r) => r.version === "v2.4.1-lts");
+    const newRel = pinned.engineReleases.find((r) => r.version === "v2.5.0-canary");
+    assert.equal(oldRel?.pinnedTenantIds.includes("tnt-apex"), false);
+    assert.equal(newRel?.pinnedTenantIds.includes("tnt-apex"), true);
+  });
+
+  it("publishes and resolves a public status page incident and emits JSON feed", () => {
+    const seed = createSeedPlatformKybStatusState();
+    const withInc = publishStatusIncident(seed, {
+      title: "MT5 London bridge packet loss",
+      severity: "major",
+      affectedComponentIds: ["cmp-mt5-bridge"],
+      message: "Observing 3.4% reconnect spikes on London LD4 gateway.",
+      actor: "sre@pfaas.io",
+    });
+    const incId = withInc.incidents[0].id;
+    assert.equal(
+      withInc.components.find((c) => c.id === "cmp-mt5-bridge")?.status,
+      "partial_outage",
+    );
+
+    const resolved = resolveStatusIncident(withInc, {
+      incidentId: incId,
+      resolutionNote: "Traffic failed over to secondary LD4 fiber route.",
+      actor: "sre@pfaas.io",
+    });
+    assert.equal(
+      resolved.components.find((c) => c.id === "cmp-mt5-bridge")?.status,
+      "operational",
+    );
+
+    const updatedHealth = updateComponentHealth(resolved, {
+      componentId: "cmp-payout-rails",
+      status: "operational",
+      reason: "USDT confirmation time returned to <90s.",
+      actor: "sre@pfaas.io",
+    });
+    const feed = JSON.parse(buildPublicStatusFeedJson(updatedHealth));
+    assert.equal(feed.schema, "pfaas.public-status.v1");
+    assert.equal(feed.overallStatus, "operational");
+  });
+});

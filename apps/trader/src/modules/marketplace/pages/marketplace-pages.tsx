@@ -13,6 +13,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import {
+  calculateCheckoutBreakdown,
   getActiveTraderCheckoutMethods,
   getCheckoutMethodsVersion,
   subscribeCheckoutMethods,
@@ -343,19 +344,27 @@ export function CheckoutPage() {
   );
   const [platform, setPlatform] = useState<TradingPlatformType>("MetaTrader 5");
   const [coupon, setCoupon] = useState("");
+  const [affiliateCode, setAffiliateCode] = useState("");
   const [currency, setCurrency] = useState("USD");
   const [addonSplit90, setAddonSplit90] = useState(false);
   const [addonNoMinDays, setAddonNoMinDays] = useState(false);
+  const [addonResetProtection, setAddonResetProtection] = useState(false);
 
   const plan = CHALLENGE_CATALOG.find((c) => c.id === planId) ?? CHALLENGE_CATALOG[2];
-  const addonMultiplier = 1 + (addonSplit90 ? 0.15 : 0) + (addonNoMinDays ? 0.1 : 0);
-  const baseWithAddons = Number((plan.priceUsd * addonMultiplier).toFixed(2));
-  const discountRate = coupon.trim().toUpperCase() === "APEX10" ? 0.1 : 0;
-  const subtotal = Number((baseWithAddons * (1 - discountRate)).toFixed(2));
+  const pricing = calculateCheckoutBreakdown(
+    plan.priceUsd,
+    {
+      split90: addonSplit90,
+      noTimeLimit: addonNoMinDays,
+      resetProtection: addonResetProtection,
+    },
+    coupon,
+    affiliateCode,
+  );
 
   const methods = getActiveTraderCheckoutMethods(store.profile.tenantId, {
     currency,
-    amountUsd: subtotal,
+    amountUsd: pricing.subtotalUsd,
   });
 
   const [selectedMethodId, setSelectedMethodId] = useState<string>(
@@ -365,10 +374,11 @@ export function CheckoutPage() {
   const kycCheckoutGate = Boolean(
     chosenMethod?.kycRequiredBeforeCheckout && store.kyc.status !== "verified",
   );
-  const surchargeUsd = chosenMethod?.passFeeToTrader
-    ? Number(((subtotal * chosenMethod.traderFeeSurchargePct) / 100).toFixed(2))
+  const surchargePct = chosenMethod?.passFeeToTrader
+    ? chosenMethod.traderFeeSurchargePct
     : 0;
-  const finalTotal = Number((subtotal + surchargeUsd).toFixed(2));
+  const surchargeUsd = Number(((pricing.subtotalUsd * surchargePct) / 100).toFixed(2));
+  const finalTotal = Number((pricing.subtotalUsd + surchargeUsd).toFixed(2));
 
   const handleCheckout = (e: React.FormEvent) => {
     e.preventDefault();
@@ -393,8 +403,13 @@ export function CheckoutPage() {
       platform,
       paymentMethodLabel: chosenMethod.displayLabel,
       amountPaidUsd: finalTotal,
-      discountCode: discountRate > 0 ? coupon.trim().toUpperCase() : undefined,
-      addons: { split90: addonSplit90, noMinDays: addonNoMinDays },
+      discountCode: pricing.couponCode ?? undefined,
+      affiliateCode: pricing.affiliateCode ?? undefined,
+      addons: {
+        split90: addonSplit90,
+        noMinDays: addonNoMinDays,
+        resetProtection: addonResetProtection,
+      },
     });
     toast({
       title: `Order ${result.purchase.orderNumber} completed`,
@@ -463,7 +478,7 @@ export function CheckoutPage() {
               </div>
               <div className="space-y-2.5 border-t pt-4 sm:col-span-3">
                 <div className="text-xs font-semibold text-foreground">Optional Account Upgrades</div>
-                <div className="grid gap-3 sm:grid-cols-2">
+                <div className="grid gap-3 sm:grid-cols-3">
                   <label className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-border p-3 text-xs hover:bg-muted/30">
                     <Checkbox
                       checked={addonSplit90}
@@ -480,8 +495,18 @@ export function CheckoutPage() {
                       onCheckedChange={(v) => setAddonNoMinDays(Boolean(v))}
                     />
                     <div className="flex-1">
-                      <div className="font-semibold text-foreground">Zero Minimum Days (+10%)</div>
+                      <div className="font-semibold text-foreground">No Time / Min Days (+10%)</div>
                       <div className="text-muted-foreground">Pass evaluations as soon as profit target is reached.</div>
+                    </div>
+                  </label>
+                  <label className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-border p-3 text-xs hover:bg-muted/30">
+                    <Checkbox
+                      checked={addonResetProtection}
+                      onCheckedChange={(v) => setAddonResetProtection(Boolean(v))}
+                    />
+                    <div className="flex-1">
+                      <div className="font-semibold text-foreground">1-Click Reset Protection (+12%)</div>
+                      <div className="text-muted-foreground">Includes 1 complimentary Phase 1 reset if breached.</div>
                     </div>
                   </label>
                 </div>
@@ -516,7 +541,7 @@ export function CheckoutPage() {
 
               {methods.length === 0 ? (
                 <div className="rounded-lg border border-destructive/40 bg-destructive/5 p-4 text-sm text-destructive">
-                  No payment methods are currently enabled for {currency} at ${subtotal}. Try switching
+                  No payment methods are currently enabled for {currency} at ${pricing.subtotalUsd.toFixed(2)}. Try switching
                   currency to USD or contact support.
                 </div>
               ) : (
@@ -575,7 +600,7 @@ export function CheckoutPage() {
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-1.5">
-              <Label htmlFor="chk-coupon">Promo Code (try APEX10)</Label>
+              <Label htmlFor="chk-coupon">Promo Code (APEX10, VIP15, RESET20)</Label>
               <Input
                 id="chk-coupon"
                 value={coupon}
@@ -583,21 +608,30 @@ export function CheckoutPage() {
                 placeholder="APEX10"
               />
             </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="chk-affiliate">Affiliate / IB Partner Code (Optional)</Label>
+              <Input
+                id="chk-affiliate"
+                value={affiliateCode}
+                onChange={(e) => setAffiliateCode(e.target.value)}
+                placeholder="e.g. ALEX-APEX15"
+              />
+            </div>
             <div className="space-y-2 border-t pt-3 text-sm">
               <div className="flex justify-between">
                 <span className="text-muted-foreground">Program Fee</span>
                 <span className="font-mono tabular-nums">${plan.priceUsd.toFixed(2)}</span>
               </div>
-              {baseWithAddons > plan.priceUsd ? (
+              {pricing.addonsUsd > 0 ? (
                 <div className="flex justify-between text-muted-foreground">
                   <span>Account Add-ons</span>
-                  <span className="font-mono tabular-nums">+${(baseWithAddons - plan.priceUsd).toFixed(2)}</span>
+                  <span className="font-mono tabular-nums">+${pricing.addonsUsd.toFixed(2)}</span>
                 </div>
               ) : null}
-              {discountRate > 0 ? (
+              {pricing.discountUsd > 0 && pricing.couponCode ? (
                 <div className="flex justify-between text-emerald-700 dark:text-emerald-400">
-                  <span>Discount (APEX10 · 10%)</span>
-                  <span className="font-mono tabular-nums">-${(baseWithAddons - subtotal).toFixed(2)}</span>
+                  <span>Discount ({pricing.couponCode} · {pricing.discountPct}%)</span>
+                  <span className="font-mono tabular-nums">-${pricing.discountUsd.toFixed(2)}</span>
                 </div>
               ) : null}
               {surchargeUsd > 0 ? (

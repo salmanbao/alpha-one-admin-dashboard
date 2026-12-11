@@ -287,4 +287,22 @@ export {
   type CertVerificationResult,
 } from "./certificates";
 
+export {
+  RESTRICTED_COUNTRIES,
+  PROMO_COUPON_RATES,
+  DEFAULT_SUPPORT_MACROS,
+  checkCountryEligibility,
+  calculateCheckoutBreakdown,
+  diffChallengeRuleSpecs,
+  interpolateSupportMacro,
+  type CountryEligibilityResult,
+  type CheckoutAddonsSelection,
+  type CheckoutBreakdown,
+  type DrawdownBasis,
+  type ChallengeRuleSpec,
+  type RuleVersionDiffItem,
+  type SupportMacroTemplate,
+} from "./prop-benchmarks";
+
+
 

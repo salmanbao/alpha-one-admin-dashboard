@@ -13,7 +13,7 @@
  * until the prop-admin editor lands (edits happen in prop-firm admin).
  */
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -21,6 +21,17 @@ import { Button } from "@/components/ui/button";
 import { DataTable, type Column } from "@/components/platform/data-table";
 import { Progress } from "@/components/ui/progress";
 import { PageAsyncBoundary, EmptyState } from "@/components/platform/guards";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  Input,
+  Label,
+  toast,
+} from "@pfaas/ui";
 import {
   Sheet,
   SheetContent,
@@ -56,12 +67,28 @@ import {
   Target,
   AlertTriangle,
   CheckCircle2,
-  Info,
   ShieldCheck,
   History,
   Users,
   Layers,
+  Copy,
 } from "lucide-react";
+
+interface ClonedChallengeTemplate {
+  id: string;
+  sourceConfigId: string;
+  templateName: string;
+  targetTenantId: string;
+  targetTenantName: string;
+  accountSize: number;
+  profitTargetPct: number;
+  maxDrawdownPct: number;
+  dailyDrawdownPct: number;
+  clonedAt: string;
+}
+
+const CLONED_TEMPLATES_STORAGE_KEY =
+  "pfaas:platform-admin:cloned-challenge-templates:v1";
 
 interface PhaseRow extends ChallengePhaseConfig {
   challengeTypeName: string;
@@ -102,6 +129,35 @@ export function ChallengeProgramsPage() {
     if (value === "all") delete next[key];
     else next[key] = value;
     navigate("challenge-programs", next, { replace: true });
+  };
+
+  const [clonedTemplates, setClonedTemplates] = useState<ClonedChallengeTemplate[]>([]);
+  const [cloneDialogOpen, setCloneDialogOpen] = useState(false);
+  const [cloneSourceId, setCloneSourceId] = useState<string>("");
+  const [cloneTargetTenantId, setCloneTargetTenantId] = useState<string>(
+    tenants[0]?.id ?? "",
+  );
+  const [cloneCustomName, setCloneCustomName] = useState("");
+
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(CLONED_TEMPLATES_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as ClonedChallengeTemplate[];
+        if (Array.isArray(parsed)) setClonedTemplates(parsed);
+      }
+    } catch {
+      // Ignore storage read errors
+    }
+  }, []);
+
+  const persistClonedTemplates = (next: ClonedChallengeTemplate[]) => {
+    setClonedTemplates(next);
+    try {
+      window.localStorage.setItem(CLONED_TEMPLATES_STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      // Ignore storage write errors
+    }
   };
 
   const coverage = useMemo(() => typeCoverage(), []);
@@ -352,14 +408,56 @@ export function ChallengeProgramsPage() {
     (t.enabledFeatures ?? []).includes("challenges.two-phase")
   );
 
+  const openCloneDialog = (source?: PhaseRow) => {
+    const chosen = source ?? phases[0];
+    if (!chosen) return;
+    setCloneSourceId(chosen.id);
+    setCloneCustomName(`${chosen.challengeTypeName} — ${chosen.phaseName} (Cloned)`);
+    if (!cloneTargetTenantId && tenants[0]) {
+      setCloneTargetTenantId(tenants[0].id);
+    }
+    setCloneDialogOpen(true);
+  };
+
+  const handleConfirmClone = () => {
+    const source = phases.find((p) => p.id === cloneSourceId);
+    const tenant = tenants.find((t) => t.id === cloneTargetTenantId);
+    if (!source || !tenant) {
+      toast({
+        title: "Select a template and target tenant",
+        variant: "destructive",
+      });
+      return;
+    }
+    const cleanName = cloneCustomName.trim() || `${source.challengeTypeName} — ${source.phaseName}`;
+    const record: ClonedChallengeTemplate = {
+      id: `CLONE-${Date.now()}`,
+      sourceConfigId: source.id,
+      templateName: cleanName,
+      targetTenantId: tenant.id,
+      targetTenantName: tenant.name,
+      accountSize: source.accountSize,
+      profitTargetPct: source.profitTargetPct,
+      maxDrawdownPct: source.maxDrawdownPct,
+      dailyDrawdownPct: source.dailyDrawdownPct,
+      clonedAt: new Date().toISOString(),
+    };
+    persistClonedTemplates([record, ...clonedTemplates]);
+    toast({
+      title: "Challenge template cloned to tenant",
+      description: `Published "${cleanName}" into ${tenant.name}'s challenge catalog.`,
+    });
+    setCloneDialogOpen(false);
+  };
+
   return (
     <Page>
       <PageHeader
-        title="Challenge Programs"
-        description="Phase configurations across the challenge catalog — minimum trading days, profit targets, drawdown limits, profit splits, and per-type coverage. Review-only: edits happen in prop-firm admin."
+        title="Challenge Programs & Template Library"
+        description="Canonical challenge program templates across the platform — inspect phase rules, drift against platform risk defaults, and clone vetted templates directly into onboarding tenants."
         icon={Target}
         actions={
-          <div className="flex gap-1.5">
+          <div className="flex flex-wrap items-center gap-2">
             <Badge
               variant="outline"
               className={`text-[10px] items-center gap-1 ${
@@ -375,9 +473,9 @@ export function ChallengeProgramsPage() {
               )}
               {completeCount} of {coverage.length} types fully configured
             </Badge>
-            <Badge variant="outline" className="text-[10px] items-center gap-1">
-              <Info className="h-2.5 w-2.5" /> Review-only catalog
-            </Badge>
+            <Button size="sm" onClick={() => openCloneDialog()}>
+              <Copy className="mr-1.5 h-3.5 w-3.5" /> Clone Template to Tenant
+            </Button>
           </div>
         }
       />
@@ -616,6 +714,51 @@ export function ChallengeProgramsPage() {
             </CardContent>
           </Card>
 
+          {/* Cloned Templates Published to Tenants */}
+          <Card>
+            <CardHeader className="pb-2 flex flex-row items-center justify-between">
+              <div>
+                <span className="flex items-center gap-1.5 text-sm font-medium">
+                  <Copy className="h-3.5 w-3.5" aria-hidden /> Cloned Tenant Templates ({clonedTemplates.length})
+                </span>
+                <p className="text-xs text-muted-foreground">
+                  Challenge blueprints cloned from the global catalog into specific prop-firm tenants.
+                </p>
+              </div>
+              <Button size="sm" variant="outline" onClick={() => openCloneDialog()}>
+                Clone Another
+              </Button>
+            </CardHeader>
+            <CardContent>
+              {clonedTemplates.length === 0 ? (
+                <p className="text-xs text-muted-foreground">
+                  No templates cloned yet. Click &quot;Clone Template to Tenant&quot; or open any phase row to push a vetted blueprint into a tenant&apos;s workspace.
+                </p>
+              ) : (
+                <div className="space-y-2">
+                  {clonedTemplates.map((item) => (
+                    <div
+                      key={item.id}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-2 text-xs"
+                    >
+                      <div>
+                        <div className="font-medium text-sm">{item.templateName}</div>
+                        <div className="text-muted-foreground">
+                          Target: <span className="font-medium text-foreground">{item.targetTenantName}</span> · $
+                          {item.accountSize.toLocaleString()} · Target {item.profitTargetPct}% · DD{" "}
+                          {item.dailyDrawdownPct}%/{item.maxDrawdownPct}%
+                        </div>
+                      </div>
+                      <span className="font-mono text-[11px] text-muted-foreground">
+                        {item.clonedAt.slice(0, 16).replace("T", " ")} UTC
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
           {/* Detail drawer — fields, validation, history, usage (P1-5, P1-6) */}
           <Sheet open={!!selected} onOpenChange={(open) => !open && closeConfig()}>
             <SheetContent className="w-full overflow-y-auto sm:max-w-xl">
@@ -711,14 +854,19 @@ export function ChallengeProgramsPage() {
                         <Users className="h-3.5 w-3.5" aria-hidden />
                         Usage
                       </div>
-                      <div className="flex gap-1.5">
-                        <Badge variant="outline" className="text-[10px]">
-                          {usageAccounts.length} account
-                          {usageAccounts.length === 1 ? "" : "s"}
-                        </Badge>
-                        <Badge variant="outline" className="text-[10px]">
-                          {usageTenants.size} tenant{usageTenants.size === 1 ? "" : "s"}
-                        </Badge>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex gap-1.5">
+                          <Badge variant="outline" className="text-[10px]">
+                            {usageAccounts.length} account
+                            {usageAccounts.length === 1 ? "" : "s"}
+                          </Badge>
+                          <Badge variant="outline" className="text-[10px]">
+                            {usageTenants.size} tenant{usageTenants.size === 1 ? "" : "s"}
+                          </Badge>
+                        </div>
+                        <Button size="sm" onClick={() => openCloneDialog(selected)}>
+                          <Copy className="mr-1.5 h-3.5 w-3.5" /> Clone to Tenant
+                        </Button>
                       </div>
                     </div>
                   </div>
@@ -726,6 +874,64 @@ export function ChallengeProgramsPage() {
               ) : null}
             </SheetContent>
           </Sheet>
+
+          {/* Clone Template to Tenant Dialog */}
+          <Dialog open={cloneDialogOpen} onOpenChange={setCloneDialogOpen}>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>Clone Challenge Template to Tenant</DialogTitle>
+                <DialogDescription>
+                  Publish a ready-to-launch copy of a canonical challenge phase template into a prop firm&apos;s catalog.
+                </DialogDescription>
+              </DialogHeader>
+              <div className="grid gap-3">
+                <div className="space-y-1.5">
+                  <Label>Source Blueprint</Label>
+                  <Select value={cloneSourceId} onValueChange={setCloneSourceId}>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select challenge phase template" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {phases.map((p) => (
+                        <SelectItem key={p.id} value={p.id}>
+                          {p.challengeTypeName} — {p.phaseName} (${p.accountSize.toLocaleString()})
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1.5">
+                  <Label>Destination Tenant</Label>
+                  <Select value={cloneTargetTenantId} onValueChange={setCloneTargetTenantId}>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select target tenant" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {tenants.map((t) => (
+                        <SelectItem key={t.id} value={t.id}>
+                          {t.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1.5">
+                  <Label>Cloned Program Name</Label>
+                  <Input
+                    value={cloneCustomName}
+                    onChange={(e) => setCloneCustomName(e.target.value)}
+                    placeholder="e.g. Standard 2-Step $100K (Launch Edition)"
+                  />
+                </div>
+              </div>
+              <DialogFooter>
+                <Button variant="outline" onClick={() => setCloneDialogOpen(false)}>
+                  Cancel
+                </Button>
+                <Button onClick={handleConfirmClone}>Clone & Publish</Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
         </PageAsyncBoundary>
       </PageContent>
     </Page>

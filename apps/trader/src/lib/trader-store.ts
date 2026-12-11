@@ -24,6 +24,40 @@ export type AccountPhase =
 
 export type TradingPlatformType = "MetaTrader 5" | "cTrader" | "TradeLocker";
 
+export interface BreachCausingTrade {
+  ticketId: string;
+  symbol: string;
+  side: "BUY" | "SELL";
+  lots: number;
+  entryPrice: number;
+  exitPrice: number;
+  stopLoss: number;
+  realizedPnlUsd: number;
+  openedAtUtc: string;
+  closedAtUtc: string;
+  durationSec: number;
+  executionNote: string;
+}
+
+export interface BreachForensicsReport {
+  ruleCode: "DAILY_LOSS_LIMIT" | "MAX_TOTAL_DRAWDOWN" | "NEWS_WINDOW_VIOLATION" | "LOT_CAP_EXCEEDED";
+  ruleName: string;
+  ruleVersion: string;
+  occurredAtUtc: string;
+  thresholdLabel: string;
+  actualValueLabel: string;
+  breachDeltaUsd: number;
+  dailyStartEquityUsd: number;
+  equityAtBreachUsd: number;
+  balanceBeforeBreachUsd: number;
+  causingTrade: BreachCausingTrade;
+  timeline: Array<{
+    timeUtc: string;
+    event: string;
+    severity: "info" | "warning" | "breach";
+  }>;
+}
+
 export interface TraderAccount {
   id: string;
   label: string;
@@ -50,6 +84,7 @@ export interface TraderAccount {
   totalWithdrawnUsd: number;
   nextPayoutEligibleDate: string;
   breachReason?: string;
+  breachForensics?: BreachForensicsReport;
   createdAt: string;
   equitySeries: Array<{ day: string; equity: number; balance: number }>;
 }
@@ -155,6 +190,7 @@ export interface PurchaseRecord {
   platform: TradingPlatformType;
   amountPaidUsd: number;
   discountCode?: string;
+  affiliateCode?: string;
   paymentMethodLabel: string;
   status: "completed" | "failed" | "refunded";
   purchasedAt: string;
@@ -190,12 +226,14 @@ export interface EconomicCalendarItem extends EconomicEventNotice {
 
 export interface KycState {
   status: "verified" | "in_review" | "action_required" | "not_started";
+  provider?: "Sumsub" | "Veriff";
   fullName: string;
   country: string;
   documentType: "Passport" | "National ID" | "Driver License";
   documentLast4: string;
   addressVerified: boolean;
   selfieLivenessPassed: boolean;
+  agreementSignedAt?: string;
   submittedAt?: string;
   reviewedAt?: string;
 }
@@ -304,6 +342,9 @@ export interface TraderProfileState {
   bio?: string;
   preferredCurrency?: string;
   preferredLanguage?: string;
+  rtlEnabled?: boolean;
+  emailVerified?: boolean;
+  eSignedAt?: string;
   passwordUpdatedAt?: string;
   twoFactorEnabled: boolean;
   darkMode: boolean;
@@ -314,6 +355,11 @@ export interface TraderProfileState {
     marketingDigest: boolean;
     emailChannel: boolean;
     pushChannel: boolean;
+    telegramChannel?: boolean;
+    telegramHandle?: string;
+    discordChannel?: boolean;
+    discordHandle?: string;
+    nearBreachThresholdPct?: number;
   };
 }
 
@@ -583,6 +629,9 @@ const INITIAL_STATE: TraderStoreState = {
     bio: "FX & Gold intraday swing trader focused on London/NY overlap execution and strict 0.75% risk-per-trade discipline.",
     preferredCurrency: "USD",
     preferredLanguage: "English (US)",
+    rtlEnabled: false,
+    emailVerified: true,
+    eSignedAt: "2026-10-12T09:12:00Z",
     passwordUpdatedAt: "2026-11-10",
     twoFactorEnabled: true,
     darkMode: false,
@@ -593,6 +642,11 @@ const INITIAL_STATE: TraderStoreState = {
       marketingDigest: false,
       emailChannel: true,
       pushChannel: true,
+      telegramChannel: true,
+      telegramHandle: "@alexrivera_fx",
+      discordChannel: false,
+      discordHandle: "alexrivera#4082",
+      nearBreachThresholdPct: 75,
     },
   },
   activeAccountId: "ACC-90210",
@@ -736,6 +790,55 @@ const INITIAL_STATE: TraderStoreState = {
       nextPayoutEligibleDate: "Closed (Breached)",
       breachReason:
         "Daily drawdown exceeded 5.0% ($1,249 limit breached during CPI spike at -5.16% intraday equity).",
+      breachForensics: {
+        ruleCode: "DAILY_LOSS_LIMIT",
+        ruleName: "Max Daily Drawdown (5.0% Equity-Based)",
+        ruleVersion: "v2.0 (Grandfathered 2026-09-01)",
+        occurredAtUtc: "2026-09-15T12:31:18.420Z",
+        thresholdLabel: "-$1,249.00 (-5.00% of $24,980 daily start)",
+        actualValueLabel: "-$1,290.00 (-5.16% intraday equity)",
+        breachDeltaUsd: -41.0,
+        dailyStartEquityUsd: 24_980,
+        equityAtBreachUsd: 23_690,
+        balanceBeforeBreachUsd: 24_980,
+        causingTrade: {
+          ticketId: "MT5-88491024",
+          symbol: "XAUUSD",
+          side: "BUY",
+          lots: 1.5,
+          entryPrice: 2584.6,
+          exitPrice: 2576.0,
+          stopLoss: 2578.5,
+          realizedPnlUsd: -1290.0,
+          openedAtUtc: "2026-09-15T12:28:40Z",
+          closedAtUtc: "2026-09-15T12:31:18Z",
+          durationSec: 158,
+          executionNote:
+            "Stop-loss at 2578.50 experienced 25-pip slippage during US CPI print; forced liquidation triggered at 2576.00 when equity crossed $23,731.00 floor.",
+        },
+        timeline: [
+          {
+            timeUtc: "2026-09-15 00:00:00 UTC",
+            event: "Daily equity snapshot locked at $24,980.00 -> Daily loss floor set to $23,731.00 (-5.0%).",
+            severity: "info",
+          },
+          {
+            timeUtc: "2026-09-15 12:28:40 UTC",
+            event: "Opened BUY 1.50 lots XAUUSD @ 2584.60 (Ticket MT5-88491024) 1m 20s before US CPI release.",
+            severity: "warning",
+          },
+          {
+            timeUtc: "2026-09-15 12:30:04 UTC",
+            event: "Near-breach alert dispatched (Email + Telegram): floating equity reached $23,995.00 (79% of daily limit).",
+            severity: "warning",
+          },
+          {
+            timeUtc: "2026-09-15 12:31:18 UTC",
+            event: "HARD BREACH: Equity touched $23,690.00 (-$41.00 below daily floor). Risk Engine v2.0 flattened position & locked MT5 login 61020914.",
+            severity: "breach",
+          },
+        ],
+      },
       createdAt: "2026-09-08",
       equitySeries: [
         { day: "Sep 08", equity: 25_000, balance: 25_000 },
@@ -1179,12 +1282,14 @@ const INITIAL_STATE: TraderStoreState = {
   ],
   kyc: {
     status: "verified",
+    provider: "Sumsub",
     fullName: "Alex Rivera",
     country: "United States",
     documentType: "Passport",
     documentLast4: "8492",
     addressVerified: true,
     selfieLivenessPassed: true,
+    agreementSignedAt: "2026-10-12T09:12:00Z",
     submittedAt: "2026-10-10",
     reviewedAt: "2026-10-10",
   },
@@ -1528,6 +1633,16 @@ function readState(): TraderStoreState {
       cachedState = {
         ...INITIAL_STATE,
         ...parsed,
+        accounts: parsed.accounts.map((acc) => {
+          const seedAcc = INITIAL_STATE.accounts.find((seed) => seed.id === acc.id);
+          return seedAcc?.breachForensics && !acc.breachForensics
+            ? { ...acc, breachForensics: seedAcc.breachForensics }
+            : acc;
+        }),
+        kyc: {
+          ...INITIAL_STATE.kyc,
+          ...(parsed.kyc ?? {}),
+        },
         profile: {
           ...INITIAL_STATE.profile,
           ...parsed.profile,
@@ -2376,7 +2491,8 @@ export function completeChallengePurchase(input: {
   paymentMethodLabel: string;
   amountPaidUsd: number;
   discountCode?: string;
-  addons?: { split90?: boolean; noMinDays?: boolean };
+  affiliateCode?: string;
+  addons?: { split90?: boolean; noMinDays?: boolean; resetProtection?: boolean };
 }): { purchase: PurchaseRecord; account: TraderAccount } {
   const s = readState();
   const item =
@@ -2393,6 +2509,7 @@ export function completeChallengePurchase(input: {
   const addonTags: string[] = [];
   if (input.addons?.split90) addonTags.push("90% Split");
   if (input.addons?.noMinDays) addonTags.push("0 Min Days");
+  if (input.addons?.resetProtection) addonTags.push("Reset Protection");
   const fullPlanLabel =
     addonTags.length > 0 ? `${item.name} (${addonTags.join(", ")})` : item.name;
 
@@ -2438,6 +2555,7 @@ export function completeChallengePurchase(input: {
     platform: input.platform,
     amountPaidUsd: Number(input.amountPaidUsd.toFixed(2)),
     discountCode: input.discountCode,
+    affiliateCode: input.affiliateCode?.trim() || undefined,
     paymentMethodLabel: input.paymentMethodLabel,
     status: "completed",
     purchasedAt: new Date().toISOString(),
@@ -2498,7 +2616,49 @@ export function submitKycVerification(patch: Partial<KycState>): void {
 
 export function updateProfileSettings(patch: Partial<TraderProfileState>): void {
   const s = readState();
-  writeState({ ...s, profile: { ...s.profile, ...patch } });
+  const nextProfile = { ...s.profile, ...patch };
+  if (typeof document !== "undefined" && typeof patch.rtlEnabled === "boolean") {
+    document.documentElement.dir = patch.rtlEnabled ? "rtl" : "ltr";
+  }
+  writeState({ ...s, profile: nextProfile });
+}
+
+export function completeTraderSignup(input: {
+  fullName: string;
+  email: string;
+  country: string;
+  eSignedName: string;
+}): void {
+  const s = readState();
+  const nowIso = new Date().toISOString();
+  writeState({
+    ...s,
+    profile: {
+      ...s.profile,
+      fullName: input.fullName.trim() || s.profile.fullName,
+      email: input.email.trim() || s.profile.email,
+      country: input.country,
+      emailVerified: true,
+      eSignedAt: nowIso,
+    },
+    kyc: {
+      ...s.kyc,
+      fullName: input.fullName.trim() || s.kyc.fullName,
+      country: input.country,
+      agreementSignedAt: nowIso,
+    },
+    documents: [
+      {
+        id: `DOC-SIGN-${Date.now().toString().slice(-4)}`,
+        kind: "agreement",
+        title: "E-Signed Trader Terms & Risk Disclosure",
+        subtitle: `Digitally signed by ${input.eSignedName.trim()} (${input.country})`,
+        issuedAt: nowIso.slice(0, 10),
+        refCode: `ESIGN-${Date.now().toString().slice(-6)}`,
+      },
+      ...s.documents,
+    ],
+  });
 }
 
 export function changeTraderPassword(): void {

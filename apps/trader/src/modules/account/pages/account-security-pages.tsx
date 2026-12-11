@@ -63,6 +63,8 @@ export function AccountSettingsPage() {
   const [phone, setPhone] = useState(store.profile.phone);
   const [country, setCountry] = useState(store.profile.country);
   const [timezone, setTimezone] = useState(store.profile.timezone);
+  const [language, setLanguage] = useState(store.profile.preferredLanguage ?? "English (US)");
+  const [rtlEnabled, setRtlEnabled] = useState(Boolean(store.profile.rtlEnabled));
   const [bio, setBio] = useState(store.profile.bio ?? "");
 
   const profileSig = JSON.stringify({
@@ -71,6 +73,8 @@ export function AccountSettingsPage() {
     phone: store.profile.phone,
     country: store.profile.country,
     timezone: store.profile.timezone,
+    preferredLanguage: store.profile.preferredLanguage ?? "English (US)",
+    rtlEnabled: Boolean(store.profile.rtlEnabled),
     bio: store.profile.bio ?? "",
   });
   const [lastSig, setLastSig] = useState(profileSig);
@@ -81,6 +85,8 @@ export function AccountSettingsPage() {
     setPhone(store.profile.phone);
     setCountry(store.profile.country);
     setTimezone(store.profile.timezone);
+    setLanguage(store.profile.preferredLanguage ?? "English (US)");
+    setRtlEnabled(Boolean(store.profile.rtlEnabled));
     setBio(store.profile.bio ?? "");
   }
 
@@ -95,15 +101,21 @@ export function AccountSettingsPage() {
       });
       return;
     }
+    const nextRtl = language.includes("العربية") ? true : rtlEnabled;
     updateProfileSettings({
       fullName: check.fullName,
       email: check.email ?? store.profile.email,
       phone: check.phone ?? "",
       country: country.trim() || store.profile.country,
       timezone: timezone.trim() || store.profile.timezone,
+      preferredLanguage: language,
+      rtlEnabled: nextRtl,
       bio: bio.trim(),
     });
-    toast({ title: "Profile settings updated" });
+    toast({
+      title: "Profile & localization updated",
+      description: nextRtl ? "RTL layout enabled for Arabic workspace." : `Language set to ${language}.`,
+    });
   };
 
   const handleResetDemo = () => {
@@ -159,9 +171,43 @@ export function AccountSettingsPage() {
                   <Input id="set-country" value={country} onChange={(e) => setCountry(e.target.value)} />
                 </div>
               </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="set-tz">Display Timezone</Label>
-                <Input id="set-tz" value={timezone} onChange={(e) => setTimezone(e.target.value)} />
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label htmlFor="set-tz">Display Timezone</Label>
+                  <Input id="set-tz" value={timezone} onChange={(e) => setTimezone(e.target.value)} />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="set-lang">Interface Language</Label>
+                  <select
+                    id="set-lang"
+                    value={language}
+                    onChange={(e) => {
+                      const nextLang = e.target.value;
+                      setLanguage(nextLang);
+                      setRtlEnabled(nextLang.includes("العربية"));
+                    }}
+                    className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                  >
+                    <option value="English (US)">English (US)</option>
+                    <option value="العربية (Arabic · RTL)">العربية (Arabic · RTL)</option>
+                    <option value="Español (ES)">Español (ES)</option>
+                    <option value="Deutsch (DE)">Deutsch (DE)</option>
+                    <option value="Français (FR)">Français (FR)</option>
+                  </select>
+                </div>
+              </div>
+              <div className="flex items-center justify-between rounded-lg border border-border px-3.5 py-2.5 text-xs">
+                <div>
+                  <div className="font-medium text-foreground">Right-to-Left (RTL) Workspace Direction</div>
+                  <div className="text-muted-foreground">Automatically mirrors layout for Arabic MENA traders.</div>
+                </div>
+                <Switch
+                  checked={rtlEnabled}
+                  onCheckedChange={(checked) => {
+                    setRtlEnabled(checked);
+                    updateProfileSettings({ rtlEnabled: checked });
+                  }}
+                />
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="set-bio">Profile Bio</Label>
@@ -630,32 +676,103 @@ export function NotificationCenterPage() {
 
 export function NotificationPreferencesPage() {
   const store = useTraderStore();
+  const { toast } = useToast();
   const prefs = store.profile.notifPrefs;
+  const [telegramHandle, setTelegramHandle] = useState(prefs.telegramHandle ?? "@alexrivera_fx");
+  const [discordHandle, setDiscordHandle] = useState(prefs.discordHandle ?? "alexrivera#4082");
+  const [thresholdPct, setThresholdPct] = useState(String(prefs.nearBreachThresholdPct ?? 75));
+
+  const handleSaveChannels = (e: React.FormEvent) => {
+    e.preventDefault();
+    updateNotificationPrefs({
+      telegramHandle: telegramHandle.trim(),
+      discordHandle: discordHandle.trim(),
+      nearBreachThresholdPct: Number(thresholdPct) || 75,
+    });
+    toast({
+      title: "Alert channels saved",
+      description: `Near-breach trigger set to ${thresholdPct}% of daily drawdown limit.`,
+    });
+  };
+
   return (
     <div className="space-y-6">
       <PageHeader
         title="Notification Preferences"
-        description="Choose which operational, drawdown, and payout alerts reach your inbox or browser."
+        description="Configure near-breach drawdown alerts, phase transitions, and Telegram / Discord delivery channels."
       />
-      <Card className="max-w-xl">
-        <CardContent className="divide-y pt-4">
-          {[
-            { key: "drawdownAlerts" as const, label: "Drawdown Buffer Warnings (75%+)" },
-            { key: "payoutUpdates" as const, label: "Payout Approval & Settlement Alerts" },
-            { key: "highImpactNews" as const, label: "High-Impact Economic News Blackout Alerts" },
-            { key: "emailChannel" as const, label: "Email Notifications" },
-            { key: "pushChannel" as const, label: "In-App Push Alerts" },
-          ].map((item) => (
-            <div key={item.key} className="flex items-center justify-between py-3.5 text-sm">
-              <span>{item.label}</span>
-              <Switch
-                checked={prefs[item.key]}
-                onCheckedChange={(val) => updateNotificationPrefs({ [item.key]: val })}
-              />
-            </div>
-          ))}
-        </CardContent>
-      </Card>
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Event Subscriptions</CardTitle>
+            <CardDescription>Toggle operational triggers across risk, phase, and payout workflows.</CardDescription>
+          </CardHeader>
+          <CardContent className="divide-y pt-0">
+            {[
+              { key: "drawdownAlerts" as const, label: `Near-Breach Drawdown Warnings (${thresholdPct}%+)` },
+              { key: "payoutUpdates" as const, label: "Payout Approval & Settlement Status Alerts" },
+              { key: "highImpactNews" as const, label: "High-Impact Economic News Blackout Alerts" },
+              { key: "emailChannel" as const, label: "Email Notifications" },
+              { key: "pushChannel" as const, label: "In-App Push Alerts" },
+              { key: "telegramChannel" as const, label: "Telegram Bot Instant Alerts" },
+              { key: "discordChannel" as const, label: "Discord DM / Webhook Alerts" },
+            ].map((item) => (
+              <div key={item.key} className="flex items-center justify-between py-3.5 text-sm">
+                <span>{item.label}</span>
+                <Switch
+                  checked={Boolean(prefs[item.key])}
+                  onCheckedChange={(val) => updateNotificationPrefs({ [item.key]: val })}
+                />
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+
+        <Card className="h-fit">
+          <CardHeader>
+            <CardTitle className="text-base">Telegram, Discord &amp; Risk Thresholds</CardTitle>
+            <CardDescription>
+              Connect instant messenger handles for sub-second near-breach and phase-passed alerts.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={handleSaveChannels} className="space-y-4">
+              <div className="space-y-1.5">
+                <Label htmlFor="notif-threshold">Near-Breach Alert Trigger (% of Daily Loss Limit)</Label>
+                <select
+                  id="notif-threshold"
+                  value={thresholdPct}
+                  onChange={(e) => setThresholdPct(e.target.value)}
+                  className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                >
+                  <option value="65">65% (Conservative Early Warning)</option>
+                  <option value="75">75% (Recommended Default)</option>
+                  <option value="85">85% (Urgent Critical Warning)</option>
+                </select>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="notif-tg">Telegram Username / Chat ID</Label>
+                <Input
+                  id="notif-tg"
+                  value={telegramHandle}
+                  onChange={(e) => setTelegramHandle(e.target.value)}
+                  placeholder="@your_telegram"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="notif-dc">Discord Handle or Webhook URL</Label>
+                <Input
+                  id="notif-dc"
+                  value={discordHandle}
+                  onChange={(e) => setDiscordHandle(e.target.value)}
+                  placeholder="username#1234 or https://discord.com/api/webhooks/..."
+                />
+              </div>
+              <Button type="submit">Save Delivery Settings</Button>
+            </form>
+          </CardContent>
+        </Card>
+      </div>
     </div>
   );
 }

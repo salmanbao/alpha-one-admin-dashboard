@@ -94,6 +94,7 @@ const navigation: NavigationItem[] = [
       { id: "super.tenant-branding", label: "Custom Domains & Branding", href: "tenant-branding", icon: Globe, application: ["super-admin"], group: "Tenant Management" },
       { id: "super.tenant-checkout-methods", label: "Checkout Payment Methods", href: "tenant-checkout-methods", icon: CreditCard, application: ["super-admin"], group: "Tenant Management" },
       { id: "super.benchmarking", label: "Benchmarking", href: "tenant-benchmarking", icon: BarChart3, application: ["super-admin"], group: "Tenant Management" },
+      { id: "super.kyb-status", label: "KYB, Rollouts & Status", href: "platform-kyb-status", icon: FileCheck, application: ["super-admin"], group: "Tenant Management" },
 
       // ───────── Operations ─────────
       { id: "super.ai-copilot", label: "AI Task Copilot", href: "ai-copilot", icon: Sparkles, application: ["super-admin"], group: "Operations", order: 1 },
@@ -363,6 +364,7 @@ const routes: RouteDefinition[] = [
   { path: "battle-arena", viewId: "battle-arena", label: "Battle Arena Governance", application: ["super-admin"] },
   { path: "platform-prop-firm-roles", viewId: "platform-prop-firm-roles", label: "Prop Firm Role Templates & Access Governance", application: ["super-admin"] },
   { path: "platform-certificates", viewId: "platform-certificates", label: "Certificate Governance", application: ["super-admin"] },
+  { path: "platform-kyb-status", viewId: "platform-kyb-status", label: "Tenant KYB, Engine Rollouts & Status Page", application: ["super-admin"] },
   { path: "ai-copilot", viewId: "ai-copilot", label: "AI Task Copilot", application: ["super-admin"] },
 ];
 

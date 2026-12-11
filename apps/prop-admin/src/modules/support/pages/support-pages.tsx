@@ -1,6 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  DEFAULT_SUPPORT_MACROS,
+  interpolateSupportMacro,
+  type SupportMacroTemplate,
+} from "@pfaas/platform-core";
 import { usePlatform, useRouter } from "@/lib/platform/platform-context";
 import { makeTermResolver, plural, resolveTermsInString } from "@/lib/platform/terminology";
 import { getTenantTickets, getTraderForUser, hashStr } from "@/lib/platform/mock-data";
@@ -492,6 +497,51 @@ export function SupportTicketsPage() {
   );
   const [escalating, setEscalating] = useState<SupportTicket | null>(null);
   const [breachLink, setBreachLink] = useState("");
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [attachedFiles, setAttachedFiles] = useState<string[]>([]);
+  const [cannedOpen, setCannedOpen] = useState(false);
+  const [customMacros, setCustomMacros] = useState<SupportMacroTemplate[]>(() => {
+    if (typeof window === "undefined") return [];
+    try {
+      const raw = window.localStorage.getItem("pfaas:prop-admin:support-macros:v1");
+      if (raw) {
+        const parsed = JSON.parse(raw) as SupportMacroTemplate[];
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch {
+      /* ignore */
+    }
+    return [];
+  });
+  const [newMacroTitle, setNewMacroTitle] = useState("");
+  const [newMacroBody, setNewMacroBody] = useState("");
+  const allMacros = useMemo(
+    () => [...DEFAULT_SUPPORT_MACROS, ...customMacros],
+    [customMacros],
+  );
+
+  const handleSaveMacro = () => {
+    if (newMacroTitle.trim().length < 2 || newMacroBody.trim().length < 5) return;
+    const next: SupportMacroTemplate = {
+      id: `macro-custom-${Date.now().toString(36)}`,
+      title: newMacroTitle.trim(),
+      category: "account",
+      body: newMacroBody.trim(),
+    };
+    const updated = [...customMacros, next];
+    setCustomMacros(updated);
+    if (typeof window !== "undefined") {
+      try {
+        window.localStorage.setItem("pfaas:prop-admin:support-macros:v1", JSON.stringify(updated));
+      } catch {
+        /* ignore */
+      }
+    }
+    setNewMacroTitle("");
+    setNewMacroBody("");
+    toast({ title: "Canned reply saved", description: `"${next.title}" added to team macros.` });
+  };
+
   // Open hard-breach alerts the escalation can attach as disputed evidence.
   const openBreaches = useRiskAlerts().filter(
     (a) => a.severity === "hard-breach" && a.status === "open",
@@ -762,7 +812,95 @@ export function SupportTicketsPage() {
                 </Collapsible>
 
                 {/* Reply box */}
-                <div className="mt-4">
+                <div className="mt-4 space-y-2">
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    multiple
+                    className="hidden"
+                    onChange={(e) => {
+                      const files = Array.from(e.target.files ?? []).map((f) => f.name);
+                      if (files.length > 0) {
+                        setAttachedFiles((prev) => [...prev, ...files]);
+                      }
+                      e.target.value = "";
+                    }}
+                  />
+                  {cannedOpen ? (
+                    <div className="rounded-lg border bg-muted/30 p-2.5 space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-semibold">Canned Replies &amp; Macros</span>
+                        <Button size="sm" variant="ghost" className="h-6 px-2 text-xs" onClick={() => setCannedOpen(false)}>
+                          Close
+                        </Button>
+                      </div>
+                      <div className="grid gap-1.5 max-h-40 overflow-y-auto">
+                        {allMacros.map((macro) => (
+                          <button
+                            key={macro.id}
+                            type="button"
+                            onClick={() => {
+                              const interpolated = interpolateSupportMacro(macro.body, {
+                                traderName: selectedTicket.traderName,
+                                ticketId: selectedTicket.id,
+                                accountId: selectedTicket.id.replace("tkt-", "ACC-"),
+                              });
+                              setReply((prev) => (prev.trim() ? `${prev}\n\n${interpolated}` : interpolated));
+                              setCannedOpen(false);
+                              toast({ title: `Inserted "${macro.title}"` });
+                            }}
+                            className="rounded border bg-background p-2 text-left hover:bg-muted/50 transition"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-xs font-semibold text-foreground">{macro.title}</span>
+                              <Badge variant="outline" className="text-[10px] uppercase">{macro.category}</Badge>
+                            </div>
+                            <p className="mt-0.5 line-clamp-2 text-[11px] text-muted-foreground">{macro.body}</p>
+                          </button>
+                        ))}
+                      </div>
+                      <div className="border-t pt-2 space-y-1.5">
+                        <div className="text-[11px] font-medium text-muted-foreground">Save New Team Macro</div>
+                        <div className="flex gap-1.5">
+                          <Input
+                            placeholder="Macro title"
+                            value={newMacroTitle}
+                            onChange={(e) => setNewMacroTitle(e.target.value)}
+                            className="h-7 text-xs"
+                          />
+                          <Button type="button" size="sm" variant="outline" className="h-7 text-xs shrink-0" onClick={handleSaveMacro}>
+                            Save Macro
+                          </Button>
+                        </div>
+                        <Input
+                          placeholder="Template body (supports {{traderName}}, {{ticketId}})"
+                          value={newMacroBody}
+                          onChange={(e) => setNewMacroBody(e.target.value)}
+                          className="h-7 text-xs"
+                        />
+                      </div>
+                    </div>
+                  ) : null}
+
+                  {attachedFiles.length > 0 ? (
+                    <div className="flex flex-wrap gap-1.5">
+                      {attachedFiles.map((fileName, idx) => (
+                        <Badge key={`${fileName}-${idx}`} variant="secondary" className="gap-1 text-[11px]">
+                          <Paperclip className="h-3 w-3" />
+                          <span>{fileName}</span>
+                          <button
+                            type="button"
+                            aria-label={`Remove ${fileName}`}
+                            onClick={() => setAttachedFiles((prev) => prev.filter((_, i) => i !== idx))}
+                            className="ml-1 text-muted-foreground hover:text-foreground"
+                          >
+                            ×
+                          </button>
+                        </Badge>
+                      ))}
+                    </div>
+                  ) : null}
+
                   <Textarea
                     value={reply}
                     onChange={(e) => setReply(e.target.value)}
@@ -773,37 +911,43 @@ export function SupportTicketsPage() {
                   <div className="flex items-center justify-between mt-2 gap-2">
                     <div className="flex gap-1">
                       <Button
+                        type="button"
                         size="sm"
                         variant="ghost"
-                        onClick={() => toast({ title: "Attachment (demo)", description: "File picker would open here." })}
+                        onClick={() => fileInputRef.current?.click()}
                         aria-label="Attach file"
                       >
-                        <Paperclip className="h-3 w-3" />
+                        <Paperclip className="h-3 w-3" /> Attach
                       </Button>
                       <Button
+                        type="button"
                         size="sm"
-                        variant="ghost"
-                        onClick={() => toast({ title: "Canned responses (demo)", description: "Insert a saved macro." })}
+                        variant={cannedOpen ? "secondary" : "ghost"}
+                        onClick={() => setCannedOpen((v) => !v)}
                       >
-                        <FileText className="h-3 w-3" /> Canned
+                        <FileText className="h-3 w-3" /> Canned ({allMacros.length})
                       </Button>
                     </div>
                     <Button
                       size="sm"
                       disabled={!reply.trim()}
                       onClick={() => {
-                        // Record the reply in the store (message count) and
-                        // append it to the visible thread.
+                        const attachmentSuffix =
+                          attachedFiles.length > 0
+                            ? `\n[Attachments: ${attachedFiles.join(", ")}]`
+                            : "";
+                        const finalBody = `${reply.trim()}${attachmentSuffix}`;
                         appendTicketReply(selectedTicket.id);
                         setSentReplies((r) => [
                           ...r,
-                          { body: reply.trim(), timestamp: new Date().toISOString() },
+                          { body: finalBody, timestamp: new Date().toISOString() },
                         ]);
                         toast({
                           title: "Reply sent",
-                          description: `Reply posted to ${selectedTicket.id}.`,
+                          description: `Reply posted to ${selectedTicket.id}${attachedFiles.length > 0 ? ` with ${attachedFiles.length} attachment(s)` : ""}.`,
                         });
                         setReply("");
+                        setAttachedFiles([]);
                       }}
                     >
                       <Send className="h-3 w-3" /> Send

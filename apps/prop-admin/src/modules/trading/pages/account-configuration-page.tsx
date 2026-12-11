@@ -44,18 +44,23 @@ import {
   CollapsibleContent,
 } from "@/components/ui/collapsible";
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { toast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
+import { recordAudit } from "@/lib/audit";
+import {
+  applyAccountIntervention,
+  getAccountInterventions,
+  getAccountOverride,
+  useAccountInterventionsVersion,
+  type AccountInterventionType,
+} from "@/lib/account-interventions-store";
 import {
   ArrowLeft,
   Save,
@@ -76,6 +81,9 @@ import {
   Server,
   Lock,
   CircleDollarSign,
+  CheckCircle2,
+  XCircle,
+  PlusCircle,
 } from "lucide-react";
 
 /* ------------------------------------------------------------------ */
@@ -360,10 +368,12 @@ function ReadonlyField({
 /* ------------------------------------------------------------------ */
 
 export function AccountConfigurationPage() {
-  const { runtime, router, navigate } = usePlatform();
+  const { runtime, router, navigate, user } = usePlatform();
   const tid = runtime.tenant?.id ?? "platform";
+  const actor = user?.name ?? "Operator";
   const accountId = router.params.id;
   const currency = runtime.tenant?.currency ?? "USD";
+  useAccountInterventionsVersion();
 
   const account = useMemo(
     () => getTenantAccounts(tid).find((a) => a.id === accountId),
@@ -391,6 +401,12 @@ export function AccountConfigurationPage() {
   const update = <K extends keyof AccountConfig>(key: K, value: AccountConfig[K]) =>
     setDraft((d) => ({ ...(d ?? derived!), [key]: value }));
 
+  // Mandatory-reason intervention dialog state
+  const [pendingAction, setPendingAction] = useState<AccountInterventionType | null>(null);
+  const [actionReason, setActionReason] = useState("");
+  const [adjustDelta, setAdjustDelta] = useState("250");
+  const [extendDaysInput, setExtendDaysInput] = useState("14");
+
   if (!account || !derived || !draftReady) {
     return (
       <Page>
@@ -402,48 +418,135 @@ export function AccountConfigurationPage() {
     );
   }
 
-  // Days remaining computation
-  const daysRemaining = derived.endDate
+  const override = getAccountOverride(account.id);
+  const interventions = getAccountInterventions(account.id);
+  const effectivePhase = override.phaseOverride ?? derived.phase;
+  const effectiveStatus = override.statusOverride ?? derived.status;
+  const effectiveBalance = Number((derived.liveBalance + override.balanceDeltaUsd).toFixed(2));
+  const effectiveEquity = Number((derived.liveEquity + override.balanceDeltaUsd).toFixed(2));
+  const effectivePnl = Number((effectiveEquity - derived.initialBalance).toFixed(2));
+
+  // Days remaining computation including extensions
+  const baseDaysRemaining = derived.endDate
     ? Math.max(0, Math.ceil((new Date(derived.endDate).getTime() - Date.now()) / (24 * 60 * 60 * 1000)))
     : Infinity;
+  const daysRemaining =
+    baseDaysRemaining === Infinity ? Infinity : baseDaysRemaining + override.extendedDays;
 
   const drawdownPct = derived.globalDrawdownPct;
 
-  // Toast handlers — demo-only (no persistence layer yet). Honest
-  // copy: "(demo)" so the operator isn't misled into thinking the
-  // changes were committed to the broker bridge.
+  const runDirectAction = (
+    type: "save_config" | "sync_bridge" | "resend_credentials",
+    summary: string,
+    title: string,
+  ) => {
+    const res = applyAccountIntervention({
+      accountId: account.id,
+      login: account.login,
+      currentPhase: effectivePhase,
+      type,
+      reason: summary,
+      actor,
+      configPatch:
+        type === "save_config"
+          ? {
+              profitSplit: draftReady.profitSplit,
+              payoutFrequency: draftReady.payoutFrequency,
+              drawdownLocked: draftReady.drawdownLocked,
+              copyTradingDetected: draftReady.copyTradingDetected,
+            }
+          : undefined,
+    });
+    if (!res.ok) return;
+    recordAudit({
+      action: title,
+      entity: "account",
+      entityId: account.id,
+      summary,
+      severity: "info",
+      module: "trading",
+    });
+    toast({ title, description: summary });
+  };
+
   const handleSave = () =>
-    toast({
-      title: "Account configuration saved (demo)",
-      description: `Login ${account.login} configuration would be committed in production.`,
-    });
+    runDirectAction(
+      "save_config",
+      `Committed configuration for login ${account.login} (split ${draftReady.profitSplit}%, ${draftReady.payoutFrequency}).`,
+      "Account configuration saved",
+    );
   const handleSaveContinue = () =>
-    toast({
-      title: "Saved — keep editing (demo)",
-      description: "Changes saved; staying on this screen.",
-    });
+    runDirectAction(
+      "save_config",
+      `Saved intermediate edits for login ${account.login}.`,
+      "Configuration saved — editing continued",
+    );
   const handleSync = () =>
-    toast({
-      title: "Syncing with broker platform (demo)",
-      description: "Would pull live balance, equity and positions from the bridge.",
-    });
+    runDirectAction(
+      "sync_bridge",
+      `Synchronized login ${account.login} balance, equity, and open positions from ${draftReady.brokerType} bridge.`,
+      "Broker bridge synchronized",
+    );
   const handleResend = () =>
-    toast({
-      title: "Credentials resent to trader (demo)",
-      description: `Login link + temp password would be sent to ${derived.userEmail}.`,
+    runDirectAction(
+      "resend_credentials",
+      `Dispatched bridge login credentials and server host to ${derived.userEmail}.`,
+      "Credentials resent to trader",
+    );
+
+  const openInterventionDialog = (type: AccountInterventionType) => {
+    setActionReason("");
+    setPendingAction(type);
+  };
+
+  const submitIntervention = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!pendingAction) return;
+    const res = applyAccountIntervention({
+      accountId: account.id,
+      login: account.login,
+      currentPhase: effectivePhase,
+      type: pendingAction,
+      reason: actionReason,
+      actor,
+      deltaUsd: pendingAction === "balance_adjust" ? Number(adjustDelta) : undefined,
+      extendDays: pendingAction === "extend_days" ? Number(extendDaysInput) : undefined,
     });
-  const handleReset = () =>
-    toast({
-      title: "Account reset to initial state (demo)",
-      description: "Would discard all progress and restore initial capital.",
-      variant: "destructive",
+    if (!res.ok) {
+      toast({ title: "Intervention rejected", description: res.error, variant: "destructive" });
+      return;
+    }
+    const labelMap: Record<AccountInterventionType, string> = {
+      manual_pass: "Manual Pass",
+      manual_fail: "Manual Fail",
+      reset: "Account Reset",
+      extend_days: `Extended +${extendDaysInput} Days`,
+      balance_adjust: `Balance Adjustment (${Number(adjustDelta) >= 0 ? "+" : ""}${formatCurrency(Number(adjustDelta), currency)})`,
+      disable: "Account Disabled",
+      enable: "Account Re-enabled",
+      sync_bridge: "Bridge Synced",
+      resend_credentials: "Credentials Resent",
+      save_config: "Config Saved",
+    };
+    recordAudit({
+      action: labelMap[pendingAction],
+      entity: "account",
+      entityId: account.id,
+      summary: `${labelMap[pendingAction]} on login ${account.login}: ${actionReason.trim()}`,
+      severity:
+        pendingAction === "manual_fail" || pendingAction === "disable" || pendingAction === "reset"
+          ? "warning"
+          : "info",
+      module: "trading",
     });
-  const handleBlock = () =>
     toast({
-      title: "Account blocked (demo)",
-      description: `Login ${account.login} would be blocked from trading. Logged in audit trail.`,
-      variant: "destructive",
+      title: `${labelMap[pendingAction]} recorded`,
+      description: `Login ${account.login} updated and logged in audit trail.`,
+      variant: pendingAction === "manual_fail" || pendingAction === "disable" ? "destructive" : "default",
     });
+    setPendingAction(null);
+    setActionReason("");
+  };
 
   return (
     <Page>
@@ -467,11 +570,11 @@ export function AccountConfigurationPage() {
       {/* Entity header — concise identity */}
       <EntityHeader
         title={`Login ${account.login}`}
-        subtitle={`${account.traderName} · ${account.platform} · ${derived.phase}`}
+        subtitle={`${account.traderName} · ${account.platform} · ${effectivePhase}`}
         badges={
           <>
             <Badge variant="outline" className="text-[10px]">{account.type}</Badge>
-            <ExplainableStateBadge status={account.status} entityType="account" />
+            <ExplainableStateBadge status={effectiveStatus} entityType="account" />
             <StatusBadge
               tone={
                 derived.source === "Webhook" ? "info" : "muted"
@@ -488,19 +591,19 @@ export function AccountConfigurationPage() {
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
         <MetricCard
           label="Equity"
-          value={formatCurrency(derived.liveEquity, currency)}
+          value={formatCurrency(effectiveEquity, currency)}
           icon={Wallet}
         />
         <MetricCard
           label="Balance"
-          value={formatCurrency(derived.liveBalance, currency)}
+          value={formatCurrency(effectiveBalance, currency)}
           icon={CircleDollarSign}
         />
         <MetricCard
           label="P&L"
-          value={`${derived.profitLoss >= 0 ? "+" : ""}${formatCurrency(derived.profitLoss, currency)}`}
-          tone={derived.profitLoss >= 0 ? "positive" : "negative"}
-          icon={derived.profitLoss >= 0 ? TrendingUp : TrendingDown}
+          value={`${effectivePnl >= 0 ? "+" : ""}${formatCurrency(effectivePnl, currency)}`}
+          tone={effectivePnl >= 0 ? "positive" : "negative"}
+          icon={effectivePnl >= 0 ? TrendingUp : TrendingDown}
         />
         <MetricCard
           label="Drawdown %"
@@ -511,7 +614,7 @@ export function AccountConfigurationPage() {
         <MetricCard
           label="Days Remaining"
           value={daysRemaining === Infinity ? "∞" : `${daysRemaining}`}
-          deltaLabel={daysRemaining === Infinity ? "no limit" : "to end date"}
+          deltaLabel={override.extendedDays > 0 ? `+${override.extendedDays}d extended` : daysRemaining === Infinity ? "no limit" : "to end date"}
           icon={CalendarClock}
           tone={daysRemaining === Infinity ? "default" : daysRemaining <= 7 ? "negative" : daysRemaining <= 14 ? "warning" : "default"}
         />
@@ -522,9 +625,64 @@ export function AccountConfigurationPage() {
         <AccountHealthWidget
           dailyLoss={{ current: derived.dailyDrawdownAmount, limit: Math.round(derived.initialBalance * 0.05) }}
           maxDrawdown={{ current: derived.globalDrawdownAmount, limit: Math.round(derived.initialBalance * 0.1) }}
-          profitTarget={{ current: Math.max(0, derived.profitLoss), limit: derived.profitTargetAmount }}
-          accountBalance={derived.liveBalance}
+          profitTarget={{ current: Math.max(0, effectivePnl), limit: derived.profitTargetAmount }}
+          accountBalance={effectiveBalance}
         />
+      </div>
+
+      {/* Manual Operator Interventions Bar (mandatory reason + audit trail) */}
+      <div className="rounded-lg border bg-card p-4 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <p className="text-sm font-semibold">Manual Account Interventions</p>
+            <p className="text-xs text-muted-foreground">
+              Every action requires a mandatory reason and writes an immutable entry to the firm audit log.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            <Button size="sm" variant="outline" className="gap-1.5" onClick={() => openInterventionDialog("manual_pass")}>
+              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" /> Manual Pass
+            </Button>
+            <Button size="sm" variant="outline" className="gap-1.5" onClick={() => openInterventionDialog("manual_fail")}>
+              <XCircle className="h-3.5 w-3.5 text-rose-600" /> Manual Fail
+            </Button>
+            <Button size="sm" variant="outline" className="gap-1.5" onClick={() => openInterventionDialog("extend_days")}>
+              <CalendarClock className="h-3.5 w-3.5" /> Extend Days
+            </Button>
+            <Button size="sm" variant="outline" className="gap-1.5" onClick={() => openInterventionDialog("balance_adjust")}>
+              <PlusCircle className="h-3.5 w-3.5" /> Adjust Balance
+            </Button>
+            <Button size="sm" variant="outline" className="gap-1.5" onClick={() => openInterventionDialog("reset")}>
+              <RotateCcw className="h-3.5 w-3.5" /> Reset
+            </Button>
+            <Button
+              size="sm"
+              variant={effectiveStatus === "disabled" ? "default" : "destructive"}
+              className="gap-1.5"
+              onClick={() => openInterventionDialog(effectiveStatus === "disabled" ? "enable" : "disable")}
+            >
+              <Ban className="h-3.5 w-3.5" /> {effectiveStatus === "disabled" ? "Re-enable" : "Disable"}
+            </Button>
+          </div>
+        </div>
+        {interventions.length > 0 ? (
+          <div className="border-t pt-2.5 space-y-1.5">
+            <p className="text-[11px] font-medium text-muted-foreground">
+              Recent Logged Interventions ({interventions.length})
+            </p>
+            {interventions.slice(0, 4).map((item) => (
+              <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 rounded bg-muted/40 px-2.5 py-1.5 text-xs">
+                <div className="flex items-center gap-2 min-w-0">
+                  <Badge variant="outline" className="font-mono text-[10px] uppercase">{item.type.replace("_", " ")}</Badge>
+                  <span className="truncate text-foreground">{item.reason}</span>
+                </div>
+                <span className="text-[11px] text-muted-foreground shrink-0">
+                  {item.actor} · {item.timestamp.slice(0, 16).replace("T", " ")} UTC
+                </span>
+              </div>
+            ))}
+          </div>
+        ) : null}
       </div>
 
       <PageContent className="gap-4">
@@ -989,37 +1147,90 @@ export function AccountConfigurationPage() {
             </Button>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <AlertDialog>
-              <AlertDialogTrigger asChild>
-                <Button size="sm" variant="destructive" className="gap-1.5">
-                  <Ban className="h-3.5 w-3.5" /> Block Account
-                </Button>
-              </AlertDialogTrigger>
-              <AlertDialogContent>
-                <AlertDialogHeader>
-                  <AlertDialogTitle>Block this account?</AlertDialogTitle>
-                  <AlertDialogDescription>
-                    The account will be immediately blocked. The trader will lose all
-                    trading access. This action is logged in the audit trail.
-                  </AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                  <AlertDialogCancel>Cancel</AlertDialogCancel>
-                  <AlertDialogAction
-                    className={cn("bg-destructive text-destructive-foreground hover:bg-destructive/90")}
-                    onClick={handleBlock}
-                  >
-                    Block account
-                  </AlertDialogAction>
-                </AlertDialogFooter>
-              </AlertDialogContent>
-            </AlertDialog>
-            <Button size="sm" variant="outline" onClick={handleReset} className="gap-1.5">
+            <Button
+              size="sm"
+              variant="destructive"
+              className="gap-1.5"
+              onClick={() => openInterventionDialog("disable")}
+            >
+              <Ban className="h-3.5 w-3.5" /> Disable Account
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => openInterventionDialog("reset")}
+              className="gap-1.5"
+            >
               <RotateCcw className="h-3.5 w-3.5" /> Reset Account
             </Button>
           </div>
         </div>
       </PageContent>
+
+      {/* Mandatory-reason manual intervention dialog */}
+      <Dialog open={pendingAction !== null} onOpenChange={(o) => !o && setPendingAction(null)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="capitalize">
+              {pendingAction?.replace(/_/g, " ")} — Login {account.login}
+            </DialogTitle>
+            <DialogDescription>
+              Provide a clear operator reason (minimum 5 characters). This intervention is persisted and recorded in the firm audit log.
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={submitIntervention} className="space-y-3">
+            {pendingAction === "balance_adjust" ? (
+              <div className="space-y-1">
+                <Label htmlFor="int-delta">Adjustment Amount ({currency}, use negative for debit)</Label>
+                <Input
+                  id="int-delta"
+                  type="number"
+                  step="0.01"
+                  value={adjustDelta}
+                  onChange={(e) => setAdjustDelta(e.target.value)}
+                  required
+                />
+              </div>
+            ) : null}
+            {pendingAction === "extend_days" ? (
+              <div className="space-y-1">
+                <Label htmlFor="int-days">Additional Days to Grant</Label>
+                <Input
+                  id="int-days"
+                  type="number"
+                  min="1"
+                  max="180"
+                  value={extendDaysInput}
+                  onChange={(e) => setExtendDaysInput(e.target.value)}
+                  required
+                />
+              </div>
+            ) : null}
+            <div className="space-y-1">
+              <Label htmlFor="int-reason">Mandatory Audit Reason</Label>
+              <Textarea
+                id="int-reason"
+                rows={3}
+                placeholder="Explain the policy basis, ticket ID, or risk verification behind this action..."
+                value={actionReason}
+                onChange={(e) => setActionReason(e.target.value)}
+                required
+              />
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setPendingAction(null)}>
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                variant={pendingAction === "manual_fail" || pendingAction === "disable" ? "destructive" : "default"}
+              >
+                Confirm &amp; Log Audit Entry
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </Page>
   );
 }

@@ -50,20 +50,17 @@ export const metadata: Metadata = {
   keywords: ["PFaaS", "platform admin", "super admin", "dashboard"],
   authors: [{ name: "PFaaS Platform" }],
   manifest: "/manifest.json",
-  icons: {
-    icon: "https://z-cdn.chatglm.cn/z-ai/static/logo.svg",
-  },
   openGraph: {
     title: "PFaaS Platform Admin",
-    description: "Platform administration console.",
-    url: "https://chat.z.ai",
+    description: "Multi-tenant prop firm platform administration and governance console.",
+    url: "https://admin.pfaas.io",
     siteName: "PFaaS",
     type: "website",
   },
   twitter: {
     card: "summary_large_image",
     title: "PFaaS Platform Admin",
-    description: "Platform administration console.",
+    description: "Multi-tenant prop firm platform administration and governance console.",
   },
 };
 

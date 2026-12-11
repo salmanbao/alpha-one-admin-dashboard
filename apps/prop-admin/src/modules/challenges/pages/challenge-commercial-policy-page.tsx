@@ -28,7 +28,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Tag, Plus, RefreshCw, CreditCard, Trash2, CheckCircle2 } from "lucide-react";
+import { Tag, Plus, RefreshCw, CreditCard, Trash2, CheckCircle2, GitBranch, ShieldCheck } from "lucide-react";
+import type { ChallengeRuleSpec } from "@pfaas/platform-core";
 import {
   addCoupon,
   applyRefund,
@@ -44,6 +45,13 @@ import {
   type AppliedPolicy,
   type CouponConfig,
 } from "@/lib/challenge-commercial-policy-store";
+import {
+  compareRuleVersions,
+  getRuleVersions,
+  publishNewRuleVersion,
+  useRuleVersioningVersion,
+} from "@/lib/rule-versioning-store";
+import { recordAudit } from "@/lib/audit";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { toast } from "@/hooks/use-toast";
 
@@ -52,10 +60,81 @@ export function ChallengeCommercialPolicyPage() {
   const currency = runtime.tenant?.currency ?? "USD";
   const actor = user?.name ?? "Operator";
   useChallengeCommercialVersion();
+  useRuleVersioningVersion();
 
   const state = getCommercialPolicies();
   const stats = getCommercialStats();
   const appliedList = Object.values(state.appliedPolicies);
+  const ruleVersions = getRuleVersions();
+
+  // Rule Versioning Dialog & Diff state
+  const [publishVersionOpen, setPublishVersionOpen] = useState(false);
+  const [diffFromId, setDiffFromId] = useState(ruleVersions[1]?.id ?? ruleVersions[0]?.id ?? "");
+  const [diffToId, setDiffToId] = useState(ruleVersions[0]?.id ?? "");
+  const [rvProgramId, setRvProgramId] = useState("eval-2step-100k");
+  const [rvDrawdownBasis, setRvDrawdownBasis] = useState<ChallengeRuleSpec["drawdownBasis"]>("static_equity");
+  const [rvDailyLoss, setRvDailyLoss] = useState("5");
+  const [rvMaxDd, setRvMaxDd] = useState("10");
+  const [rvTarget1, setRvTarget1] = useState("8");
+  const [rvConsistency, setRvConsistency] = useState("35");
+  const [rvMinDays, setRvMinDays] = useState("4");
+  const [rvMaxLots, setRvMaxLots] = useState("20");
+  const [rvPrice, setRvPrice] = useState("529");
+  const [rvNews, setRvNews] = useState(true);
+  const [rvWeekend, setRvWeekend] = useState(true);
+  const [rvEa, setRvEa] = useState(true);
+  const [rvCopy, setRvCopy] = useState(false);
+  const [rvChangeNote, setRvChangeNote] = useState("");
+
+  const activeDiffs = compareRuleVersions(diffFromId, diffToId);
+
+  const handlePublishRuleVersion = (e: React.FormEvent) => {
+    e.preventDefault();
+    const progName =
+      rvProgramId === "eval-1step-100k" ? "$100K 1-Step Express" : "$100K 2-Step Pro";
+    const res = publishNewRuleVersion({
+      programId: rvProgramId,
+      programName: progName,
+      actor,
+      changeNote: rvChangeNote,
+      spec: {
+        phases: rvProgramId === "eval-1step-100k" ? 1 : 2,
+        phase1TargetPct: Number(rvTarget1) || 8,
+        phase2TargetPct: rvProgramId === "eval-1step-100k" ? 0 : 5,
+        dailyLossPct: Number(rvDailyLoss) || 5,
+        maxDrawdownPct: Number(rvMaxDd) || 10,
+        drawdownBasis: rvDrawdownBasis,
+        consistencyMaxDayPct: Number(rvConsistency) || 35,
+        newsTradingAllowed: rvNews,
+        weekendHoldingAllowed: rvWeekend,
+        eaAllowed: rvEa,
+        copyTradingAllowed: rvCopy,
+        minTradingDays: Number(rvMinDays) || 4,
+        maxLotSize: Number(rvMaxLots) || 20,
+        basePriceUsd: Number(rvPrice) || 529,
+        addonsEnabled: ["90% Profit Split", "No Time Limit", "1-Click Reset Protection"],
+      },
+    });
+    if (!res.ok) {
+      toast({ title: "Cannot publish rule version", description: res.error, variant: "destructive" });
+      return;
+    }
+    recordAudit({
+      action: "Published challenge rule version",
+      entity: "challenge-rule-version",
+      entityId: res.version.id,
+      summary: `Published ${res.version.programName} ${res.version.version} — existing accounts grandfathered (${rvChangeNote.trim()}).`,
+      severity: "warning",
+      module: "challenges",
+    });
+    setDiffToId(res.version.id);
+    setRvChangeNote("");
+    setPublishVersionOpen(false);
+    toast({
+      title: `Published ${res.version.programName} ${res.version.version}`,
+      description: "New checkouts use this version; existing active accounts stay grandfathered.",
+    });
+  };
 
   // Create Coupon Dialog
   const [createCouponOpen, setCreateCouponOpen] = useState(false);
@@ -366,6 +445,104 @@ export function ChallengeCommercialPolicyPage() {
           />
         </section>
 
+        {/* Immutable Rule Versioning & Grandfathering */}
+        <section className="rounded-lg border bg-card p-4 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="flex items-center gap-1.5 text-sm font-semibold">
+                <GitBranch className="h-4 w-4 text-primary" />
+                Challenge Rule Versioning &amp; Grandfathering ({ruleVersions.length} snapshots)
+              </h2>
+              <p className="text-xs text-muted-foreground">
+                Publishing a rule change snapshots a new immutable version for new signups while active accounts remain pinned to their original version.
+              </p>
+            </div>
+            <Button size="sm" onClick={() => setPublishVersionOpen(true)}>
+              <Plus className="mr-1 h-3.5 w-3.5" /> Publish New Version
+            </Button>
+          </div>
+
+          <div className="grid gap-3 md:grid-cols-3">
+            {ruleVersions.map((rv) => (
+              <div key={rv.id} className="rounded-lg border p-3 text-xs space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <div className="font-semibold text-foreground">{rv.programName}</div>
+                    <div className="font-mono text-[11px] text-muted-foreground">{rv.version} · {rv.createdAt.slice(0, 10)}</div>
+                  </div>
+                  <StatusBadge tone={rv.status === "active_default" ? "success" : "info"}>
+                    {rv.status === "active_default" ? "Active Default" : "Grandfathered"}
+                  </StatusBadge>
+                </div>
+                <p className="text-[11px] text-muted-foreground leading-relaxed">{rv.changeNote}</p>
+                <div className="grid grid-cols-2 gap-1.5 rounded bg-muted/40 p-2 font-mono text-[11px]">
+                  <span>Target: {rv.spec.phase1TargetPct}%{rv.spec.phase2TargetPct > 0 ? `/${rv.spec.phase2TargetPct}%` : ""}</span>
+                  <span>DD: {rv.spec.dailyLossPct}%/{rv.spec.maxDrawdownPct}%</span>
+                  <span>Type: {rv.spec.drawdownBasis.replace("_", " ")}</span>
+                  <span>Consist: ≤{rv.spec.consistencyMaxDayPct}%</span>
+                  <span>Min Days: {rv.spec.minTradingDays}d</span>
+                  <span>Max Lots: {rv.spec.maxLotSize}</span>
+                </div>
+                <div className="flex items-center justify-between pt-1 text-[11px] text-muted-foreground">
+                  <span className="inline-flex items-center gap-1">
+                    <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
+                    <strong className="text-foreground tabular-nums">{rv.pinnedActiveAccounts}</strong> pinned accounts
+                  </span>
+                  <span>{rv.spec.newsTradingAllowed ? "News OK" : "No News"} · {rv.spec.eaAllowed ? "EA OK" : "No EA"}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="rounded-lg border bg-muted/20 p-3 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-semibold">Version Diff Inspector</span>
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <select
+                  aria-label="Baseline rule version"
+                  value={diffFromId}
+                  onChange={(e) => setDiffFromId(e.target.value)}
+                  className="h-8 rounded-md border border-input bg-background px-2 text-xs"
+                >
+                  {ruleVersions.map((v) => (
+                    <option key={v.id} value={v.id}>
+                      {v.programName} {v.version}
+                    </option>
+                  ))}
+                </select>
+                <span className="text-muted-foreground">→</span>
+                <select
+                  aria-label="Target rule version"
+                  value={diffToId}
+                  onChange={(e) => setDiffToId(e.target.value)}
+                  className="h-8 rounded-md border border-input bg-background px-2 text-xs"
+                >
+                  {ruleVersions.map((v) => (
+                    <option key={v.id} value={v.id}>
+                      {v.programName} {v.version}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+            {activeDiffs.length === 0 ? (
+              <p className="text-xs text-muted-foreground">No rule parameter differences between the two selected snapshots.</p>
+            ) : (
+              <div className="grid gap-1.5 sm:grid-cols-2 lg:grid-cols-3">
+                {activeDiffs.map((d) => (
+                  <div key={d.field} className="rounded border bg-background px-2.5 py-1.5 text-[11px]">
+                    <div className="font-medium text-foreground">{d.label}</div>
+                    <div className="font-mono text-muted-foreground">
+                      <span className="line-through">{d.previous}</span> →{" "}
+                      <span className="font-semibold text-primary">{d.next}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </section>
+
         {/* Applied policies ledger */}
         <section className="rounded-lg border bg-card p-4">
           <h2 className="mb-3 text-sm font-semibold">Applied Commercial Policies ({appliedList.length})</h2>
@@ -380,6 +557,113 @@ export function ChallengeCommercialPolicyPage() {
           />
         </section>
       </PageContent>
+
+      {/* Publish New Rule Version Modal */}
+      <Dialog open={publishVersionOpen} onOpenChange={setPublishVersionOpen}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Publish Immutable Rule Version</DialogTitle>
+            <DialogDescription>
+              Creates a new active version for future signups. Existing accounts remain grandfathered on their prior rule snapshot.
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handlePublishRuleVersion} className="space-y-3">
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <Label htmlFor="rv-program">Challenge Program</Label>
+                <select
+                  id="rv-program"
+                  value={rvProgramId}
+                  onChange={(e) => setRvProgramId(e.target.value)}
+                  className="h-9 w-full rounded-md border border-input bg-background px-2.5 text-xs"
+                >
+                  <option value="eval-2step-100k">$100K 2-Step Pro</option>
+                  <option value="eval-1step-100k">$100K 1-Step Express</option>
+                </select>
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="rv-dd-type">Drawdown Type</Label>
+                <select
+                  id="rv-dd-type"
+                  value={rvDrawdownBasis}
+                  onChange={(e) => setRvDrawdownBasis(e.target.value as ChallengeRuleSpec["drawdownBasis"])}
+                  className="h-9 w-full rounded-md border border-input bg-background px-2.5 text-xs"
+                >
+                  <option value="static_equity">Static (Equity-Based)</option>
+                  <option value="static_balance">Static (Balance-Based)</option>
+                  <option value="trailing_eod">Trailing (End-of-Day)</option>
+                  <option value="trailing_equity">Trailing (Intraday Equity)</option>
+                  <option value="trailing_balance">Trailing (Balance)</option>
+                </select>
+              </div>
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              <div className="space-y-1">
+                <Label htmlFor="rv-t1">Phase 1 Target %</Label>
+                <Input id="rv-t1" type="number" step="0.5" value={rvTarget1} onChange={(e) => setRvTarget1(e.target.value)} />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="rv-daily">Daily Loss %</Label>
+                <Input id="rv-daily" type="number" step="0.5" value={rvDailyLoss} onChange={(e) => setRvDailyLoss(e.target.value)} />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="rv-maxdd">Max DD %</Label>
+                <Input id="rv-maxdd" type="number" step="0.5" value={rvMaxDd} onChange={(e) => setRvMaxDd(e.target.value)} />
+              </div>
+            </div>
+            <div className="grid grid-cols-4 gap-2">
+              <div className="space-y-1">
+                <Label htmlFor="rv-cons">Consistency %</Label>
+                <Input id="rv-cons" type="number" value={rvConsistency} onChange={(e) => setRvConsistency(e.target.value)} />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="rv-days">Min Days</Label>
+                <Input id="rv-days" type="number" value={rvMinDays} onChange={(e) => setRvMinDays(e.target.value)} />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="rv-lots">Max Lots</Label>
+                <Input id="rv-lots" type="number" value={rvMaxLots} onChange={(e) => setRvMaxLots(e.target.value)} />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="rv-price">Fee ($)</Label>
+                <Input id="rv-price" type="number" value={rvPrice} onChange={(e) => setRvPrice(e.target.value)} />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-2 rounded-md border p-2.5 text-xs">
+              <label className="flex items-center justify-between">
+                <span>News Trading</span>
+                <Switch checked={rvNews} onCheckedChange={setRvNews} />
+              </label>
+              <label className="flex items-center justify-between">
+                <span>Weekend Holding</span>
+                <Switch checked={rvWeekend} onCheckedChange={setRvWeekend} />
+              </label>
+              <label className="flex items-center justify-between">
+                <span>EA / Bots Allowed</span>
+                <Switch checked={rvEa} onCheckedChange={setRvEa} />
+              </label>
+              <label className="flex items-center justify-between">
+                <span>Copy Trading</span>
+                <Switch checked={rvCopy} onCheckedChange={setRvCopy} />
+              </label>
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="rv-note">Mandatory Change Note (audited)</Label>
+              <Input
+                id="rv-note"
+                placeholder="e.g. Adjusted consistency to 30% for Q1 risk posture"
+                value={rvChangeNote}
+                onChange={(e) => setRvChangeNote(e.target.value)}
+                required
+              />
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setPublishVersionOpen(false)}>Cancel</Button>
+              <Button type="submit">Publish Version &amp; Grandfather Active</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       {/* Create Coupon Modal */}
       <Dialog open={createCouponOpen} onOpenChange={setCreateCouponOpen}>

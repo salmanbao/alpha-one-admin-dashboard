@@ -55,8 +55,19 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Textarea } from "@/components/ui/textarea";
+import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
+import { recordAudit } from "@/lib/audit";
+import {
+  addBlacklistEntry,
+  addBlockedCountry,
+  getKycBlacklistState,
+  removeBlacklistEntry,
+  removeBlockedCountry,
+  useKycBlacklistVersion,
+  type BlacklistEntryType,
+} from "@/lib/kyc-blacklist-store";
 import {
   Dialog,
   DialogContent,
@@ -676,11 +687,57 @@ export function KycReviewsPage() {
 }
 
 export function KycRiskPage() {
-  const { runtime, tenant } = usePlatform();
+  const { runtime, tenant, user } = usePlatform();
   const term = makeTermResolver(tenant);
   const tid = runtime.tenant?.id ?? "platform";
+  const actor = user?.name ?? "Compliance Operator";
   useKycVersion();
+  useKycBlacklistVersion();
   const records = getTenantKyc(tid).map((r) => ({ ...r, status: effectiveKycStatus(r) }));
+  const blacklist = getKycBlacklistState();
+
+  const [blType, setBlType] = useState<BlacklistEntryType>("email");
+  const [blValue, setBlValue] = useState("");
+  const [blReason, setBlReason] = useState("");
+  const [newCountry, setNewCountry] = useState("");
+
+  const handleAddBlacklist = (e: React.FormEvent) => {
+    e.preventDefault();
+    const res = addBlacklistEntry({ type: blType, value: blValue, reason: blReason, actor });
+    if (!res.ok) {
+      toast({ title: "Cannot add blacklist entry", description: res.error, variant: "destructive" });
+      return;
+    }
+    recordAudit({
+      action: "Added KYC blacklist entry",
+      entity: "kyc-blacklist",
+      entityId: res.entry.id,
+      summary: `Blacklisted ${res.entry.type} "${res.entry.value}": ${res.entry.reason}`,
+      severity: "warning",
+      module: "kyc",
+    });
+    setBlValue("");
+    setBlReason("");
+    toast({ title: "Identity added to blacklist", description: `${res.entry.value} will be blocked across signup & KYC.` });
+  };
+
+  const handleAddCountry = (e: React.FormEvent) => {
+    e.preventDefault();
+    const res = addBlockedCountry(newCountry);
+    if (!res.ok) {
+      toast({ title: "Cannot block country", description: res.error, variant: "destructive" });
+      return;
+    }
+    recordAudit({
+      action: "Blocked jurisdiction",
+      entity: "kyc-country-block",
+      summary: `Added ${newCountry.trim()} to tenant restricted countries list.`,
+      severity: "warning",
+      module: "kyc",
+    });
+    setNewCountry("");
+    toast({ title: "Jurisdiction blocked", description: "Country blocking rule synced to trader signup & KYC gate." });
+  };
 
   const riskData = (["low", "medium", "high"] as const).map((level) => ({
     label: level,
@@ -725,7 +782,11 @@ export function KycRiskPage() {
 
   return (
     <Page>
-      <PageHeader title="Risk" description={`AML risk distribution and high-risk ${plural(term("account")).toLowerCase()} records.`} icon={AlertTriangle} />
+      <PageHeader
+        title="Risk & Blacklist"
+        description={`AML risk distribution, high-risk ${plural(term("account")).toLowerCase()} records, identity blacklist, and blocked jurisdictions.`}
+        icon={AlertTriangle}
+      />
       <PageContent>
         <div className="grid gap-4 lg:grid-cols-2">
           <div className="rounded-lg border bg-card p-4">
@@ -749,6 +810,128 @@ export function KycRiskPage() {
               emptyTitle="No high-risk records"
               emptyDescription={`All KYC records are low or medium risk for this ${term("account").toLowerCase()} tenant.`}
             />
+          </div>
+        </div>
+
+        {/* KYC Identity Blacklist & Blocked Countries */}
+        <div className="grid gap-4 lg:grid-cols-3">
+          <div className="rounded-lg border bg-card p-4 space-y-4 lg:col-span-2">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-semibold">KYC &amp; Fraud Identity Blacklist ({blacklist.entries.length})</p>
+                <p className="text-xs text-muted-foreground">
+                  Blocks matching emails, ID document hashes, IPs, and device fingerprints across signup, checkout, and payouts.
+                </p>
+              </div>
+              <ShieldAlert className="h-4 w-4 text-rose-600" />
+            </div>
+
+            <form onSubmit={handleAddBlacklist} className="grid gap-2 sm:grid-cols-12">
+              <select
+                aria-label="Blacklist identifier type"
+                value={blType}
+                onChange={(e) => setBlType(e.target.value as BlacklistEntryType)}
+                className="h-9 rounded-md border border-input bg-background px-2 text-xs sm:col-span-3"
+              >
+                <option value="email">Email Address</option>
+                <option value="document_hash">ID Doc Hash</option>
+                <option value="ip_address">IP Address</option>
+                <option value="device_fingerprint">Device Fingerprint</option>
+              </select>
+              <Input
+                placeholder="Identifier value..."
+                value={blValue}
+                onChange={(e) => setBlValue(e.target.value)}
+                className="h-9 text-xs sm:col-span-3"
+                required
+              />
+              <Input
+                placeholder="Mandatory compliance reason..."
+                value={blReason}
+                onChange={(e) => setBlReason(e.target.value)}
+                className="h-9 text-xs sm:col-span-4"
+                required
+              />
+              <Button type="submit" size="sm" variant="destructive" className="h-9 sm:col-span-2">
+                Blacklist
+              </Button>
+            </form>
+
+            <div className="divide-y rounded-md border">
+              {blacklist.entries.map((entry) => (
+                <div key={entry.id} className="flex flex-wrap items-center justify-between gap-2 p-2.5 text-xs">
+                  <div className="min-w-0 space-y-0.5">
+                    <div className="flex items-center gap-2">
+                      <Badge variant="outline" className="font-mono text-[10px] uppercase">
+                        {entry.type.replace("_", " ")}
+                      </Badge>
+                      <span className="font-mono font-semibold text-foreground">{entry.value}</span>
+                    </div>
+                    <p className="text-[11px] text-muted-foreground">
+                      {entry.reason} · Added by {entry.addedBy} ({entry.addedAt.slice(0, 10)})
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    className="h-7 px-2 text-xs text-muted-foreground hover:text-destructive"
+                    onClick={() => {
+                      removeBlacklistEntry(entry.id);
+                      recordAudit({
+                        action: "Removed KYC blacklist entry",
+                        entity: "kyc-blacklist",
+                        entityId: entry.id,
+                        summary: `Removed ${entry.type} "${entry.value}" from blacklist.`,
+                        severity: "info",
+                        module: "kyc",
+                      });
+                      toast({ title: "Removed from blacklist", description: entry.value });
+                    }}
+                  >
+                    <X className="mr-1 h-3 w-3" /> Remove
+                  </Button>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="rounded-lg border bg-card p-4 space-y-3">
+            <div>
+              <p className="text-sm font-semibold">Blocked Jurisdictions ({blacklist.blockedCountries.length})</p>
+              <p className="text-xs text-muted-foreground">
+                OFAC / compliance country blocks enforced on trader registration &amp; KYC.
+              </p>
+            </div>
+            <form onSubmit={handleAddCountry} className="flex gap-1.5">
+              <Input
+                placeholder="Add country..."
+                value={newCountry}
+                onChange={(e) => setNewCountry(e.target.value)}
+                className="h-8 text-xs"
+              />
+              <Button type="submit" size="sm" variant="outline" className="h-8 shrink-0">
+                Block
+              </Button>
+            </form>
+            <div className="flex flex-wrap gap-1.5">
+              {blacklist.blockedCountries.map((country) => (
+                <Badge key={country} variant="secondary" className="gap-1 text-xs">
+                  <span>{country}</span>
+                  <button
+                    type="button"
+                    aria-label={`Unblock ${country}`}
+                    onClick={() => {
+                      removeBlockedCountry(country);
+                      toast({ title: `Unblocked ${country}` });
+                    }}
+                    className="ml-0.5 text-muted-foreground hover:text-destructive"
+                  >
+                    ×
+                  </button>
+                </Badge>
+              ))}
+            </div>
           </div>
         </div>
       </PageContent>

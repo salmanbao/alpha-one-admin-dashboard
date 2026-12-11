@@ -876,6 +876,13 @@ export const viewRegistry: Record<string, ViewComponent> = {
       })),
     { loading: ViewSkeleton },
   ),
+  "platform-kyb-status": dynamic(
+    () =>
+      import("@/modules/super-admin/platform-kyb-status-page").then((m) => ({
+        default: m.PlatformKybStatusPage,
+      })),
+    { loading: ViewSkeleton },
+  ),
 };
 
 export function resolveView(viewId: string): ViewComponent | null {
