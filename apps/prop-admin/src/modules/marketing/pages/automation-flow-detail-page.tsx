@@ -699,10 +699,10 @@ export function AutomationFlowDetailPage() {
                     {flow.nodes.map((node, i) => (
                       <div key={node.id} className="flex items-center justify-between rounded border px-2.5 py-1.5">
                         <span className="font-medium">
-                          {i + 1}. {node.label}
+                          {i + 1}. {node.title}
                         </span>
                         <Badge variant="outline" className="text-[10px] capitalize">
-                          {node.kind}
+                          {node.type}
                         </Badge>
                       </div>
                     ))}

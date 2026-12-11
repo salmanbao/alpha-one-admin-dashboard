@@ -230,6 +230,7 @@ export function OfferManagementPage() {
       targetCountries: countries,
       targetSegments: ["All Verified Traders"],
       matchingUsers: countries.length === 0 ? 1240 : 320 * countries.length,
+      createdAt: new Date().toISOString().split('T')[0],
     };
     setOffers((prev) => [created, ...prev]);
     setExpandedId(created.id);

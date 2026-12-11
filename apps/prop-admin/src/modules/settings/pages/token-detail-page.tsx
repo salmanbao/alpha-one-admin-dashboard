@@ -591,8 +591,8 @@ export function TokenDetailPage() {
             </DialogHeader>
             <div className="space-y-2 text-xs">
               {[
-                { ts: "2m ago", ip: usage.lastIp, endpoint: usage.topEndpoint, status: "200 OK", ms: "38ms" },
-                { ts: "14m ago", ip: usage.lastIp, endpoint: "GET /v1/trading-accounts", status: "200 OK", ms: "51ms" },
+                { ts: "2m ago", ip: usage.lastIpUsed, endpoint: usage.mostCalledEndpoint, status: "200 OK", ms: "38ms" },
+                { ts: "14m ago", ip: usage.lastIpUsed, endpoint: "GET /v1/trading-accounts", status: "200 OK", ms: "51ms" },
                 { ts: "1h ago", ip: "185.214.12.44", endpoint: "POST /v1/payouts/eligibility", status: "200 OK", ms: "64ms" },
                 { ts: "3h ago", ip: "185.214.12.44", endpoint: "GET /v1/challenges/rules", status: "200 OK", ms: "29ms" },
               ].map((entry, idx) => (
@@ -636,7 +636,7 @@ export function TokenDetailPage() {
               </div>
               <div className="rounded-md border bg-muted/30 p-2.5">
                 <p className="text-muted-foreground">24h Requests</p>
-                <p className="mt-0.5 font-medium tabular-nums">{formatCompact(usage.calls24h)}</p>
+                <p className="mt-0.5 font-medium tabular-nums">{formatCompact(usage.last24hCalls)}</p>
               </div>
             </div>
             <DialogFooter className="flex-wrap gap-2 sm:justify-between">
