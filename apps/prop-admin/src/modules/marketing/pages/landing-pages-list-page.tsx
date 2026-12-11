@@ -20,6 +20,7 @@ export function LandingPagesListPage() {
   const [, tick] = useState(0);
   const rows = listLandingPages();
   const [open,setOpen]=useState(false); const [name,setName]=useState(""); const [tpl,setTpl]=useState("challenge promo");
+  const [previewPage, setPreviewPage] = useState<LandingPage | null>(null);
   const cols: Column<LandingPage>[] = [
     {key:"name",header:"Page",cell:r=><button type="button" className="text-left font-medium text-primary hover:underline" onClick={()=>navigate("landing-page-editor",{id:r.id})}>{r.name}<span className="block text-[10px] text-muted-foreground font-normal">/{r.slug} · {r.template}</span></button>},
     {key:"st",header:"Status",cell:r=><StatusBadge tone={tone(r.status) as any}>{r.status}</StatusBadge>},
@@ -27,7 +28,7 @@ export function LandingPagesListPage() {
     {key:"v",header:"Version",cell:r=>`v${r.version}${r.publishedVersion?` (live v${r.publishedVersion})`:""}`},
     {key:"vis",header:"Visits",numeric:true,cell:r=>r.visits.toLocaleString()},
     {key:"conv",header:"Conversion",numeric:true,cell:r=>r.visits?`${((r.conversions/r.visits)*100).toFixed(1)}%`:"—"},
-    {key:"a",header:"",cell:r=><div className="flex gap-1 justify-end"><Button size="sm" variant="ghost" className="h-7 text-[10px]" onClick={()=>toast({title:"Preview",description:`Preview URL opened for ${r.name} (dummy).`})}><Eye className="mr-1 h-3 w-3"/>Preview</Button><Button size="sm" variant="outline" className="h-7 text-[10px]" onClick={()=>navigate("landing-page-editor",{id:r.id})}>Edit</Button></div>},
+    {key:"a",header:"",cell:r=><div className="flex gap-1 justify-end"><Button size="sm" variant="ghost" className="h-7 text-[10px]" onClick={()=>setPreviewPage(r)}><Eye className="mr-1 h-3 w-3"/>Preview</Button><Button size="sm" variant="outline" className="h-7 text-[10px]" onClick={()=>navigate("landing-page-editor",{id:r.id})}>Edit</Button></div>},
   ];
   return (
     <Page>
@@ -42,6 +43,50 @@ export function LandingPagesListPage() {
           <div><label className="text-xs">Template</label><Select value={tpl} onValueChange={setTpl}><SelectTrigger className="mt-1"><SelectValue /></SelectTrigger><SelectContent>{["challenge promo","webinar signup","deposit offer","leaderboard"].map(t=><SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent></Select></div></div>
         <DialogFooter><Button variant="outline" onClick={()=>setOpen(false)}>Cancel</Button><Button disabled={!name.trim()} onClick={()=>{ const rec=createLandingPage(tpl,name.trim()); recordAudit({action:"landing.create",entity:"landing-page",entityId:rec.id,summary:`Created landing page ${rec.name} from ${tpl}.`,module:"marketing"}); toast({title:"Page created"}); setOpen(false); setName(""); tick(n=>n+1); navigate("landing-page-editor",{id:rec.id}); }}>Create</Button></DialogFooter>
       </DialogContent></Dialog>
+
+      <Dialog open={!!previewPage} onOpenChange={(o) => !o && setPreviewPage(null)}>
+        <DialogContent className="sm:max-w-2xl max-h-[85vh] overflow-y-auto">
+          {previewPage && (
+            <>
+              <DialogHeader>
+                <DialogTitle>{previewPage.name}</DialogTitle>
+                <DialogDescription>
+                  Live preview · https://traders.propfirm.io/{previewPage.slug} · v{previewPage.version} ({previewPage.status})
+                </DialogDescription>
+              </DialogHeader>
+              <div className="space-y-3 rounded-lg border bg-muted/20 p-4">
+                <div className="flex items-center justify-between border-b pb-2 text-xs text-muted-foreground">
+                  <span className="font-mono">/{previewPage.slug}</span>
+                  <span>Template: {previewPage.template}</span>
+                </div>
+                <div className="space-y-2">
+                  {previewPage.blocks.map((block, idx) => (
+                    <div key={block.id} className="rounded-md border bg-background p-3">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-semibold capitalize">{idx + 1}. {block.label}</span>
+                        <span className="text-[10px] text-muted-foreground uppercase">{block.type}</span>
+                      </div>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        {block.visibility ? `Visible to segment: ${block.visibility}` : "Visible to all visitors"}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-2 text-xs text-muted-foreground">
+                  <span>SEO Title: <strong className="text-foreground">{previewPage.seo.title}</strong></span>
+                  <span>{previewPage.visits.toLocaleString()} visits · {previewPage.conversions} conversions</span>
+                </div>
+              </div>
+              <DialogFooter>
+                <Button variant="outline" onClick={() => setPreviewPage(null)}>Close</Button>
+                <Button onClick={() => { const id = previewPage.id; setPreviewPage(null); navigate("landing-page-editor", { id }); }}>
+                  Open in Editor
+                </Button>
+              </DialogFooter>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
     </Page>
   );
 }

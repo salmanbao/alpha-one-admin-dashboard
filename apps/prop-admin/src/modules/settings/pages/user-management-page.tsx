@@ -38,6 +38,22 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  Label,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  Textarea,
+  triggerTextFileDownload,
+} from "@pfaas/ui";
 import { toast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { applyUserStatus, getUserStatus, useUserManagementVersion } from "@/modules/settings/user-management-store";
@@ -104,6 +120,18 @@ export function UserManagementPage() {
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [kycFilter, setKycFilter] = useState<string>("all");
 
+  // Sub-action dialog state
+  const [viewUser, setViewUser] = useState<UserRow | null>(null);
+  const [editUser, setEditUser] = useState<UserRow | null>(null);
+  const [editStatus, setEditStatus] = useState<UserStatus>("active");
+  const [inviteOpen, setInviteOpen] = useState(false);
+  const [inviteName, setInviteName] = useState("");
+  const [inviteEmail, setInviteEmail] = useState("");
+  const [inviteRole, setInviteRole] = useState<"staff" | "trader">("staff");
+  const [importOpen, setImportOpen] = useState(false);
+  const [importCsv, setImportCsv] = useState("name,email,role\nNadia Al-Mansoor,nadia@firm.io,staff\nDaniel Park,daniel.park@trader.io,trader");
+  const [extraUsers, setExtraUsers] = useState<UserRow[]>([]);
+
   // Build user rows: auth users (admins) first, then traders.
   const allRows = useMemo<UserRow[]>(() => {
     const rows: UserRow[] = [];
@@ -162,8 +190,8 @@ export function UserManagementPage() {
       });
     }
 
-    return rows;
-  }, [authUserList, traders, accounts, payouts, kyc]);
+    return [...extraUsers, ...rows];
+  }, [extraUsers, authUserList, traders, accounts, payouts, kyc]);
 
   // Filter rows.
   const filtered = useMemo(() => {
@@ -293,8 +321,8 @@ export function UserManagementPage() {
             className="h-7 px-2"
             onClick={(e) => {
               e.stopPropagation();
-              applyUserStatus(r.id, r.status as UserStatus, r.name);
-              toast({ title: "User updated (Demo)", description: `Editing “${r.name}”.` });
+              setEditUser(r);
+              setEditStatus(r.status);
             }}
           >
             <Pencil className="h-3.5 w-3.5" />
@@ -306,10 +334,7 @@ export function UserManagementPage() {
             className="h-7 px-2"
             onClick={(e) => {
               e.stopPropagation();
-              toast({
-                title: "View user",
-                description: `Opening “${r.name}” profile (demo).`,
-              });
+              setViewUser(r);
             }}
           >
             <Eye className="h-3.5 w-3.5" />
@@ -347,33 +372,37 @@ export function UserManagementPage() {
             <Button
               size="sm"
               variant="outline"
-              onClick={() =>
-                toast({
-                  title: "Import started",
-                  description: "CSV import dialog would open here (demo).",
-                })
-              }
+              onClick={() => setImportOpen(true)}
             >
               <Upload className="mr-1 h-4 w-4" /> Import
             </Button>
             <Button
               size="sm"
               variant="outline"
-              onClick={() =>
+              onClick={() => {
+                const csv = [
+                  "id,name,email,type,kyc,two_factor,status,accounts,revenue,last_active",
+                  ...filtered.map(
+                    (u) =>
+                      `${u.id},"${u.name.replace(/"/g, '""')}",${u.email},${u.isAdmin ? "staff" : "trader"},${u.kyc},${u.twoFactor},${u.status},${u.accountCount},${u.revenue},${u.lastActive}`,
+                  ),
+                ].join("\n");
+                triggerTextFileDownload(`users-${tid}.csv`, csv, "text/csv;charset=utf-8");
                 toast({
-                  title: "Export started",
-                  description: `Exporting ${filtered.length} users as CSV. (demo)`,
-                })
-              }
+                  title: "Users exported",
+                  description: `Downloaded ${filtered.length} user record(s) as CSV.`,
+                });
+              }}
             >
               <Download className="mr-1 h-4 w-4" /> Export
             </Button>
             <Button
               size="sm"
               onClick={() => {
-                const newId = `inv-${Math.floor(1000 + Math.random() * 9000)}`;
-                applyUserStatus(newId, "invited", "New user");
-                toast({ title: "User invited (Demo)", description: "Invitation persisted to the user-management store." });
+                setInviteName("");
+                setInviteEmail("");
+                setInviteRole("staff");
+                setInviteOpen(true);
               }}
             >
               <Plus className="mr-1 h-4 w-4" /> Add User
@@ -468,6 +497,238 @@ export function UserManagementPage() {
           Showing {formatCompact(filtered.length)} of {formatCompact(allRows.length)} users ·
           Admin staff carry verified KYC by default; traders carry KYC from the KYC module.
         </p>
+
+        {/* View User Profile Dialog */}
+        <Dialog open={viewUser !== null} onOpenChange={(open) => { if (!open) setViewUser(null); }}>
+          <DialogContent className="max-w-lg">
+            {viewUser && (
+              <>
+                <DialogHeader>
+                  <DialogTitle>{viewUser.name}</DialogTitle>
+                  <DialogDescription>
+                    {viewUser.email} · {viewUser.isAdmin ? "Firm Staff" : "Trader"}
+                  </DialogDescription>
+                </DialogHeader>
+                <div className="grid grid-cols-2 gap-2.5 text-xs">
+                  <div className="rounded-md border bg-muted/30 p-2.5">
+                    <p className="text-muted-foreground">Status</p>
+                    <div className="mt-1"><StatusBadge tone={traderStatusTone(viewUser.status)}>{viewUser.status}</StatusBadge></div>
+                  </div>
+                  <div className="rounded-md border bg-muted/30 p-2.5">
+                    <p className="text-muted-foreground">KYC Verification</p>
+                    <div className="mt-1"><StatusBadge tone={kycStatusTone(viewUser.kyc)}>{viewUser.kyc}</StatusBadge></div>
+                  </div>
+                  <div className="rounded-md border bg-muted/30 p-2.5">
+                    <p className="text-muted-foreground">2FA Security</p>
+                    <p className="mt-1 font-medium">{viewUser.twoFactor ? "Enabled (TOTP)" : "Not enrolled"}</p>
+                  </div>
+                  <div className="rounded-md border bg-muted/30 p-2.5">
+                    <p className="text-muted-foreground">Accounts / Revenue</p>
+                    <p className="mt-1 font-medium">
+                      {viewUser.isAdmin ? "Staff account" : `${viewUser.accountCount} accounts · ${formatCurrency(viewUser.revenue, currency)}`}
+                    </p>
+                  </div>
+                </div>
+                <DialogFooter className="flex-wrap gap-2 sm:justify-between">
+                  {viewUser.isAdmin ? (
+                    <Button size="sm" variant="outline" onClick={() => { setViewUser(null); navigate("team-roles", { tab: "staff" }); }}>
+                      Manage Role Access
+                    </Button>
+                  ) : (
+                    <Button size="sm" variant="outline" onClick={() => { setViewUser(null); navigate("traders"); }}>
+                      Open Trader Directory
+                    </Button>
+                  )}
+                  <div className="flex items-center gap-2">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        const target = viewUser;
+                        setViewUser(null);
+                        setEditUser(target);
+                        setEditStatus(target.status);
+                      }}
+                    >
+                      Edit Status
+                    </Button>
+                    <Button size="sm" onClick={() => setViewUser(null)}>Close</Button>
+                  </div>
+                </DialogFooter>
+              </>
+            )}
+          </DialogContent>
+        </Dialog>
+
+        {/* Edit User Status Dialog */}
+        <Dialog open={editUser !== null} onOpenChange={(open) => { if (!open) setEditUser(null); }}>
+          <DialogContent className="max-w-md">
+            {editUser && (
+              <>
+                <DialogHeader>
+                  <DialogTitle>Edit User — {editUser.name}</DialogTitle>
+                  <DialogDescription>
+                    Update account status for {editUser.email}. Changes persist immediately across the admin console.
+                  </DialogDescription>
+                </DialogHeader>
+                <div className="space-y-3">
+                  <div className="space-y-1.5">
+                    <Label className="text-xs">Account status</Label>
+                    <Select value={editStatus} onValueChange={(v) => setEditStatus(v as UserStatus)}>
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="active">Active</SelectItem>
+                        <SelectItem value="invited">Invited</SelectItem>
+                        <SelectItem value="suspended">Suspended</SelectItem>
+                        <SelectItem value="breached">Breached</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+                <DialogFooter>
+                  <Button variant="outline" onClick={() => setEditUser(null)}>Cancel</Button>
+                  <Button
+                    onClick={() => {
+                      applyUserStatus(editUser.id, editStatus, editUser.name);
+                      setExtraUsers((prev) =>
+                        prev.map((u) => (u.id === editUser.id ? { ...u, status: editStatus } : u)),
+                      );
+                      toast({ title: "User updated", description: `${editUser.name} status set to ${editStatus}.` });
+                      setEditUser(null);
+                    }}
+                  >
+                    Save Changes
+                  </Button>
+                </DialogFooter>
+              </>
+            )}
+          </DialogContent>
+        </Dialog>
+
+        {/* Invite / Add User Dialog */}
+        <Dialog open={inviteOpen} onOpenChange={setInviteOpen}>
+          <DialogContent className="max-w-md">
+            <DialogHeader>
+              <DialogTitle>Invite User</DialogTitle>
+              <DialogDescription>
+                Send an onboarding invitation to a new staff member or trader.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="um-inv-name" className="text-xs">Full name</Label>
+                <Input id="um-inv-name" value={inviteName} onChange={(e) => setInviteName(e.target.value)} placeholder="e.g. Tariq Al-Harbi" />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="um-inv-email" className="text-xs">Email address</Label>
+                <Input id="um-inv-email" type="email" value={inviteEmail} onChange={(e) => setInviteEmail(e.target.value)} placeholder="tariq@firm.io" />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs">Directory type</Label>
+                <Select value={inviteRole} onValueChange={(v) => setInviteRole(v as "staff" | "trader")}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="staff">Staff Operator</SelectItem>
+                    <SelectItem value="trader">Trader Account</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setInviteOpen(false)}>Cancel</Button>
+              <Button
+                disabled={!inviteName.trim() || !inviteEmail.includes("@")}
+                onClick={() => {
+                  const newId = `inv-${Date.now().toString(36)}`;
+                  const trimmedName = inviteName.trim();
+                  const initials = trimmedName.split(/\s+/).map((p) => p[0]).slice(0, 2).join("").toUpperCase();
+                  applyUserStatus(newId, "invited", trimmedName);
+                  setExtraUsers((prev) => [
+                    {
+                      id: newId,
+                      name: trimmedName,
+                      email: inviteEmail.trim(),
+                      initials: initials || "NU",
+                      kyc: inviteRole === "staff" ? "verified" : "pending",
+                      twoFactor: false,
+                      revenue: 0,
+                      accountCount: 0,
+                      status: "invited",
+                      lastActive: new Date().toISOString(),
+                      isAdmin: inviteRole === "staff",
+                    },
+                    ...prev,
+                  ]);
+                  toast({ title: "Invitation sent", description: `Invited ${trimmedName} (${inviteEmail.trim()}).` });
+                  setInviteOpen(false);
+                }}
+              >
+                Send Invitation
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Bulk CSV Import Dialog */}
+        <Dialog open={importOpen} onOpenChange={setImportOpen}>
+          <DialogContent className="max-w-lg">
+            <DialogHeader>
+              <DialogTitle>Import Users from CSV</DialogTitle>
+              <DialogDescription>
+                Paste CSV rows (<code className="font-mono">name,email,role</code>) to invite staff or traders in bulk.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-3">
+              <Textarea
+                rows={6}
+                value={importCsv}
+                onChange={(e) => setImportCsv(e.target.value)}
+                className="font-mono text-xs"
+              />
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setImportOpen(false)}>Cancel</Button>
+              <Button
+                onClick={() => {
+                  const lines = importCsv
+                    .split("\n")
+                    .map((l) => l.trim())
+                    .filter((l) => l && !l.toLowerCase().startsWith("name,"));
+                  const imported: UserRow[] = [];
+                  for (const line of lines) {
+                    const [name, email, role] = line.split(",").map((c) => c.trim());
+                    if (!name || !email || !email.includes("@")) continue;
+                    const id = `csv-${Date.now().toString(36)}-${imported.length}`;
+                    const isStaff = (role ?? "").toLowerCase() === "staff";
+                    applyUserStatus(id, "invited", name);
+                    imported.push({
+                      id,
+                      name,
+                      email,
+                      initials: name.split(/\s+/).map((p) => p[0]).slice(0, 2).join("").toUpperCase() || "US",
+                      kyc: isStaff ? "verified" : "pending",
+                      twoFactor: false,
+                      revenue: 0,
+                      accountCount: 0,
+                      status: "invited",
+                      lastActive: new Date().toISOString(),
+                      isAdmin: isStaff,
+                    });
+                  }
+                  if (imported.length === 0) {
+                    toast({ title: "No valid rows found", description: "Check that each row has name,email,role.", variant: "destructive" });
+                    return;
+                  }
+                  setExtraUsers((prev) => [...imported, ...prev]);
+                  toast({ title: "CSV import complete", description: `Imported ${imported.length} user invitation(s).` });
+                  setImportOpen(false);
+                }}
+              >
+                Import Rows
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </PageContent>
     </Page>
   );

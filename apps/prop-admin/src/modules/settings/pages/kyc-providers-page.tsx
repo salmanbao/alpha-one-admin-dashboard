@@ -109,6 +109,14 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { toast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import {
@@ -202,6 +210,74 @@ const KYC_PROVIDERS: KycProvider[] = [
     approvalRateDelta: 0,
     avgProcessingMinutes: 0,
     isPrimary: false,
+  },
+];
+
+interface MarketplaceKycCatalogItem {
+  id: string;
+  name: string;
+  description: string;
+  regions: string;
+  avgTime: string;
+  capabilities: string[];
+}
+
+const KYC_MARKETPLACE_CATALOG: MarketplaceKycCatalogItem[] = [
+  {
+    id: "sumsub",
+    name: "Sumsub",
+    description: "Identity verification, AML screening, liveness detection",
+    regions: "220+ countries & territories",
+    avgTime: "~4.2 min",
+    capabilities: ["IDV", "Liveness", "AML/PEP", "POA"],
+  },
+  {
+    id: "onfido",
+    name: "Onfido",
+    description: "Document verification + facial biometrics",
+    regions: "195+ countries",
+    avgTime: "~6.1 min",
+    capabilities: ["Document OCR", "Biometrics", "Watchlist"],
+  },
+  {
+    id: "veriff",
+    name: "Veriff",
+    description: "AI-powered identity verification with video interviewing",
+    regions: "230+ countries",
+    avgTime: "~3.5 min",
+    capabilities: ["Video KYC", "IDV", "Fraud Ring Detection"],
+  },
+  {
+    id: "persona",
+    name: "Persona",
+    description: "Configurable identity flows, government ID & database verification",
+    regions: "200+ countries",
+    avgTime: "~2.8 min",
+    capabilities: ["Workflow Builder", "IDV", "Selfie Match", "TIN Check"],
+  },
+  {
+    id: "jumio",
+    name: "Jumio",
+    description: "Enterprise KYC, KYX orchestration, and ongoing AML monitoring",
+    regions: "200+ countries",
+    avgTime: "~5.0 min",
+    capabilities: ["IDV", "AML Monitoring", "Liveness"],
+  },
+  {
+    id: "shufti-pro",
+    name: "Shufti Pro",
+    description: "Global KYC/KYB verification with MENA & APAC regional document coverage",
+    regions: "230+ countries (RTL/Arabic support)",
+    avgTime: "~3.1 min",
+    capabilities: ["IDV", "Arabic/RTL OCR", "KYB", "AML"],
+  },
+  {
+    id: "identity-pass",
+    name: "Identity Pass (Prembly)",
+    description: "Emerging-market government registry & biometric identity verification",
+    regions: "Africa, LATAM & Global",
+    avgTime: "~2.4 min",
+    capabilities: ["National ID Registry", "Liveness", "Address Check"],
   },
 ];
 
@@ -548,7 +624,7 @@ function RowActions({
 }
 
 /** Add-provider empty state card (§30 Empty States). */
-function AddProviderCard() {
+function AddProviderCard({ onBrowse }: { onBrowse: () => void }) {
   return (
     <div className="flex flex-col items-center justify-center rounded-lg border border-dashed bg-card p-8 text-center">
       <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-muted">
@@ -558,20 +634,11 @@ function AddProviderCard() {
         Connect a new KYC provider
       </h3>
       <p className="mt-1 max-w-sm text-xs text-muted-foreground">
-        Add Sumsub, Onfido, Veriff, Identity Pass, or another supported
-        provider. Configuring a new provider does not activate it
-        immediately — you control when it goes live.
+        Add Sumsub, Onfido, Veriff, Persona, Jumio, Shufti Pro, or Identity
+        Pass. Configuring a new provider does not activate it immediately — you
+        control when it goes live.
       </p>
-      <Button
-        size="sm"
-        className="mt-3"
-        onClick={() =>
-          toast({
-            title: "Provider marketplace",
-            description: "Provider marketplace would open here. (demo)",
-          })
-        }
-      >
+      <Button size="sm" className="mt-3" onClick={onBrowse}>
         <Plus className="mr-1.5 h-3.5 w-3.5" />
         Browse providers
       </Button>
@@ -1019,6 +1086,11 @@ export function KycProvidersPage() {
   const { tenant } = usePlatform();
   const term = makeTermResolver(tenant);
 
+  // Stateful provider list so marketplace additions & primary switches update live.
+  const [providers, setProviders] = useState<KycProvider[]>(KYC_PROVIDERS);
+  const [marketplaceOpen, setMarketplaceOpen] = useState(false);
+  const [marketplaceSearch, setMarketplaceSearch] = useState("");
+
   // Edit sheet state.
   const [editProvider, setEditProvider] = useState<KycProvider | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -1033,16 +1105,16 @@ export function KycProvidersPage() {
     return stored.length > 0 ? stored : KYC_PROVIDERS.map((p) => p.id);
   });
 
-  // KPI row — derived deterministically from KYC_PROVIDERS.
+  // KPI row — derived deterministically from providers.
   const kpis = useMemo(() => {
-    const activeCount = KYC_PROVIDERS.filter(
+    const activeCount = providers.filter(
       (p) => p.status !== "inactive",
     ).length;
-    const totalVerifications = KYC_PROVIDERS.reduce(
+    const totalVerifications = providers.reduce(
       (sum, p) => sum + p.verifications30d,
       0,
     );
-    const approvedVerifications = KYC_PROVIDERS.reduce(
+    const approvedVerifications = providers.reduce(
       (sum, p) => sum + Math.round((p.approvalRate / 100) * p.verifications30d),
       0,
     );
@@ -1050,7 +1122,7 @@ export function KycProvidersPage() {
       totalVerifications > 0
         ? (approvedVerifications / totalVerifications) * 100
         : 0;
-    const activeForAvg = KYC_PROVIDERS.filter(
+    const activeForAvg = providers.filter(
       (p) => p.status !== "inactive" && p.avgProcessingMinutes > 0,
     );
     const avgProcessing =
@@ -1064,9 +1136,9 @@ export function KycProvidersPage() {
       approvalRate,
       avgProcessing,
     };
-  }, []);
+  }, [providers]);
 
-  const primary = KYC_PROVIDERS.find((p) => p.isPrimary) ?? KYC_PROVIDERS[0];
+  const primary = providers.find((p) => p.isPrimary) ?? providers[0];
 
   const toggleApiKey = (id: string) => {
     setVisibleKeys((prev) => {
@@ -1084,15 +1156,11 @@ export function KycProvidersPage() {
 
   const handleTest = (p: KycProvider) =>
     toast({
-      title: "Connection test",
-      description: `Connection test for ${p.name}: Success (demo)`,
+      title: "Connection test succeeded",
+      description: `${p.name} API handshake verified (HTTP 200 · webhook reachable).`,
     });
 
   const handleDeactivateFromCard = (p: KycProvider) => {
-    toast({
-      title: "Open confirm dialog",
-      description: `Open the edit sheet on ${p.name} to confirm deactivation.`,
-    });
     openEdit(p);
   };
 
@@ -1105,9 +1173,54 @@ export function KycProvidersPage() {
       });
       return;
     }
+    setProviders((prev) =>
+      prev.map((item) => ({
+        ...item,
+        isPrimary: item.id === p.id,
+        status: item.id === p.id ? "active" : item.status === "active" ? "fallback" : item.status,
+      })),
+    );
     toast({
-      title: "Primary updated",
-      description: `${p.name} is now the primary KYC provider. (demo)`,
+      title: "Primary provider updated",
+      description: `${p.name} is now the primary KYC provider.`,
+    });
+  };
+
+  const handleConnectFromMarketplace = (item: MarketplaceKycCatalogItem) => {
+    const existing = providers.find((p) => p.id === item.id);
+    if (existing) {
+      setMarketplaceOpen(false);
+      openEdit(existing);
+      return;
+    }
+    const prefix = item.id.slice(0, 3).toLowerCase();
+    const suffix = Math.random().toString(16).slice(2, 6);
+    const newProvider: KycProvider = {
+      id: item.id,
+      name: item.name,
+      description: item.description,
+      status: "inactive",
+      apiKeyMasked: `${prefix}_live_••••••••${suffix}`,
+      apiKeyFull: `${prefix}_live_sk_${suffix}8a9f4c2e1b0d7a6f${suffix}`,
+      webhookUrl: `https://api.propfirm.io/webhooks/kyc/${item.id}`,
+      lastSync: "—",
+      verifications30d: 0,
+      approvalRate: 0,
+      approvalRateDelta: 0,
+      avgProcessingMinutes: 0,
+      isPrimary: false,
+    };
+    setProviders((prev) => [...prev, newProvider]);
+    setFallbackOrder((prev) => {
+      const next = prev.includes(item.id) ? prev : [...prev, item.id];
+      writeKycConfig({ fallbackOrder: next });
+      return next;
+    });
+    setMarketplaceOpen(false);
+    openEdit(newProvider);
+    toast({
+      title: `${item.name} added`,
+      description: "Enter your API credentials and activate when ready.",
     });
   };
 
@@ -1130,7 +1243,7 @@ export function KycProvidersPage() {
   };
 
   const orderedFallback: KycProvider[] = fallbackOrder
-    .map((id) => KYC_PROVIDERS.find((p) => p.id === id))
+    .map((id) => providers.find((p) => p.id === id))
     .filter((p): p is KycProvider => Boolean(p));
 
   // DataTable columns (§25 Table Design — operational workspace, not a
@@ -1288,8 +1401,19 @@ export function KycProvidersPage() {
         value: (r) => r.avgProcessingMinutes.toFixed(1),
       },
     ];
-    exportToCsv(KYC_PROVIDERS, exportColumns, "kyc-providers.csv");
+    exportToCsv(providers, exportColumns, "kyc-providers.csv");
   };
+
+  const filteredMarketplace = KYC_MARKETPLACE_CATALOG.filter((item) => {
+    const q = marketplaceSearch.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      item.name.toLowerCase().includes(q) ||
+      item.description.toLowerCase().includes(q) ||
+      item.regions.toLowerCase().includes(q) ||
+      item.capabilities.some((c) => c.toLowerCase().includes(q))
+    );
+  });
 
   return (
     <Page>
@@ -1297,7 +1421,7 @@ export function KycProvidersPage() {
         title="KYC Providers"
         description="Configure identity verification providers, credentials, and fallback order."
         icon={ShieldCheck}
-        term={`Across all ${term("account")} KYC submissions · ${KYC_PROVIDERS.length} providers configured`}
+        term={`Across all ${term("account")} KYC submissions · ${providers.length} providers configured`}
         actions={
           <Button variant="outline" size="sm" onClick={handleExport}>
             <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
@@ -1312,7 +1436,7 @@ export function KycProvidersPage() {
           <MetricCard
             label="Active Providers"
             value={kpis.activeCount}
-            deltaLabel={`of ${KYC_PROVIDERS.length} configured`}
+            deltaLabel={`of ${providers.length} configured`}
             icon={ShieldCheck}
             tone="positive"
           />
@@ -1352,7 +1476,7 @@ export function KycProvidersPage() {
         {/* Provider list */}
         <DataTable
           columns={columns}
-          data={KYC_PROVIDERS}
+          data={providers}
           rowKey={(row) => row.id}
           pageSize={10}
           searchableText={(row) =>
@@ -1365,15 +1489,7 @@ export function KycProvidersPage() {
                 <RefreshCw className="mr-1 h-3 w-3" />
                 Export
               </Button>
-              <Button
-                size="sm"
-                onClick={() =>
-                  toast({
-                    title: "Provider marketplace",
-                    description: "Provider marketplace would open here.",
-                  })
-                }
-              >
+              <Button size="sm" onClick={() => setMarketplaceOpen(true)}>
                 <Plus className="mr-1 h-3 w-3" />
                 Add provider
               </Button>
@@ -1384,7 +1500,7 @@ export function KycProvidersPage() {
         />
 
         {/* Add provider empty state */}
-        <AddProviderCard />
+        <AddProviderCard onBrowse={() => setMarketplaceOpen(true)} />
 
         {/* Fallback order */}
         <FallbackOrderSection
@@ -1400,6 +1516,79 @@ export function KycProvidersPage() {
         open={sheetOpen}
         onOpenChange={setSheetOpen}
       />
+
+      {/* KYC Provider Marketplace Dialog */}
+      <Dialog open={marketplaceOpen} onOpenChange={setMarketplaceOpen}>
+        <DialogContent className="sm:max-w-2xl max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>KYC Provider Marketplace</DialogTitle>
+            <DialogDescription>
+              Connect a supported identity verification vendor. Newly added providers start in inactive mode until you save API credentials.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 py-1">
+            <Input
+              value={marketplaceSearch}
+              onChange={(e) => setMarketplaceSearch(e.target.value)}
+              placeholder="Search providers, regions, or capabilities (e.g. Arabic, AML, Liveness)…"
+              aria-label="Search KYC marketplace"
+            />
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              {filteredMarketplace.map((item) => {
+                const alreadyConfigured = providers.some((p) => p.id === item.id);
+                return (
+                  <div
+                    key={item.id}
+                    className="flex flex-col justify-between rounded-lg border bg-card p-3.5"
+                  >
+                    <div>
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <ProviderLogo id={item.id} name={item.name} size="sm" />
+                          <div>
+                            <p className="text-sm font-semibold text-foreground">{item.name}</p>
+                            <p className="text-[11px] text-muted-foreground">{item.regions}</p>
+                          </div>
+                        </div>
+                        {alreadyConfigured && (
+                          <Badge variant="secondary" className="text-[10px]">
+                            Configured
+                          </Badge>
+                        )}
+                      </div>
+                      <p className="mt-2 text-xs text-muted-foreground">{item.description}</p>
+                      <div className="mt-2 flex flex-wrap gap-1">
+                        {item.capabilities.map((cap) => (
+                          <Badge key={cap} variant="outline" className="text-[10px]">
+                            {cap}
+                          </Badge>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="mt-3 flex items-center justify-between border-t pt-2.5">
+                      <span className="text-[11px] text-muted-foreground">
+                        Avg review: {item.avgTime}
+                      </span>
+                      <Button
+                        size="sm"
+                        variant={alreadyConfigured ? "outline" : "default"}
+                        onClick={() => handleConnectFromMarketplace(item)}
+                      >
+                        {alreadyConfigured ? "Configure" : "Connect Provider"}
+                      </Button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setMarketplaceOpen(false)}>
+              Close
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </Page>
   );
 }

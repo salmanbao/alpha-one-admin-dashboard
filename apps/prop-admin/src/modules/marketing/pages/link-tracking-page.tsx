@@ -1,6 +1,7 @@
 "use client";
 /** R2-06 — Link Tracking & UTM Manager (screen 1). Taxonomy-validated tag builder, bulk CSV, expiry/password, detail drawer. */
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import QRCode from "qrcode";
 import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
 import { DataTable, type Column } from "@/components/platform/data-table";
 import { StatusBadge } from "@/components/platform/status";
@@ -12,14 +13,36 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Card, CardContent } from "@/components/ui/card";
 import { toast } from "@/hooks/use-toast";
 import { recordAudit } from "@/lib/audit";
-import { Link2, Plus, QrCode, Trash2, AlertTriangle } from "lucide-react";
+import { Link2, Plus, QrCode, Trash2, AlertTriangle, Download } from "lucide-react";
 import { listLinks, createLink, softDeleteLink, mediumValid, sourceValid, ALLOWED_MEDIUMS, ALLOWED_SOURCES, type TrackedLink } from "../link-tracking-store";
 
 export function LinkTrackingPage(){
   const [rows,setRows]=useState(listLinks()); const [detail,setDetail]=useState<TrackedLink|null>(null);
   const [open,setOpen]=useState(false); const [bulk,setBulk]=useState(false);
+  const [qrTarget, setQrTarget] = useState<TrackedLink | null>(null);
+  const [qrDataUrl, setQrDataUrl] = useState<string>("");
   const [form,setForm]=useState({destination:"",campaign:"",source:"promo",medium:"email",content:"",expiresAt:"",password:false});
   const [csv,setCsv]=useState("");
+
+  useEffect(() => {
+    if (!qrTarget) {
+      setQrDataUrl("");
+      return;
+    }
+    let cancelled = false;
+    const url = `https://alpha.one${qrTarget.slug}`;
+    QRCode.toDataURL(url, { width: 240, margin: 2 })
+      .then((dataUrl) => {
+        if (!cancelled) setQrDataUrl(dataUrl);
+      })
+      .catch(() => {
+        if (!cancelled) setQrDataUrl("");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [qrTarget]);
+
   const err = useMemo(()=>{ const e:string[]=[]; if(form.medium&&!mediumValid(form.medium)) e.push(`Medium "${form.medium}" outside taxonomy`); if(form.source&&!sourceValid(form.source)) e.push(`Source "${form.source}" outside taxonomy`); return e; },[form.medium,form.source]);
   const cols: Column<TrackedLink>[] = [
     {key:"slug",header:"Link",cell:r=><button type="button" className="text-left font-medium text-primary hover:underline" onClick={()=>setDetail(r)}>{r.slug}<span className="block text-[10px] text-muted-foreground font-normal">{r.destination}</span></button>},
@@ -28,10 +51,18 @@ export function LinkTrackingPage(){
     {key:"conv",header:"Conversions",numeric:true,cell:r=>r.conversions},
     {key:"exp",header:"Expiry",cell:r=>r.expiresAt?<StatusBadge tone={new Date(r.expiresAt).getTime()<Date.now()?"danger":"warning"}>{new Date(r.expiresAt).toLocaleDateString()}</StatusBadge>:<span className="text-muted-foreground">—</span>},
     {key:"pw",header:"Pw",cell:r=>r.password?<StatusBadge tone="info">on</StatusBadge>:"—"},
-    {key:"a",header:"",cell:r=><div className="flex gap-1 justify-end"><Button size="sm" variant="ghost" className="h-7 text-[10px]" onClick={()=>{navigator.clipboard?.writeText(`https://alpha.one${r.slug}`); toast({title:"Copied",description:`Short link copied (records click + M5 attribution on visit).`});}}><Link2 className="h-3 w-3"/></Button><Button size="sm" variant="ghost" className="h-7 text-[10px]" onClick={()=>toast({title:"QR",description:`QR for ${r.slug} downloaded (dummy).`})}><QrCode className="h-3 w-3"/></Button><Button size="sm" variant="ghost" className="h-7 text-[10px] text-destructive" onClick={()=>{softDeleteLink(r.id); setRows(listLinks()); recordAudit({action:"link.delete",entity:"link",entityId:r.id,summary:`Soft-deleted link ${r.slug}`,module:"marketing"}); toast({title:"Soft-deleted",description:"Reversible (AC-3)."});}}><Trash2 className="h-3 w-3"/></Button></div>},
+    {key:"a",header:"",cell:r=><div className="flex gap-1 justify-end"><Button size="sm" variant="ghost" className="h-7 text-[10px]" aria-label={`Copy short link ${r.slug}`} onClick={()=>{navigator.clipboard?.writeText(`https://alpha.one${r.slug}`); toast({title:"Copied",description:`Short link copied (records click + M5 attribution on visit).`});}}><Link2 className="h-3 w-3"/></Button><Button size="sm" variant="ghost" className="h-7 text-[10px]" aria-label={`QR code for ${r.slug}`} onClick={()=>setQrTarget(r)}><QrCode className="h-3 w-3"/></Button><Button size="sm" variant="ghost" className="h-7 text-[10px] text-destructive" aria-label={`Delete link ${r.slug}`} onClick={()=>{softDeleteLink(r.id); setRows(listLinks()); recordAudit({action:"link.delete",entity:"link",entityId:r.id,summary:`Soft-deleted link ${r.slug}`,module:"marketing"}); toast({title:"Soft-deleted",description:"Reversible (AC-3)."});}}><Trash2 className="h-3 w-3"/></Button></div>},
   ];
   function create(){ const res=createLink({destination:form.destination,source:form.source,medium:form.medium,campaign:form.campaign||undefined,content:form.content||undefined,expiresAt:form.expiresAt||undefined,password:form.password}); if(!res.ok){toast({title:"Blocked (taxonomy)",description:res.reason,variant:"destructive" as any}); return;} recordAudit({action:"link.create",entity:"link",entityId:res.link.id,summary:`Created tracked link ${res.link.slug} (${res.link.source}/${res.link.medium})`,module:"marketing"}); toast({title:"Link created",description:`https://alpha.one${res.link.slug}`}); setRows(listLinks()); setOpen(false); setForm({destination:"",campaign:"",source:"promo",medium:"email",content:"",expiresAt:"",password:false}); }
   function bulkCreate(){ const lines=csv.split("\n").map(l=>l.trim()).filter(Boolean); let ok=0; for(const line of lines){ const res=createLink({destination:line,source:"promo",medium:"email"}); if(res.ok) ok++; } recordAudit({action:"link.bulk",entity:"link",entityId:"bulk",summary:`Bulk-generated ${ok} links from CSV`,module:"marketing"}); toast({title:`Bulk generated ${ok} link(s)`,description:"Importable & reversible via soft-delete (AC-3)."}); setRows(listLinks()); setBulk(false); setCsv(""); }
+  function downloadQrPng() {
+    if (!qrTarget || !qrDataUrl) return;
+    const a = document.createElement("a");
+    a.href = qrDataUrl;
+    a.download = `qr-${qrTarget.slug.replace(/[^a-zA-Z0-9_-]/g, "")}.png`;
+    a.click();
+    toast({ title: "QR downloaded", description: `Saved PNG QR code for https://alpha.one${qrTarget.slug}.` });
+  }
   return (
     <Page>
       <PageHeader title="Link Tracking & UTM Manager" description="Governed tracking links with canonical tag taxonomy, QR, expiry/password; clicks + conversions attribute under attribution windows." icon={Link2}
@@ -49,6 +80,38 @@ export function LinkTrackingPage(){
         <DialogFooter><Button variant="outline" onClick={()=>setOpen(false)}>Cancel</Button><Button disabled={!form.destination.trim()||err.length>0} onClick={create}>Create</Button></DialogFooter>
       </DialogContent></Dialog>
       <Dialog open={bulk} onOpenChange={setBulk}><DialogContent><DialogHeader><DialogTitle>Bulk generate from CSV</DialogTitle><DialogDescription>One destination URL per line. Importable & reversible (soft-delete).</DialogDescription></DialogHeader><textarea className="w-full h-32 rounded border bg-transparent p-2 text-xs" value={csv} onChange={e=>setCsv(e.target.value)} placeholder={"https://alpha.one/challenge/50k\nhttps://alpha.one/webinar"} /><DialogFooter><Button variant="outline" onClick={()=>setBulk(false)}>Cancel</Button><Button disabled={!csv.trim()} onClick={bulkCreate}>Generate</Button></DialogFooter></DialogContent></Dialog>
+      <Dialog open={!!qrTarget} onOpenChange={(o) => !o && setQrTarget(null)}>
+        <DialogContent className="sm:max-w-sm">
+          {qrTarget && (
+            <>
+              <DialogHeader>
+                <DialogTitle>Campaign QR Code</DialogTitle>
+                <DialogDescription>https://alpha.one{qrTarget.slug}</DialogDescription>
+              </DialogHeader>
+              <div className="flex flex-col items-center gap-3 py-2">
+                {qrDataUrl ? (
+                  <img src={qrDataUrl} alt={`QR code for ${qrTarget.slug}`} className="h-52 w-52 rounded-lg border bg-white p-2" />
+                ) : (
+                  <div className="flex h-52 w-52 items-center justify-center rounded-lg border text-xs text-muted-foreground">
+                    Generating QR…
+                  </div>
+                )}
+                <div className="w-full rounded-md border bg-muted/30 p-2.5 text-xs space-y-1">
+                  <p className="truncate"><span className="text-muted-foreground">Destination:</span> {qrTarget.destination}</p>
+                  <p><span className="text-muted-foreground">UTM:</span> {qrTarget.source} / {qrTarget.medium} {qrTarget.campaign ? `· ${qrTarget.campaign}` : ""}</p>
+                </div>
+              </div>
+              <DialogFooter>
+                <Button variant="outline" onClick={() => setQrTarget(null)}>Close</Button>
+                <Button onClick={downloadQrPng} disabled={!qrDataUrl}>
+                  <Download className="mr-1.5 h-3.5 w-3.5" />
+                  Download PNG
+                </Button>
+              </DialogFooter>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
       <Sheet open={!!detail} onOpenChange={o=>!o&&setDetail(null)}><SheetContent className="sm:max-w-lg overflow-y-auto"><SheetHeader><SheetTitle>{detail?.slug}</SheetTitle><SheetDescription>{detail?.destination}</SheetDescription></SheetHeader>
         {detail&&<div className="mt-3 space-y-3 text-xs"><Card><CardContent className="p-2"><p className="font-semibold">Click stream (7d)</p><div className="flex items-end gap-1 h-16 mt-1">{detail.trend.map((v,i)=><div key={i} className="flex-1 rounded-t bg-primary/60" style={{height:`${Math.max(6,(v/Math.max(...detail.trend,1))*100)}%`}} title={String(v)}/>)}</div></CardContent></Card>
           <div className="grid grid-cols-2 gap-2"><Card><CardContent className="p-2"><p className="font-semibold">Devices</p>{Object.entries(detail.devices).map(([k,v])=><div key={k} className="flex justify-between"><span>{k}</span><span>{v}</span></div>)}</CardContent></Card><Card><CardContent className="p-2"><p className="font-semibold">Geo</p>{Object.entries(detail.geo).map(([k,v])=><div key={k} className="flex justify-between"><span>{k}</span><span>{v}</span></div>)}</CardContent></Card></div>

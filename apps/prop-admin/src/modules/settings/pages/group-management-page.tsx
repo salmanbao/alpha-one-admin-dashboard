@@ -22,6 +22,17 @@ import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Separator } from "@/components/ui/separator";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  Label,
+  Textarea,
+  triggerTextFileDownload,
+} from "@pfaas/ui";
 import { toast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import {
@@ -30,10 +41,11 @@ import {
   Plus,
   Search,
   Filter,
-  X,
   Crown,
   Shield,
   User,
+  Download,
+  Trash2,
 } from "lucide-react";
 import {
   Table,
@@ -49,49 +61,47 @@ interface Group {
   name: string;
   description: string;
   createdAt: string;
-  /** IDs of users assigned to this group (admin staff + traders). */
   memberIds: string[];
-  /** Display color (Terra palette). */
   color: string;
 }
 
-/** Build a deterministic set of groups from the seed data. */
+const GROUP_COLORS = ["#4a7c59", "#059669", "#d97706", "#0f766e", "#e11d48"];
+
 function buildGroups(allUsers: (AuthUser | Trader)[]): Group[] {
   const admins = allUsers.filter((u) => "application" in u && (u as AuthUser).application === "prop-admin");
-  const propAdmins = allUsers.filter((u) => "application" in u && (u as AuthUser).application === "prop-admin");
-  const traders = [];
+  const traders = allUsers.filter((u) => !("application" in u));
 
   return [
     {
       id: "grp-admins",
-      name: "Platform Admins",
-      description: "Super-admin staff with full platform access.",
+      name: "Firm Super Admins",
+      description: "Core leadership with full prop firm configuration access.",
       createdAt: "2025-01-12T10:00:00Z",
-      memberIds: (admins as (AuthUser | Trader)[]).map((u) => u.id),
+      memberIds: admins.map((u) => u.id),
       color: "#4a7c59",
     },
     {
       id: "grp-propadmins",
-      name: "Prop Firm Admins",
-      description: "Tenant admins responsible for managing trader cohorts.",
+      name: "Operations & Desk Staff",
+      description: "Tenant staff responsible for payout, risk, and trader cohort operations.",
       createdAt: "2025-02-03T11:30:00Z",
-      memberIds: (propAdmins as (AuthUser | Trader)[]).map((u) => u.id),
+      memberIds: admins.map((u) => u.id),
       color: "#059669",
     },
     {
       id: "grp-vip-traders",
-      name: "VIP Traders",
+      name: "VIP Funded Traders",
       description: "Top-performing funded traders with elevated payout limits.",
       createdAt: "2025-03-15T09:15:00Z",
-      memberIds: (traders as (AuthUser | Trader)[]).slice(0, Math.min(5, traders.length)).map((u) => u.id),
+      memberIds: traders.slice(0, Math.min(5, traders.length)).map((u) => u.id),
       color: "#d97706",
     },
     {
       id: "grp-new-traders",
-      name: "New Traders",
-      description: "Recently onboarded traders still in evaluation.",
+      name: "Evaluation Cohort",
+      description: "Recently onboarded traders currently in Phase 1 / Phase 2.",
       createdAt: "2025-04-22T14:45:00Z",
-      memberIds: (traders as (AuthUser | Trader)[]).slice(5, Math.min(15, traders.length)).map((u) => u.id),
+      memberIds: traders.slice(5, Math.min(15, traders.length)).map((u) => u.id),
       color: "#0f766e",
     },
     {
@@ -99,7 +109,7 @@ function buildGroups(allUsers: (AuthUser | Trader)[]): Group[] {
       name: "Risk Watch",
       description: "Traders under active risk monitoring.",
       createdAt: "2025-05-08T16:20:00Z",
-      memberIds: (traders as (AuthUser | Trader)[])
+      memberIds: traders
         .filter((t) => (t as Trader).status === "breached" || (t as Trader).status === "suspended")
         .slice(0, 6)
         .map((u) => u.id),
@@ -122,21 +132,42 @@ export function GroupManagementPage() {
   const tid = runtime.tenant?.id ?? "platform";
 
   const tenantTraders = useMemo(() => getTenantTraders(tid), [tid]);
-  // Platform tenant sees the full cross-tenant admin pool; a regular
-  // tenant only sees its own auth users (no cross-tenant PII leak).
   const scopedAuthUsers = useMemo(
     () => (tid === "platform" ? authUsers : authUsers.filter((u) => u.tenantId === tid)),
     [tid],
   );
   const allUsers = useMemo<(AuthUser | Trader)[]>(() => [...scopedAuthUsers, ...tenantTraders], [scopedAuthUsers, tenantTraders]);
 
-  const groups = useMemo(() => buildGroups(allUsers), [allUsers]);
+  const seedGroups = useMemo(() => buildGroups(allUsers), [allUsers]);
+  const [customGroups, setCustomGroups] = useState<Group[]>([]);
+  const [memberOverrides, setMemberOverrides] = useState<Record<string, string[]>>({});
+  const [removedGroupIds, setRemovedGroupIds] = useState<Set<string>>(new Set());
+
+  const groups = useMemo(() => {
+    const merged = [...customGroups, ...seedGroups].filter((g) => !removedGroupIds.has(g.id));
+    return merged.map((g) =>
+      memberOverrides[g.id] ? { ...g, memberIds: memberOverrides[g.id] } : g,
+    );
+  }, [customGroups, seedGroups, memberOverrides, removedGroupIds]);
 
   const [search, setSearch] = useState("");
   const [selectedGroupId, setSelectedGroupId] = useState<string>("grp-admins");
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 
-  // Filter groups by search.
+  // Create Group dialog state
+  const [createOpen, setCreateOpen] = useState(false);
+  const [newName, setNewName] = useState("");
+  const [newDesc, setNewDesc] = useState("");
+  const [newColor, setNewColor] = useState(GROUP_COLORS[0]);
+
+  // Add Member dialog state
+  const [addMemberOpen, setAddMemberOpen] = useState(false);
+  const [memberSearch, setMemberSearch] = useState("");
+  const [pendingMemberIds, setPendingMemberIds] = useState<Set<string>>(new Set());
+
+  // Bulk Action dialog state
+  const [bulkOpen, setBulkOpen] = useState(false);
+
   const filteredGroups = useMemo(() => {
     const q = search.trim().toLowerCase();
     if (!q) return groups;
@@ -147,14 +178,12 @@ export function GroupManagementPage() {
     );
   }, [groups, search]);
 
-  // Map for quick user lookup.
   const userMap = useMemo(() => {
     const m = new Map<string, AuthUser | Trader>();
     for (const u of allUsers) m.set(u.id, u);
     return m;
   }, [allUsers]);
 
-  // Selected group's members.
   const selectedGroup = groups.find((g) => g.id === selectedGroupId) ?? groups[0];
   const members: MemberRow[] = useMemo(() => {
     if (!selectedGroup) return [];
@@ -181,7 +210,16 @@ export function GroupManagementPage() {
     return out;
   }, [selectedGroup, userMap]);
 
-  // KPI totals.
+  const availableCandidates = useMemo(() => {
+    if (!selectedGroup) return [];
+    const existing = new Set(selectedGroup.memberIds);
+    const q = memberSearch.trim().toLowerCase();
+    return allUsers
+      .filter((u) => !existing.has(u.id))
+      .filter((u) => !q || `${u.name} ${u.email}`.toLowerCase().includes(q))
+      .slice(0, 30);
+  }, [allUsers, selectedGroup, memberSearch]);
+
   const totalGroups = groups.length;
   const totalMembers = Array.from(new Set(groups.flatMap((g) => g.memberIds))).length;
   const largestGroup = groups.reduce((a, b) => (a.memberIds.length > b.memberIds.length ? a : b), groups[0]);
@@ -195,6 +233,82 @@ export function GroupManagementPage() {
     });
   };
 
+  const handleCreateGroup = () => {
+    const trimmed = newName.trim();
+    if (!trimmed) {
+      toast({ title: "Group name required", description: "Enter a descriptive group name.", variant: "destructive" });
+      return;
+    }
+    const created: Group = {
+      id: `grp-${Date.now().toString(36)}`,
+      name: trimmed,
+      description: newDesc.trim() || "Custom operational cohort",
+      createdAt: new Date().toISOString(),
+      memberIds: [],
+      color: newColor,
+    };
+    setCustomGroups((prev) => [created, ...prev]);
+    setSelectedGroupId(created.id);
+    setNewName("");
+    setNewDesc("");
+    setCreateOpen(false);
+    toast({ title: "Group created", description: `"${created.name}" is ready for member assignment.` });
+  };
+
+  const openAddMember = () => {
+    setMemberSearch("");
+    setPendingMemberIds(new Set());
+    setAddMemberOpen(true);
+  };
+
+  const handleConfirmAddMembers = () => {
+    if (!selectedGroup || pendingMemberIds.size === 0) return;
+    const nextIds = Array.from(new Set([...selectedGroup.memberIds, ...Array.from(pendingMemberIds)]));
+    setMemberOverrides((prev) => ({ ...prev, [selectedGroup.id]: nextIds }));
+    toast({
+      title: "Members added",
+      description: `Added ${pendingMemberIds.size} member(s) to ${selectedGroup.name}.`,
+    });
+    setAddMemberOpen(false);
+  };
+
+  const handleRemoveMember = (memberId: string) => {
+    if (!selectedGroup) return;
+    const nextIds = selectedGroup.memberIds.filter((id) => id !== memberId);
+    setMemberOverrides((prev) => ({ ...prev, [selectedGroup.id]: nextIds }));
+    toast({ title: "Member removed", description: `Removed member from ${selectedGroup.name}.` });
+  };
+
+  const handleExportMembers = () => {
+    if (!selectedGroup) return;
+    const rows = [
+      "id,name,email,type,status",
+      ...members.map((m) => `${m.id},"${m.name.replace(/"/g, '""')}",${m.email},${m.isAdmin ? "staff" : "trader"},${m.status}`),
+    ].join("\n");
+    const slug = selectedGroup.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+    triggerTextFileDownload(`group-${slug}-members.csv`, rows, "text/csv;charset=utf-8");
+    toast({ title: "Members exported", description: `Downloaded ${members.length} member(s) from ${selectedGroup.name}.` });
+  };
+
+  const handleBulkExport = () => {
+    const picked = groups.filter((g) => selectedIds.has(g.id));
+    const csv = [
+      "group_id,group_name,description,member_count,created_at",
+      ...picked.map((g) => `${g.id},"${g.name.replace(/"/g, '""')}","${g.description.replace(/"/g, '""')}",${g.memberIds.length},${g.createdAt}`),
+    ].join("\n");
+    triggerTextFileDownload(`groups-export-${tid}.csv`, csv, "text/csv;charset=utf-8");
+    toast({ title: "Groups exported", description: `Exported ${picked.length} selected group(s) to CSV.` });
+    setBulkOpen(false);
+  };
+
+  const handleBulkArchive = () => {
+    const count = selectedIds.size;
+    setRemovedGroupIds((prev) => new Set([...Array.from(prev), ...Array.from(selectedIds)]));
+    setSelectedIds(new Set());
+    setBulkOpen(false);
+    toast({ title: "Groups archived", description: `Archived ${count} selected group(s).` });
+  };
+
   return (
     <Page>
       <PageHeader
@@ -202,15 +316,7 @@ export function GroupManagementPage() {
         description="Organize users into groups for bulk actions, reporting, and risk monitoring."
         icon={UsersRound}
         actions={
-          <Button
-            size="sm"
-            onClick={() =>
-              toast({
-                title: "Add group",
-                description: "Group creation form would open here (demo).",
-              })
-            }
-          >
+          <Button size="sm" onClick={() => setCreateOpen(true)}>
             <Plus className="mr-1 h-4 w-4" /> Add Group
           </Button>
         }
@@ -238,16 +344,11 @@ export function GroupManagementPage() {
                 {selectedIds.size > 0 ? (
                   <Button
                     size="sm"
-                    variant="ghost"
+                    variant="outline"
                     className="h-7 gap-1 px-2 text-xs"
-                    onClick={() =>
-                      toast({
-                        title: "Bulk action",
-                        description: `${selectedIds.size} groups selected for bulk action (demo).`,
-                      })
-                    }
+                    onClick={() => setBulkOpen(true)}
                   >
-                    Apply to {selectedIds.size}
+                    Bulk actions ({selectedIds.size})
                   </Button>
                 ) : null}
               </div>
@@ -270,7 +371,7 @@ export function GroupManagementPage() {
                 </div>
               ) : (
                 filteredGroups.map((g) => {
-                  const isSelected = g.id === selectedGroupId;
+                  const isSelected = g.id === selectedGroup?.id;
                   const isCheckbox = selectedIds.has(g.id);
                   return (
                     <div
@@ -281,7 +382,7 @@ export function GroupManagementPage() {
                       onKeyDown={(e) => {
                         if (e.key === "Enter" || e.key === " ") {
                           e.preventDefault();
-                          e.currentTarget.click();
+                          setSelectedGroupId(g.id);
                         }
                       }}
                       className={cn(
@@ -347,12 +448,13 @@ export function GroupManagementPage() {
                         <TableHead className="h-9 px-3 text-xs uppercase tracking-wide">Email</TableHead>
                         <TableHead className="h-9 px-3 text-xs uppercase tracking-wide">Type</TableHead>
                         <TableHead className="h-9 px-3 text-xs uppercase tracking-wide">Status</TableHead>
+                        <TableHead className="h-9 px-3 text-xs uppercase tracking-wide text-right">Action</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
                       {members.length === 0 ? (
                         <TableRow>
-                          <TableCell colSpan={4} className="p-3 text-center text-xs text-muted-foreground">
+                          <TableCell colSpan={5} className="p-3 text-center text-xs text-muted-foreground">
                             This group has no members yet.
                           </TableCell>
                         </TableRow>
@@ -386,6 +488,17 @@ export function GroupManagementPage() {
                                 {m.status}
                               </StatusBadge>
                             </TableCell>
+                            <TableCell className="px-3 py-2.5 text-right">
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                className="h-7 px-2 text-muted-foreground hover:text-destructive"
+                                onClick={() => handleRemoveMember(m.id)}
+                                aria-label={`Remove ${m.name}`}
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </Button>
+                            </TableCell>
                           </TableRow>
                         ))
                       )}
@@ -393,28 +506,11 @@ export function GroupManagementPage() {
                   </Table>
                 </div>
                 <div className="flex flex-wrap items-center justify-end gap-2">
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() =>
-                      toast({
-                        title: "Members exported",
-                        description: `${members.length} members of ${selectedGroup.name} exported. (demo)`,
-                      })
-                    }
-                  >
-                    Export members
+                  <Button size="sm" variant="outline" onClick={handleExportMembers}>
+                    <Download className="mr-1 h-3.5 w-3.5" /> Export Members
                   </Button>
-                  <Button
-                    size="sm"
-                    onClick={() =>
-                      toast({
-                        title: "Add member",
-                        description: `Add a member to ${selectedGroup.name} (demo).`,
-                      })
-                    }
-                  >
-                    <Plus className="h-3.5 w-3.5" /> Add member
+                  <Button size="sm" onClick={openAddMember}>
+                    <Plus className="mr-1 h-3.5 w-3.5" /> Add Member
                   </Button>
                 </div>
               </div>
@@ -426,7 +522,159 @@ export function GroupManagementPage() {
             )}
           </div>
         </div>
+
+        {/* Create Group Dialog */}
+        <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+          <DialogContent className="max-w-md">
+            <DialogHeader>
+              <DialogTitle>Create User Group</DialogTitle>
+              <DialogDescription>
+                Group staff or trader cohorts for targeted announcements, permissions, and risk rules.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4">
+              <div className="space-y-1.5">
+                <Label htmlFor="grp-name" className="text-xs">Group name</Label>
+                <Input
+                  id="grp-name"
+                  value={newName}
+                  onChange={(e) => setNewName(e.target.value)}
+                  placeholder="e.g. MENA Funded Desk"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="grp-desc" className="text-xs">Description</Label>
+                <Textarea
+                  id="grp-desc"
+                  rows={2}
+                  value={newDesc}
+                  onChange={(e) => setNewDesc(e.target.value)}
+                  placeholder="Purpose and inclusion criteria for this group…"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs">Accent badge color</Label>
+                <div className="flex items-center gap-2">
+                  {GROUP_COLORS.map((hex) => (
+                    <button
+                      key={hex}
+                      type="button"
+                      onClick={() => setNewColor(hex)}
+                      aria-label={`Select color ${hex}`}
+                      className={cn(
+                        "h-6 w-6 rounded-md border-2 transition-transform",
+                        newColor === hex ? "border-foreground scale-110" : "border-transparent",
+                      )}
+                      style={{ backgroundColor: hex }}
+                    />
+                  ))}
+                </div>
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setCreateOpen(false)}>Cancel</Button>
+              <Button onClick={handleCreateGroup} disabled={!newName.trim()}>Create Group</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Add Member Dialog */}
+        <Dialog open={addMemberOpen} onOpenChange={setAddMemberOpen}>
+          <DialogContent className="max-w-lg">
+            <DialogHeader>
+              <DialogTitle>Add Members to {selectedGroup?.name}</DialogTitle>
+              <DialogDescription>
+                Select staff or traders from your firm directory to add to this group.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-3">
+              <div className="relative">
+                <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  value={memberSearch}
+                  onChange={(e) => setMemberSearch(e.target.value)}
+                  placeholder="Search directory by name or email…"
+                  className="h-8 pl-8 text-xs"
+                />
+              </div>
+              <div className="max-h-64 space-y-1.5 overflow-y-auto pr-1">
+                {availableCandidates.length === 0 ? (
+                  <p className="py-6 text-center text-xs text-muted-foreground">No additional matching users available.</p>
+                ) : (
+                  availableCandidates.map((u) => {
+                    const checked = pendingMemberIds.has(u.id);
+                    return (
+                      <label
+                        key={u.id}
+                        className="flex items-center justify-between gap-2 rounded-md border px-3 py-2 text-xs cursor-pointer hover:bg-muted/40"
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <Checkbox
+                            checked={checked}
+                            onCheckedChange={() =>
+                              setPendingMemberIds((prev) => {
+                                const next = new Set(prev);
+                                if (next.has(u.id)) next.delete(u.id);
+                                else next.add(u.id);
+                                return next;
+                              })
+                            }
+                          />
+                          <div className="min-w-0">
+                            <p className="font-medium truncate">{u.name}</p>
+                            <p className="text-[11px] text-muted-foreground truncate">{u.email}</p>
+                          </div>
+                        </div>
+                        <Badge variant="outline" className="text-[10px]">
+                          {"application" in u ? "staff" : "trader"}
+                        </Badge>
+                      </label>
+                    );
+                  })
+                )}
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setAddMemberOpen(false)}>Cancel</Button>
+              <Button onClick={handleConfirmAddMembers} disabled={pendingMemberIds.size === 0}>
+                Add {pendingMemberIds.size} Member{pendingMemberIds.size === 1 ? "" : "s"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Bulk Actions Dialog */}
+        <Dialog open={bulkOpen} onOpenChange={setBulkOpen}>
+          <DialogContent className="max-w-md">
+            <DialogHeader>
+              <DialogTitle>Bulk Group Actions ({selectedIds.size} selected)</DialogTitle>
+              <DialogDescription>
+                Export the selected group roster summary or archive groups no longer in use.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-2 text-xs">
+              {groups
+                .filter((g) => selectedIds.has(g.id))
+                .map((g) => (
+                  <div key={g.id} className="flex items-center justify-between rounded-md border px-3 py-2">
+                    <span className="font-medium">{g.name}</span>
+                    <Badge variant="secondary" className="text-[10px]">{g.memberIds.length} members</Badge>
+                  </div>
+                ))}
+            </div>
+            <DialogFooter className="flex-wrap gap-2 sm:justify-between">
+              <Button size="sm" variant="outline" onClick={handleBulkExport}>
+                <Download className="mr-1 h-3.5 w-3.5" /> Export Selected CSV
+              </Button>
+              <div className="flex items-center gap-2">
+                <Button size="sm" variant="ghost" onClick={() => setBulkOpen(false)}>Cancel</Button>
+                <Button size="sm" variant="destructive" onClick={handleBulkArchive}>Archive Selected</Button>
+              </div>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </PageContent>
     </Page>
   );
 }
+

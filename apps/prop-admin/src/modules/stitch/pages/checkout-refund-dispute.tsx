@@ -38,13 +38,107 @@ const CASES: RefundCase[] = [
   { ref: "rf_893801", kind: "Test", trader: "Marcus Vance (Ops)", email: "m.vance@terradesk.internal", amount: "$150.00 USD", reason: "Internal System Drill", gateway: "Stripe Direct", status: "Closed" },
 ];
 
+interface EvidenceArtifact {
+  name: string;
+  meta: string;
+  icon: string;
+  sha256: string;
+  sealedAt: string;
+  category: string;
+}
+
+const INITIAL_DOSSIER_FILES: EvidenceArtifact[] = [
+  {
+    name: "IP_and_Device_Fingerprint_Dossier.pdf",
+    meta: "1.4 MB · Verified IP 185.190.22.8 (Frankfurt)",
+    icon: "fingerprint",
+    sha256: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    sealedAt: "2025-05-18 18:25:00 UTC",
+    category: "Device & Geo Telemetry",
+  },
+  {
+    name: "Terms_and_Conditions_Signed_Proof.pdf",
+    meta: "420 KB · SumSub KYC match with Biometrics",
+    icon: "verified_user",
+    sha256: "8d969eef6ecad3c29a3a629280e686cf0c3f5d5a86aff3ca12020c923adc6c92",
+    sealedAt: "2025-05-18 18:25:01 UTC",
+    category: "KYC & E-Signature",
+  },
+  {
+    name: "Server_Trading_Log_MT5-882049.csv",
+    meta: "88 KB · 14 completed manual trade fills",
+    icon: "receipt_long",
+    sha256: "2c26b46b68ffc68ff99b453c1d30413413422d706483bfa0f98a5e886266e7ae",
+    sealedAt: "2025-05-18 18:25:02 UTC",
+    category: "Broker Execution Log",
+  },
+];
+
 export function CheckoutRefundDisputeStitchPage() {
   const [so0, setSo0] = React.useState(false);
   const [newRefundOpen, setNewRefundOpen] = React.useState(false);
+  const [evidenceLibraryOpen, setEvidenceLibraryOpen] = React.useState(false);
+  const [libraryQuery, setLibraryQuery] = React.useState("");
+  const [previewArtifact, setPreviewArtifact] = React.useState<EvidenceArtifact | null>(null);
+  const [uploadEvidenceOpen, setUploadEvidenceOpen] = React.useState(false);
+  const [dossierFiles, setDossierFiles] = React.useState<EvidenceArtifact[]>(INITIAL_DOSSIER_FILES);
+  const [uploadFileName, setUploadFileName] = React.useState("");
+  const [uploadCategory, setUploadCategory] = React.useState("KYC & E-Signature");
+  const [uploadNote, setUploadNote] = React.useState("");
   // Right-panel tabs (Timeline & Audit / Evidence Locker / Trader Messages).
   const [panelTab, setPanelTab] = React.useState<"timeline" | "evidence" | "messages">("timeline");
   // "Close Panel" collapses the dispute detail panel.
   const [panelOpen, setPanelOpen] = React.useState(true);
+
+  const downloadEvidencePack = (files: EvidenceArtifact[], caseRef: string) => {
+    const manifest = [
+      `CRYPTOGRAPHIC EVIDENCE DOSSIER — ${caseRef}`,
+      `WORM Partition: #RF-9402 · SEC 17a-4 / SOC 2`,
+      `Compiled: ${new Date().toISOString()}`,
+      `Merkle Root: 0x9f4a928d31e8c4182`,
+      "",
+      "SEALED ARTIFACTS:",
+      ...files.map(
+        (f, i) =>
+          `${i + 1}. ${f.name}\n   Category: ${f.category}\n   Metadata: ${f.meta}\n   SHA-256:  ${f.sha256}\n   Sealed:   ${f.sealedAt}`,
+      ),
+    ].join("\n");
+    const blob = new Blob([manifest], { type: "text/plain;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${caseRef}-evidence-dossier.txt`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    toast({
+      title: "Evidence dossier downloaded",
+      description: `${caseRef}-evidence-dossier.txt (${files.length} HSM-signed artifacts) saved.`,
+    });
+  };
+
+  const handleSealUpload = () => {
+    const trimmed = uploadFileName.trim();
+    if (!trimmed) return;
+    const hash = Array.from({ length: 64 }, (_, i) => ((trimmed.charCodeAt(i % trimmed.length) + i * 7) % 16).toString(16)).join("");
+    const newArtifact: EvidenceArtifact = {
+      name: trimmed.includes(".") ? trimmed : `${trimmed}.pdf`,
+      meta: `${uploadNote.trim() || "Operator-sealed supporting evidence"} · WORM #RF-9402`,
+      icon: "description",
+      sha256: hash,
+      sealedAt: new Date().toISOString().replace("T", " ").slice(0, 19) + " UTC",
+      category: uploadCategory,
+    };
+    setDossierFiles((prev) => [newArtifact, ...prev]);
+    setUploadFileName("");
+    setUploadNote("");
+    setUploadEvidenceOpen(false);
+    toast({
+      title: "Evidence sealed into WORM locker",
+      description: `${newArtifact.name} hashed and appended to rf_894102.`,
+    });
+  };
 
   const caseAction = (ref: string, action: string, opts?: { destructive?: boolean }) =>
     toast({
@@ -89,7 +183,7 @@ export function CheckoutRefundDisputeStitchPage() {
               </div>
             </div>
             <div className="flex items-center gap-3">
-              <button className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-surface-container hover:bg-surface-container-high text-on-surface text-xs font-bold transition-all shadow-sm" onClick={() => toast({ title: "Evidence Library", description: "142 sealed evidence artifacts (WORM #RF-9402) available for retrieval." })} type="button">
+              <button className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-surface-container hover:bg-surface-container-high text-on-surface text-xs font-bold transition-all shadow-sm" onClick={() => setEvidenceLibraryOpen(true)} type="button">
 <MsIcon name="folder_zip" className="text-[18px] text-tertiary" />
                 <span>Evidence Library</span>
               </button>
@@ -466,13 +560,11 @@ export function CheckoutRefundDisputeStitchPage() {
                 </table>
               </div>
               <div className="pt-4 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-outline">
-                <div>Page 1 of 6 · Showing 7 of 38 records</div>
+                <div>Page 1 of 1 · Showing {CASES.length} of {CASES.length} active cases</div>
                 <div className="flex items-center gap-2">
-                  <button className="px-3 py-1.5 rounded-lg bg-surface-container text-on-surface font-semibold disabled:opacity-40" disabled onClick={() => toast({ title: "First page", description: "You are already on the first page." })} type="button">Previous</button>
-                  <button className="px-3 py-1.5 rounded-lg bg-primary text-on-primary font-bold" onClick={() => toast({ title: "Page 1", description: "Showing the first page of cases." })} type="button">1</button>
-                  <button className="px-3 py-1.5 rounded-lg bg-surface-container hover:bg-surface-container-high text-on-surface font-semibold" onClick={() => toast({ title: "End of mock data", description: "Only page 1 of cases exists in this mock build." })} type="button">2</button>
-                  <button className="px-3 py-1.5 rounded-lg bg-surface-container hover:bg-surface-container-high text-on-surface font-semibold" onClick={() => toast({ title: "End of mock data", description: "Only page 1 of cases exists in this mock build." })} type="button">3</button>
-                  <button className="px-3 py-1.5 rounded-lg bg-surface-container hover:bg-surface-container-high text-on-surface font-semibold" onClick={() => toast({ title: "End of mock data", description: "Only page 1 of cases exists in this mock build." })} type="button">Next</button>
+                  <button className="px-3 py-1.5 rounded-lg bg-surface-container text-on-surface font-semibold disabled:opacity-40" disabled type="button">Previous</button>
+                  <button className="px-3 py-1.5 rounded-lg bg-primary text-on-primary font-bold" type="button">1</button>
+                  <button className="px-3 py-1.5 rounded-lg bg-surface-container text-on-surface font-semibold disabled:opacity-40" disabled type="button">Next</button>
                 </div>
               </div>
             </div>
@@ -541,11 +633,7 @@ export function CheckoutRefundDisputeStitchPage() {
                 </div>
                 ) : panelTab === "evidence" ? (
                 <div className="mt-4 space-y-2">
-                  {[
-                    { name: "IP_and_Device_Fingerprint_Dossier.pdf", meta: "1.4 MB · Verified IP 185.190.22.8 (Frankfurt)", icon: "fingerprint" },
-                    { name: "Terms_and_Conditions_Signed_Proof.pdf", meta: "420 KB · SumSub KYC match with Biometrics", icon: "verified_user" },
-                    { name: "Server_Trading_Log_MT5-882049.csv", meta: "88 KB · 14 completed manual trade fills", icon: "receipt_long" },
-                  ].map((f) => (
+                  {dossierFiles.map((f) => (
                     <div key={f.name} className="flex items-center justify-between p-2.5 rounded-xl bg-surface-container-low hover:bg-surface-container transition-colors text-xs">
                       <div className="flex items-center gap-2.5 truncate">
                         <MsIcon name={f.icon} className="text-primary text-[18px]" />
@@ -554,7 +642,7 @@ export function CheckoutRefundDisputeStitchPage() {
                           <div className="text-[10px] text-outline font-mono">{f.meta}</div>
                         </div>
                       </div>
-                      <button className="text-outline hover:text-on-surface" title={`Preview ${f.name}`} onClick={() => toast({ title: "Evidence preview", description: `${f.name} — HSM-signed, WORM sealed.` })} type="button"><MsIcon name="visibility" className="text-[16px]" /></button>
+                      <button className="text-outline hover:text-on-surface" title={`Preview ${f.name}`} aria-label={`Preview ${f.name}`} onClick={() => setPreviewArtifact(f)} type="button"><MsIcon name="visibility" className="text-[16px]" /></button>
                     </div>
                   ))}
                 </div>
@@ -579,45 +667,29 @@ export function CheckoutRefundDisputeStitchPage() {
               </div>
               <div className="space-y-2 pt-2 border-t border-surface-container">
                 <div className="flex items-center justify-between text-xs font-bold text-on-surface">
-                  <span>Cryptographic Dossier Files</span>
-                    <button className="text-primary text-[11px] hover:underline cursor-pointer" title="Compile all dossier files (ZIP)" onClick={() => toast({ title: "Evidence pack compiling", description: "rf_894102 — 3 dossier files compiling into a signed ZIP (WORM #RF-9402)." })} type="button">Compile All (ZIP)</button>
+                  <span>Cryptographic Dossier Files ({dossierFiles.length})</span>
+                    <button className="text-primary text-[11px] hover:underline cursor-pointer" title="Compile and download dossier manifest" onClick={() => downloadEvidencePack(dossierFiles, "rf_894102")} type="button">Compile All (Manifest)</button>
                 </div>
                 <div className="space-y-2">
-                  <div className="flex items-center justify-between p-2.5 rounded-xl bg-surface-container-low hover:bg-surface-container transition-colors text-xs">
-                    <div className="flex items-center gap-2.5 truncate">
-<MsIcon name="fingerprint" className="text-primary text-[18px]" />
-                      <div className="truncate">
-                        <div className="font-bold text-on-surface truncate">IP_and_Device_Fingerprint_Dossier.pdf</div>
-                        <div className="text-[10px] text-outline font-mono">1.4 MB · Verified IP 185.190.22.8 (Frankfurt)</div>
+                  {dossierFiles.map((f) => (
+                    <div key={f.name} className="flex items-center justify-between p-2.5 rounded-xl bg-surface-container-low hover:bg-surface-container transition-colors text-xs">
+                      <div className="flex items-center gap-2.5 truncate">
+                        <MsIcon name={f.icon} className="text-primary text-[18px]" />
+                        <div className="truncate">
+                          <div className="font-bold text-on-surface truncate">{f.name}</div>
+                          <div className="text-[10px] text-outline font-mono">{f.meta}</div>
+                        </div>
                       </div>
+                      <button type="button" className="text-outline hover:text-on-surface" title={`Preview ${f.name}`} aria-label={`Preview ${f.name}`} onClick={() => setPreviewArtifact(f)}>
+                        <MsIcon name="visibility" className="text-[16px]" />
+                      </button>
                     </div>
-<MsIcon name="visibility" className="text-outline hover:text-on-surface text-[16px] cursor-pointer" />
-                  </div>
-                  <div className="flex items-center justify-between p-2.5 rounded-xl bg-surface-container-low hover:bg-surface-container transition-colors text-xs">
-                    <div className="flex items-center gap-2.5 truncate">
-<MsIcon name="verified_user" className="text-primary text-[18px]" />
-                      <div className="truncate">
-                        <div className="font-bold text-on-surface truncate">Terms_and_Conditions_Signed_Proof.pdf</div>
-                        <div className="text-[10px] text-outline font-mono">420 KB · SumSub KYC match with Biometrics</div>
-                      </div>
-                    </div>
-<MsIcon name="visibility" className="text-outline hover:text-on-surface text-[16px] cursor-pointer" />
-                  </div>
-                  <div className="flex items-center justify-between p-2.5 rounded-xl bg-surface-container-low hover:bg-surface-container transition-colors text-xs">
-                    <div className="flex items-center gap-2.5 truncate">
-<MsIcon name="receipt_long" className="text-primary text-[18px]" />
-                      <div className="truncate">
-                        <div className="font-bold text-on-surface truncate">Server_Trading_Log_MT5-882049.csv</div>
-                        <div className="text-[10px] text-outline font-mono">88 KB · 14 completed manual trade fills</div>
-                      </div>
-                    </div>
-<MsIcon name="visibility" className="text-outline hover:text-on-surface text-[16px] cursor-pointer" />
-                  </div>
+                  ))}
                 </div>
               </div>
               <div className="pt-4 border-t border-surface-container space-y-2">
                 <div className="grid grid-cols-2 gap-2">
-                  <button className="w-full py-2.5 px-3 rounded-xl bg-surface-container hover:bg-surface-container-high text-on-surface text-xs font-bold transition-all flex items-center justify-center gap-1.5" onClick={() => toast({ title: "Evidence upload", description: "rf_894102 — select files to seal into the evidence locker (WORM #RF-9402)." })} type="button">
+                  <button className="w-full py-2.5 px-3 rounded-xl bg-surface-container hover:bg-surface-container-high text-on-surface text-xs font-bold transition-all flex items-center justify-center gap-1.5" onClick={() => setUploadEvidenceOpen(true)} type="button">
 <MsIcon name="upload_file" className="text-[16px]" />
                     <span>Upload Evidence</span>
                   </button>
@@ -872,6 +944,148 @@ export function CheckoutRefundDisputeStitchPage() {
             </div>
           </div>
         </>
+      )}
+
+      {evidenceLibraryOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 backdrop-blur-sm p-4">
+          <div role="dialog" aria-modal="true" className="relative w-full max-w-2xl bg-surface-container-lowest rounded-2xl shadow-2xl overflow-hidden">
+            <div className="px-6 py-4 border-b border-surface-container flex items-center justify-between">
+              <div>
+                <h2 className="font-headline text-lg font-bold text-on-surface">WORM Evidence Library (#RF-9402)</h2>
+                <p className="text-xs text-outline">Cryptographically sealed dispute artifacts available for card-network representment.</p>
+              </div>
+              <button type="button" onClick={() => setEvidenceLibraryOpen(false)} className="p-1.5 rounded-xl bg-surface-container hover:bg-surface-container-high text-outline hover:text-on-surface"><MsIcon name="close" className="text-[18px]" /></button>
+            </div>
+            <div className="p-6 space-y-4 max-h-[65vh] overflow-y-auto">
+              <input
+                type="text"
+                value={libraryQuery}
+                onChange={(e) => setLibraryQuery(e.target.value)}
+                placeholder="Search sealed artifacts by filename, category, or SHA-256…"
+                className="w-full px-3 py-2 rounded-xl bg-surface-container border border-outline-variant/40 text-xs text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40"
+              />
+              <div className="space-y-2">
+                {dossierFiles
+                  .filter((f) => {
+                    const q = libraryQuery.trim().toLowerCase();
+                    if (!q) return true;
+                    return f.name.toLowerCase().includes(q) || f.category.toLowerCase().includes(q) || f.sha256.includes(q);
+                  })
+                  .map((f) => (
+                    <div key={f.name} className="flex items-center justify-between gap-3 p-3 rounded-xl bg-surface-container-low text-xs">
+                      <div className="min-w-0">
+                        <div className="font-bold text-on-surface truncate">{f.name}</div>
+                        <div className="text-[11px] text-outline">{f.category} · {f.meta}</div>
+                        <div className="text-[10px] font-mono text-outline truncate">SHA-256: {f.sha256}</div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEvidenceLibraryOpen(false);
+                          setPreviewArtifact(f);
+                        }}
+                        className="px-3 py-1.5 rounded-lg bg-surface-container hover:bg-surface-container-high text-on-surface font-semibold shrink-0"
+                      >
+                        Inspect
+                      </button>
+                    </div>
+                  ))}
+              </div>
+            </div>
+            <div className="px-6 py-4 bg-surface-container-low flex items-center justify-between">
+              <span className="text-[11px] text-outline font-mono">{dossierFiles.length} sealed artifacts in active partition</span>
+              <div className="flex gap-2">
+                <button type="button" onClick={() => setEvidenceLibraryOpen(false)} className="px-4 py-2 rounded-xl text-xs font-bold text-on-surface-variant hover:bg-surface-container">Close</button>
+                <button type="button" onClick={() => downloadEvidencePack(dossierFiles, "worm-rf-9402")} className="px-4 py-2 rounded-xl bg-primary text-on-primary text-xs font-bold">Download Manifest</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {previewArtifact && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 backdrop-blur-sm p-4">
+          <div role="dialog" aria-modal="true" className="relative w-full max-w-lg bg-surface-container-lowest rounded-2xl shadow-2xl overflow-hidden">
+            <div className="px-6 py-4 border-b border-surface-container flex items-center justify-between">
+              <div className="min-w-0">
+                <h2 className="font-headline text-base font-bold text-on-surface truncate">{previewArtifact.name}</h2>
+                <p className="text-xs text-outline">{previewArtifact.category} · HSM Signed &amp; WORM Sealed</p>
+              </div>
+              <button type="button" onClick={() => setPreviewArtifact(null)} className="p-1.5 rounded-xl bg-surface-container hover:bg-surface-container-high text-outline hover:text-on-surface"><MsIcon name="close" className="text-[18px]" /></button>
+            </div>
+            <div className="p-6 space-y-3 text-xs">
+              <div className="rounded-xl bg-surface-container-low p-3 space-y-1.5">
+                <div className="flex justify-between"><span className="text-outline">Metadata</span><span className="font-medium text-on-surface">{previewArtifact.meta}</span></div>
+                <div className="flex justify-between"><span className="text-outline">Sealed Timestamp</span><span className="font-mono text-on-surface">{previewArtifact.sealedAt}</span></div>
+                <div className="flex justify-between"><span className="text-outline">WORM Partition</span><span className="font-mono text-on-surface">#RF-9402 (SEC 17a-4)</span></div>
+              </div>
+              <div className="rounded-xl border border-outline-variant/40 bg-surface-container p-3 font-mono text-[11px] break-all">
+                <span className="block text-[10px] uppercase text-outline mb-1">SHA-256 Digest</span>
+                {previewArtifact.sha256}
+              </div>
+            </div>
+            <div className="px-6 py-4 bg-surface-container-low flex justify-end gap-2">
+              <button type="button" onClick={() => setPreviewArtifact(null)} className="px-4 py-2 rounded-xl text-xs font-bold text-on-surface-variant hover:bg-surface-container">Close</button>
+              <button type="button" onClick={() => downloadEvidencePack([previewArtifact], previewArtifact.name.replace(/\.[^.]+$/, ""))} className="px-4 py-2 rounded-xl bg-primary text-on-primary text-xs font-bold">Download Proof</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {uploadEvidenceOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 backdrop-blur-sm p-4">
+          <div role="dialog" aria-modal="true" className="relative w-full max-w-md bg-surface-container-lowest rounded-2xl shadow-2xl overflow-hidden">
+            <div className="px-6 py-4 border-b border-surface-container flex items-center justify-between">
+              <div>
+                <h2 className="font-headline text-base font-bold text-on-surface">Upload &amp; Seal Evidence</h2>
+                <p className="text-xs text-outline">Attach a new artifact to case #rf_894102 (WORM #RF-9402).</p>
+              </div>
+              <button type="button" onClick={() => setUploadEvidenceOpen(false)} className="p-1.5 rounded-xl bg-surface-container hover:bg-surface-container-high text-outline hover:text-on-surface"><MsIcon name="close" className="text-[18px]" /></button>
+            </div>
+            <div className="p-6 space-y-3 text-xs">
+              <div className="space-y-1">
+                <label className="font-bold uppercase tracking-wider text-on-surface block" htmlFor="evidenceFileName">Document Filename</label>
+                <input
+                  id="evidenceFileName"
+                  value={uploadFileName}
+                  onChange={(e) => setUploadFileName(e.target.value)}
+                  placeholder="e.g. Visa_3DS_Auth_Receipt.pdf"
+                  className="w-full px-3 py-2 rounded-xl bg-surface-container border border-outline-variant/40 text-on-surface"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="font-bold uppercase tracking-wider text-on-surface block" htmlFor="evidenceCategory">Artifact Category</label>
+                <select
+                  id="evidenceCategory"
+                  value={uploadCategory}
+                  onChange={(e) => setUploadCategory(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl bg-surface-container border border-outline-variant/40 text-on-surface"
+                >
+                  <option>KYC &amp; E-Signature</option>
+                  <option>Device &amp; Geo Telemetry</option>
+                  <option>Broker Execution Log</option>
+                  <option>3DS / Gateway Authorization</option>
+                  <option>Trader Support Transcript</option>
+                </select>
+              </div>
+              <div className="space-y-1">
+                <label className="font-bold uppercase tracking-wider text-on-surface block" htmlFor="evidenceNote">Verification Note</label>
+                <textarea
+                  id="evidenceNote"
+                  rows={2}
+                  value={uploadNote}
+                  onChange={(e) => setUploadNote(e.target.value)}
+                  placeholder="Summary for card-network analyst…"
+                  className="w-full px-3 py-2 rounded-xl bg-surface-container border border-outline-variant/40 text-on-surface resize-none"
+                />
+              </div>
+            </div>
+            <div className="px-6 py-4 bg-surface-container-low flex justify-end gap-2">
+              <button type="button" onClick={() => setUploadEvidenceOpen(false)} className="px-4 py-2 rounded-xl text-xs font-bold text-on-surface-variant hover:bg-surface-container">Cancel</button>
+              <button type="button" disabled={!uploadFileName.trim()} onClick={handleSealUpload} className="px-4 py-2 rounded-xl bg-primary text-on-primary text-xs font-bold disabled:opacity-40">Seal into Locker</button>
+            </div>
+          </div>
+        </div>
       )}
     </>
   );

@@ -36,9 +36,24 @@ export function RolesManagementStitchPage() {
   const [tab, setTab] = React.useState<"roles" | "matrix" | "access">("roles");
   const [newRoleOpen, setNewRoleOpen] = React.useState(false);
   const [newRoleName, setNewRoleName] = React.useState("");
+  const [bulkOpen, setBulkOpen] = React.useState(false);
+  const [selectedBulkRoles, setSelectedBulkRoles] = React.useState<string[]>(["Risk Desk Manager", "Compliance Analyst"]);
   const [diffFilter, setDiffFilter] = React.useState<"all" | "diff" | "common">("all");
   const [permSearch, setPermSearch] = React.useState("");
   const [mutation, setMutation] = React.useState<"grant" | "revoke">("revoke");
+
+  const BULK_ROLES = [
+    { name: "Super Admin (CRO)", type: "System", members: 6 },
+    { name: "Risk Desk Manager", type: "Custom", members: 12 },
+    { name: "Compliance Analyst", type: "System", members: 9 },
+    { name: "Payouts Officer", type: "Custom", members: 7 },
+    { name: "Support Desk Lead", type: "Custom", members: 18 },
+    { name: "Affiliate Operations", type: "Custom", members: 12 },
+  ];
+
+  const toggleBulkRole = (name: string) => {
+    setSelectedBulkRoles((prev) => (prev.includes(name) ? prev.filter((r) => r !== name) : [...prev, name]));
+  };
 
   const permVisible = (type: string, key: string) =>
     (diffFilter === "all" || diffFilter === type) &&
@@ -196,7 +211,7 @@ export function RolesManagementStitchPage() {
 <MsIcon name="history" className="text-base" />
               <span>Audit Timeline</span>
             </button>
-            <button className="px-3 py-1.5 rounded-lg bg-surface hover:bg-surface-container text-xs font-medium text-on-surface-variant flex items-center gap-1.5 shadow-sm transition-colors" onClick={() => toast({ title: "Bulk actions", description: "Select roles in the grid to bulk-reassign members, export, or archive." })}>
+            <button className="px-3 py-1.5 rounded-lg bg-surface hover:bg-surface-container text-xs font-medium text-on-surface-variant flex items-center gap-1.5 shadow-sm transition-colors" onClick={() => setBulkOpen(true)}>
 <MsIcon name="checklist" className="text-base" />
               <span>Bulk Actions</span>
             </button>
@@ -1005,6 +1020,77 @@ export function RolesManagementStitchPage() {
               >
                 Create Role
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {bulkOpen && (
+        <div className="fixed inset-0 z-50 bg-inverse-surface/40 backdrop-blur-sm flex items-center justify-center p-4">
+          <div role="dialog" aria-modal="true" className="bg-surface-container-lowest w-full max-w-lg rounded-2xl shadow-2xl p-6 flex flex-col gap-4">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 className="text-lg font-headline font-bold text-on-surface">Role Bulk Actions</h2>
+                <p className="text-xs text-on-surface-variant">Select target roles to export entitlements, enforce WebAuthn re-attestation, or open team reassignments.</p>
+              </div>
+              <button type="button" onClick={() => setBulkOpen(false)} className="p-1 rounded-lg hover:bg-surface-container text-on-surface-variant"><MsIcon name="close" className="text-lg" /></button>
+            </div>
+            <div className="space-y-2 max-h-64 overflow-y-auto">
+              {BULK_ROLES.map((r) => (
+                <label key={r.name} className="flex items-center justify-between gap-3 rounded-xl bg-surface-container p-3 text-xs cursor-pointer hover:bg-surface-container-high/60">
+                  <div className="flex items-center gap-2.5">
+                    <input
+                      type="checkbox"
+                      checked={selectedBulkRoles.includes(r.name)}
+                      onChange={() => toggleBulkRole(r.name)}
+                      className="h-4 w-4 accent-primary"
+                    />
+                    <span className="font-semibold text-on-surface">{r.name}</span>
+                    <span className="px-1.5 py-0.5 rounded bg-surface text-[10px] text-on-surface-variant">{r.type}</span>
+                  </div>
+                  <span className="text-on-surface-variant">{r.members} members</span>
+                </label>
+              ))}
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-surface-container">
+              <span className="text-xs text-on-surface-variant">{selectedBulkRoles.length} role(s) selected</span>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  disabled={selectedBulkRoles.length === 0}
+                  onClick={() => {
+                    exportMatrix();
+                    setBulkOpen(false);
+                  }}
+                  className="px-3.5 py-2 rounded-xl bg-surface-container hover:bg-surface-container-high text-on-surface text-xs font-semibold disabled:opacity-40"
+                >
+                  Export Matrix CSV
+                </button>
+                <button
+                  type="button"
+                  disabled={selectedBulkRoles.length === 0}
+                  onClick={() => {
+                    toast({
+                      title: "WebAuthn re-attestation queued",
+                      description: `Sent quarterly key re-verification notice to ${selectedBulkRoles.length} selected role(s).`,
+                    });
+                    setBulkOpen(false);
+                  }}
+                  className="px-3.5 py-2 rounded-xl bg-surface-container hover:bg-surface-container-high text-on-surface text-xs font-semibold disabled:opacity-40"
+                >
+                  Require 2FA Re-Attest
+                </button>
+                <button
+                  type="button"
+                  disabled={selectedBulkRoles.length === 0}
+                  onClick={() => {
+                    setBulkOpen(false);
+                    navigate("team-members");
+                  }}
+                  className="px-4 py-2 rounded-xl bg-primary text-on-primary text-xs font-semibold disabled:opacity-40"
+                >
+                  Reassign Members
+                </button>
+              </div>
             </div>
           </div>
         </div>

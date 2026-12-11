@@ -49,6 +49,14 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { toast } from "@/hooks/use-toast";
 import { usePlatform } from "@/lib/platform/platform-context";
@@ -94,6 +102,7 @@ export function AutomationFlowDetailPage() {
   const [range, setRange] = useState("30d");
   const [selected, setSelected] = useState<string[]>([]);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [viewedVersion, setViewedVersion] = useState<{ version: number; author: string; publishedAt: string; summary: string } | null>(null);
   const [settings, setSettings] = useState(() => flowOrNull?.settings ?? null);
 
   if (!flowOrNull) {
@@ -483,18 +492,13 @@ export function AutomationFlowDetailPage() {
                     {
                       key: "actions",
                       header: "",
-                      cell: (v: { version: number }) => (
+                      cell: (v: { version: number; author: string; publishedAt: string; summary: string }) => (
                         <div className="flex justify-end gap-1">
                           <Button
                             size="sm"
                             variant="outline"
                             className="h-6 px-2 text-[10px]"
-                            onClick={() =>
-                              toast({
-                                title: `Viewing v${v.version} (read-only)`,
-                                description: "The canvas opens in the builder as an immutable snapshot.",
-                              })
-                            }
+                            onClick={() => setViewedVersion(v)}
                           >
                             View
                           </Button>
@@ -670,6 +674,71 @@ export function AutomationFlowDetailPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* Immutable Version Snapshot Viewer */}
+      <Dialog open={!!viewedVersion} onOpenChange={(o) => !o && setViewedVersion(null)}>
+        <DialogContent className="sm:max-w-lg">
+          {viewedVersion && (
+            <>
+              <DialogHeader>
+                <DialogTitle>
+                  {flow.name} — Snapshot v{viewedVersion.version}
+                </DialogTitle>
+                <DialogDescription>
+                  Published by {viewedVersion.author} · {relativeTime(viewedVersion.publishedAt)} · Read-only immutable snapshot
+                </DialogDescription>
+              </DialogHeader>
+              <div className="space-y-3 py-1 text-xs">
+                <div className="rounded-md border bg-muted/30 p-3">
+                  <p className="font-semibold text-foreground">Change summary</p>
+                  <p className="mt-1 text-muted-foreground">{viewedVersion.summary}</p>
+                </div>
+                <div className="space-y-1.5">
+                  <p className="font-semibold text-foreground">Flow steps in snapshot ({flow.nodes.length})</p>
+                  <div className="space-y-1">
+                    {flow.nodes.map((node, i) => (
+                      <div key={node.id} className="flex items-center justify-between rounded border px-2.5 py-1.5">
+                        <span className="font-medium">
+                          {i + 1}. {node.label}
+                        </span>
+                        <Badge variant="outline" className="text-[10px] capitalize">
+                          {node.kind}
+                        </Badge>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+              <DialogFooter>
+                <Button variant="outline" onClick={() => setViewedVersion(null)}>Close</Button>
+                <Button
+                  disabled={viewedVersion.version === flow.version}
+                  onClick={() => {
+                    const ver = viewedVersion.version;
+                    restoreFlowVersion(flow.id, ver);
+                    recordAudit({
+                      action: "flow.restore",
+                      entity: "automation-flow",
+                      entityId: flow.id,
+                      summary: `Restored v${ver} as a new draft (live remains v${flow.version}).`,
+                      severity: "warning",
+                      module: "marketing",
+                    });
+                    setViewedVersion(null);
+                    toast({
+                      title: `v${ver} restored as draft`,
+                      description: "Opening the builder — live traffic continues on the current version.",
+                    });
+                    navigate("automation-flows", { flow: flow.id, restored: String(ver) });
+                  }}
+                >
+                  Restore as Draft
+                </Button>
+              </DialogFooter>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
     </Page>
   );
 }

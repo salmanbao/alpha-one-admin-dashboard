@@ -62,6 +62,23 @@ import {
   SheetFooter,
 } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Separator } from "@/components/ui/separator";
 import {
@@ -350,6 +367,27 @@ function CrmContactSheetBody({
   // the manual dependency array below.
   const activity = useMemo(() => activityFor(contact), [contact]);
   const deals = useMemo(() => dealsFor(contact), [contact]);
+  const [tasks, setTasks] = useState<Array<{ id: string; title: string; dueDate: string; priority: "low" | "medium" | "high"; done: boolean }>>([]);
+  const [taskDialogOpen, setTaskDialogOpen] = useState(false);
+  const [taskTitle, setTaskTitle] = useState("");
+  const [taskDue, setTaskDue] = useState(() => new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10));
+  const [taskPriority, setTaskPriority] = useState<"low" | "medium" | "high">("medium");
+
+  const handleAddTask = () => {
+    const trimmed = taskTitle.trim();
+    if (!trimmed) return;
+    setTasks((prev) => [
+      { id: `tsk-${Date.now()}`, title: trimmed, dueDate: taskDue, priority: taskPriority, done: false },
+      ...prev,
+    ]);
+    setTaskTitle("");
+    setTaskPriority("medium");
+    setTaskDialogOpen(false);
+    toast({
+      title: "Follow-up task created",
+      description: `Scheduled "${trimmed}" for ${contact.name} (due ${taskDue}).`,
+    });
+  };
 
   return (
     <div className="flex h-full flex-col">
@@ -509,6 +547,38 @@ function CrmContactSheetBody({
                   </Button>
                 </div>
               </div>
+              {tasks.length > 0 && (
+                <>
+                  <Separator />
+                  <div>
+                    <h4 className="text-sm font-medium mb-2">Follow-up Tasks ({tasks.length})</h4>
+                    <ul className="space-y-1.5">
+                      {tasks.map((t) => (
+                        <li key={t.id} className="flex items-center justify-between gap-2 rounded-md border p-2 text-xs">
+                          <label className="flex items-center gap-2 cursor-pointer min-w-0">
+                            <input
+                              type="checkbox"
+                              checked={t.done}
+                              onChange={() =>
+                                setTasks((prev) =>
+                                  prev.map((item) => (item.id === t.id ? { ...item, done: !item.done } : item)),
+                                )
+                              }
+                            />
+                            <span className={t.done ? "line-through text-muted-foreground truncate" : "font-medium truncate"}>
+                              {t.title}
+                            </span>
+                          </label>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <Badge variant="outline" className="text-[10px] capitalize">{t.priority}</Badge>
+                            <span className="text-[10px] text-muted-foreground tabular-nums">{t.dueDate}</span>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </>
+              )}
             </div>
 
             <SheetFooter className="mt-auto flex-row gap-2 border-t pt-4">
@@ -530,12 +600,7 @@ function CrmContactSheetBody({
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() =>
-                  toast({
-                    title: "Task added (demo)",
-                    description: `Follow-up task created for ${contact.name}.`,
-                  })
-                }
+                onClick={() => setTaskDialogOpen(true)}
               >
                 <Plus className="h-3 w-3" /> Add Task
               </Button>
@@ -579,6 +644,56 @@ function CrmContactSheetBody({
                 </AlertDialogContent>
               </AlertDialog>
             </SheetFooter>
+
+            <Dialog open={taskDialogOpen} onOpenChange={setTaskDialogOpen}>
+              <DialogContent className="sm:max-w-md">
+                <DialogHeader>
+                  <DialogTitle>Add Follow-Up Task</DialogTitle>
+                  <DialogDescription>
+                    Schedule a follow-up action for {contact.name}.
+                  </DialogDescription>
+                </DialogHeader>
+                <div className="space-y-3 py-1">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="crm-task-title">Task description</Label>
+                    <Input
+                      id="crm-task-title"
+                      value={taskTitle}
+                      onChange={(e) => setTaskTitle(e.target.value)}
+                      placeholder="e.g. Send 100K challenge discount code"
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="crm-task-due">Due date</Label>
+                      <Input
+                        id="crm-task-due"
+                        type="date"
+                        value={taskDue}
+                        onChange={(e) => setTaskDue(e.target.value)}
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="crm-task-priority">Priority</Label>
+                      <Select value={taskPriority} onValueChange={(v) => setTaskPriority(v as "low" | "medium" | "high")}>
+                        <SelectTrigger id="crm-task-priority">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="low">Low</SelectItem>
+                          <SelectItem value="medium">Medium</SelectItem>
+                          <SelectItem value="high">High</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+                </div>
+                <DialogFooter>
+                  <Button variant="outline" onClick={() => setTaskDialogOpen(false)}>Cancel</Button>
+                  <Button onClick={handleAddTask} disabled={!taskTitle.trim()}>Create Task</Button>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
     </div>
   );
 }

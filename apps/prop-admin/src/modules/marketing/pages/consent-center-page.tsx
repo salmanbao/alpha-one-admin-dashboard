@@ -39,6 +39,8 @@ export function ConsentCenterPage() {
   const [stFilter, setStFilter] = useState<"all"|"granted"|"withdrawn">("all");
   const [evidence, setEvidence] = useState<ConsentRecord | null>(null);
   const [addOpen, setAddOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
+  const [importCsv, setImportCsv] = useState("");
   const [removeTarget, setRemoveTarget] = useState<SuppressionEntry | null>(null);
   const [removeReason, setRemoveReason] = useState("");
   const [form, setForm] = useState({ contact: "", reason: "manual" as SuppressionReason, note: "", source: "Admin action" });
@@ -67,7 +69,7 @@ export function ConsentCenterPage() {
   return (
     <Page>
       <PageHeader title="Consent & Suppression" description="Opt-ins, withdrawals, evidence and the suppression ledger that gates every send." icon={ShieldCheck}
-        actions={<div className="flex gap-2"><Button variant="outline" size="sm" onClick={() => toast({ title: "CSV import complete", description: "Dedupe report: 42 added · 6 duplicates skipped · 3 invalid rows rejected (rows 8, 19, 41)." })}><Upload className="mr-1 h-4 w-4" />Import CSV</Button><Button variant="outline" size="sm" onClick={() => exportToCsv(consent, [{ key: "id", header: "ID", value: (c) => c.id }, { key: "contact", header: "Contact", value: (c) => c.contact }, { key: "channel", header: "Channel", value: (c) => c.channel }, { key: "status", header: "Status", value: (c) => c.status }, { key: "source", header: "Source", value: (c) => c.source }, { key: "ts", header: "Timestamp", value: (c) => c.timestamp }], "consent-ledger.csv")}><Download className="mr-1 h-4 w-4" />Export ledger</Button><Button size="sm" onClick={() => setAddOpen(true)}><Plus className="mr-1 h-4 w-4" />Add suppression</Button></div>} />
+        actions={<div className="flex gap-2"><Button variant="outline" size="sm" onClick={() => setImportOpen(true)}><Upload className="mr-1 h-4 w-4" />Import CSV</Button><Button variant="outline" size="sm" onClick={() => exportToCsv(consent, [{ key: "id", header: "ID", value: (c) => c.id }, { key: "contact", header: "Contact", value: (c) => c.contact }, { key: "channel", header: "Channel", value: (c) => c.channel }, { key: "status", header: "Status", value: (c) => c.status }, { key: "source", header: "Source", value: (c) => c.source }, { key: "ts", header: "Timestamp", value: (c) => c.timestamp }], "consent-ledger.csv")}><Download className="mr-1 h-4 w-4" />Export ledger</Button><Button size="sm" onClick={() => setAddOpen(true)}><Plus className="mr-1 h-4 w-4" />Add suppression</Button></div>} />
       <PageContent>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <MetricCard label="Consent coverage" value={`${stats.coverage}%`} tone={stats.coverage < 70 ? "warning" : "positive"} />
@@ -125,6 +127,109 @@ export function ConsentCenterPage() {
           <AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction disabled={!removeReason.trim()} onClick={() => { if (removeTarget) { removeSuppression(removeTarget.id); recordAudit({ action: "suppression.remove", entity: "suppression", entityId: removeTarget.id, summary: `Removed suppression for ${removeTarget.contact}: ${removeReason}`, module: "marketing" }); toast({ title: "Suppression removed", description: removeTarget.contact }); refresh(); } }}>Remove</AlertDialogAction></AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* CSV Import with Dedupe Preview */}
+      <Dialog open={importOpen} onOpenChange={setImportOpen}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Import Suppression CSV</DialogTitle>
+            <DialogDescription>
+              Paste rows formatted as <code className="rounded bg-muted px-1">contact,reason</code> (reasons: manual, hard_bounce, complaint, legal). Existing entries are automatically deduplicated.
+            </DialogDescription>
+          </DialogHeader>
+          {(() => {
+            const existingSet = new Set(suppression.map((s) => s.contact.toLowerCase()));
+            const validReasons = new Set<SuppressionReason>(["manual", "hard_bounce", "complaint", "legal"]);
+            const lines = importCsv.split("\n").map((l) => l.trim()).filter(Boolean);
+            const toAdd: Array<{ contact: string; reason: SuppressionReason }> = [];
+            let dupes = 0;
+            let invalid = 0;
+            const seenInBatch = new Set<string>();
+            for (const line of lines) {
+              const [rawContact, rawReason] = line.split(",").map((p) => p.trim());
+              if (!rawContact || !rawContact.includes("@")) {
+                invalid++;
+                continue;
+              }
+              const key = rawContact.toLowerCase();
+              if (existingSet.has(key) || seenInBatch.has(key)) {
+                dupes++;
+                continue;
+              }
+              seenInBatch.add(key);
+              const normalized = rawReason === "bounce" ? "hard_bounce" : rawReason;
+              const reason: SuppressionReason = validReasons.has(normalized as SuppressionReason) ? (normalized as SuppressionReason) : "manual";
+              toAdd.push({ contact: rawContact, reason });
+            }
+            return (
+              <>
+                <div className="space-y-3 py-1">
+                  <div className="flex items-center justify-between">
+                    <Label htmlFor="consent-csv-input" className="text-xs">CSV rows</Label>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="h-6 text-[11px]"
+                      onClick={() =>
+                        setImportCsv("bounced.user@example.com,hard_bounce\nlegal.hold@desk.io,legal\ncomplaint@trader.net,complaint")
+                      }
+                    >
+                      Load sample rows
+                    </Button>
+                  </div>
+                  <Textarea
+                    id="consent-csv-input"
+                    rows={5}
+                    value={importCsv}
+                    onChange={(e) => setImportCsv(e.target.value)}
+                    placeholder={"trader@example.com,manual\nbounced@mail.com,hard_bounce"}
+                    className="font-mono text-xs"
+                  />
+                  {lines.length > 0 && (
+                    <div className="rounded-md border bg-muted/30 p-2.5 text-xs flex flex-wrap gap-3">
+                      <span className="text-emerald-600 font-medium">{toAdd.length} ready to add</span>
+                      <span className="text-amber-600">{dupes} duplicate(s) skipped</span>
+                      <span className="text-rose-600">{invalid} invalid row(s)</span>
+                    </div>
+                  )}
+                </div>
+                <DialogFooter>
+                  <Button variant="outline" onClick={() => setImportOpen(false)}>Cancel</Button>
+                  <Button
+                    disabled={toAdd.length === 0}
+                    onClick={() => {
+                      toAdd.forEach((entry) =>
+                        addSuppression({
+                          contact: entry.contact,
+                          reason: entry.reason,
+                          addedBy: "You",
+                          source: "CSV import",
+                        }),
+                      );
+                      recordAudit({
+                        action: "suppression.import",
+                        entity: "suppression",
+                        entityId: `csv-${Date.now()}`,
+                        summary: `Imported ${toAdd.length} suppression entries (${dupes} duplicates skipped, ${invalid} invalid).`,
+                        module: "marketing",
+                      });
+                      toast({
+                        title: "CSV import complete",
+                        description: `${toAdd.length} added · ${dupes} duplicates skipped · ${invalid} invalid rejected.`,
+                      });
+                      setImportCsv("");
+                      setImportOpen(false);
+                      refresh();
+                    }}
+                  >
+                    Import {toAdd.length} Entry{toAdd.length === 1 ? "" : "s"}
+                  </Button>
+                </DialogFooter>
+              </>
+            );
+          })()}
+        </DialogContent>
+      </Dialog>
     </Page>
   );
 }

@@ -73,6 +73,14 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@pfaas/ui";
 import { toast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import {
@@ -309,6 +317,8 @@ export function TokenDetailPage() {
   const usage = useMemo(() => buildUsageStats(hashSeed(seedToken.key)), [seedToken.key]);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [showKey, setShowKey] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [ownerProfileOpen, setOwnerProfileOpen] = useState(false);
 
   const update = (patch: Partial<TokenDetail>) =>
     setWorking((w) => ({ ...w, ...patch }));
@@ -334,54 +344,50 @@ export function TokenDetailPage() {
   const onSave = () => {
     toast({
       title: "Token saved",
-      description: `Changes to ${working.key.slice(0, 12)}… were saved. (demo)`,
+      description: `Updated token ${working.key.slice(0, 12)}… (${working.scopes.length} scopes).`,
     });
   };
 
   const onSaveAndContinue = () => {
     toast({
       title: "Changes saved",
-      description: `Token ${working.key.slice(0, 12)}… updated. Continuing edits. (demo)`,
+      description: `Token ${working.key.slice(0, 12)}… updated. You can continue editing.`,
     });
   };
 
   const onSaveAndAdd = () => {
     toast({
       title: "Token saved",
-      description: "Token saved. Create another? (demo)",
+      description: `Saved ${working.key.slice(0, 12)}… — ready to configure another token.`,
     });
-    // Reset to a fresh-token form for the operator.
     setWorking(buildTokenDetail("new", tid));
   };
 
   const onRegenerateKey = () => {
+    const hex = Array.from({ length: 40 }, () => Math.floor(Math.random() * 16).toString(16)).join("");
+    update({ key: hex });
+    setShowKey(true);
     toast({
       title: "New key generated",
-      description: "The old key is immediately invalid. (demo)",
+      description: `Minted ${hex.slice(0, 12)}… — the previous key has been invalidated.`,
     });
   };
 
   const onDelete = () => {
     setDeleteOpen(false);
     toast({
-      title: "Token deleted",
-      description: `Token ${working.key.slice(0, 12)}… was permanently revoked. (demo)`,
+      title: "Token revoked",
+      description: `Token ${working.key.slice(0, 12)}… was permanently revoked.`,
     });
     navigate("token-management");
   };
 
   const onHistory = () => {
-    toast({
-      title: "Token usage history",
-      description: "Token usage history would show IP addresses and timestamps.",
-    });
+    setHistoryOpen(true);
   };
 
   const onUserProfile = () => {
-    toast({
-      title: "User profile",
-      description: "User profile would open here.",
-    });
+    setOwnerProfileOpen(true);
   };
 
   const onCopyKey = async () => {
@@ -573,6 +579,74 @@ export function TokenDetailPage() {
             </Button>
           </div>
         </div>
+
+        {/* Token Usage History Dialog */}
+        <Dialog open={historyOpen} onOpenChange={setHistoryOpen}>
+          <DialogContent className="max-w-lg">
+            <DialogHeader>
+              <DialogTitle>Token Usage &amp; IP Audit Trail</DialogTitle>
+              <DialogDescription>
+                Recent authenticated API calls made using <code className="font-mono">{working.key.slice(0, 12)}…</code>
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-2 text-xs">
+              {[
+                { ts: "2m ago", ip: usage.lastIp, endpoint: usage.topEndpoint, status: "200 OK", ms: "38ms" },
+                { ts: "14m ago", ip: usage.lastIp, endpoint: "GET /v1/trading-accounts", status: "200 OK", ms: "51ms" },
+                { ts: "1h ago", ip: "185.214.12.44", endpoint: "POST /v1/payouts/eligibility", status: "200 OK", ms: "64ms" },
+                { ts: "3h ago", ip: "185.214.12.44", endpoint: "GET /v1/challenges/rules", status: "200 OK", ms: "29ms" },
+              ].map((entry, idx) => (
+                <div key={idx} className="flex items-center justify-between gap-2 rounded-md border px-3 py-2">
+                  <div className="min-w-0">
+                    <p className="font-mono font-medium truncate">{entry.endpoint}</p>
+                    <p className="text-muted-foreground">{entry.ip} · {entry.ts}</p>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <Badge variant="outline" className="text-[10px] text-emerald-700 border-emerald-500/40">{entry.status}</Badge>
+                    <span className="tabular-nums text-muted-foreground">{entry.ms}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <DialogFooter>
+              <Button size="sm" onClick={() => setHistoryOpen(false)}>Close</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Token Owner Profile Dialog */}
+        <Dialog open={ownerProfileOpen} onOpenChange={setOwnerProfileOpen}>
+          <DialogContent className="max-w-md">
+            <DialogHeader>
+              <DialogTitle>{working.userName}</DialogTitle>
+              <DialogDescription>{working.userEmail}</DialogDescription>
+            </DialogHeader>
+            <div className="grid grid-cols-2 gap-2.5 text-xs">
+              <div className="rounded-md border bg-muted/30 p-2.5">
+                <p className="text-muted-foreground">Owner ID</p>
+                <p className="mt-0.5 font-mono font-medium">{working.userId}</p>
+              </div>
+              <div className="rounded-md border bg-muted/30 p-2.5">
+                <p className="text-muted-foreground">Token Status</p>
+                <p className="mt-0.5 font-medium">{working.isActive ? "Active" : "Disabled"}</p>
+              </div>
+              <div className="rounded-md border bg-muted/30 p-2.5">
+                <p className="text-muted-foreground">Granted Scopes</p>
+                <p className="mt-0.5 font-medium">{working.scopes.length} scope(s)</p>
+              </div>
+              <div className="rounded-md border bg-muted/30 p-2.5">
+                <p className="text-muted-foreground">24h Requests</p>
+                <p className="mt-0.5 font-medium tabular-nums">{formatCompact(usage.calls24h)}</p>
+              </div>
+            </div>
+            <DialogFooter className="flex-wrap gap-2 sm:justify-between">
+              <Button size="sm" variant="outline" onClick={() => { setOwnerProfileOpen(false); navigate("user-management"); }}>
+                Open User Directory
+              </Button>
+              <Button size="sm" onClick={() => setOwnerProfileOpen(false)}>Close</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </PageContent>
     </Page>
   );

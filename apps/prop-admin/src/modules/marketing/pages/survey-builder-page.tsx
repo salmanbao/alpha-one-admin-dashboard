@@ -5,14 +5,16 @@ import { Page, PageHeader, PageContent } from "@/components/platform/page";
 import { StatusBadge } from "@/components/platform/status";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { recordAudit } from "@/lib/audit";
 import { toast } from "@/hooks/use-toast";
-import { ClipboardList, Save, Plus, Users } from "lucide-react";
-import { getSurvey, listSurveys, saveSurvey, addQuestion, removeQuestion, segmentFromResponses, type Survey } from "../surveys-store";
+import { ClipboardList, Save, Users, Eye } from "lucide-react";
+import { getSurvey, listSurveys, saveSurvey, addQuestion, removeQuestion, segmentFromResponses } from "../surveys-store";
 
 const QTYPES=["rating","multiple_choice","free_text"] as const;
 export function SurveyBuilderPage(){
@@ -21,6 +23,9 @@ export function SurveyBuilderPage(){
   const base=useMemo(()=> id? getSurvey(id):undefined,[id]);
   const [s,setS]=useState(base);
   const [,tick]=useState(0);
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [previewAnswers, setPreviewAnswers] = useState<Record<string, string>>({});
+
   if(!s) return <Page><PageContent><p className="text-sm text-muted-foreground">No survey. <button className="underline" onClick={()=>navigate("surveys")}>Back</button></p></PageContent></Page>;
   const resp=s.respList;
   const dist={detractor:resp.filter(r=>r.sentiment==="detractor").length,passive:resp.filter(r=>r.sentiment==="passive").length,promoter:resp.filter(r=>r.sentiment==="promoter").length};
@@ -28,7 +33,7 @@ export function SurveyBuilderPage(){
   return (
     <Page>
       <PageHeader title={`Survey: ${s.name}`} description={`${s.type} · ${s.channel} · ${s.status} · trigger ${s.trigger.event||"—"} · segment ${s.segment||"all"}`} icon={ClipboardList}
-        actions={<div className="flex gap-2"><Button variant="outline" size="sm" onClick={()=>toast({title:"Preview",description:"Live survey preview (dummy)."})}>Preview</Button><Button size="sm" onClick={()=>{saveSurvey(s); recordAudit({action:"survey.save",entity:"survey",entityId:s.id,summary:`Saved ${s.name} (${s.questions.length} q, trigger ${s.trigger.event||"—"})`,module:"marketing"}); toast({title:"Saved"});}}><Save className="mr-1 h-4 w-4"/>Save</Button></div>} />
+        actions={<div className="flex gap-2"><Button variant="outline" size="sm" onClick={()=>{ setPreviewAnswers({}); setPreviewOpen(true); }}><Eye className="mr-1 h-4 w-4"/>Preview</Button><Button size="sm" onClick={()=>{saveSurvey(s); recordAudit({action:"survey.save",entity:"survey",entityId:s.id,summary:`Saved ${s.name} (${s.questions.length} q, trigger ${s.trigger.event||"—"})`,module:"marketing"}); toast({title:"Saved"});}}><Save className="mr-1 h-4 w-4"/>Save</Button></div>} />
       <PageContent>
         <div className="grid gap-3 lg:grid-cols-[1fr_340px]">
           <Tabs defaultValue="builder"><TabsList><TabsTrigger value="builder">Builder</TabsTrigger><TabsTrigger value="responses">Responses ({resp.length})</TabsTrigger></TabsList>
@@ -46,6 +51,83 @@ export function SurveyBuilderPage(){
           <Card><CardContent className="p-3 space-y-2 text-xs"><p className="font-semibold">Settings</p><Select value={s.status} onValueChange={v=>setS({...s,status:v as any})}><SelectTrigger className="h-8"><SelectValue/></SelectTrigger><SelectContent>{["draft","active","paused","closed"].map(t=><SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent></Select><p className="text-muted-foreground">On-site delivery uses R2-03 units; email uses R2-04 branded templates. Anonymous mode flagged in consent receipt (N10).</p></CardContent></Card>
         </div>
       </PageContent>
+
+      <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
+        <DialogContent className="sm:max-w-lg max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>{s.name} — Live Preview</DialogTitle>
+            <DialogDescription>
+              Interactive trader view ({s.channel} · {s.anonymousMode ? "Anonymous mode enabled" : "Identified trader"}).
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            {s.questions.length === 0 ? (
+              <p className="text-xs text-muted-foreground">Add at least one question in the Builder tab to preview it here.</p>
+            ) : (
+              s.questions.map((q, idx) => (
+                <div key={q.id} className="space-y-2 rounded-md border p-3">
+                  <p className="text-xs font-medium">
+                    {idx + 1}. {q.text} {q.required && <span className="text-rose-500">*</span>}
+                  </p>
+                  {q.type === "rating" && (
+                    <div className="flex flex-wrap gap-1">
+                      {Array.from({ length: (q.scale?.max ?? 10) - (q.scale?.min ?? 0) + 1 }, (_, n) => (q.scale?.min ?? 0) + n).map((val) => (
+                        <Button
+                          key={val}
+                          size="sm"
+                          variant={previewAnswers[q.id] === String(val) ? "default" : "outline"}
+                          className="h-7 w-7 p-0 text-xs"
+                          onClick={() => setPreviewAnswers((prev) => ({ ...prev, [q.id]: String(val) }))}
+                        >
+                          {val}
+                        </Button>
+                      ))}
+                    </div>
+                  )}
+                  {q.type === "multiple_choice" && (
+                    <div className="space-y-1">
+                      {(q.options ?? ["Option A", "Option B"]).map((opt) => (
+                        <label key={opt} className="flex items-center gap-2 text-xs cursor-pointer">
+                          <input
+                            type="radio"
+                            name={`preview-${q.id}`}
+                            checked={previewAnswers[q.id] === opt}
+                            onChange={() => setPreviewAnswers((prev) => ({ ...prev, [q.id]: opt }))}
+                          />
+                          {opt}
+                        </label>
+                      ))}
+                    </div>
+                  )}
+                  {q.type === "free_text" && (
+                    <Textarea
+                      rows={2}
+                      value={previewAnswers[q.id] ?? ""}
+                      onChange={(e) => setPreviewAnswers((prev) => ({ ...prev, [q.id]: e.target.value }))}
+                      placeholder="Trader feedback response…"
+                      className="text-xs"
+                    />
+                  )}
+                </div>
+              ))
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setPreviewOpen(false)}>Close</Button>
+            <Button
+              onClick={() => {
+                setPreviewOpen(false);
+                toast({
+                  title: "Preview submission validated",
+                  description: `Recorded ${Object.keys(previewAnswers).length} test answer(s) without affecting production responses.`,
+                });
+              }}
+            >
+              Test Submit
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </Page>
   );
 }

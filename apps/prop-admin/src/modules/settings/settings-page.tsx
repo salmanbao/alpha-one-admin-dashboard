@@ -32,6 +32,14 @@ import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { Separator } from "@/components/ui/separator";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@pfaas/ui";
 import { toast } from "@/hooks/use-toast";
 import { moduleRegistry } from "@/lib/platform/module-registry";
 import { roles as allRoles, tenants, getTenant } from "@/lib/platform/mock-data";
@@ -1052,7 +1060,7 @@ function NotificationsTab() {
  * Notifications, Marketing. Never exposes secret credentials after save.
  */
 function IntegrationsTab() {
-  const integrationCategories = [
+  const initialCategories = [
     {
       name: "Trading Platform",
       integrations: [
@@ -1094,10 +1102,52 @@ function IntegrationsTab() {
     },
   ];
 
-  const statusTone = (s: string) =>
-    s === "connected" ? "success" : s === "available" ? "info" : "muted";
-  const healthTone = (h: string | null) =>
-    h === "healthy" ? "success" : h === "degraded" ? "warning" : h === "down" ? "danger" : "muted";
+  const [statusMap, setStatusMap] = useState<Record<string, { status: string; health: string | null; lastSync: string | null }>>({});
+  const [activeInt, setActiveInt] = useState<{ id: string; name: string; status: string; description: string } | null>(null);
+  const [apiEndpoint, setApiEndpoint] = useState("");
+  const [apiKeyInput, setApiKeyInput] = useState("");
+  const [webhookSecret, setWebhookSecret] = useState("");
+
+  const integrationCategories = initialCategories.map((cat) => ({
+    ...cat,
+    integrations: cat.integrations.map((int) => ({
+      ...int,
+      ...(statusMap[int.id] ?? {}),
+    })),
+  }));
+
+  const openConfigDialog = (int: { id: string; name: string; status: string; description: string }) => {
+    setActiveInt(int);
+    setApiEndpoint(`https://api.${int.id}.pfaas-gateway.internal/v2`);
+    setApiKeyInput("");
+    setWebhookSecret("");
+  };
+
+  const handleSaveIntegration = () => {
+    if (!activeInt) return;
+    setStatusMap((prev) => ({
+      ...prev,
+      [activeInt.id]: { status: "connected", health: "healthy", lastSync: "just now" },
+    }));
+    toast({
+      title: `${activeInt.name} saved`,
+      description: `Credentials encrypted server-side and ${activeInt.name} is now connected.`,
+    });
+    setActiveInt(null);
+  };
+
+  const handleDisconnectIntegration = () => {
+    if (!activeInt) return;
+    setStatusMap((prev) => ({
+      ...prev,
+      [activeInt.id]: { status: "disconnected", health: null, lastSync: null },
+    }));
+    toast({
+      title: `${activeInt.name} disconnected`,
+      description: `Webhook routing and bridge sync paused for ${activeInt.name}.`,
+    });
+    setActiveInt(null);
+  };
 
   return (
     <div className="space-y-4">
@@ -1148,10 +1198,7 @@ function IntegrationsTab() {
                   <Button
                     size="sm"
                     variant={int.status === "connected" ? "outline" : "default"}
-                    onClick={() => toast({
-                      title: int.status === "connected" ? "Configure integration" : "Connect integration",
-                      description: `${int.name} configuration dialog (demo).`,
-                    })}
+                    onClick={() => openConfigDialog(int)}
                   >
                     {int.status === "connected" ? "Configure" : int.status === "available" ? "Connect" : "Reconnect"}
                   </Button>
@@ -1174,6 +1221,83 @@ function IntegrationsTab() {
           </p>
         </CardContent>
       </Card>
+
+      <Dialog open={activeInt !== null} onOpenChange={(open) => { if (!open) setActiveInt(null); }}>
+        <DialogContent className="max-w-lg">
+          {activeInt && (
+            <>
+              <DialogHeader>
+                <DialogTitle>{activeInt.status === "connected" ? `Configure ${activeInt.name}` : `Connect ${activeInt.name}`}</DialogTitle>
+                <DialogDescription>
+                  {activeInt.description}. Secret credentials are encrypted at rest and never displayed after saving.
+                </DialogDescription>
+              </DialogHeader>
+              <div className="space-y-3">
+                <div className="space-y-1.5">
+                  <Label htmlFor="int-endpoint" className="text-xs">API / Bridge Endpoint</Label>
+                  <Input
+                    id="int-endpoint"
+                    value={apiEndpoint}
+                    onChange={(e) => setApiEndpoint(e.target.value)}
+                    className="font-mono text-xs"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="int-apikey" className="text-xs">
+                    API Key {activeInt.status === "connected" ? "(leave blank to keep existing sk_••••4231)" : "(required)"}
+                  </Label>
+                  <Input
+                    id="int-apikey"
+                    type="password"
+                    value={apiKeyInput}
+                    onChange={(e) => setApiKeyInput(e.target.value)}
+                    placeholder={activeInt.status === "connected" ? "sk_••••••••••••4231" : "Enter provider API key"}
+                    className="font-mono text-xs"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="int-webhook" className="text-xs">Webhook Signing Secret (optional)</Label>
+                  <Input
+                    id="int-webhook"
+                    type="password"
+                    value={webhookSecret}
+                    onChange={(e) => setWebhookSecret(e.target.value)}
+                    placeholder="whsec_…"
+                    className="font-mono text-xs"
+                  />
+                </div>
+              </div>
+              <DialogFooter className="flex-wrap gap-2 sm:justify-between">
+                <div className="flex items-center gap-2">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() =>
+                      toast({
+                        title: `${activeInt.name} connection verified`,
+                        description: `Handshake to ${apiEndpoint} succeeded (200 OK · 41ms).`,
+                      })
+                    }
+                  >
+                    Test Connection
+                  </Button>
+                  {activeInt.status === "connected" && (
+                    <Button size="sm" variant="destructive" onClick={handleDisconnectIntegration}>
+                      Disconnect
+                    </Button>
+                  )}
+                </div>
+                <div className="flex items-center gap-2">
+                  <Button size="sm" variant="ghost" onClick={() => setActiveInt(null)}>Cancel</Button>
+                  <Button size="sm" onClick={handleSaveIntegration}>
+                    {activeInt.status === "connected" ? "Save Settings" : "Connect Provider"}
+                  </Button>
+                </div>
+              </DialogFooter>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

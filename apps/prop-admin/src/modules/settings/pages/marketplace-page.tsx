@@ -16,11 +16,12 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Card, CardContent } from "@/components/ui/card";
 import { toast } from "@/hooks/use-toast";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { recordAudit } from "@/lib/audit";
-import { Search, Store, ShieldCheck, CheckCircle2, ExternalLink, Puzzle } from "lucide-react";
+import { Search, Store, ShieldCheck, CheckCircle2, ExternalLink, Puzzle, BookOpen } from "lucide-react";
 import { CATEGORIES, listCatalog, installApp, type AppCategory, type MarketplaceApp } from "../marketplace-store";
 import { getConnectorDefinition } from "@/modules/integrations/registry";
 import { ConfigFieldControl, validateConfig, type FieldErrors } from "@/modules/integrations/config-fields";
@@ -30,6 +31,7 @@ export function MarketplacePage() {
   const [q, setQ] = useState("");
   const [cat, setCat] = useState<AppCategory | "All">("All");
   const [target, setTarget] = useState<MarketplaceApp | null>(null);
+  const [docsTarget, setDocsTarget] = useState<{ title: string; subtitle: string } | null>(null);
 
   const apps = useMemo(() => {
     const needle = q.toLowerCase();
@@ -57,7 +59,7 @@ export function MarketplacePage() {
         {apps.length === 0 ? (
           <EmptyState title="No apps in this category" description="We’re expanding the catalog. You can build a connector or become a publisher." icon={Puzzle}
             hint="Become a publisher — see the integration docs."
-            action={<Button size="sm" variant="outline" onClick={() => toast({ title: "Publisher docs", description: "Docs link opened (dummy)." })}>Publisher docs</Button>} />
+            action={<Button size="sm" variant="outline" onClick={() => setDocsTarget({ title: "App Publisher & Connector SDK", subtitle: "Manifest schema, OAuth scopes, and HMAC webhook verification." })}>Publisher docs</Button>} />
         ) : (
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {apps.map((app) => (
@@ -86,12 +88,62 @@ export function MarketplacePage() {
         )}
       </PageContent>
 
-      <InstallDrawer app={target} onClose={() => setTarget(null)} onInstalled={(name) => { setTarget(null); toast({ title: "App installed", description: `${name} is enabled with consented scopes.` }); }} />
+      <InstallDrawer
+        app={target}
+        onClose={() => setTarget(null)}
+        onOpenDocs={(app) => setDocsTarget({ title: `${app.name} Integration Guide`, subtitle: `${app.publisher} · v${app.version} · ${app.category}` })}
+        onInstalled={(name) => { setTarget(null); toast({ title: "App installed", description: `${name} is enabled with consented scopes.` }); }}
+      />
+
+      <Dialog open={!!docsTarget} onOpenChange={(open) => !open && setDocsTarget(null)}>
+        <DialogContent className="sm:max-w-xl max-h-[85vh] overflow-y-auto">
+          {docsTarget && (
+            <>
+              <DialogHeader>
+                <DialogTitle className="flex items-center gap-2">
+                  <BookOpen className="h-4 w-4 text-primary" />
+                  {docsTarget.title}
+                </DialogTitle>
+                <DialogDescription>{docsTarget.subtitle}</DialogDescription>
+              </DialogHeader>
+              <div className="space-y-4 py-1 text-xs">
+                <div className="space-y-1.5">
+                  <p className="font-semibold text-foreground">1. App Manifest Schema</p>
+                  <pre className="rounded-md border bg-muted/50 p-3 font-mono text-[11px] overflow-x-auto">{`{
+  "id": "app-custom-connector",
+  "version": "1.0.0",
+  "scopes": ["accounts:read", "payouts:read", "webhooks:write"],
+  "webhookEndpoint": "https://partner.example.com/hooks/propfirm"
+}`}</pre>
+                </div>
+                <div className="space-y-1.5">
+                  <p className="font-semibold text-foreground">2. Webhook Signature Verification</p>
+                  <p className="text-muted-foreground">
+                    Every outbound event includes an <code className="rounded bg-muted px-1">X-PropFirm-Signature</code> header computed with HMAC-SHA256 over the raw timestamped body. Reject deliveries older than 300 seconds.
+                  </p>
+                </div>
+                <div className="space-y-1.5">
+                  <p className="font-semibold text-foreground">3. Publisher Review Checklist</p>
+                  <ul className="list-disc pl-4 space-y-1 text-muted-foreground">
+                    <li>Least-privilege OAuth scopes declared with human-readable consent descriptions.</li>
+                    <li>Idempotency keys honored on all write and webhook callbacks.</li>
+                    <li>Sandbox test suite passing against tenant webhook replay endpoint.</li>
+                  </ul>
+                </div>
+              </div>
+              <DialogFooter>
+                <Button variant="outline" onClick={() => setDocsTarget(null)}>Close</Button>
+                <Button onClick={() => { setDocsTarget(null); navigate("webhooks"); }}>Open Webhooks Config</Button>
+              </DialogFooter>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
     </Page>
   );
 }
 
-function InstallDrawer({ app, onClose, onInstalled }: { app: MarketplaceApp | null; onClose: () => void; onInstalled: (name: string) => void }) {
+function InstallDrawer({ app, onClose, onInstalled, onOpenDocs }: { app: MarketplaceApp | null; onClose: () => void; onInstalled: (name: string) => void; onOpenDocs: (app: MarketplaceApp) => void }) {
   const [step, setStep] = useState<1|2|3>(1);
   const [consented, setConsented] = useState<Record<string, boolean>>({});
   const [values, setValues] = useState<Record<string, string>>({});
@@ -164,7 +216,7 @@ function InstallDrawer({ app, onClose, onInstalled }: { app: MarketplaceApp | nu
                 <ul className="space-y-1.5 text-xs">
                   <li className="flex items-center gap-2"><CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />First sync queued</li>
                   <li className="flex items-center gap-2"><CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />Test event ready</li>
-                  <li className="flex items-center gap-2"><ExternalLink className="h-3.5 w-3.5 text-muted-foreground" /><a href="#" className="underline" onClick={(e) => { e.preventDefault(); toast({ title: "Docs opened" }); }}>Read the {app.name} docs</a></li>
+                  <li className="flex items-center gap-2"><ExternalLink className="h-3.5 w-3.5 text-muted-foreground" /><button type="button" className="underline text-left" onClick={() => onOpenDocs(app)}>Read the {app.name} docs</button></li>
                 </ul>
                 <Button className="w-full" onClick={() => onInstalled(app.name)}>Done</Button>
               </div>

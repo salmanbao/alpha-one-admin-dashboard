@@ -34,6 +34,17 @@ import {
 import { ExternalLink } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import {
   Select,
   SelectContent,
@@ -178,9 +189,62 @@ function DetailRow({
 export function OfferManagementPage() {
   const { navigate } = usePlatform();
   const { openPanel } = useDetailOverlay();
-  const offers = getOffers();
+  const [offers, setOffers] = useState<Offer[]>(() => getOffers());
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [addOpen, setAddOpen] = useState(false);
+  const [newName, setNewName] = useState("");
+  const [newCode, setNewCode] = useState("");
+  const [newDiscount, setNewDiscount] = useState("15");
+  const [newStatus, setNewStatus] = useState<Offer["status"]>("active");
+  const [newStart, setNewStart] = useState(() => new Date().toISOString().slice(0, 10));
+  const [newEnd, setNewEnd] = useState(() => new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10));
+  const [newCountries, setNewCountries] = useState("");
+  const [newDesc, setNewDesc] = useState("");
+
+  const handleCreateOffer = () => {
+    const trimmedName = newName.trim();
+    const trimmedCode = newCode.trim().toUpperCase();
+    const discountNum = Number(newDiscount);
+    if (!trimmedName || !trimmedCode || Number.isNaN(discountNum) || discountNum <= 0 || discountNum > 100) {
+      toast({
+        title: "Missing or invalid fields",
+        description: "Provide an offer name, coupon code, and discount percentage (1–100%).",
+        variant: "destructive",
+      });
+      return;
+    }
+    const countries = newCountries
+      .split(",")
+      .map((s) => s.trim().toUpperCase())
+      .filter(Boolean);
+    const created: Offer = {
+      id: `ofr-${Date.now()}`,
+      name: trimmedName,
+      description: newDesc.trim() || `${discountNum}% promotional discount for eligible challenge checkouts.`,
+      couponCode: trimmedCode,
+      discountPct: discountNum,
+      status: newStatus,
+      startDate: newStart,
+      endDate: newEnd,
+      targetCountries: countries,
+      targetSegments: ["All Verified Traders"],
+      matchingUsers: countries.length === 0 ? 1240 : 320 * countries.length,
+    };
+    setOffers((prev) => [created, ...prev]);
+    setExpandedId(created.id);
+    setAddOpen(false);
+    setNewName("");
+    setNewCode("");
+    setNewDiscount("15");
+    setNewStatus("active");
+    setNewCountries("");
+    setNewDesc("");
+    toast({
+      title: "Offer created",
+      description: `${created.name} (${created.couponCode} · ${created.discountPct}% off) is now listed.`,
+    });
+  };
 
   // Wire the orphan buttons to real navigation targets — fixes the prior
   // bug where Edit / View Change History fired toast-only and left the
@@ -304,10 +368,7 @@ export function OfferManagementPage() {
         description="Manage discount coupons, scheduled promotions, and trader targeting rules."
         icon={Tag}
         actions={
-          <Button
-            size="sm"
-            onClick={() => toast({ title: "Add offer", description: "The new offer form would open here. (demo)" })}
-          >
+          <Button size="sm" onClick={() => setAddOpen(true)}>
             <Plus className="mr-1 h-4 w-4" /> Add Offer
           </Button>
         }
@@ -374,6 +435,101 @@ export function OfferManagementPage() {
           )}
         </div>
       </PageContent>
+
+      <Dialog open={addOpen} onOpenChange={setAddOpen}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Create Offer &amp; Promotion</DialogTitle>
+            <DialogDescription>
+              Configure a coupon code, discount percentage, validity window, and optional country targeting.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 py-1">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="offer-name">Offer name</Label>
+                <Input
+                  id="offer-name"
+                  value={newName}
+                  onChange={(e) => setNewName(e.target.value)}
+                  placeholder="e.g. Q2 Trader Launch"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="offer-code">Coupon code</Label>
+                <Input
+                  id="offer-code"
+                  value={newCode}
+                  onChange={(e) => setNewCode(e.target.value)}
+                  placeholder="e.g. LAUNCH20"
+                  className="font-mono uppercase"
+                />
+              </div>
+            </div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="offer-discount">Discount (%)</Label>
+                <Input
+                  id="offer-discount"
+                  type="number"
+                  min={1}
+                  max={100}
+                  value={newDiscount}
+                  onChange={(e) => setNewDiscount(e.target.value)}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="offer-status">Initial status</Label>
+                <Select value={newStatus} onValueChange={(v) => setNewStatus(v as Offer["status"])}>
+                  <SelectTrigger id="offer-status">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="active">Active</SelectItem>
+                    <SelectItem value="scheduled">Scheduled</SelectItem>
+                    <SelectItem value="expired">Expired</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="offer-start">Start date</Label>
+                <Input id="offer-start" type="date" value={newStart} onChange={(e) => setNewStart(e.target.value)} />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="offer-end">End date</Label>
+                <Input id="offer-end" type="date" value={newEnd} onChange={(e) => setNewEnd(e.target.value)} />
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="offer-countries">Target countries (comma-separated ISO codes, leave blank for all)</Label>
+              <Input
+                id="offer-countries"
+                value={newCountries}
+                onChange={(e) => setNewCountries(e.target.value)}
+                placeholder="e.g. AE, GB, DE"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="offer-desc">Description</Label>
+              <Textarea
+                id="offer-desc"
+                rows={2}
+                value={newDesc}
+                onChange={(e) => setNewDesc(e.target.value)}
+                placeholder="Campaign terms and eligibility notes…"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setAddOpen(false)}>Cancel</Button>
+            <Button onClick={handleCreateOffer} disabled={!newName.trim() || !newCode.trim()}>
+              Create Offer
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </Page>
   );
 }

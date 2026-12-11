@@ -138,3 +138,71 @@ test("every prop_admin AI Copilot destination target resolves in prop-admin view
     );
   }
 });
+
+test("every literal navigate() call across prop-admin modules resolves in view-router", () => {
+  const propSrc = path.resolve(process.cwd(), "apps/prop-admin/src");
+  const routerSrc = fs.readFileSync(path.join(propSrc, "lib/platform/view-router.tsx"), "utf8");
+  const registered = new Set(
+    [...routerSrc.matchAll(/^\s*"([^"]+)":\s*dynamic\(/gm)].map((m) => m[1]),
+  );
+
+  const files = walk(path.join(propSrc, "modules")).filter((f) => f.endsWith(".tsx"));
+  const broken: string[] = [];
+  for (const file of files) {
+    const content = fs.readFileSync(file, "utf8");
+    for (const m of content.matchAll(/\bnavigate\(\s*["']([^"']+)["']/g)) {
+      const target = m[1].split("?")[0];
+      if (!registered.has(target)) {
+        broken.push(`${path.relative(propSrc, file)} -> "${target}"`);
+      }
+    }
+  }
+  assert.deepEqual(broken, []);
+});
+
+test("prop-admin module screens have zero placeholder sub-action stubs or empty onClick handlers", () => {
+  const propSrc = path.resolve(process.cwd(), "apps/prop-admin/src");
+  const files = walk(path.join(propSrc, "modules")).filter((f) => f.endsWith(".tsx"));
+  const violations: string[] = [];
+
+  for (const file of files) {
+    const content = fs.readFileSync(file, "utf8");
+    const rel = path.relative(propSrc, file);
+    if (/would open here/i.test(content)) violations.push(`${rel}: contains "would open here" stub`);
+    if (/available soon/i.test(content)) violations.push(`${rel}: contains "available soon" disabled placeholder`);
+    if (/End of mock data/i.test(content)) violations.push(`${rel}: contains "End of mock data" pagination stub`);
+    if (/onClick=\{\(\)\s*=>\s*\{\s*\}\}/.test(content)) violations.push(`${rel}: contains empty onClick={() => {}}`);
+  }
+
+  assert.deepEqual(violations, []);
+});
+
+test("key prop-admin sub-action screens render real dialogs instead of toast-only stubs", () => {
+  const propSrc = path.resolve(process.cwd(), "apps/prop-admin/src/modules");
+  const checks: Array<[string, RegExp]> = [
+    ["trading/pages/account-provisioning-page.tsx", /Trading Account Credentials/],
+    ["settings/pages/group-management-page.tsx", /Create User Group|Add Members/],
+    ["settings/pages/user-management-page.tsx", /Import Users from CSV/],
+    ["settings/settings-page.tsx", /Configure .* Integration|Connect /],
+    ["settings/pages/token-detail-page.tsx", /Token Usage & IP Audit Trail|Token Owner Profile/],
+    ["settings/pages/kyc-providers-page.tsx", /KYC Provider Marketplace/],
+    ["settings/pages/marketplace-page.tsx", /App Publisher & Connector SDK/],
+    ["affiliates/pages/offer-management-page.tsx", /Create Offer/],
+    ["challenges/pages/competitive-analysis-page.tsx", /Benchmark Breakdown/],
+    ["crm/pages/crm-pages.tsx", /Add Follow-Up Task/],
+    ["marketing/pages/landing-pages-list-page.tsx", /Open in Editor/],
+    ["marketing/pages/landing-page-editor-page.tsx", /Segment Visibility Rule/],
+    ["marketing/pages/survey-builder-page.tsx", /Live Preview/],
+    ["marketing/pages/link-tracking-page.tsx", /Campaign QR Code/],
+    ["marketing/pages/automation-flow-detail-page.tsx", /Snapshot v/],
+    ["marketing/pages/consent-center-page.tsx", /Import Suppression CSV/],
+    ["stitch/pages/checkout-refund-dispute.tsx", /WORM Evidence Library/],
+    ["stitch/pages/roles-management.tsx", /Role Bulk Actions/],
+  ];
+
+  for (const [relPath, pattern] of checks) {
+    const content = fs.readFileSync(path.join(propSrc, relPath), "utf8");
+    assert.match(content, pattern, `Expected real sub-action screen matching ${pattern} in ${relPath}`);
+  }
+});
+

@@ -222,8 +222,9 @@ export function SocialMediaLinksPage() {
   const [search, setSearch] = useState("");
   const [platformFilter, setPlatformFilter] = useState<string>("all");
   const [showForm, setShowForm] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
 
-  // Inline add form state
+  // Inline add / edit form state
   const [formPlatform, setFormPlatform] = useState<Platform>("Twitter/X");
   const [formHandle, setFormHandle] = useState("");
   const [formUrl, setFormUrl] = useState("");
@@ -269,16 +270,26 @@ export function SocialMediaLinksPage() {
   };
 
   const handleAddLink = () => {
+    setEditingId(null);
     setShowForm(true);
-    // Pre-fill defaults
     setFormPlatform("Twitter/X");
     setFormHandle("");
     setFormUrl("");
     setFormTraderId(accounts[0]?.id ?? "");
   };
 
+  const handleEditLink = (link: SocialLink) => {
+    setEditingId(link.id);
+    setFormPlatform(link.platform);
+    setFormHandle(link.handle);
+    setFormUrl(link.customUrl);
+    setFormTraderId(link.traderId);
+    setShowForm(true);
+  };
+
   const handleCancelForm = () => {
     setShowForm(false);
+    setEditingId(null);
     setFormHandle("");
     setFormUrl("");
     setFormTraderId("");
@@ -310,21 +321,43 @@ export function SocialMediaLinksPage() {
       });
       return;
     }
-    const newLink: SocialLink = {
-      id: `sml-${tid}-new-${Date.now()}`,
-      platform: formPlatform,
-      handle: formHandle.trim(),
-      customUrl: formUrl.trim(),
-      accountEmail: trader.email,
-      traderId: trader.id,
-      traderName: trader.name,
-      createdAt: new Date().toISOString(),
-    };
-    setLinks((prev) => [newLink, ...prev]);
-    toast({
-      title: "Link added",
-      description: `${formPlatform} handle ${formHandle} linked to ${trader.email}.`,
-    });
+    if (editingId) {
+      setLinks((prev) =>
+        prev.map((l) =>
+          l.id === editingId
+            ? {
+                ...l,
+                platform: formPlatform,
+                handle: formHandle.trim(),
+                customUrl: formUrl.trim(),
+                accountEmail: trader.email,
+                traderId: trader.id,
+                traderName: trader.name,
+              }
+            : l,
+        ),
+      );
+      toast({
+        title: "Link updated",
+        description: `Saved ${formPlatform} handle ${formHandle.trim()} for ${trader.email}.`,
+      });
+    } else {
+      const newLink: SocialLink = {
+        id: `sml-${tid}-new-${Date.now()}`,
+        platform: formPlatform,
+        handle: formHandle.trim(),
+        customUrl: formUrl.trim(),
+        accountEmail: trader.email,
+        traderId: trader.id,
+        traderName: trader.name,
+        createdAt: new Date().toISOString(),
+      };
+      setLinks((prev) => [newLink, ...prev]);
+      toast({
+        title: "Link added",
+        description: `${formPlatform} handle ${formHandle} linked to ${trader.email}.`,
+      });
+    }
     handleCancelForm();
   };
 
@@ -428,10 +461,7 @@ export function SocialMediaLinksPage() {
             className="h-7 px-2"
             onClick={(e) => {
               e.stopPropagation();
-              toast({
-                title: "Edit link",
-                description: `Editing ${l.platform} ${l.handle} (demo).`,
-              });
+              handleEditLink(l);
             }}
             aria-label={`Edit ${l.platform} link`}
           >
