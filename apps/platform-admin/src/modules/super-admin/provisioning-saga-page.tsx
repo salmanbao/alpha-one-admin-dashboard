@@ -30,6 +30,16 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import {
   useProvisioningStore,
   retryStep,
   compensateJob,
@@ -110,6 +120,8 @@ export function ProvisioningSagaPage() {
   const jobIdParam = router.params.job;
   const job = jobIdParam ? store.jobs.find((j) => j.id === jobIdParam) : undefined;
   const [stateFilter, setStateFilter] = useState<string>("all");
+  const [deleteDraftTarget, setDeleteDraftTarget] = useState<{ id: string; name: string } | null>(null);
+  const [confirmCompensateOpen, setConfirmCompensateOpen] = useState(false);
 
   /* ---- Apply tenant status transitions from the inspected job ---- */
   const applied = useRef<Set<string>>(new Set());
@@ -435,13 +447,7 @@ export function ProvisioningSagaPage() {
                             size="sm"
                             variant="ghost"
                             className="h-7 text-xs text-destructive hover:text-destructive whitespace-nowrap"
-                            onClick={() => {
-                              deleteProvisioningDraft(t.id, user.name);
-                              toast({
-                                title: "Draft removed",
-                                description: `Removed stuck provisioning draft for ${t.name}.`,
-                              });
-                            }}
+                            onClick={() => setDeleteDraftTarget({ id: t.id, name: t.name })}
                           >
                             <Trash2 className="h-3 w-3 mr-1" /> Delete draft
                           </Button>
@@ -502,6 +508,38 @@ export function ProvisioningSagaPage() {
             )}
           </PageAsyncBoundary>
         </PageContent>
+
+        <AlertDialog
+          open={deleteDraftTarget !== null}
+          onOpenChange={(open) => !open && setDeleteDraftTarget(null)}
+        >
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Delete provisioning draft?</AlertDialogTitle>
+              <AlertDialogDescription>
+                This permanently removes the stuck provisioning draft for{" "}
+                <span className="font-semibold text-foreground">{deleteDraftTarget?.name}</span> and writes an audit entry.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogAction
+                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                onClick={() => {
+                  if (!deleteDraftTarget) return;
+                  deleteProvisioningDraft(deleteDraftTarget.id, user.name);
+                  toast({
+                    title: "Draft removed",
+                    description: `Removed stuck provisioning draft for ${deleteDraftTarget.name}.`,
+                  });
+                  setDeleteDraftTarget(null);
+                }}
+              >
+                Delete draft
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </Page>
     );
   }
@@ -619,7 +657,7 @@ export function ProvisioningSagaPage() {
               <Button size="sm" onClick={onRetry}>
                 <Play className="mr-1 h-3.5 w-3.5" /> Retry step {failedStep.num}
               </Button>
-              <Button size="sm" variant="outline" className="text-destructive" onClick={onCompensate}>
+              <Button size="sm" variant="outline" className="text-destructive" onClick={() => setConfirmCompensateOpen(true)}>
                 <Undo2 className="mr-1 h-3.5 w-3.5" /> Compensate completed steps
               </Button>
             </div>
@@ -725,6 +763,29 @@ export function ProvisioningSagaPage() {
         </div>
         </PageAsyncBoundary>
       </PageContent>
+
+      <AlertDialog open={confirmCompensateOpen} onOpenChange={setConfirmCompensateOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Compensate completed saga steps?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Rolls back all {done} completed step(s) for {job.tenantName} in reverse order and transitions the tenant to rolled_back.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={() => {
+                setConfirmCompensateOpen(false);
+                onCompensate();
+              }}
+            >
+              Compensate steps
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Page>
   );
 }

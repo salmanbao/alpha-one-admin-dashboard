@@ -126,6 +126,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { tenantHealthScore } from "@/lib/platform/tenant-health";
 import {
   readIncidents,
@@ -134,6 +141,7 @@ import {
   acknowledgeCorrelation,
   effectiveSeverity,
   effectiveOwner,
+  setIncidentOverride,
   type Incident,
   type IncidentSeverity,
 } from "@/lib/platform/incident-center-store";
@@ -399,6 +407,7 @@ export function TenantDetailPage() {
   const [activeTab, setActiveTab] = useState<string>(initialTab(router.params.tab));
   type LifecycleAction = "suspend" | "reactivate" | "terminate";
   const [pendingAction, setPendingAction] = useState<LifecycleAction | null>(null);
+  const [deleteDraftConfirmOpen, setDeleteDraftConfirmOpen] = useState(false);
 
   /* ---- Two-operator closure (CON-06): when operator B approves a
    * `tenant.*` request in the Approval Center, apply the status change
@@ -848,11 +857,33 @@ export function TenantDetailPage() {
               size="sm"
               variant="outline"
               className="text-destructive hover:text-destructive"
-              onClick={deleteDraft}
+              onClick={() => setDeleteDraftConfirmOpen(true)}
             >
               Delete draft
             </Button>
           </div>
+          <AlertDialog open={deleteDraftConfirmOpen} onOpenChange={setDeleteDraftConfirmOpen}>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Delete provisioning draft?</AlertDialogTitle>
+                <AlertDialogDescription>
+                  Remove the stuck provisioning draft for {localTenant.name} and its saga jobs? This cannot be undone.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                <AlertDialogAction
+                  className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                  onClick={() => {
+                    setDeleteDraftConfirmOpen(false);
+                    deleteDraft();
+                  }}
+                >
+                  Delete draft
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
         </div>
       ) : null}
 
@@ -1346,6 +1377,8 @@ function UsersTab({ tenantId }: { tenantId: string }) {
   const [inviteApp, setInviteApp] = useState<"prop-admin" | "trader">("prop-admin");
   const [editUserId, setEditUserId] = useState<string | null>(null);
   const [editRoles, setEditRoles] = useState<string[]>([]);
+  const [suspendUserTarget, setSuspendUserTarget] = useState<TenantUser | null>(null);
+  const [removeUserTarget, setRemoveUserTarget] = useState<TenantUser | null>(null);
 
   const availableRoles = useMemo(() => {
     return propFirmRoles.map((r) => ({
@@ -1449,10 +1482,7 @@ function UsersTab({ tenantId }: { tenantId: string }) {
               size="sm"
               variant="ghost"
               className="h-7 gap-1 text-xs text-destructive hover:text-destructive"
-              onClick={() => {
-                const result = suspendTenantUser(u.id, tenantId, tenantName);
-                toast({ title: result.title, description: result.description });
-              }}
+              onClick={() => setSuspendUserTarget(u)}
             >
               <Ban className="h-3 w-3" /> Suspend
             </Button>
@@ -1474,10 +1504,7 @@ function UsersTab({ tenantId }: { tenantId: string }) {
             size="sm"
             variant="ghost"
             className="h-7 gap-1 text-xs text-destructive hover:text-destructive"
-            onClick={() => {
-              const result = removeTenantUser(u.id, tenantId, tenantName);
-              toast({ title: result.title, description: result.description });
-            }}
+            onClick={() => setRemoveUserTarget(u)}
           >
             <Trash2 className="h-3 w-3" /> Remove
           </Button>
@@ -1568,7 +1595,8 @@ function UsersTab({ tenantId }: { tenantId: string }) {
                   {availableRoles.map((r) => {
                     const isSelected = inviteRoles.includes(r.id);
                     return (
-                      <div
+                      <button
+                        type="button"
                         key={r.id}
                         onClick={() =>
                           setInviteRoles(isSelected ? inviteRoles.filter((id) => id !== r.id) : [...inviteRoles, r.id])
@@ -1589,7 +1617,7 @@ function UsersTab({ tenantId }: { tenantId: string }) {
                           <span>•</span>
                           <span className="text-blue-600 dark:text-blue-400">{r.writeCount} Write</span>
                         </div>
-                      </div>
+                      </button>
                     );
                   })}
                 </div>
@@ -1626,7 +1654,8 @@ function UsersTab({ tenantId }: { tenantId: string }) {
                 {availableRoles.map((r) => {
                   const isSelected = editRoles.includes(r.id);
                   return (
-                    <div
+                    <button
+                      type="button"
                       key={r.id}
                       onClick={() =>
                         setEditRoles(isSelected ? editRoles.filter((id) => id !== r.id) : [...editRoles, r.id])
@@ -1647,7 +1676,7 @@ function UsersTab({ tenantId }: { tenantId: string }) {
                         <span>•</span>
                         <span className="text-blue-600 dark:text-blue-400">{r.writeCount} Write</span>
                       </div>
-                    </div>
+                    </button>
                   );
                 })}
               </div>
@@ -1675,6 +1704,70 @@ function UsersTab({ tenantId }: { tenantId: string }) {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <AlertDialog
+        open={suspendUserTarget !== null}
+        onOpenChange={(o) => {
+          if (!o) setSuspendUserTarget(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Suspend tenant operator?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {suspendUserTarget
+                ? `${suspendUserTarget.name} (${suspendUserTarget.email}) will immediately lose access to ${tenantName}.`
+                : ""}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={() => {
+                if (!suspendUserTarget) return;
+                const result = suspendTenantUser(suspendUserTarget.id, tenantId, tenantName);
+                toast({ title: result.title, description: result.description });
+                setSuspendUserTarget(null);
+              }}
+            >
+              Suspend operator
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog
+        open={removeUserTarget !== null}
+        onOpenChange={(o) => {
+          if (!o) setRemoveUserTarget(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Remove tenant operator?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {removeUserTarget
+                ? `Remove ${removeUserTarget.name} (${removeUserTarget.email}) from ${tenantName}? Their role assignments will be revoked.`
+                : ""}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={() => {
+                if (!removeUserTarget) return;
+                const result = removeTenantUser(removeUserTarget.id, tenantId, tenantName);
+                toast({ title: result.title, description: result.description });
+                setRemoveUserTarget(null);
+              }}
+            >
+              Remove operator
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
@@ -1699,6 +1792,17 @@ function BillingTab({ tenant }: { tenant: TenantContext }) {
   const costLabelOverride = formatCurrency(finalPrice, tenant.currency);
   const [discountPct, setDiscountPct] = useState(tenant.discountPct ?? 0);
   const [discountDialogOpen, setDiscountDialogOpen] = useState(false);
+  const draftFinalPrice = overridePrice - (overridePrice * discountPct) / 100;
+  const draftCostLabelOverride = formatCurrency(draftFinalPrice, tenant.currency);
+  const [selectedInvoice, setSelectedInvoice] = useState<InvoiceRow | null>(null);
+  type BillingConfirmAction =
+    | { type: "dunning-escalate" }
+    | { type: "dunning-suspend" }
+    | { type: "dunning-reinstate" }
+    | { type: "remove-method"; method: { id: string; label: string } }
+    | { type: "resolve-dispute"; dispute: { id: string; invoice: string } }
+    | { type: "contest-dispute"; dispute: { id: string; invoice: string } };
+  const [billingConfirm, setBillingConfirm] = useState<BillingConfirmAction | null>(null);
 
   /* ── Invoicing configuration, payment methods, disputes (audit X #2)
      Session-scoped demo state — the tab remounts per tenant (key below),
@@ -1974,22 +2078,34 @@ function BillingTab({ tenant }: { tenant: TenantContext }) {
                   </div>
                 </div>
               ) : (
-                <div className="space-y-1">
+                <div className="space-y-2">
                   <p className="text-xs text-muted-foreground">No custom price override set — using plan base price.</p>
-                  <div className="flex items-center gap-2">
-                    <input
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Input
                       type="number"
-                      className="border rounded p-1 w-32"
-                      min="0"
-                      max="100"
-                      value={tenant.discountPct ?? 0}
+                      aria-label="Discount percentage"
+                      className="h-8 w-24"
+                      min={0}
+                      max={100}
+                      value={discountPct}
                       onChange={(e) => {
-                        const newDiscount = Math.max(0, Math.min(100, parseInt(e.target.value) || 0));
-                        updateTenant(tenant.id, { discountPct: newDiscount });
+                        const next = Math.max(0, Math.min(100, parseInt(e.target.value, 10) || 0));
+                        setDiscountPct(next);
                       }}
                     />
-                    <span className="text-sm">%</span>
+                    <span className="text-sm text-muted-foreground">%</span>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={discountPct === (tenant.discountPct ?? 0)}
+                      onClick={() => setDiscountDialogOpen(true)}
+                    >
+                      Request discount change
+                    </Button>
                   </div>
+                  <p className="text-[11px] text-muted-foreground tabular-nums">
+                    Draft effective price: {draftCostLabelOverride} / month
+                  </p>
                 </div>
               )}
             </div>
@@ -2056,6 +2172,7 @@ function BillingTab({ tenant }: { tenant: TenantContext }) {
           columns={columns}
           data={history}
           rowKey={(r) => r.id}
+          onRowClick={(r) => setSelectedInvoice(r)}
           pageSize={6}
           emptyTitle="No invoices yet"
           emptyDescription="Invoices will appear here after the first billing cycle."
@@ -2069,26 +2186,32 @@ function BillingTab({ tenant }: { tenant: TenantContext }) {
                 <p className="font-medium truncate">{dunningRecord.tenantName}</p>
                 <p className="text-[10px] opacity-70">{dunningRecord.daysOverdue} days overdue</p>
                 {dunningRecord.status === "overdue" && (
-                  <Button size="sm" variant="default" className="h-6 px-2 text-xs" onClick={() => {
-                    const result = escalateDunning(dunningRecord.id);
-                    toast({ title: result.title, description: result.description });
-                  }}>
+                  <Button
+                    size="sm"
+                    variant="default"
+                    className="h-6 px-2 text-xs"
+                    onClick={() => setBillingConfirm({ type: "dunning-escalate" })}
+                  >
                     Escalate
                   </Button>
                 )}
                 {dunningRecord.status !== "normal" && dunningRecord.status !== "cancelled" && (
-                  <Button size="sm" variant="default" className="h-6 px-2 text-xs" onClick={() => {
-                    const result = suspendTenant(dunningRecord.id, "Non-payment");
-                    toast({ title: result.title, description: result.description });
-                  }}>
+                  <Button
+                    size="sm"
+                    variant="default"
+                    className="h-6 px-2 text-xs"
+                    onClick={() => setBillingConfirm({ type: "dunning-suspend" })}
+                  >
                     Suspend
                   </Button>
                 )}
                 {dunningRecord.status === "suspended" && (
-                  <Button size="sm" variant="default" className="h-6 px-2 text-xs" onClick={() => {
-                    const result = reinstateTenant(dunningRecord.id);
-                    toast({ title: result.title, description: result.description });
-                  }}>
+                  <Button
+                    size="sm"
+                    variant="default"
+                    className="h-6 px-2 text-xs"
+                    onClick={() => setBillingConfirm({ type: "dunning-reinstate" })}
+                  >
                     Reinstate
                   </Button>
                 )}
@@ -2195,7 +2318,7 @@ function BillingTab({ tenant }: { tenant: TenantContext }) {
                       size="sm"
                       variant="ghost"
                       className="h-6 px-2 text-[10px] text-destructive hover:text-destructive"
-                      onClick={() => removeMethod(m)}
+                      onClick={() => setBillingConfirm({ type: "remove-method", method: m })}
                     >
                       Remove
                     </Button>
@@ -2229,7 +2352,7 @@ function BillingTab({ tenant }: { tenant: TenantContext }) {
                         variant="outline"
                         className="h-6 px-2 text-[10px]"
                         disabled={d.status === "contested"}
-                        onClick={() => resolveDispute(d)}
+                        onClick={() => setBillingConfirm({ type: "resolve-dispute", dispute: d })}
                       >
                         Resolve
                       </Button>
@@ -2238,7 +2361,7 @@ function BillingTab({ tenant }: { tenant: TenantContext }) {
                         variant="ghost"
                         className="h-6 px-2 text-[10px]"
                         disabled={d.status === "contested"}
-                        onClick={() => contestDispute(d)}
+                        onClick={() => setBillingConfirm({ type: "contest-dispute", dispute: d })}
                       >
                         Contest
                       </Button>
@@ -2336,7 +2459,7 @@ function BillingTab({ tenant }: { tenant: TenantContext }) {
         title="Change tenant discount"
         consequence={`Update discount for ${tenant.name} to ${discountPct}%`}
         blastRadius={[
-          `New monthly price: ${costLabelOverride}`,
+          `New monthly price: ${draftCostLabelOverride}`,
           `Previous discount: ${tenant.discountPct ?? 0}% → New discount: ${discountPct}%`,
           `This change affects all future invoices for this tenant.`
         ]}
@@ -2349,7 +2472,7 @@ function BillingTab({ tenant }: { tenant: TenantContext }) {
           updateTenant(tenant.id, { discountPct });
           toast({
             title: "Discount updated",
-            description: `${tenant.name} discount set to ${discountPct}% — ${costLabelOverride}/month.`,
+            description: `${tenant.name} discount set to ${discountPct}% — ${draftCostLabelOverride}/month.`,
           });
           recordAudit({
             actor: user.name,
@@ -2367,6 +2490,152 @@ function BillingTab({ tenant }: { tenant: TenantContext }) {
           });
         }}
       />
+
+      <AlertDialog
+        open={billingConfirm !== null}
+        onOpenChange={(o) => {
+          if (!o) setBillingConfirm(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {billingConfirm?.type === "dunning-escalate"
+                ? "Escalate dunning case?"
+                : billingConfirm?.type === "dunning-suspend"
+                  ? "Suspend tenant for non-payment?"
+                  : billingConfirm?.type === "dunning-reinstate"
+                    ? "Reinstate suspended tenant?"
+                    : billingConfirm?.type === "remove-method"
+                      ? "Remove payment method?"
+                      : billingConfirm?.type === "resolve-dispute"
+                        ? "Resolve billing dispute?"
+                        : billingConfirm?.type === "contest-dispute"
+                          ? "Contest billing dispute?"
+                          : ""}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {billingConfirm?.type === "dunning-escalate" && dunningRecord
+                ? `Escalate ${dunningRecord.invoiceNumber} (${dunningRecord.daysOverdue}d overdue) for ${dunningRecord.tenantName} to final recovery notice.`
+                : billingConfirm?.type === "dunning-suspend" && dunningRecord
+                  ? `Suspend ${dunningRecord.tenantName} due to unpaid invoice ${dunningRecord.invoiceNumber}.`
+                  : billingConfirm?.type === "dunning-reinstate" && dunningRecord
+                    ? `Reinstate ${dunningRecord.tenantName} and restore active billing access.`
+                    : billingConfirm?.type === "remove-method"
+                      ? `Remove ${billingConfirm.method.label} from ${tenant.name}. If no backup method remains, upcoming invoices enter dunning.`
+                      : billingConfirm?.type === "resolve-dispute"
+                        ? `Credit and resolve dispute ${billingConfirm.dispute.id} on ${billingConfirm.dispute.invoice}.`
+                        : billingConfirm?.type === "contest-dispute"
+                          ? `Submit evidence to contest dispute ${billingConfirm.dispute.id} on ${billingConfirm.dispute.invoice}.`
+                          : ""}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className={
+                billingConfirm?.type === "dunning-suspend" || billingConfirm?.type === "remove-method"
+                  ? "bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                  : undefined
+              }
+              onClick={() => {
+                if (!billingConfirm) return;
+                if (billingConfirm.type === "dunning-escalate" && dunningRecord) {
+                  const result = escalateDunning(dunningRecord.id);
+                  toast({ title: result.title, description: result.description });
+                } else if (billingConfirm.type === "dunning-suspend" && dunningRecord) {
+                  const result = suspendTenant(dunningRecord.id, "Non-payment");
+                  toast({ title: result.title, description: result.description });
+                } else if (billingConfirm.type === "dunning-reinstate" && dunningRecord) {
+                  const result = reinstateTenant(dunningRecord.id);
+                  toast({ title: result.title, description: result.description });
+                } else if (billingConfirm.type === "remove-method") {
+                  removeMethod(billingConfirm.method);
+                } else if (billingConfirm.type === "resolve-dispute") {
+                  resolveDispute(billingConfirm.dispute);
+                } else if (billingConfirm.type === "contest-dispute") {
+                  contestDispute(billingConfirm.dispute);
+                }
+                setBillingConfirm(null);
+              }}
+            >
+              Confirm
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <Sheet
+        open={selectedInvoice !== null}
+        onOpenChange={(o) => {
+          if (!o) setSelectedInvoice(null);
+        }}
+      >
+        <SheetContent className="sm:max-w-md">
+          {selectedInvoice ? (
+            <>
+              <SheetHeader>
+                <SheetTitle>{selectedInvoice.id.toUpperCase()} — Billing Summary</SheetTitle>
+                <SheetDescription>
+                  {tenant.name} · {schedule} plan invoice
+                </SheetDescription>
+              </SheetHeader>
+              <div className="mt-4 space-y-4 text-sm">
+                <div className="flex items-center justify-between">
+                  <span className="text-muted-foreground">Status</span>
+                  <StatusBadge
+                    tone={
+                      selectedInvoice.status === "paid"
+                        ? "success"
+                        : selectedInvoice.status === "pending"
+                          ? "warning"
+                          : "danger"
+                    }
+                  >
+                    {selectedInvoice.status}
+                  </StatusBadge>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-muted-foreground">Invoice date</span>
+                  <span className="tabular-nums">{new Date(selectedInvoice.date).toLocaleDateString()}</span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-muted-foreground">Amount</span>
+                  <span className="font-semibold tabular-nums">
+                    {formatCurrency(selectedInvoice.amount, tenant.currency)}
+                  </span>
+                </div>
+                <Separator />
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    size="sm"
+                    onClick={() => {
+                      setSelectedInvoice(null);
+                      navigate("platform-billing");
+                    }}
+                  >
+                    Open Billing Invoices
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      const res = createInvoice(tenant.id);
+                      toast({ title: res.title, description: res.description });
+                      setSelectedInvoice(null);
+                      if (res.invoice?.id) {
+                        navigate("invoice-detail", { invoice: res.invoice.id });
+                      }
+                    }}
+                  >
+                    Generate New Invoice
+                  </Button>
+                </div>
+              </div>
+            </>
+          ) : null}
+        </SheetContent>
+      </Sheet>
     </div>
   );
 }
@@ -3212,13 +3481,10 @@ function FieldRow({
 /* ------------------------------------------------------------------ */
 
 function TenantIncidentsPanel({ tenantId }: { tenantId: string }) {
-  const { user } = usePlatform();
+  const { user, navigate } = usePlatform();
   const center = useIncidentCenter();
   const incidents = readIncidents();
   const correlations = correlationsFor(incidents, center);
-  const correlatedIds = new Set(
-    correlations.flatMap((c) => c.incidents.map((i) => i.id)),
-  );
 
   const severityTone = (s: IncidentSeverity) =>
     s === "critical" ? "danger" : s === "high" ? "warning" : s === "medium" ? "info" : "muted";
@@ -3229,11 +3495,14 @@ function TenantIncidentsPanel({ tenantId }: { tenantId: string }) {
       effectiveSeverity(i, center.overrides) !== "resolved",
   );
 
-  const handledIds = new Set(Object.keys(center.overrides));
-
   return (
     <div className="rounded-lg border bg-card p-4">
-      <p className="mb-3 text-sm font-medium">Incidents for {tenantId}</p>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm font-medium">Incidents for {tenantId}</p>
+        <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => navigate("incident-center")}>
+          Open Incident Center <ArrowRight className="ml-1 h-3 w-3" />
+        </Button>
+      </div>
       {openIncidents.length === 0 ? (
         <p className="text-muted-foreground text-sm">
           No open incidents for this tenant.
@@ -3245,63 +3514,60 @@ function TenantIncidentsPanel({ tenantId }: { tenantId: string }) {
               c.incidents.some((i) => i.id === inc.id),
             );
             const hit = hits[0];
+            const currentSeverity = effectiveSeverity(inc, center.overrides);
+            const currentOwner = effectiveOwner(inc, center.overrides);
             return (
-              <div key={inc.id} className="border rounded p-3 bg-muted/50">
-                <div className="flex items-center gap-2 mb-1">
-                  <StatusBadge
-                    tone={severityTone(
-                      effectiveSeverity(inc, center.overrides),
-                    )}
+              <div key={inc.id} className="border rounded p-3 bg-muted/50 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <StatusBadge tone={severityTone(currentSeverity)}>
+                      {currentSeverity}
+                    </StatusBadge>
+                    <span className="text-xs font-medium text-foreground">
+                      {inc.title}
+                    </span>
+                    {hit ? (
+                      <Badge variant="outline" className="text-[10px] text-amber-700 border-amber-500/60">
+                        correlated
+                      </Badge>
+                    ) : null}
+                  </div>
+                  <Select
+                    value={currentSeverity}
+                    onValueChange={(next) => {
+                      const sev = next as IncidentSeverity;
+                      setIncidentOverride(inc.id, { severity: sev });
+                      recordAudit({
+                        actor: user.name,
+                        action: "console.operator_action",
+                        target: inc.id,
+                        tenantId,
+                        severity: sev === "critical" ? "critical" : "info",
+                        detail: `${inc.id} severity updated to ${sev} from tenant detail`,
+                      });
+                      toast({ title: "Incident updated", description: `${inc.id} severity set to ${sev}.` });
+                    }}
                   >
-                    {inc.severity}
-                  </StatusBadge>
-                  <span className="text-[10px] text-muted-foreground">
-                    {inc.title}
-                  </span>
-                  {hit ? (
-                    <Badge variant="outline" className="text-[10px] text-amber-700 border-amber-500/60">
-                      correlated
-                    </Badge>
-                  ) : null}
+                    <SelectTrigger className="h-7 w-[130px] text-xs">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="medium">medium</SelectItem>
+                      <SelectItem value="high">high</SelectItem>
+                      <SelectItem value="critical">critical</SelectItem>
+                      <SelectItem value="resolved">resolved</SelectItem>
+                    </SelectContent>
+                  </Select>
                 </div>
                 <div className="text-xs text-muted-foreground">
-                  Provider root cause:{providerName(inc.providerId || "")} ({inc.providerId || "—"})
+                  Provider root cause: {providerName(inc.providerId || "")} ({inc.providerId || "—"})
                 </div>
-                <div className="text-xs text-muted-foreground mt-1">
-                  Started: {inc.started} · Owner:{effectiveOwner(
-                    inc,
-                    center.overrides,
-                  )}
+                <div className="text-xs text-muted-foreground">
+                  Started: {inc.started} · Owner: {currentOwner}
                 </div>
-                {handledIds.has(inc.id) ? (
-                  <>
-                    <div className="mt-1 text-xs">
-                      Owner override:
-                      <input
-                        value=""
-                        className="bg-input border rounded w-full px-2 py-1 text-xs"
-                      />
-                    </div>
-                    <div className="mt-1 text-xs">
-                      Severity override:
-                      <select
-                        className="bg-input border rounded w-full px-2 py-1 text-xs"
-                      >
-                        <option value="medium">medium</option>
-                        <option value="high">high</option>
-                        <option value="critical">critical</option>
-                      </select>
-                    </div>
-                  </>
-                ) : (
-                  <div className="mt-1 text-xs text-muted-foreground">
-                    No overrides yet
-                  </div>
-                )}
                 {hit && (
-                  <div className="mt-1 text-xs text-muted-foreground">
-                    Tenants affected by{hit.providerName}:
-                    {hit.tenantIds.join(", ")}
+                  <div className="text-xs text-muted-foreground">
+                    Tenants affected by {hit.providerName}: {hit.tenantIds.join(", ")}
                   </div>
                 )}
               </div>
@@ -3309,7 +3575,7 @@ function TenantIncidentsPanel({ tenantId }: { tenantId: string }) {
           })}
           {correlations.length > 0 && (
             <div className="mt-3 pt-3 border-t">
-              <p className="text-xs text-muted-foreground">
+              <p className="text-xs text-muted-foreground mb-2">
                 Correlated groups (provider root cause):
               </p>
               {correlations.map((c) => (

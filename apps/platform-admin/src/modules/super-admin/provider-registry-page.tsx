@@ -53,6 +53,7 @@ import {
   X,
   ArrowRight,
   MessageSquare,
+  Search,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -296,7 +297,7 @@ export function ProviderRegistryPage() {
             {/* Provider grid — button semantics + keyboard + selected ring (P1-4) */}
             {filtered.length === 0 ? (
               <div className="flex flex-col items-center justify-center gap-2 rounded-lg border bg-muted/30 py-12 text-center">
-                <SearchIcon />
+                <Search className="h-8 w-8 text-muted-foreground" aria-hidden />
                 <p className="text-sm font-medium">No providers match</p>
                 <p className="text-xs text-muted-foreground">
                   {hasFilters
@@ -503,26 +504,5 @@ export function ProviderRegistryPage() {
         </PageAsyncBoundary>
       </PageContent>
     </Page>
-  );
-}
-
-function SearchIcon() {
-  return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      width="32"
-      height="32"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className="text-muted-foreground"
-      aria-hidden
-    >
-      <circle cx="11" cy="11" r="8" />
-      <path d="m21 21-4.3-4.3" />
-    </svg>
   );
 }

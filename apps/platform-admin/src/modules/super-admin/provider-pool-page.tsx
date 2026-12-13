@@ -25,6 +25,16 @@ import { Separator } from "@/components/ui/separator";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { toast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { usePlatform } from "@/lib/platform/platform-context";
@@ -33,6 +43,7 @@ import {
   quarantineAllocation,
   releaseAllocation,
   reallocateAllocation,
+  updateAllocationIpPool,
   addProvider,
   type Provider,
   type Allocation,
@@ -272,15 +283,19 @@ export function ProviderPoolPage() {
   const [capacityOpen, setCapacityOpen] = useState(false);
   const [quarantineId, setQuarantineId] = useState<string | null>(null);
   const [reallocId, setReallocId] = useState<string | null>(null);
+  const [releaseTarget, setReleaseTarget] = useState<Allocation | null>(null);
+  const [inspectedProviderId, setInspectedProviderId] = useState<string | null>(null);
 
   const providerById = (id: string) => providers.find((p) => p.id === id);
   const quarantineTarget = allocations.find((a) => a.id === quarantineId) ?? null;
   const reallocTarget = allocations.find((a) => a.id === reallocId) ?? null;
+  const inspectedProvider = inspectedProviderId ? providerById(inspectedProviderId) ?? null : null;
 
   const subaccountCount = (providerId: string) => allocations.filter((a) => a.providerId === providerId).length;
 
   const changeIpPool = (alloc: Allocation, pool: string) => {
     if (pool === alloc.ipPool) return;
+    updateAllocationIpPool(alloc.id, pool, user?.name ?? "Console operator");
     toast({
       title: "IP pool change scheduled",
       description: `${alloc.tenant} → ${pool} applies at the next send batch — no partial-campaign split.`,
@@ -419,10 +434,7 @@ export function ProviderPoolPage() {
               variant="ghost"
               className="h-7 px-2 text-[10px]"
               aria-label={`Release ${a.tenant} from quarantine`}
-              onClick={() => {
-                releaseAllocation(a.tenant, user?.name ?? "Console operator");
-                toast({ title: "Released from quarantine", description: `${a.tenant} returned to the shared pool after 7 clean days.` });
-              }}
+              onClick={() => setReleaseTarget(a)}
             >
               <CheckCircle2 className="h-3 w-3" /> Release
             </Button>
@@ -520,6 +532,15 @@ export function ProviderPoolPage() {
                             </div>
                           </div>
                         </div>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="mt-3 w-full"
+                          onClick={() => setInspectedProviderId(p.id)}
+                          aria-label={`Inspect ${p.name} pool`}
+                        >
+                          Inspect pool
+                        </Button>
                       </CardContent>
                     </Card>
                   );
@@ -583,6 +604,124 @@ export function ProviderPoolPage() {
 
       {/* ── Capacity settings ─────────────────────────────────── */}
       <CapacityDialog open={capacityOpen} onClose={() => setCapacityOpen(false)} />
+
+      <AlertDialog
+        open={releaseTarget !== null}
+        onOpenChange={(open) => !open && setReleaseTarget(null)}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Release {releaseTarget?.tenant} from quarantine?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Returns {releaseTarget?.tenant} ({releaseTarget?.subaccount}) back to the shared pool after confirming 7 clean sending days.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                if (!releaseTarget) return;
+                releaseAllocation(releaseTarget.tenant, user?.name ?? "Console operator");
+                toast({
+                  title: "Released from quarantine",
+                  description: `${releaseTarget.tenant} returned to the shared pool after 7 clean days.`,
+                });
+                setReleaseTarget(null);
+              }}
+            >
+              Release to shared pool
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <Sheet
+        open={inspectedProvider !== null}
+        onOpenChange={(open) => !open && setInspectedProviderId(null)}
+      >
+        <SheetContent className="w-full sm:max-w-lg overflow-y-auto">
+          {inspectedProvider && (() => {
+            const subs = allocations.filter((a) => a.providerId === inspectedProvider.id);
+            const free = Math.max(0, inspectedProvider.quotaTotal - inspectedProvider.quotaUsed);
+            return (
+              <>
+                <SheetHeader>
+                  <SheetTitle>{inspectedProvider.name}</SheetTitle>
+                  <SheetDescription>
+                    {inspectedProvider.kind} · {subs.length} allocated subaccount(s) · {free.toLocaleString()} free quota
+                  </SheetDescription>
+                </SheetHeader>
+                <div className="mt-4 space-y-4 text-xs">
+                  <div className="grid grid-cols-3 gap-2">
+                    <div className="rounded-md border p-2.5">
+                      <p className="text-muted-foreground">Status</p>
+                      <p className="font-semibold capitalize">{inspectedProvider.masterStatus}</p>
+                    </div>
+                    <div className="rounded-md border p-2.5">
+                      <p className="text-muted-foreground">Used / Cap</p>
+                      <p className="font-mono font-semibold">{inspectedProvider.quotaUsed.toLocaleString()} / {inspectedProvider.quotaTotal.toLocaleString()}</p>
+                    </div>
+                    <div className="rounded-md border p-2.5">
+                      <p className="text-muted-foreground">Health</p>
+                      <p className="font-semibold">{inspectedProvider.health}%</p>
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    <h4 className="font-semibold uppercase tracking-wide text-muted-foreground">Subaccounts in pool</h4>
+                    {subs.length === 0 ? (
+                      <p className="rounded-md border p-3 text-muted-foreground">No tenants currently allocated to this provider.</p>
+                    ) : (
+                      subs.map((a) => (
+                        <div key={a.id} className="flex items-center justify-between rounded-md border p-2.5">
+                          <div>
+                            <p className="font-medium">{a.tenant} <span className="font-mono text-muted-foreground">({a.subaccount})</span></p>
+                            <p className="text-muted-foreground">Pool: {a.ipPool} · Rep {a.reputation}</p>
+                          </div>
+                          <div className="flex items-center gap-1.5">
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => {
+                                setInspectedProviderId(null);
+                                setReallocId(a.id);
+                              }}
+                            >
+                              Reallocate
+                            </Button>
+                            {a.status === "quarantined" ? (
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => {
+                                  setInspectedProviderId(null);
+                                  setReleaseTarget(a);
+                                }}
+                              >
+                                Release
+                              </Button>
+                            ) : (
+                              <Button
+                                size="sm"
+                                variant="destructive"
+                                onClick={() => {
+                                  setInspectedProviderId(null);
+                                  setQuarantineId(a.id);
+                                }}
+                              >
+                                Quarantine
+                              </Button>
+                            )}
+                          </div>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
+              </>
+            );
+          })()}
+        </SheetContent>
+      </Sheet>
     </Page>
   );
 }

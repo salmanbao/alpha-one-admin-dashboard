@@ -44,6 +44,16 @@ import {
 import { SensitiveActionDialog } from "@/components/platform/sensitive-action-dialog";
 import { PromptDialog } from "@/components/platform/prompt-dialog";
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import {
   DropdownMenu,
   DropdownMenuTrigger,
   DropdownMenuContent,
@@ -289,6 +299,7 @@ export function TenantLifecyclePage() {
     urlStage ?? "all",
   );
   const [pending, setPending] = useState<PendingAction | null>(null);
+  const [deleteDraftTarget, setDeleteDraftTarget] = useState<TenantContext | null>(null);
 
   useEffect(() => {
     setActiveFilter(urlStage ?? "all");
@@ -752,7 +763,7 @@ export function TenantLifecyclePage() {
           onView={() => navigate("tenant-detail", { id: t.id })}
           onResume={() => resumeStuckJob(t)}
           onReattach={() => reattachStale(t)}
-          onDeleteDraft={() => deleteStuckDraft(t)}
+          onDeleteDraft={() => setDeleteDraftTarget(t)}
           onTrialAction={(action) => handleTrialAction(t, action)}
           onExtendTrial={(duration) => extendTrial(t, duration)}
           onStartTrial={(t) => startTrial(t)}
@@ -883,7 +894,7 @@ export function TenantLifecyclePage() {
                     size="sm"
                     variant="outline"
                     className="h-7 gap-1 text-xs text-destructive hover:text-destructive"
-                    onClick={() => deleteStuckDraft(t)}
+                    onClick={() => setDeleteDraftTarget(t)}
                   >
                     <X className="h-3 w-3" /> Delete draft
                   </Button>
@@ -1272,6 +1283,36 @@ export function TenantLifecyclePage() {
           toast({ title: "View saved", description: `Saved lifecycle view "${name}".` });
         }}
       />
+      <AlertDialog
+        open={deleteDraftTarget !== null}
+        onOpenChange={(o) => {
+          if (!o) setDeleteDraftTarget(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete provisioning draft?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {deleteDraftTarget
+                ? `Remove the stuck draft for ${deleteDraftTarget.name} along with its provisioning saga jobs? This cannot be undone.`
+                : ""}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={() => {
+                if (!deleteDraftTarget) return;
+                deleteStuckDraft(deleteDraftTarget);
+                setDeleteDraftTarget(null);
+              }}
+            >
+              Delete draft
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Page>
   );
 }

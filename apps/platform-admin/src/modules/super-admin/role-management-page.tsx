@@ -64,7 +64,10 @@ export function RoleManagementPage() {
             size="sm"
             variant="outline"
             className="hover:underline"
-            onClick={() => navigate("manage-permissions", { role: r.id })}
+            onClick={(e) => {
+              e.stopPropagation();
+              navigate("manage-permissions", { role: r.id });
+            }}
           >
             {r.name}
           </Button>
@@ -126,7 +129,10 @@ export function RoleManagementPage() {
               size="sm"
               variant="ghost"
               className="h-6 px-2 text-xs"
-              onClick={() => navigate("manage-permissions", { role: r.id })}
+              onClick={(e) => {
+                e.stopPropagation();
+                navigate("manage-permissions", { role: r.id });
+              }}
             >
               Edit
             </Button>
@@ -136,7 +142,10 @@ export function RoleManagementPage() {
               className="h-6 px-2 text-xs"
               disabled={!!blockReason}
               title={blockReason ?? "Delete needs 2FA + a second operator's approval"}
-              onClick={() => setDeleteTarget(r)}
+              onClick={(e) => {
+                e.stopPropagation();
+                setDeleteTarget(r);
+              }}
             >
               Delete
             </Button>
@@ -198,6 +207,7 @@ export function RoleManagementPage() {
           columns={columns}
           data={filtered}
           rowKey={(r) => r.id}
+          onRowClick={(r) => navigate("manage-permissions", { role: r.id })}
           searchableText={(r) => `${r.id} ${r.name} ${r.description}`}
           searchPlaceholder="Search roles…"
           pageSize={10}

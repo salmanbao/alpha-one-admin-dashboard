@@ -118,6 +118,14 @@ import { DataTable, type Column } from "@/components/platform/data-table";
 
 import { StatusBadge } from "@/components/platform/status";
 
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
+
 import { AreaSeries } from "@/components/platform/charts";
 
 import { usePlatform } from "@/lib/platform/platform-context";
@@ -859,6 +867,8 @@ export function SlaMonitoringPage() {
   // Early-warning margin (audit #4) — index into WARN_SETTINGS / WARN_MARGINS.
 
   const [warnSetting, setWarnSetting] = useState(1);
+
+  const [selectedSla, setSelectedSla] = useState<TenantSla | null>(null);
 
 
 
@@ -2235,6 +2245,8 @@ export function SlaMonitoringPage() {
 
                       rowKey={(r) => r.id}
 
+                      onRowClick={(r) => setSelectedSla(r)}
+
                       searchableText={(r) => `${r.name} ${r.plan}`}
 
                       searchPlaceholder="Search tenants…"
@@ -2301,7 +2313,7 @@ export function SlaMonitoringPage() {
 
                             <TrendingUp className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600" aria-hidden="true" />
 
-                            <span>
+                            <span className="flex-1">
 
                               {ADVICE[miss.key](
 
@@ -2314,6 +2326,16 @@ export function SlaMonitoringPage() {
                               )}
 
                             </span>
+
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="h-7 shrink-0"
+                              onClick={() => navigate("tenant-detail", { id: r.id })}
+                            >
+                              Tenant
+                              <ArrowRight className="ml-1 h-3 w-3" aria-hidden="true" />
+                            </Button>
 
                           </div>
 
@@ -2342,6 +2364,70 @@ export function SlaMonitoringPage() {
           </div>
 
       </PageContent>
+
+      <Sheet
+        open={selectedSla !== null}
+        onOpenChange={(open) => !open && setSelectedSla(null)}
+      >
+        <SheetContent className="w-full sm:max-w-md overflow-y-auto">
+          {selectedSla && (
+            <>
+              <SheetHeader>
+                <SheetTitle>{selectedSla.name} — SLA Scorecard</SheetTitle>
+                <SheetDescription>
+                  {PLAN_LABEL[selectedSla.plan]} plan targets ·{" "}
+                  {selectedSla.breaches.length === 0
+                    ? "All SLAs compliant"
+                    : `${selectedSla.breaches.length} SLA(s) missed`}
+                </SheetDescription>
+              </SheetHeader>
+              <div className="mt-4 space-y-3 text-xs">
+                {SLA_ORDER.map((key) => {
+                  const def = SLAS[key];
+                  const val = selectedSla.values[key];
+                  const target = def.planTargets[selectedSla.plan];
+                  const ok = meets(val, target, def);
+                  return (
+                    <div key={key} className="flex items-center justify-between rounded-md border p-3">
+                      <div>
+                        <p className="font-medium text-foreground">{def.label}</p>
+                        <p className="text-muted-foreground">Target {def.format(target)}</p>
+                      </div>
+                      <div className="text-right">
+                        <p className={cn("font-mono text-sm font-semibold", ok ? "text-emerald-600" : "text-rose-600")}>
+                          {def.format(val)}
+                        </p>
+                        <p className="text-[10px] text-muted-foreground">{ok ? "Met" : "Breached"}</p>
+                      </div>
+                    </div>
+                  );
+                })}
+                <div className="flex flex-col gap-2 pt-2">
+                  <Button
+                    onClick={() => {
+                      const id = selectedSla.id;
+                      setSelectedSla(null);
+                      navigate("tenant-detail", { id });
+                    }}
+                  >
+                    Open Tenant Profile
+                    <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
+                  </Button>
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      setSelectedSla(null);
+                      navigate("incident-center");
+                    }}
+                  >
+                    Open Incident Center
+                  </Button>
+                </div>
+              </div>
+            </>
+          )}
+        </SheetContent>
+      </Sheet>
 
     </Page>
 

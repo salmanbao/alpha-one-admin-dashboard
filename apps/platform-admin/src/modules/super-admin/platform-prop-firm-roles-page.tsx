@@ -149,6 +149,8 @@ export function PlatformPropFirmRolesPage() {
 
   const [reassignUser, setReassignUser] = useState<TenantUser | null>(null);
   const [reassignRoleIds, setReassignRoleIds] = useState<string[]>([]);
+  const [suspendTarget, setSuspendTarget] = useState<TenantUser | null>(null);
+  const [removeTarget, setRemoveTarget] = useState<TenantUser | null>(null);
 
   // Derived selections
   const selectedRole = useMemo(
@@ -598,11 +600,7 @@ export function PlatformPropFirmRolesPage() {
               variant="ghost"
               className="h-7 px-2 text-xs text-destructive hover:text-destructive whitespace-nowrap shrink-0"
               aria-label={`Suspend ${u.name}`}
-              onClick={() => {
-                if (!selectedTenant) return;
-                const res = suspendTenantUser(u.id, selectedTenant.id, selectedTenant.name);
-                toast({ title: res.title, description: res.description });
-              }}
+              onClick={() => setSuspendTarget(u)}
             >
               <Ban className="mr-1 h-3 w-3" />
               Suspend
@@ -630,11 +628,7 @@ export function PlatformPropFirmRolesPage() {
             variant="ghost"
             className="h-7 px-2 text-xs text-destructive hover:text-destructive whitespace-nowrap shrink-0"
             aria-label={`Remove ${u.name}`}
-            onClick={() => {
-              if (!selectedTenant) return;
-              const res = removeTenantUser(u.id, selectedTenant.id, selectedTenant.name);
-              toast({ title: res.title, description: res.description });
-            }}
+            onClick={() => setRemoveTarget(u)}
           >
             <Trash2 className="h-3.5 w-3.5" />
           </Button>
@@ -1392,6 +1386,68 @@ export function PlatformPropFirmRolesPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Suspend Tenant Operator Confirmation */}
+      <AlertDialog
+        open={suspendTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setSuspendTarget(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Suspend {suspendTarget?.name}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Suspending {suspendTarget?.email} revokes their active workspace access in {selectedTenant?.name} until reactivated.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                if (suspendTarget && selectedTenant) {
+                  const res = suspendTenantUser(suspendTarget.id, selectedTenant.id, selectedTenant.name);
+                  toast({ title: res.title, description: res.description });
+                }
+                setSuspendTarget(null);
+              }}
+            >
+              Suspend Operator
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Remove Tenant Operator Confirmation */}
+      <AlertDialog
+        open={removeTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setRemoveTarget(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Remove {removeTarget?.name}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Removing {removeTarget?.email} detaches their operator account and role assignments from {selectedTenant?.name}.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                if (removeTarget && selectedTenant) {
+                  const res = removeTenantUser(removeTarget.id, selectedTenant.id, selectedTenant.name);
+                  toast({ title: res.title, description: res.description });
+                }
+                setRemoveTarget(null);
+              }}
+            >
+              Remove Operator
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Page>
   );
 }

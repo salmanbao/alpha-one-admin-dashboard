@@ -17,6 +17,16 @@ import { usePlatform } from "@/lib/platform/platform-context";
 import { Page, PageHeader, PageContent } from "@/components/platform/page";
 import { Card, CardHeader, CardContent, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { toast } from "@/hooks/use-toast";
 import { usePayouts } from "@/lib/platform/payout-store";
 import { tenants as allTenants } from "@/lib/platform/mock-data";
@@ -27,7 +37,7 @@ import { recordAudit } from "@/lib/platform/console-store";
 const IN_FLIGHT: string[] = ["pending", "approved", "processing", "on-hold"];
 
 export function KillSwitchVerificationPage() {
-  const { user } = usePlatform();
+  const { navigate, user } = usePlatform();
   const payouts = usePayouts();
 
   const tenantMap = new Map(
@@ -57,6 +67,7 @@ export function KillSwitchVerificationPage() {
   }>(null);
 
   const [drainComplete, setDrainComplete] = useState(false);
+  const [clearConfirmOpen, setClearConfirmOpen] = useState(false);
 
   // Current in-flight count for display
   const currentInFlight = useMemo(
@@ -146,6 +157,7 @@ export function KillSwitchVerificationPage() {
   const handleClearSnapshot = () => {
     setSnapshot(null);
     setDrainComplete(false);
+    setClearConfirmOpen(false);
   };
 
   return (
@@ -165,7 +177,7 @@ export function KillSwitchVerificationPage() {
                 <Clock className="mr-1 h-3 w-3" /> Snapshot In-Flight
               </Button>
               {snapshot && (
-                <Button variant="destructive" size="sm" onClick={handleClearSnapshot}>
+                <Button variant="destructive" size="sm" onClick={() => setClearConfirmOpen(true)}>
                   Clear
                 </Button>
               )}
@@ -259,7 +271,7 @@ export function KillSwitchVerificationPage() {
                     <Button variant="outline" size="sm" onClick={handleExportDrainReport}>
                       <Download className="mr-1.5 h-3.5 w-3.5" /> Export Drain Report
                     </Button>
-                    <Button variant="outline" size="sm" onClick={handleClearSnapshot}>Clear</Button>
+                    <Button variant="outline" size="sm" onClick={() => setClearConfirmOpen(true)}>Clear</Button>
                   </div>
                 </div>
               )}
@@ -299,7 +311,11 @@ export function KillSwitchVerificationPage() {
                   </thead>
                   <tbody>
                     {inFlight.map((p) => (
-                      <tr key={p.id} className="border-b">
+                      <tr
+                        key={p.id}
+                        className="border-b hover:bg-muted/40 cursor-pointer"
+                        onClick={() => navigate("payout-detail", { payoutId: p.id })}
+                      >
                         <td className="px-4 py-2 font-mono text-xs">{p.reference}</td>
                         <td className="px-4 py-2">{tenantMap.get(p.tenantId) ?? p.tenantId}</td>
                         <td className="px-4 py-2">{p.traderName}</td>
@@ -319,6 +335,26 @@ export function KillSwitchVerificationPage() {
           </CardContent>
         </Card>
       </PageContent>
+
+      <AlertDialog open={clearConfirmOpen} onOpenChange={setClearConfirmOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Clear Drain Snapshot?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Discards the captured baseline snapshot and drain comparison state. Make sure you have exported any needed report first.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep Snapshot</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleClearSnapshot}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              Clear Snapshot
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Page>
   );
 }

@@ -78,14 +78,17 @@ const SEED_RECORDS: DunningRecord[] = [
 function readRaw(): DunningRecord[] {
   if (typeof window === "undefined") return SEED_RECORDS;
   try {
-    const stored = JSON.parse(window.localStorage.getItem(STORAGE_KEY ?? "null") ?? "[]");
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return SEED_RECORDS;
+    const stored = JSON.parse(raw);
+    if (!Array.isArray(stored)) return SEED_RECORDS;
     return stored
       .filter(
-        (r): r is DunningRecord => 
-          !!r && 
-          typeof r === "object" && 
-          typeof r.id === "string" && 
-          typeof r.tenantId === "string"
+        (r): r is DunningRecord =>
+          !!r &&
+          typeof r === "object" &&
+          typeof r.id === "string" &&
+          typeof r.tenantId === "string",
       )
       .map(normalizeTenantKey);
   } catch {

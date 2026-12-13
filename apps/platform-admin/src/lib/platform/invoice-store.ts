@@ -392,3 +392,66 @@ export function addInvoiceLine(
     invoice: next[idx],
   };
 }
+
+/** Update editable metadata on an existing invoice. */
+export function updateInvoiceDetails(
+  id: string,
+  patch: Partial<Pick<Invoice, "dueDate" | "currency" | "status" | "notes">>,
+): { title: string; description: string; invoice?: Invoice } {
+  const invoices = readRaw();
+  const idx = invoices.findIndex((i) => i.id === id);
+  if (idx < 0) {
+    return { title: "Invoice not found", description: "Unable to update invoice." };
+  }
+  const next = [...invoices];
+  next[idx] = { ...next[idx], ...patch };
+  writeRaw(next);
+  recordAudit({
+    actor: "Console operator",
+    action: "billing.invoice_updated",
+    target: next[idx].tenantId,
+    severity: "info",
+    detail: `Updated invoice ${next[idx].invoiceNumber} metadata (${Object.keys(patch).join(", ")}).`,
+  });
+  return {
+    title: "Invoice updated",
+    description: `Saved changes to invoice ${next[idx].invoiceNumber}.`,
+    invoice: next[idx],
+  };
+}
+
+/** Remove a line item from an invoice and recalculate totals. */
+export function removeInvoiceLine(
+  id: string,
+  lineId: string,
+): { title: string; description: string; invoice?: Invoice } {
+  const invoices = readRaw();
+  const idx = invoices.findIndex((i) => i.id === id);
+  if (idx < 0) {
+    return { title: "Invoice not found", description: "Unable to remove line." };
+  }
+  const existing = invoices[idx];
+  const removed = existing.lines.find((l) => l.id === lineId);
+  if (!removed) {
+    return { title: "Line not found", description: "Line item does not exist." };
+  }
+  const remaining = existing.lines.filter((l) => l.id !== lineId);
+  const subtotal = remaining.reduce((sum, l) => sum + l.amount, 0);
+  const tax = Math.round(subtotal * 0.18);
+  const total = Math.round(subtotal * 1.18);
+  const next = [...invoices];
+  next[idx] = { ...existing, lines: remaining, subtotal, tax, total };
+  writeRaw(next);
+  recordAudit({
+    actor: "Console operator",
+    action: "billing.invoice_line_removed",
+    target: existing.tenantId,
+    severity: "warning",
+    detail: `Removed line "${removed.description}" ($${removed.amount}) from invoice ${existing.invoiceNumber}.`,
+  });
+  return {
+    title: "Line removed",
+    description: `Removed "${removed.description}" from invoice ${existing.invoiceNumber}.`,
+    invoice: next[idx],
+  };
+}

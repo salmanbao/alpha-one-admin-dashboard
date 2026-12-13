@@ -13,7 +13,8 @@
  */
 
 import { useMemo, useState, useEffect } from "react";
-import { useAlertRulesVersion, readAlertRules, toggleAlertRule, updateAlertRuleThreshold, resetAlertRules } from "@/lib/platform/alert-rules-store";
+import { resetAlertRules, readAlertRules, toggleAlertRule, updateAlertRuleThreshold } from "@/lib/platform/alert-rules-store";
+import { useAsyncMock, mockAsync } from "@/lib/platform/async-mock";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
 import { Card, CardContent } from "@/components/ui/card";
@@ -21,10 +22,19 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { StatusBadge } from "@/components/platform/status";
-import { PageAsyncBoundary } from "@/components/platform/guards";
-import { EmptyState } from "@/components/platform/guards";
-import { Inbox, Activity, Gauge, ShieldAlert, XCircle, CheckCheck, Check, AlertTriangle, Info, Bell } from "lucide-react";
+import { PageAsyncBoundary, EmptyState } from "@/components/platform/guards";
+import { Inbox, Activity, Gauge, ShieldAlert, XCircle, CheckCheck, Check, AlertTriangle, Info, Bell, RotateCcw } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 
 type Filter = "all" | "unread" | "critical";
@@ -67,8 +77,15 @@ const FILTERS: Array<{ id: Filter; label: string }> = [
 
 export function NotificationsPage() {
   const { notifications, markRead, markAllRead, navigate } = usePlatform();
+  const {
+    data: hydrated,
+    loading,
+    error,
+    retry,
+  } = useAsyncMock(() => mockAsync(() => true, { delayMs: 250 }), []);
 
   const [filter, setFilter] = useState<Filter>("all");
+  const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
   const [alertRules, setAlertRules] = useState<AlertRule[]>(() => {
     const read = readAlertRules();
     return read;
@@ -150,9 +167,10 @@ export function NotificationsPage() {
       />
       <PageContent>
         <PageAsyncBoundary
-          loading={true}
-          hasData={true}
-          onRetry={() => {}}
+          loading={loading}
+          error={error}
+          onRetry={retry}
+          hasData={hydrated !== undefined}
           loadingLabel="Loading notifications…"
         >
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -165,18 +183,28 @@ export function NotificationsPage() {
         {/* Configurable alert rules — audit #8: threshold-based alerting */}
         <Card>
           <CardContent className="p-4">
-            <div className="mb-3 flex items-center justify-between">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className="text-sm font-semibold">Alert Rules</h2>
                 <p className="text-xs text-muted-foreground">
                   Threshold-based notifications — get notified before problems become incidents.
                 </p>
               </div>
-              {breachedRules.length > 0 && (
-                <StatusBadge tone="danger">
-                  {breachedRules.length} active
-                </StatusBadge>
-              )}
+              <div className="flex items-center gap-2">
+                {breachedRules.length > 0 && (
+                  <StatusBadge tone="danger">
+                    {breachedRules.length} active
+                  </StatusBadge>
+                )}
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="h-7 px-2 text-xs"
+                  onClick={() => setResetConfirmOpen(true)}
+                >
+                  <RotateCcw className="mr-1 h-3 w-3" /> Reset defaults
+                </Button>
+              </div>
             </div>
             <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
               {alertRules.map((rule) => {
@@ -329,6 +357,28 @@ export function NotificationsPage() {
         )}
         </PageAsyncBoundary>
       </PageContent>
+
+      <AlertDialog open={resetConfirmOpen} onOpenChange={setResetConfirmOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Reset alert rule thresholds?</AlertDialogTitle>
+            <AlertDialogDescription>
+              All customized thresholds and enablement switches will revert to platform defaults.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                handleReset();
+                setResetConfirmOpen(false);
+              }}
+            >
+              Reset defaults
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Page>
   );
 }

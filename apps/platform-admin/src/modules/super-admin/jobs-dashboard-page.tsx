@@ -47,12 +47,13 @@ const columns: Column<Job>[] = [
 ];
 
 export function JobsDashboardPage() {
-  const { user, navigate } = usePlatform();
+  const { user, router, navigate } = usePlatform();
   const searchParams = useSearchParams();
-  const hasJobsManagePermission = user?.application === "super-admin"; // For now, assume super-admin has manage permission
+  const hasJobsManagePermission = user?.application === "super-admin";
   
   const [selectedJob, setSelectedJob] = useState<Job | null>(null);
   const [isSheetOpen, setIsSheetOpen] = useState(false);
+  const [pendingAction, setPendingAction] = useState<"pause" | "retry" | "resume" | "retry-all" | null>(null);
   
   const overrides = useJobOverrides();
   const rows = useMemo(() => effectiveJobs(overrides), [overrides]);
@@ -61,14 +62,11 @@ export function JobsDashboardPage() {
   const failed = rows.filter((j) => j.status === "failed").length;
   const paused = rows.filter((j) => j.status === "paused").length;
 
-  // Tick every 30s so relative-time labels (Last Run / Next Run) stay current.
   useTicker(30_000);
 
-  // Parse URL params for deep linking and URL state
-  const jobId = searchParams.get("job");
-  const status = searchParams.get("status");
+  const jobId = router.params.job ?? searchParams.get("job");
+  const status = router.params.status ?? searchParams.get("status");
 
-  // Handle sheet auto-open with ?job=<id>
   useEffect(() => {
     if (jobId) {
       const job = rows.find(j => j.id === jobId);
@@ -79,7 +77,6 @@ export function JobsDashboardPage() {
     }
   }, [jobId, rows]);
 
-  // Filter by status if ?status= is provided
   const filteredRows = useMemo(() => {
     if (status) {
       return rows.filter(j => j.status === status);
@@ -112,72 +109,6 @@ export function JobsDashboardPage() {
     setSelectedJob(null);
   };
 
-  const handlePause = () => {
-    if (!selectedJob || !hasJobsManagePermission) {
-      if (!hasJobsManagePermission) {
-        toast({ title: "Access denied", description: "You need manage permissions to pause jobs.", variant: "destructive" });
-      }
-      return;
-    }
-    if (selectedJob.status === "running") {
-      const now = Date.now();
-      markJobStatus(
-        selectedJob.id,
-        selectedJob.name,
-        { status: "paused", lastRunAt: now, nextRunAt: null, lockHolder: null },
-        { action: "jobs.pause", detail: `Paused ${selectedJob.name}`, severity: "warning" },
-        user?.name ?? "Console operator",
-      );
-      toast({ title: "Job paused", description: `${selectedJob.name} — paused` });
-      setIsSheetOpen(false);
-      setSelectedJob(null);
-    }
-  };
-
-  const handleRetry = () => {
-    if (!selectedJob || !hasJobsManagePermission) {
-      if (!hasJobsManagePermission) {
-        toast({ title: "Access denied", description: "You need manage permissions to retry jobs.", variant: "destructive" });
-      }
-      return;
-    }
-    if (selectedJob.status === "failed") {
-      const now = Date.now();
-      markJobStatus(
-        selectedJob.id,
-        selectedJob.name,
-        { status: "running", lastRunAt: now, durationMs: null, nextRunAt: null, failureCount: 0, lastFailure: "—", lockHolder: "worker-1" },
-        { action: "jobs.retry", detail: `Retry scheduled for ${selectedJob.name}`, severity: "info" },
-        user?.name ?? "Console operator",
-      );
-      toast({ title: "Retry queued", description: `${selectedJob.name} — retry scheduled` });
-      setIsSheetOpen(false);
-      setSelectedJob(null);
-    }
-  };
-
-  const handleResume = () => {
-    if (!selectedJob || !hasJobsManagePermission) {
-      if (!hasJobsManagePermission) {
-        toast({ title: "Access denied", description: "You need manage permissions to resume jobs.", variant: "destructive" });
-      }
-      return;
-    }
-    if (selectedJob.status === "paused") {
-      const now = Date.now();
-      markJobStatus(
-        selectedJob.id,
-        selectedJob.name,
-        { status: "running", lastRunAt: now, durationMs: null, nextRunAt: null, lockHolder: "worker-1" },
-        { action: "jobs.resume", detail: `Resumed ${selectedJob.name}`, severity: "info" },
-        user?.name ?? "Console operator",
-      );
-      toast({ title: "Job resumed", description: `${selectedJob.name} — resumed` });
-      setIsSheetOpen(false);
-      setSelectedJob(null);
-    }
-  };
-
   return (
     <Page>
       <PageHeader
@@ -199,16 +130,17 @@ export function JobsDashboardPage() {
                <AlertTriangle className="h-4 w-4" />
                {failed} job{failed === 1 ? "" : "s"} failing — review the failure count and last-failure timestamp below.
              </div>
-             <div className="flex items-center gap-3 mt-2">
-               <Button size="sm" variant="default" onClick={() => { window.location.search = "?status=failed"; }}>
-                 Show failed jobs
-               </Button>
-               <Button size="sm" variant="default" onClick={() => {
-                 const failedJobIds = rows.filter(j => j.status === "failed").map(j => j.id).join(",");
-                 if (failedJobIds) {
-                   navigate("jobs-dashboard", { job: failedJobIds }, { replace: false });
-                 }
-               }}>
+             <div className="flex flex-wrap items-center gap-3 mt-2">
+               {status === "failed" ? (
+                 <Button size="sm" variant="outline" onClick={() => navigate("jobs-dashboard", {}, { replace: true })}>
+                   Clear filter
+                 </Button>
+               ) : (
+                 <Button size="sm" variant="default" onClick={() => navigate("jobs-dashboard", { status: "failed" }, { replace: true })}>
+                   Show failed jobs
+                 </Button>
+               )}
+               <Button size="sm" variant="default" onClick={() => setPendingAction("retry-all")}>
                  Retry all failed
                </Button>
              </div>
@@ -290,79 +222,19 @@ export function JobsDashboardPage() {
                 Run Now
               </Button>
               {selectedJob?.status === "running" && (
-                <SensitiveActionDialog
-                  open={selectedJob?.status === "running"}
-                  onOpenChange={(open) => setIsSheetOpen(open)}
-                  actionKey="jobs.run_pause"
-                  title="Pause Job"
-                  consequence="Pause this job so it can be safely retried or manually resumed."
-                  blastRadius={['pause job execution']}
-                  confirmPhrase="Pause"
-                  requireReason={true}
-                  onExecute={(reason) => {
-                    const now = Date.now();
-                    markJobStatus(
-                      selectedJob.id,
-                      selectedJob.name,
-                      { status: "paused", lastRunAt: now, nextRunAt: null, lockHolder: null },
-                      { action: "jobs.pause", detail: `Paused ${selectedJob.name} - ${reason}`, severity: "warning" },
-                      user?.name ?? "Console operator",
-                    );
-                    toast({ title: "Job paused", description: `${selectedJob.name} — paused (${reason})` });
-                    setIsSheetOpen(false);
-                    setSelectedJob(null);
-                  }}
-                />
+                <Button size="sm" variant="outline" onClick={() => setPendingAction("pause")}>
+                  Pause Job
+                </Button>
               )}
               {selectedJob?.status === "failed" && (
-                <SensitiveActionDialog
-                  open={selectedJob?.status === "failed"}
-                  onOpenChange={(open) => setIsSheetOpen(open)}
-                  actionKey="jobs.run_retry"
-                  title="Retry Job"
-                  consequence="Retry this job to attempt recovery from the last failure."
-                  blastRadius={['retry job execution']}
-                  confirmPhrase="Retry"
-                  requireReason={true}
-                  onExecute={(reason) => {
-                    const now = Date.now();
-                    markJobStatus(
-                      selectedJob.id,
-                      selectedJob.name,
-                      { status: "running", lastRunAt: now, durationMs: null, nextRunAt: null, failureCount: 0, lastFailure: "—", lockHolder: "worker-1" },
-                      { action: "jobs.retry", detail: `Retry scheduled for ${selectedJob.name} - ${reason}`, severity: "info" },
-                      user?.name ?? "Console operator",
-                    );
-                    toast({ title: "Retry queued", description: `${selectedJob.name} — retry scheduled (${reason})` });
-                    setIsSheetOpen(false);
-                    setSelectedJob(null);
-                  }}
-                />
+                <Button size="sm" variant="outline" onClick={() => setPendingAction("retry")}>
+                  Retry Job
+                </Button>
               )}
               {selectedJob?.status === "paused" && (
-                <SensitiveActionDialog
-                  open={selectedJob?.status === "paused"}
-                  onOpenChange={(open) => setIsSheetOpen(open)}
-                  actionKey="jobs.run_resume"
-                  title="Resume Job"
-                  consequence="Resume this job to continue from its paused state."
-                  blastRadius={['resume job execution']}
-                  confirmPhrase="Resume"
-                  requireReason={true}
-                  onExecute={(reason) => {
-                    const now = Date.now();
-                    markJobStatus(
-                      selectedJob.id,
-                      selectedJob.name,
-                      { status: "running", lastRunAt: now, durationMs: null, nextRunAt: null, lockHolder: "worker-1" },
-                      { action: "jobs.resume", detail: `Resumed ${selectedJob.name} - ${reason}`, severity: "info" },
-                      user?.name ?? "Console operator",
-                    );
-                    toast({ title: "Job resumed", description: `${selectedJob.name} — resumed (${reason})` });
-                    setIsSheetOpen(false);
-                    setSelectedJob(null);
-                  }}
-                />
+                <Button size="sm" variant="outline" onClick={() => setPendingAction("resume")}>
+                  Resume Job
+                </Button>
               )}
               <Button size="sm" variant="outline" onClick={() => { setIsSheetOpen(false); setSelectedJob(null); }}>
                 Close
@@ -370,6 +242,109 @@ export function JobsDashboardPage() {
             </div>
           </SheetContent>
         </Sheet>
+
+        {selectedJob && (
+          <>
+            <SensitiveActionDialog
+              open={pendingAction === "pause"}
+              onOpenChange={(open) => !open && setPendingAction(null)}
+              actionKey="jobs.run_pause"
+              title="Pause Job"
+              consequence="Pause this job so it can be safely retried or manually resumed."
+              blastRadius={["pause job execution"]}
+              confirmPhrase="Pause"
+              requireReason={true}
+              onExecute={(reason) => {
+                const now = Date.now();
+                markJobStatus(
+                  selectedJob.id,
+                  selectedJob.name,
+                  { status: "paused", lastRunAt: now, nextRunAt: null, lockHolder: null },
+                  { action: "jobs.pause", detail: `Paused ${selectedJob.name} - ${reason}`, severity: "warning" },
+                  user?.name ?? "Console operator",
+                );
+                toast({ title: "Job paused", description: `${selectedJob.name} — paused (${reason})` });
+                setPendingAction(null);
+                setIsSheetOpen(false);
+                setSelectedJob(null);
+              }}
+            />
+            <SensitiveActionDialog
+              open={pendingAction === "retry"}
+              onOpenChange={(open) => !open && setPendingAction(null)}
+              actionKey="jobs.run_retry"
+              title="Retry Job"
+              consequence="Retry this job to attempt recovery from the last failure."
+              blastRadius={["retry job execution"]}
+              confirmPhrase="Retry"
+              requireReason={true}
+              onExecute={(reason) => {
+                const now = Date.now();
+                markJobStatus(
+                  selectedJob.id,
+                  selectedJob.name,
+                  { status: "running", lastRunAt: now, durationMs: null, nextRunAt: null, failureCount: 0, lastFailure: "—", lockHolder: "worker-1" },
+                  { action: "jobs.retry", detail: `Retry scheduled for ${selectedJob.name} - ${reason}`, severity: "info" },
+                  user?.name ?? "Console operator",
+                );
+                toast({ title: "Retry queued", description: `${selectedJob.name} — retry scheduled (${reason})` });
+                setPendingAction(null);
+                setIsSheetOpen(false);
+                setSelectedJob(null);
+              }}
+            />
+            <SensitiveActionDialog
+              open={pendingAction === "resume"}
+              onOpenChange={(open) => !open && setPendingAction(null)}
+              actionKey="jobs.run_resume"
+              title="Resume Job"
+              consequence="Resume this job to continue from its paused state."
+              blastRadius={["resume job execution"]}
+              confirmPhrase="Resume"
+              requireReason={true}
+              onExecute={(reason) => {
+                const now = Date.now();
+                markJobStatus(
+                  selectedJob.id,
+                  selectedJob.name,
+                  { status: "running", lastRunAt: now, durationMs: null, nextRunAt: null, lockHolder: "worker-1" },
+                  { action: "jobs.resume", detail: `Resumed ${selectedJob.name} - ${reason}`, severity: "info" },
+                  user?.name ?? "Console operator",
+                );
+                toast({ title: "Job resumed", description: `${selectedJob.name} — resumed (${reason})` });
+                setPendingAction(null);
+                setIsSheetOpen(false);
+                setSelectedJob(null);
+              }}
+            />
+          </>
+        )}
+
+        <SensitiveActionDialog
+          open={pendingAction === "retry-all"}
+          onOpenChange={(open) => !open && setPendingAction(null)}
+          actionKey="jobs.retry_all"
+          title={`Retry all ${failed} failed jobs`}
+          consequence="Queues immediate re-execution for every job currently in failed status."
+          blastRadius={[`${failed} failed background jobs`, "Worker queue capacity"]}
+          confirmPhrase="Retry all"
+          requireReason={true}
+          onExecute={(reason) => {
+            const failedJobs = rows.filter((j) => j.status === "failed");
+            const now = Date.now();
+            failedJobs.forEach((j) => {
+              markJobStatus(
+                j.id,
+                j.name,
+                { status: "running", lastRunAt: now, durationMs: null, nextRunAt: null, failureCount: 0, lastFailure: "—", lockHolder: "worker-1" },
+                { action: "jobs.retry_all", detail: `Bulk retry scheduled for ${j.name} - ${reason}`, severity: "info" },
+                user?.name ?? "Console operator",
+              );
+            });
+            toast({ title: "Bulk retry queued", description: `Scheduled retry for ${failedJobs.length} failed job(s).` });
+            setPendingAction(null);
+          }}
+        />
       </PageContent>
     </Page>
   );

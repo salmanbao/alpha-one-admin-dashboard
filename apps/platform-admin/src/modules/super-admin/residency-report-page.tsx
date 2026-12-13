@@ -21,14 +21,23 @@
  * carry (Demo) labels — this demo does not move real data.
  */
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useAsyncMock, mockAsync } from "@/lib/platform/async-mock";
 import { PageAsyncBoundary } from "@/components/platform/guards";
 import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { DataTable, type Column } from "@/components/platform/data-table";
 import { StatusBadge } from "@/components/platform/status";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
+import { usePlatform } from "@/lib/platform/platform-context";
 import {
   useTenants,
   DATA_CLASSES,
@@ -37,7 +46,7 @@ import {
   type DataClass,
 } from "@/lib/platform/tenant-store";
 import type { TenantContext } from "@/lib/platform/types";
-import { Globe, MapPin, Layers, ShieldCheck, AlertTriangle } from "lucide-react";
+import { Globe, MapPin, Layers, ShieldCheck, AlertTriangle, ArrowRight } from "lucide-react";
 
 interface ResidencyRow {
   tenantId: string;
@@ -51,6 +60,7 @@ interface ResidencyRow {
 }
 
 export function ResidencyReportPage() {
+  const { navigate } = usePlatform();
   const {
     data: hydrated,
     loading,
@@ -59,6 +69,7 @@ export function ResidencyReportPage() {
   } = useAsyncMock(() => mockAsync(() => true, { delayMs: 350 }), []);
 
   const tenants = useTenants();
+  const [selectedTenantId, setSelectedTenantId] = useState<string | null>(null);
 
   /* Rows are derived live from the tenant store — never hand-entered. */
   const rows = useMemo<ResidencyRow[]>(
@@ -198,6 +209,7 @@ export function ResidencyReportPage() {
             columns={columns}
             data={rows}
             rowKey={(r) => r.tenantId}
+            onRowClick={(r) => setSelectedTenantId(r.tenantId)}
             searchableText={(r) => `${r.name} ${r.tenantId} ${r.region ?? "unpinned"}`}
             searchPlaceholder="Search tenants or regions…"
             pageSize={10}
@@ -258,6 +270,54 @@ export function ResidencyReportPage() {
             </span>
           </div>
         </PageAsyncBoundary>
+
+        {(() => {
+          const selectedRow = selectedTenantId
+            ? rows.find((r) => r.tenantId === selectedTenantId) ?? null
+            : null;
+          return (
+            <Sheet open={selectedRow !== null} onOpenChange={(o) => { if (!o) setSelectedTenantId(null); }}>
+              <SheetContent className="sm:max-w-md">
+                {selectedRow ? (
+                  <>
+                    <SheetHeader>
+                      <SheetTitle>{selectedRow.name} — Residency Map</SheetTitle>
+                      <SheetDescription>
+                        Plan: {selectedRow.plan} · Region pin: {selectedRow.region ?? "Unpinned (default fallback)"}
+                      </SheetDescription>
+                    </SheetHeader>
+                    <div className="mt-4 space-y-3 text-sm">
+                      {DATA_CLASSES.map((cls) => {
+                        const loc = selectedRow.locations[cls];
+                        const policy = DATA_CLASS_MAP[cls];
+                        return (
+                          <div key={cls} className="rounded-md border p-3 space-y-1">
+                            <div className="flex items-center justify-between">
+                              <span className="font-medium">{policy.label}</span>
+                              <Badge variant="outline" className="text-[10px]">{loc.location}</Badge>
+                            </div>
+                            <p className="text-xs text-muted-foreground">{(policy as any).note}</p>
+                          </div>
+                        );
+                      })}
+                      <div className="pt-2">
+                        <Button
+                          size="sm"
+                          onClick={() => {
+                            setSelectedTenantId(null);
+                            navigate("tenant-detail", { id: selectedRow.tenantId, tab: "configuration" });
+                          }}
+                        >
+                          Configure Tenant Region Pin <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
+                        </Button>
+                      </div>
+                    </div>
+                  </>
+                ) : null}
+              </SheetContent>
+            </Sheet>
+          );
+        })()}
       </PageContent>
     </Page>
   );

@@ -60,6 +60,7 @@ import {
   type PlatformPayoutStatus,
 } from "@/lib/platform/payout-store";
 import { tenants as allTenants } from "@/lib/platform/mock-data";
+import { filterPayoutOperations } from "@/lib/platform/payout-filters";
 import {
   Shield,
   Wallet,
@@ -71,7 +72,8 @@ import {
   PlayCircle,
   RotateCcw,
   Banknote,
-AlertTriangle,
+  AlertTriangle,
+  ExternalLink,
 } from "lucide-react";
 
 /* ------------------------------------------------------------------ */
@@ -164,7 +166,7 @@ const ACTION_META: Record<
 /* ------------------------------------------------------------------ */
 
 export function PayoutOperationsPage() {
-  const { user } = usePlatform();
+  const { navigate, user } = usePlatform();
   const payouts = usePayouts();
 
   // Filters (PS-01 minimum scope: tenant / status / method / age)
@@ -177,6 +179,7 @@ export function PayoutOperationsPage() {
 
   // Selection (PW-06 bulk hold / export)
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [bulkHoldOpen, setBulkHoldOpen] = useState(false);
 
   // Row detail sheet (drill-through)
   const [detail, setDetail] = useState<PlatformPayout | null>(null);
@@ -185,20 +188,15 @@ export function PayoutOperationsPage() {
   const [dialog, setDialog] = useState<{ action: DialogAction; payout: PlatformPayout } | null>(null);
 
   const filtered = useMemo(() => {
-    return payouts.filter((p) => {
-      if (tenantFilter !== "all" && p.tenantId !== tenantFilter) return false;
-      if (statusFilter !== "all" && p.status !== statusFilter) return false;
-      if (methodFilter !== "all" && p.method !== methodFilter) return false;
-      if (ageFilter !== "all" && IN_FLIGHT.includes(p.status) && ageBucket(p.createdAt) !== ageFilter)
-        return false;
-      if (search) {
-        const q = search.toLowerCase();
-        const hay = `${p.reference} ${p.traderName} ${p.tenantName ?? p.tenantId} ${p.id}`.toLowerCase();
-        if (!hay.includes(q)) return false;
-      }
-      return true;
+    return filterPayoutOperations(payouts, {
+      tenantFilter,
+      statusFilter,
+      methodFilter,
+      ageFilter,
+      complianceFilter,
+      search,
     });
-  }, [payouts, tenantFilter, statusFilter, methodFilter, ageFilter, search]);
+  }, [payouts, tenantFilter, statusFilter, methodFilter, ageFilter, complianceFilter, search]);
 
   /**
    * PF-01 — money-denominated liability for the active filter set,
@@ -250,12 +248,12 @@ export function PayoutOperationsPage() {
     setDialog(null);
   }
 
-  function bulkHold() {
+  function bulkHold(reason: string) {
     if (selectedRows.length === 0) return;
     let held = 0;
     let blocked = 0;
     for (const p of selectedRows) {
-      const res = holdPayout(p.id, actor, "Bulk hold from payout operations console (PW-06)");
+      const res = holdPayout(p.id, actor, reason);
       if (res.ok) held++;
       else blocked++;
     }
@@ -267,6 +265,7 @@ export function PayoutOperationsPage() {
       variant: held ? undefined : "destructive",
     });
     setSelected(new Set());
+    setBulkHoldOpen(false);
   }
 
   function exportRows() {
@@ -436,7 +435,7 @@ export function PayoutOperationsPage() {
             <Button variant="outline" size="sm" onClick={exportRows}>
               <Download className="mr-1 h-4 w-4" /> Export CSV
             </Button>
-            <Button variant="outline" size="sm" disabled={selected.size === 0} onClick={bulkHold}>
+            <Button variant="outline" size="sm" disabled={selected.size === 0} onClick={() => setBulkHoldOpen(true)}>
               <PauseCircle className="mr-1 h-4 w-4" /> Hold selected ({selected.size})
             </Button>
           </>
@@ -705,10 +704,24 @@ export function PayoutOperationsPage() {
 
                 {/* Action bar (PW-01) */}
                 <div className="flex flex-wrap gap-2 border-t pt-4">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      const id = detail.id;
+                      setDetail(null);
+                      navigate("payout-detail", { payoutId: id });
+                    }}
+                  >
+                    <ExternalLink className="mr-1 h-4 w-4" /> Full detail
+                  </Button>
                   {detail.status === "pending" && (
                     <>
                       <Button size="sm" onClick={() => setDialog({ action: "approve", payout: detail })}>
                         <CheckCircle className="mr-1 h-4 w-4" /> Approve
+                      </Button>
+                      <Button size="sm" variant="outline" onClick={() => setDialog({ action: "compliance-hold", payout: detail })}>
+                        <AlertTriangle className="mr-1 h-4 w-4" /> Compliance Hold
                       </Button>
                       <Button size="sm" variant="outline" onClick={() => setDialog({ action: "hold", payout: detail })}>
                         <PauseCircle className="mr-1 h-4 w-4" /> Hold
@@ -723,6 +736,11 @@ export function PayoutOperationsPage() {
                       <PlayCircle className="mr-1 h-4 w-4" /> Release
                     </Button>
                   )}
+                  {detail.status === "failed" && (
+                    <Button size="sm" variant="outline" onClick={() => setDialog({ action: "release", payout: detail })}>
+                      <RotateCcw className="mr-1 h-4 w-4" /> Retry
+                    </Button>
+                  )}
                   {["pending", "approved", "on-hold"].includes(detail.status) && (
                     <Button size="sm" variant="ghost" onClick={() => setDialog({ action: "cancel", payout: detail })}>
                       Cancel payout
@@ -734,6 +752,18 @@ export function PayoutOperationsPage() {
           )}
         </SheetContent>
       </Sheet>
+
+      {/* Typed-reason bulk hold dialog (PW-06) */}
+      <DestructiveActionDialog
+        dialogId="payout-bulk-hold"
+        open={bulkHoldOpen}
+        onOpenChange={setBulkHoldOpen}
+        variant="custom"
+        title={`Place ${selectedRows.length} selected payout(s) on hold?`}
+        consequence={`Every holdable payout in your selection (${selectedRows.length} rows) will move to on-hold and pause execution until explicitly released.`}
+        reasonLabel="Bulk hold reason (required — written to each payout audit trail)"
+        onConfirm={(reason) => bulkHold(reason)}
+      />
 
       {/* Typed-reason dialog (PW-01: audited mutations only) */}
       <DestructiveActionDialog

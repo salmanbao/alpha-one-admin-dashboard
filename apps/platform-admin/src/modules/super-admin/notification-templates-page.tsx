@@ -17,6 +17,14 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import {
   Dialog,
@@ -195,15 +203,21 @@ export function NotificationTemplatesPage() {
               </div>
               <div>
                 <Label className="text-xs">Channel</Label>
-                <select
+                <Select
                   value={newChannel}
-                  onChange={(e) => setNewChannel(e.target.value as typeof newChannel)}
-                  className="mt-1 w-full rounded-md border border-input bg-background px-2 py-1.5 text-sm"
+                  onValueChange={(v) => setNewChannel(v as typeof newChannel)}
                 >
-                  {Object.entries(channelMeta).map(([ch, meta]) => (
-                    <option key={ch} value={ch}>{meta.label}</option>
-                  ))}
-                </select>
+                  <SelectTrigger className="mt-1 w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {Object.entries(channelMeta).map(([ch, meta]) => (
+                      <SelectItem key={ch} value={ch}>
+                        {meta.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
             </div>
             <DialogFooter>
@@ -254,6 +268,7 @@ export function NotificationTemplatesPage() {
                   const Icon = ch?.icon ?? FileCode;
                   return (
                     <button
+                      type="button"
                       key={tpl.id}
                       onClick={() => openEditor(tpl.id)}
                       className={`w-full text-left px-4 py-3 hover:bg-muted/30 transition-colors ${selectedId === tpl.id ? "bg-muted/50" : ""}`}
@@ -316,19 +331,24 @@ export function NotificationTemplatesPage() {
                   </div>
                 )}
                 <div className="space-y-2">
-                  <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Body</label>
-                  <textarea
+                  <Label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Body</Label>
+                  <Textarea
                     value={editBody}
                     onChange={(e) => setEditBody(e.target.value)}
                     rows={7}
-                    className="w-full rounded-md border bg-background px-3 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-ring"
+                    className="font-mono text-sm"
                   />
                 </div>
                 <div className="space-y-2">
-                  <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Insert Variable</label>
+                  <Label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Insert Variable</Label>
                   <div className="flex flex-wrap gap-1.5">
                     {selected.variables.map((v) => (
-                      <button key={v} onClick={() => insertVariable(v)} className="rounded bg-muted px-2 py-0.5 text-[10px] font-mono hover:bg-muted/70">
+                      <button
+                        type="button"
+                        key={v}
+                        onClick={() => insertVariable(v)}
+                        className="rounded bg-muted px-2 py-0.5 text-[10px] font-mono hover:bg-muted/70"
+                      >
                         {`{{${v}}}`}
                       </button>
                     ))}

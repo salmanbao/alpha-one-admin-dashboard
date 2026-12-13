@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import {
   Dialog,
   DialogContent,
@@ -14,17 +15,41 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { DataTable, type Column } from "@/components/platform/data-table";
 import { StatusBadge, formatCurrency } from "@/components/platform/status";
-import { useInvoices } from "@/lib/platform/invoice-store";
+import {
+  useInvoices,
+  recordPayment,
+  cancelInvoice,
+  addInvoiceLine,
+  updateInvoiceDetails,
+  removeInvoiceLine,
+  type Invoice,
+  type InvoiceLine,
+} from "@/lib/platform/invoice-store";
 import { useTenants } from "@/lib/platform/tenant-store";
-import { usePlans } from "@/lib/platform/plan-catalog-store";
 import { toast } from "@/hooks/use-toast";
-import { updateInvoiceStatus, recordPayment, cancelInvoice, addInvoiceLine, createInvoice } from "@/lib/platform/invoice-store";
 import { recordAudit } from "@/lib/platform/console-store";
 import { usePlatform } from "@/lib/platform/platform-context";
-import { ArrowLeft, DollarSign, FileText, Clock, X } from "lucide-react";
+import { ArrowLeft, FileText, Clock, X, Plus, Trash2, Pencil } from "lucide-react";
 
 interface InvoiceLineForm {
   description: string;
@@ -37,45 +62,35 @@ export function InvoiceDetailPage({
 }: {
   params?: Record<string, string>;
 }) {
-  const invoiceId = params?.invoiceId ?? params?.id; // platform-billing passes `id`
+  const invoiceId = params?.invoiceId ?? params?.id;
   const invoices = useInvoices();
-  const [invoice, setInvoice] = useState<ReturnType<typeof useInvoices>[0] | undefined>(undefined);
-  const [lines, setLines] = useState<any[]>([]);
+  const invoice = useMemo(
+    () => (invoiceId ? invoices.find((i) => i.id === invoiceId) : undefined),
+    [invoiceId, invoices],
+  );
+
   const [form, setForm] = useState<InvoiceLineForm>({
     description: "",
     quantity: 1,
     unitPrice: 0,
   });
-  const [isEditing, setIsEditing] = useState(false);
+  const [addLineOpen, setAddLineOpen] = useState(false);
+  const [editMetaOpen, setEditMetaOpen] = useState(false);
+  const [editDueDate, setEditDueDate] = useState("");
+  const [editCurrency, setEditCurrency] = useState("USD");
+  const [editStatus, setEditStatus] = useState<Invoice["status"]>("draft");
+  const [editNotes, setEditNotes] = useState("");
   const [showPaymentDialog, setShowPaymentDialog] = useState(false);
   const [paymentAmount, setPaymentAmount] = useState(0);
+  const [cancelConfirmOpen, setCancelConfirmOpen] = useState(false);
+  const [removingLine, setRemovingLine] = useState<InvoiceLine | null>(null);
 
-  // Find tenant
   const tenants = useTenants();
   const tenant = useMemo(() => {
     if (!invoice) return undefined;
     return tenants.find((t) => t.id === invoice.tenantId);
-  }, [invoice?.tenantId, tenants]);
+  }, [invoice, tenants]);
 
-  const plans = usePlans();
-  const plan = useMemo(() => {
-    if (!tenant) return undefined;
-    return plans.find((p) => p.id === tenant.plan);
-  }, [tenant?.plan, plans]);
-
-  // Load invoice on mount
-  useEffect(() => {
-    if (invoiceId) {
-      const loaded = invoices.find((i) => i.id === invoiceId);
-      if (loaded) {
-        setInvoice(loaded);
-        setLines(loaded.lines);
-      }
-    }
-  }, [invoiceId, invoices]);
-
-  // S4/F5 (V5) — opening an invoice detail writes a console audit row, so
-  // billing access is traceable like every other permission-gated surface.
   const { user, navigate } = usePlatform();
   const auditedForRef = useRef<string | null>(null);
   useEffect(() => {
@@ -89,13 +104,6 @@ export function InvoiceDetailPage({
       detail: `Opened invoice ${invoice.id} (${invoice.status}) from platform billing`,
     });
   }, [invoice, user.name]);
-
-  // Re-derive lines when invoice changes
-  useEffect(() => {
-    if (invoice) {
-      setLines(invoice.lines);
-    }
-  }, [invoice?.id]);
 
   if (!invoice) {
     return (
@@ -150,50 +158,72 @@ export function InvoiceDetailPage({
     );
   }
 
+  const lines = invoice.lines;
   const subtotal = lines.reduce((sum, line) => sum + line.amount, 0);
   const tax = Math.round(subtotal * 0.18);
   const total = Math.round(subtotal * 1.18);
 
-  const columns: Column<any>[] = [
+  const openEditMeta = () => {
+    setEditDueDate(invoice.dueDate);
+    setEditCurrency(invoice.currency);
+    setEditStatus(invoice.status);
+    setEditNotes(invoice.notes ?? "");
+    setEditMetaOpen(true);
+  };
+
+  const columns: Column<InvoiceLine>[] = [
     { key: "description", header: "Description", cell: (l) => <span className="font-medium">{l.description}</span>, sortValue: (l) => l.description },
     { key: "quantity", header: "Qty", cell: (l) => <span className="text-right tabular-nums">{l.quantity}</span>, sortValue: (l) => l.quantity, numeric: true },
-    { key: "unitPrice", header: "Unit Price", cell: (l) => <span className="tabular-nums text-right">{formatCurrency(l.unitPrice)}</span>, sortValue: (l) => l.unitPrice, numeric: true },
-    { key: "amount", header: "Amount", cell: (l) => <span className="tabular-nums font-bold text-right">{formatCurrency(l.amount)}</span>, sortValue: (l) => l.amount, numeric: true },
+    { key: "unitPrice", header: "Unit Price", cell: (l) => <span className="tabular-nums text-right">{formatCurrency(l.unitPrice, invoice.currency)}</span>, sortValue: (l) => l.unitPrice, numeric: true },
+    { key: "amount", header: "Amount", cell: (l) => <span className="tabular-nums font-bold text-right">{formatCurrency(l.amount, invoice.currency)}</span>, sortValue: (l) => l.amount, numeric: true },
+    {
+      key: "actions",
+      header: "",
+      cell: (l) => (
+        <Button
+          size="sm"
+          variant="ghost"
+          className="h-7 px-2 text-xs text-destructive hover:text-destructive"
+          onClick={(e) => {
+            e.stopPropagation();
+            setRemovingLine(l);
+          }}
+        >
+          <Trash2 className="h-3.5 w-3.5" />
+        </Button>
+      ),
+    },
   ];
-
-  const planPrice = tenant ? (tenant.plan === "enterprise" ? 12000 : tenant.plan === "scale" ? 4900 : tenant.plan === "growth" ? 1900 : 890) : 0;
 
   return (
     <Page>
       <PageHeader
         title={`Invoice #${invoice.invoiceNumber}`}
-        description={tenant?.name ? `Tenant: ${tenant.name}` : ""}
+        description={tenant?.name ? `Tenant: ${tenant.name}` : `Tenant: ${invoice.tenantName}`}
         actions={
-          <>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => setIsEditing(true)}
-              className="mr-2"
-            >
-              <FileText className="mr-1 h-3 w-3" /> Edit
+          <div className="flex flex-wrap items-center gap-2">
+            <Button size="sm" variant="outline" onClick={() => navigate("platform-billing")}>
+              <ArrowLeft className="mr-1 h-3 w-3" /> Billing
             </Button>
-            <Button
-              size="sm"
-              variant="destructive"
-              onClick={() => {
-                const result = cancelInvoice(invoice.id);
-                toast({ title: result.title, description: result.description });
-              }}
-            >
-              <X className="mr-1 h-3 w-3" /> Cancel
+            <Button size="sm" variant="outline" onClick={openEditMeta}>
+              <Pencil className="mr-1 h-3 w-3" /> Edit
             </Button>
-          </>
+            {invoice.status !== "cancelled" && (
+              <Button size="sm" variant="destructive" onClick={() => setCancelConfirmOpen(true)}>
+                <X className="mr-1 h-3 w-3" /> Cancel Invoice
+              </Button>
+            )}
+          </div>
         }
       />
       <PageContent>
-        <Card>
-          <CardHeader className="pb-2"><span className="text-sm font-medium">Invoice Details</span></CardHeader>
+        <Card className="mb-4">
+          <CardHeader className="pb-2 flex flex-row items-center justify-between">
+            <span className="text-sm font-medium">Invoice Details</span>
+            <StatusBadge tone={invoice.status === "paid" ? "success" : invoice.status === "past due" || invoice.status === "disputed" ? "danger" : invoice.status === "cancelled" ? "muted" : "info"}>
+              {invoice.status}
+            </StatusBadge>
+          </CardHeader>
           <CardContent className="grid grid-cols-2 gap-4 text-sm">
             <div>
               <Label htmlFor="invoice-number">Invoice #</Label>
@@ -223,15 +253,6 @@ export function InvoiceDetailPage({
               />
             </div>
             <div>
-              <Label htmlFor="status">Status</Label>
-              <Input
-                id="status"
-                value={invoice.status}
-                readOnly
-                className="bg-transparent border-0 text-muted-foreground"
-              />
-            </div>
-            <div>
               <Label htmlFor="currency">Currency</Label>
               <Input
                 id="currency"
@@ -240,167 +261,311 @@ export function InvoiceDetailPage({
                 className="bg-transparent border-0 text-muted-foreground"
               />
             </div>
-            <div className="col-span-2">
-              <Label htmlFor="subtotal">Subtotal</Label>
-              <span className="mt-1 font-bold tabular-nums">{formatCurrency(subtotal)}</span>
+            {invoice.notes && (
+              <div className="col-span-2 rounded-md border bg-muted/30 p-3">
+                <Label className="text-xs text-muted-foreground">Notes</Label>
+                <p className="mt-1 text-xs">{invoice.notes}</p>
+              </div>
+            )}
+            <div className="col-span-2 flex justify-between border-t pt-3">
+              <span className="text-muted-foreground">Subtotal</span>
+              <span className="font-semibold tabular-nums">{formatCurrency(subtotal, invoice.currency)}</span>
             </div>
-            <div className="col-span-2">
-              <Label htmlFor="tax">Tax (18%)</Label>
-              <span className="mt-1 text-muted-foreground">{formatCurrency(tax)}</span>
+            <div className="col-span-2 flex justify-between">
+              <span className="text-muted-foreground">Tax (18%)</span>
+              <span className="text-muted-foreground tabular-nums">{formatCurrency(tax, invoice.currency)}</span>
             </div>
-            <div className="col-span-2 border-t border-b border-muted/20 pt-4 pb-4">
-              <Label htmlFor="total">Total</Label>
-              <span className="mt-1 font-bold text-foreground tabular-nums">{formatCurrency(total)}</span>
+            <div className="col-span-2 flex justify-between border-t border-b py-3">
+              <span className="font-semibold">Total</span>
+              <span className="font-bold text-foreground tabular-nums">{formatCurrency(total, invoice.currency)}</span>
             </div>
           </CardContent>
         </Card>
 
         <Card>
-          <CardHeader className="pb-2"><span className="text-sm font-medium">Line Items</span></CardHeader>
+          <CardHeader className="pb-2 flex flex-row items-center justify-between">
+            <span className="text-sm font-medium">Line Items</span>
+            <Button size="sm" variant="outline" onClick={() => setAddLineOpen(true)}>
+              <Plus className="mr-1 h-3.5 w-3.5" /> Add Line
+            </Button>
+          </CardHeader>
           <CardContent>
-            {lines.length === 0 ? (
-              <p className="p-4 text-muted-foreground">No line items</p>
-            ) : (
-              <DataTable
-                columns={columns}
-                data={lines}
-                rowKey={(l) => l.id}
-                searchPlaceholder="Search lines…"
-                emptyTitle="No line items"
-                emptyDescription="Lines appear here after adding."
-              />
-            )}
+            <DataTable
+              columns={columns}
+              data={lines}
+              rowKey={(l) => l.id}
+              searchPlaceholder="Search lines…"
+              emptyTitle="No line items"
+              emptyDescription="Lines appear here after adding."
+            />
           </CardContent>
         </Card>
 
         {/* Action toolbar */}
         <div className="mt-6 flex gap-3">
           <Button
-            onClick={() => setShowPaymentDialog(true)}
+            onClick={() => {
+              setPaymentAmount(total);
+              setShowPaymentDialog(true);
+            }}
             variant="outline"
           >
             <Clock className="mr-1 h-3 w-3" /> Record Payment
           </Button>
           <Button
-            onClick={() => setIsEditing(true)}
+            onClick={() => setAddLineOpen(true)}
             variant="outline"
           >
-            <FileText className="mr-1 h-3 w-3" /> Add Line
+            <Plus className="mr-1 h-3 w-3" /> Add Line
           </Button>
         </div>
 
-        {/* Payment Dialog */}
-        {showPaymentDialog && (
-          <Dialog open={showPaymentDialog} onOpenChange={setShowPaymentDialog}>
-            <DialogContent className="p-6">
+        {/* Edit Metadata Dialog */}
+        <Dialog open={editMetaOpen} onOpenChange={setEditMetaOpen}>
+          <DialogContent className="sm:max-w-md">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const res = updateInvoiceDetails(invoice.id, {
+                  dueDate: editDueDate,
+                  currency: editCurrency,
+                  status: editStatus,
+                  notes: editNotes.trim() || undefined,
+                });
+                toast({ title: res.title, description: res.description });
+                setEditMetaOpen(false);
+              }}
+            >
               <DialogHeader>
-                <DialogTitle>Record Payment</DialogTitle>
+                <DialogTitle>Edit Invoice #{invoice.invoiceNumber}</DialogTitle>
                 <DialogDescription>
-                  Apply a payment against this invoice
+                  Update billing metadata, status, or operator notes.
                 </DialogDescription>
               </DialogHeader>
-              <div className="mt-4">
-                <Label>Amount</Label>
+              <div className="space-y-3 py-4">
+                <div>
+                  <Label htmlFor="edit-due-date">Due Date</Label>
+                  <Input
+                    id="edit-due-date"
+                    type="date"
+                    value={editDueDate}
+                    onChange={(e) => setEditDueDate(e.target.value)}
+                    required
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <Label>Currency</Label>
+                    <Select value={editCurrency} onValueChange={setEditCurrency}>
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="USD">USD</SelectItem>
+                        <SelectItem value="EUR">EUR</SelectItem>
+                        <SelectItem value="GBP">GBP</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div>
+                    <Label>Status</Label>
+                    <Select value={editStatus} onValueChange={(v) => setEditStatus(v as Invoice["status"])}>
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="draft">draft</SelectItem>
+                        <SelectItem value="sent">sent</SelectItem>
+                        <SelectItem value="paid">paid</SelectItem>
+                        <SelectItem value="past due">past due</SelectItem>
+                        <SelectItem value="disputed">disputed</SelectItem>
+                        <SelectItem value="cancelled">cancelled</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+                <div>
+                  <Label htmlFor="edit-notes">Invoice Notes</Label>
+                  <Textarea
+                    id="edit-notes"
+                    rows={3}
+                    value={editNotes}
+                    onChange={(e) => setEditNotes(e.target.value)}
+                    placeholder="Optional PO number, wire instructions, or adjustment memo…"
+                  />
+                </div>
+              </div>
+              <DialogFooter>
+                <Button type="button" variant="outline" onClick={() => setEditMetaOpen(false)}>Cancel</Button>
+                <Button type="submit">Save Changes</Button>
+              </DialogFooter>
+            </form>
+          </DialogContent>
+        </Dialog>
+
+        {/* Payment Dialog */}
+        <Dialog open={showPaymentDialog} onOpenChange={setShowPaymentDialog}>
+          <DialogContent className="p-6">
+            <DialogHeader>
+              <DialogTitle>Record Payment</DialogTitle>
+              <DialogDescription>
+                Apply a payment against invoice {invoice.invoiceNumber}
+              </DialogDescription>
+            </DialogHeader>
+            <div className="mt-4 space-y-1.5">
+              <Label>Amount ({invoice.currency})</Label>
+              <Input
+                type="number"
+                min={1}
+                value={paymentAmount}
+                onChange={(e) => setPaymentAmount(Number(e.target.value) || 0)}
+                className="w-full"
+              />
+            </div>
+            <DialogFooter className="justify-end gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setShowPaymentDialog(false)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                disabled={paymentAmount <= 0}
+                onClick={() => {
+                  const result = recordPayment(invoice.id, paymentAmount);
+                  toast({ title: result.title, description: result.description });
+                  setPaymentAmount(0);
+                  setShowPaymentDialog(false);
+                }}
+              >
+                Record Payment
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Add Line Dialog */}
+        <Dialog open={addLineOpen} onOpenChange={setAddLineOpen}>
+          <DialogContent className="p-6">
+            <DialogHeader>
+              <DialogTitle>Add Line Item</DialogTitle>
+              <DialogDescription>Add a new line item to invoice {invoice.invoiceNumber}</DialogDescription>
+            </DialogHeader>
+            <div className="grid grid-cols-2 gap-4 mt-4">
+              <div className="col-span-2">
+                <Label>Description</Label>
                 <Input
-                  type="number"
-                  value={paymentAmount}
-                  onChange={(e) => setPaymentAmount(Number(e.target.value) || 0)}
+                  value={form.description}
+                  onChange={(e) =>
+                    setForm({ ...form, description: e.target.value })
+                  }
+                  placeholder="e.g. Dedicated bridge overage"
                   className="w-full"
                 />
               </div>
-              <DialogFooter className="justify-end gap-2">
-                <Button
-                  type="button"
-                  onClick={() => {
-                    const result = recordPayment(invoice.id, paymentAmount);
-                    toast({ title: result.title, description: result.description });
-                    setPaymentAmount(0);
-                    setShowPaymentDialog(false);
-                  }}
-                >
-                  Record
-                </Button>
-                <Button
-                  type="button"
-                  onClick={() => setShowPaymentDialog(false)}
-                >
-                  Cancel
-                </Button>
-              </DialogFooter>
-            </DialogContent>
-          </Dialog>
-        )}
-
-        {/* Add Line Dialog */}
-        {isEditing && (
-          <Dialog open={isEditing} onOpenChange={setIsEditing}>
-            <DialogContent className="p-6">
-              <DialogHeader>
-                <DialogTitle>Add Line Item</DialogTitle>
-                <DialogDescription>Add a new line item to the invoice</DialogDescription>
-              </DialogHeader>
-              <div className="grid grid-cols-2 gap-4 mt-4">
-                <div>
-                  <Label>Description</Label>
-                  <Input
-                    value={form.description}
-                    onChange={(e) =>
-                      setForm({ ...form, description: e.target.value })
-                    }
-                    className="w-full"
-                  />
-                </div>
-                <div>
-                  <Label>Quantity</Label>
-                  <Input
-                    type="number"
-                    value={form.quantity}
-                    onChange={(e) =>
-                      setForm({ ...form, quantity: Number(e.target.value) || 1 })
-                    }
-                    className="w-full"
-                  />
-                </div>
-                <div>
-                  <Label>Unit Price</Label>
-                  <Input
-                    type="number"
-                    value={form.unitPrice}
-                    onChange={(e) =>
-                      setForm({ ...form, unitPrice: Number(e.target.value) || 0 })
-                    }
-                    className="w-full"
-                  />
-                </div>
+              <div>
+                <Label>Quantity</Label>
+                <Input
+                  type="number"
+                  min={1}
+                  value={form.quantity}
+                  onChange={(e) =>
+                    setForm({ ...form, quantity: Number(e.target.value) || 1 })
+                  }
+                  className="w-full"
+                />
               </div>
-              <DialogFooter className="justify-end gap-2">
-                <Button
-                  type="button"
-                  onClick={() => {
-                    const result = addInvoiceLine(invoice.id, {
-                      description: form.description,
-                      quantity: form.quantity,
-                      unitPrice: form.unitPrice,
-                      amount: form.quantity * form.unitPrice,
-                    });
-                    toast({ title: result.title, description: result.description });
-                    setLines(result.invoice.lines);
-                    setForm({ description: "", quantity: 1, unitPrice: 0 });
-                    setIsEditing(false);
-                  }}
-                >
-                  Add
-                </Button>
-                <Button
-                  type="button"
-                  onClick={() => setIsEditing(false)}
-                >
-                  Cancel
-                </Button>
-              </DialogFooter>
-            </DialogContent>
-          </Dialog>
-        )}
+              <div>
+                <Label>Unit Price</Label>
+                <Input
+                  type="number"
+                  min={0}
+                  step="0.01"
+                  value={form.unitPrice}
+                  onChange={(e) =>
+                    setForm({ ...form, unitPrice: Number(e.target.value) || 0 })
+                  }
+                  className="w-full"
+                />
+              </div>
+            </div>
+            <DialogFooter className="justify-end gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setAddLineOpen(false)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                disabled={!form.description.trim()}
+                onClick={() => {
+                  const result = addInvoiceLine(invoice.id, {
+                    description: form.description.trim(),
+                    quantity: form.quantity,
+                    unitPrice: form.unitPrice,
+                    amount: form.quantity * form.unitPrice,
+                  });
+                  toast({ title: result.title, description: result.description });
+                  setForm({ description: "", quantity: 1, unitPrice: 0 });
+                  setAddLineOpen(false);
+                }}
+              >
+                Add Line
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Cancel Invoice Confirmation */}
+        <AlertDialog open={cancelConfirmOpen} onOpenChange={setCancelConfirmOpen}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Cancel Invoice #{invoice.invoiceNumber}?</AlertDialogTitle>
+              <AlertDialogDescription>
+                Marks this invoice cancelled in the billing ledger and writes an audit entry. This affects tenant billing reconciliation for {invoice.tenantName}.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Keep Invoice</AlertDialogCancel>
+              <AlertDialogAction
+                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                onClick={() => {
+                  const result = cancelInvoice(invoice.id);
+                  toast({ title: result.title, description: result.description });
+                  setCancelConfirmOpen(false);
+                }}
+              >
+                Cancel Invoice
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+
+        {/* Remove Line Confirmation */}
+        <AlertDialog open={removingLine !== null} onOpenChange={(o) => !o && setRemovingLine(null)}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Remove Line Item?</AlertDialogTitle>
+              <AlertDialogDescription>
+                Removes &ldquo;{removingLine?.description}&rdquo; ({formatCurrency(removingLine?.amount ?? 0, invoice.currency)}) from invoice {invoice.invoiceNumber} and recalculates tax and total.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogAction
+                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                onClick={() => {
+                  if (!removingLine) return;
+                  const result = removeInvoiceLine(invoice.id, removingLine.id);
+                  toast({ title: result.title, description: result.description });
+                  setRemovingLine(null);
+                }}
+              >
+                Remove Line
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </PageContent>
     </Page>
   );

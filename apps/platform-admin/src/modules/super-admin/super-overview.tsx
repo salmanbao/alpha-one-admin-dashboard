@@ -547,22 +547,27 @@ export function SuperAdminOverviewPage() {
                   {sortedTenants.map((t: any) => (
                     <div
                       key={t.id}
-                      className="flex items-center gap-3 p-2 rounded bg-muted/60 hover:bg-muted transition cursor-pointer"
-                      onClick={() => navigate("tenant-detail", { id: t.id })}
+                      className="flex items-center gap-3 p-2 rounded bg-muted/60 hover:bg-muted transition"
                     >
-                      <div className="h-8 w-8 rounded-sm" style={{ background: t.branding.primaryColor }} />
-                      <div className="flex-1">
-                        <p className="font-medium truncate">{t.name}</p>
-                        <p className="text-xs">
-                          <StatusBadge tone={tenantStatusTone(t.status)}>
-                            {t.status}
-                          </StatusBadge> · {tenantHealthScore(t).score}
-                        </p>
-                        <p className="text-xs text-muted-foreground">
-                          {tenantHealthScore(t).recommendations?.[0] || "No recommendation"}
-                        </p>
-                      </div>
-                      <Button size="sm" variant="ghost" onClick={(e) => { e.stopPropagation(); navigate("tenant-view-as", { tenantId: t.id }); }}>
+                      <button
+                        type="button"
+                        className="flex flex-1 min-w-0 items-center gap-3 text-left"
+                        onClick={() => navigate("tenant-detail", { id: t.id })}
+                      >
+                        <div className="h-8 w-8 rounded-sm shrink-0" style={{ background: t.branding.primaryColor }} />
+                        <div className="flex-1 min-w-0">
+                          <p className="font-medium truncate">{t.name}</p>
+                          <p className="text-xs">
+                            <StatusBadge tone={tenantStatusTone(t.status)}>
+                              {t.status}
+                            </StatusBadge> · {tenantHealthScore(t).score}
+                          </p>
+                          <p className="text-xs text-muted-foreground truncate">
+                            {tenantHealthScore(t).recommendations?.[0] || "No recommendation"}
+                          </p>
+                        </div>
+                      </button>
+                      <Button size="sm" variant="ghost" onClick={() => navigate("tenant-view-as", { tenantId: t.id })}>
                         View As
                       </Button>
                     </div>

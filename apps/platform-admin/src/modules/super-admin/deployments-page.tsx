@@ -21,23 +21,33 @@ import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/platform/status";
 import { PLATFORM_FACTS } from "@/lib/platform/operations-signals";
 import { SensitiveActionDialog } from "@/components/platform/sensitive-action-dialog";
-import { GitBranch, CheckCircle2, Clock, ArrowDownCircle, Container, GitCommit } from "lucide-react";
+import { GitBranch, CheckCircle2, ArrowDownCircle, Container, GitCommit } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useDeploymentsState, readDeployments, type Deployment } from "@/lib/platform/deployments-store";
-import { usePlatform } from "@/lib/platform/platform-context";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 
 export function DeploymentsPage() {
-  const { user } = usePlatform();
+  const deploymentsState = useDeploymentsState();
   const { data: loadedData, loading, error, retry } = useAsyncMock(
     () => mockAsync(() => readDeployments(), { delayMs: 450 }),
     [],
   );
-  const deployments = loadedData ?? [];
+  const deployments = useMemo(
+    () => (loadedData !== undefined ? readDeployments() : []),
+    [loadedData, deploymentsState],
+  );
   const current = deployments.find((d) => d.isCurrent);
 
   const [rollbackOpen, setRollbackOpen] = useState(false);
   const [rollbackTarget, setRollbackTarget] = useState<Deployment | null>(null);
+  const [inspectedDeployment, setInspectedDeployment] = useState<Deployment | null>(null);
 
   const handleRollback = (d: Deployment) => {
     setRollbackTarget(d);
@@ -110,11 +120,16 @@ export function DeploymentsPage() {
                     {d.timestamp} · commit <span className="font-mono">{d.commit}</span> · {d.services} services
                   </p>
                 </div>
-                {!d.isCurrent && d.status !== "failed" && (
-                  <Button size="sm" variant="outline" className="text-xs" onClick={() => handleRollback(d)}>
-                    <ArrowDownCircle className="mr-1 h-3 w-3" /> Rollback
+                <div className="flex items-center gap-2">
+                  <Button size="sm" variant="ghost" className="text-xs" onClick={() => setInspectedDeployment(d)}>
+                    Inspect
                   </Button>
-                )}
+                  {!d.isCurrent && d.status !== "failed" && (
+                    <Button size="sm" variant="outline" className="text-xs" onClick={() => handleRollback(d)}>
+                      <ArrowDownCircle className="mr-1 h-3 w-3" /> Rollback
+                    </Button>
+                  )}
+                </div>
               </div>
             ))}
           </CardContent>
@@ -171,6 +186,65 @@ export function DeploymentsPage() {
           setRollbackTarget(null);
         }}
       />
+
+      <Sheet
+        open={inspectedDeployment !== null}
+        onOpenChange={(open) => !open && setInspectedDeployment(null)}
+      >
+        <SheetContent className="w-full sm:max-w-md overflow-y-auto">
+          {inspectedDeployment && (
+            <>
+              <SheetHeader>
+                <SheetTitle className="flex items-center gap-2">
+                  {inspectedDeployment.version}
+                  {inspectedDeployment.isCurrent && (
+                    <Badge variant="outline" className="text-[10px] border-emerald-500/30 text-emerald-700">
+                      CURRENT
+                    </Badge>
+                  )}
+                </SheetTitle>
+                <SheetDescription>
+                  Deployed {inspectedDeployment.timestamp} · status {inspectedDeployment.status}
+                </SheetDescription>
+              </SheetHeader>
+              <div className="mt-4 space-y-3 text-xs">
+                <div className="rounded-md border p-3 space-y-2">
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">Git commit</span>
+                    <span className="font-mono font-medium">{inspectedDeployment.commit}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">Image digest</span>
+                    <span className="font-mono font-medium">{inspectedDeployment.digest}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">Services bundled</span>
+                    <span className="font-medium tabular-nums">{inspectedDeployment.services}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">Release status</span>
+                    <span className="font-medium capitalize">{inspectedDeployment.status}</span>
+                  </div>
+                </div>
+                {!inspectedDeployment.isCurrent && inspectedDeployment.status !== "failed" && (
+                  <Button
+                    className="w-full"
+                    variant="outline"
+                    onClick={() => {
+                      const target = inspectedDeployment;
+                      setInspectedDeployment(null);
+                      handleRollback(target);
+                    }}
+                  >
+                    <ArrowDownCircle className="mr-1.5 h-3.5 w-3.5" />
+                    Initiate Rollback to {inspectedDeployment.version}
+                  </Button>
+                )}
+              </div>
+            </>
+          )}
+        </SheetContent>
+      </Sheet>
     </Page>
   );
 }

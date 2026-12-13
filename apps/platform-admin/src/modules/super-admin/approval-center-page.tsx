@@ -93,7 +93,7 @@ export function ApprovalCenterPage() {
     error,
     retry,
   } = useAsyncMock(() => mockAsync(() => true, { delayMs: 400 }), []);
-  const { user } = usePlatform();
+  const { user, router } = usePlatform();
   const store = useConsoleStore();
   const approvals = useApprovalRequests();
 
@@ -106,7 +106,8 @@ export function ApprovalCenterPage() {
   const [detail, setDetail] = useState<string>(ACTION_PRESETS[0].detail);
 
   const deepLinkRequestId =
-    typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("request") : null;
+    router.params.request ??
+    (typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("request") : null);
 
   useEffect(() => {
     if (deepLinkRequestId) {

@@ -1,22 +1,30 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
 import { Card, CardContent } from "@/components/ui/card";
-import { DataTable, type Column } from "@/components/platform/data-table";
+import { DataTable } from "@/components/platform/data-table";
 import { usePayouts } from "@/lib/platform/payout-store";
 import { tenants as allTenants } from "@/lib/platform/mock-data";
 import { formatCurrency } from "@/components/platform/status";
-import { DollarSign, AlertTriangle, Globe, Download } from "lucide-react";
+import { DollarSign, AlertTriangle, Globe, Download, ExternalLink } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { exportToCsv } from "@/lib/platform/export-utils";
 import { recordAudit } from "@/lib/platform/console-store";
 import { toast } from "@/hooks/use-toast";
 
 export function PayoutCurrencyExposurePage() {
-  const { user } = usePlatform();
+  const { user, navigate } = usePlatform();
   const payouts = usePayouts();
+  const [selectedCurrency, setSelectedCurrency] = useState<string | null>(null);
 
   const allPayouts = useMemo(() => payouts, [payouts]);
 
@@ -190,6 +198,7 @@ export function PayoutCurrencyExposurePage() {
               }]}
               data={byCurrency}
               rowKey={(c) => c.currency}
+              onRowClick={(c) => setSelectedCurrency(c.currency)}
               pageSize={20}
               emptyTitle="No payout data"
               emptyDescription="No payouts available to analyze."
@@ -223,6 +232,7 @@ export function PayoutCurrencyExposurePage() {
                 }]}
                 data={byTenantCurrency}
                 rowKey={(c) => `${c.tenantId}:${c.currency}`}
+                onRowClick={(c) => navigate("tenant-detail", { id: c.tenantId })}
                 pageSize={25}
                 emptyTitle="No data"
                 emptyDescription="No tenant-currency data available."
@@ -244,6 +254,85 @@ export function PayoutCurrencyExposurePage() {
           </ul>
         </div>
       </PageContent>
+
+      <Sheet
+        open={selectedCurrency !== null}
+        onOpenChange={(open) => !open && setSelectedCurrency(null)}
+      >
+        <SheetContent className="w-full sm:max-w-lg overflow-y-auto">
+          {selectedCurrency && (() => {
+            const entry = byCurrency.find((c) => c.currency === selectedCurrency);
+            if (!entry) return null;
+            const tenantRows = byTenantCurrency.filter((t) => t.currency === selectedCurrency);
+            return (
+              <>
+                <SheetHeader>
+                  <SheetTitle>{entry.currency} Exposure Breakdown</SheetTitle>
+                  <SheetDescription>
+                    {entry.tenants.size} tenants · Total {formatCurrency(entry.totalAmount, entry.currency)}
+                  </SheetDescription>
+                </SheetHeader>
+                <div className="mt-4 space-y-4">
+                  <div className="grid grid-cols-2 gap-2 text-xs">
+                    <div className="rounded-md border p-2.5">
+                      <p className="text-muted-foreground">Paid ({entry.paidCount})</p>
+                      <p className="font-mono font-semibold text-emerald-600">{formatCurrency(entry.paidAmount, entry.currency)}</p>
+                    </div>
+                    <div className="rounded-md border p-2.5">
+                      <p className="text-muted-foreground">Pending ({entry.pendingCount})</p>
+                      <p className="font-mono font-semibold text-amber-600">{formatCurrency(entry.pendingAmount, entry.currency)}</p>
+                    </div>
+                    <div className="rounded-md border p-2.5">
+                      <p className="text-muted-foreground">Processing ({entry.processingCount})</p>
+                      <p className="font-mono font-semibold text-blue-600">{formatCurrency(entry.processingAmount, entry.currency)}</p>
+                    </div>
+                    <div className="rounded-md border p-2.5">
+                      <p className="text-muted-foreground">Rejected ({entry.rejectedCount})</p>
+                      <p className="font-mono font-semibold text-rose-600">{formatCurrency(entry.rejectedAmount, entry.currency)}</p>
+                    </div>
+                  </div>
+                  <div>
+                    <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Tenants in {entry.currency}</h4>
+                    <div className="space-y-1.5">
+                      {tenantRows.map((tr) => (
+                        <div key={tr.tenantId} className="flex items-center justify-between rounded-md border px-3 py-2 text-xs">
+                          <div>
+                            <p className="font-medium">{tr.tenantName}</p>
+                            <p className="text-muted-foreground">{tr.count} payouts</p>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <span className="font-mono font-medium">{formatCurrency(tr.amount, tr.currency)}</span>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => {
+                                setSelectedCurrency(null);
+                                navigate("tenant-detail", { id: tr.tenantId });
+                              }}
+                            >
+                              Tenant
+                            </Button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                  <Button
+                    className="w-full"
+                    onClick={() => {
+                      setSelectedCurrency(null);
+                      navigate("payout-operations");
+                    }}
+                  >
+                    <ExternalLink className="mr-1.5 h-3.5 w-3.5" />
+                    Open Payout Operations
+                  </Button>
+                </div>
+              </>
+            );
+          })()}
+        </SheetContent>
+      </Sheet>
     </Page>
   );
 }

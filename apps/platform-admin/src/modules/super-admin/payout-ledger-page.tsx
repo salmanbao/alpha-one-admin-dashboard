@@ -79,7 +79,7 @@ function ageMinutes(iso: string): number {
 }
 
 export function PayoutLedgerPage() {
-  const { user } = usePlatform();
+  const { navigate } = usePlatform();
   const entries = useLedger();
 
   // Filters
@@ -104,7 +104,7 @@ export function PayoutLedgerPage() {
     });
   }, [entries, tenantFilter, typeFilter, search, dateFrom, dateTo]);
 
-  const totals = useMemo(() => getLedgerTotals(tenantFilter === "all" ? undefined : tenantFilter), [tenantFilter]);
+  const totals = useMemo(() => getLedgerTotals(tenantFilter === "all" ? undefined : tenantFilter), [entries, tenantFilter]);
 
   const totalNet = Object.values(totals.byCurrency).reduce((s, b) => s + b.net, 0);
   const totalIn = Object.values(totals.byCurrency).reduce((s, b) => s + b.in, 0);
@@ -356,6 +356,7 @@ export function PayoutLedgerPage() {
               columns={columns}
               data={filtered}
               rowKey={(e) => e.id}
+              onRowClick={(e) => navigate("payout-detail", { payoutId: e.payoutId })}
               pageSize={25}
               searchableText={(e) => `${e.reference} ${e.traderName} ${e.reason}`}
               emptyTitle="No ledger entries"

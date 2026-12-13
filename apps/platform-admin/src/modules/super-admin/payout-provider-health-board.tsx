@@ -13,11 +13,20 @@
  * health fields (latencyMs / errorRatePct / status / config / timestamps).
  */
 
-import { useMemo } from "react";
+import { useMemo, useState, type ComponentType } from "react";
 import { useAsyncMock, mockAsync } from "@/lib/platform/async-mock";
+import { usePlatform } from "@/lib/platform/platform-context";
 import { PageAsyncBoundary } from "@/components/platform/guards";
 import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { StatusBadge } from "@/components/platform/status";
 import { PROVIDERS, type Provider, providerStatusTone } from "@/lib/platform/provider-catalog";
 import {
@@ -27,9 +36,9 @@ import {
   AlertTriangle,
   Fingerprint,
   ShieldCheck,
+  ExternalLink,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import type { ComponentType } from "react";
 
 const PayoutCapabilityIcon: Record<string, ComponentType<{ className?: string }>> = {
   crypto: DollarSign,
@@ -65,6 +74,8 @@ const formatAgo = (at: number): string => {
 };
 
 export function PayoutProviderHealthBoard() {
+  const { navigate } = usePlatform();
+  const [selectedProvider, setSelectedProvider] = useState<Provider | null>(null);
   const {
     data: loadedData,
     loading,
@@ -198,6 +209,17 @@ export function PayoutProviderHealthBoard() {
                         <span className="font-medium">{p.lastFailure.code}</span>
                       </div>
                     )}
+                    <div className="pt-2">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="w-full"
+                        onClick={() => setSelectedProvider(p)}
+                        aria-label={`Inspect ${p.name} rail`}
+                      >
+                        Inspect rail
+                      </Button>
+                    </div>
                   </CardContent>
                 </Card>
               );
@@ -205,6 +227,87 @@ export function PayoutProviderHealthBoard() {
           </div>
         </PageAsyncBoundary>
       </PageContent>
+
+      <Sheet
+        open={selectedProvider !== null}
+        onOpenChange={(open) => !open && setSelectedProvider(null)}
+      >
+        <SheetContent className="w-full sm:max-w-md overflow-y-auto">
+          {selectedProvider && (
+            <>
+              <SheetHeader>
+                <SheetTitle>{selectedProvider.name}</SheetTitle>
+                <SheetDescription>
+                  {selectedProvider.type} · {selectedProvider.payoutCapability} rail
+                </SheetDescription>
+              </SheetHeader>
+              <div className="mt-4 space-y-4 text-xs">
+                <div className="flex items-center justify-between rounded-md border p-3">
+                  <span className="text-muted-foreground">Rail status</span>
+                  <StatusBadge tone={providerStatusTone(selectedProvider.status)}>
+                    {selectedProvider.status}
+                  </StatusBadge>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="rounded-md border p-2.5">
+                    <p className="text-muted-foreground">Latency</p>
+                    <p className="font-mono text-sm font-semibold">{formatLatency(selectedProvider.latencyMs)}</p>
+                  </div>
+                  <div className="rounded-md border p-2.5">
+                    <p className="text-muted-foreground">Error rate</p>
+                    <p className="font-mono text-sm font-semibold">{formatPct(selectedProvider.errorRatePct)}</p>
+                  </div>
+                  <div className="rounded-md border p-2.5">
+                    <p className="text-muted-foreground">Payouts in flight</p>
+                    <p className="font-mono text-sm font-semibold">{selectedProvider.payoutsInFlight ?? 0}</p>
+                  </div>
+                  <div className="rounded-md border p-2.5">
+                    <p className="text-muted-foreground">Last success</p>
+                    <p className="font-medium">{formatAgo(selectedProvider.lastSuccessAt)}</p>
+                  </div>
+                </div>
+                <div className="rounded-md border p-3 space-y-1">
+                  <p className="font-medium">Credentials & Tenants</p>
+                  <p className="font-mono text-muted-foreground">{selectedProvider.credentialFingerprint}</p>
+                  <p className="text-muted-foreground">
+                    Assigned tenants:{" "}
+                    {(PROVIDER_TENANT_SETS[selectedProvider.id] ?? []).join(", ") || "All configured tenants"}
+                  </p>
+                </div>
+                {selectedProvider.lastFailure && (
+                  <div className="rounded-md border border-rose-300 bg-rose-50/40 p-3 space-y-1 dark:bg-rose-950/20">
+                    <p className="font-medium text-rose-700 dark:text-rose-300">
+                      Last Failure: {selectedProvider.lastFailure.code}
+                    </p>
+                    <p className="text-muted-foreground">Recorded {formatAgo(selectedProvider.lastFailure.at)}</p>
+                  </div>
+                )}
+                <div className="flex flex-col gap-2 pt-2">
+                  <Button
+                    onClick={() => {
+                      setSelectedProvider(null);
+                      navigate("provider-registry");
+                    }}
+                  >
+                    <ExternalLink className="mr-1.5 h-3.5 w-3.5" />
+                    Open Provider Registry
+                  </Button>
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      setSelectedProvider(null);
+                      navigate("payout-operations");
+                    }}
+                  >
+                    <ExternalLink className="mr-1.5 h-3.5 w-3.5" />
+                    Open Payout Operations
+                  </Button>
+                </div>
+              </div>
+            </>
+          )}
+        </SheetContent>
+      </Sheet>
     </Page>
   );
 }

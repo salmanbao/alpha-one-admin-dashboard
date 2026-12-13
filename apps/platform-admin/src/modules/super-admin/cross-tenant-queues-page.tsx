@@ -335,93 +335,27 @@ export function CrossTenantQueuesPage() {
       />
       <PageContent>
         {/* Status chip row — ?queue= filter, mirrors system-health pattern */}
-        {queueFilter ? (
-          <div className="grid gap-2 sm:grid-cols-5 mb-4">
-            <Button
-              key="all"
-              size="sm"
-              variant={queueFilter === "all" ? "default" : "outline"}
-              onClick={() => setQueueFilter("all")}
-            >
-              All
-            </Button>
-            <Button
-              key="kyc"
-              size="sm"
-              variant={queueFilter === "kyc" ? "default" : "outline"}
-              onClick={() => setQueueFilter("kyc")}
-            >
-              KYC
-            </Button>
-            <Button
-              key="risk"
-              size="sm"
-              variant={queueFilter === "risk" ? "default" : "outline"}
-              onClick={() => setQueueFilter("risk")}
-            >
-              Risk
-            </Button>
-            <Button
-              key="payouts"
-              size="sm"
-              variant={queueFilter === "payouts" ? "default" : "outline"}
-              onClick={() => setQueueFilter("payouts")}
-            >
-              Payouts
-            </Button>
-            <Button
-              key="support"
-              size="sm"
-              variant={queueFilter === "support" ? "default" : "outline"}
-              onClick={() => setQueueFilter("support")}
-            >
-              Support
-            </Button>
-          </div>
-        ) : (
-          <div className="grid gap-2 sm:grid-cols-5 mb-4">
-            <Button
-              key="all"
-              size="sm"
-              variant="default"
-              onClick={() => setQueueFilter("all")}
-            >
-              All
-            </Button>
-            <Button
-              key="kyc"
-              size="sm"
-              variant="outline"
-              onClick={() => setQueueFilter("kyc")}
-            >
-              KYC
-            </Button>
-            <Button
-              key="risk"
-              size="sm"
-              variant="outline"
-              onClick={() => setQueueFilter("risk")}
-            >
-              Risk
-            </Button>
-            <Button
-              key="payouts"
-              size="sm"
-              variant="outline"
-              onClick={() => setQueueFilter("payouts")}
-            >
-              Payouts
-            </Button>
-            <Button
-              key="support"
-              size="sm"
-              variant="outline"
-              onClick={() => setQueueFilter("support")}
-            >
-              Support
-            </Button>
-          </div>
-        )}
+        <div className="grid gap-2 sm:grid-cols-5 mb-4">
+          {([
+            { id: "all", label: "All" },
+            { id: "kyc", label: "KYC" },
+            { id: "risk", label: "Risk" },
+            { id: "payouts", label: "Payouts" },
+            { id: "support", label: "Support" },
+          ] as const).map((tab) => {
+            const active = tab.id === "all" ? !queueFilter || queueFilter === "all" : queueFilter === tab.id;
+            return (
+              <Button
+                key={tab.id}
+                size="sm"
+                variant={active ? "default" : "outline"}
+                onClick={() => setQueueFilter(tab.id)}
+              >
+                {tab.label}
+              </Button>
+            );
+          })}
+        </div>
 
         {/* KPI row with filter-aware tone emphasis */}
         <div className="grid gap-3 sm:grid-cols-4 mb-6">
@@ -430,23 +364,28 @@ export function CrossTenantQueuesPage() {
             value={totalKyc}
             icon={Inbox}
             tone={kpiToneOverrides.kyc}
+            onClick={() => setQueueFilter(queueFilter === "kyc" ? "all" : "kyc")}
           />
           <MetricCard
             label="Risk open"
             value={totalRisk}
             icon={ShieldAlert}
             tone={kpiToneOverrides.risk}
+            onClick={() => setQueueFilter(queueFilter === "risk" ? "all" : "risk")}
           />
           <MetricCard
             label="Payouts pending"
             value={totalPayouts}
             icon={Wallet}
             tone={kpiToneOverrides.payouts}
+            onClick={() => setQueueFilter(queueFilter === "payouts" ? "all" : "payouts")}
           />
           <MetricCard
             label="Support open"
             value={totalSupport}
             icon={AlertTriangle}
+            tone={kpiToneOverrides.support}
+            onClick={() => setQueueFilter(queueFilter === "support" ? "all" : "support")}
           />
         </div>
 
@@ -496,9 +435,11 @@ export function CrossTenantQueuesPage() {
                 const oldest = r.oldestAge;
                 if (oldest == null) return null;
                 return (
-                  <div
+                  <button
+                    type="button"
                     key={r.tenant.id}
-                    className="rounded-lg border p-3 text-xs"
+                    onClick={() => navigate("tenant-detail", { id: r.tenant.id })}
+                    className="rounded-lg border p-3 text-left text-xs transition hover:bg-muted/40"
                   >
                     <span className="font-medium text-foreground">
                       {r.tenant.name}</span>
@@ -514,7 +455,7 @@ export function CrossTenantQueuesPage() {
                         </StatusBadge>
                       )}
                     </div>
-                  </div>
+                  </button>
                 );
               })}
             </div>

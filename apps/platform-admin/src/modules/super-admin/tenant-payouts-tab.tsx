@@ -97,7 +97,7 @@ const columns: Column<PayoutLedgerEntry>[] = (() => {
 })();
 
 export function PayoutsTab({ tenantId }: { tenantId: string }) {
-  const { user } = usePlatform();
+  const { navigate } = usePlatform();
   const ledgerEntries = useLedgerForTenant(tenantId);
   const payouts = usePayouts();
   const tenant = allTenants.find((t) => t.id === tenantId);
@@ -117,6 +117,7 @@ export function PayoutsTab({ tenantId }: { tenantId: string }) {
               columns={columns}
               data={ledgerEntries.filter((e) => e.tenantId === tenantId)}
               rowKey={(e) => e.id}
+              onRowClick={(e) => navigate("payout-detail", { payoutId: e.payoutId })}
               pageSize={25}
               searchableText={(e) => `${e.reference} ${e.traderName} ${e.tenantId}`}
               emptyTitle="No payout entries"

@@ -18,7 +18,7 @@ function ageDays(iso: string): number {
 }
 
 export function TimeToFirstPayoutPage() {
-  const { user } = usePlatform();
+  const { user, navigate } = usePlatform();
   const payouts = usePayouts();
 
   const firstPerTenant = useMemo(() => {
@@ -158,6 +158,7 @@ export function TimeToFirstPayoutPage() {
               }]}
               data={tenantData}
               rowKey={(t) => t.tenantId}
+              onRowClick={(t) => navigate("tenant-detail", { id: t.tenantId })}
               pageSize={20}
               emptyTitle="No tenant data"
               emptyDescription="No tenants with payout data found."

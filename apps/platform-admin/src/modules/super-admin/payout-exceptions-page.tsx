@@ -23,6 +23,7 @@ import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform
 import { StatusBadge, formatCurrency } from "@/components/platform/status";
 import { DataTable, type Column } from "@/components/platform/data-table";
 import { DestructiveActionDialog } from "@/components/platform/destructive-action-dialog";
+import { PromptDialog } from "@/components/platform/prompt-dialog";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -31,6 +32,7 @@ import { recordAudit } from "@/lib/platform/console-store";
 import {
   usePayouts,
   retryPayout,
+  holdPayout,
   type PlatformPayout,
   type PayoutFailureReason,
 } from "@/lib/platform/payout-store";
@@ -40,6 +42,8 @@ import {
   BellRing,
   Clock,
   CheckCircle2,
+  PauseCircle,
+  ExternalLink,
 } from "lucide-react";
 
 const FAILURE_LABELS: Record<PayoutFailureReason, string> = {
@@ -61,10 +65,13 @@ function ageDays(iso: string): number {
 }
 
 export function PayoutExceptionsPage() {
-  const { user } = usePlatform();
+  const { navigate, user } = usePlatform();
   const payouts = usePayouts();
 
   const [retryTarget, setRetryTarget] = useState<PlatformPayout | null>(null);
+  const [bulkRetryReason, setBulkRetryReason] = useState<PayoutFailureReason | null>(null);
+  const [escalateTarget, setEscalateTarget] = useState<PlatformPayout | null>(null);
+  const [holdTarget, setHoldTarget] = useState<PlatformPayout | null>(null);
 
   const failed = useMemo(
     () => payouts.filter((p) => p.status === "failed"),
@@ -120,24 +127,25 @@ export function PayoutExceptionsPage() {
     setRetryTarget(null);
   }
 
-  /** PS-03 — per-reason bulk retry. */
-  function bulkRetry(reason: PayoutFailureReason) {
-    const targets = failed.filter((p) => (p.failureReason ?? "other") === reason);
+  /** PS-03 — per-reason bulk retry with required audit reason. */
+  function bulkRetry(reasonCode: PayoutFailureReason, auditReason: string) {
+    const targets = failed.filter((p) => (p.failureReason ?? "other") === reasonCode);
     let ok = 0;
     for (const p of targets) {
-      if (retryPayout(p.id, user.name, `Bulk retry (${FAILURE_LABELS[reason]} — PS-03)`).ok) ok++;
+      if (retryPayout(p.id, user.name, auditReason).ok) ok++;
     }
     toast({
-      title: `Retried ${ok} of ${targets.length} “${FAILURE_LABELS[reason]}” failures`,
+      title: `Retried ${ok} of ${targets.length} “${FAILURE_LABELS[reasonCode]}” failures`,
       description: ok
         ? "Each retry wrote a failed → pending transition and an audit row."
         : "Nothing was retried.",
       variant: ok ? undefined : "destructive",
     });
+    setBulkRetryReason(null);
   }
 
-  /** Escalation — flag the tenant's operators via the audit trail. */
-  function escalate(p: PlatformPayout) {
+  /** Escalation — flag the tenant's operators via the audit trail with an operator note. */
+  function escalate(p: PlatformPayout, note: string) {
     recordAudit({
       actor: user.name,
       action: "payout.exception_escalated",
@@ -146,12 +154,30 @@ export function PayoutExceptionsPage() {
       severity: "critical",
       detail:
         `Escalated failed payout ${p.reference} (${p.amount} ${p.currency}) for ${p.traderName} ` +
-        `to tenant operators — reason: ${p.failureReason ?? "unknown"}.`,
+        `to tenant operators — code: ${p.failureReason ?? "unknown"} — note: ${note}.`,
     });
     toast({
       title: `Escalated ${p.reference}`,
       description: `${p.tenantName ?? p.tenantId} operators notified — audit row written.`,
     });
+    setEscalateTarget(null);
+  }
+
+  function holdStuck(p: PlatformPayout, reason: string) {
+    const res = holdPayout(p.id, user.name, reason);
+    if (res.ok) {
+      toast({
+        title: `Held ${p.reference}`,
+        description: `${formatCurrency(p.amount, p.currency)} placed on hold for investigation.`,
+      });
+    } else {
+      toast({
+        title: "Hold blocked",
+        description: res.error ?? "Cannot place hold from current payout status.",
+        variant: "destructive",
+      });
+    }
+    setHoldTarget(null);
   }
 
   const failedCols: Column<PlatformPayout>[] = [
@@ -218,11 +244,11 @@ export function PayoutExceptionsPage() {
       key: "actions",
       header: "Actions",
       cell: (p) => (
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
           <Button size="sm" variant="outline" className="h-7 px-2 text-[10px]" onClick={() => setRetryTarget(p)}>
             <RotateCcw className="mr-1 h-3 w-3" /> Retry
           </Button>
-          <Button size="sm" variant="ghost" className="h-7 px-2 text-[10px]" onClick={() => escalate(p)}>
+          <Button size="sm" variant="ghost" className="h-7 px-2 text-[10px]" onClick={() => setEscalateTarget(p)}>
             <BellRing className="mr-1 h-3 w-3" /> Escalate
           </Button>
         </div>
@@ -272,6 +298,22 @@ export function PayoutExceptionsPage() {
       header: "Stuck in",
       cell: (p) => (
         <span className="text-xs text-muted-foreground capitalize">{p.status} stage</span>
+      ),
+    },
+    {
+      key: "actions",
+      header: "Actions",
+      cell: (p) => (
+        <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+          {p.status !== "on-hold" && (
+            <Button size="sm" variant="outline" className="h-7 px-2 text-[10px]" onClick={() => setHoldTarget(p)}>
+              <PauseCircle className="mr-1 h-3 w-3" /> Hold
+            </Button>
+          )}
+          <Button size="sm" variant="ghost" className="h-7 px-2 text-[10px]" onClick={() => navigate("payout-detail", { payoutId: p.id })}>
+            <ExternalLink className="mr-1 h-3 w-3" /> Inspect
+          </Button>
+        </div>
       ),
     },
   ];
@@ -332,7 +374,7 @@ export function PayoutExceptionsPage() {
                       size="sm"
                       variant="outline"
                       className="mt-2 h-7 w-full text-[10px]"
-                      onClick={() => bulkRetry(reason)}
+                      onClick={() => setBulkRetryReason(reason)}
                     >
                       <RotateCcw className="mr-1 h-3 w-3" /> Retry all ({data.count})
                     </Button>
@@ -358,6 +400,7 @@ export function PayoutExceptionsPage() {
               data={failed}
               rowKey={(p) => p.id}
               pageSize={10}
+              onRowClick={(p) => navigate("payout-detail", { payoutId: p.id })}
               searchableText={(p) => `${p.reference} ${p.traderName} ${p.tenantName ?? ""}`}
               emptyTitle="No failed payouts"
               emptyDescription="Failures appear here the moment a payout is marked failed with a reason code (PW-03)."
@@ -380,6 +423,7 @@ export function PayoutExceptionsPage() {
               data={stuck}
               rowKey={(p) => p.id}
               pageSize={10}
+              onRowClick={(p) => navigate("payout-detail", { payoutId: p.id })}
               searchableText={(p) => `${p.reference} ${p.traderName} ${p.tenantName ?? ""}`}
               emptyTitle="Nothing stuck"
               emptyDescription={`No in-flight payout has exceeded ${STUCK_DAYS} days.`}
@@ -422,6 +466,60 @@ export function PayoutExceptionsPage() {
         reasonLabel="Retry reason (required)"
         onConfirm={(reason) => {
           if (retryTarget) retry(retryTarget, reason);
+        }}
+      />
+
+      {/* Typed-reason bulk retry dialog */}
+      <DestructiveActionDialog
+        dialogId="payout-bulk-retry-reason"
+        open={bulkRetryReason !== null}
+        onOpenChange={(o) => !o && setBulkRetryReason(null)}
+        variant="custom"
+        title={bulkRetryReason ? `Bulk retry all “${FAILURE_LABELS[bulkRetryReason]}” payouts?` : ""}
+        consequence={
+          bulkRetryReason
+            ? `Every failed payout with reason code “${FAILURE_LABELS[bulkRetryReason]}” will return to pending for re-execution and record an audit row.`
+            : ""
+        }
+        reasonLabel="Bulk retry reason (required)"
+        onConfirm={(reason) => {
+          if (bulkRetryReason) bulkRetry(bulkRetryReason, reason);
+        }}
+      />
+
+      {/* Typed-reason hold dialog for stuck payouts */}
+      <DestructiveActionDialog
+        dialogId="payout-stuck-hold"
+        open={holdTarget !== null}
+        onOpenChange={(o) => !o && setHoldTarget(null)}
+        variant="custom"
+        title={`Place stuck payout ${holdTarget?.reference ?? ""} on hold?`}
+        consequence={
+          holdTarget
+            ? `Pauses ${formatCurrency(holdTarget.amount, holdTarget.currency)} for ${holdTarget.traderName} until SLA investigation finishes.`
+            : ""
+        }
+        reasonLabel="Hold reason (required)"
+        onConfirm={(reason) => {
+          if (holdTarget) holdStuck(holdTarget, reason);
+        }}
+      />
+
+      {/* Escalation note dialog */}
+      <PromptDialog
+        open={escalateTarget !== null}
+        onOpenChange={(o) => !o && setEscalateTarget(null)}
+        title={escalateTarget ? `Escalate ${escalateTarget.reference}` : "Escalate payout"}
+        description={
+          escalateTarget
+            ? `Send a critical escalation audit notice to operators at ${escalateTarget.tenantName ?? escalateTarget.tenantId}.`
+            : undefined
+        }
+        label="Escalation note"
+        placeholder="e.g. Beneficiaries need IBAN re-verification before retry"
+        confirmLabel="Send Escalation"
+        onConfirm={(note) => {
+          if (escalateTarget) escalate(escalateTarget, note);
         }}
       />
     </Page>

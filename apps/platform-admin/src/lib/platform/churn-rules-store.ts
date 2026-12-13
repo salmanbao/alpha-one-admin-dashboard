@@ -108,6 +108,46 @@ export function createChurnRule(
   return created;
 }
 
+/** Update an existing churn-prevention rule (persists + audits). */
+export function updateChurnRule(
+  id: string,
+  patch: { name: string; trigger: string; action: string },
+  actor = "operator",
+): ChurnRule | undefined {
+  const target = rules.find((r) => r.id === id);
+  if (!target) return undefined;
+  const updated: ChurnRule = {
+    ...target,
+    name: patch.name.trim(),
+    trigger: patch.trigger.trim(),
+    action: patch.action.trim(),
+  };
+  commit(rules.map((r) => (r.id === id ? updated : r)));
+  recordAudit({
+    actor,
+    action: "churn.rule_updated",
+    target: id,
+    detail: `Updated churn rule "${updated.name}" (${updated.trigger} → ${updated.action})`,
+    severity: "info",
+  });
+  return updated;
+}
+
+/** Delete an automated churn-prevention rule (persists + audits). */
+export function deleteChurnRule(id: string, actor = "operator"): boolean {
+  const target = rules.find((r) => r.id === id);
+  if (!target) return false;
+  commit(rules.filter((r) => r.id !== id));
+  recordAudit({
+    actor,
+    action: "churn.rule_deleted",
+    target: id,
+    detail: `Deleted churn rule "${target.name}"`,
+    severity: "warning",
+  });
+  return true;
+}
+
 /* ------------------------------------------------------------------ */
 
 const listeners = new Set<() => void>();

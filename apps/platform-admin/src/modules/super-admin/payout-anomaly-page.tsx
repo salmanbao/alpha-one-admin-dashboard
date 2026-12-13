@@ -11,7 +11,14 @@ import { exportToCsv } from "@/lib/platform/export-utils";
 import { usePayouts, type PlatformPayout } from "@/lib/platform/payout-store";
 import { tenants as allTenants } from "@/lib/platform/mock-data";
 import { formatCurrency } from "@/components/platform/status";
-import { Download, AlertTriangle, Search, Users, TrendingUp, DollarSign, Share2 } from "lucide-react";
+import { Download, AlertTriangle, Users, TrendingUp, DollarSign, Share2, ExternalLink } from "lucide-react";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 
 function ageDays(iso: string): number {
   return Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000);
@@ -44,13 +51,13 @@ interface VelocityAlert {
 }
 
 export function PayoutAnomalyPage() {
-  const { user } = usePlatform();
+  const { navigate } = usePlatform();
   const payouts = usePayouts();
 
   const paid = useMemo(() => payouts.filter((p) => p.status === "paid"), [payouts]);
-  const inFlight = useMemo(() => payouts.filter((p) => ["pending", "approved", "processing", "on-hold"].includes(p.status)), [payouts]);
 
   const [activeTab, setActiveTab] = useState("beneficiary");
+  const [selectedBeneficiary, setSelectedBeneficiary] = useState<BeneficiaryGroup | null>(null);
 
   // --- 1. Cross-tenant same beneficiary ---
   const beneficiaryGroups = useMemo((): BeneficiaryGroup[] => {
@@ -249,6 +256,7 @@ export function PayoutAnomalyPage() {
                 columns={beneficiaryCols}
                 data={beneficiaryGroups}
                 rowKey={(g) => g.key}
+                onRowClick={(g) => setSelectedBeneficiary(g)}
                 pageSize={20}
                 emptyTitle="No cross-tenant beneficiaries"
                 emptyDescription="No beneficiary appears across multiple tenant firms."
@@ -263,7 +271,8 @@ export function PayoutAnomalyPage() {
                   { key: "amount", header: "Total Amount", cell: (a: VelocityAlert) => <span className="font-mono text-sm">{formatCurrency(a.amount, "USD")}</span>, numeric: true },
                 ]}
                 data={velocityAlerts}
-                rowKey={(a: VelocityAlert) => a.traderId}
+                rowKey={(a: VelocityAlert) => `${a.tenantId}:${a.traderId}`}
+                onRowClick={(a: VelocityAlert) => navigate("tenant-detail", { id: a.tenantId })}
                 pageSize={20}
                 emptyTitle="No velocity spikes"
                 emptyDescription="No trader has 3+ payouts in 7 days."
@@ -291,6 +300,7 @@ export function PayoutAnomalyPage() {
                 ]}
                 data={activeTab === "amount" ? amountOutliers : activeTab === "split" ? splitOutliers : instantWithdrawals}
                 rowKey={(p: PlatformPayout) => p.id}
+                onRowClick={(p: PlatformPayout) => navigate("payout-detail", { payoutId: p.id })}
                 pageSize={20}
                 emptyTitle="No anomalies"
                 emptyDescription="No anomalies detected for this category."
@@ -313,6 +323,55 @@ export function PayoutAnomalyPage() {
           </ul>
         </div>
       </PageContent>
+
+      <Sheet
+        open={selectedBeneficiary !== null}
+        onOpenChange={(open) => !open && setSelectedBeneficiary(null)}
+      >
+        <SheetContent className="w-full sm:max-w-lg overflow-y-auto">
+          {selectedBeneficiary && (
+            <>
+              <SheetHeader>
+                <SheetTitle className="font-mono text-base">{selectedBeneficiary.key}</SheetTitle>
+                <SheetDescription>
+                  {selectedBeneficiary.count} payouts across {selectedBeneficiary.tenants.size} tenants
+                </SheetDescription>
+              </SheetHeader>
+              <div className="mt-4 space-y-2">
+                {selectedBeneficiary.payouts.map((p) => (
+                  <div
+                    key={p.id}
+                    className="flex items-center justify-between rounded-md border p-3 text-sm"
+                  >
+                    <div className="min-w-0">
+                      <p className="font-mono text-xs font-semibold">{p.reference}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {p.tenantName ?? p.tenantId} · {p.traderName}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono text-xs font-medium tabular-nums">
+                        {formatCurrency(p.amount, p.currency)}
+                      </span>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          setSelectedBeneficiary(null);
+                          navigate("payout-detail", { payoutId: p.id });
+                        }}
+                      >
+                        <ExternalLink className="mr-1 h-3 w-3" />
+                        Inspect
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+        </SheetContent>
+      </Sheet>
     </Page>
   );
 }

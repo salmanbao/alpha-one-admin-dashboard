@@ -779,7 +779,7 @@ export function MarketingPage() {
         t.anomaly ? (
           <button
             type="button"
-            onClick={() => openDetail(t, true)}
+            onClick={(e) => { e.stopPropagation(); openDetail(t, true); }}
             className="rounded-md p-0.5 transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             aria-label={`Open evidence for ${t.name}: ${t.anomaly.reason}`}
             title={t.anomaly.detail}
@@ -794,7 +794,7 @@ export function MarketingPage() {
       key: "actions",
       header: "Actions",
       cell: (t) => (
-        <div className="flex flex-wrap items-center gap-1">
+        <div className="flex flex-wrap items-center gap-1" onClick={(e) => e.stopPropagation()}>
           <Button size="sm" variant="ghost" className="h-7 px-2 text-[10px]" aria-label={`View detail — ${t.name}`} onClick={() => openDetail(t)}>
             <Eye className="h-3 w-3" /> Detail
           </Button>
@@ -935,6 +935,7 @@ export function MarketingPage() {
                   columns={columns}
                   data={rows}
                   rowKey={(t) => t.id}
+                  onRowClick={(t) => openDetail(t)}
                   loading={loading || refreshing}
                   searchableText={(t) => `${t.name} ${t.plan} ${t.channels.join(" ")} ${t.anomaly?.reason ?? ""}`}
                   searchPlaceholder="Search tenants…"

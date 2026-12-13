@@ -153,29 +153,25 @@ export function EmergencyControlsPage() {
     error,
     retry,
   } = useAsyncMock(() => mockAsync(() => true, { delayMs: 400 }), []);
-  const { user } = usePlatform();
+  const { user, router, navigate } = usePlatform();
   const { controls } = useConsoleStore();
   const [pending, setPending] = useState<PendingAction | null>(null);
   // Deep-link support: ?control=<key> focuses a specific control card;
   // ?request=<id> focuses a pending approval in the approval center
-  const navigate = usePlatform().navigate;
-  const urlParams = new URLSearchParams(window.location.search);
-  const deepLinkControlKey = urlParams.get("control");
-  const deepLinkRequestId = urlParams.get("request");
+  const deepLinkControlKey = router.params.control ?? null;
+  const deepLinkRequestId = router.params.request ?? null;
   useEffect(() => {
     if (deepLinkControlKey) {
-      // Find the control spec and focus it
       const spec = CONTROLS.find((s) => s.key === deepLinkControlKey);
       if (spec) {
         const state = controls[spec.key];
         if (state === "pending_approval" || state === "engaged") {
-          // Already in a terminal state; navigate to approval center
-          navigate("approval-center");
+          navigate("approval-center", undefined, { replace: true });
         }
       }
     }
     if (deepLinkRequestId) {
-      navigate("approval-center");
+      navigate("approval-center", { request: deepLinkRequestId }, { replace: true });
     }
   }, [deepLinkControlKey, deepLinkRequestId, controls, navigate]);
 

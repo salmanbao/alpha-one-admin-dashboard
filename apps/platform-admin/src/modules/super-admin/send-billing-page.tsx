@@ -15,10 +15,37 @@ import { DataTable, type Column } from "@/components/platform/data-table";
 import { StatusBadge } from "@/components/platform/status";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { toast } from "@/hooks/use-toast";
 import { recordAudit } from "@/lib/platform/console-store";
-import { Receipt, Download, TriangleAlert, FileSpreadsheet } from "lucide-react";
+import { Receipt, Download, TriangleAlert, FileSpreadsheet, Pencil } from "lucide-react";
 
 /* ------------------------------------------------------------------ */
 /* Data model                                                          */
@@ -35,8 +62,10 @@ interface Tier {
   overageRate: Record<Channel, number>;
 }
 
-/** Plan-tier thresholds (editable rate card — dummy). */
-const TIERS: Tier[] = [
+const RATE_CARD_STORAGE_KEY = "pfaas:platform-admin:send-billing-tiers";
+
+/** Plan-tier thresholds (persisted in localStorage when edited). */
+const DEFAULT_TIERS: Tier[] = [
   {
     id: "starter",
     label: "Starter",
@@ -66,6 +95,18 @@ const TIERS: Tier[] = [
     overageRate: { email: 0.35, sms: 8, whatsapp: 12 },
   },
 ];
+
+function loadTiers(): Tier[] {
+  if (typeof window === "undefined") return DEFAULT_TIERS;
+  try {
+    const raw = window.localStorage.getItem(RATE_CARD_STORAGE_KEY);
+    if (!raw) return DEFAULT_TIERS;
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) && parsed.length > 0 ? (parsed as Tier[]) : DEFAULT_TIERS;
+  } catch {
+    return DEFAULT_TIERS;
+  }
+}
 
 interface TenantUsage {
   id: string;
@@ -138,10 +179,10 @@ interface Line {
   overageFee: number;
 }
 
-function buildLines(rows: TenantUsage[]): Line[] {
+function buildLines(rows: TenantUsage[], tiers: Tier[]): Line[] {
   const lines: Line[] = [];
   for (const r of rows) {
-    const tier = TIERS.find((t) => t.id === r.tier) ?? TIERS[0];
+    const tier = tiers.find((t) => t.id === r.tier) ?? tiers[0];
     for (const ch of CHANNELS) {
       const units = r.sends[ch];
       const included = tier.included[ch];
@@ -162,7 +203,13 @@ const usd = (n: number) => `$${n.toFixed(2)}`;
 
 export function SendBillingPage() {
   const [rows, setRows] = useState<TenantUsage[]>(SEED);
-  const lines = useMemo(() => buildLines(rows), [rows]);
+  const [tiers, setTiers] = useState<Tier[]>(() => loadTiers());
+  const [editingTier, setEditingTier] = useState<Tier | null>(null);
+  const [selectedTenant, setSelectedTenant] = useState<TenantUsage | null>(null);
+  const [clampConfirm, setClampConfirm] = useState<Line | null>(null);
+  const [ackConfirm, setAckConfirm] = useState<Anomaly | null>(null);
+
+  const lines = useMemo(() => buildLines(rows, tiers), [rows, tiers]);
   const anomalies = useMemo(() => detectAnomalies(rows), [rows]);
 
   const totalOverage = lines.reduce((s, l) => s + l.overageFee, 0);
@@ -172,9 +219,30 @@ export function SendBillingPage() {
 
   const tenantLines = (id: string) => lines.filter((l) => l.tenantId === id && l.overageUnits > 0);
 
+  const saveEditedTier = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingTier) return;
+    const next = tiers.map((t) => (t.id === editingTier.id ? editingTier : t));
+    setTiers(next);
+    try {
+      window.localStorage.setItem(RATE_CARD_STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      /* ignore */
+    }
+    recordAudit({
+      actor: "Console operator",
+      action: "billing.rate_card_updated",
+      target: editingTier.id,
+      severity: "info",
+      detail: `Updated ${editingTier.label} rate card quotas & overage rates.`,
+    });
+    toast({ title: `${editingTier.label} rate card saved`, description: "Overage projections recalculated across tenants." });
+    setEditingTier(null);
+  };
+
   const tenantCols: Column<TenantUsage>[] = [
     { key: "t", header: "Tenant", cell: (r) => <span className="font-medium">{r.tenant}</span> },
-    { key: "tier", header: "Plan tier", cell: (r) => <StatusBadge tone="info">{TIERS.find((t) => t.id === r.tier)?.label ?? r.tier}</StatusBadge> },
+    { key: "tier", header: "Plan tier", cell: (r) => <StatusBadge tone="info">{tiers.find((t) => t.id === r.tier)?.label ?? r.tier}</StatusBadge> },
     ...CHANNELS.map(
       (ch): Column<TenantUsage> => ({
         key: ch,
@@ -232,10 +300,9 @@ export function SendBillingPage() {
           size="sm"
           variant="ghost"
           className="h-6 text-[10px]"
-          onClick={() => {
-            setRows((rs) => rs.map((r) => (r.id === l.tenantId ? { ...r, sends: { ...r.sends, [l.channel]: l.included } } : r)));
-            recordAudit({ actor: "You", action: "billing.clamp", target: l.tenantId, detail: `${l.tenant} ${CHANNEL_LABEL[l.channel]} clamped to included ${l.included.toLocaleString()} (dummy correction)`, severity: "info" });
-            toast({ title: "Clamped to plan", description: `${l.tenant} ${CHANNEL_LABEL[l.channel]} usage set to included threshold.` });
+          onClick={(e) => {
+            e.stopPropagation();
+            setClampConfirm(l);
           }}
         >
           Clamp
@@ -257,10 +324,9 @@ export function SendBillingPage() {
           size="sm"
           variant="outline"
           className="h-6 text-[10px]"
-          onClick={() => {
-            recordAudit({ actor: "You", action: "billing.anomaly_review", target: a.tenantId, detail: `${a.tenant} ${CHANNEL_LABEL[a.channel]} ${a.kind} reviewed (${a.deltaPct}%)`, severity: "warning" });
-            setRows((rs) => rs.map((r) => (r.id === a.tenantId ? { ...r, baseline: { ...r.baseline, [a.channel]: r.sends[a.channel] } } : r)));
-            toast({ title: "Baseline reset", description: `${a.tenant}: baseline rebaselined to current month.` });
+          onClick={(e) => {
+            e.stopPropagation();
+            setAckConfirm(a);
           }}
         >
           Acknowledge
@@ -285,7 +351,7 @@ export function SendBillingPage() {
     } catch {
       /* clipboard/download unavailable — CSV still surfaced in the toast */
     }
-    recordAudit({ actor: "You", action: "billing.overage_export", target: "send-billing", detail: `Exported ${lines.length} invoice lines (overage ${usd(totalOverage)}) to platform billing`, severity: "info" });
+    recordAudit({ actor: "Console operator", action: "billing.overage_export", target: "send-billing", detail: `Exported ${lines.length} invoice lines (overage ${usd(totalOverage)}) to platform billing`, severity: "info" });
     toast({ title: "Overage export ready", description: `${lines.length} invoice lines · total overage ${usd(totalOverage)} → platform billing.` });
   }
 
@@ -319,9 +385,16 @@ export function SendBillingPage() {
           </TabsList>
 
           <TabsContent value="tenants" className="mt-3 space-y-3">
-            <DataTable columns={tenantCols} data={rows} rowKey={(r) => r.id} pageSize={8} searchableText={(r) => `${r.tenant} ${r.tier}`} />
+            <DataTable
+              columns={tenantCols}
+              data={rows}
+              rowKey={(r) => r.id}
+              onRowClick={(r) => setSelectedTenant(r)}
+              pageSize={8}
+              searchableText={(r) => `${r.tenant} ${r.tier}`}
+            />
             <p className="text-[11px] text-muted-foreground">
-              Avg margin {avgMargin}% · rate card editable per channel (dummy). Depends on the send-gateway runtime for real metering.
+              Avg margin {avgMargin}% · rate card editable per channel in Plan-tier thresholds.
             </p>
           </TabsContent>
 
@@ -331,17 +404,38 @@ export function SendBillingPage() {
                 <p className="font-semibold">Invoice-line rollup by channel — included units are free, everything above the tier threshold bills at $/1k.</p>
               </CardContent>
             </Card>
-            <DataTable columns={lineCols} data={lines} rowKey={(l) => l.id} pageSize={12} searchableText={(l) => `${l.tenant} ${l.channel} ${l.tier}`} />
+            <DataTable
+              columns={lineCols}
+              data={lines}
+              rowKey={(l) => l.id}
+              onRowClick={(l) => {
+                const match = rows.find((r) => r.id === l.tenantId);
+                if (match) setSelectedTenant(match);
+              }}
+              pageSize={12}
+              searchableText={(l) => `${l.tenant} ${l.channel} ${l.tier}`}
+            />
           </TabsContent>
 
           <TabsContent value="tiers" className="mt-3 space-y-3">
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              {TIERS.map((t) => (
+              {tiers.map((t) => (
                 <Card key={t.id}>
                   <CardContent className="space-y-2 p-3 text-xs">
                     <div className="flex items-center justify-between">
                       <p className="font-semibold">{t.label}</p>
-                      <StatusBadge tone="info">{usd(t.monthlyFee)}/mo</StatusBadge>
+                      <div className="flex items-center gap-1">
+                        <StatusBadge tone="info">{usd(t.monthlyFee)}/mo</StatusBadge>
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          className="h-6 w-6"
+                          aria-label={`Edit ${t.label} rate card`}
+                          onClick={() => setEditingTier(structuredClone(t))}
+                        >
+                          <Pencil className="h-3 w-3" />
+                        </Button>
+                      </div>
                     </div>
                     <table className="w-full">
                       <thead>
@@ -386,7 +480,16 @@ export function SendBillingPage() {
                     provider or consent-suppression problems. Flags cross-link to tenant-api-usage alerts.
                   </span>
                 </div>
-                <DataTable columns={anomalyCols} data={anomalies} rowKey={(a) => a.key} pageSize={8} />
+                <DataTable
+                  columns={anomalyCols}
+                  data={anomalies}
+                  rowKey={(a) => a.key}
+                  onRowClick={(a) => {
+                    const match = rows.find((r) => r.id === a.tenantId);
+                    if (match) setSelectedTenant(match);
+                  }}
+                  pageSize={8}
+                />
               </>
             )}
           </TabsContent>
@@ -396,6 +499,186 @@ export function SendBillingPage() {
           Rolled up into the platform billing page (Finance → Billing &amp; Invoices); monthly export reconciles against provider invoices.
         </p>
       </PageContent>
+
+      {/* Edit Rate Card Dialog */}
+      <Dialog open={editingTier !== null} onOpenChange={(o) => !o && setEditingTier(null)}>
+        <DialogContent className="sm:max-w-lg">
+          {editingTier && (
+            <form onSubmit={saveEditedTier}>
+              <DialogHeader>
+                <DialogTitle>Edit Rate Card — {editingTier.label}</DialogTitle>
+                <DialogDescription>
+                  Customize included send quotas and per-1k overage pricing. Changes persist across reloads.
+                </DialogDescription>
+              </DialogHeader>
+              <div className="space-y-4 py-4 text-sm">
+                <div>
+                  <Label>Monthly Fee ($)</Label>
+                  <Input
+                    type="number"
+                    min={0}
+                    value={editingTier.monthlyFee}
+                    onChange={(e) => setEditingTier({ ...editingTier, monthlyFee: Number(e.target.value) || 0 })}
+                  />
+                </div>
+                {CHANNELS.map((ch) => (
+                  <div key={ch} className="grid grid-cols-2 gap-3 rounded-md border p-3">
+                    <div>
+                      <Label>{CHANNEL_LABEL[ch]} Included</Label>
+                      <Input
+                        type="number"
+                        min={0}
+                        value={editingTier.included[ch]}
+                        onChange={(e) =>
+                          setEditingTier({
+                            ...editingTier,
+                            included: { ...editingTier.included, [ch]: Number(e.target.value) || 0 },
+                          })
+                        }
+                      />
+                    </div>
+                    <div>
+                      <Label>{CHANNEL_LABEL[ch]} $/1k over</Label>
+                      <Input
+                        type="number"
+                        min={0}
+                        step="0.05"
+                        value={editingTier.overageRate[ch]}
+                        onChange={(e) =>
+                          setEditingTier({
+                            ...editingTier,
+                            overageRate: { ...editingTier.overageRate, [ch]: Number(e.target.value) || 0 },
+                          })
+                        }
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <DialogFooter>
+                <Button type="button" variant="outline" onClick={() => setEditingTier(null)}>Cancel</Button>
+                <Button type="submit">Save Rate Card</Button>
+              </DialogFooter>
+            </form>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Clamp Confirmation */}
+      <AlertDialog open={clampConfirm !== null} onOpenChange={(o) => !o && setClampConfirm(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Clamp {clampConfirm?.tenant} {clampConfirm ? CHANNEL_LABEL[clampConfirm.channel] : ""} to Included Quota?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {clampConfirm
+                ? `Sets billable ${CHANNEL_LABEL[clampConfirm.channel]} units from ${clampConfirm.units.toLocaleString()} down to ${clampConfirm.included.toLocaleString()}, waiving ${usd(clampConfirm.overageFee)} overage.`
+                : ""}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                if (!clampConfirm) return;
+                const l = clampConfirm;
+                setRows((rs) => rs.map((r) => (r.id === l.tenantId ? { ...r, sends: { ...r.sends, [l.channel]: l.included } } : r)));
+                recordAudit({
+                  actor: "Console operator",
+                  action: "billing.clamp",
+                  target: l.tenantId,
+                  detail: `${l.tenant} ${CHANNEL_LABEL[l.channel]} clamped to included ${l.included.toLocaleString()}`,
+                  severity: "info",
+                });
+                toast({ title: "Clamped to plan", description: `${l.tenant} ${CHANNEL_LABEL[l.channel]} usage set to included threshold.` });
+                setClampConfirm(null);
+              }}
+            >
+              Confirm Clamp
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Acknowledge Anomaly Confirmation */}
+      <AlertDialog open={ackConfirm !== null} onOpenChange={(o) => !o && setAckConfirm(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Rebaseline {ackConfirm?.tenant} {ackConfirm ? CHANNEL_LABEL[ackConfirm.channel] : ""}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {ackConfirm
+                ? `Acknowledges the ${ackConfirm.kind} (${ackConfirm.deltaPct > 0 ? "+" : ""}${ackConfirm.deltaPct}%) and sets the current volume as the new trailing baseline.`
+                : ""}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                if (!ackConfirm) return;
+                const a = ackConfirm;
+                recordAudit({
+                  actor: "Console operator",
+                  action: "billing.anomaly_review",
+                  target: a.tenantId,
+                  detail: `${a.tenant} ${CHANNEL_LABEL[a.channel]} ${a.kind} reviewed (${a.deltaPct}%)`,
+                  severity: "warning",
+                });
+                setRows((rs) => rs.map((r) => (r.id === a.tenantId ? { ...r, baseline: { ...r.baseline, [a.channel]: r.sends[a.channel] } } : r)));
+                toast({ title: "Baseline reset", description: `${a.tenant}: baseline rebaselined to current month.` });
+                setAckConfirm(null);
+              }}
+            >
+              Acknowledge &amp; Reset Baseline
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Tenant Rollup Sheet */}
+      <Sheet open={selectedTenant !== null} onOpenChange={(o) => !o && setSelectedTenant(null)}>
+        <SheetContent className="sm:max-w-lg overflow-y-auto">
+          {selectedTenant && (
+            <>
+              <SheetHeader>
+                <SheetTitle>{selectedTenant.tenant}</SheetTitle>
+                <SheetDescription>
+                  Tier: {tiers.find((t) => t.id === selectedTenant.tier)?.label ?? selectedTenant.tier} · Margin {selectedTenant.margin}%
+                </SheetDescription>
+              </SheetHeader>
+              <div className="mt-4 space-y-3 text-sm">
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="rounded-lg border bg-muted/40 p-3">
+                    <p className="text-xs text-muted-foreground">Provider Cost</p>
+                    <p className="font-mono font-bold">{usd(selectedTenant.providerCost)}</p>
+                  </div>
+                  <div className="rounded-lg border bg-muted/40 p-3">
+                    <p className="text-xs text-muted-foreground">Total Overage</p>
+                    <p className="font-mono font-bold text-amber-600">
+                      {usd(tenantLines(selectedTenant.id).reduce((s, l) => s + l.overageFee, 0))}
+                    </p>
+                  </div>
+                </div>
+                <div className="space-y-2">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Channel Breakdown</p>
+                  {lines.filter((l) => l.tenantId === selectedTenant.id).map((l) => (
+                    <div key={l.id} className="rounded-lg border p-3 text-xs space-y-1">
+                      <div className="flex items-center justify-between font-medium">
+                        <span>{CHANNEL_LABEL[l.channel]}</span>
+                        <span>{l.overageFee > 0 ? `+${usd(l.overageFee)} overage` : "Within quota"}</span>
+                      </div>
+                      <div className="flex justify-between text-muted-foreground">
+                        <span>Sent: {l.units.toLocaleString()}</span>
+                        <span>Included: {l.included.toLocaleString()}</span>
+                        <span>Baseline: {selectedTenant.baseline[l.channel].toLocaleString()}</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </>
+          )}
+        </SheetContent>
+      </Sheet>
     </Page>
   );
 }

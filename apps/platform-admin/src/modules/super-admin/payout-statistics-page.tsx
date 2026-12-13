@@ -110,7 +110,7 @@ export function PayoutStatisticsPage() {
     error,
     retry,
   } = useAsyncMock(() => mockAsync(() => true, { delayMs: 350 }), []);
-  const { user } = usePlatform();
+  const { user, navigate } = usePlatform();
   const [printing, setPrinting] = useState(false);
 
   const stats = useMemo(() => buildStats(), []);
@@ -177,7 +177,7 @@ export function PayoutStatisticsPage() {
     });
     toast({
       title: "Print view ready",
-      description: "Opening the print dialog — choose “Save as PDF” to keep a copy. (Demo)",
+      description: "Opening your browser print dialog — choose “Save as PDF” to keep a copy.",
     });
     window.setTimeout(() => {
       window.print();
@@ -352,6 +352,7 @@ export function PayoutStatisticsPage() {
             columns={columns}
             data={stats}
             rowKey={(r) => r.tenantId}
+            onRowClick={(r) => navigate("tenant-detail", { id: r.tenantId })}
             searchableText={(r) => `${r.name} ${r.tenantId} ${r.plan}`}
             searchPlaceholder="Search tenants…"
             pageSize={10}

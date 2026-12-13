@@ -1,15 +1,21 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
 import { Card, CardContent } from "@/components/ui/card";
 import { DataTable, type Column } from "@/components/platform/data-table";
 import { usePayouts } from "@/lib/platform/payout-store";
-import { tenants as allTenants } from "@/lib/platform/mock-data";
 import { formatCurrency } from "@/components/platform/status";
-import { Download, Clock, TrendingUp, DollarSign } from "lucide-react";
+import { Download, Clock, TrendingUp, DollarSign, ExternalLink } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { exportToCsv } from "@/lib/platform/export-utils";
 import { recordAudit } from "@/lib/platform/console-store";
 import { toast } from "@/hooks/use-toast";
@@ -17,8 +23,9 @@ import { toast } from "@/hooks/use-toast";
 const STAGE_ORDER: string[] = ["request", "approved", "processing", "paid", "rejected", "cancelled", "on-hold", "failed"];
 
 export function PayoutStageCompositionPage() {
-  const { user } = usePlatform();
+  const { user, navigate } = usePlatform();
   const payouts = usePayouts();
+  const [selectedStage, setSelectedStage] = useState<string | null>(null);
 
   function stageKey(status: string): number {
     return STAGE_ORDER.indexOf(status);
@@ -120,6 +127,7 @@ export function PayoutStageCompositionPage() {
               columns={columns}
               data={byStage.sort((a, b) => stageKey(a[0]) - stageKey(b[0]))}
               rowKey={(e) => e[0]}
+              onRowClick={(e) => setSelectedStage(e[0])}
               pageSize={20}
               emptyTitle="No payout data"
               emptyDescription="No payouts available to analyze."
@@ -143,6 +151,65 @@ export function PayoutStageCompositionPage() {
           </ul>
         </div>
       </PageContent>
+
+      <Sheet
+        open={selectedStage !== null}
+        onOpenChange={(open) => !open && setSelectedStage(null)}
+      >
+        <SheetContent className="w-full sm:max-w-lg overflow-y-auto">
+          {selectedStage && (() => {
+            const stagePayouts = payouts.filter((p) => p.status === selectedStage);
+            return (
+              <>
+                <SheetHeader>
+                  <SheetTitle className="capitalize">{selectedStage} Stage Payouts</SheetTitle>
+                  <SheetDescription>
+                    {stagePayouts.length} payout{stagePayouts.length === 1 ? "" : "s"} currently in {selectedStage}
+                  </SheetDescription>
+                </SheetHeader>
+                <div className="mt-4 space-y-3">
+                  <div className="space-y-2">
+                    {stagePayouts.map((p) => (
+                      <div key={p.id} className="flex items-center justify-between rounded-md border p-2.5 text-xs">
+                        <div>
+                          <p className="font-mono font-semibold">{p.reference}</p>
+                          <p className="text-muted-foreground">
+                            {p.tenantName ?? p.tenantId} · {p.traderName}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono font-medium">{formatCurrency(p.amount, p.currency)}</span>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                              setSelectedStage(null);
+                              navigate("payout-detail", { payoutId: p.id });
+                            }}
+                          >
+                            <ExternalLink className="mr-1 h-3 w-3" />
+                            Inspect
+                          </Button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                  <Button
+                    className="w-full"
+                    onClick={() => {
+                      setSelectedStage(null);
+                      navigate("payout-operations");
+                    }}
+                  >
+                    <ExternalLink className="mr-1.5 h-3.5 w-3.5" />
+                    Open Payout Operations
+                  </Button>
+                </div>
+              </>
+            );
+          })()}
+        </SheetContent>
+      </Sheet>
     </Page>
   );
 }

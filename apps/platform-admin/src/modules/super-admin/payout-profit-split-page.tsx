@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
 import { Card, CardContent } from "@/components/ui/card";
@@ -10,12 +10,20 @@ import { exportToCsv } from "@/lib/platform/export-utils";
 import { recordAudit } from "@/lib/platform/console-store";
 import { formatCurrency } from "@/components/platform/status";
 import { toast } from "@/hooks/use-toast";
-import { Download, AlertTriangle, DollarSign } from "lucide-react";
+import { Download, AlertTriangle, DollarSign, ExternalLink } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 
 export function PayoutProfitSplitPage() {
-  const { user } = usePlatform();
+  const { user, navigate } = usePlatform();
   const payouts = usePayouts();
+  const [selectedTenantId, setSelectedTenantId] = useState<string | null>(null);
 
   const paid = useMemo(() => payouts.filter((p) => p.status === "paid"), [payouts]);
 
@@ -172,6 +180,7 @@ export function PayoutProfitSplitPage() {
               }]}
               data={tenantStats}
               rowKey={(t) => t.tenantId}
+              onRowClick={(t) => setSelectedTenantId(t.tenantId)}
               pageSize={20}
               emptyTitle="No payout data"
               emptyDescription="No paid payouts available to analyze."
@@ -191,6 +200,65 @@ export function PayoutProfitSplitPage() {
           </ul>
         </div>
       </PageContent>
+
+      <Sheet
+        open={selectedTenantId !== null}
+        onOpenChange={(open) => !open && setSelectedTenantId(null)}
+      >
+        <SheetContent className="w-full sm:max-w-lg overflow-y-auto">
+          {selectedTenantId && (() => {
+            const tenant = tenantStats.find((t) => t.tenantId === selectedTenantId);
+            if (!tenant) return null;
+            return (
+              <>
+                <SheetHeader>
+                  <SheetTitle>{tenant.tenantName} — Profit Split Breakdown</SheetTitle>
+                  <SheetDescription>
+                    Avg {tenant.avgSplit.toFixed(1)}% · Range {tenant.minSplit.toFixed(1)}% – {tenant.maxSplit.toFixed(1)}% · {tenant.outliers} outlier(s)
+                  </SheetDescription>
+                </SheetHeader>
+                <div className="mt-4 space-y-4">
+                  <div className="space-y-2">
+                    {tenant.payouts.map((p) => (
+                      <div key={p.id} className="flex items-center justify-between rounded-md border p-2.5 text-xs">
+                        <div>
+                          <p className="font-mono font-semibold">{p.reference}</p>
+                          <p className="text-muted-foreground">{p.traderName} · Split {p.profitSplit}%</p>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono font-medium">{formatCurrency(p.amount, p.currency)}</span>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                              setSelectedTenantId(null);
+                              navigate("payout-detail", { payoutId: p.id });
+                            }}
+                          >
+                            <ExternalLink className="mr-1 h-3 w-3" />
+                            Inspect
+                          </Button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                  <Button
+                    className="w-full"
+                    variant="outline"
+                    onClick={() => {
+                      setSelectedTenantId(null);
+                      navigate("tenant-detail", { id: tenant.tenantId });
+                    }}
+                  >
+                    <ExternalLink className="mr-1.5 h-3.5 w-3.5" />
+                    View Tenant Profile
+                  </Button>
+                </div>
+              </>
+            );
+          })()}
+        </SheetContent>
+      </Sheet>
     </Page>
   );
 }

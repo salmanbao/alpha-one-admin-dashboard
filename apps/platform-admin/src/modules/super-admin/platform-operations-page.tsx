@@ -25,6 +25,13 @@ import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { StatusBadge } from "@/components/platform/status";
 import {
   tenants as allTenants,
@@ -205,21 +212,31 @@ export function PlatformOperationsPage() {
   const failedJobFailures = failedJobs.reduce((s, j) => s + j.failureCount, 0);
   const degradedServices = PLATFORM_SERVICES.filter((s) => s.status !== "operational").length;
 
-  const signals: { label: string; value: string; tone: "positive" | "warning" | "negative" }[] = [
+  const signals: {
+    label: string;
+    value: string;
+    tone: "positive" | "warning" | "negative";
+    navigateTo: string;
+    navigateParams?: Record<string, string>;
+  }[] = [
     {
       label: "Failed jobs",
       value: failedJobs.length > 0 ? `${failedJobs.length} job (${failedJobFailures} failures)` : "0 jobs",
       tone: failedJobs.length > 0 ? "warning" : "positive",
+      navigateTo: "jobs-dashboard",
+      navigateParams: failedJobs.length > 0 ? { status: "failed" } : undefined,
     },
     {
       label: "Degraded services",
       value: `${degradedServices}/${PLATFORM_SERVICES.length}`,
       tone: degradedServices > 0 ? "warning" : "positive",
+      navigateTo: "system-health",
     },
     {
       label: "Pending approvals",
       value: String(pendingApprovalCount),
       tone: pendingApprovalCount > 0 ? "warning" : "positive",
+      navigateTo: "approval-center",
     },
   ];
 
@@ -230,6 +247,7 @@ export function PlatformOperationsPage() {
 
   // Current time for the Live badge
   const [platformTime, setPlatformTime] = useState(new Date());
+  const [selectedService, setSelectedService] = useState<PlatformService | null>(null);
 
   return (
     <Page>
@@ -341,7 +359,13 @@ export function PlatformOperationsPage() {
               {sortedServices.map((s) => {
                 const Icon = serviceIcon[s.id] ?? Server;
                 return (
-                  <div key={s.id} className="flex items-center gap-2 rounded-md border p-2">
+                  <button
+                    type="button"
+                    key={s.id}
+                    onClick={() => setSelectedService(s)}
+                    className="flex w-full items-center gap-2 rounded-md border p-2 text-left transition hover:bg-muted/40"
+                    aria-label={`Inspect ${s.name}`}
+                  >
                     <div className="rounded-md bg-muted p-1.5"><Icon className="h-3.5 w-3.5" /></div>
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-xs font-medium">{s.name}</p>
@@ -357,7 +381,7 @@ export function PlatformOperationsPage() {
                       "text-[9px] font-semibold uppercase tracking-wide",
                       s.status === "operational" ? "text-emerald-600" : s.status === "degraded" ? "text-amber-600" : "text-rose-600",
                     )}>{statusWord[s.status]}</span>
-                  </div>
+                  </button>
                 );
               })}
             </div>
@@ -368,9 +392,14 @@ export function PlatformOperationsPage() {
         <div className="grid gap-4 lg:grid-cols-2">
           <Card>
             <CardHeader className="pb-2"><span className="text-sm font-medium">Operational signals</span></CardHeader>
-            <CardContent className="space-y-2">
+            <CardContent className="space-y-1.5">
               {signals.map((s) => (
-                <div key={s.label} className="flex items-center justify-between text-xs">
+                <button
+                  type="button"
+                  key={s.label}
+                  onClick={() => navigate(s.navigateTo, s.navigateParams)}
+                  className="flex w-full items-center justify-between rounded-md px-2 py-1 text-xs transition hover:bg-muted/40"
+                >
                   <span className="text-muted-foreground">{s.label}</span>
                   <Badge variant="outline" className={cn(
                     "text-[10px]",
@@ -378,7 +407,7 @@ export function PlatformOperationsPage() {
                     s.tone === "warning" ? "border-amber-500/30 text-amber-700 dark:text-amber-400" : "",
                     s.tone === "negative" ? "border-rose-500/30 text-rose-700 dark:text-rose-400" : "",
                   )}>{s.value}</Badge>
-                </div>
+                </button>
               ))}
             </CardContent>
           </Card>
@@ -444,6 +473,60 @@ export function PlatformOperationsPage() {
         </Card>
         </PageAsyncBoundary>
       </PageContent>
+
+      <Sheet
+        open={selectedService !== null}
+        onOpenChange={(open) => !open && setSelectedService(null)}
+      >
+        <SheetContent className="w-full sm:max-w-md overflow-y-auto">
+          {selectedService && (
+            <>
+              <SheetHeader>
+                <SheetTitle>{selectedService.name}</SheetTitle>
+                <SheetDescription>Service ID: {selectedService.id}</SheetDescription>
+              </SheetHeader>
+              <div className="mt-4 space-y-3 text-xs">
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="rounded-md border p-2.5">
+                    <p className="text-muted-foreground">Status</p>
+                    <p className="font-semibold uppercase">{statusWord[selectedService.status]}</p>
+                  </div>
+                  <div className="rounded-md border p-2.5">
+                    <p className="text-muted-foreground">Latency</p>
+                    <p className="font-mono font-semibold">
+                      {selectedService.latencyMs !== null ? `${selectedService.latencyMs}ms` : "—"}
+                    </p>
+                  </div>
+                  <div className="rounded-md border p-2.5 col-span-2">
+                    <p className="text-muted-foreground">Last Heartbeat</p>
+                    <p className="font-medium">{selectedService.lastHeartbeatAt}</p>
+                  </div>
+                </div>
+                <div className="flex flex-col gap-2 pt-2">
+                  <Button
+                    onClick={() => {
+                      setSelectedService(null);
+                      navigate("system-health");
+                    }}
+                  >
+                    Open System Health
+                    <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
+                  </Button>
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      setSelectedService(null);
+                      navigate("incident-center");
+                    }}
+                  >
+                    Open Incident Center
+                  </Button>
+                </div>
+              </div>
+            </>
+          )}
+        </SheetContent>
+      </Sheet>
     </Page>
   );
 }

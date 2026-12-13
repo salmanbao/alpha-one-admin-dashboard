@@ -37,6 +37,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { Label } from "@/components/ui/label";
 import {
   useConsoleStore,
@@ -105,6 +112,7 @@ export function TenantOffboardingPage() {
   const [wizardOpen, setWizardOpen] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [wizardTenantId, setWizardTenantId] = useState<string>(router.params.tenant ?? "");
+  const [selectedRowId, setSelectedRowId] = useState<string | null>(null);
 
   const tenantFilterId = router.params.tenant ?? "";
 
@@ -493,6 +501,7 @@ export function TenantOffboardingPage() {
                 columns={columns}
                 data={filteredRows}
                 rowKey={(r) => r.id}
+                onRowClick={(r) => setSelectedRowId(r.tenantId)}
                 searchableText={(r) => `${r.tenant} ${r.status} ${r.plan} ${r.purgeStatus}`}
                 searchPlaceholder="Search tenants…"
                 emptyTitle="No tenants match filters"
@@ -735,6 +744,125 @@ export function TenantOffboardingPage() {
             onOpenChange={setWizardOpen}
           />
         ) : null}
+
+        {/* Offboarding Inspector Sheet */}
+        {(() => {
+          const detailRow = selectedRowId
+            ? allOffboardingRows.find((r) => r.tenantId === selectedRowId) ?? null
+            : null;
+          const detailTenant = detailRow
+            ? tenantRoster.find((t) => t.id === detailRow.tenantId) ?? null
+            : null;
+          const canPurge = detailRow && (detailRow.status === "terminated" || detailRow.status === "offboarding") && detailRow.purgeStatus !== "completed";
+          return (
+            <Sheet open={detailRow !== null} onOpenChange={(o) => { if (!o) setSelectedRowId(null); }}>
+              <SheetContent className="sm:max-w-lg overflow-y-auto">
+                {detailRow ? (
+                  <>
+                    <SheetHeader>
+                      <SheetTitle>{detailRow.tenant} — Offboarding Record</SheetTitle>
+                      <SheetDescription>
+                        Status: {detailRow.status} · Plan: {detailRow.plan} · Data volume: {detailRow.dataSize}
+                      </SheetDescription>
+                    </SheetHeader>
+                    <div className="mt-4 space-y-4 text-sm">
+                      <div className="grid grid-cols-2 gap-3">
+                        <div className="rounded-md border p-3">
+                          <p className="text-xs text-muted-foreground">Purge Status</p>
+                          <p className="font-medium capitalize mt-0.5">{detailRow.purgeStatus}</p>
+                        </div>
+                        <div className="rounded-md border p-3">
+                          <p className="text-xs text-muted-foreground">Retention Window</p>
+                          <p className="font-medium mt-0.5">
+                            {RETENTION_PERIODS.find((p) => p.value === detailRow.retentionPeriod)?.label ?? detailRow.retentionPeriod}
+                          </p>
+                        </div>
+                        <div className="rounded-md border p-3">
+                          <p className="text-xs text-muted-foreground">Purge Countdown</p>
+                          <p className="font-mono text-sm mt-0.5 tabular-nums">
+                            {typeof detailRow.daysUntilPurge === "number" ? `${detailRow.daysUntilPurge} days left` : "Not scheduled"}
+                          </p>
+                        </div>
+                        <div className="rounded-md border p-3">
+                          <p className="text-xs text-muted-foreground">Last Archive Export</p>
+                          <p className="text-xs mt-0.5">
+                            {detailRow.lastExport ? new Date(detailRow.lastExport).toLocaleString() : "None in this session"}
+                          </p>
+                        </div>
+                      </div>
+
+                      {detailTenant?.statusHistory && detailTenant.statusHistory.length > 0 ? (
+                        <div className="rounded-md border p-3 space-y-2">
+                          <p className="text-xs font-medium">Lifecycle History</p>
+                          <div className="space-y-1.5 text-xs">
+                            {detailTenant.statusHistory.slice(-5).reverse().map((h, i) => (
+                              <div key={i} className="flex items-start justify-between gap-2 border-b last:border-b-0 pb-1.5 last:pb-0">
+                                <div>
+                                  <span className="font-medium capitalize">{h.status}</span>
+                                  {h.reason ? <p className="text-muted-foreground">{h.reason}</p> : null}
+                                </div>
+                                <span className="text-[11px] text-muted-foreground shrink-0">{h.by}</span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      ) : null}
+
+                      <div className="flex flex-wrap gap-2 pt-2">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => {
+                            setSelectedRowId(null);
+                            navigate("tenant-detail", { id: detailRow.tenantId });
+                          }}
+                        >
+                          View Tenant
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => setPending({ tenantId: detailRow.tenantId, tenant: detailRow.tenant, action: "export" })}
+                        >
+                          <Download className="h-3.5 w-3.5 mr-1" /> Export Archive
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => {
+                            setWizardTenantId(detailRow.tenantId);
+                            setSelectedRowId(null);
+                            setWizardOpen(true);
+                          }}
+                        >
+                          Launch Offboarding Wizard
+                        </Button>
+                        {detailRow.purgeStatus === "scheduled" ? (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => setPending({ tenantId: detailRow.tenantId, tenant: detailRow.tenant, action: "restore" })}
+                          >
+                            <RotateCcw className="h-3.5 w-3.5 mr-1" /> Restore Tenant
+                          </Button>
+                        ) : null}
+                        {canPurge ? (
+                          <Button
+                            size="sm"
+                            variant="destructive"
+                            onClick={() => setPending({ tenantId: detailRow.tenantId, tenant: detailRow.tenant, action: "purge" })}
+                          >
+                            <Trash2 className="h-3.5 w-3.5 mr-1" /> Purge Data
+                          </Button>
+                        ) : null}
+                      </div>
+                    </div>
+                  </>
+                ) : null}
+              </SheetContent>
+            </Sheet>
+          );
+        })()}
       </PageContent>
       <PromptDialog
         open={saveViewOpen}

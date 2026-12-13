@@ -26,6 +26,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { toast } from "@/hooks/use-toast";
 import {
@@ -407,18 +414,18 @@ export function ComplianceReportsPage() {
             <div className="space-y-4">
               <div className="space-y-1.5">
                 <Label htmlFor="gen-type">Framework</Label>
-                <select
-                  id="gen-type"
-                  value={genType}
-                  onChange={(e) => setGenType(e.target.value)}
-                  className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <option value="soc2">SOC 2 Type II</option>
-                  <option value="gdpr">GDPR Data Processing</option>
-                  <option value="pci">PCI DSS</option>
-                  <option value="hipaa">HIPAA</option>
-                  <option value="custom">Custom audit</option>
-                </select>
+                <Select value={genType} onValueChange={setGenType}>
+                  <SelectTrigger id="gen-type" aria-label="Report framework">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="soc2">SOC 2 Type II</SelectItem>
+                    <SelectItem value="gdpr">GDPR Data Processing</SelectItem>
+                    <SelectItem value="pci">PCI DSS</SelectItem>
+                    <SelectItem value="hipaa">HIPAA</SelectItem>
+                    <SelectItem value="custom">Custom audit</SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="gen-period">Reporting period</Label>
@@ -481,32 +488,32 @@ export function ComplianceReportsPage() {
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="sched-type">Framework</Label>
-                <select
-                  id="sched-type"
-                  value={schedType}
-                  onChange={(e) => setSchedType(e.target.value)}
-                  className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <option value="soc2">SOC 2 Type II</option>
-                  <option value="gdpr">GDPR Data Processing</option>
-                  <option value="pci">PCI DSS</option>
-                  <option value="hipaa">HIPAA</option>
-                  <option value="custom">Custom audit</option>
-                </select>
+                <Select value={schedType} onValueChange={setSchedType}>
+                  <SelectTrigger id="sched-type" aria-label="Schedule framework">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="soc2">SOC 2 Type II</SelectItem>
+                    <SelectItem value="gdpr">GDPR Data Processing</SelectItem>
+                    <SelectItem value="pci">PCI DSS</SelectItem>
+                    <SelectItem value="hipaa">HIPAA</SelectItem>
+                    <SelectItem value="custom">Custom audit</SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="sched-freq">Frequency</Label>
-                <select
-                  id="sched-freq"
-                  value={schedFrequency}
-                  onChange={(e) => setSchedFrequency(e.target.value)}
-                  className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <option value="Weekly">Weekly</option>
-                  <option value="Monthly">Monthly</option>
-                  <option value="Quarterly">Quarterly</option>
-                  <option value="Annually">Annually</option>
-                </select>
+                <Select value={schedFrequency} onValueChange={setSchedFrequency}>
+                  <SelectTrigger id="sched-freq" aria-label="Schedule frequency">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="Weekly">Weekly</SelectItem>
+                    <SelectItem value="Monthly">Monthly</SelectItem>
+                    <SelectItem value="Quarterly">Quarterly</SelectItem>
+                    <SelectItem value="Annually">Annually</SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="sched-delivery">Delivery</Label>

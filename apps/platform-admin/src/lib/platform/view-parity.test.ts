@@ -199,3 +199,18 @@ test("zero stub creation literals or demo action buttons in super-admin pages", 
   }
 });
 
+test("super-admin pages use Shadcn controls (no raw <select>/<textarea>), no static loading={true}, and no slash navigate paths", () => {
+  const dir = path.join(ROOT, "modules/super-admin");
+  const files = fs.readdirSync(dir).filter((f) => f.endsWith(".tsx") || f.endsWith(".ts"));
+
+  for (const file of files) {
+    const src = stripComments(fs.readFileSync(path.join(dir, file), "utf8"));
+    assert.ok(!/<select[\s>]/.test(src), `Raw HTML <select> found in modules/super-admin/${file}`);
+    assert.ok(!/<textarea[\s>]/.test(src), `Raw HTML <textarea> found in modules/super-admin/${file}`);
+    assert.ok(!/loading=\{true\}/.test(src), `Static loading={true} found in modules/super-admin/${file}`);
+    assert.ok(
+      !/\bnavigate\(\s*["']\//.test(src),
+      `Slash-prefixed navigate("/...") found in modules/super-admin/${file}`,
+    );
+  }
+});

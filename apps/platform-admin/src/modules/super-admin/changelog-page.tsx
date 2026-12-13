@@ -11,8 +11,19 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { BookOpen, Search, Plus, Clock, GitBranch, Users, MessageSquare, CheckCircle2, Eye } from "lucide-react";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { BookOpen, Plus, Clock, GitBranch, Users, Eye, UploadCloud } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
+import { recordAudit } from "@/lib/platform/console-store";
 
 interface Release {
   id: string;
@@ -59,6 +70,7 @@ export function ChangelogPage() {
   const [title, setTitle] = useState("");
   const [notes, setNotes] = useState("");
   const [changes, setChanges] = useState("");
+  const [releaseAction, setReleaseAction] = useState<{ kind: "publish" | "revert"; release: Release } | null>(null);
 
   const create = () => {
     if (!version.trim() || !title.trim()) return;
@@ -203,12 +215,28 @@ export function ChangelogPage() {
                             <span className="flex items-center gap-1"><Users className="h-3 w-3" />{r.subscribers} subscribers</span>
                           </div>
                         </div>
-                        {r.status === "published" && (
-                          <Button size="sm" variant="ghost" className="text-xs text-rose-600" onClick={() => {
-                            setReleases((prev) => prev.map((x) => x.id === r.id ? { ...x, status: "draft" as const } : x));
-                            toast({ title: "Release reverted to draft", description: `"${r.version}" is now a draft.` });
-                          }}>Revert</Button>
-                        )}
+                        <div className="flex shrink-0 items-center gap-1.5">
+                          {r.status === "draft" && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="text-xs"
+                              onClick={() => setReleaseAction({ kind: "publish", release: r })}
+                            >
+                              <UploadCloud className="mr-1 h-3.5 w-3.5" /> Publish
+                            </Button>
+                          )}
+                          {r.status === "published" && (
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="text-xs text-rose-600"
+                              onClick={() => setReleaseAction({ kind: "revert", release: r })}
+                            >
+                              Revert
+                            </Button>
+                          )}
+                        </div>
                       </div>
                     </CardContent>
                   </Card>
@@ -219,6 +247,44 @@ export function ChangelogPage() {
         </div>
         </PageAsyncBoundary>
       </PageContent>
+
+      <AlertDialog open={releaseAction !== null} onOpenChange={(o) => { if (!o) setReleaseAction(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {releaseAction?.kind === "publish"
+                ? `Publish release ${releaseAction.release.version}?`
+                : `Revert ${releaseAction?.release.version} to draft?`}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {releaseAction?.kind === "publish"
+                ? `Makes "${releaseAction.release.title}" visible to all subscribed tenant workspaces.`
+                : `Withdraws "${releaseAction?.release.title}" from the public release feed back to draft status.`}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                if (!releaseAction) return;
+                const { kind, release } = releaseAction;
+                if (kind === "publish") {
+                  setReleases((prev) => prev.map((x) => (x.id === release.id ? { ...x, status: "published" as const } : x)));
+                  recordAudit({ actor: "operator", action: "changelog.published", target: release.version, detail: `Published release ${release.version}: ${release.title}`, severity: "info" });
+                  toast({ title: "Release published", description: `"${release.version}" is now live.` });
+                } else {
+                  setReleases((prev) => prev.map((x) => (x.id === release.id ? { ...x, status: "draft" as const } : x)));
+                  recordAudit({ actor: "operator", action: "changelog.reverted", target: release.version, detail: `Reverted release ${release.version} to draft`, severity: "warning" });
+                  toast({ title: "Release reverted to draft", description: `"${release.version}" is now a draft.` });
+                }
+                setReleaseAction(null);
+              }}
+            >
+              {releaseAction?.kind === "publish" ? "Publish release" : "Revert to draft"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Page>
   );
 }

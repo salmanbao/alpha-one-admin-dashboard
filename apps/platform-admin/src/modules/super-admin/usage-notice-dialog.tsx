@@ -29,6 +29,9 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/hooks/use-toast";
 import { recordAudit } from "@/lib/platform/console-store";
 
@@ -49,9 +52,6 @@ export function UsageNoticeDialog({
 }) {
   const [subject, setSubject] = useState(prefill.subject);
   const [message, setMessage] = useState(prefill.message);
-
-  const inputClass =
-    "w-full rounded-lg border border-input bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring/40";
 
   const send = () => {
     if (!subject.trim() || !message.trim()) {
@@ -89,23 +89,23 @@ export function UsageNoticeDialog({
           <div className="rounded-lg border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
             To: <span className="font-medium text-foreground">{prefill.recipient}</span>
           </div>
-          <label className="block">
-            <span className="mb-1 block text-xs font-medium text-muted-foreground">Subject</span>
-            <input
+          <div className="space-y-1.5">
+            <Label htmlFor="usage-notice-subject" className="text-xs text-muted-foreground">Subject</Label>
+            <Input
+              id="usage-notice-subject"
               value={subject}
               onChange={(e) => setSubject(e.target.value)}
-              className={inputClass}
             />
-          </label>
-          <label className="block">
-            <span className="mb-1 block text-xs font-medium text-muted-foreground">Message</span>
-            <textarea
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="usage-notice-message" className="text-xs text-muted-foreground">Message</Label>
+            <Textarea
+              id="usage-notice-message"
               value={message}
               onChange={(e) => setMessage(e.target.value)}
               rows={8}
-              className={inputClass}
             />
-          </label>
+          </div>
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>

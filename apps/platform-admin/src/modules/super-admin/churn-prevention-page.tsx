@@ -33,6 +33,23 @@ import {
   Textarea,
   triggerTextFileDownload,
 } from "@pfaas/ui";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { toast } from "@/hooks/use-toast";
 import { recordAudit } from "@/lib/platform/console-store";
 import { usePlatform } from "@/lib/platform/platform-context";
@@ -47,15 +64,21 @@ import {
   Pause,
   Play,
   Gift,
+  Pencil,
+  Trash2,
+  ExternalLink,
 } from "lucide-react";
 import { useTenants } from "@/lib/platform/tenant-store";
 import { tenantHealthScore, tenantForecast, type TenantForecast } from "@/lib/platform/tenant-health";
 import { readPlans } from "@/lib/platform/plan-catalog-store";
 import {
   createChurnRule,
+  updateChurnRule,
+  deleteChurnRule,
   listChurnRules,
   toggleChurnRule,
   useChurnRulesVersion,
+  type ChurnRule,
 } from "@/lib/platform/churn-rules-store";
 import type { TenantContext } from "@/lib/platform/types";
 
@@ -97,7 +120,7 @@ function getPlanPrice(plan: TenantContext["plan"]): number {
 }
 
 export function ChurnPreventionPage() {
-  const { user } = usePlatform();
+  const { navigate, user } = usePlatform();
   const tenants = useTenants();
   const forecasts = useMemo(() => tenants.map((t) => ({ tenant: t, forecast: tenantForecast(t) })), [tenants]);
 
@@ -122,6 +145,7 @@ export function ChurnPreventionPage() {
 
   const [interventionDialogOpen, setInterventionDialogOpen] = useState(false);
   const [selectedAccount, setSelectedAccount] = useState<{ name: string; tenantId: string; mrr: number } | null>(null);
+  const [inspectedRow, setInspectedRow] = useState<ReturnType<typeof toAtRiskRow> | null>(null);
   const [outreachChannel, setOutreachChannel] = useState<"email" | "slack" | "call">("email");
   const [interventionNote, setInterventionNote] = useState("");
   const [offerDialogOpen, setOfferDialogOpen] = useState(false);
@@ -129,6 +153,8 @@ export function ChurnPreventionPage() {
   const [offerDurationMonths, setOfferDurationMonths] = useState("3");
   const [offerReason, setOfferReason] = useState("Proactive retention credit for at-risk prop firm");
   const [newRuleOpen, setNewRuleOpen] = useState(false);
+  const [editingRule, setEditingRule] = useState<ChurnRule | null>(null);
+  const [deletingRule, setDeletingRule] = useState<ChurnRule | null>(null);
   const [ruleName, setRuleName] = useState("");
   const [ruleTrigger, setRuleTrigger] = useState("");
   const [ruleAction, setRuleAction] = useState("");
@@ -290,7 +316,11 @@ export function ChurnPreventionPage() {
                   </thead>
                   <tbody className="divide-y">
                     {stageFiltered.map((u) => (
-                      <tr key={u.id} className="hover:bg-muted/30 transition-colors">
+                      <tr
+                        key={u.id}
+                        className="hover:bg-muted/30 transition-colors cursor-pointer"
+                        onClick={() => setInspectedRow(u)}
+                      >
                         <td className="px-4 py-3">
                           <div>
                             <p className="text-sm font-medium">{u.name}</p>
@@ -316,7 +346,7 @@ export function ChurnPreventionPage() {
                             {intervenedIds.includes(u.tenantId) ? "intervention-sent" : u.stage}
                           </StatusBadge>
                         </td>
-                        <td className="px-4 py-3">
+                        <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>
                           <div className="flex items-center gap-1">
                             <Button size="sm" variant="ghost" className="h-7 px-2 text-[10px]" onClick={() => {
                               setSelectedAccount({ name: u.name, tenantId: u.tenantId, mrr: u.mrr });
@@ -383,15 +413,35 @@ export function ChurnPreventionPage() {
                           <StatusBadge tone={rule.status === "active" ? "success" : "warning"}>{rule.status}</StatusBadge>
                         </td>
                         <td className="px-4 py-3">
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            className="h-7 px-2 text-[10px]"
-                            onClick={() => handleToggleRule(rule.id)}
-                            aria-label={`${rule.status === "active" ? "Pause" : "Resume"} ${rule.name}`}
-                          >
-                            {rule.status === "active" ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3" />}
-                          </Button>
+                          <div className="flex items-center gap-1">
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="h-7 px-2 text-[10px]"
+                              onClick={() => handleToggleRule(rule.id)}
+                              aria-label={`${rule.status === "active" ? "Pause" : "Resume"} ${rule.name}`}
+                            >
+                              {rule.status === "active" ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3" />}
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="h-7 px-2 text-[10px]"
+                              onClick={() => setEditingRule(rule)}
+                              aria-label={`Edit ${rule.name}`}
+                            >
+                              <Pencil className="h-3 w-3" />
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="h-7 px-2 text-[10px] text-destructive hover:text-destructive"
+                              onClick={() => setDeletingRule(rule)}
+                              aria-label={`Delete ${rule.name}`}
+                            >
+                              <Trash2 className="h-3 w-3" />
+                            </Button>
+                          </div>
                         </td>
                       </tr>
                     ))}
@@ -541,6 +591,136 @@ export function ChurnPreventionPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Edit Intervention Rule Dialog */}
+      <Dialog open={editingRule !== null} onOpenChange={(o) => !o && setEditingRule(null)}>
+        <DialogContent>
+          {editingRule && (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!editingRule.name.trim() || !editingRule.trigger.trim() || !editingRule.action.trim()) return;
+                updateChurnRule(editingRule.id, {
+                  name: editingRule.name,
+                  trigger: editingRule.trigger,
+                  action: editingRule.action,
+                }, user.name);
+                toast({ title: "Rule updated", description: `Saved changes to "${editingRule.name}".` });
+                setEditingRule(null);
+              }}
+              className="space-y-3"
+            >
+              <DialogHeader>
+                <DialogTitle>Edit Intervention Rule</DialogTitle>
+                <DialogDescription>Modify the rule trigger condition or automated action sequence.</DialogDescription>
+              </DialogHeader>
+              <div className="space-y-1.5">
+                <Label>Rule Name</Label>
+                <Input value={editingRule.name} onChange={(e) => setEditingRule({ ...editingRule, name: e.target.value })} required />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Trigger Condition</Label>
+                <Input value={editingRule.trigger} onChange={(e) => setEditingRule({ ...editingRule, trigger: e.target.value })} required />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Action Sequence</Label>
+                <Textarea rows={2} value={editingRule.action} onChange={(e) => setEditingRule({ ...editingRule, action: e.target.value })} required />
+              </div>
+              <DialogFooter>
+                <Button type="button" variant="outline" onClick={() => setEditingRule(null)}>Cancel</Button>
+                <Button type="submit">Save Rule</Button>
+              </DialogFooter>
+            </form>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Rule Confirmation */}
+      <AlertDialog open={deletingRule !== null} onOpenChange={(o) => !o && setDeletingRule(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete &ldquo;{deletingRule?.name}&rdquo;?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Removes this automated churn intervention rule from the 15-minute scoring pipeline and records an audit entry.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={() => {
+                if (!deletingRule) return;
+                deleteChurnRule(deletingRule.id, user.name);
+                toast({ title: "Rule deleted", description: `Removed "${deletingRule.name}".` });
+                setDeletingRule(null);
+              }}
+            >
+              Delete Rule
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Account Risk Breakdown Sheet */}
+      <Sheet open={inspectedRow !== null} onOpenChange={(o) => !o && setInspectedRow(null)}>
+        <SheetContent className="sm:max-w-md">
+          {inspectedRow && (
+            <>
+              <SheetHeader>
+                <SheetTitle>{inspectedRow.name}</SheetTitle>
+                <SheetDescription>
+                  MRR: ${inspectedRow.mrr} · Churn risk score: {inspectedRow.riskScore}
+                </SheetDescription>
+              </SheetHeader>
+              <div className="mt-4 space-y-4 text-sm">
+                <div className="rounded-lg border bg-muted/40 p-3 space-y-2">
+                  <p className="text-xs font-medium text-muted-foreground">Observed Risk Signals</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {inspectedRow.signals.map((sig) => (
+                      <Badge key={sig} variant="secondary" className="text-xs">{sig}</Badge>
+                    ))}
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-2 border-t pt-4">
+                  <Button
+                    size="sm"
+                    onClick={() => {
+                      setSelectedAccount({ name: inspectedRow.name, tenantId: inspectedRow.tenantId, mrr: inspectedRow.mrr });
+                      setInterventionNote(`Checking in on ${inspectedRow.name}'s platform utilization and offering onboarding support.`);
+                      setInspectedRow(null);
+                      setInterventionDialogOpen(true);
+                    }}
+                  >
+                    <Send className="mr-1.5 h-3.5 w-3.5" /> Send Outreach
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      setSelectedAccount({ name: inspectedRow.name, tenantId: inspectedRow.tenantId, mrr: inspectedRow.mrr });
+                      setInspectedRow(null);
+                      setOfferDialogOpen(true);
+                    }}
+                  >
+                    <Gift className="mr-1.5 h-3.5 w-3.5" /> Apply Offer
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => {
+                      const tid = inspectedRow.tenantId;
+                      setInspectedRow(null);
+                      navigate("tenant-detail", { id: tid });
+                    }}
+                  >
+                    <ExternalLink className="mr-1.5 h-3.5 w-3.5" /> View Tenant
+                  </Button>
+                </div>
+              </div>
+            </>
+          )}
+        </SheetContent>
+      </Sheet>
     </Page>
   );
 }

@@ -22,7 +22,7 @@
 import { useMemo, useState } from "react";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { useAsyncMock, mockAsync } from "@/lib/platform/async-mock";
-import { PageAsyncBoundary, EmptyState } from "@/components/platform/guards";
+import { PageAsyncBoundary } from "@/components/platform/guards";
 import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
 import { DataTable, type Column } from "@/components/platform/data-table";
 import { Badge } from "@/components/ui/badge";
@@ -38,6 +38,23 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { toast } from "@/hooks/use-toast";
 import {
   readCustomLimits,
@@ -48,18 +65,13 @@ import {
   Activity,
   AlertTriangle,
   ArrowRight,
-  ArrowUpRight,
   Bell,
   Building2,
-  CheckCircle2,
   Gauge,
-  Key,
   Save,
   Server,
   Zap,
 } from "lucide-react";
-import { useTenants } from "@/lib/platform/tenant-store";
-import type { TenantContext } from "@/lib/platform/types";
 import { StatusBadge } from "@/components/platform/status";
 import { cn } from "@/lib/utils";
 
@@ -206,16 +218,17 @@ export function TenantApiUsagePage() {
     []
   );
   const { navigate } = usePlatform();
-  const tenants = useTenants();
 
   // Custom per-tenant limits — persisted via the api-limits store (R13
   // P1-1); every change writes an audit row and survives reload.
   useApiLimitsVersion();
   const limits = readCustomLimits();
 
-  // Limit edit dialog
+  // Limit edit dialog + reset confirm + row inspector Sheet
   const [limitTarget, setLimitTarget] = useState<TenantApiRow | null>(null);
   const [limitValue, setLimitValue] = useState("");
+  const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
+  const [selectedTenantId, setSelectedTenantId] = useState<string | null>(null);
 
   const openLimitDialog = (row: TenantApiRow) => {
     setLimitTarget(row);
@@ -264,6 +277,7 @@ export function TenantApiUsagePage() {
   const total429 = rows.reduce((s, r) => s + r.row.rateLimited429, 0);
   const avgErrorRate = rows.reduce((s, r) => s + r.row.errorRatePct * r.row.callsPerDay, 0) / Math.max(1, totalCalls);
   const anomalyCount = rows.filter((r) => r.anomalies.length > 0).length;
+  const selectedItem = rows.find((r) => r.row.tenantId === selectedTenantId) ?? null;
 
   const cols: Column<typeof rows[0]>[] = [
     {
@@ -359,15 +373,22 @@ export function TenantApiUsagePage() {
             size="sm"
             variant="outline"
             className="h-7 text-xs"
-            onClick={() => openLimitDialog(r.row)}
+            onClick={(e) => {
+              e.stopPropagation();
+              openLimitDialog(r.row);
+            }}
           >
-            <Save className="mr-1 h-3 w-3" />Apply
+            <Save className="mr-1 h-3 w-3" />Edit Limit
           </Button>
           <Button
             size="sm"
             variant="ghost"
             className="h-7 text-xs"
-            onClick={() => navigate(`/tenant/${r.row.tenantId}`)}
+            aria-label={`Open ${r.row.name} details`}
+            onClick={(e) => {
+              e.stopPropagation();
+              navigate("tenant-detail", { id: r.row.tenantId });
+            }}
           >
             <ArrowRight className="h-3 w-3" />
           </Button>
@@ -384,35 +405,127 @@ export function TenantApiUsagePage() {
         icon={Activity}
       />
       <PageContent>
-        <div className="grid gap-3 sm:grid-cols-4 mb-6">
-          <MetricCard label="Total calls/day" value={compact(totalCalls)} icon={Server} />
-          <MetricCard label="Avg error rate" value={`${avgErrorRate.toFixed(2)}%`} icon={AlertTriangle} tone={avgErrorRate >= 1 ? "negative" : "default"} />
-          <MetricCard label="429s served" value={compact(total429)} icon={Zap} tone={total429 > 0 ? "warning" : "default"} />
-          <MetricCard label="Tenants with anomalies" value={anomalyCount} icon={Bell} tone={anomalyCount > 0 ? "warning" : "positive"} />
-        </div>
+        <PageAsyncBoundary loading={loading} error={error} onRetry={retry} hasData={Boolean(hydrated)}>
+          <div className="grid gap-3 sm:grid-cols-4 mb-6">
+            <MetricCard label="Total calls/day" value={compact(totalCalls)} icon={Server} />
+            <MetricCard label="Avg error rate" value={`${avgErrorRate.toFixed(2)}%`} icon={AlertTriangle} tone={avgErrorRate >= 1 ? "negative" : "default"} />
+            <MetricCard label="429s served" value={compact(total429)} icon={Zap} tone={total429 > 0 ? "warning" : "default"} />
+            <MetricCard label="Tenants with anomalies" value={anomalyCount} icon={Bell} tone={anomalyCount > 0 ? "warning" : "positive"} />
+          </div>
 
-        <Card>
-          <CardContent className="pt-0">
-            <DataTable
-              columns={cols}
-              data={rows}
-              rowKey={(r) => r.row.tenantId}
-              pageSize={10}
-              searchableText={(r) => r.row.name}
-            />
-          </CardContent>
-        </Card>
+          <Card>
+            <CardContent className="pt-0">
+              <DataTable
+                columns={cols}
+                data={rows}
+                rowKey={(r) => r.row.tenantId}
+                pageSize={10}
+                searchableText={(r) => r.row.name}
+                onRowClick={(r) => setSelectedTenantId(r.row.tenantId)}
+              />
+            </CardContent>
+          </Card>
 
-        <div className="mt-6 rounded-lg border bg-muted/40 p-4 text-sm text-muted-foreground">
-          <p className="font-medium mb-2">Anomaly key</p>
-          <ul className="list-disc list-inside space-y-1">
-            <li><strong>High error rate</strong> — error rate ≥ 1%</li>
-            <li><strong>Over limit</strong> — usage ≥ 100% of limit</li>
-            <li><strong>Rate-limit risk</strong> — usage ≥ 80% of limit</li>
-            <li><strong>Usage spike</strong> — week-over-week increase ≥ 25%</li>
-            <li><strong>429s served</strong> — tenant hit rate limits</li>
-          </ul>
-        </div>
+          <div className="mt-6 rounded-lg border bg-muted/40 p-4 text-sm text-muted-foreground">
+            <p className="font-medium mb-2">Anomaly key</p>
+            <ul className="list-disc list-inside space-y-1">
+              <li><strong>High error rate</strong> — error rate ≥ 1%</li>
+              <li><strong>Over limit</strong> — usage ≥ 100% of limit</li>
+              <li><strong>Rate-limit risk</strong> — usage ≥ 80% of limit</li>
+              <li><strong>Usage spike</strong> — week-over-week increase ≥ 25%</li>
+              <li><strong>429s served</strong> — tenant hit rate limits</li>
+            </ul>
+          </div>
+        </PageAsyncBoundary>
+
+        {/* Tenant API Usage & Forecast Inspector Sheet */}
+        <Sheet open={selectedItem !== null} onOpenChange={(o) => { if (!o) setSelectedTenantId(null); }}>
+          <SheetContent className="sm:max-w-lg overflow-y-auto">
+            {selectedItem ? (
+              <>
+                <SheetHeader>
+                  <SheetTitle className="flex items-center gap-2">
+                    <Gauge className="h-4 w-4 text-primary" />
+                    {selectedItem.row.name} — API Telemetry
+                  </SheetTitle>
+                  <SheetDescription>
+                    Plan: {selectedItem.row.plan} · Effective cap: {compact(selectedItem.limit)}/day
+                  </SheetDescription>
+                </SheetHeader>
+                <div className="mt-4 space-y-4 text-sm">
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="rounded-md border p-3">
+                      <p className="text-xs text-muted-foreground">Daily Calls</p>
+                      <p className="font-mono text-base font-semibold tabular-nums">{compact(selectedItem.row.callsPerDay)}</p>
+                    </div>
+                    <div className="rounded-md border p-3">
+                      <p className="text-xs text-muted-foreground">Cap Forecast</p>
+                      <p className="font-mono text-base font-semibold tabular-nums">
+                        {selectedItem.daysToLimit === 0
+                          ? "At/Over limit"
+                          : selectedItem.daysToLimit === null
+                            ? "Stable (>365d)"
+                            : `~${selectedItem.daysToLimit}d to cap`}
+                      </p>
+                    </div>
+                    <div className="rounded-md border p-3">
+                      <p className="text-xs text-muted-foreground">Error Rate / 429s</p>
+                      <p className="font-mono text-sm font-medium tabular-nums">
+                        {selectedItem.row.errorRatePct.toFixed(2)}% · {selectedItem.row.rateLimited429.toLocaleString()} 429s
+                      </p>
+                    </div>
+                    <div className="rounded-md border p-3">
+                      <p className="text-xs text-muted-foreground">7d Trend (WoW)</p>
+                      <p className="font-mono text-sm font-medium tabular-nums">
+                        {selectedItem.wow >= 0 ? "+" : ""}{selectedItem.wow.toFixed(1)}% ({selectedItem.row.avgLatencyMs}ms avg)
+                      </p>
+                    </div>
+                  </div>
+                  <div className="rounded-md border p-3">
+                    <p className="text-xs font-medium mb-2">7-day Call Volume</p>
+                    <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-mono tabular-nums">
+                      {selectedItem.row.series.map((val, idx) => (
+                        <div key={idx} className="rounded bg-muted/60 py-1.5 px-1">
+                          <div className="text-[10px] text-muted-foreground">D-{6 - idx}</div>
+                          <div>{compact(val)}</div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="rounded-md border p-3">
+                    <p className="text-xs font-medium mb-2">Detected Anomalies</p>
+                    {selectedItem.anomalies.length === 0 ? (
+                      <p className="text-xs text-muted-foreground">No active API anomalies for this tenant.</p>
+                    ) : (
+                      <div className="flex flex-wrap gap-1.5">
+                        {selectedItem.anomalies.map((a) => (
+                          <Badge key={a.key} variant={a.tone === "destructive" ? "destructive" : a.tone === "secondary" ? "secondary" : "default"} className="text-xs">
+                            {a.label}
+                          </Badge>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap gap-2 pt-2">
+                    <Button size="sm" onClick={() => openLimitDialog(selectedItem.row)}>
+                      <Save className="mr-1.5 h-3.5 w-3.5" /> Edit Custom Limit
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        setSelectedTenantId(null);
+                        navigate("tenant-detail", { id: selectedItem.row.tenantId });
+                      }}
+                    >
+                      Open Tenant Detail <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
+                    </Button>
+                  </div>
+                </div>
+              </>
+            ) : null}
+          </SheetContent>
+        </Sheet>
 
         {/* Custom limit edit dialog — persists via api-limits store */}
         <Dialog open={limitTarget !== null} onOpenChange={(open) => { if (!open) setLimitTarget(null); }}>
@@ -435,7 +548,7 @@ export function TenantApiUsagePage() {
               />
             </div>
             <DialogFooter className="sm:justify-between">
-              <Button variant="outline" size="sm" onClick={clearLimit}>Reset to plan cap</Button>
+              <Button variant="outline" size="sm" onClick={() => setResetConfirmOpen(true)}>Reset to plan cap</Button>
               <div className="flex gap-2">
                 <Button variant="ghost" size="sm" onClick={() => setLimitTarget(null)}>Cancel</Button>
                 <Button size="sm" onClick={applyLimit}>Apply</Button>
@@ -443,6 +556,28 @@ export function TenantApiUsagePage() {
             </DialogFooter>
           </DialogContent>
         </Dialog>
+
+        <AlertDialog open={resetConfirmOpen} onOpenChange={setResetConfirmOpen}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Reset API limit to plan cap?</AlertDialogTitle>
+              <AlertDialogDescription>
+                {limitTarget?.name} will revert to the default {limitTarget ? compact(PLAN_API_CAP[limitTarget.plan]) : ""}/day plan limit. Any excess calls above the plan cap will trigger 429 throttling.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogAction
+                onClick={() => {
+                  setResetConfirmOpen(false);
+                  clearLimit();
+                }}
+              >
+                Reset to plan cap
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </PageContent>
     </Page>
   );

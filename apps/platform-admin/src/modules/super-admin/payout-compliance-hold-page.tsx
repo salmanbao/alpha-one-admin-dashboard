@@ -15,12 +15,20 @@ import { exportToCsv } from "@/lib/platform/export-utils";
 import {
   usePayouts,
   releasePayout,
+  holdPayout,
   type PlatformPayout,
   type PlatformPayoutStatus,
 } from "@/lib/platform/payout-store";
 import { tenants as allTenants } from "@/lib/platform/mock-data";
-import { Download, AlertTriangle, Gavel, PlayCircle, Clock, Search } from "lucide-react";
+import { Download, AlertTriangle, Gavel, PlayCircle, Clock, Search, PauseCircle, ExternalLink } from "lucide-react";
 import { PromptDialog } from "@/components/platform/prompt-dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 const IN_FLIGHT: PlatformPayoutStatus[] = ["pending", "approved", "processing", "on-hold"];
 
@@ -29,13 +37,14 @@ function ageDays(iso: string): number {
 }
 
 export function PayoutComplianceHoldPage() {
-  const { user } = usePlatform();
+  const { navigate, user } = usePlatform();
   const payouts = usePayouts();
 
   const [search, setSearch] = useState("");
   const [tenantFilter, setTenantFilter] = useState("all");
   const [holdTypeFilter, setHoldTypeFilter] = useState("all");
   const [releasing, setReleasing] = useState<PlatformPayout | null>(null);
+  const [holding, setHolding] = useState<PlatformPayout | null>(null);
 
   const onHold = useMemo(
     () => payouts.filter((p) => p.status === "on-hold"),
@@ -92,6 +101,22 @@ export function PayoutComplianceHoldPage() {
       toast({
         title: "Release blocked",
         description: res.error ?? "Payout is not on hold.",
+        variant: "destructive",
+      });
+    }
+  }
+
+  function placeHold(p: PlatformPayout, reason: string) {
+    const res = holdPayout(p.id, user.name, reason);
+    if (res.ok) {
+      toast({
+        title: `Held ${p.reference}`,
+        description: `${formatCurrency(p.amount, p.currency)} placed on compliance hold — audited with reason.`,
+      });
+    } else {
+      toast({
+        title: "Hold blocked",
+        description: res.error ?? "Cannot place hold from current payout status.",
         variant: "destructive",
       });
     }
@@ -175,8 +200,8 @@ export function PayoutComplianceHoldPage() {
       key: "actions",
       header: "Actions",
       cell: (p) => (
-        <div className="flex items-center gap-1">
-          {p.status === "on-hold" && (
+        <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+          {p.status === "on-hold" ? (
             <Button
               size="sm"
               variant="outline"
@@ -185,7 +210,24 @@ export function PayoutComplianceHoldPage() {
             >
               <PlayCircle className="mr-1 h-3 w-3" /> Release
             </Button>
+          ) : (
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-7 px-2 text-[10px]"
+              onClick={() => setHolding(p)}
+            >
+              <PauseCircle className="mr-1 h-3 w-3" /> Hold
+            </Button>
           )}
+          <Button
+            size="sm"
+            variant="ghost"
+            className="h-7 px-2 text-[10px]"
+            onClick={() => navigate("payout-detail", { payoutId: p.id })}
+          >
+            <ExternalLink className="mr-1 h-3 w-3" /> Inspect
+          </Button>
         </div>
       ),
     },
@@ -220,27 +262,27 @@ export function PayoutComplianceHoldPage() {
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input placeholder="Search reference, trader, tenant…" value={search} onChange={(e) => setSearch(e.target.value)} className="pl-9" />
           </div>
-          <select
-            value={tenantFilter}
-            onChange={(e) => setTenantFilter(e.target.value)}
-            className="h-9 rounded-md border border-input bg-background px-3 py-1.5 text-sm w-[180px]"
-            aria-label="Filter by tenant"
-          >
-            <option value="all">All tenants</option>
-            {allTenants.filter((t) => t.id !== "platform").map((t) => (
-              <option key={t.id} value={t.id}>{t.name}</option>
-            ))}
-          </select>
-          <select
-            value={holdTypeFilter}
-            onChange={(e) => setHoldTypeFilter(e.target.value)}
-            className="h-9 rounded-md border border-input bg-background px-3 py-1.5 text-sm w-[180px]"
-            aria-label="Filter by hold type"
-          >
-            <option value="all">All holds</option>
-            <option value="compliance">Compliance/KYC/AML</option>
-            <option value="review-needed">Review Needed (7d+)</option>
-          </select>
+          <Select value={tenantFilter} onValueChange={setTenantFilter}>
+            <SelectTrigger className="w-[180px]" aria-label="Filter by tenant">
+              <SelectValue placeholder="All tenants" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All tenants</SelectItem>
+              {allTenants.filter((t) => t.id !== "platform").map((t) => (
+                <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Select value={holdTypeFilter} onValueChange={setHoldTypeFilter}>
+            <SelectTrigger className="w-[190px]" aria-label="Filter by hold type">
+              <SelectValue placeholder="All holds" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All holds</SelectItem>
+              <SelectItem value="compliance">Compliance/KYC/AML</SelectItem>
+              <SelectItem value="review-needed">Review Needed (7d+)</SelectItem>
+            </SelectContent>
+          </Select>
         </div>
 
         <Card>
@@ -250,6 +292,7 @@ export function PayoutComplianceHoldPage() {
               data={filtered}
               rowKey={(p) => p.id}
               pageSize={20}
+              onRowClick={(p) => navigate("payout-detail", { payoutId: p.id })}
               searchableText={(p) => `${p.reference} ${p.traderName} ${p.tenantName ?? ""}`}
               emptyTitle="No payouts on hold"
               emptyDescription="No payouts match the current filters."
@@ -286,6 +329,25 @@ export function PayoutComplianceHoldPage() {
         confirmLabel="Release payout"
         onConfirm={(reason) => {
           if (releasing) release(releasing, reason);
+        }}
+      />
+      <PromptDialog
+        open={holding !== null}
+        onOpenChange={(open) => {
+          if (!open) setHolding(null);
+        }}
+        title={holding ? `Place compliance hold on ${holding.reference}` : "Place compliance hold"}
+        description={
+          holding
+            ? `Freezes ${formatCurrency(holding.amount, holding.currency)} for ${holding.traderName} pending KYC/AML review.`
+            : undefined
+        }
+        label="Hold reason"
+        placeholder="e.g., Pending compliance KYC re-verification"
+        defaultValue="Compliance review needed"
+        confirmLabel="Place on hold"
+        onConfirm={(reason) => {
+          if (holding) placeHold(holding, reason);
         }}
       />
     </Page>

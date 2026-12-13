@@ -11,6 +11,23 @@ import { StatusBadge } from "@/components/platform/status";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Bell, Plus, Clock, CheckCircle2, Globe } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import {
@@ -43,6 +60,7 @@ export function AnnouncementsPage() {
   const [title, setTitle] = useState("");
   const [message, setMessage] = useState("");
   const [scope, setScope] = useState("all");
+  const [expireTarget, setExpireTarget] = useState<Announcement | null>(null);
 
   const create = () => {
     if (!title.trim() || !message.trim()) return;
@@ -95,10 +113,15 @@ export function AnnouncementsPage() {
               </div>
               <div>
                 <Label className="text-xs">Scope</Label>
-                <select value={scope} onChange={(e) => setScope(e.target.value)} className="mt-1 w-full rounded-md border border-input bg-background px-2 py-1.5 text-sm">
-                  <option value="all">All tenants</option>
-                  <option value="selected">Selected tenants</option>
-                </select>
+                <Select value={scope} onValueChange={setScope}>
+                  <SelectTrigger className="mt-1 w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All tenants</SelectItem>
+                    <SelectItem value="selected">Selected tenants</SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
               <div className="flex gap-2">
                 <Button size="sm" onClick={create} disabled={!title.trim() || !message.trim()}>Publish</Button>
@@ -128,10 +151,12 @@ export function AnnouncementsPage() {
                     </div>
                   </div>
                   {a.status === "visible" && (
-                    <Button size="sm" variant="ghost" className="text-xs text-rose-600" onClick={() => {
-                      expireAnnouncement(a.id);
-                      toast({ title: "Announcement expired", description: `"${a.title}" is no longer visible.` });
-                    }}>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="text-xs text-rose-600"
+                      onClick={() => setExpireTarget(a)}
+                    >
                       Expire now
                     </Button>
                   )}
@@ -142,6 +167,40 @@ export function AnnouncementsPage() {
         </div>
         </PageAsyncBoundary>
       </PageContent>
+
+      <AlertDialog
+        open={expireTarget !== null}
+        onOpenChange={(o) => {
+          if (!o) setExpireTarget(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Expire announcement now?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {expireTarget
+                ? `Removing "${expireTarget.title}" hides it immediately across ${expireTarget.scope.toLowerCase()}.`
+                : ""}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                if (!expireTarget) return;
+                expireAnnouncement(expireTarget.id);
+                toast({
+                  title: "Announcement expired",
+                  description: `"${expireTarget.title}" is no longer visible.`,
+                });
+                setExpireTarget(null);
+              }}
+            >
+              Expire announcement
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Page>
   );
 }

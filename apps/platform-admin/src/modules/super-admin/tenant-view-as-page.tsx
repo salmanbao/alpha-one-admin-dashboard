@@ -14,7 +14,7 @@
  *   - Read-only: state-changing actions are unavailable during View-As.
  */
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useAsyncMock, mockAsync } from "@/lib/platform/async-mock";
 import { PageAsyncBoundary } from "@/components/platform/guards";
 import { usePlatform } from "@/lib/platform/platform-context";
@@ -24,6 +24,13 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { TwoFactorDialog } from "@/components/platform/two-factor-dialog";
 import {
   useConsoleStore,
@@ -50,6 +57,7 @@ export function TenantViewAsPage() {
     retry,
   } = useAsyncMock(() => mockAsync(() => true, { delayMs: 400 }), []);
   const {
+    router,
     setTenant,
     navigate,
     user: currentUser,
@@ -60,10 +68,19 @@ export function TenantViewAsPage() {
   } = usePlatform();
   const store = useConsoleStore();
   const tenants = useTenants();
-  const [selectedTenantId, setSelectedTenantId] = useState("");
+  const initialTenantParam = router.params.tenantId ?? router.params.tenant ?? "";
+  const [selectedTenantId, setSelectedTenantId] = useState(initialTenantParam);
   const [selectedUserId, setSelectedUserId] = useState("");
   const [viewAsRole, setViewAsRole] = useState<"trader" | "prop-admin" | "super-admin">("prop-admin");
   const [otpOpen, setOtpOpen] = useState(false);
+
+  useEffect(() => {
+    const paramId = router.params.tenantId ?? router.params.tenant;
+    if (paramId && paramId !== selectedTenantId) {
+      setSelectedTenantId(paramId);
+      setSelectedUserId("");
+    }
+  }, [router.params.tenantId, router.params.tenant]);
 
   const activeSession = store.impersonations.find((i) => !i.endedAt) ?? null;
   const remaining = useCountdown(activeSession?.expiresAt ?? null);
@@ -218,6 +235,7 @@ export function TenantViewAsPage() {
               <Label className="text-xs font-medium">Identity type</Label>
               <div className="mt-1 flex gap-2">
                 <button
+                  type="button"
                   onClick={() => { setViewAsRole("prop-admin"); setSelectedUserId(""); }}
                   className={cn(
                     "flex items-center gap-2 rounded-md border p-3 text-sm transition",
@@ -227,6 +245,7 @@ export function TenantViewAsPage() {
                   <Building2 className="h-4 w-4" /> Tenant Admin
                 </button>
                 <button
+                  type="button"
                   onClick={() => { setViewAsRole("trader"); setSelectedUserId(""); }}
                   className={cn(
                     "flex items-center gap-2 rounded-md border p-3 text-sm transition",
@@ -241,21 +260,28 @@ export function TenantViewAsPage() {
             {/* Tenant selection (deny-list enforced) */}
             <div>
               <Label className="text-xs font-medium">Tenant</Label>
-              <select
-                value={selectedTenantId}
-                onChange={(e) => { setSelectedTenantId(e.target.value); setSelectedUserId(""); }}
-                className="mt-1 w-full rounded-md border border-input bg-background px-2 py-1.5 text-sm"
+              <Select
+                value={selectedTenantId || "__none__"}
+                onValueChange={(v) => {
+                  setSelectedTenantId(v === "__none__" ? "" : v);
+                  setSelectedUserId("");
+                }}
               >
-                <option value="">Select a tenant…</option>
-                {tenantOptions.map((t) => {
-                  const blocked = denyReason(t.id);
-                  return (
-                    <option key={t.id} value={blocked ? "" : t.id} disabled={Boolean(blocked)}>
-                      {t.name}{blocked ? ` — blocked: ${blocked}` : ""}
-                    </option>
-                  );
-                })}
-              </select>
+                <SelectTrigger className="mt-1 w-full">
+                  <SelectValue placeholder="Select a tenant…" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__none__">Select a tenant…</SelectItem>
+                  {tenantOptions.map((t) => {
+                    const blocked = denyReason(t.id);
+                    return (
+                      <SelectItem key={t.id} value={t.id} disabled={Boolean(blocked)}>
+                        {t.name}{blocked ? ` — blocked: ${blocked}` : ""}
+                      </SelectItem>
+                    );
+                  })}
+                </SelectContent>
+              </Select>
               {selectedTenantId && denyReason(selectedTenantId) ? (
                 <p className="mt-1 flex items-center gap-1 text-xs text-destructive">
                   <AlertTriangle className="h-3 w-3" /> {denyReason(selectedTenantId)}
@@ -267,14 +293,22 @@ export function TenantViewAsPage() {
             {selectedTenantId && userOptions.length > 0 && (
               <div>
                 <Label className="text-xs font-medium">{viewAsRole === "trader" ? "Trader" : "Admin"} user</Label>
-                <select
-                  value={selectedUserId}
-                  onChange={(e) => setSelectedUserId(e.target.value)}
-                  className="mt-1 w-full rounded-md border border-input bg-background px-2 py-1.5 text-sm"
+                <Select
+                  value={selectedUserId || "__none__"}
+                  onValueChange={(v) => setSelectedUserId(v === "__none__" ? "" : v)}
                 >
-                  <option value="">Select a user…</option>
-                  {userOptions.map((u) => <option key={u.id} value={u.id}>{u.name} ({u.email})</option>)}
-                </select>
+                  <SelectTrigger className="mt-1 w-full">
+                    <SelectValue placeholder="Select a user…" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__none__">Select a user…</SelectItem>
+                    {userOptions.map((u) => (
+                      <SelectItem key={u.id} value={u.id}>
+                        {u.name} ({u.email})
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
             )}
 

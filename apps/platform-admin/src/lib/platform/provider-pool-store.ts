@@ -182,3 +182,20 @@ export function addProvider(name: string, kind: ProviderKind, actor: string): Pr
   });
   return provider;
 }
+
+export function updateAllocationIpPool(targetId: string, ipPool: string, actor: string): void {
+  const state = readRaw();
+  const target = state.allocations.find((a) => a.id === targetId);
+  if (!target || target.ipPool === ipPool) return;
+  const updatedAllocations = state.allocations.map((a) =>
+    a.id === targetId ? { ...a, ipPool } : a,
+  );
+  writeRaw({ providers: state.providers, allocations: updatedAllocations });
+  recordAudit({
+    actor,
+    action: "provider_pool.ip_pool_changed",
+    target: target.tenant,
+    severity: "info",
+    detail: `Scheduled IP pool change for ${target.tenant}: ${target.ipPool} → ${ipPool} (next batch boundary).`,
+  });
+}

@@ -35,6 +35,13 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
+import {
   ScrollText,
   Activity,
   ShieldAlert,
@@ -150,6 +157,7 @@ export function PlatformAuditPage() {
   const consoleStore = useConsoleStore();
   const [tenantFilter, setTenantFilter] = useState<string>("all");
   const [search, setSearch] = useState("");
+  const [selectedEvent, setSelectedEvent] = useState<AuditEntry | null>(null);
 
   const tenantName = useMemo(
     () => makeTenantName(tenants),
@@ -429,6 +437,7 @@ export function PlatformAuditPage() {
           columns={columns}
           data={filtered}
           rowKey={(e) => e.id}
+          onRowClick={(e) => setSelectedEvent(e)}
           pageSize={15}
           searchableText={(e) =>
             `${e.actor} ${e.action} ${e.entity} ${e.summary} ${
@@ -440,6 +449,75 @@ export function PlatformAuditPage() {
           emptyDescription="No events match the current tenant filter or search."
         />
         </PageAsyncBoundary>
+
+        <Sheet open={selectedEvent !== null} onOpenChange={(o) => { if (!o) setSelectedEvent(null); }}>
+          <SheetContent className="sm:max-w-md">
+            {selectedEvent ? (
+              <>
+                <SheetHeader>
+                  <SheetTitle className="font-mono text-base">{selectedEvent.action}</SheetTitle>
+                  <SheetDescription>
+                    {formatTimestamp(selectedEvent.timestamp)} · ID {selectedEvent.id}
+                  </SheetDescription>
+                </SheetHeader>
+                <div className="mt-4 space-y-4 text-sm">
+                  <div className="rounded-md border p-3 space-y-2 text-xs">
+                    <div className="flex items-center justify-between">
+                      <span className="text-muted-foreground">Actor</span>
+                      <span className="font-medium">{selectedEvent.actor}</span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-muted-foreground">Severity</span>
+                      <StatusBadge tone={severityTone(selectedEvent.severity)}>{selectedEvent.severity}</StatusBadge>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-muted-foreground">Entity</span>
+                      <span className="font-mono">{selectedEvent.entity}{selectedEvent.entityId ? ` (${selectedEvent.entityId})` : ""}</span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-muted-foreground">Tenant Scope</span>
+                      <span>{tenantName(selectedEvent.tenantId) ?? "Platform"}</span>
+                    </div>
+                    {selectedEvent.module ? (
+                      <div className="flex items-center justify-between">
+                        <span className="text-muted-foreground">Module</span>
+                        <Badge variant="secondary" className="text-[10px]">{selectedEvent.module}</Badge>
+                      </div>
+                    ) : null}
+                  </div>
+                  <div className="rounded-md border p-3">
+                    <p className="text-xs font-medium mb-1">Summary</p>
+                    <p className="text-xs text-muted-foreground">{selectedEvent.summary}</p>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {selectedEvent.tenantId && selectedEvent.tenantId !== "platform" ? (
+                      <Button
+                        size="sm"
+                        onClick={() => {
+                          const tid = selectedEvent.tenantId!;
+                          setSelectedEvent(null);
+                          navigate("tenant-detail", { id: tid });
+                        }}
+                      >
+                        <Building2 className="mr-1.5 h-3.5 w-3.5" /> Open Tenant Detail
+                      </Button>
+                    ) : null}
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        setSelectedEvent(null);
+                        navigate("audit-log");
+                      }}
+                    >
+                      Open Raw Event Log
+                    </Button>
+                  </div>
+                </div>
+              </>
+            ) : null}
+          </SheetContent>
+        </Sheet>
       </PageContent>
     </Page>
   );

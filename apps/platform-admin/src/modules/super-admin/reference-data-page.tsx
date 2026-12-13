@@ -23,6 +23,16 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { recordAudit } from "@/lib/platform/console-store";
 import { toast } from "@/hooks/use-toast";
 
@@ -91,6 +101,7 @@ export function ReferenceDataPage() {
   const [entries, setEntries] = useState<RefEntry[]>(BASE_ENTRIES);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [editingEntry, setEditingEntry] = useState<RefEntry | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<RefEntry | null>(null);
   const [formCode, setFormCode] = useState("");
   const [formName, setFormName] = useState("");
   const [formCategory, setFormCategory] = useState<string>("Trading Platforms");
@@ -201,18 +212,18 @@ export function ReferenceDataPage() {
         key: "actions",
         header: "Actions",
         cell: (r) => (
-          <div className="flex gap-1">
+          <div className="flex gap-1" onClick={(e) => e.stopPropagation()}>
             <Button size="sm" variant="ghost" className="text-xs" onClick={() => openEdit(r)}>
               <Edit2 className="mr-1 h-3 w-3" />Edit
             </Button>
-            <Button size="sm" variant="ghost" className="text-xs text-rose-600 hover:text-rose-600 dark:text-rose-400" onClick={() => handleDelete(r)}>
+            <Button size="sm" variant="ghost" className="text-xs text-rose-600 hover:text-rose-600 dark:text-rose-400" onClick={() => setDeleteTarget(r)}>
               <Trash2 className="mr-1 h-3 w-3" />Delete
             </Button>
           </div>
         ),
       },
     ],
-    [entries],
+    [],
   );
 
   const countByCategory = useMemo(() => {
@@ -275,6 +286,7 @@ export function ReferenceDataPage() {
                 columns={columns}
                 data={entries}
                 rowKey={(r) => r.id}
+                onRowClick={(r) => openEdit(r)}
                 searchableText={(r) => `${r.code} ${r.name} ${r.category} ${r.description}`}
                 searchPlaceholder="Search reference data…"
                 pageSize={20}
@@ -352,6 +364,30 @@ export function ReferenceDataPage() {
             </SheetFooter>
           </SheetContent>
         </Sheet>
+
+        <AlertDialog open={deleteTarget !== null} onOpenChange={(o) => { if (!o) setDeleteTarget(null); }}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Delete reference entry {deleteTarget?.code}?</AlertDialogTitle>
+              <AlertDialogDescription>
+                Removing {deleteTarget?.name} ({deleteTarget?.category}) affects validation and catalog lookups across all tenants and records a critical entry in the platform audit log.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogAction
+                onClick={() => {
+                  if (!deleteTarget) return;
+                  handleDelete(deleteTarget);
+                  setDeleteTarget(null);
+                }}
+                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              >
+                Delete entry
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </PageContent>
     </Page>
   );

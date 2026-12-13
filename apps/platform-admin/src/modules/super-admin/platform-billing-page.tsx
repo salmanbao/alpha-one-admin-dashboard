@@ -1,10 +1,22 @@
 "use client";
 
+import { useState } from "react";
 import { Page, PageHeader, PageContent } from "@/components/platform/page";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DataTable, type Column } from "@/components/platform/data-table";
+import { DestructiveActionDialog } from "@/components/platform/destructive-action-dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { formatCurrency, StatusBadge } from "@/components/platform/status";
 import { useInvoices } from "@/lib/platform/invoice-store";
 import { useDunningRecords, escalateDunning, sendReminder, suspendTenant, reinstateTenant, type DunningRecord } from "@/lib/platform/dunning-store";
@@ -13,10 +25,18 @@ import { recordAudit } from "@/lib/platform/console-store";
 import { toast } from "@/hooks/use-toast";
 import { Download, AlertCircle, CreditCard, AlertTriangle, FileText, Ban, Play } from "lucide-react";
 
+type PendingDunningConfirm =
+  | { type: "remind"; dunningId?: string; tenantId: string; tenantName: string; invoiceNumber: string }
+  | { type: "escalate"; record: DunningRecord }
+  | { type: "reinstate"; record: DunningRecord };
+
 export function PlatformBillingPage() {
   const { navigate, user } = usePlatform();
   const dunningRecords = useDunningRecords();
   const invoices = useInvoices();
+
+  const [pendingConfirm, setPendingConfirm] = useState<PendingDunningConfirm | null>(null);
+  const [suspendTarget, setSuspendTarget] = useState<DunningRecord | null>(null);
 
   // Build billing records from the real invoice store (P0-1).
   const records = invoices.map((inv) => ({
@@ -30,7 +50,7 @@ export function PlatformBillingPage() {
     due: inv.dueDate,
     generated: inv.issueDate,
     method: inv.status === "paid" ? "Card" : "—",
-    overdueDays: inv.status === "past due" 
+    overdueDays: inv.status === "past due"
       ? Math.max(0, Math.floor((Date.now() - new Date(inv.dueDate).getTime()) / 86400000))
       : 0,
     invoiceId: inv.id as string | undefined,
@@ -39,49 +59,78 @@ export function PlatformBillingPage() {
   // Separate dunning overdue records for KPI count
   const dunningOverdue = dunningRecords.filter((r) => r.status === "pastDue" || r.status === "overdue");
   const pastDue = records.filter((r) => r.status === "past due").concat(
-    dunningOverdue.map((d) => ({
-      id: d.invoiceNumber,
-      tenantName: d.tenantName,
-      tenantId: d.tenantId,
-      plan: "",
-      amount: d.amount,
-      currency: "USD",
-      status: "past due" as const,
-      due: d.lastReminderAt,
-      generated: d.lastReminderAt,
-      method: "",
-      overdueDays: d.daysOverdue,
-      invoiceId: undefined as string | undefined,
-    }))
+    dunningOverdue
+      .filter((d) => !records.some((r) => r.status === "past due" && r.id === d.invoiceNumber))
+      .map((d) => ({
+        id: d.invoiceNumber,
+        tenantName: d.tenantName,
+        tenantId: d.tenantId,
+        plan: "",
+        amount: d.amount,
+        currency: "USD",
+        status: "past due" as const,
+        due: d.lastReminderAt,
+        generated: d.lastReminderAt,
+        method: "",
+        overdueDays: d.daysOverdue,
+        invoiceId: d.invoiceId as string | undefined,
+      })),
   );
   const totalRevenue = records.filter((r) => r.status === "paid").reduce((s, r) => s + r.amount, 0);
-  
+
   // Build dunning actions based on status
   const dunningActions = (record: DunningRecord) => {
     const isPastDue = record.status === "pastDue";
     const isOverdue = record.status === "overdue";
     const isSuspended = record.status === "suspended";
-    const isCancelled = record.status === "cancelled";
-    
+
     return (
       <div className="flex items-center gap-1">
         {(isPastDue || isOverdue) && (
           <>
-            <Button size="sm" variant="outline" className="h-7 gap-1 text-xs" onClick={() => sendReminder(record.tenantId)}>
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-7 gap-1 text-xs"
+              onClick={() =>
+                setPendingConfirm({
+                  type: "remind",
+                  dunningId: record.id,
+                  tenantId: record.tenantId,
+                  tenantName: record.tenantName,
+                  invoiceNumber: record.invoiceNumber,
+                })
+              }
+            >
               <AlertCircle className="h-3 w-3" /> Remind
             </Button>
-            <Button size="sm" variant="outline" className="h-7 gap-1 text-xs" onClick={() => escalateDunning(record.tenantId)}>
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-7 gap-1 text-xs"
+              onClick={() => setPendingConfirm({ type: "escalate", record })}
+            >
               <AlertTriangle className="h-3 w-3" /> Escalate
             </Button>
           </>
         )}
         {isOverdue && (
-          <Button size="sm" variant="destructive" className="h-7 gap-1 text-xs" onClick={() => suspendTenant(record.tenantId, "Payment overdue")}>
+          <Button
+            size="sm"
+            variant="destructive"
+            className="h-7 gap-1 text-xs"
+            onClick={() => setSuspendTarget(record)}
+          >
             <Ban className="h-3 w-3" /> Suspend
           </Button>
         )}
         {isSuspended && (
-          <Button size="sm" variant="outline" className="h-7 gap-1 text-xs" onClick={() => reinstateTenant(record.tenantId)}>
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-7 gap-1 text-xs"
+            onClick={() => setPendingConfirm({ type: "reinstate", record })}
+          >
             <Play className="h-3 w-3" /> Reinstate
           </Button>
         )}
@@ -117,6 +166,35 @@ export function PlatformBillingPage() {
       detail: `Downloaded statement ${record.id} for ${record.tenantName}`,
     });
     toast({ title: "Statement downloaded", description: `${record.id} for ${record.tenantName} saved.` });
+  };
+
+  const handleConfirmDunning = () => {
+    if (!pendingConfirm) return;
+    if (pendingConfirm.type === "remind") {
+      if (pendingConfirm.dunningId) {
+        const res = sendReminder(pendingConfirm.dunningId);
+        toast({ title: res.title, description: res.description });
+      } else {
+        recordAudit({
+          actor: user.name,
+          action: "dunning.reminder_sent",
+          target: pendingConfirm.tenantId,
+          severity: "info",
+          detail: `Sent payment reminder for invoice ${pendingConfirm.invoiceNumber} (${pendingConfirm.tenantName}).`,
+        });
+        toast({
+          title: "Payment reminder sent",
+          description: `Dispatched reminder to ${pendingConfirm.tenantName} for ${pendingConfirm.invoiceNumber}.`,
+        });
+      }
+    } else if (pendingConfirm.type === "escalate") {
+      const res = escalateDunning(pendingConfirm.record.id);
+      toast({ title: res.title, description: res.description });
+    } else if (pendingConfirm.type === "reinstate") {
+      const res = reinstateTenant(pendingConfirm.record.id);
+      toast({ title: res.title, description: res.description });
+    }
+    setPendingConfirm(null);
   };
 
   const columns: Column<typeof records[0]>[] = [
@@ -177,7 +255,9 @@ export function PlatformBillingPage() {
             <CardContent>
               <div className="space-y-2">
                 {pastDue.map((r) => {
-                  const dunningRecord = dunningRecords.find((dr) => dr.tenantId === r.tenantId && dr.invoiceNumber === r.id);
+                  const dunningRecord =
+                    dunningRecords.find((dr) => dr.tenantId === r.tenantId && dr.invoiceNumber === r.id) ??
+                    dunningRecords.find((dr) => dr.tenantId === r.tenantId);
                   if (dunningRecord) {
                     return (
                       <div key={r.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-card px-3 py-2 border text-xs">
@@ -200,7 +280,21 @@ export function PlatformBillingPage() {
                       <div className="flex items-center gap-3">
                         <span className="font-bold tabular-nums">{formatCurrency(r.amount, r.currency)}</span>
                         <span className="text-rose-600 dark:text-rose-400 font-semibold tabular-nums">{r.overdueDays}d overdue</span>
-                        <Button size="sm" variant="outline" className="h-6 px-2 text-xs" onClick={() => sendReminder(r.tenantId)}>Remind</Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-6 px-2 text-xs"
+                          onClick={() =>
+                            setPendingConfirm({
+                              type: "remind",
+                              tenantId: r.tenantId,
+                              tenantName: r.tenantName,
+                              invoiceNumber: r.id,
+                            })
+                          }
+                        >
+                          Remind
+                        </Button>
                       </div>
                     </div>
                   );
@@ -227,6 +321,50 @@ export function PlatformBillingPage() {
           </CardContent>
         </Card>
       </PageContent>
+
+      <AlertDialog open={pendingConfirm !== null} onOpenChange={(o) => !o && setPendingConfirm(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {pendingConfirm?.type === "remind" && `Send payment reminder to ${pendingConfirm.tenantName}?`}
+              {pendingConfirm?.type === "escalate" && `Escalate dunning for ${pendingConfirm.record.tenantName}?`}
+              {pendingConfirm?.type === "reinstate" && `Reinstate ${pendingConfirm.record.tenantName}?`}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {pendingConfirm?.type === "remind" &&
+                `Dispatches an overdue notice for invoice ${pendingConfirm.invoiceNumber} and records the outreach in the audit log.`}
+              {pendingConfirm?.type === "escalate" &&
+                `Advances dunning stage for ${pendingConfirm.record.invoiceNumber} from "${pendingConfirm.record.status}" to the next enforcement tier.`}
+              {pendingConfirm?.type === "reinstate" &&
+                `Clears billing suspension for ${pendingConfirm.record.tenantName} and restores normal subscription status.`}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleConfirmDunning}>Confirm</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <DestructiveActionDialog
+        dialogId="billing-suspend-tenant"
+        open={suspendTarget !== null}
+        onOpenChange={(o) => !o && setSuspendTarget(null)}
+        variant="suspend"
+        title={suspendTarget ? `Suspend ${suspendTarget.tenantName} for non-payment?` : ""}
+        consequence={
+          suspendTarget
+            ? `Suspends ${suspendTarget.tenantName} over unpaid invoice ${suspendTarget.invoiceNumber} (${formatCurrency(suspendTarget.amount, "USD")}). Traders lose access until payment clears.`
+            : ""
+        }
+        reasonLabel="Suspension reason (required)"
+        onConfirm={(reason) => {
+          if (!suspendTarget) return;
+          const res = suspendTenant(suspendTarget.id, reason);
+          toast({ title: res.title, description: res.description });
+          setSuspendTarget(null);
+        }}
+      />
     </Page>
   );
 }

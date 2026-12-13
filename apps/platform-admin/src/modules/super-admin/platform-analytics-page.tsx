@@ -136,7 +136,7 @@ export function PlatformAnalyticsPage() {
         <Card>
           <CardHeader className="pb-2"><span className="text-sm font-medium">Cross-tenant comparison</span></CardHeader>
           <CardContent>
-            <DataTable columns={columns} data={rows} rowKey={(r) => r.tenant.id} searchableText={(r) => r.tenant.name} searchPlaceholder="Search tenants…" pageSize={20} emptyTitle="No data" emptyDescription="Tenant metrics will appear here." />
+            <DataTable columns={columns} data={rows} rowKey={(r) => r.tenant.id} onRowClick={(r) => navigate("tenant-detail", { id: r.tenant.id })} searchableText={(r) => r.tenant.name} searchPlaceholder="Search tenants…" pageSize={20} emptyTitle="No data" emptyDescription="Tenant metrics will appear here." />
           </CardContent>
         </Card>
 

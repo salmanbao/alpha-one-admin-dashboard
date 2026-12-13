@@ -1,11 +1,21 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { StatusBadge } from "@/components/platform/status";
 import { moduleRegistry } from "@/lib/platform/module-registry";
 import { useKillSwitches, toggleKillSwitch } from "@/lib/platform/module-kill-switch-store";
@@ -27,6 +37,7 @@ import {
 
 export function ModuleDetailPage({ params }: { params?: Record<string, string> }) {
   const { navigate, user } = usePlatform();
+  const [confirmKillSwitchOpen, setConfirmKillSwitchOpen] = useState(false);
   const allModules = moduleRegistry.getAll();
   const moduleId = params?.module;
   const selectedModule = useMemo(
@@ -102,7 +113,7 @@ export function ModuleDetailPage({ params }: { params?: Record<string, string> }
               <Button
                 size="sm"
                 variant={fleetDisabled ? "default" : "destructive"}
-                onClick={handleToggleKillSwitch}
+                onClick={() => setConfirmKillSwitchOpen(true)}
               >
                 {fleetDisabled ? (
                   <>
@@ -352,6 +363,35 @@ export function ModuleDetailPage({ params }: { params?: Record<string, string> }
           </div>
         </div>
       </PageContent>
+
+      <AlertDialog open={confirmKillSwitchOpen} onOpenChange={setConfirmKillSwitchOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {fleetDisabled
+                ? `Release fleet kill switch for ${activeName}?`
+                : `Engage fleet kill switch for ${activeName}?`}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {fleetDisabled
+                ? `Restores ${activeName} routes and widgets across all ${entitledCount} entitled tenant workspaces.`
+                : `Immediately disables ${activeName} across all ${entitledCount} entitled tenants fleet-wide and logs an emergency governance event.`}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                handleToggleKillSwitch();
+                setConfirmKillSwitchOpen(false);
+              }}
+              className={fleetDisabled ? undefined : "bg-destructive text-destructive-foreground hover:bg-destructive/90"}
+            >
+              {fleetDisabled ? "Release Kill Switch" : "Engage Kill Switch"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Page>
   );
 }

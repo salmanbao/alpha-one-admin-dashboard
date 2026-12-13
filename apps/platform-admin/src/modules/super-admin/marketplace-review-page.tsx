@@ -80,6 +80,7 @@ export function MarketplaceReviewPage() {
   const [msg, setMsg] = useState("");
   const [rollout, setRollout] = useState("25");
   const [revoke, setRevoke] = useState<Sub | null>(null);
+  const [rollbackTarget, setRollbackTarget] = useState<Sub | null>(null);
   const [retest, setRetest] = useState<string | null>(null);
 
   const detail = useMemo(() => rows.find((r) => r.id === detailId) ?? null, [rows, detailId]);
@@ -141,7 +142,7 @@ export function MarketplaceReviewPage() {
       key: "a",
       header: "",
       cell: (r) => (
-        <div className="flex flex-wrap justify-end gap-1">
+        <div className="flex flex-wrap justify-end gap-1" onClick={(e) => e.stopPropagation()}>
           <Button size="sm" variant="ghost" className="h-6 text-[10px]" onClick={() => { setDetailId(r.id); setTab("manifest"); }}>
             Detail
           </Button>
@@ -169,10 +170,7 @@ export function MarketplaceReviewPage() {
             size="sm"
             variant="ghost"
             className="h-6 text-[10px]"
-            onClick={() => {
-              rollbackMarketplaceApp(r.id, r.publishedVersion);
-              toast({ title: "Rolled back", description: `${r.app} → ${r.publishedVersion}` });
-            }}
+            onClick={() => setRollbackTarget(r)}
           >
             <RotateCcw className="mr-1 h-3 w-3" />
             Rollback
@@ -196,7 +194,7 @@ export function MarketplaceReviewPage() {
           ))}
         </div>
 
-        <DataTable columns={cols} data={rows} rowKey={(r) => r.id} pageSize={8} searchableText={(r) => `${r.app} ${r.publisher} ${r.state}`} />
+        <DataTable columns={cols} data={rows} rowKey={(r) => r.id} onRowClick={(r) => { setDetailId(r.id); setTab("manifest"); }} pageSize={8} searchableText={(r) => `${r.app} ${r.publisher} ${r.state}`} />
 
         {/* ── Submission detail ─────────────────────────────────────── */}
         <Sheet open={!!detail} onOpenChange={(o) => !o && setDetailId(null)}>
@@ -494,6 +492,31 @@ export function MarketplaceReviewPage() {
                 }}
               >
                 Revoke app
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+
+        {/* ── Rollback flow ─────────────────────────────────────────── */}
+        <AlertDialog open={!!rollbackTarget} onOpenChange={(o) => !o && setRollbackTarget(null)}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Roll back {rollbackTarget?.app}?</AlertDialogTitle>
+              <AlertDialogDescription>
+                Restores the last stable release ({rollbackTarget?.publishedVersion || "previous baseline"}) across subscribed tenants and logs a rollback entry in the platform audit trail.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogAction
+                onClick={() => {
+                  if (!rollbackTarget) return;
+                  rollbackMarketplaceApp(rollbackTarget.id, rollbackTarget.publishedVersion);
+                  toast({ title: "Rolled back", description: `${rollbackTarget.app} → ${rollbackTarget.publishedVersion || "previous version"}` });
+                  setRollbackTarget(null);
+                }}
+              >
+                Confirm rollback
               </AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>

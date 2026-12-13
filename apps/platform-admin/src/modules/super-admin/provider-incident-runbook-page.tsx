@@ -14,18 +14,37 @@
  *   • Audit trail logging to console
  *   • Provider status dashboard
  */
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { Page, PageHeader, PageContent } from "@/components/platform/page";
 import { Card, CardHeader, CardContent, CardTitle } from "@/components/ui/card";
-import { DataTable, type Column } from "@/components/platform/data-table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { toast } from "@/hooks/use-toast";
 import { usePayouts } from "@/lib/platform/payout-store";
-import { Provider, PROVIDERS } from "@/lib/platform/provider-catalog";
+import { PROVIDERS } from "@/lib/platform/provider-catalog";
 import { recordAudit } from "@/lib/platform/console-store";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, CheckCircle2 } from "lucide-react";
 
 const FAILURE_LABELS: Record<string, string> = {
   "rail-declined": "Rail declined",
@@ -42,12 +61,24 @@ const FAILURE_LABELS: Record<string, string> = {
 const IN_FLIGHT = ["pending", "approved", "processing", "on-hold"];
 
 export function ProviderIncidentRunbookPage() {
-  const { user } = usePlatform();
+  const { user, router, navigate } = usePlatform();
   const payouts = usePayouts();
-  const [selectedProvider, setSelectedProvider] = useState<string | null>(null);
+  const [selectedProvider, setSelectedProvider] = useState<string | null>(
+    () => router.params.provider || null,
+  );
   const [incidentType, setIncidentType] = useState<string>("rail-declined");
   const [description, setDescription] = useState("");
   const [confirmed, setConfirmed] = useState(false);
+  const [confirmDialogOpen, setConfirmDialogOpen] = useState(false);
+  const [loggedIncidents, setLoggedIncidents] = useState<
+    { id: string; providerName: string; incidentType: string; description: string; at: string }[]
+  >([]);
+
+  useEffect(() => {
+    if (router.params.provider) {
+      setSelectedProvider(router.params.provider);
+    }
+  }, [router.params.provider]);
 
   const payoutProviders = PROVIDERS.filter((p) => p.payoutCapability !== "none");
   const providerOptions = payoutProviders.map((p) => p.id);
@@ -65,31 +96,44 @@ export function ProviderIncidentRunbookPage() {
       new Date(p.createdAt).getTime() < Date.now() - 7 * 24 * 60 * 60 * 1000,
   );
 
-  const handleProviderSelect = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    setSelectedProvider(e.target.value || null);
-  };
-
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (confirmed && selectedProvider) {
-      const p = PROVIDERS.find((x) => x.id === selectedProvider);
-      recordAudit({
-        actor: user.name,
-        action: "console.incident_created",
-        target: `provider-incident-${selectedProvider}`,
-        severity: "critical",
-        detail: `Provider incident ${incidentType}: ${description || "No additional details"}. Provider: ${p?.name ?? selectedProvider}`,
-        tenantId: undefined,
-      });
-      toast({
-        title: "Incident initiated",
-        description: `Provider ${p?.name ?? selectedProvider} incident (${incidentType}) recorded in audit trail.`,
-        variant: "default",
-      });
-      setConfirmed(false);
-      setDescription("");
-      setSelectedProvider(null);
+      setConfirmDialogOpen(true);
     }
+  };
+
+  const executeIncidentLog = () => {
+    if (!selectedProvider) return;
+    const p = PROVIDERS.find((x) => x.id === selectedProvider);
+    const providerName = p?.name ?? selectedProvider;
+    recordAudit({
+      actor: user.name,
+      action: "console.incident_created",
+      target: `provider-incident-${selectedProvider}`,
+      severity: "critical",
+      detail: `Provider incident ${incidentType}: ${description || "No additional details"}. Provider: ${providerName}`,
+      tenantId: undefined,
+    });
+    setLoggedIncidents((prev) => [
+      {
+        id: `inc-${Date.now().toString(36)}`,
+        providerName,
+        incidentType,
+        description: description || "No additional details",
+        at: new Date().toLocaleTimeString(),
+      },
+      ...prev,
+    ]);
+    toast({
+      title: "Incident initiated",
+      description: `Provider ${providerName} incident (${incidentType}) recorded in audit trail.`,
+      variant: "default",
+    });
+    setConfirmDialogOpen(false);
+    setConfirmed(false);
+    setDescription("");
+    setSelectedProvider(null);
   };
 
   const providerImpact = useMemo(() => {
@@ -132,64 +176,69 @@ export function ProviderIncidentRunbookPage() {
                   <label className="block text-xs font-medium text-foreground mb-1.5">
                     Provider
                   </label>
-                  <select
+                  <Select
                     value={selectedProvider ?? ""}
-                    onChange={handleProviderSelect}
-                    className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+                    onValueChange={(v) => setSelectedProvider(v || null)}
                   >
-                    <option value="">Select Provider</option>
-                    {providerOptions.map((id) => (
-                      <option key={id} value={id}>
-                        {payoutProviders.find((p) => p.id === id)?.name || id}
-                      </option>
-                    ))}
-                  </select>
+                    <SelectTrigger className="w-full" aria-label="Provider">
+                      <SelectValue placeholder="Select Provider" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {providerOptions.map((id) => (
+                        <SelectItem key={id} value={id}>
+                          {payoutProviders.find((p) => p.id === id)?.name || id}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-foreground mb-1.5">
                     Incident Type
                   </label>
-                  <select
-                    value={incidentType}
-                    onChange={(e) => setIncidentType(e.target.value)}
-                    className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
-                  >
-                    <option value="rail-declined">Rail Decline</option>
-                    <option value="invalid-beneficiary">Invalid Beneficiary</option>
-                    <option value="insufficient-float">Insufficient Float</option>
-                    <option value="timeout">Timeout</option>
-                    <option value="compliance-hold">Compliance Hold</option>
-                    <option value="fraud-suspected">Fraud Suspected</option>
-                    <option value="duplicate">Duplicate Transaction</option>
-                    <option value="cancelled-by-operator">Cancelled by Operator</option>
-                    <option value="other">Other</option>
-                  </select>
+                  <Select value={incidentType} onValueChange={setIncidentType}>
+                    <SelectTrigger className="w-full" aria-label="Incident Type">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="rail-declined">Rail Decline</SelectItem>
+                      <SelectItem value="invalid-beneficiary">Invalid Beneficiary</SelectItem>
+                      <SelectItem value="insufficient-float">Insufficient Float</SelectItem>
+                      <SelectItem value="timeout">Timeout</SelectItem>
+                      <SelectItem value="compliance-hold">Compliance Hold</SelectItem>
+                      <SelectItem value="fraud-suspected">Fraud Suspected</SelectItem>
+                      <SelectItem value="duplicate">Duplicate Transaction</SelectItem>
+                      <SelectItem value="cancelled-by-operator">Cancelled by Operator</SelectItem>
+                      <SelectItem value="other">Other</SelectItem>
+                    </SelectContent>
+                  </Select>
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-foreground mb-1.5">
+                <Label htmlFor="incident-desc" className="block text-xs font-medium text-foreground mb-1.5">
                   Description
-                </label>
-                <textarea
+                </Label>
+                <Textarea
+                  id="incident-desc"
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   rows={3}
-                  className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
                   placeholder="Describe the incident, affected providers, and impact on payouts"
                 />
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                <label htmlFor="incident-confirm" className="flex items-center gap-2 text-sm text-muted-foreground cursor-pointer">
-                  <input
-                    type="checkbox"
+                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <Checkbox
                     id="incident-confirm"
                     checked={confirmed}
-                    onChange={(e) => setConfirmed(e.target.checked)}
+                    onCheckedChange={(v) => setConfirmed(!!v)}
                   />
-                  I confirm this incident report is accurate
-                </label>
+                  <Label htmlFor="incident-confirm" className="text-sm font-normal text-muted-foreground cursor-pointer">
+                    I confirm this incident report is accurate
+                  </Label>
+                </div>
                 <Button
                   type="submit"
                   variant="default"
@@ -268,6 +317,7 @@ export function ProviderIncidentRunbookPage() {
                     <th className="px-4 py-2 text-xs font-medium text-muted-foreground">Status</th>
                     <th className="px-4 py-2 text-xs font-medium text-muted-foreground text-right">Tenants</th>
                     <th className="px-4 py-2 text-xs font-medium text-muted-foreground">Capability</th>
+                    <th className="px-4 py-2 text-xs font-medium text-muted-foreground text-right">Action</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -278,14 +328,64 @@ export function ProviderIncidentRunbookPage() {
                       <td className="px-4 py-2 text-xs">{p.status}</td>
                       <td className="px-4 py-2 text-right tabular-nums">{p.tenantsUsing}</td>
                       <td className="px-4 py-2 text-xs text-muted-foreground">{p.payoutCapability}</td>
+                      <td className="px-4 py-2 text-right">
+                        <Button
+                          size="sm"
+                          variant={selectedProvider === p.id ? "default" : "outline"}
+                          onClick={() => setSelectedProvider(p.id)}
+                        >
+                          {selectedProvider === p.id ? "Selected" : "Assess"}
+                        </Button>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
+
+            {loggedIncidents.length > 0 && (
+              <div className="space-y-2 rounded-lg border bg-muted/20 p-3">
+                <div className="flex items-center justify-between">
+                  <p className="text-xs font-semibold">Incidents logged this session ({loggedIncidents.length})</p>
+                  <Button size="sm" variant="ghost" onClick={() => navigate("incident-center")}>
+                    Open Incident Center
+                  </Button>
+                </div>
+                {loggedIncidents.map((inc) => (
+                  <div key={inc.id} className="flex items-center justify-between rounded border bg-background px-3 py-2 text-xs">
+                    <div className="flex items-center gap-2">
+                      <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                      <span className="font-medium">{inc.providerName}</span>
+                      <Badge variant="outline" className="text-[10px]">{inc.incidentType}</Badge>
+                      <span className="text-muted-foreground">{inc.description}</span>
+                    </div>
+                    <span className="font-mono text-muted-foreground">{inc.at}</span>
+                  </div>
+                ))}
+              </div>
+            )}
           </CardContent>
         </Card>
       </PageContent>
+
+      <AlertDialog open={confirmDialogOpen} onOpenChange={setConfirmDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Confirm Provider Incident Report</AlertDialogTitle>
+            <AlertDialogDescription>
+              {providerImpact
+                ? `Logging "${FAILURE_LABELS[incidentType] ?? incidentType}" for ${providerImpact.provider.name} impacts ${providerImpact.affectedCount} in-flight payout(s) across ${providerImpact.tenantsAffected} tenant(s) ($${providerImpact.totalExposure.toLocaleString()} total exposure).`
+                : "Confirm writing this provider outage incident to the platform audit log."}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={executeIncidentLog}>
+              Confirm &amp; Log Incident
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Page>
   );
 }

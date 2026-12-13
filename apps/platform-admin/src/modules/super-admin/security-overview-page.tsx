@@ -9,6 +9,23 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/platform/status";
 import { DataTable, type Column } from "@/components/platform/data-table";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { recordAudit } from "@/lib/platform/console-store";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { toast } from "@/hooks/use-toast";
@@ -78,6 +95,9 @@ export function SecurityOverviewPage() {
   const [blockedIps, setBlockedIps] = useState<string[]>([]);
   const [rotatedCreds, setRotatedCreds] = useState<Record<string, string>>({});
   const [extraEvents, setExtraEvents] = useState<SecurityEvent[]>([]);
+  const [blockTarget, setBlockTarget] = useState<{ ip: string; actor: string } | null>(null);
+  const [rotateTarget, setRotateTarget] = useState<CredentialRecord | null>(null);
+  const [selectedEvent, setSelectedEvent] = useState<SecurityEvent | null>(null);
 
   useEffect(() => {
     try {
@@ -179,7 +199,7 @@ export function SecurityOverviewPage() {
             className="h-7 px-2 text-xs"
             onClick={(ev) => {
               ev.stopPropagation();
-              blockIp(e.ip, e.actor);
+              setBlockTarget({ ip: e.ip, actor: e.actor });
             }}
           >
             <Ban className="mr-1 h-3 w-3" /> Block IP
@@ -201,7 +221,7 @@ export function SecurityOverviewPage() {
               <Button
                 size="sm"
                 variant="destructive"
-                onClick={() => blockIp(unblockedSuspicious[0].ip, unblockedSuspicious[0].actor)}
+                onClick={() => setBlockTarget({ ip: unblockedSuspicious[0].ip, actor: unblockedSuspicious[0].actor })}
               >
                 <Ban className="mr-1.5 h-3.5 w-3.5" /> Block Suspicious IP ({unblockedSuspicious[0].ip})
               </Button>
@@ -251,7 +271,7 @@ export function SecurityOverviewPage() {
                           size="sm"
                           variant="ghost"
                           className="h-6 px-2 text-[11px]"
-                          onClick={() => rotateCredential(c)}
+                          onClick={() => setRotateTarget(c)}
                           disabled={rotated}
                         >
                           <RefreshCw className="mr-1 h-3 w-3" /> {rotated ? "Done" : "Rotate"}
@@ -297,6 +317,7 @@ export function SecurityOverviewPage() {
                 columns={columns}
                 data={events}
                 rowKey={(e) => e.id}
+                onRowClick={(e) => setSelectedEvent(e)}
                 searchableText={(e) => `${e.type} ${e.actor} ${e.detail} ${e.ip}`}
                 searchPlaceholder="Search security events or IPs…"
                 pageSize={10}
@@ -306,6 +327,109 @@ export function SecurityOverviewPage() {
             </CardContent>
           </Card>
         </PageAsyncBoundary>
+
+        {/* Event Inspector Sheet */}
+        <Sheet open={selectedEvent !== null} onOpenChange={(o) => { if (!o) setSelectedEvent(null); }}>
+          <SheetContent className="sm:max-w-md">
+            {selectedEvent ? (
+              <>
+                <SheetHeader>
+                  <SheetTitle>{selectedEvent.type}</SheetTitle>
+                  <SheetDescription>
+                    Event {selectedEvent.id} · {selectedEvent.timestamp}
+                  </SheetDescription>
+                </SheetHeader>
+                <div className="mt-4 space-y-4 text-sm">
+                  <div className="rounded-md border p-3 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs text-muted-foreground">Severity</span>
+                      <StatusBadge tone={sevTone(selectedEvent.severity)}>{selectedEvent.severity}</StatusBadge>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs text-muted-foreground">Actor</span>
+                      <span className="font-mono text-xs">{selectedEvent.actor}</span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs text-muted-foreground">Source IP</span>
+                      <span className="font-mono text-xs">{selectedEvent.ip}</span>
+                    </div>
+                  </div>
+                  <div className="rounded-md border p-3">
+                    <p className="text-xs font-medium mb-1">Detail</p>
+                    <p className="text-xs text-muted-foreground">{selectedEvent.detail}</p>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {selectedEvent.ip !== "—" && !blockedIps.includes(selectedEvent.ip) ? (
+                      <Button
+                        size="sm"
+                        variant="destructive"
+                        onClick={() => setBlockTarget({ ip: selectedEvent.ip, actor: selectedEvent.actor })}
+                      >
+                        <Ban className="mr-1.5 h-3.5 w-3.5" /> Block IP ({selectedEvent.ip})
+                      </Button>
+                    ) : null}
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        setSelectedEvent(null);
+                        navigate("audit-log");
+                      }}
+                    >
+                      Open Audit Trail
+                    </Button>
+                  </div>
+                </div>
+              </>
+            ) : null}
+          </SheetContent>
+        </Sheet>
+
+        {/* Block IP Confirmation */}
+        <AlertDialog open={blockTarget !== null} onOpenChange={(o) => { if (!o) setBlockTarget(null); }}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Block IP {blockTarget?.ip} at WAF edge?</AlertDialogTitle>
+              <AlertDialogDescription>
+                Deploying an edge deny rule drops all traffic from {blockTarget?.ip} ({blockTarget?.actor}) across platform and tenant gateways and writes an audit entry.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogAction
+                onClick={() => {
+                  if (blockTarget) blockIp(blockTarget.ip, blockTarget.actor);
+                  setBlockTarget(null);
+                }}
+              >
+                Block IP
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+
+        {/* Credential Rotation Confirmation */}
+        <AlertDialog open={rotateTarget !== null} onOpenChange={(o) => { if (!o) setRotateTarget(null); }}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Rotate {rotateTarget?.name}?</AlertDialogTitle>
+              <AlertDialogDescription>
+                Rotating {rotateTarget?.name} issues a new secret version across platform workers and cleanly invalidates previous sessions using the old key.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogAction
+                onClick={() => {
+                  if (rotateTarget) rotateCredential(rotateTarget);
+                  setRotateTarget(null);
+                }}
+              >
+                Rotate Credential
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </PageContent>
     </Page>
   );

@@ -15,7 +15,7 @@ import { recordAudit } from "@/lib/platform/console-store";
 import { toast } from "@/hooks/use-toast";
 
 export function PayoutAuditorEvidencePackPage() {
-  const { user } = usePlatform();
+  const { user, navigate } = usePlatform();
   const payouts = usePayouts();
 
   // Filter for auditor-ready entries: those with evidence or notes
@@ -131,6 +131,7 @@ export function PayoutAuditorEvidencePackPage() {
               columns={columns}
               data={filtered}
               rowKey={(e) => e.id}
+              onRowClick={(e) => navigate("payout-detail", { payoutId: e.id })}
               pageSize={25}
               searchableText={(e) => `${e.reference} ${e.traderName} ${e.tenantId}`}
               emptyTitle="No auditor-ready entries"

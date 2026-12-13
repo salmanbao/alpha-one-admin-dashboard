@@ -148,7 +148,7 @@ export function GettingStartedPage() {
           {STEPS.map((step, i) => {
             const done = completed.includes(step.id);
             return (
-              <Card key={step.id} id={`step-${step.id}`} className={cn("cursor-pointer transition-hover hover:shadow-sm", !done && "border-amber-500/20 bg-amber-50/10 dark:bg-amber-950/5")}>
+              <Card key={step.id} id={`step-${step.id}`} className={cn("transition-shadow hover:shadow-sm", !done && "border-amber-500/20 bg-amber-50/10 dark:bg-amber-950/5")}>
                 <CardContent className="p-4">
                   <div className="flex items-start gap-3">
                     <div className={cn(
@@ -202,6 +202,7 @@ export function GettingStartedPage() {
               {FOLDED_SURFACES.map((f) => (
                 <button
                   key={f.label}
+                  type="button"
                   onClick={() => navigate(f.viewId)}
                   className="flex items-center justify-between rounded-md border border-border/60 px-3 py-2 text-left text-xs hover:bg-muted/40 transition-colors"
                 >
