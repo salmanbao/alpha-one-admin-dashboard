@@ -351,22 +351,20 @@ export function AccountIpAddressesPage() {
       {/* Collapsible guide banner */}
       <Collapsible open={guideOpen} onOpenChange={setGuideOpen}>
         <div className="rounded-lg border border-emerald-500/30 bg-emerald-50 dark:bg-emerald-950/30">
-          <CollapsibleTrigger asChild>
-            <button
-              type="button"
-              className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs"
-            >
-              <Info className="h-4 w-4 text-emerald-700 dark:text-emerald-400" />
-              <span className="font-medium text-emerald-800 dark:text-emerald-300">
-                IP Address Filter Guide
-              </span>
-              <ChevronDown
-                className={cn(
-                  "ml-auto h-4 w-4 text-emerald-700 transition-transform dark:text-emerald-400",
-                  guideOpen ? "rotate-180" : "",
-                )}
-              />
-            </button>
+          <CollapsibleTrigger
+            type="button"
+            className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs"
+          >
+            <Info className="h-4 w-4 text-emerald-700 dark:text-emerald-400" />
+            <span className="font-medium text-emerald-800 dark:text-emerald-300">
+              IP Address Filter Guide
+            </span>
+            <ChevronDown
+              className={cn(
+                "ml-auto h-4 w-4 text-emerald-700 transition-transform dark:text-emerald-400",
+                guideOpen ? "rotate-180" : "",
+              )}
+            />
           </CollapsibleTrigger>
           <CollapsibleContent>
             <div className="border-t border-emerald-500/20 px-3 py-3 text-xs text-emerald-900 dark:text-emerald-200">

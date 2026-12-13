@@ -267,13 +267,13 @@ export function PayoutRequestPage() {
         </Card>
       ) : (
         <form onSubmit={handleSubmit} className="grid gap-6 lg:grid-cols-3">
-          <div className="space-y-4 lg:col-span-2">
+          <div className="min-w-0 space-y-4 lg:col-span-2">
             {openPosCount > 0 ? (
               <Card className="border-amber-500/40 bg-amber-500/10">
                 <CardContent className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="flex items-start gap-2.5 text-sm">
+                  <div className="flex min-w-0 items-start gap-2.5 text-sm">
                     <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
-                    <div>
+                    <div className="min-w-0">
                       <div className="font-semibold text-foreground">
                         Flatten {openPosCount} Open Position(s) Before Requesting
                       </div>
@@ -282,7 +282,7 @@ export function PayoutRequestPage() {
                       </p>
                     </div>
                   </div>
-                  <Button type="button" size="sm" onClick={handleFlattenPositions}>
+                  <Button type="button" size="sm" className="w-full sm:w-auto shrink-0" onClick={handleFlattenPositions}>
                     Close Open Positions &amp; Unlock
                   </Button>
                 </CardContent>

@@ -553,8 +553,8 @@ export function TraderShell({ children }: { children: React.ReactNode }) {
           </div>
         </header>
 
-        <main id="main-content" className="flex-1 px-4 py-5 md:px-6 md:py-6">
-          <div className="mx-auto max-w-7xl">{children}</div>
+        <main id="main-content" className="min-w-0 flex-1 px-4 py-5 md:px-6 md:py-6">
+          <div className="mx-auto w-full min-w-0 max-w-7xl">{children}</div>
         </main>
 
         <footer className="border-t border-border/70 bg-muted/30 px-4 py-3 text-xs text-muted-foreground md:px-6">

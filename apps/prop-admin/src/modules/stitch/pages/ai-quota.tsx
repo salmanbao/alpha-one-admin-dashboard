@@ -12,16 +12,79 @@
  */
 
 import * as React from "react";
-import { MsIcon } from "@/components/stitch/stitch";
+import { MsIcon, StitchButton, StitchSheet } from "@/components/stitch/stitch";
 import { useEscapeKey } from "@/hooks/use-escape-key";
+import { toast } from "@/hooks/use-toast";
+import { recordAudit } from "@/lib/audit";
 
 export function AiQuotaStitchPage() {
   const [so0, setSo0] = React.useState(false);
   const [so1, setSo1] = React.useState(false);
-  // Keyboard parity (audit V #4) — Escape closes these modal surfaces
-  // instead of trapping keyboard users in click-to-close sheets.
+  const [certOpen, setCertOpen] = React.useState(false);
+  const [selectedTenant, setSelectedTenant] = React.useState("tnt-104");
+  const [dailyReqsUsed, setDailyReqsUsed] = React.useState("284,100");
+  const [dailyTokensUsed, setDailyTokensUsed] = React.useState("18.2M");
+  const [burstIncidents, setBurstIncidents] = React.useState(3);
+  const [dailyReqCap, setDailyReqCap] = React.useState("350,000");
+  const [dailyTokCap, setDailyTokCap] = React.useState("25,000,000");
+  const [burstMinute, setBurstMinute] = React.useState("1,200");
+  const [monthlyCap, setMonthlyCap] = React.useState("10,500,000");
+  const [rpsCap, setRpsCap] = React.useState("45");
+  const [rpmCap, setRpmCap] = React.useState("1,800");
+  const [inflightSlots, setInflightSlots] = React.useState("60");
+  const [retryPenalty, setRetryPenalty] = React.useState("15");
+  const [microburstCushion, setMicroburstCushion] = React.useState("250");
+  const [overrideDuration, setOverrideDuration] = React.useState("7d");
+  const [anomalyBypass, setAnomalyBypass] = React.useState(true);
+  const [dedicatedRedis, setDedicatedRedis] = React.useState(true);
+  const [telemetrySyncedAt, setTelemetrySyncedAt] = React.useState("Live");
+  const [memoText, setMemoText] = React.useState("Manual counter flush approved by CRO Marcus Vance for Alpha Capital Media following temporary LMAX bridge news volatility surge. Ingress monitored via primary risk circuit.");
   useEscapeKey(so0, () => setSo0(false));
   useEscapeKey(so1, () => setSo1(false));
+
+  const handleSaveConfig = () => {
+    recordAudit({
+      action: "Updated AI quota configuration",
+      entity: "ai_quota",
+      entityId: selectedTenant,
+      summary: `Saved quotas for ${selectedTenant}: ${dailyReqCap} req/day, ${rpsCap} rps, ${burstMinute} BPM`,
+    });
+    toast({
+      title: "AI Quota configuration saved",
+      description: `Policy pushed to Envoy gateways for ${selectedTenant} (${dailyReqCap} req/day · ${rpsCap} rps).`,
+    });
+  };
+
+  const handleRefreshTelemetry = () => {
+    const ts = new Date().toISOString().slice(11, 19) + " UTC";
+    setTelemetrySyncedAt(ts);
+    toast({
+      title: "Cluster telemetry refreshed",
+      description: `Token buckets synchronized across 8 Redis shards at ${ts}.`,
+    });
+  };
+
+  const handleDownloadCert = () => {
+    const body = [
+      "SEC 17a-4 / FINRA 4511 CRYPTOGRAPHIC INFRASTRUCTURE SAFEGUARD CERTIFICATE",
+      `Cluster Node: LDN-AI-GATEWAY-02`,
+      `Tenant Scope: ${selectedTenant}`,
+      `WORM Hash: 0x4a7c...8891`,
+      `Daily Cap: ${dailyReqCap} requests / ${dailyTokCap} tokens`,
+      `Synced: ${telemetrySyncedAt}`,
+    ].join("\n");
+    const blob = new Blob([body], { type: "text/plain;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `ai-quota-worm-certificate-${selectedTenant}.txt`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setCertOpen(false);
+    toast({ title: "Audit certificate downloaded", description: `WORM safeguard proof for ${selectedTenant} saved.` });
+  };
   return (
     <>
       <div className="flex flex-col w-full">
@@ -37,7 +100,7 @@ export function AiQuotaStitchPage() {
             <div className="relative inline-flex items-center">
               <label className="sr-only" htmlFor="tenant-select">Select Tenant</label>
 <MsIcon name="apartment" className="text-[16px] text-primary absolute left-3 pointer-events-none" />
-              <select className="pl-8 pr-8 py-1.5 bg-surface-container rounded-lg text-xs font-semibold text-on-surface appearance-none focus:outline-none focus:ring-2 focus:ring-primary/40 cursor-pointer shadow-sm" id="tenant-select" defaultValue="tnt-104">
+              <select className="pl-8 pr-8 py-1.5 bg-surface-container rounded-lg text-xs font-semibold text-on-surface appearance-none focus:outline-none focus:ring-2 focus:ring-primary/40 cursor-pointer shadow-sm" id="tenant-select" value={selectedTenant} onChange={(e) => setSelectedTenant(e.target.value)}>
                 <option value="tnt-104">Alpha Capital Media (#TNT-104)</option>
                 <option value="tnt-108">Vanguard Quant Labs (#TNT-108)</option>
                 <option value="tnt-201">Helios Systematic LLP (#TNT-201)</option>
@@ -51,7 +114,7 @@ export function AiQuotaStitchPage() {
               <span className="text-outline-variant font-normal">·</span>
               <span>Redis Token-Bucket Cluster</span>
               <span className="text-outline-variant font-normal">·</span>
-              <span>Latency: <strong className="text-on-surface font-semibold">0.4ms</strong></span>
+              <span>Sync: <strong className="text-on-surface font-semibold">{telemetrySyncedAt}</strong></span>
               <span className="text-outline-variant font-normal">·</span>
               <span className="text-tertiary font-medium">WORM Audit: ACTIVE</span>
             </div>
@@ -73,7 +136,7 @@ export function AiQuotaStitchPage() {
 <MsIcon name="restart_alt" className="text-[17px]" />
               <span>Reset Counters</span>
             </button>
-            <button className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary hover:bg-primary/90 text-on-primary font-semibold text-xs shadow-md transition-all focus:outline-none focus:ring-2 focus:ring-primary/40" id="save-config-btn" type="button">
+            <button className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary hover:bg-primary/90 text-on-primary font-semibold text-xs shadow-md transition-all focus:outline-none focus:ring-2 focus:ring-primary/40" id="save-config-btn" type="button" onClick={handleSaveConfig}>
 <MsIcon name="save" className="text-[17px]" />
               <span>Save Configuration</span>
             </button>
@@ -88,8 +151,8 @@ export function AiQuotaStitchPage() {
                 <span className="px-2 py-0.5 rounded-full bg-secondary-container text-on-secondary-container text-[10px] font-bold">81.2%</span>
               </div>
               <div className="mt-3">
-                <div className="font-headline font-bold text-2xl text-on-surface tracking-tight">284,100 <span className="text-sm font-body font-normal text-on-surface-variant">/ 350,000</span></div>
-                <div className="w-full bg-surface-container h-1.5 rounded-full mt-2 overflow-hidden">                  <div className="bg-tertiary h-full rounded-full transition-all duration-700" style={{ width: '81.2%' }}></div></div>
+                <div className="font-headline font-bold text-2xl text-on-surface tracking-tight">{dailyReqsUsed} <span className="text-sm font-body font-normal text-on-surface-variant">/ {dailyReqCap}</span></div>
+                <div className="w-full bg-surface-container h-1.5 rounded-full mt-2 overflow-hidden">                  <div className="bg-tertiary h-full rounded-full transition-all duration-700" style={{ width: dailyReqsUsed === "0" ? '0%' : '81.2%' }}></div></div>
               </div>
               <div className="mt-3 flex items-center justify-between text-[11px] text-tertiary font-medium">
                 <span className="flex items-center gap-1"><MsIcon name="warning" className="text-[14px]" /> 65.9k headroom remaining</span>
@@ -100,11 +163,11 @@ export function AiQuotaStitchPage() {
               <div className="absolute top-0 left-0 right-0 h-1 bg-primary"></div>
               <div className="flex items-center justify-between text-xs text-on-surface-variant font-semibold">
                 <span>Daily Tokens</span>
-                <span className="px-2 py-0.5 rounded-full bg-primary-fixed text-on-primary-fixed text-[10px] font-bold">72.8%</span>
+                <span className="px-2 py-0.5 rounded-full bg-primary-fixed text-on-primary-fixed text-[10px] font-bold">{dailyTokensUsed === "0" ? "0%" : "72.8%"}</span>
               </div>
               <div className="mt-3">
-                <div className="font-headline font-bold text-2xl text-on-surface tracking-tight">18.2M <span className="text-sm font-body font-normal text-on-surface-variant">/ 25.0M</span></div>
-                <div className="w-full bg-surface-container h-1.5 rounded-full mt-2 overflow-hidden">                  <div className="bg-primary h-full rounded-full transition-all duration-700" style={{ width: '72.8%' }}></div></div>
+                <div className="font-headline font-bold text-2xl text-on-surface tracking-tight">{dailyTokensUsed} <span className="text-sm font-body font-normal text-on-surface-variant">/ 25.0M</span></div>
+                <div className="w-full bg-surface-container h-1.5 rounded-full mt-2 overflow-hidden">                  <div className="bg-primary h-full rounded-full transition-all duration-700" style={{ width: dailyTokensUsed === "0" ? '0%' : '72.8%' }}></div></div>
               </div>
               <div className="mt-3 flex items-center justify-between text-[11px] text-primary font-medium">
                 <span className="flex items-center gap-1"><MsIcon name="check_circle" className="text-[14px]" /> Avg 64 tokens/req</span>
@@ -115,15 +178,15 @@ export function AiQuotaStitchPage() {
               <div className="absolute top-0 left-0 right-0 h-1 bg-error"></div>
               <div className="flex items-center justify-between text-xs text-on-surface-variant font-semibold">
                 <span>Burst Limit Hits</span>
-                <span className="px-2 py-0.5 rounded-full bg-error-container text-on-error-container text-[10px] font-bold">Trip Rate: High</span>
+                <span className="px-2 py-0.5 rounded-full bg-error-container text-on-error-container text-[10px] font-bold">{burstIncidents > 0 ? "Trip Rate: High" : "Clear"}</span>
               </div>
               <div className="mt-3">
-                <div className="font-headline font-bold text-2xl text-error tracking-tight">3 Incidents</div>
+                <div className="font-headline font-bold text-2xl text-error tracking-tight">{burstIncidents} Incidents</div>
                 <p className="text-xs text-on-surface-variant mt-1 line-clamp-1">2 rate-limit 429 throttles on NY Open</p>
               </div>
               <div className="mt-3 flex items-center justify-between text-[11px] text-error font-medium">
                 <span className="flex items-center gap-1"><MsIcon name="block" className="text-[14px]" /> Last hit: 09:32:14 EST</span>
-                <span className="text-on-surface-variant/80 font-mono">Bucket=0</span>
+                <span className="text-on-surface-variant/80 font-mono">Click to override</span>
               </div>
             </div>
             <div className="p-5 rounded-xl bg-surface-container-lowest shadow-sm flex flex-col justify-between relative overflow-hidden group">
@@ -253,7 +316,7 @@ export function AiQuotaStitchPage() {
                 </div>
               </div>
               <div className="flex items-center gap-2">
-                <button className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-surface-container text-xs font-semibold text-on-surface-variant hover:text-on-surface transition-colors" type="button">
+                <button className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-surface-container text-xs font-semibold text-on-surface-variant hover:text-on-surface transition-colors" type="button" onClick={handleRefreshTelemetry}>
 <MsIcon name="refresh" className="text-[14px]" />
                   <span>Refresh Telemetry</span>
                 </button>
@@ -348,7 +411,7 @@ export function AiQuotaStitchPage() {
                   <div>
                     <label className="block text-xs font-bold text-on-surface mb-1.5" htmlFor="daily-req-cap">Daily Request Cap</label>
                     <div className="relative">
-<input className="w-full px-3.5 py-2.5 bg-surface-container-low rounded-lg text-xs font-semibold text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40 font-mono shadow-sm" id="daily-req-cap" type="text" defaultValue="350,000" />
+<input className="w-full px-3.5 py-2.5 bg-surface-container-low rounded-lg text-xs font-semibold text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40 font-mono shadow-sm" id="daily-req-cap" type="text" value={dailyReqCap} onChange={(e) => setDailyReqCap(e.target.value)} />
                       <span className="absolute right-3 top-2.5 text-xs text-on-surface-variant font-medium">requests</span>
                     </div>
                     <p className="text-[10px] text-on-surface-variant mt-1">Triggers policy action upon reaching 100%</p>
@@ -356,7 +419,7 @@ export function AiQuotaStitchPage() {
                   <div>
                     <label className="block text-xs font-bold text-on-surface mb-1.5" htmlFor="daily-tok-cap">Daily Token Cap</label>
                     <div className="relative">
-<input className="w-full px-3.5 py-2.5 bg-surface-container-low rounded-lg text-xs font-semibold text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40 font-mono shadow-sm" id="daily-tok-cap" type="text" defaultValue="25,000,000" />
+<input className="w-full px-3.5 py-2.5 bg-surface-container-low rounded-lg text-xs font-semibold text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40 font-mono shadow-sm" id="daily-tok-cap" type="text" value={dailyTokCap} onChange={(e) => setDailyTokCap(e.target.value)} />
                       <span className="absolute right-3 top-2.5 text-xs text-on-surface-variant font-medium">tokens</span>
                     </div>
                     <p className="text-[10px] text-on-surface-variant mt-1">Prompt + completion tokens aggregate</p>
@@ -364,7 +427,7 @@ export function AiQuotaStitchPage() {
                   <div>
                     <label className="block text-xs font-bold text-on-surface mb-1.5" htmlFor="burst-minute">Burst Per Minute (BPM)</label>
                     <div className="relative">
-<input className="w-full px-3.5 py-2.5 bg-surface-container-low rounded-lg text-xs font-semibold text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40 font-mono shadow-sm" id="burst-minute" type="text" defaultValue="1,200" />
+<input className="w-full px-3.5 py-2.5 bg-surface-container-low rounded-lg text-xs font-semibold text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40 font-mono shadow-sm" id="burst-minute" type="text" value={burstMinute} onChange={(e) => setBurstMinute(e.target.value)} />
                       <span className="absolute right-3 top-2.5 text-xs text-on-surface-variant font-medium">req/min</span>
                     </div>
                     <p className="text-[10px] text-on-surface-variant mt-1">Prevents algorithmic stampedes on market events</p>
@@ -372,7 +435,7 @@ export function AiQuotaStitchPage() {
                   <div>
                     <label className="block text-xs font-bold text-on-surface mb-1.5" htmlFor="monthly-cap">Monthly Request Cap</label>
                     <div className="relative">
-<input className="w-full px-3.5 py-2.5 bg-surface-container-low rounded-lg text-xs font-semibold text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40 font-mono shadow-sm" id="monthly-cap" type="text" defaultValue="10,500,000" />
+<input className="w-full px-3.5 py-2.5 bg-surface-container-low rounded-lg text-xs font-semibold text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40 font-mono shadow-sm" id="monthly-cap" type="text" value={monthlyCap} onChange={(e) => setMonthlyCap(e.target.value)} />
                       <span className="absolute right-3 top-2.5 text-xs text-on-surface-variant font-medium">requests</span>
                     </div>
                     <p className="text-[10px] text-on-surface-variant mt-1">Contract tier volume allowance</p>
@@ -428,7 +491,7 @@ export function AiQuotaStitchPage() {
                   <div>
                     <label className="block text-xs font-bold text-on-surface mb-1.5" htmlFor="rps-cap">Requests Per Second (RPS)</label>
                     <div className="relative">
-<input className="w-full px-3.5 py-2.5 bg-surface-container-low rounded-lg text-xs font-semibold text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40 font-mono shadow-sm" id="rps-cap" type="text" defaultValue="45" />
+<input className="w-full px-3.5 py-2.5 bg-surface-container-low rounded-lg text-xs font-semibold text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40 font-mono shadow-sm" id="rps-cap" type="text" value={rpsCap} onChange={(e) => setRpsCap(e.target.value)} />
                       <span className="absolute right-3 top-2.5 text-xs text-on-surface-variant font-medium">rps</span>
                     </div>
                     <p className="text-[10px] text-on-surface-variant mt-1">Sustained rate limit across tenant microservices</p>
@@ -436,7 +499,7 @@ export function AiQuotaStitchPage() {
                   <div>
                     <label className="block text-xs font-bold text-on-surface mb-1.5" htmlFor="rpm-cap">Requests Per Minute (RPM)</label>
                     <div className="relative">
-<input className="w-full px-3.5 py-2.5 bg-surface-container-low rounded-lg text-xs font-semibold text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40 font-mono shadow-sm" id="rpm-cap" type="text" defaultValue="1,800" />
+<input className="w-full px-3.5 py-2.5 bg-surface-container-low rounded-lg text-xs font-semibold text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40 font-mono shadow-sm" id="rpm-cap" type="text" value={rpmCap} onChange={(e) => setRpmCap(e.target.value)} />
                       <span className="absolute right-3 top-2.5 text-xs text-on-surface-variant font-medium">rpm</span>
                     </div>
                     <p className="text-[10px] text-on-surface-variant mt-1">Sliding 60-second window bucket replenishment</p>
@@ -444,7 +507,7 @@ export function AiQuotaStitchPage() {
                   <div>
                     <label className="block text-xs font-bold text-on-surface mb-1.5" htmlFor="inflight-slots">Concurrent In-Flight Requests</label>
                     <div className="relative">
-<input className="w-full px-3.5 py-2.5 bg-surface-container-low rounded-lg text-xs font-semibold text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40 font-mono shadow-sm" id="inflight-slots" type="text" defaultValue="60" />
+<input className="w-full px-3.5 py-2.5 bg-surface-container-low rounded-lg text-xs font-semibold text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40 font-mono shadow-sm" id="inflight-slots" type="text" value={inflightSlots} onChange={(e) => setInflightSlots(e.target.value)} />
                       <span className="absolute right-3 top-2.5 text-xs text-on-surface-variant font-medium">slots</span>
                     </div>
                     <p className="text-[10px] text-on-surface-variant mt-1">Maximum active execution streams simultaneously</p>
@@ -452,7 +515,7 @@ export function AiQuotaStitchPage() {
                   <div>
                     <label className="block text-xs font-bold text-on-surface mb-1.5" htmlFor="retry-penalty">Retry-After Penalty</label>
                     <div className="relative">
-<input className="w-full px-3.5 py-2.5 bg-surface-container-low rounded-lg text-xs font-semibold text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40 font-mono shadow-sm" id="retry-penalty" type="text" defaultValue="15" />
+<input className="w-full px-3.5 py-2.5 bg-surface-container-low rounded-lg text-xs font-semibold text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40 font-mono shadow-sm" id="retry-penalty" type="text" value={retryPenalty} onChange={(e) => setRetryPenalty(e.target.value)} />
                       <span className="absolute right-3 top-2.5 text-xs text-on-surface-variant font-medium">seconds</span>
                     </div>
                     <p className="text-[10px] text-on-surface-variant mt-1">HTTP header 'Retry-After' injected in 429 response</p>
@@ -460,7 +523,7 @@ export function AiQuotaStitchPage() {
                   <div>
                     <label className="block text-xs font-bold text-on-surface mb-1.5" htmlFor="microburst-cushion">Micro-burst Cushion</label>
                     <div className="relative">
-<input className="w-full px-3.5 py-2.5 bg-surface-container-low rounded-lg text-xs font-semibold text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40 font-mono shadow-sm" id="microburst-cushion" type="text" defaultValue="250" />
+<input className="w-full px-3.5 py-2.5 bg-surface-container-low rounded-lg text-xs font-semibold text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40 font-mono shadow-sm" id="microburst-cushion" type="text" value={microburstCushion} onChange={(e) => setMicroburstCushion(e.target.value)} />
                       <span className="absolute right-3 top-2.5 text-xs text-on-surface-variant font-medium">tokens/s</span>
                     </div>
                     <p className="text-[10px] text-on-surface-variant mt-1">Short spike tolerance margin above base limits</p>
@@ -505,7 +568,7 @@ export function AiQuotaStitchPage() {
                 WORM Hash:
                 <span className="text-primary font-semibold">0x4a7c...8891</span>
               </span>
-              <button className="px-3 py-1 bg-surface-container hover:bg-surface-container-high rounded text-xs font-bold text-on-surface transition-colors" type="button">                Audit Certificate</button>
+              <button className="px-3 py-1 bg-surface-container hover:bg-surface-container-high rounded text-xs font-bold text-on-surface transition-colors" type="button" onClick={() => setCertOpen(true)}>                Audit Certificate</button>
             </div>
           </div>
         </div>
@@ -602,9 +665,9 @@ export function AiQuotaStitchPage() {
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
                 <label className="text-[11px] font-bold uppercase tracking-wider text-tsc font-label" htmlFor="operational-memo">Operational Memo &amp; Regulatory Reference</label>
-                <span className="text-[10px] font-mono text-tsc">178 / 500 chars</span>
+                <span className="text-[10px] font-mono text-tsc">{memoText.length} / 500 chars</span>
               </div>
-<textarea className="w-full bg-surface-container-low text-xs text-on-surface p-3 rounded-lg border-0 focus:outline-none focus:ring-1 focus:ring-[#c25e38] leading-relaxed resize-none" id="operational-memo" rows={2} defaultValue="Manual counter flush approved by CRO Marcus Vance for Alpha Capital Media following temporary LMAX bridge news volatility surge. Ingress monitored via primary risk circuit." />
+<textarea className="w-full bg-surface-container-low text-xs text-on-surface p-3 rounded-lg border-0 focus:outline-none focus:ring-1 focus:ring-[#c25e38] leading-relaxed resize-none" id="operational-memo" rows={2} value={memoText} onChange={(e) => setMemoText(e.target.value)} />
             </div>
             <div className="bg-[#fcfaf7] p-3 rounded-lg flex items-start gap-2.5">
 <input defaultChecked className="mt-0.5 w-4 h-4 rounded text-[#c25e38] accent-[#c25e38] focus:ring-0 cursor-pointer" id="attest" type="checkbox" />
@@ -627,7 +690,14 @@ export function AiQuotaStitchPage() {
               </div>
               <div className="flex items-center justify-end gap-3 pt-1">
                 <button className="px-4 py-2.5 rounded-xl text-xs font-semibold text-on-surface-variant hover:bg-surface-container transition-colors" type="button" onClick={() => setSo0(false)}>                  Cancel &amp; Keep Counters</button>
-                <button className="inline-flex items-center gap-2 bg-[#c25e38] hover:bg-[#b0532f] text-white text-xs font-semibold px-5 py-2.5 rounded-xl shadow-sm transition-all transform active:scale-95" type="button" onClick={() => setSo0(false)}>
+                <button className="inline-flex items-center gap-2 bg-[#c25e38] hover:bg-[#b0532f] text-white text-xs font-semibold px-5 py-2.5 rounded-xl shadow-sm transition-all transform active:scale-95" type="button" onClick={() => {
+                  setDailyReqsUsed("0");
+                  setDailyTokensUsed("0");
+                  setBurstIncidents(0);
+                  setSo0(false);
+                  recordAudit({ action: "Flushed AI quota counters", entity: "ai_quota", entityId: selectedTenant, summary: memoText });
+                  toast({ title: "Daily AI counters reset", description: `All Redis token buckets for ${selectedTenant} cleared to 0.` });
+                }}>
                   <span>Confirm &amp; Reset All Daily Counters</span>
 <MsIcon name="restart_alt" className="text-[16px]" />
                 </button>
@@ -842,14 +912,14 @@ export function AiQuotaStitchPage() {
                     <p className="text-xs font-label font-semibold text-on-surface">Emergency Anomaly Bypass</p>
                     <p className="text-[11px] text-tsc">Surveillance queries from Risk Compliance AI are never throttled during volatility spikes.</p>
                   </div>
-                  <button className="w-11 h-6 bg-primary rounded-full relative p-0.5 flex items-center transition-colors" type="button">                    <span className="w-5 h-5 bg-surface-container-lowest rounded-full shadow-sm transform translate-x-5 transition-transform"></span></button>
+                  <button role="switch" aria-checked={anomalyBypass} className={`w-11 h-6 rounded-full relative p-0.5 flex items-center transition-colors ${anomalyBypass ? "bg-primary" : "bg-surface-container-highest"}`} type="button" onClick={() => setAnomalyBypass((v) => !v)}>                    <span className={`w-5 h-5 bg-surface-container-lowest rounded-full shadow-sm transform transition-transform ${anomalyBypass ? "translate-x-5" : "translate-x-0"}`}></span></button>
                 </div>
                 <div className="flex items-center justify-between p-3 rounded-xl bg-surface-container-low">
                   <div className="space-y-0.5 pr-4">
                     <p className="text-xs font-label font-semibold text-on-surface">Dedicated Redis Gateway Node Assignment</p>
                     <p className="text-[11px] text-tsc">Isolate tenant token-bucket state cache from the shared multi-tenant cluster.</p>
                   </div>
-                  <button className="w-11 h-6 bg-primary rounded-full relative p-0.5 flex items-center transition-colors" type="button">                    <span className="w-5 h-5 bg-surface-container-lowest rounded-full shadow-sm transform translate-x-5 transition-transform"></span></button>
+                  <button role="switch" aria-checked={dedicatedRedis} className={`w-11 h-6 rounded-full relative p-0.5 flex items-center transition-colors ${dedicatedRedis ? "bg-primary" : "bg-surface-container-highest"}`} type="button" onClick={() => setDedicatedRedis((v) => !v)}>                    <span className={`w-5 h-5 bg-surface-container-lowest rounded-full shadow-sm transform transition-transform ${dedicatedRedis ? "translate-x-5" : "translate-x-0"}`}></span></button>
                 </div>
                 <div className="bg-surface-container-low p-3 rounded-xl space-y-1">
                   <div className="flex items-center justify-between text-xs font-label text-tsc">
@@ -900,7 +970,14 @@ export function AiQuotaStitchPage() {
             </div>
             <div className="flex items-center justify-between gap-3 pt-1">
               <button className="px-4 py-2.5 rounded-xl bg-surface-container-high hover:bg-surface-container text-xs font-label font-bold text-on-surface transition-all" type="button" onClick={() => setSo1(false)}>                Cancel &amp; Discard</button>
-              <button className="flex-1 px-5 py-2.5 rounded-xl bg-primary hover:bg-[#3d6749] text-on-primary text-xs font-label font-bold flex items-center justify-center gap-2 shadow-sm transition-all" type="button">
+              <button className="flex-1 px-5 py-2.5 rounded-xl bg-primary hover:bg-[#3d6749] text-on-primary text-xs font-label font-bold flex items-center justify-center gap-2 shadow-sm transition-all" type="button" onClick={() => {
+                setDailyReqCap("500,000");
+                setRpsCap("75");
+                setBurstIncidents(0);
+                setSo1(false);
+                recordAudit({ action: "Deployed AI quota override", entity: "ai_quota", entityId: selectedTenant, summary: `Applied ${overrideDuration} VIP Surge Override (500k/day · 75 rps)` });
+                toast({ title: "Quota override synchronized", description: `VIP Surge Override (${overrideDuration}) deployed to edge gateways.` });
+              }}>
                 <span>Deploy Quota Override &amp; Synchronize Nodes</span>
 <MsIcon name="arrow_forward" className="text-[16px]" />
               </button>
@@ -909,6 +986,29 @@ export function AiQuotaStitchPage() {
         </aside>
         </>
       )}
+
+      <StitchSheet
+        open={certOpen}
+        onOpenChange={setCertOpen}
+        icon="verified"
+        title="Cryptographic Infrastructure Safeguard Certificate"
+        description="SEC Rule 17a-4 / FINRA Rule 4511 & SOX 404 Attestation"
+        footer={
+          <>
+            <StitchButton variant="surface" onClick={() => setCertOpen(false)}>Close</StitchButton>
+            <StitchButton variant="primary" icon="download" onClick={handleDownloadCert}>Download Certificate</StitchButton>
+          </>
+        }
+      >
+        <div className="space-y-3 text-xs">
+          <div className="rounded-xl bg-sfc p-3 space-y-1.5">
+            <div className="flex justify-between"><span className="text-tsc">Cluster Gateway Node</span><span className="font-mono font-bold text-ink">LDN-AI-GATEWAY-02</span></div>
+            <div className="flex justify-between"><span className="text-tsc">WORM Seal Hash</span><span className="font-mono font-bold text-tp">0x4a7c...8891</span></div>
+            <div className="flex justify-between"><span className="text-tsc">Tenant Partition</span><span className="font-mono text-ink">{selectedTenant}</span></div>
+          </div>
+          <p className="text-ink-variant leading-relaxed">All AI token-bucket quota mutations and 429 throttle events are cryptographically hashed and buffered into immutable WORM audit storage.</p>
+        </div>
+      </StitchSheet>
     </>
   );
 }

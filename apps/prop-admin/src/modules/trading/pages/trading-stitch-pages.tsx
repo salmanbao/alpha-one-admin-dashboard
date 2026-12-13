@@ -64,6 +64,8 @@ import {
   effectiveTraderStatus,
   useTraderStatusVersion,
 } from "@/modules/trading/trader-store";
+import { recordAudit } from "@/lib/audit";
+import { startImpersonation } from "@/lib/platform/impersonation";
 
 /* ═══════════════════════════════════════════════════════════════ */
 /* Trading Overview (view-id: trading)                              */
@@ -474,7 +476,9 @@ export function TradersStitchPage() {
   const { openPanel } = useDetailOverlay();
   const term = makeTermResolver(tenant);
   const tid = runtime.tenant?.id ?? "platform";
-  const traders = getTenantTraders(tid);
+  const baseTraders = getTenantTraders(tid);
+  const [addedTraders, setAddedTraders] = React.useState<Trader[]>([]);
+  const traders = React.useMemo(() => [...addedTraders, ...baseTraders], [addedTraders, baseTraders]);
   const currency = runtime.tenant?.currency ?? "USD";
   // Session status overrides (suspend / reactivate) render everywhere.
   useTraderStatusVersion();
@@ -490,6 +494,9 @@ export function TradersStitchPage() {
   const [messageTarget, setMessageTarget] = React.useState<Trader | null>(null);
   const [impersonateTarget, setImpersonateTarget] = React.useState<Trader | null>(null);
   const [bulkSuspendOpen, setBulkSuspendOpen] = React.useState(false);
+  const [bulkEmailOpen, setBulkEmailOpen] = React.useState(false);
+  const [bulkEmailSubject, setBulkEmailSubject] = React.useState("");
+  const [bulkEmailBody, setBulkEmailBody] = React.useState("");
   const [columnsOpen, setColumnsOpen] = React.useState(false);
   const [visibleCols, setVisibleCols] = React.useState<Set<string>>(
     () => new Set(["country", "status", "phase", "trades", "winRate", "equity", "totalPnl"]),
@@ -651,7 +658,7 @@ export function TradersStitchPage() {
 
       {/* Bulk actions (R2-W3-05) — shared bar + shared selection state */}
       <BulkActionsBar count={selection.count} total={filtered.length} onClear={selection.clear}>
-        <StitchButton variant="surface" icon="mail" onClick={() => toast({ title: "Email queued", description: `${selection.count} traders will receive your message.` })}>Email Selected</StitchButton>
+        <StitchButton variant="surface" icon="mail" onClick={() => setBulkEmailOpen(true)}>Email Selected</StitchButton>
         <StitchButton variant="surface" icon="download" onClick={exportSelected}>Export Selected</StitchButton>
         <StitchButton variant="destructive" icon="pause_circle" onClick={() => setBulkSuspendOpen(true)}>Suspend Selected</StitchButton>
       </BulkActionsBar>
@@ -738,7 +745,15 @@ export function TradersStitchPage() {
       </StitchCard>
 
       {/* ── Sheets & dialogs (wired state screens) ── */}
-      <AddTraderSheet open={addOpen} onOpenChange={setAddOpen} termLabel={term("account")} />
+      <AddTraderSheet
+        open={addOpen}
+        onOpenChange={setAddOpen}
+        termLabel={term("account")}
+        onCreate={(newTrader) => {
+          setAddedTraders((prev) => [{ ...newTrader, tenantId: tid }, ...prev]);
+          recordAudit({ action: "trader.create", entity: "trader", entityId: newTrader.id, summary: `Created ${newTrader.name} (${newTrader.email})`, module: "trading" });
+        }}
+      />
       <StitchConfirm
         open={!!suspendTarget}
         onOpenChange={(o) => !o && setSuspendTarget(null)}
@@ -793,6 +808,44 @@ export function TradersStitchPage() {
           selection.clear();
         }}
       />
+      <StitchSheet
+        open={bulkEmailOpen}
+        onOpenChange={setBulkEmailOpen}
+        icon="mail"
+        title={`Email ${selection.count} selected traders`}
+        description="Delivered to selected traders' registered email addresses and portal inbox."
+        footer={
+          <>
+            <StitchButton variant="surface" onClick={() => setBulkEmailOpen(false)}>Cancel</StitchButton>
+            <StitchButton
+              variant="primary"
+              icon="send"
+              disabled={!bulkEmailSubject.trim() || !bulkEmailBody.trim()}
+              onClick={() => {
+                recordAudit({
+                  action: "trader.bulk_email",
+                  entity: "trader",
+                  entityId: `bulk-${selection.count}`,
+                  summary: `Sent bulk email "${bulkEmailSubject.trim()}" to ${selection.count} traders.`,
+                  module: "trading",
+                });
+                toast({ title: "Bulk email sent", description: `Delivered to ${selection.count} selected traders.` });
+                setBulkEmailSubject("");
+                setBulkEmailBody("");
+                setBulkEmailOpen(false);
+                selection.clear();
+              }}
+            >
+              Send to {selection.count}
+            </StitchButton>
+          </>
+        }
+      >
+        <div className="space-y-3">
+          <Field label="Subject"><Input className="stitch-input" value={bulkEmailSubject} onChange={(e) => setBulkEmailSubject(e.target.value)} placeholder="Important account update…" /></Field>
+          <Field label="Message"><Textarea className="stitch-input min-h-28" value={bulkEmailBody} onChange={(e) => setBulkEmailBody(e.target.value)} placeholder="Write your message to selected traders…" /></Field>
+        </div>
+      </StitchSheet>
     </div>
   );
 }
@@ -823,7 +876,7 @@ function TraderRowMenu({ trader, onSuspend, onReactivate, onReset, onMessage, on
     { label: "View Profile", icon: "person", action: () => openPanel("trader-detail", { id: trader.id }) },
     // New-tab pattern: same profile in a fresh browser tab.
     { label: "Open in New Tab", icon: "open_in_new", action: () => openViewInNewTab("trader-detail", { id: trader.id }) },
-    { label: "Edit Trader", icon: "edit", action: () => toast({ title: "Edit trader", description: `${trader.name} — edit sheet coming from profile workspace.` }) },
+    { label: "Edit Trader", icon: "edit", action: () => openPanel("trader-detail", { id: trader.id }) },
     { label: "Reset Password", icon: "lock_reset", action: onReset },
     { label: "Message Trader", icon: "mail", action: onMessage },
     { label: "Impersonate", icon: "swap_horiz", action: onImpersonate, danger: true },
@@ -891,8 +944,12 @@ function StitchNativeSelect({ value, onChange, options, width }: {
 }
 
 /* Add Trader sheet (traders_directory add flow) */
-function AddTraderSheet({ open, onOpenChange, termLabel }: { open: boolean; onOpenChange: (o: boolean) => void; termLabel: string }) {
+function AddTraderSheet({ open, onOpenChange, termLabel, onCreate }: { open: boolean; onOpenChange: (o: boolean) => void; termLabel: string; onCreate: (t: Trader) => void }) {
   const [welcome, setWelcome] = React.useState(true);
+  const [name, setName] = React.useState("");
+  const [email, setEmail] = React.useState("");
+  const [country, setCountry] = React.useState("US");
+  const [phase, setPhase] = React.useState<"phase-1" | "phase-2" | "funded">("phase-1");
   return (
     <StitchSheet
       open={open}
@@ -903,17 +960,41 @@ function AddTraderSheet({ open, onOpenChange, termLabel }: { open: boolean; onOp
       footer={
         <>
           <StitchButton variant="surface" onClick={() => onOpenChange(false)}>Cancel</StitchButton>
-          <StitchButton variant="primary" onClick={() => { onOpenChange(false); toast({ title: "Trader created", description: welcome ? "Welcome email sent." : "Welcome email skipped." }); }}>
+          <StitchButton
+            variant="primary"
+            disabled={!name.trim() || !email.trim()}
+            onClick={() => {
+              onCreate({
+                id: `tr-${Date.now().toString(36)}`,
+                tenantId: "platform",
+                name: name.trim(),
+                email: email.trim(),
+                country,
+                status: "active",
+                challengePhase: phase,
+                accountBalance: 100000,
+                equity: 100000,
+                totalPnl: 0,
+                trades: 0,
+                winRate: 0,
+                joinedAt: new Date().toISOString().slice(0, 10),
+              });
+              onOpenChange(false);
+              setName("");
+              setEmail("");
+              toast({ title: "Trader created", description: welcome ? "Added to directory and welcome email sent." : "Added to directory." });
+            }}
+          >
             Create Trader
           </StitchButton>
         </>
       }
     >
       <div className="space-y-3">
-        <Field label="Full Name"><Input className="stitch-input" placeholder="Elena Althaus" /></Field>
-        <Field label="Email"><Input className="stitch-input" type="email" placeholder="elena@example.com" /></Field>
-        <Field label="Country"><StitchNativeSelect value="US" onChange={() => {}} options={[{ value: "US", label: "United States" }, { value: "DE", label: "Germany" }, { value: "GB", label: "United Kingdom" }, { value: "IN", label: "India" }]} width="w-full" /></Field>
-        <Field label="Initial Phase"><StitchNativeSelect value="phase-1" onChange={() => {}} options={[{ value: "phase-1", label: "Phase 1 — Evaluation" }, { value: "phase-2", label: "Phase 2 — Verification" }, { value: "funded", label: "Funded" }]} width="w-full" /></Field>
+        <Field label="Full Name"><Input className="stitch-input" value={name} onChange={(e) => setName(e.target.value)} placeholder="Elena Althaus" /></Field>
+        <Field label="Email"><Input className="stitch-input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="elena@example.com" /></Field>
+        <Field label="Country"><StitchNativeSelect value={country} onChange={setCountry} options={[{ value: "US", label: "United States" }, { value: "DE", label: "Germany" }, { value: "GB", label: "United Kingdom" }, { value: "IN", label: "India" }]} width="w-full" /></Field>
+        <Field label="Initial Phase"><StitchNativeSelect value={phase} onChange={(v) => setPhase(v as "phase-1" | "phase-2" | "funded")} options={[{ value: "phase-1", label: "Phase 1 — Evaluation" }, { value: "phase-2", label: "Phase 2 — Verification" }, { value: "funded", label: "Funded" }]} width="w-full" /></Field>
         <label className="flex items-center justify-between rounded-lg bg-sfc-low px-3 py-2.5 text-xs font-medium text-ink">
           Send welcome email
           <Switch checked={welcome} onCheckedChange={setWelcome} />
@@ -926,6 +1007,8 @@ function AddTraderSheet({ open, onOpenChange, termLabel }: { open: boolean; onOp
 /* Message Trader sheet */
 function MessageTraderSheet({ target, onClose }: { target: Trader | null; onClose: () => void }) {
   const [compliance, setCompliance] = React.useState(false);
+  const [subject, setSubject] = React.useState("");
+  const [body, setBody] = React.useState("");
   return (
     <StitchSheet
       open={!!target}
@@ -936,13 +1019,34 @@ function MessageTraderSheet({ target, onClose }: { target: Trader | null; onClos
       footer={
         <>
           <StitchButton variant="surface" onClick={onClose}>Cancel</StitchButton>
-          <StitchButton variant="primary" icon="send" onClick={() => { onClose(); toast({ title: "Message sent", description: compliance ? "Copy sent to compliance." : undefined }); }}>Send</StitchButton>
+          <StitchButton
+            variant="primary"
+            icon="send"
+            disabled={!subject.trim() || !body.trim()}
+            onClick={() => {
+              if (target) {
+                recordAudit({
+                  action: "trader.message.send",
+                  entity: "trader",
+                  entityId: target.id,
+                  summary: `Sent "${subject.trim()}" to ${target.email}${compliance ? " (+compliance CC)" : ""}.`,
+                  module: "trading",
+                });
+              }
+              setSubject("");
+              setBody("");
+              onClose();
+              toast({ title: "Message sent", description: compliance ? "Delivered and copied to compliance." : "Delivered to trader inbox." });
+            }}
+          >
+            Send
+          </StitchButton>
         </>
       }
     >
       <div className="space-y-3">
-        <Field label="Subject"><Input className="stitch-input" placeholder="Regarding your recent payout request…" /></Field>
-        <Field label="Body"><Textarea className="stitch-input min-h-28" /></Field>
+        <Field label="Subject"><Input className="stitch-input" value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="Regarding your recent payout request…" /></Field>
+        <Field label="Body"><Textarea className="stitch-input min-h-28" value={body} onChange={(e) => setBody(e.target.value)} /></Field>
         <label className="flex items-center justify-between rounded-lg bg-sfc-low px-3 py-2.5 text-xs font-medium text-ink">
           Send copy to compliance
           <Switch checked={compliance} onCheckedChange={setCompliance} />
@@ -954,7 +1058,9 @@ function MessageTraderSheet({ target, onClose }: { target: Trader | null; onClos
 
 /* Impersonate alert dialog */
 function ImpersonateDialog({ target, onClose }: { target: Trader | null; onClose: () => void }) {
+  const { user } = usePlatform();
   const [ack, setAck] = React.useState(false);
+  const [reason, setReason] = React.useState("");
   return (
     <StitchSheet
       open={!!target}
@@ -964,7 +1070,20 @@ function ImpersonateDialog({ target, onClose }: { target: Trader | null; onClose
       footer={
         <>
           <StitchButton variant="surface" onClick={onClose}>Cancel</StitchButton>
-          <StitchButton variant="primary" disabled={!ack} onClick={() => { onClose(); toast({ title: "Impersonation session started", description: "30-minute timer running. All actions are audited." }); }}>Begin Session</StitchButton>
+          <StitchButton
+            variant="primary"
+            disabled={!ack || !reason.trim()}
+            onClick={() => {
+              if (target) {
+                startImpersonation(target.name, user?.name ?? "Admin", { reason: reason.trim(), durationMinutes: 30 });
+              }
+              setAck(false);
+              setReason("");
+              onClose();
+            }}
+          >
+            Begin Session
+          </StitchButton>
         </>
       }
     >
@@ -972,6 +1091,7 @@ function ImpersonateDialog({ target, onClose }: { target: Trader | null; onClose
         <p className="text-sm leading-relaxed text-ink-variant">
           You will be signed in as <strong className="text-ink">{target?.name}</strong> for 30 minutes. Every action is recorded under your admin ID.
         </p>
+        <Field label="Business Reason (required)"><Input className="stitch-input" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Inspect trader challenge telemetry" /></Field>
         <label className="flex items-center gap-2.5 rounded-lg bg-sfc-low px-3 py-2.5 text-xs font-medium text-ink">
           <Checkbox checked={ack} onCheckedChange={(v) => setAck(v === true)} className="border-ink-variant/40" />
           I understand audit logging is enabled
@@ -1041,7 +1161,26 @@ export function AccountsStitchPage() {
         subtitle="MT5 / MT4 / DXTrade accounts for this trader tenant."
         actions={
           <>
-            <StitchButton variant="surface" icon="download" onClick={() => toast({ title: "Export ready", description: `${filtered.length} accounts exported.` })}>Export</StitchButton>
+            <StitchButton
+              variant="surface"
+              icon="download"
+              onClick={() => exportToCsv(
+                filtered,
+                [
+                  { key: "login", header: "Login", value: (a) => a.login },
+                  { key: "traderName", header: "Trader", value: (a) => a.traderName },
+                  { key: "platform", header: "Platform", value: (a) => a.platform },
+                  { key: "type", header: "Type", value: (a) => a.type },
+                  { key: "phase", header: "Phase", value: (a) => a.phase },
+                  { key: "balance", header: "Balance", value: (a) => a.balance },
+                  { key: "equity", header: "Equity", value: (a) => a.equity },
+                  { key: "status", header: "Status", value: (a) => a.status },
+                ],
+                `accounts-${Date.now()}.csv`,
+              )}
+            >
+              Export
+            </StitchButton>
             <StitchButton variant="primary" icon="add" onClick={() => navigate("trading-add-account")}>Add Account</StitchButton>
           </>
         }
@@ -1064,8 +1203,41 @@ export function AccountsStitchPage() {
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-tp-fixed/60 px-4 py-2.5 text-xs font-semibold text-tp-fixed-variant shadow-sm">
           <span>{selected.size} selected</span>
           <div className="flex gap-2">
-            <StitchButton variant="surface" icon="sync" onClick={() => toast({ title: "Sync queued", description: `${selected.size} accounts queued for bridge sync.` })}>Sync Selected</StitchButton>
-            <StitchButton variant="surface" icon="download" onClick={() => toast({ title: "Export ready", description: `${selected.size} accounts exported.` })}>Export Selected</StitchButton>
+            <StitchButton
+              variant="surface"
+              icon="sync"
+              onClick={() => {
+                recordAudit({
+                  action: "accounts.bulk_sync",
+                  entity: "trading-account",
+                  entityId: `${selected.size}-accounts`,
+                  summary: `Queued bridge equity & position sync for ${selected.size} account(s).`,
+                  module: "trading",
+                });
+                toast({ title: "Bridge sync queued", description: `${selected.size} accounts synced.` });
+                setSelected(new Set());
+              }}
+            >
+              Sync Selected
+            </StitchButton>
+            <StitchButton
+              variant="surface"
+              icon="download"
+              onClick={() => exportToCsv(
+                filtered.filter((a) => selected.has(a.id)),
+                [
+                  { key: "login", header: "Login", value: (a) => a.login },
+                  { key: "traderName", header: "Trader", value: (a) => a.traderName },
+                  { key: "platform", header: "Platform", value: (a) => a.platform },
+                  { key: "balance", header: "Balance", value: (a) => a.balance },
+                  { key: "equity", header: "Equity", value: (a) => a.equity },
+                  { key: "status", header: "Status", value: (a) => a.status },
+                ],
+                `accounts-selected-${Date.now()}.csv`,
+              )}
+            >
+              Export Selected
+            </StitchButton>
             <StitchButton variant="destructive" icon="block" onClick={() => setBulkBlockOpen(true)}>Block Selected</StitchButton>
           </div>
         </div>
@@ -1311,7 +1483,25 @@ export function PositionsStitchPage() {
         actions={
           <>
             <DemoDataStamp label="Simulated positions" />
-            <StitchButton variant="surface" icon="download" onClick={() => toast({ title: "Export ready", description: `${filtered.length} positions exported to CSV.` })}>Export CSV</StitchButton>
+            <StitchButton
+              variant="surface"
+              icon="download"
+              onClick={() => exportToCsv(
+                filtered,
+                [
+                  { key: "id", header: "Position ID", value: (p) => p.id },
+                  { key: "symbol", header: "Symbol", value: (p) => p.symbol },
+                  { key: "side", header: "Side", value: (p) => p.side },
+                  { key: "volume", header: "Volume", value: (p) => p.volume },
+                  { key: "entry", header: "Entry", value: (p) => p.entryPrice },
+                  { key: "current", header: "Current", value: (p) => p.currentPrice },
+                  { key: "pnl", header: "P&L", value: (p) => p.pnl },
+                ],
+                `open-positions-${Date.now()}.csv`,
+              )}
+            >
+              Export CSV
+            </StitchButton>
             <StitchButton variant="destructive" icon="dangerous" disabled={selected.size === 0} onClick={() => setBulkCloseOpen(true)}>Bulk Close All</StitchButton>
           </>
         }
@@ -1420,7 +1610,7 @@ export function PositionsStitchPage() {
         wide
         footer={
           <>
-            <StitchButton variant="surface" icon="mail" onClick={() => toast({ title: "Trader notified" })}>Notify Trader</StitchButton>
+            <StitchButton variant="surface" icon="mail" onClick={() => { if (detail) { recordAudit({ action: "position.notify_trader", entity: "position", entityId: detail.id, summary: `Notified trader on ${detail.symbol} (${detail.volume} lots).`, module: "trading" }); toast({ title: "Trader notified", description: `Margin & position alert sent for ${detail.symbol}.` }); } }}>Notify Trader</StitchButton>
             <StitchButton variant="surface" icon="open_in_new" onClick={() => { setDetail(null); navigate("account-workspace"); }}>Open Account</StitchButton>
             <StitchButton variant="destructive" icon="dangerous" onClick={() => { setCloseTarget(detail); setDetail(null); }}>Close at Market</StitchButton>
           </>

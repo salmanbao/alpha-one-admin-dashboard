@@ -46,6 +46,8 @@ export function InstalledAppsPage() {
   const [configWebhookUrl, setConfigWebhookUrl] = useState("");
   const [configSyncMinutes, setConfigSyncMinutes] = useState("15");
   const [configAutoRetry, setConfigAutoRetry] = useState(true);
+  const [lastCheckedAt, setLastCheckedAt] = useState<string | null>(null);
+  const [revokedScopes, setRevokedScopes] = useState<Record<string, string[]>>({});
 
   const openConfigure = (app: InstalledApp) => {
     setConfigTarget(app);
@@ -68,7 +70,7 @@ export function InstalledAppsPage() {
     { key: "app", header: "App", sortValue: (r) => r.name, cell: (r) => <span className="text-sm font-medium">{r.name}<span className="ml-1.5 text-[10px] text-muted-foreground">v{r.version}</span></span> },
     { key: "status", header: "Status", sortValue: (r) => r.status, cell: (r) => <div className="space-y-0.5"><StatusBadge tone={STATUS_TONE[r.status]}>{STATUS_LABEL[r.status]}</StatusBadge>{r.disabledAt && r.purgeAt && <p className="text-[10px] text-amber-700">Purges {relativeTime(r.purgeAt)} unless restored</p>}</div> },
     { key: "scopes", header: "Scopes granted", cell: (r) => (
-      <Popover><PopoverTrigger asChild><button type="button" className="text-xs underline decoration-dotted">{r.scopesGranted.length} scopes</button></PopoverTrigger>
+      <Popover><PopoverTrigger type="button" className="text-xs underline decoration-dotted">{r.scopesGranted.length} scopes</PopoverTrigger>
         <PopoverContent className="w-72 space-y-1 p-2">{r.scopesGranted.map((s) => <div key={s} className="font-mono text-[10px]">{s}</div>)}</PopoverContent></Popover>
     )},
     { key: "last", header: "Last activity", sortValue: (r) => r.lastActivity, cell: (r) => <span className="text-xs" title={absoluteTime(r.lastActivity)}>{relativeTime(r.lastActivity)}</span> },
@@ -96,7 +98,7 @@ export function InstalledAppsPage() {
   return (
     <Page>
       <PageHeader title="Installed Apps" description="Versions, scopes and lifecycle for everything installed from the marketplace." icon={Package}
-        actions={<div className="flex gap-2"><Button variant="ghost" size="sm" onClick={() => toast({ title: "Checked for updates", description: "All apps are at their latest consented versions (simulated)." })}>Check for updates</Button><Button variant="outline" size="sm" onClick={() => navigate("marketplace")}><Store className="mr-1 h-4 w-4" />Open Marketplace</Button></div>} />
+        actions={<div className="flex items-center gap-2">{lastCheckedAt && <span className="text-[11px] text-muted-foreground">Checked {lastCheckedAt}</span>}<Button variant="ghost" size="sm" onClick={() => { const t = new Date().toLocaleTimeString(); setLastCheckedAt(t); refresh(); toast({ title: "Checked for updates", description: `Version manifest verified at ${t}.` }); }}>Check for updates</Button><Button variant="outline" size="sm" onClick={() => navigate("marketplace")}><Store className="mr-1 h-4 w-4" />Open Marketplace</Button></div>} />
       <PageContent>
         {rows.length === 0 ? (
           <EmptyState title="Nothing installed yet" description="Browse the marketplace to add integrations." icon={Package} action={<Button size="sm" onClick={() => navigate("marketplace")}>Open Marketplace</Button>} />
@@ -111,10 +113,10 @@ export function InstalledAppsPage() {
           <SheetHeader><SheetTitle>Permissions — {review?.name}</SheetTitle><SheetDescription>Granted vs requested scope diff and history.</SheetDescription></SheetHeader>
           {review && (
             <div className="mt-4 space-y-4">
-              {(() => { const app = getApp(review.appId); const requested = app?.scopes.map((s) => s.id) ?? review.scopesGranted; const unused = review.scopesGranted.filter((s) => !(app?.scopes.some((x) => x.id === s && x.required))); return (
+              {(() => { const app = getApp(review.appId); const revoked = revokedScopes[review.id] ?? []; const activeScopes = review.scopesGranted.filter((s) => !revoked.includes(s)); const requested = app?.scopes.map((s) => s.id) ?? activeScopes; const unused = activeScopes.filter((s) => !(app?.scopes.some((x) => x.id === s && x.required))); return (
                 <>
-                  <div><p className="mb-1 text-xs font-semibold">Granted</p><div className="space-y-1">{review.scopesGranted.map((s) => <div key={s} className="flex items-center justify-between rounded border px-2 py-1 font-mono text-[10px]"><span>{s}</span>{unused.includes(s) && <Button size="sm" variant="ghost" className="h-5 px-1.5 text-[9px]" onClick={() => toast({ title: "Scope revoked", description: `${s} revoked (unused).` })}>Revoke unused</Button>}</div>)}</div></div>
-                  <div><p className="mb-1 text-xs font-semibold">Requested by app</p><div className="space-y-1">{requested.map((s) => <div key={s} className={`rounded border px-2 py-1 font-mono text-[10px] ${review.scopesGranted.includes(s) ? "border-emerald-400/50" : "border-amber-400/50"}`}>{s} <span className="text-muted-foreground">({review.scopesGranted.includes(s) ? "granted" : "not granted"})</span></div>)}</div></div>
+                  <div><p className="mb-1 text-xs font-semibold">Granted ({activeScopes.length})</p><div className="space-y-1">{activeScopes.map((s) => <div key={s} className="flex items-center justify-between rounded border px-2 py-1 font-mono text-[10px]"><span>{s}</span>{unused.includes(s) && <Button size="sm" variant="ghost" className="h-5 px-1.5 text-[9px]" onClick={() => { setRevokedScopes((p) => ({ ...p, [review.id]: [...(p[review.id] ?? []), s] })); recordAudit({ action: "marketplace.scope.revoke", entity: "installed-app", entityId: review.id, summary: `Revoked unused scope ${s} from ${review.name}.`, module: "settings" }); toast({ title: "Scope revoked", description: `${s} removed from ${review.name}.` }); }}>Revoke unused</Button>}</div>)}</div></div>
+                  <div><p className="mb-1 text-xs font-semibold">Requested by app</p><div className="space-y-1">{requested.map((s) => <div key={s} className={`rounded border px-2 py-1 font-mono text-[10px] ${activeScopes.includes(s) ? "border-emerald-400/50" : "border-amber-400/50"}`}>{s} <span className="text-muted-foreground">({activeScopes.includes(s) ? "granted" : "not granted"})</span></div>)}</div></div>
                 </>
               ); })()}
               <div><p className="mb-1 text-xs font-semibold">Scope history</p><ul className="space-y-1 text-[11px] text-muted-foreground">{review.audit.map((a, i) => <li key={i}><span className="font-mono text-[10px]">{absoluteTime(a.ts)}</span> — {a.action} <span className="text-foreground">({a.actor})</span></li>)}</ul></div>

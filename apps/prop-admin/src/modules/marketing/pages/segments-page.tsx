@@ -62,7 +62,7 @@ export function SegmentsPage() {
     )},
     { key: "used", header: "Used by", cell: (s) => s.usedBy.length === 0 ? <span className="text-xs text-muted-foreground">—</span> : (
       <Popover>
-        <PopoverTrigger asChild><button type="button" className="text-xs underline decoration-dotted">{s.usedBy.length} items</button></PopoverTrigger>
+        <PopoverTrigger type="button" className="text-xs underline decoration-dotted">{s.usedBy.length} items</PopoverTrigger>
         <PopoverContent className="w-64 space-y-1 p-2 text-xs">
           {s.usedBy.map((u) => <div key={`${u.kind}-${u.id}`} className="flex items-center justify-between gap-2"><span className="truncate">{u.name}</span><Badge variant={u.status === "active" ? "default" : "secondary"} className="text-[10px]">{u.kind} · {u.status}</Badge></div>)}
         </PopoverContent>

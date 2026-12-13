@@ -13,10 +13,80 @@
 
 import * as React from "react";
 import { MsIcon } from "@/components/stitch/stitch";
+import { useEscapeKey } from "@/hooks/use-escape-key";
+import { toast } from "@/hooks/use-toast";
+import { recordAudit } from "@/lib/audit";
+import { usePlatform } from "@/lib/platform/platform-context";
 
 export function AffiliateOnboardingStitchPage() {
+  const { navigate } = usePlatform();
   const [so0, setSo0] = React.useState(false);
   const [so1, setSo1] = React.useState(false);
+  const [step, setStep] = React.useState<1 | 2 | 3 | 4>(2);
+  const [tier, setTier] = React.useState<"bronze" | "silver" | "gold" | "platinum">("platinum");
+  const [customOverrides, setCustomOverrides] = React.useState(true);
+  const [revShareBaseline, setRevShareBaseline] = React.useState("25.0");
+  const [disbursementMethod, setDisbursementMethod] = React.useState("Wire Transfer (Fedwire / SWIFT)");
+  const [bankName, setBankName] = React.useState("JPMorgan Chase N.A.");
+  const [accountNumber, setAccountNumber] = React.useState("•••• •••• •••• 9812");
+  const [routingCode, setRoutingCode] = React.useState("CHASUS33XXX");
+  const [minPayout, setMinPayout] = React.useState("500.00");
+  const [autoCeiling, setAutoCeiling] = React.useState("5,000.00");
+  const [campaignName, setCampaignName] = React.useState("Summer Scalper Accelerator 2025");
+  const [ndaExpiryDays, setNdaExpiryDays] = React.useState("14");
+  const [complianceChecked, setComplianceChecked] = React.useState(true);
+  const [dispatched, setDispatched] = React.useState(false);
+
+  useEscapeKey(so0, () => setSo0(false));
+  useEscapeKey(so1, () => setSo1(false));
+
+  const tierLabelMap: Record<typeof tier, string> = {
+    bronze: "Bronze (10%)",
+    silver: "Silver (15%)",
+    gold: "Gold Institutional (20%)",
+    platinum: "Platinum Institutional",
+  };
+
+  const handleSaveDraft = () => {
+    try {
+      window.localStorage.setItem(
+        "pfaas:affiliateOnboardingDraft",
+        JSON.stringify({ step, tier, revShareBaseline, disbursementMethod, bankName, campaignName }),
+      );
+    } catch {
+      /* ignore storage quota */
+    }
+    recordAudit({
+      action: "Saved affiliate onboarding draft",
+      entity: "affiliate",
+      entityId: "REF-DESK-2025-084",
+      summary: `Saved Step ${step} draft for Marcus Aurelius Capital LLC (${tierLabelMap[tier]})`,
+    });
+    toast({
+      title: "Onboarding draft saved",
+      description: `REF-DESK-2025-084 saved at Step ${step} (${tierLabelMap[tier]}).`,
+    });
+  };
+
+  const handleDispatchInvite = () => {
+    const expiry = Number(ndaExpiryDays);
+    if (!accountNumber.trim() || Number.isNaN(expiry) || expiry < 7 || expiry > 30 || !complianceChecked) {
+      setSo1(true);
+      return;
+    }
+    setDispatched(true);
+    setSo0(false);
+    recordAudit({
+      action: "Dispatched affiliate invitation",
+      entity: "affiliate",
+      entityId: "REF-DESK-2025-084",
+      summary: `Provisioned Marcus Aurelius Capital LLC (${tierLabelMap[tier]}, ${revShareBaseline}% RevShare) and sent invite`,
+    });
+    toast({
+      title: "Partner invitation dispatched",
+      description: "Encrypted referral credentials sent to partnerships@aureliuscap.co.uk.",
+    });
+  };
   return (
     <>
       <div className="flex flex-col w-full">
@@ -47,21 +117,26 @@ export function AffiliateOnboardingStitchPage() {
         </div>
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pt-6 pb-8">
           <div className="flex items-start gap-4">
-            <a className="mt-1 flex items-center justify-center w-9 h-9 rounded-xl bg-surface-container hover:bg-surface-container-high text-on-surface-variant transition-colors shadow-sm" href="#" title="Back to Affiliates Directory" onClick={(e) => e.preventDefault()}><MsIcon name="arrow_back" className="text-[20px]" /></a>
+            <button className="mt-1 flex items-center justify-center w-9 h-9 rounded-xl bg-surface-container hover:bg-surface-container-high text-on-surface-variant transition-colors shadow-sm" title="Back to Affiliates Directory" type="button" onClick={() => navigate("affiliates-list")}><MsIcon name="arrow_back" className="text-[20px]" /></button>
             <div className="flex flex-col">
               <div className="flex items-center gap-2.5">
                 <span className="text-[10px] font-bold uppercase tracking-widest px-2 py-0.5 rounded bg-surface-container text-tertiary">PARTNER LIFECYCLE MANAGEMENT</span>
                 <span className="text-[10px] font-mono text-tsc">REF-DESK-2025-084</span>
+                {dispatched && <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-primary-fixed text-on-primary-fixed">INVITE DISPATCHED</span>}
               </div>
               <h1 className="font-headline text-2xl lg:text-3xl font-bold tracking-tight text-on-surface mt-1">Affiliate Onboarding</h1>
               <p className="text-xs sm:text-sm text-tsc font-normal mt-0.5">Invite a new institutional partner to the affiliate ecosystem with tier-based rev-share and custom attribution.</p>
             </div>
           </div>
           <div className="flex items-center gap-2.5 self-start md:self-center">
-            <button className="px-3.5 py-2 text-xs font-semibold text-tsc hover:text-on-surface hover:bg-surface-container rounded-lg transition-colors" type="button">              Cancel</button>
-            <button className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-on-surface bg-surface-container hover:bg-surface-container-high rounded-xl transition-all shadow-sm" type="button" onClick={() => setSo0(true)}>
+            <button className="px-3.5 py-2 text-xs font-semibold text-tsc hover:text-on-surface hover:bg-surface-container rounded-lg transition-colors" type="button" onClick={() => navigate("affiliates-list")}>              Cancel</button>
+            <button className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-on-surface bg-surface-container hover:bg-surface-container-high rounded-xl transition-all shadow-sm" type="button" onClick={handleSaveDraft}>
 <MsIcon name="bookmark_border" className="text-[16px] text-tsc" />
               <span>Save Draft</span>
+            </button>
+            <button className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-on-primary bg-primary hover:bg-[#3d6749] rounded-xl transition-all shadow-sm" type="button" onClick={() => setSo0(true)}>
+<MsIcon name="send" className="text-[15px]" />
+              <span>Dispatch Invite</span>
             </button>
           </div>
         </div>
@@ -69,40 +144,30 @@ export function AffiliateOnboardingStitchPage() {
           <div className="xl:col-span-8 flex flex-col gap-6">
             <div className="bg-surface-container-lowest rounded-xl p-5 shadow-sm">
               <div className="relative">
-                <div className="absolute top-5 left-8 right-8 h-0.5 bg-surface-container-high hidden md:block">                  <div className="h-full bg-primary transition-all duration-500" style={{ width: '38%' }}></div></div>
+                <div className="absolute top-5 left-8 right-8 h-0.5 bg-surface-container-high hidden md:block">                  <div className="h-full bg-primary transition-all duration-500" style={{ width: `${step === 1 ? 15 : step === 2 ? 38 : step === 3 ? 68 : 100}%` }}></div></div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 relative">
-                  <div className="flex md:flex-col items-center md:items-start gap-3 md:gap-2">
-                    <div className="flex items-center justify-center w-10 h-10 rounded-full bg-primary-fixed text-on-primary-fixed-variant font-bold text-xs shrink-0 shadow-sm"><MsIcon name="check" className="text-[18px]" /></div>
-                    <div className="flex flex-col min-w-0">
-                      <span className="text-[11px] font-bold uppercase tracking-wider text-tsc">Step 1</span>
-                      <span className="text-xs font-bold text-on-surface truncate">Profile Info</span>
-                      <span className="text-[10px] text-tsc truncate">Partner Identity</span>
-                    </div>
-                  </div>
-                  <div className="flex md:flex-col items-center md:items-start gap-3 md:gap-2">
-                    <div className="flex items-center justify-center w-10 h-10 rounded-full bg-primary text-on-primary font-bold text-xs shrink-0 shadow-md">                      <span>02</span></div>
-                    <div className="flex flex-col min-w-0">
-                      <span className="text-[11px] font-bold uppercase tracking-wider text-primary">Step 2 • Active</span>
-                      <span className="text-xs font-bold text-primary truncate">Tier &amp; Commission</span>
-                      <span className="text-[10px] text-on-surface-variant truncate">Economics &amp; Payouts</span>
-                    </div>
-                  </div>
-                  <div className="flex md:flex-col items-center md:items-start gap-3 md:gap-2 opacity-65">
-                    <div className="flex items-center justify-center w-10 h-10 rounded-full bg-surface-container text-tsc font-bold text-xs shrink-0">                      <span>03</span></div>
-                    <div className="flex flex-col min-w-0">
-                      <span className="text-[11px] font-bold uppercase tracking-wider text-tsc">Step 3</span>
-                      <span className="text-xs font-semibold text-on-surface truncate">Campaign Setup</span>
-                      <span className="text-[10px] text-tsc truncate">Tracking Ingress</span>
-                    </div>
-                  </div>
-                  <div className="flex md:flex-col items-center md:items-start gap-3 md:gap-2 opacity-65">
-                    <div className="flex items-center justify-center w-10 h-10 rounded-full bg-surface-container text-tsc font-bold text-xs shrink-0">                      <span>04</span></div>
-                    <div className="flex flex-col min-w-0">
-                      <span className="text-[11px] font-bold uppercase tracking-wider text-tsc">Step 4</span>
-                      <span className="text-xs font-semibold text-on-surface truncate">Invite &amp; Dispatch</span>
-                      <span className="text-[10px] text-tsc truncate">Email Invitation</span>
-                    </div>
-                  </div>
+                  {[
+                    { id: 1 as const, label: "Profile Info", sub: "Partner Identity" },
+                    { id: 2 as const, label: "Tier & Commission", sub: "Economics & Payouts" },
+                    { id: 3 as const, label: "Campaign Setup", sub: "Tracking Ingress" },
+                    { id: 4 as const, label: "Invite & Dispatch", sub: "Email Invitation" },
+                  ].map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => setStep(item.id)}
+                      className={`flex md:flex-col items-center md:items-start gap-3 md:gap-2 text-left transition-opacity ${step < item.id ? "opacity-65 hover:opacity-100" : ""}`}
+                    >
+                      <div className={`flex items-center justify-center w-10 h-10 rounded-full font-bold text-xs shrink-0 ${step > item.id ? "bg-primary-fixed text-on-primary-fixed-variant shadow-sm" : step === item.id ? "bg-primary text-on-primary shadow-md" : "bg-surface-container text-tsc"}`}>
+                        {step > item.id ? <MsIcon name="check" className="text-[18px]" /> : <span>{`0${item.id}`}</span>}
+                      </div>
+                      <div className="flex flex-col min-w-0">
+                        <span className={`text-[11px] font-bold uppercase tracking-wider ${step === item.id ? "text-primary" : "text-tsc"}`}>Step {item.id}{step === item.id ? " • Active" : ""}</span>
+                        <span className={`text-xs truncate ${step === item.id ? "font-bold text-primary" : "font-semibold text-on-surface"}`}>{item.label}</span>
+                        <span className="text-[10px] text-tsc truncate">{item.sub}</span>
+                      </div>
+                    </button>
+                  ))}
                 </div>
               </div>
             </div>
@@ -134,8 +199,8 @@ export function AffiliateOnboardingStitchPage() {
                     </span>
                   </div>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4" id="tier-radio-group">
-                    <label className="relative flex flex-col p-4 rounded-xl cursor-pointer bg-surface-container-low/50 hover:bg-surface-container transition-all">
-<input className="sr-only peer" name="partner_tier" type="radio" defaultValue="bronze" />
+                    <label className={`relative flex flex-col p-4 rounded-xl cursor-pointer transition-all ${tier === "bronze" ? "bg-primary-fixed/20 shadow-sm ring-1 ring-primary/30" : "bg-surface-container-low/50 hover:bg-surface-container"}`}>
+<input checked={tier === "bronze"} onChange={() => { setTier("bronze"); setRevShareBaseline("10.0"); }} className="sr-only peer" name="partner_tier" type="radio" value="bronze" />
                       <div className="flex items-start justify-between">
                         <div className="flex items-center gap-2">
                           <span className="w-2.5 h-2.5 rounded-full bg-tsc"></span>
@@ -149,8 +214,8 @@ export function AffiliateOnboardingStitchPage() {
                         <span>Monthly settlement</span>
                       </div>
                     </label>
-                    <label className="relative flex flex-col p-4 rounded-xl cursor-pointer bg-surface-container-low/50 hover:bg-surface-container transition-all">
-<input className="sr-only peer" name="partner_tier" type="radio" defaultValue="silver" />
+                    <label className={`relative flex flex-col p-4 rounded-xl cursor-pointer transition-all ${tier === "silver" ? "bg-primary-fixed/20 shadow-sm ring-1 ring-primary/30" : "bg-surface-container-low/50 hover:bg-surface-container"}`}>
+<input checked={tier === "silver"} onChange={() => { setTier("silver"); setRevShareBaseline("15.0"); }} className="sr-only peer" name="partner_tier" type="radio" value="silver" />
                       <div className="flex items-start justify-between">
                         <div className="flex items-center gap-2">
                           <span className="w-2.5 h-2.5 rounded-full bg-secondary-fixed-dim"></span>
@@ -164,8 +229,8 @@ export function AffiliateOnboardingStitchPage() {
                         <span>Weekly payout</span>
                       </div>
                     </label>
-                    <label className="relative flex flex-col p-4 rounded-xl cursor-pointer bg-surface-container-low/50 hover:bg-surface-container transition-all">
-<input className="sr-only peer" name="partner_tier" type="radio" defaultValue="gold" />
+                    <label className={`relative flex flex-col p-4 rounded-xl cursor-pointer transition-all ${tier === "gold" ? "bg-primary-fixed/20 shadow-sm ring-1 ring-primary/30" : "bg-surface-container-low/50 hover:bg-surface-container"}`}>
+<input checked={tier === "gold"} onChange={() => { setTier("gold"); setRevShareBaseline("20.0"); }} className="sr-only peer" name="partner_tier" type="radio" value="gold" />
                       <div className="flex items-start justify-between">
                         <div className="flex items-center gap-2">
                           <span className="w-2.5 h-2.5 rounded-full bg-tertiary"></span>
@@ -179,8 +244,8 @@ export function AffiliateOnboardingStitchPage() {
                         <span>Bi-weekly payout</span>
                       </div>
                     </label>
-                    <label className="relative flex flex-col p-4 rounded-xl cursor-pointer bg-primary-fixed/20 shadow-sm transition-all">
-<input defaultChecked className="sr-only peer" name="partner_tier" type="radio" defaultValue="platinum" />
+                    <label className={`relative flex flex-col p-4 rounded-xl cursor-pointer transition-all ${tier === "platinum" ? "bg-primary-fixed/20 shadow-sm ring-1 ring-primary/30" : "bg-surface-container-low/50 hover:bg-surface-container"}`}>
+<input checked={tier === "platinum"} onChange={() => { setTier("platinum"); setRevShareBaseline("25.0"); }} className="sr-only peer" name="partner_tier" type="radio" value="platinum" />
                       <div className="flex items-start justify-between">
                         <div className="flex items-center gap-2">
                           <span className="w-2.5 h-2.5 rounded-full bg-primary"></span>
@@ -205,7 +270,7 @@ export function AffiliateOnboardingStitchPage() {
                     </div>
                     <div className="flex items-center gap-2 bg-surface-container px-3 py-1.5 rounded-xl">
                       <span className="text-xs font-semibold text-on-surface">Custom SKU Overrides</span>
-                      <button aria-checked="true" className="w-9 h-5 bg-primary rounded-full relative p-0.5 transition-colors focus:outline-none" role="switch" type="button">                        <span className="block w-4 h-4 bg-surface-container-lowest rounded-full transform translate-x-4 transition-transform"></span></button>
+                      <button aria-checked={customOverrides} className={`w-9 h-5 rounded-full relative p-0.5 transition-colors focus:outline-none ${customOverrides ? "bg-primary" : "bg-surface-variant"}`} role="switch" type="button" onClick={() => setCustomOverrides((prev) => !prev)}>                        <span className={`block w-4 h-4 bg-surface-container-lowest rounded-full transform transition-transform ${customOverrides ? "translate-x-4" : "translate-x-0"}`}></span></button>
                     </div>
                   </div>
                   <div className="bg-surface-container-low p-4 rounded-xl flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
@@ -221,7 +286,7 @@ export function AffiliateOnboardingStitchPage() {
                     </div>
                     <div className="flex items-center gap-3 w-full md:w-auto">
                       <div className="relative w-36">
-<input className="w-full bg-surface-container-lowest font-mono font-bold text-sm text-on-surface pl-3 pr-8 py-2 rounded-lg text-right focus:outline-none focus:bg-surface-bright" type="text" defaultValue="25.0" />
+<input className="w-full bg-surface-container-lowest font-mono font-bold text-sm text-on-surface pl-3 pr-8 py-2 rounded-lg text-right focus:outline-none focus:bg-surface-bright" type="text" value={revShareBaseline} onChange={(e) => setRevShareBaseline(e.target.value)} />
                         <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-mono font-bold text-tsc">%</span>
                       </div>
                       <span className="text-xs font-semibold text-primary bg-primary-fixed/40 px-2 py-1 rounded">Net-30 Rev</span>
@@ -303,7 +368,7 @@ export function AffiliateOnboardingStitchPage() {
                     <div className="flex flex-col gap-1.5">
                       <label className="text-[11px] font-bold uppercase tracking-wider text-tsc">Disbursement Method</label>
                       <div className="relative">
-                        <select className="w-full appearance-none bg-surface-container-low text-xs font-semibold text-on-surface px-3 py-2.5 rounded-xl pr-8 focus:outline-none" defaultValue="Wire Transfer (Fedwire / SWIFT)">
+                        <select className="w-full appearance-none bg-surface-container-low text-xs font-semibold text-on-surface px-3 py-2.5 rounded-xl pr-8 focus:outline-none" value={disbursementMethod} onChange={(e) => setDisbursementMethod(e.target.value)}>
                           <option>Wire Transfer (Fedwire / SWIFT)</option>
                           <option>USDC ERC-20 (Circle Settlement Rail)</option>
                           <option>Wise Business Treasury</option>
@@ -314,24 +379,24 @@ export function AffiliateOnboardingStitchPage() {
                     </div>
                     <div className="flex flex-col gap-1.5">
                       <label className="text-[11px] font-bold uppercase tracking-wider text-tsc">Beneficiary Bank Name</label>
-<input className="w-full bg-surface-container-low text-xs font-semibold text-on-surface px-3 py-2 rounded-xl focus:outline-none" type="text" defaultValue="JPMorgan Chase N.A." />
+<input className="w-full bg-surface-container-low text-xs font-semibold text-on-surface px-3 py-2 rounded-xl focus:outline-none" type="text" value={bankName} onChange={(e) => setBankName(e.target.value)} />
                     </div>
                     <div className="flex flex-col gap-1.5">
                       <label className="text-[11px] font-bold uppercase tracking-wider text-tsc">Account Number / IBAN</label>
                       <div className="relative">
-<input className="w-full bg-surface-container-low font-mono text-xs text-on-surface px-3 py-2 rounded-xl focus:outline-none tracking-widest" type="text" defaultValue="•••• •••• •••• 9812" />
+<input className="w-full bg-surface-container-low font-mono text-xs text-on-surface px-3 py-2 rounded-xl focus:outline-none tracking-widest" type="text" value={accountNumber} onChange={(e) => setAccountNumber(e.target.value)} />
 <MsIcon name="verified_user" className="absolute right-3 top-1/2 -translate-y-1/2 text-primary text-[16px]" />
                       </div>
                     </div>
                     <div className="flex flex-col gap-1.5">
                       <label className="text-[11px] font-bold uppercase tracking-wider text-tsc">Routing / BIC / SWIFT</label>
-<input className="w-full bg-surface-container-low font-mono text-xs font-semibold text-on-surface px-3 py-2 rounded-xl focus:outline-none" type="text" defaultValue="CHASUS33XXX" />
+<input className="w-full bg-surface-container-low font-mono text-xs font-semibold text-on-surface px-3 py-2 rounded-xl focus:outline-none" type="text" value={routingCode} onChange={(e) => setRoutingCode(e.target.value)} />
                     </div>
                     <div className="flex flex-col gap-1.5">
                       <label className="text-[11px] font-bold uppercase tracking-wider text-tsc">Minimum Payout Threshold</label>
                       <div className="relative">
                         <span className="absolute left-3 top-1/2 -translate-y-1/2 font-mono text-xs text-tsc">$</span>
-<input className="w-full bg-surface-container-low font-mono text-xs font-semibold text-on-surface pl-7 pr-12 py-2 rounded-xl focus:outline-none" type="text" defaultValue="500.00" />
+<input className="w-full bg-surface-container-low font-mono text-xs font-semibold text-on-surface pl-7 pr-12 py-2 rounded-xl focus:outline-none" type="text" value={minPayout} onChange={(e) => setMinPayout(e.target.value)} />
                         <span className="absolute right-3 top-1/2 -translate-y-1/2 font-mono text-[10px] text-tsc font-bold">USD</span>
                       </div>
                     </div>
@@ -339,22 +404,40 @@ export function AffiliateOnboardingStitchPage() {
                       <label className="text-[11px] font-bold uppercase tracking-wider text-tsc">Auto-Disburse Ceiling</label>
                       <div className="relative">
                         <span className="absolute left-3 top-1/2 -translate-y-1/2 font-mono text-xs text-tsc">$</span>
-<input className="w-full bg-surface-container-low font-mono text-xs font-semibold text-on-surface pl-7 pr-12 py-2 rounded-xl focus:outline-none" type="text" defaultValue="5,000.00" />
+<input className="w-full bg-surface-container-low font-mono text-xs font-semibold text-on-surface pl-7 pr-12 py-2 rounded-xl focus:outline-none" type="text" value={autoCeiling} onChange={(e) => setAutoCeiling(e.target.value)} />
                         <span className="absolute right-3 top-1/2 -translate-y-1/2 font-mono text-[10px] text-tsc font-bold">USD</span>
                       </div>
                     </div>
                   </div>
                 </div>
+                {(step === 3 || step === 4) && (
+                  <div className="space-y-4 pt-4 border-t border-surface-variant/40">
+                    <div className="flex items-center justify-between">
+                      <h3 className="text-sm font-bold text-on-surface">Ingress Campaign &amp; NDA Dispatch Parameters</h3>
+                      <span className="text-[11px] font-mono text-primary font-bold">#CMP-2025-04</span>
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div className="flex flex-col gap-1.5">
+                        <label className="text-[11px] font-bold uppercase tracking-wider text-tsc">Default Campaign Name</label>
+                        <input className="w-full bg-surface-container-low text-xs font-semibold text-on-surface px-3 py-2 rounded-xl focus:outline-none" type="text" value={campaignName} onChange={(e) => setCampaignName(e.target.value)} />
+                      </div>
+                      <div className="flex flex-col gap-1.5">
+                        <label className="text-[11px] font-bold uppercase tracking-wider text-tsc">NDA Counter-Sign Window (7–30 Days)</label>
+                        <input className="w-full bg-surface-container-low font-mono text-xs font-semibold text-on-surface px-3 py-2 rounded-xl focus:outline-none" type="number" min={7} max={30} value={ndaExpiryDays} onChange={(e) => setNdaExpiryDays(e.target.value)} />
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
               <div className="p-6 bg-surface-container-low/60 flex flex-col sm:flex-row items-center justify-between gap-4 mt-auto">
-                <button className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-surface-container hover:bg-surface-container-high text-xs font-bold text-on-surface transition-all w-full sm:w-auto justify-center" type="button">
+                <button className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-surface-container hover:bg-surface-container-high text-xs font-bold text-on-surface transition-all w-full sm:w-auto justify-center" type="button" onClick={() => setStep(step > 1 ? ((step - 1) as 1 | 2 | 3 | 4) : 1)}>
 <MsIcon name="west" className="text-[16px]" />
-                  <span>Back to Profile</span>
+                  <span>{step === 2 ? "Back to Profile" : `Back to Step ${Math.max(1, step - 1)}`}</span>
                 </button>
                 <div className="flex items-center gap-3 w-full sm:w-auto justify-end">
-                  <button className="px-4 py-2.5 rounded-xl text-xs font-bold text-tsc hover:text-on-surface hover:bg-surface-container transition-all" type="button">                    Save Draft</button>
-                  <button className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary hover:bg-[#3d6749] text-on-primary text-xs font-bold tracking-tight shadow-md hover:shadow-lg transition-all w-full sm:w-auto justify-center" type="button">
-                    <span>Next: Campaign Setup</span>
+                  <button className="px-4 py-2.5 rounded-xl text-xs font-bold text-tsc hover:text-on-surface hover:bg-surface-container transition-all" type="button" onClick={handleSaveDraft}>                    Save Draft</button>
+                  <button className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary hover:bg-[#3d6749] text-on-primary text-xs font-bold tracking-tight shadow-md hover:shadow-lg transition-all w-full sm:w-auto justify-center" type="button" onClick={() => { if (step < 4) { setStep((step + 1) as 1 | 2 | 3 | 4); toast({ title: `Step ${step + 1} ready`, description: step + 1 === 4 ? "Review final partner terms and dispatch invitation." : "Campaign attribution and NDA parameters unlocked." }); } else { setSo0(true); } }}>
+                    <span>{step === 2 ? "Next: Campaign Setup" : step === 3 ? "Next: Invite & Dispatch" : "Review & Dispatch Invite"}</span>
 <MsIcon name="east" className="text-[16px]" />
                   </button>
                 </div>
@@ -518,18 +601,18 @@ export function AffiliateOnboardingStitchPage() {
                     <span className="text-[10px] font-bold uppercase tracking-wider text-tsc">Assigned Tier</span>
                     <div className="flex items-center gap-1.5 mt-0.5">
                       <span className="w-2 h-2 rounded-full bg-primary"></span>
-                      <span className="font-bold text-stone-900">Platinum Institutional</span>
+                      <span className="font-bold text-stone-900">{tierLabelMap[tier]}</span>
                     </div>
-                    <span className="text-[11px] text-stone-600">25.0% Baseline RevShare</span>
+                    <span className="text-[11px] text-stone-600">{revShareBaseline}% Baseline RevShare</span>
                   </div>
                   <div className="flex flex-col">
                     <span className="text-[10px] font-bold uppercase tracking-wider text-tsc">Treasury Settlement Rail</span>
-                    <span className="font-semibold text-stone-900 mt-0.5">Wire Transfer (Fedwire/SWIFT)</span>
-                    <span className="text-[11px] text-stone-500">JPMorgan Chase N.A. (CHASUS33XXX)</span>
+                    <span className="font-semibold text-stone-900 mt-0.5">{disbursementMethod}</span>
+                    <span className="text-[11px] text-stone-500">{bankName} ({routingCode})</span>
                   </div>
                   <div className="flex flex-col">
                     <span className="text-[10px] font-bold uppercase tracking-wider text-tsc">Default Ingress Campaign</span>
-                    <span className="font-semibold text-stone-900 mt-0.5">Summer Scalper Accelerator 2025</span>
+                    <span className="font-semibold text-stone-900 mt-0.5">{campaignName}</span>
                     <span className="text-[11px] text-stone-500 font-mono">#CMP-2025-04</span>
                   </div>
                   <div className="flex flex-col">
@@ -540,18 +623,18 @@ export function AffiliateOnboardingStitchPage() {
                 </div>
                 <div className="text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded p-2.5 flex items-start gap-2 leading-relaxed">
                   <span className="text-sm shrink-0">⚠️</span>
-                  <div><strong className="font-semibold">Irreversible Dispatch:</strong> Once sent, the cryptographic referral URL and partner invitation token cannot be recalled. The partner will be granted 14 days to counter-sign NDA and activate.</div>
+                  <div><strong className="font-semibold">Irreversible Dispatch:</strong> Once sent, the cryptographic referral URL and partner invitation token cannot be recalled. The partner will be granted {ndaExpiryDays} days to counter-sign NDA and activate.</div>
                 </div>
               </div>
               <div className="flex items-start gap-2.5 pt-1">
-<input defaultChecked className="mt-0.5 rounded text-primary focus:ring-primary w-4 h-4 cursor-pointer accent-[#4a7c59]" id="dispatch-compliance-check" type="checkbox" />
+<input checked={complianceChecked} onChange={(e) => setComplianceChecked(e.target.checked)} className="mt-0.5 rounded text-primary focus:ring-primary w-4 h-4 cursor-pointer accent-[#4a7c59]" id="dispatch-compliance-check" type="checkbox" />
                 <label className="text-xs text-stone-700 font-medium cursor-pointer leading-tight" htmlFor="dispatch-compliance-check">I confirm that compliance verification <span className="font-mono font-semibold text-stone-900">OFAC-8942-LON-PASS</span> has been verified and terms comply with MiFID II and FINRA Rule 2040 promotional limits.</label>
               </div>
             </div>
             <div className="bg-stone-100/80 px-6 py-4 border-t border-stone-200 flex items-center justify-between gap-3">
               <button className="px-4 py-2 text-xs font-semibold text-stone-600 hover:text-stone-900 hover:bg-stone-200/60 rounded-lg transition-colors" type="button" onClick={() => setSo0(false)}>Cancel &amp; Keep Editing</button>
               <div className="flex items-center gap-2.5">
-                <button className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-lg bg-[#4a7c59] hover:bg-[#3d6749] text-white text-xs font-semibold shadow-sm transition-all" id="dispatch-validate-btn" type="button" onClick={() => setSo1(true)}>
+                <button className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-lg bg-[#4a7c59] hover:bg-[#3d6749] text-white text-xs font-semibold shadow-sm transition-all" id="dispatch-validate-btn" type="button" onClick={handleDispatchInvite}>
                   <span>Authorize &amp; Dispatch Invite</span>
                   <span className="text-xs">🚀</span>
                 </button>
@@ -567,7 +650,7 @@ export function AffiliateOnboardingStitchPage() {
               <div className="w-10 h-10 rounded-xl bg-error-container flex items-center justify-center text-error"><MsIcon name="error" className="text-[20px]" /></div>
               <div>
                 <h3 className="font-headline font-bold text-base text-on-surface">Validation Failed — Missing Fields</h3>
-                <div className="text-[11px] font-mono text-tsc">REF-DESK-2025-084 · Step 2 of 4</div>
+                <div className="text-[11px] font-mono text-tsc">REF-DESK-2025-084 · Step {step} of 4</div>
               </div>
             </div>
             <button className="w-8 h-8 rounded-lg flex items-center justify-center text-tsc hover:bg-surface-container hover:text-on-surface transition-colors" type="button" onClick={() => setSo1(false)}><MsIcon name="close" className="text-[18px]" /></button>
@@ -576,14 +659,14 @@ export function AffiliateOnboardingStitchPage() {
             Dispatch is blocked because the following wizard fields failed deterministic validation. Fix them and re-run the compliance preflight.
           </p>
           <div className="space-y-2 text-xs">
-            <div className="p-3 rounded-xl bg-error-container/40 flex items-center justify-between"><div className="flex items-center gap-2"><MsIcon name="cancel" className="text-[16px] text-error" /><div><div className="font-bold text-on-surface">Treasury Settlement Rail</div><div className="text-[10px] text-tsc">Step 2 · Beneficiary account number missing</div></div></div><button className="text-[11px] font-bold text-primary hover:underline" type="button" onClick={() => setSo1(false)}>Fix now</button></div>
-            <div className="p-3 rounded-xl bg-error-container/40 flex items-center justify-between"><div className="flex items-center gap-2"><MsIcon name="cancel" className="text-[16px] text-error" /><div><div className="font-bold text-on-surface">Counter-sign NDA Expiry</div><div className="text-[10px] text-tsc">Step 4 · Must be between 7–30 days</div></div></div><button className="text-[11px] font-bold text-primary hover:underline" type="button" onClick={() => setSo1(false)}>Fix now</button></div>
+            <div className="p-3 rounded-xl bg-error-container/40 flex items-center justify-between"><div className="flex items-center gap-2"><MsIcon name="cancel" className="text-[16px] text-error" /><div><div className="font-bold text-on-surface">Treasury Settlement Rail</div><div className="text-[10px] text-tsc">Step 2 · Beneficiary account number required</div></div></div><button className="text-[11px] font-bold text-primary hover:underline" type="button" onClick={() => { setSo1(false); setSo0(false); setStep(2); }}>Fix now</button></div>
+            <div className="p-3 rounded-xl bg-error-container/40 flex items-center justify-between"><div className="flex items-center gap-2"><MsIcon name="cancel" className="text-[16px] text-error" /><div><div className="font-bold text-on-surface">Counter-sign NDA Expiry</div><div className="text-[10px] text-tsc">Step 4 · Must be between 7–30 days</div></div></div><button className="text-[11px] font-bold text-primary hover:underline" type="button" onClick={() => { setSo1(false); setSo0(false); setStep(3); }}>Fix now</button></div>
             <div className="p-3 rounded-xl bg-tertiary-fixed/40 flex items-center justify-between"><div className="flex items-center gap-2"><MsIcon name="warning" className="text-[16px] text-tertiary" /><div><div className="font-bold text-on-surface">Campaign Attribution Key</div><div className="text-[10px] text-tsc">Staged — auto-binds on Step 4 (non-blocking)</div></div></div><span className="text-[10px] font-bold text-tertiary font-mono">OK</span></div>
           </div>
           <div className="p-3 rounded-xl bg-primary/10 flex items-start gap-2.5"><MsIcon name="info" className="text-[16px] text-primary shrink-0 mt-0.5" /><p className="text-[11px] text-on-surface-variant leading-relaxed">Preflight runs OFAC sanction screening, MiFID II promotional-limit checks, and WORM hash staging before any invite can dispatch.</p></div>
           <div className="pt-1 flex justify-end gap-2">
-            <button className="px-4 py-2 rounded-xl bg-surface-container text-tsc text-xs font-semibold hover:bg-surface-container-high transition-colors" type="button" onClick={() => setSo1(false)}>Back to Wizard</button>
-            <button className="px-4 py-2 rounded-xl bg-primary text-on-primary text-xs font-bold shadow-sm hover:opacity-95 transition-all flex items-center gap-1.5" type="button" onClick={() => setSo1(false)}><MsIcon name="refresh" className="text-[15px]" /> Re-run Preflight</button>
+            <button className="px-4 py-2 rounded-xl bg-surface-container text-tsc text-xs font-semibold hover:bg-surface-container-high transition-colors" type="button" onClick={() => { setSo1(false); setSo0(false); }}>Back to Wizard</button>
+            <button className="px-4 py-2 rounded-xl bg-primary text-on-primary text-xs font-bold shadow-sm hover:opacity-95 transition-all flex items-center gap-1.5" type="button" onClick={() => { setSo1(false); handleDispatchInvite(); }}><MsIcon name="refresh" className="text-[15px]" /> Re-run Preflight</button>
           </div>
         </div>
       </div>

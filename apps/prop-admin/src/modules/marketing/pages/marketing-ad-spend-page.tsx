@@ -157,7 +157,7 @@ export function MarketingAdSpendPage() {
             <div className="mt-4 space-y-3">
               <div className="grid grid-cols-2 gap-2 text-sm">{[["Impressions",drill.impressions.toLocaleString()],["Clicks",drill.clicks.toLocaleString()],["Spend",`$${drill.spend.toLocaleString()}`],["CTR",`${drill.ctr}%`],["CPL",`$${drill.cpl}`],["Source",drill.source],["Status",drill.status]].map(([k,v])=><div key={k as string} className="rounded border p-2"><p className="text-[10px] uppercase text-muted-foreground">{k}</p><p className="font-medium">{v as string}</p></div>)}</div>
               <div className="rounded-lg border p-3"><p className="mb-2 text-xs font-semibold">30-day spend trend</p><AreaSeries data={trend} xKey="name" yKey="spend" height={140} color="hsl(var(--primary))" /></div>
-              {drill.source==="auto" && <Button variant="outline" size="sm" onClick={()=>toast({title:"Opening provider campaign",description:`Deep link to ${drill.provider} (where supported).`})}><ExternalLink className="mr-1 h-3.5 w-3.5" />Open in {drill.provider}</Button>}
+              {drill.source==="auto" && <Button variant="outline" size="sm" onClick={()=>{ const target = drill.provider; setDrill(null); navigate("marketing-ad-accounts", { provider: target }); }}><ExternalLink className="mr-1 h-3.5 w-3.5" />Open in {drill.provider}</Button>}
             </div></>}
         </SheetContent>
       </Sheet>

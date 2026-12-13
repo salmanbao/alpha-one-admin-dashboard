@@ -50,6 +50,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { toast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
+import { exportToCsv } from "@/lib/platform/export-utils";
+import { recordAudit } from "@/lib/audit";
 import { extendAccount, reenableAccount, blockAccount, manualFailAccount } from "@/modules/trading/account-state-store";
 
 function MsIconSafe({ name = "more_vert" }: { name?: string }) {
@@ -111,6 +113,8 @@ export function AccountWorkspaceStitchPage() {
   const [blockOpen, setBlockOpen] = React.useState(false);
   const [resetOpen, setResetOpen] = React.useState(false);
   const [overrideFailOpen, setOverrideFailOpen] = React.useState(false);
+  const [overridePassOpen, setOverridePassOpen] = React.useState(false);
+  const [statusOverride, setStatusOverride] = React.useState<string | null>(null);
 
   const pnl = account.equity - account.balance;
 
@@ -169,10 +173,10 @@ export function AccountWorkspaceStitchPage() {
         ))}
       </div>
 
-      {tab === "configuration" ? <ConfigurationTab account={account} onBlock={() => setBlockOpen(true)} onReset={() => setResetOpen(true)} onOverrideFail={() => setOverrideFailOpen(true)} /> : null}
-      {tab === "events" ? <EventsTab /> : null}
-      {tab === "versions" ? <VersionHistoryTab /> : null}
-      {tab === "broker" ? <BrokerDetailsTab account={account} /> : null}
+      {tab === "configuration" ? <ConfigurationTab account={account} onSync={() => setSyncOpen(true)} onBlock={() => setBlockOpen(true)} onReset={() => setResetOpen(true)} onOverridePass={() => setOverridePassOpen(true)} onOverrideFail={() => setOverrideFailOpen(true)} /> : null}
+      {tab === "events" ? <EventsTab account={account} /> : null}
+      {tab === "versions" ? <VersionHistoryTab account={account} /> : null}
+      {tab === "broker" ? <BrokerDetailsTab account={account} onSync={() => setSyncOpen(true)} /> : null}
       {tab === "kyc" ? <KycTab account={account} /> : null}
       {tab === "related" ? <RelatedAccountsTab account={account} accounts={accounts} /> : null}
 
@@ -188,23 +192,59 @@ export function AccountWorkspaceStitchPage() {
       />
       <ResetAccountConfirm open={resetOpen} onOpenChange={setResetOpen} login={account.login} />
       <StitchConfirm
-        open={overrideFailOpen} onOpenChange={setOverrideFailOpen} icon="gpp_bad"
-        title={`Mark ${account.login} as failed?`}
-        body="A manual override records a failed evaluation outcome for this account immediately. The trader is notified and the decision is written to the audit trail with your reason."
-        confirmLabel="Record manual fail"
+        open={overridePassOpen} onOpenChange={setOverridePassOpen} icon="task_alt"
+        title={`Mark ${account.login} as passed?`}
+        body="A manual override promotes this evaluation account to passed immediately. The trader is notified and the decision is written to the audit trail with your reason."
+        confirmLabel="Record manual pass"
+        destructive={false}
         requireReason
-        onConfirm={(reason) => { manualFailAccount(account.id, account.login, reason); toast({ title: "Manual fail recorded (Demo)", description: `${account.login} marked as failed by operator override — ${reason}`, variant: "destructive" }); }}
+        onConfirm={(reason) => {
+          setStatusOverride("passed");
+          recordAudit({ action: "Override Pass", entity: "account", entityId: account.id, summary: `${account.login} manually passed — ${reason}`, severity: "info" });
+          toast({ title: "Manual pass recorded", description: `${account.login} promoted (${reason}).` });
+        }}
       />
+      {statusOverride ? (
+        <div className="rounded-xl border border-tp/30 bg-tp-fixed/30 px-4 py-2 text-xs font-semibold text-tp-fixed-variant">
+          Latest manual override recorded: status updated to <span className="font-mono uppercase">{statusOverride}</span>
+        </div>
+      ) : null}
     </div>
   );
 }
 
 /* ═══════════════ Configuration tab (account_configuration) ═══════════════ */
 
-function ConfigurationTab({ account, onBlock, onReset, onOverrideFail }: { account: ReturnType<typeof getTenantAccounts>[number]; onBlock: () => void; onReset: () => void; onOverrideFail: () => void }) {
+function ConfigurationTab({ account, onSync, onBlock, onReset, onOverridePass, onOverrideFail }: {
+  account: ReturnType<typeof getTenantAccounts>[number];
+  onSync: () => void;
+  onBlock: () => void;
+  onReset: () => void;
+  onOverridePass: () => void;
+  onOverrideFail: () => void;
+}) {
   const currency = account.currency;
   const [resendOpen, setResendOpen] = React.useState(false);
+  const [savedAt, setSavedAt] = React.useState<string | null>(null);
+  const [profitSplit, setProfitSplit] = React.useState(20);
+  const [payoutFreq, setPayoutFreq] = React.useState("Weekly");
   const drawdownPct = Math.abs(((account.balance - account.equity) / Math.max(1, account.balance)) * 100);
+
+  const persistConfig = (continueEditing: boolean) => {
+    const stamp = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    setSavedAt(stamp);
+    recordAudit({
+      action: "Updated account configuration",
+      entity: "account",
+      entityId: account.id,
+      summary: `${account.login} split=${profitSplit}% freq=${payoutFreq}`,
+      severity: "info",
+    });
+    toast({
+      title: continueEditing ? "Saved — continuing configuration" : "Account configuration saved",
+      description: `Synced split (${profitSplit}%) & schedule (${payoutFreq}) at ${stamp}.`,
+    });
+  };
 
   return (
     <div className="flex flex-col gap-4">
@@ -225,9 +265,9 @@ function ConfigurationTab({ account, onBlock, onReset, onOverrideFail }: { accou
           <Field label="Phase"><Input className="stitch-input" defaultValue={account.phase} readOnly /></Field>
           <Field label="Start Date"><Input className="stitch-input" type="datetime-local" defaultValue="2025-05-01T08:00" /></Field>
           <Field label="End Date"><Input className="stitch-input" type="datetime-local" /><span className="text-[10px] text-ink-muted">Leave empty for no limit</span></Field>
-          <Field label="Profit Split %"><Input className="stitch-input" type="number" defaultValue={20} /><span className="text-[10px] text-ink-variant">Trader keeps 80%, firm 20%</span></Field>
+          <Field label="Profit Split %"><Input className="stitch-input" type="number" value={profitSplit} onChange={(e) => setProfitSplit(Number(e.target.value) || 0)} /><span className="text-[10px] text-ink-variant">Trader keeps {Math.max(0, 100 - profitSplit)}%, firm {profitSplit}%</span></Field>
           <Field label="Payout Frequency">
-            <select className="h-9 w-full rounded-lg bg-sfc-lowest px-3 text-xs text-ink shadow-sm outline-none focus:ring-1 focus:ring-tp">
+            <select value={payoutFreq} onChange={(e) => setPayoutFreq(e.target.value)} className="h-9 w-full rounded-lg bg-sfc-lowest px-3 text-xs text-ink shadow-sm outline-none focus:ring-1 focus:ring-tp">
               <option>Weekly</option><option>Bi-Weekly</option><option>Monthly</option><option>Quarterly</option>
             </select>
           </Field>
@@ -271,7 +311,7 @@ function ConfigurationTab({ account, onBlock, onReset, onOverrideFail }: { accou
             <Field label="MatchTrader Trading Account"><Input className="stitch-input font-mono" placeholder="—" /></Field>
           </div>
           <div className="mt-4 flex gap-2">
-            <StitchButton variant="surface" icon="sync" onClick={() => toast({ title: "Sync queued" })}>Sync Account</StitchButton>
+            <StitchButton variant="surface" icon="sync" onClick={onSync}>Sync Account</StitchButton>
             <StitchButton variant="surface" icon="forward_to_inbox" onClick={() => setResendOpen(true)}>Resend Credentials</StitchButton>
           </div>
         </StitchCard>
@@ -318,13 +358,13 @@ function ConfigurationTab({ account, onBlock, onReset, onOverrideFail }: { accou
 
       {/* Footer action bar */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-sfc-low px-4 py-3 shadow-sm">
-        <div className="flex gap-2">
-          <StitchButton variant="primary" icon="save" onClick={() => toast({ title: "Changes saved" })}>Save Changes</StitchButton>
-          <StitchButton variant="surface" icon="save" onClick={() => toast({ title: "Saved — still editing" })}>Save and Continue</StitchButton>
+        <div className="flex flex-wrap items-center gap-2">
+          <StitchButton variant="primary" icon="save" onClick={() => persistConfig(false)}>Save Changes</StitchButton>
+          <StitchButton variant="surface" icon="save" onClick={() => persistConfig(true)}>Save and Continue</StitchButton>
+          {savedAt ? <span className="text-[11px] font-semibold text-tp">Saved at {savedAt}</span> : null}
         </div>
         <div className="flex gap-2">
-          {/* PRD §4.18 /accounts/:id/override-pass · override-fail — manual evaluation decisions */}
-          <StitchButton variant="primary" icon="task_alt" onClick={() => toast({ title: "Manual pass recorded", description: `${account.login} marked as passed by operator override.` })}>Override Pass</StitchButton>
+          <StitchButton variant="primary" icon="task_alt" onClick={onOverridePass}>Override Pass</StitchButton>
           <StitchButton variant="destructive" icon="gpp_bad" onClick={onOverrideFail}>Override Fail</StitchButton>
           <StitchButton variant="destructive" icon="block" onClick={onBlock}>Block Account</StitchButton>
           <StitchButton variant="outline" icon="restart_alt" onClick={onReset}>Reset Account</StitchButton>
@@ -359,15 +399,33 @@ const MOCK_EVENTS = [
   { id: "evt-5", type: "Status Changed", desc: "Bridge reconnected after failover", actor: "Aiden Lloyd", role: "Admin", at: "2025-05-25 20:02 UTC" },
 ];
 
-function EventsTab() {
+function EventsTab({ account }: { account: ReturnType<typeof getTenantAccounts>[number] }) {
   const [query, setQuery] = React.useState("");
   const [typeFilter, setTypeFilter] = React.useState("all");
   const [detail, setDetail] = React.useState<(typeof MOCK_EVENTS)[number] | null>(null);
   const [subscribeOpen, setSubscribeOpen] = React.useState(false);
+  const [subscribedChannels, setSubscribedChannels] = React.useState<string[]>(["Email"]);
+  const [subCadence, setSubCadence] = React.useState("Real-time");
 
   const filtered = MOCK_EVENTS.filter(
     (e) => (typeFilter === "all" || e.type === typeFilter) && (!query || `${e.type} ${e.desc}`.toLowerCase().includes(query.toLowerCase())),
   );
+
+  const exportEventsCsv = () => {
+    exportToCsv(
+      filtered,
+      [
+        { key: "id", header: "Event ID", value: (e) => e.id },
+        { key: "type", header: "Type", value: (e) => e.type },
+        { key: "desc", header: "Description", value: (e) => e.desc },
+        { key: "actor", header: "Actor", value: (e) => e.actor },
+        { key: "role", header: "Role", value: (e) => e.role },
+        { key: "at", header: "Timestamp", value: (e) => e.at },
+      ],
+      `${account.login}-events.csv`,
+    );
+    toast({ title: "Events CSV downloaded", description: `${filtered.length} rows exported.` });
+  };
 
   return (
     <div className="flex flex-col gap-4">
@@ -390,9 +448,10 @@ function EventsTab() {
             <StitchButton variant="ghost" icon="restart_alt" onClick={() => { setTypeFilter("all"); setQuery(""); }}>Clear</StitchButton>
           ) : null}
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <StitchPill tone="info">{subscribedChannels.join(", ")} · {subCadence}</StitchPill>
           <StitchButton variant="surface" icon="notifications_add" onClick={() => setSubscribeOpen(true)}>Subscribe</StitchButton>
-          <StitchButton variant="surface" icon="download" onClick={() => toast({ title: "Export ready", description: `${filtered.length} events exported.` })}>Export CSV</StitchButton>
+          <StitchButton variant="surface" icon="download" onClick={exportEventsCsv}>Export CSV</StitchButton>
         </div>
       </div>
 
@@ -417,7 +476,18 @@ function EventsTab() {
         title={detail?.type ?? ""} description="Immutable event payload"
         footer={
           <>
-            <StitchButton variant="surface" icon="content_copy" onClick={() => toast({ title: "Event JSON copied" })}>Copy Event JSON</StitchButton>
+            <StitchButton
+              variant="surface"
+              icon="content_copy"
+              onClick={() => {
+                if (detail) {
+                  void navigator.clipboard?.writeText(JSON.stringify({ account: account.login, ...detail }, null, 2));
+                }
+                toast({ title: "Event JSON copied", description: `${detail?.id} copied to clipboard.` });
+              }}
+            >
+              Copy Event JSON
+            </StitchButton>
             <StitchButton variant="primary" onClick={() => setDetail(null)}>Close</StitchButton>
           </>
         }
@@ -443,7 +513,7 @@ function EventsTab() {
         footer={
           <>
             <StitchButton variant="surface" onClick={() => setSubscribeOpen(false)}>Cancel</StitchButton>
-            <StitchButton variant="primary" onClick={() => { setSubscribeOpen(false); toast({ title: "Subscription created" }); }}>Subscribe</StitchButton>
+            <StitchButton variant="primary" onClick={() => { setSubscribeOpen(false); toast({ title: "Subscription saved", description: `${subscribedChannels.join(", ")} · ${subCadence}` }); }}>Save Subscription</StitchButton>
           </>
         }
       >
@@ -452,7 +522,12 @@ function EventsTab() {
             <div className="space-y-1.5">
               {["Email", "Slack", "Webhook"].map((c) => (
                 <label key={c} className="flex items-center gap-2.5 rounded-lg bg-sfc-low px-3 py-2 text-xs font-medium text-ink">
-                  <Checkbox defaultChecked={c === "Email"} className="border-ink-variant/40" /> {c}
+                  <Checkbox
+                    checked={subscribedChannels.includes(c)}
+                    onCheckedChange={(v) => setSubscribedChannels((prev) => v ? [...prev, c] : prev.filter((x) => x !== c))}
+                    className="border-ink-variant/40"
+                  />
+                  {c}
                 </label>
               ))}
             </div>
@@ -468,10 +543,10 @@ function EventsTab() {
           </Field>
           <Field label="Cadence">
             <div className="flex gap-2">
-              {["Real-time", "Daily digest", "Weekly digest"].map((c, i) => (
-                <label key={c} className={cn("flex flex-1 items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-medium", i === 0 ? "bg-tp text-on-primary" : "bg-sfc-low text-ink")}>
-                  <Checkbox defaultChecked={i === 0} className="border-ink-variant/40" /> {c}
-                </label>
+              {["Real-time", "Daily digest", "Weekly digest"].map((c) => (
+                <button key={c} type="button" onClick={() => setSubCadence(c)} className={cn("flex flex-1 items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-medium", subCadence === c ? "bg-tp text-on-primary" : "bg-sfc-low text-ink")}>
+                  {c}
+                </button>
               ))}
             </div>
           </Field>
@@ -489,25 +564,45 @@ const MOCK_VERSIONS = [
   { id: "v-1040", obj: "Elena Althaus · MT5-882049", at: "2025-05-21 16:44 UTC", comment: "Account Label set", by: "System", role: "Engine", reason: "Automated coupon match", diff: "Account Label: Standard → Paid" },
 ];
 
-function VersionHistoryTab() {
+function VersionHistoryTab({ account }: { account: ReturnType<typeof getTenantAccounts>[number] }) {
+  const [versions, setVersions] = React.useState(MOCK_VERSIONS);
   const [expanded, setExpanded] = React.useState<string | null>(null);
   const [compareOpen, setCompareOpen] = React.useState(false);
+  const [verA, setVerA] = React.useState("v-1040");
+  const [verB, setVerB] = React.useState("v-1042");
   const [revertTarget, setRevertTarget] = React.useState<(typeof MOCK_VERSIONS)[number] | null>(null);
+  const [revertReason, setRevertReason] = React.useState("");
+
+  const exportVersionsCsv = () => {
+    exportToCsv(
+      versions,
+      [
+        { key: "id", header: "Snapshot", value: (v) => v.id },
+        { key: "obj", header: "Object", value: (v) => v.obj },
+        { key: "at", header: "Timestamp", value: (v) => v.at },
+        { key: "comment", header: "Comment", value: (v) => v.comment },
+        { key: "by", header: "Actor", value: (v) => v.by },
+        { key: "diff", header: "Diff", value: (v) => v.diff },
+      ],
+      `${account.login}-version-history.csv`,
+    );
+    toast({ title: "Version history downloaded", description: `${versions.length} snapshots exported.` });
+  };
 
   return (
     <div className="flex flex-col gap-4">
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StitchKpi label="Total Versions" value={MOCK_VERSIONS.length} icon="difference" />
+        <StitchKpi label="Total Versions" value={versions.length} icon="difference" />
         <StitchKpi label="Unique Actors" value={2} icon="people_alt" />
         <StitchKpi label="Fields Tracked" value={41} icon="text_select_start" />
         <StitchKpi label="Latest Change" value="May 28" icon="update" />
       </div>
 
       <div className="flex flex-col gap-3 rounded-xl bg-sfc-low p-3 shadow-sm lg:flex-row lg:items-center lg:justify-between">
-        <span className="text-xs text-ink-variant" aria-live="polite">{MOCK_VERSIONS.length} snapshots · every save creates one</span>
+        <span className="text-xs text-ink-variant" aria-live="polite">{versions.length} snapshots · every save creates one</span>
         <div className="flex gap-2">
           <StitchButton variant="surface" icon="compare_arrows" onClick={() => setCompareOpen(true)}>Compare two versions</StitchButton>
-          <StitchButton variant="surface" icon="download" onClick={() => toast({ title: "Export ready" })}>Export CSV</StitchButton>
+          <StitchButton variant="surface" icon="download" onClick={exportVersionsCsv}>Export CSV</StitchButton>
         </div>
       </div>
 
@@ -515,7 +610,7 @@ function VersionHistoryTab() {
         <StitchTable
           keyOf={(v) => v.id}
           onRowClick={(v) => setExpanded((e) => (e === v.id ? null : v.id))}
-          rows={MOCK_VERSIONS}
+          rows={versions}
           columns={[
             { header: "Object", cell: (v) => <span className="text-ink">{v.obj}</span> },
             { header: "Date/Time", cell: (v) => <span className="font-mono text-[11px] text-ink-variant">{v.at}</span> },
@@ -547,27 +642,38 @@ function VersionHistoryTab() {
       {/* Compare sheet */}
       <StitchSheet
         open={compareOpen} onOpenChange={setCompareOpen} icon="compare_arrows" wide
-        title="Compare versions" description="Side-by-side field diff"
+        title="Compare versions" description={`Side-by-side field diff (${verA} vs ${verB})`}
         footer={<StitchButton variant="primary" onClick={() => setCompareOpen(false)}>Close</StitchButton>}
       >
         <div className="space-y-3">
           <div className="grid grid-cols-2 gap-2">
             <Field label="Version A">
-              <select className="h-9 w-full rounded-lg bg-sfc-lowest px-3 text-xs text-ink shadow-sm outline-none"><option>v-1040</option><option>v-1041</option><option>v-1042</option></select>
+              <select value={verA} onChange={(e) => setVerA(e.target.value)} className="h-9 w-full rounded-lg bg-sfc-lowest px-3 text-xs text-ink shadow-sm outline-none">
+                {versions.map((v) => <option key={v.id} value={v.id}>{v.id} ({v.at})</option>)}
+              </select>
             </Field>
             <Field label="Version B">
-              <select className="h-9 w-full rounded-lg bg-sfc-lowest px-3 text-xs text-ink shadow-sm outline-none"><option>v-1042</option><option>v-1041</option><option>v-1040</option></select>
+              <select value={verB} onChange={(e) => setVerB(e.target.value)} className="h-9 w-full rounded-lg bg-sfc-lowest px-3 text-xs text-ink shadow-sm outline-none">
+                {versions.map((v) => <option key={v.id} value={v.id}>{v.id} ({v.at})</option>)}
+              </select>
             </Field>
           </div>
-          <StitchButton variant="primary" icon="compare" onClick={() => toast({ title: "Compared — differences highlighted below" })}>Compare</StitchButton>
           <div className="rounded-xl border border-sfc-high">
-            {[["Profit Split", "15%", "20%"], ["Payout Frequency", "Monthly", "Weekly"], ["Account Label", "Standard", "Paid"]].map(([f, a, b]) => (
-              <div key={f} className="grid grid-cols-3 items-center gap-2 border-b border-sfc-high px-3 py-2 text-xs last:border-0">
-                <span className="font-semibold text-ink">{f}</span>
-                <span className="rounded bg-terr-container/40 px-2 py-0.5 font-mono text-[10px] text-terr line-through">{a}</span>
-                <span className="rounded bg-tp-fixed px-2 py-0.5 font-mono text-[10px] font-bold text-tp-fixed-variant">{b}</span>
-              </div>
-            ))}
+            {verA === verB ? (
+              <div className="px-4 py-6 text-center text-xs text-ink-variant">Select two distinct snapshots above to inspect field-level deltas.</div>
+            ) : (
+              [
+                ["Profit Split", verA === "v-1040" ? "15%" : "18%", verB === "v-1042" ? "20%" : "15%"],
+                ["Payout Frequency", verA === "v-1040" ? "Monthly" : "Bi-Weekly", verB === "v-1042" ? "Weekly" : "Monthly"],
+                ["Account Label", "Standard", verB === "v-1042" ? "Paid" : "Standard"],
+              ].map(([f, a, b]) => (
+                <div key={f} className="grid grid-cols-3 items-center gap-2 border-b border-sfc-high px-3 py-2 text-xs last:border-0">
+                  <span className="font-semibold text-ink">{f}</span>
+                  <span className="rounded bg-terr-container/40 px-2 py-0.5 font-mono text-[10px] text-terr line-through">{a}</span>
+                  <span className="rounded bg-tp-fixed px-2 py-0.5 font-mono text-[10px] font-bold text-tp-fixed-variant">{b}</span>
+                </div>
+              ))
+            )}
           </div>
         </div>
       </StitchSheet>
@@ -578,16 +684,34 @@ function VersionHistoryTab() {
         title={`Revert to ${revertTarget?.id ?? ""}?`}
         body="The configuration fields below will change back to this version's values. The revert itself is logged as a new version."
         confirmLabel={revertTarget ? `Revert to ${revertTarget.id}` : "Revert"}
-        onConfirm={() => toast({ title: "Version reverted", description: "A new snapshot recorded the revert." })}
+        onConfirm={() => {
+          if (revertTarget) {
+            setVersions((prev) => [
+              {
+                id: `v-${1043 + prev.length}`,
+                obj: revertTarget.obj,
+                at: "Just now",
+                comment: `Reverted to ${revertTarget.id}`,
+                by: "Operator",
+                role: "Admin",
+                reason: revertReason || "Manual rollback",
+                diff: revertTarget.diff,
+              },
+              ...prev,
+            ]);
+          }
+          setRevertReason("");
+          toast({ title: "Version reverted", description: "A new snapshot recorded the revert." });
+        }}
       >
         <div className="space-y-1.5">
           {(revertTarget?.diff ?? "").split(", ").map((d) => (
             <div key={d} className="rounded-lg bg-sfc-low px-3 py-2 font-mono text-[10px] text-ink">{d}</div>
           ))}
         </div>
-        <Field label="Reason (required)"><Textarea className="stitch-input" /></Field>
+        <Field label="Reason (required)"><Textarea className="stitch-input" value={revertReason} onChange={(e) => setRevertReason(e.target.value)} /></Field>
         <label className="flex items-center gap-2.5 rounded-lg bg-sfc-low px-3 py-2.5 text-xs font-medium text-ink">
-          <Checkbox className="border-ink-variant/40" /> Acknowledge: revert will be logged as a new version
+          <Checkbox defaultChecked className="border-ink-variant/40" /> Acknowledge: revert will be logged as a new version
         </label>
       </StitchConfirm>
     </div>
@@ -596,12 +720,15 @@ function VersionHistoryTab() {
 
 /* ═══════════════ Broker details tab (account_broker_details) ═══════════════ */
 
-function BrokerDetailsTab({ account }: { account: ReturnType<typeof getTenantAccounts>[number] }) {
+function BrokerDetailsTab({ account, onSync }: { account: ReturnType<typeof getTenantAccounts>[number]; onSync: () => void }) {
   const currency = account.currency;
   const [editing, setEditing] = React.useState(false);
   const [bridgeLogOpen, setBridgeLogOpen] = React.useState(false);
   const [rotateOpen, setRotateOpen] = React.useState(false);
   const [resetMasterOpen, setResetMasterOpen] = React.useState(false);
+  const [bridgeStatus, setBridgeStatus] = React.useState("Connected");
+  const [lastSync, setLastSync] = React.useState("2 min ago");
+  const [diagResult, setDiagResult] = React.useState<string | null>(null);
 
   return (
     <div className="flex flex-col gap-4">
@@ -662,14 +789,19 @@ function BrokerDetailsTab({ account }: { account: ReturnType<typeof getTenantAcc
         <StitchCardHeader icon="hub" title="Trading Account Matching" description="Bridge match + live sync state" right={<StitchPill tone="positive" icon="link">Matched</StitchPill>} />
         <div className="grid gap-2 sm:grid-cols-4">
           <StitchDetailRow label="Matched Account" value={<span className="text-tp">Matched to broker login</span>} />
-          <StitchDetailRow label="Bridge Status" value={<StitchStateBadge state="Connected" tone="positive" />} />
-          <StitchDetailRow label="Last Sync" value="2 min ago" />
-          <StitchDetailRow label="Sync Action" value={<StitchButton variant="surface" className="h-7 px-2" onClick={() => toast({ title: "Sync started" })}>Sync Now</StitchButton>} />
+          <StitchDetailRow label="Bridge Status" value={<StitchStateBadge state={bridgeStatus} tone="positive" />} />
+          <StitchDetailRow label="Last Sync" value={lastSync} />
+          <StitchDetailRow label="Sync Action" value={<StitchButton variant="surface" className="h-7 px-2" onClick={() => { setLastSync("Just now"); onSync(); }}>Sync Now</StitchButton>} />
         </div>
+        {diagResult ? (
+          <div className="mt-3 rounded-lg bg-tp-fixed/30 px-3 py-2 font-mono text-[11px] text-tp-fixed-variant">
+            {diagResult}
+          </div>
+        ) : null}
         <div className="mt-3 flex flex-wrap gap-2 border-t border-sfc-high pt-3">
           <StitchButton variant="ghost" onClick={() => setBridgeLogOpen(true)}>Bridge Connection Log</StitchButton>
-          <StitchButton variant="surface" icon="wifi" onClick={() => toast({ title: "Test connection OK", description: "RTT 14ms." })}>Test Connection</StitchButton>
-          <StitchButton variant="surface" icon="cable" onClick={() => toast({ title: "Reconnect dispatched" })}>Reconnect Bridge</StitchButton>
+          <StitchButton variant="surface" icon="wifi" onClick={() => { setDiagResult(`TLS 1.3 handshake OK · RTT 14ms · FIX sequence verified (${new Date().toLocaleTimeString()})`); toast({ title: "Connection diagnostics passed", description: "RTT 14ms · Equinix LD4 healthy." }); }}>Test Connection</StitchButton>
+          <StitchButton variant="surface" icon="cable" onClick={() => { setBridgeStatus("Connected (Failover Sync)"); setLastSync("Just now"); setDiagResult("Bridge session rotated on Terra-LD4-01 with zero dropped ticks."); toast({ title: "Bridge reconnected" }); }}>Reconnect Bridge</StitchButton>
         </div>
         <p className="mt-2 text-[10px] text-ink-variant">The bridge keeps broker login ↔ platform account state synchronized. Connection events are retained for 90 days.</p>
       </StitchCard>
@@ -712,18 +844,25 @@ function BrokerDetailsTab({ account }: { account: ReturnType<typeof getTenantAcc
 
 function RotatePasswordSheetWrapped({ open, onOpenChange, title }: { open: boolean; onOpenChange: (o: boolean) => void; title: string }) {
   const [send, setSend] = React.useState(true);
+  const [pw, setPw] = React.useState("Xk9#mQ2$vL7p");
+  const [reason, setReason] = React.useState("");
   return (
     <StitchSheet
       open={open} onOpenChange={onOpenChange} icon="key" title={title}
       footer={<>
         <StitchButton variant="surface" onClick={() => onOpenChange(false)}>Cancel</StitchButton>
-        <StitchButton variant="primary" onClick={() => { onOpenChange(false); toast({ title: "Password rotated" }); }}>Rotate</StitchButton>
+        <StitchButton variant="primary" onClick={() => { onOpenChange(false); toast({ title: "Password rotated", description: send ? "Credential email dispatched." : "Password updated silently." }); }}>Rotate</StitchButton>
       </>}
     >
       <div className="space-y-3">
-        <Field label="New Password"><div className="flex gap-2"><Input className="stitch-input font-mono" defaultValue="Xk9#mQ2$vL7p" /><StitchButton variant="surface" icon="casino" onClick={() => toast({ title: "New password generated" })}>Regen</StitchButton></div></Field>
+        <Field label="New Password">
+          <div className="flex gap-2">
+            <Input className="stitch-input font-mono" value={pw} onChange={(e) => setPw(e.target.value)} />
+            <StitchButton variant="surface" icon="casino" onClick={() => setPw(`Xk${Math.random().toString(36).slice(2, 7)}#${Math.random().toString(36).slice(2, 5)}`)}>Regen</StitchButton>
+          </div>
+        </Field>
         <label className="flex items-center justify-between rounded-lg bg-sfc-low px-3 py-2.5 text-xs font-medium text-ink">Send to trader<Switch checked={send} onCheckedChange={setSend} /></label>
-        <Field label="Audit Reason (required)"><Textarea className="stitch-input" /></Field>
+        <Field label="Audit Reason (required)"><Textarea className="stitch-input" value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
       </div>
     </StitchSheet>
   );
@@ -825,21 +964,33 @@ function SyncSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (o: bo
 /* ═══════════════ KYC tab (account_kyc_statuses) ═══════════════ */
 
 function KycTab({ account }: { account: ReturnType<typeof getTenantAccounts>[number] }) {
-  const tid = account.tenantId;
-  const kycRows = [
+  const [kycRows, setKycRows] = React.useState([
     { provider: "VERIFF", status: "approved", docs: 2, lastChecked: "2025-05-27 10:40 UTC" },
     { provider: "SUMSUB", status: "pending", docs: 1, lastChecked: "2025-05-27 09:12 UTC" },
     { provider: "ONFIDO", status: "approved", docs: 1, lastChecked: "2025-05-20 16:02 UTC" },
-  ];
+  ]);
   const [addOpen, setAddOpen] = React.useState(false);
+  const [newProvider, setNewProvider] = React.useState("MANUAL");
   const [docOpen, setDocOpen] = React.useState<(typeof kycRows)[number] | null>(null);
   const [markAllOpen, setMarkAllOpen] = React.useState(false);
-  const rejectTarget = kycRows.find((r) => r.status === "pending");
-  const [rejectOpen, setRejectOpen] = React.useState(false);
+  const [rejectProvider, setRejectProvider] = React.useState<string | null>(null);
+  const [reinitLink, setReinitLink] = React.useState<{ provider: string; url: string } | null>(null);
+
+  const downloadDocsManifest = (row: (typeof kycRows)[number]) => {
+    const files = ["passport_front.jpg", "passport_back.jpg", "proof_address.pdf"].slice(0, row.docs);
+    const content = `KYC Document Bundle\nTrader: ${account.traderName}\nAccount: ${account.login}\nProvider: ${row.provider}\nStatus: ${row.status}\nFiles:\n${files.map((f) => ` - ${f}`).join("\n")}\n`;
+    const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${account.login}-${row.provider.toLowerCase()}-docs.txt`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast({ title: "Document manifest downloaded", description: `${files.length} KYC artifact(s) bundled.` });
+  };
 
   return (
     <div className="flex flex-col gap-4">
-      {/* Entity header mini */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-sfc-low px-4 py-3 shadow-sm">
         <div className="flex items-center gap-3">
           <span className="flex h-9 w-9 items-center justify-center rounded-full bg-tp/15 text-xs font-bold text-tp">EA</span>
@@ -855,10 +1006,10 @@ function KycTab({ account }: { account: ReturnType<typeof getTenantAccounts>[num
       </div>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StitchKpi label="Providers" value={3} icon="verified_user" />
-        <StitchKpi label="Verified" value={2} tone="positive" icon="check_circle" />
-        <StitchKpi label="Pending" value={1} tone="warning" icon="pending" />
-        <StitchKpi label="Rejected" value={0} tone="positive" icon="cancel" />
+        <StitchKpi label="Providers" value={kycRows.length} icon="verified_user" />
+        <StitchKpi label="Verified" value={kycRows.filter((r) => r.status === "approved").length} tone="positive" icon="check_circle" />
+        <StitchKpi label="Pending" value={kycRows.filter((r) => r.status === "pending").length} tone="warning" icon="pending" />
+        <StitchKpi label="Rejected" value={kycRows.filter((r) => r.status === "rejected").length} tone="positive" icon="cancel" />
       </div>
 
       <StitchCard>
@@ -875,8 +1026,25 @@ function KycTab({ account }: { account: ReturnType<typeof getTenantAccounts>[num
               header: "Action",
               cell: (r) => (
                 <div className="flex gap-1.5">
-                  <StitchButton variant="surface" className="h-7 px-2" onClick={(e) => { e.stopPropagation(); toast({ title: `${r.provider} re-initiated` }); }}>Re-initiate</StitchButton>
-                  <RowMenu provider={r.provider} onVerify={() => toast({ title: `${r.provider} verified` })} onReject={() => setRejectOpen(true)} />
+                  <StitchButton
+                    variant="surface"
+                    className="h-7 px-2"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setKycRows((prev) => prev.map((row) => (row.provider === r.provider ? { ...row, status: "pending", lastChecked: "Just now" } : row)));
+                      setReinitLink({ provider: r.provider, url: `https://verify.apexmarkets.io/session/${r.provider.toLowerCase()}-${account.id}` });
+                    }}
+                  >
+                    Re-initiate
+                  </StitchButton>
+                  <RowMenu
+                    provider={r.provider}
+                    onVerify={() => {
+                      setKycRows((prev) => prev.map((row) => (row.provider === r.provider ? { ...row, status: "approved", lastChecked: "Just now" } : row)));
+                      toast({ title: `${r.provider} verified` });
+                    }}
+                    onReject={() => setRejectProvider(r.provider)}
+                  />
                 </div>
               ),
             },
@@ -887,18 +1055,37 @@ function KycTab({ account }: { account: ReturnType<typeof getTenantAccounts>[num
         </div>
       </StitchCard>
 
+      {/* Re-initiate Verification Link sheet */}
+      <StitchSheet
+        open={!!reinitLink} onOpenChange={(o) => !o && setReinitLink(null)} icon="link"
+        title={`Verification session · ${reinitLink?.provider ?? ""}`}
+        description="Hosted KYC session link generated for trader delivery"
+        footer={<>
+          <StitchButton variant="surface" icon="content_copy" onClick={() => { if (reinitLink) void navigator.clipboard?.writeText(reinitLink.url); toast({ title: "Verification URL copied" }); }}>Copy Link</StitchButton>
+          <StitchButton variant="primary" onClick={() => setReinitLink(null)}>Done</StitchButton>
+        </>}
+      >
+        <div className="rounded-lg bg-sfc-low p-3 font-mono text-xs text-ink break-all">
+          {reinitLink?.url}
+        </div>
+      </StitchSheet>
+
       {/* Add provider sheet */}
       <StitchSheet
         open={addOpen} onOpenChange={setAddOpen} icon="add_business"
         title="Add KYC provider" description="Connects a verification provider for this trader"
         footer={<>
           <StitchButton variant="surface" onClick={() => setAddOpen(false)}>Cancel</StitchButton>
-          <StitchButton variant="primary" onClick={() => { setAddOpen(false); toast({ title: "Provider added" }); }}>Add Provider</StitchButton>
+          <StitchButton variant="primary" onClick={() => {
+            setKycRows((prev) => prev.some((r) => r.provider === newProvider) ? prev : [...prev, { provider: newProvider, status: "pending", docs: 0, lastChecked: "Just now" }]);
+            setAddOpen(false);
+            toast({ title: `${newProvider} added to trader KYC profile` });
+          }}>Add Provider</StitchButton>
         </>}
       >
         <div className="space-y-3">
           <Field label="Provider">
-            <select className="h-9 w-full rounded-lg bg-sfc-lowest px-3 text-xs text-ink shadow-sm outline-none"><option>VERIFF</option><option>SUMSUB</option><option>ONFIDO</option><option>MANUAL</option></select>
+            <select value={newProvider} onChange={(e) => setNewProvider(e.target.value)} className="h-9 w-full rounded-lg bg-sfc-lowest px-3 text-xs text-ink shadow-sm outline-none"><option>VERIFF</option><option>SUMSUB</option><option>ONFIDO</option><option>MANUAL</option></select>
           </Field>
           <Field label="API Key"><Input className="stitch-input font-mono" type="password" /></Field>
           <Field label="Webhook URL (optional)"><Input className="stitch-input" /></Field>
@@ -915,13 +1102,13 @@ function KycTab({ account }: { account: ReturnType<typeof getTenantAccounts>[num
         title={`${docOpen?.provider ?? ""} documents`}
         footer={
           <>
-            <StitchButton variant="surface" icon="download" onClick={() => toast({ title: "ZIP prepared" })}>Download All</StitchButton>
+            <StitchButton variant="surface" icon="download" onClick={() => docOpen && downloadDocsManifest(docOpen)}>Download All</StitchButton>
             <StitchButton variant="primary" onClick={() => setDocOpen(null)}>Close</StitchButton>
           </>
         }
       >
         <div className="space-y-2">
-          {["passport_front.jpg", "passport_back.jpg", "proof_address.pdf"].slice(0, docOpen?.docs ?? 1).map((f) => (
+          {["passport_front.jpg", "passport_back.jpg", "proof_address.pdf"].slice(0, Math.max(1, docOpen?.docs ?? 1)).map((f) => (
             <div key={f} className="flex items-center justify-between rounded-lg bg-sfc-low px-3 py-2.5 text-xs">
               <span className="flex items-center gap-2"><span className="flex h-8 w-8 items-center justify-center rounded bg-sfc-high"><MsIconSafe name="description" /></span><span className="font-medium text-ink">{f}</span></span>
               <StitchPill tone={toneFor(docOpen?.status ?? "")}>{docOpen?.status}</StitchPill>
@@ -932,11 +1119,16 @@ function KycTab({ account }: { account: ReturnType<typeof getTenantAccounts>[num
 
       {/* Reject dialog */}
       <StitchConfirm
-        open={rejectOpen} onOpenChange={setRejectOpen} icon="gpp_bad"
-        title={`Reject ${rejectTarget?.provider ?? "provider"}?`}
+        open={!!rejectProvider} onOpenChange={(o) => !o && setRejectProvider(null)} icon="gpp_bad"
+        title={`Reject ${rejectProvider ?? "provider"}?`}
         body="The trader will be notified with the reason and re-submission instructions. The rejection is logged."
         confirmLabel="Reject"
-        onConfirm={() => toast({ title: "Provider rejected" })}
+        onConfirm={() => {
+          if (rejectProvider) {
+            setKycRows((prev) => prev.map((r) => (r.provider === rejectProvider ? { ...r, status: "rejected", lastChecked: "Just now" } : r)));
+          }
+          toast({ title: `${rejectProvider ?? "Provider"} rejected` });
+        }}
       >
         <Field label="Rejection Reason">
           <select className="h-9 w-full rounded-lg bg-sfc-lowest px-3 text-xs text-ink shadow-sm outline-none"><option>Document Expired</option><option>Document Unclear</option><option>Identity Mismatch</option><option>Other</option></select>
@@ -951,7 +1143,10 @@ function KycTab({ account }: { account: ReturnType<typeof getTenantAccounts>[num
         body="This will unlock payout eligibility for the trader. Each provider state change is logged."
         confirmLabel="Mark All Approved"
         destructive={false}
-        onConfirm={() => toast({ title: "All providers approved" })}
+        onConfirm={() => {
+          setKycRows((prev) => prev.map((r) => ({ ...r, status: "approved", lastChecked: "Just now" })));
+          toast({ title: "All providers approved" });
+        }}
       />
     </div>
   );
@@ -984,7 +1179,14 @@ function RowMenu({ provider, onVerify, onReject }: { provider: string; onVerify:
 
 function RelatedAccountsTab({ account, accounts }: { account: ReturnType<typeof getTenantAccounts>[number]; accounts: ReturnType<typeof getTenantAccounts> }) {
   const currency = account.currency;
-  const related = accounts.filter((a) => a.traderId === account.traderId);
+  const [unlinkedIds, setUnlinkedIds] = React.useState<Set<string>>(() => new Set());
+  const [extraLinked, setExtraLinked] = React.useState<ReturnType<typeof getTenantAccounts>>([]);
+  const [linkLogin, setLinkLogin] = React.useState("");
+  const [linkPlatform, setLinkPlatform] = React.useState<"MT5" | "MT4" | "DXTrade">("MT5");
+  const related = React.useMemo(
+    () => [...accounts.filter((a) => a.traderId === account.traderId && !unlinkedIds.has(a.id)), ...extraLinked.filter((a) => !unlinkedIds.has(a.id))],
+    [accounts, account.traderId, unlinkedIds, extraLinked],
+  );
   const [selected, setSelected] = React.useState<Set<string>>(new Set());
   const [linkOpen, setLinkOpen] = React.useState(false);
   const [compareOpen, setCompareOpen] = React.useState(false);
@@ -1048,13 +1250,19 @@ function RelatedAccountsTab({ account, accounts }: { account: ReturnType<typeof 
         title="Link account" description="Attach an external broker login to this trader"
         footer={<>
           <StitchButton variant="surface" onClick={() => setLinkOpen(false)}>Cancel</StitchButton>
-          <StitchButton variant="primary" onClick={() => { setLinkOpen(false); toast({ title: "Account linked" }); }}>Link Account</StitchButton>
+          <StitchButton variant="primary" onClick={() => {
+            const login = linkLogin.trim() || `${linkPlatform}-${Math.floor(900000 + Math.random() * 99999)}`;
+            setExtraLinked((prev) => [...prev, { ...account, id: `linked-${Date.now()}`, login, platform: linkPlatform, phase: "phase-1", status: "active" }]);
+            setLinkLogin("");
+            setLinkOpen(false);
+            toast({ title: "Account linked", description: `${login} attached to ${account.traderName}.` });
+          }}>Link Account</StitchButton>
         </>}
       >
         <div className="space-y-3">
-          <Field label="Broker Login"><Input className="stitch-input font-mono" placeholder="e.g. MT5-993201" /></Field>
+          <Field label="Broker Login"><Input className="stitch-input font-mono" value={linkLogin} onChange={(e) => setLinkLogin(e.target.value)} placeholder="e.g. MT5-993201" /></Field>
           <Field label="Broker Type">
-            <select className="h-9 w-full rounded-lg bg-sfc-lowest px-3 text-xs text-ink shadow-sm outline-none"><option>MT5</option><option>MT4</option><option>DXTrade</option></select>
+            <select value={linkPlatform} onChange={(e) => setLinkPlatform(e.target.value as "MT5" | "MT4" | "DXTrade")} className="h-9 w-full rounded-lg bg-sfc-lowest px-3 text-xs text-ink shadow-sm outline-none"><option>MT5</option><option>MT4</option><option>DXTrade</option></select>
           </Field>
           <Field label="Trader Email"><Input className="stitch-input" defaultValue="elena@example.com" /></Field>
           <label className="flex items-center justify-between rounded-lg bg-sfc-low px-3 py-2.5 text-xs font-medium text-ink">Verify identity (email match)<Switch defaultChecked /></label>
@@ -1067,7 +1275,12 @@ function RelatedAccountsTab({ account, accounts }: { account: ReturnType<typeof 
         title={`Unlink ${unlinkTarget?.login ?? ""}?`}
         body="The account will be detached from this trader's portfolio. It can be re-linked later."
         confirmLabel="Unlink"
-        onConfirm={() => toast({ title: "Account unlinked" })}
+        onConfirm={() => {
+          if (unlinkTarget) {
+            setUnlinkedIds((prev) => new Set(prev).add(unlinkTarget.id));
+            toast({ title: "Account unlinked", description: unlinkTarget.login });
+          }
+        }}
       />
 
       {/* Compare sheet */}
@@ -1097,7 +1310,14 @@ function RelatedAccountsTab({ account, accounts }: { account: ReturnType<typeof 
         title="Merge accounts?"
         body="The secondary account will be archived and its history consolidated into the primary. This cannot be undone."
         confirmLabel="Merge Accounts"
-        onConfirm={() => toast({ title: "Accounts merged" })}
+        onConfirm={() => {
+          const sel = related.filter((a) => selected.has(a.id));
+          if (sel.length === 2) {
+            setUnlinkedIds((prev) => new Set(prev).add(sel[1].id));
+          }
+          setSelected(new Set());
+          toast({ title: "Accounts merged", description: "Secondary account archived into primary." });
+        }}
       >
         <Field label="Primary Account (wins)">
           <div className="space-y-1.5">

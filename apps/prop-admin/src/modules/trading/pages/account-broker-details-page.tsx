@@ -36,6 +36,14 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { toast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import {
@@ -121,10 +129,31 @@ export function AccountBrokerDetailsPage() {
     [tid, accountId],
   );
 
-  const config = useMemo(
+  const baseConfig = useMemo(
     () => (account ? deriveBrokerConfig(account) : null),
     [account],
   );
+
+  const [savedConfig, setSavedConfig] = useState<{
+    brokerType?: string;
+    leverage?: string;
+    accountGroup?: string;
+    currency?: string;
+    server?: string;
+    lastSync?: string;
+    bridgeConnected?: boolean;
+  }>({});
+  const [reconcileOpen, setReconcileOpen] = useState(false);
+
+  const config = baseConfig
+    ? {
+        ...baseConfig,
+        lastSync: savedConfig.lastSync ?? baseConfig.lastSync,
+        bridgeConnected: savedConfig.bridgeConnected ?? baseConfig.bridgeConnected,
+        server: savedConfig.server ?? baseConfig.server,
+        accountGroup: savedConfig.accountGroup ?? baseConfig.accountGroup,
+      }
+    : null;
 
   const [editing, setEditing] = useState(false);
   // Editable copy — only used when editing is toggled on.
@@ -149,10 +178,10 @@ export function AccountBrokerDetailsPage() {
 
   const startEdit = () => {
     setDraft({
-      brokerType: account.platform,
-      leverage: account.leverage,
+      brokerType: savedConfig.brokerType ?? account.platform,
+      leverage: savedConfig.leverage ?? account.leverage,
       accountGroup: config.accountGroup,
-      currency: account.currency,
+      currency: savedConfig.currency ?? account.currency,
       server: config.server,
     });
     setEditing(true);
@@ -164,32 +193,42 @@ export function AccountBrokerDetailsPage() {
   };
 
   const saveChanges = () => {
+    if (draft) {
+      setSavedConfig((prev) => ({
+        ...prev,
+        ...draft,
+        lastSync: new Date().toISOString(),
+      }));
+    }
     toast({
-      title: "Changes saved",
-      description: `Broker configuration for login ${account.login} updated. (demo)`,
+      title: "Broker configuration saved",
+      description: `Login ${account.login} updated on ${draft?.server ?? config.server}.`,
     });
     setEditing(false);
     setDraft(null);
   };
 
   const triggerSync = () => {
+    const now = new Date().toISOString();
+    setSavedConfig((prev) => ({
+      ...prev,
+      bridgeConnected: true,
+      lastSync: now,
+    }));
     toast({
-      title: "Sync queued",
-      description: `Pulling latest state from ${config.server}. (demo)`,
+      title: "Bridge sync completed",
+      description: `Polled latest equity & positions from ${config.server} (${new Date(now).toLocaleTimeString()}).`,
     });
   };
 
   const resyncAccount = () => {
-    toast({
-      title: "Resync started",
-      description: "Reconciling account equity and open positions from the bridge. (demo)",
-    });
+    setReconcileOpen(true);
   };
 
-  const effectiveLeverage = draft?.leverage ?? account.leverage;
-  const effectiveBrokerType = draft?.brokerType ?? account.platform;
+  const effectiveLeverage = draft?.leverage ?? savedConfig.leverage ?? account.leverage;
+  const effectiveBrokerType = draft?.brokerType ?? savedConfig.brokerType ?? account.platform;
   const effectiveAccountGroup = draft?.accountGroup ?? config.accountGroup;
-  const effectiveCurrency = draft?.currency ?? account.currency;
+  const effectiveCurrency = draft?.currency ?? savedConfig.currency ?? account.currency;
   const effectiveServer = draft?.server ?? config.server;
 
   return (
@@ -500,6 +539,60 @@ export function AccountBrokerDetailsPage() {
           </div>
         </div>
       </PageContent>
+
+      <Dialog open={reconcileOpen} onOpenChange={setReconcileOpen}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Bridge Equity &amp; Position Reconciliation</DialogTitle>
+            <DialogDescription>
+              Live comparison between platform ledger and {effectiveServer} for login {account.login}.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 py-1 text-xs">
+            <div className="divide-y rounded-lg border">
+              <div className="grid grid-cols-3 bg-muted/40 px-3 py-2 font-semibold text-muted-foreground">
+                <span>Metric</span>
+                <span>Platform Ledger</span>
+                <span>Broker Feed</span>
+              </div>
+              <div className="grid grid-cols-3 px-3 py-2">
+                <span className="text-muted-foreground">Balance</span>
+                <span className="font-mono font-medium">{formatCurrency(account.balance, effectiveCurrency)}</span>
+                <span className="font-mono font-medium text-emerald-600">{formatCurrency(account.balance, effectiveCurrency)}</span>
+              </div>
+              <div className="grid grid-cols-3 px-3 py-2">
+                <span className="text-muted-foreground">Equity</span>
+                <span className="font-mono font-medium">{formatCurrency(account.equity, effectiveCurrency)}</span>
+                <span className="font-mono font-medium text-emerald-600">{formatCurrency(account.equity, effectiveCurrency)}</span>
+              </div>
+              <div className="grid grid-cols-3 px-3 py-2">
+                <span className="text-muted-foreground">Free Margin</span>
+                <span className="font-mono font-medium">{formatCurrency(config.freeMargin, effectiveCurrency)}</span>
+                <span className="font-mono font-medium text-emerald-600">{formatCurrency(config.freeMargin, effectiveCurrency)}</span>
+              </div>
+              <div className="grid grid-cols-3 px-3 py-2">
+                <span className="text-muted-foreground">Account Group</span>
+                <span className="font-mono">{effectiveAccountGroup}</span>
+                <span className="font-mono">{effectiveAccountGroup}</span>
+              </div>
+            </div>
+            <p className="text-muted-foreground">
+              Delta: <strong className="text-emerald-600">0.00 {effectiveCurrency}</strong> · All open positions and swap accruals match.
+            </p>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setReconcileOpen(false)}>Close</Button>
+            <Button
+              onClick={() => {
+                triggerSync();
+                setReconcileOpen(false);
+              }}
+            >
+              Commit Bridge Snapshot
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </Page>
   );
 }

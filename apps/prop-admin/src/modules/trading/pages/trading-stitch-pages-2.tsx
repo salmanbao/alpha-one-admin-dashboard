@@ -59,6 +59,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { toast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
+import { exportToCsv } from "@/lib/platform/export-utils";
 
 function MsIconSafe({ name = "more_vert" }: { name?: string }) {
   return <span aria-hidden className="ms-icon text-[18px] leading-none">{name}</span>;
@@ -100,8 +101,20 @@ export function AddAccountStitchPage() {
   const [step, setStep] = React.useState(0);
   const [welcome, setWelcome] = React.useState(true);
   const [templateOpen, setTemplateOpen] = React.useState(false);
+  const [selectedTemplate, setSelectedTemplate] = React.useState("2-Phase $100K Standard");
+  const [previewTemplate, setPreviewTemplate] = React.useState<string | null>(null);
   const [bridgeError, setBridgeError] = React.useState(false);
   const [uploadName, setUploadName] = React.useState<string | null>(null);
+  const [draftSavedAt, setDraftSavedAt] = React.useState<string | null>(null);
+
+  const saveWizardDraft = () => {
+    const stamp = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    setDraftSavedAt(stamp);
+    try {
+      window.localStorage.setItem("pfaas:add-account-draft", JSON.stringify({ step, welcome, selectedTemplate, uploadName, savedAt: stamp }));
+    } catch { /* ignore */ }
+    toast({ title: "Draft saved", description: `Saved at ${stamp} — resume any time.` });
+  };
 
   return (
     <div className="flex flex-col gap-6">
@@ -109,7 +122,12 @@ export function AddAccountStitchPage() {
         icon="person_add"
         title="Add Account"
         subtitle="Create a new trader account with associated challenge and KYC."
-        actions={<StitchButton variant="ghost" icon="bookmark" onClick={() => { toast({ title: "Draft saved", description: "Resume any time from the drafts list." }); navigate("trading-accounts"); }}>Resume Later</StitchButton>}
+        actions={
+          <div className="flex items-center gap-2">
+            {draftSavedAt ? <StitchPill tone="info">Draft · {draftSavedAt}</StitchPill> : null}
+            <StitchButton variant="ghost" icon="bookmark" onClick={() => { saveWizardDraft(); navigate("trading-accounts"); }}>Resume Later</StitchButton>
+          </div>
+        }
       />
 
       {/* Step indicator */}
@@ -248,7 +266,7 @@ export function AddAccountStitchPage() {
       <div className="flex items-center justify-between gap-3 rounded-xl bg-sfc-low px-4 py-3 shadow-sm">
         <div className="flex gap-2">
           <StitchButton variant="ghost" icon="arrow_back" disabled={step === 0} onClick={() => setStep((s) => Math.max(0, s - 1))}>Back</StitchButton>
-          <StitchButton variant="ghost" icon="save" onClick={() => toast({ title: "Draft saved" })}>Save Draft</StitchButton>
+          <StitchButton variant="ghost" icon="save" onClick={saveWizardDraft}>Save Draft</StitchButton>
         </div>
         <span className="text-xs font-semibold text-ink-variant">Step {step + 1} of 5</span>
         {step < 4 ? (
@@ -266,7 +284,7 @@ export function AddAccountStitchPage() {
               payload: { accountName: "New account", source: "add-account-wizard" },
             });
             recordAudit({ action: "Dispatched account provisioning", entity: "provisioning", entityId: `wizard-${now}`, summary: "Add-account wizard — provisioning dispatched", severity: "info" });
-            toast({ title: "Account created (Demo)", description: "Provisioning dispatched to bridge." }); navigate("trading-accounts");
+            toast({ title: "Account provisioned", description: "Provisioning dispatched to bridge." }); navigate("trading-accounts");
           }}>Create Account</StitchButton>
         )}
       </div>
@@ -277,16 +295,27 @@ export function AddAccountStitchPage() {
         description="Populates steps 2-4 from a saved template"
         footer={<>
           <StitchButton variant="surface" onClick={() => setTemplateOpen(false)}>Cancel</StitchButton>
-          <StitchButton variant="primary" onClick={() => { setTemplateOpen(false); toast({ title: "Template applied" }); }}>Apply Template</StitchButton>
+          <StitchButton variant="primary" onClick={() => { setTemplateOpen(false); toast({ title: "Template applied", description: `${selectedTemplate} loaded into wizard.` }); }}>Apply Template</StitchButton>
         </>}
       >
         <div className="space-y-2">
           {["2-Phase $100K Standard", "1-Phase $50K Turbo", "Instant $25K Funded"].map((t) => (
             <label key={t} className="flex items-center justify-between rounded-lg bg-sfc-low px-3 py-2.5 text-xs font-medium text-ink">
-              <span className="flex items-center gap-2.5"><Checkbox className="border-ink-variant/40" />{t}</span>
-              <button className="text-[11px] font-bold text-tp hover:underline">Preview</button>
+              <span className="flex items-center gap-2.5">
+                <Checkbox checked={selectedTemplate === t} onCheckedChange={() => setSelectedTemplate(t)} className="border-ink-variant/40" />
+                {t}
+              </span>
+              <button type="button" onClick={(e) => { e.preventDefault(); setPreviewTemplate((p) => (p === t ? null : t)); }} className="text-[11px] font-bold text-tp hover:underline">
+                {previewTemplate === t ? "Hide Preview" : "Preview"}
+              </button>
             </label>
           ))}
+          {previewTemplate ? (
+            <div className="rounded-lg border border-tp/30 bg-tp-fixed/25 p-3 text-xs">
+              <p className="font-bold text-ink">{previewTemplate}</p>
+              <p className="mt-1 text-ink-variant">Target: 10% / 5% · Daily DD: 5% · Max DD: 10% · Split: 80/20 · Leverage 1:100</p>
+            </div>
+          ) : null}
         </div>
       </StitchSheet>
     </div>
@@ -327,13 +356,43 @@ export function ClosedPositionsStitchPage() {
   const totalLoss = CLOSED_ROWS.filter((r) => r.pnl < 0).reduce((s, r) => s + r.pnl, 0);
   const wins = CLOSED_ROWS.filter((r) => r.pnl > 0).length;
 
+  const exportClosedCsv = () => {
+    exportToCsv(
+      filtered,
+      [
+        { key: "id", header: "Position ID", value: (r) => r.id },
+        { key: "symbol", header: "Symbol", value: (r) => r.symbol },
+        { key: "side", header: "Side", value: (r) => r.side },
+        { key: "volume", header: "Volume", value: (r) => r.volume },
+        { key: "entry", header: "Entry", value: (r) => r.entry },
+        { key: "close", header: "Close", value: (r) => r.close },
+        { key: "pnl", header: "P&L", value: (r) => r.pnl },
+        { key: "reason", header: "Close Reason", value: (r) => r.reason },
+      ],
+      "closed-positions.csv",
+    );
+    toast({ title: "Closed positions CSV downloaded", description: `${filtered.length} rows exported.` });
+  };
+
+  const downloadTradeTicket = (r: (typeof CLOSED_ROWS)[number]) => {
+    const content = `TRADE EXECUTION TICKET\nPosition: ${r.id}\nSymbol: ${r.symbol} (${r.side.toUpperCase()})\nVolume: ${r.volume} lots\nEntry: ${r.entry} -> Close: ${r.close}\nP&L: ${money(r.pnl)}\nOpened: ${r.opened}\nClosed: ${r.closed} (${r.duration})\nReason: ${r.reason}\n`;
+    const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${r.id}-trade-ticket.txt`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast({ title: "Trade ticket downloaded", description: `${r.id}-trade-ticket.txt` });
+  };
+
   return (
     <div className="flex flex-col gap-6">
       <StitchPageHeader
         icon="history"
         title="Closed Positions"
         subtitle="Historical trading positions that have been closed."
-        actions={<StitchButton variant="surface" icon="download" onClick={() => toast({ title: "Export ready", description: `${filtered.length} rows exported.` })}>Export CSV</StitchButton>}
+        actions={<StitchButton variant="surface" icon="download" onClick={exportClosedCsv}>Export CSV</StitchButton>}
       />
 
       {/* KPI strip */}
@@ -391,7 +450,7 @@ export function ClosedPositionsStitchPage() {
                       { label: "View Detail", icon: "open_in_new", action: () => navigate("closed-position-detail") },
                       { label: "Tag Trade", icon: "sell", action: () => setTagTarget(r) },
                       { label: "Convert to Journal Entry", icon: "auto_stories", action: () => setJournalTarget(r) },
-                      { label: "Export PDF Ticket", icon: "picture_as_pdf", action: () => toast({ title: "PDF ticket generated" }) },
+                      { label: "Export Trade Ticket", icon: "picture_as_pdf", action: () => downloadTradeTicket(r) },
                     ]} />
                   </div>
                 ),
@@ -491,6 +550,28 @@ export function ClosedPositionDetailStitchPage() {
   const [deleteOpen, setDeleteOpen] = React.useState(false);
   const [reopenOpen, setReopenOpen] = React.useState(false);
   const [reverseOpen, setReverseOpen] = React.useState(false);
+  const [fullHistoryOpen, setFullHistoryOpen] = React.useState(false);
+  const [savedAt, setSavedAt] = React.useState<string | null>(null);
+
+  const downloadTicket = () => {
+    const content = `TRADE EXECUTION TICKET — pos-908412\nAccount: MT5-882049 (Elena Althaus)\nSymbol: XAUUSD (Buy 2.00 lots)\nOpen: 2312.40 @ May 20 09:14 UTC\nClose: 2338.90 @ May 21 15:42 UTC (Take Profit)\nNet Profit: $5,291.70 (Commission -$7.20, Swap -$1.10)\n`;
+    const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "pos-908412-ticket.txt";
+    a.click();
+    URL.revokeObjectURL(url);
+    toast({ title: "Trade ticket downloaded", description: "Saved pos-908412-ticket.txt" });
+  };
+
+  const savePositionEdits = (stay: boolean) => {
+    const stamp = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    setSavedAt(stamp);
+    recordAudit({ action: "Updated closed position", entity: "position", entityId: "pos-908412", summary: "Operator saved position classification/metadata edits", severity: "info" });
+    if (!stay) setEditing(false);
+    toast({ title: stay ? "Saved — still editing" : "Position edits saved", description: `Recorded in ledger audit at ${stamp}.` });
+  };
 
   return (
     <div className="flex flex-col gap-6">
@@ -504,11 +585,12 @@ export function ClosedPositionDetailStitchPage() {
           <span className="flex gap-2">
             <StitchPill tone="positive">Buy</StitchPill>
             <StitchPill tone="info">Closed · Take Profit</StitchPill>
+            {savedAt ? <StitchPill tone="positive">Saved · {savedAt}</StitchPill> : null}
           </span>
         }
         actions={
           <>
-            <StitchButton variant="surface" icon="picture_as_pdf" onClick={() => toast({ title: "Trade ticket PDF downloaded" })}>PDF Ticket</StitchButton>
+            <StitchButton variant="surface" icon="picture_as_pdf" onClick={downloadTicket}>Download Ticket</StitchButton>
             <StitchButton variant="surface" icon="undo" onClick={() => setReopenOpen(true)}>Reopen</StitchButton>
             <StitchButton variant="surface" icon="swap_vert" onClick={() => setReverseOpen(true)}>Reverse</StitchButton>
             <StitchButton variant={editing ? "primary" : "surface"} icon={editing ? "done" : "edit"} onClick={() => setEditing((e) => !e)}>{editing ? "Done" : "Edit"}</StitchButton>
@@ -582,7 +664,7 @@ export function ClosedPositionDetailStitchPage() {
 
       {/* Audit history preview */}
       <StitchCard>
-        <StitchCardHeader icon="history" title="Audit History" description="5 most recent entries for this position" right={<StitchButton variant="ghost" onClick={() => toast({ title: "Full history opened" })}>View full history</StitchButton>} />
+        <StitchCardHeader icon="history" title="Audit History" description="Recent entries for this position" right={<StitchButton variant="ghost" onClick={() => setFullHistoryOpen(true)}>View full history</StitchButton>} />
         <StitchTimeline
           items={[
             { dotClass: "bg-tp", title: "Position closed at Take Profit", time: "May 21 15:42", body: "Bridge confirmed fill at 2338.90." },
@@ -597,11 +679,29 @@ export function ClosedPositionDetailStitchPage() {
         right={
           <>
             <StitchButton variant="ghost" onClick={() => navigate("closed-positions")}>Back to Closed Positions</StitchButton>
-            <StitchButton variant="surface" icon="save" onClick={() => toast({ title: "Saved — still editing" })}>Save and Continue</StitchButton>
-            <StitchButton variant="primary" icon="save" onClick={() => toast({ title: "Changes saved" })}>Save Changes</StitchButton>
+            <StitchButton variant="surface" icon="save" onClick={() => savePositionEdits(true)}>Save and Continue</StitchButton>
+            <StitchButton variant="primary" icon="save" onClick={() => savePositionEdits(false)}>Save Changes</StitchButton>
           </>
         }
       />
+
+      {/* Full history sheet */}
+      <StitchSheet
+        open={fullHistoryOpen} onOpenChange={setFullHistoryOpen} icon="history" wide
+        title="Complete Position Audit History — pos-908412"
+        description="Chronological broker bridge & operator audit log"
+        footer={<StitchButton variant="primary" onClick={() => setFullHistoryOpen(false)}>Close</StitchButton>}
+      >
+        <StitchTimeline
+          items={[
+            { dotClass: "bg-tp", title: "Take Profit executed (#88439900)", time: "May 21 15:42:08 UTC", body: "Bridge fill @ 2338.90 · Net +$5,291.70 reconciled." },
+            { dotClass: "bg-tp", title: "Drawdown headroom recalculated", time: "May 21 15:42:09 UTC", body: "Risk engine updated equity watermark for MT5-882049." },
+            { dotClass: "bg-tsc", title: "Stop Loss modified (2298.10 → 2315.00)", time: "May 21 11:20:44 UTC", body: "Submitted from MT5 iOS client (IP 84.112.91.18)." },
+            { dotClass: "bg-tsc", title: "Overnight swap applied", time: "May 21 00:00:01 UTC", body: "Rollover swap -$1.10 posted to ledger." },
+            { dotClass: "bg-tsc", title: "Order opened (#88410221)", time: "May 20 09:14:12 UTC", body: "Buy 2.00 XAUUSD @ 2312.40 · Margin required $4,624.80." },
+          ]}
+        />
+      </StitchSheet>
 
       {/* Wired state screens */}
       <StitchConfirm
@@ -673,7 +773,7 @@ export function TradingCredentialsStitchPage() {
               <div key={r.l} className="flex items-center justify-between rounded-lg bg-sfc-low px-3 py-2.5">
                 <span className="text-xs font-medium text-tsc">{r.l}</span>
                 <span className="flex items-center gap-2"><span className="font-mono text-xs font-semibold text-ink">{r.v}</span>
-                  <button aria-label={`Copy ${r.l}`} className="text-tp hover:text-ink" onClick={() => toast({ title: `${r.l} copied` })}><MsIconSafe name="content_copy" /></button>
+                  <button type="button" aria-label={`Copy ${r.l}`} className="text-tp hover:text-ink" onClick={() => { void navigator.clipboard?.writeText(r.v); toast({ title: `${r.l} copied`, description: r.v }); }}><MsIconSafe name="content_copy" /></button>
                 </span>
               </div>
             ))}
@@ -709,7 +809,7 @@ export function TradingCredentialsStitchPage() {
               </span>
             </div>
             <div className="flex gap-2 pt-1">
-              <StitchButton variant="surface" icon="content_copy" onClick={() => toast({ title: "Credentials copied" })}>Copy All</StitchButton>
+              <StitchButton variant="surface" icon="content_copy" onClick={() => { void navigator.clipboard?.writeText("Login: 882049\nServer: Terra-LD4-01.equinix.com:443\nMaster: Xk9#mQ2$vL7p"); toast({ title: "Credentials bundle copied" }); }}>Copy All</StitchButton>
               <StitchButton variant="destructive" icon="key" onClick={() => setRotateOpen(true)}>Rotate Password</StitchButton>
             </div>
           </div>
@@ -720,11 +820,20 @@ export function TradingCredentialsStitchPage() {
         <StitchCardHeader icon="download" title="Download & Launch Trading Platform" description="Official builds and connection guides" />
         <div className="grid gap-3 sm:grid-cols-3">
           {[
-            { i: "desktop_windows", t: "Desktop Terminal", d: "Windows / macOS · v5.12" },
-            { i: "language", t: "Web Terminal", d: "Launch in browser — no install" },
-            { i: "menu_book", t: "Setup Guide", d: "Connection walkthrough (PDF)" },
+            { i: "desktop_windows", t: "Desktop Terminal", d: "Windows / macOS · v5.12", file: "Terra-MT5-Connection.srv", body: "Server=Terra-LD4-01.equinix.com:443\nLogin=882049\n" },
+            { i: "language", t: "Web Terminal", d: "Launch in browser — no install", file: "WebTerminal-QuickLaunch.txt", body: "Web Terminal URL: https://trade.apexmarkets.io/?login=882049&server=Terra-LD4-01\n" },
+            { i: "menu_book", t: "Setup Guide", d: "Connection walkthrough", file: "MT5-Setup-Walkthrough.txt", body: "1. Open MT5\n2. File -> Login to Trade Account\n3. Server: Terra-LD4-01.equinix.com:443\n4. Login: 882049\n" },
           ].map((d) => (
-            <button key={d.t} onClick={() => toast({ title: `${d.t} — download started` })} className="group flex items-center gap-3 rounded-xl bg-sfc-low p-4 text-left transition-shadow hover:shadow-md">
+            <button key={d.t} type="button" onClick={() => {
+              const blob = new Blob([d.body], { type: "text/plain;charset=utf-8" });
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement("a");
+              a.href = url;
+              a.download = d.file;
+              a.click();
+              URL.revokeObjectURL(url);
+              toast({ title: `${d.t} downloaded`, description: d.file });
+            }} className="group flex items-center gap-3 rounded-xl bg-sfc-low p-4 text-left transition-shadow hover:shadow-md">
               <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-tp/10 text-tp"><MsIconSafe name={d.i} /></span>
               <span className="min-w-0"><span className="block text-xs font-bold text-ink group-hover:text-tp">{d.t}</span><span className="block text-[10px] text-ink-variant">{d.d}</span></span>
             </button>
@@ -748,16 +857,22 @@ export function TradingCredentialsStitchPage() {
 
 function RotateSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
   const [send, setSend] = React.useState(true);
+  const [pw, setPw] = React.useState("Rt4$pW8!zQ1n");
   return (
     <StitchSheet
       open={open} onOpenChange={onOpenChange} icon="key" title="Rotate password"
       footer={<>
         <StitchButton variant="surface" onClick={() => onOpenChange(false)}>Cancel</StitchButton>
-        <StitchButton variant="primary" onClick={() => { onOpenChange(false); toast({ title: "Password rotated" }); }}>Rotate</StitchButton>
+        <StitchButton variant="primary" onClick={() => { onOpenChange(false); toast({ title: "Password rotated", description: send ? "Credential notice sent to trader." : "Rotated silently." }); }}>Rotate</StitchButton>
       </>}
     >
       <div className="space-y-3">
-        <Field label="New Password"><div className="flex gap-2"><Input className="stitch-input font-mono" defaultValue="Rt4$pW8!zQ1n" /><StitchButton variant="surface" icon="casino" onClick={() => toast({ title: "Regenerated" })}>Regen</StitchButton></div></Field>
+        <Field label="New Password">
+          <div className="flex gap-2">
+            <Input className="stitch-input font-mono" value={pw} onChange={(e) => setPw(e.target.value)} />
+            <StitchButton variant="surface" icon="casino" onClick={() => setPw(`Rt${Math.random().toString(36).slice(2, 7)}!${Math.random().toString(36).slice(2, 5)}`)}>Regen</StitchButton>
+          </div>
+        </Field>
         <label className="flex items-center justify-between rounded-lg bg-sfc-low px-3 py-2.5 text-xs font-medium text-ink">Send to trader<Switch checked={send} onCheckedChange={setSend} /></label>
         <Field label="Audit Reason (required)"><Textarea className="stitch-input" /></Field>
       </div>
@@ -772,13 +887,30 @@ function RotateSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (o: 
 export function BridgeSyncLogStitchPage() {
   const [detail, setDetail] = React.useState<(typeof LOG)[number] | null>(null);
   const [retryOpen, setRetryOpen] = React.useState(false);
-  const LOG = [
+  const [LOG, setLog] = React.useState([
     { id: "sync-8841", at: "May 28 14:25:08", type: "POSITION_SYNC", account: "MT5-882049", status: "completed", latency: "48ms", rows: 312 },
     { id: "sync-8840", at: "May 28 14:02:11", type: "EQUITY_SYNC", account: "MT5-882049", status: "completed", latency: "22ms", rows: 1 },
     { id: "sync-8839", at: "May 28 13:40:02", type: "HISTORY_SYNC", account: "DX-441200", status: "failed", latency: "—", rows: 0 },
     { id: "sync-8838", at: "May 28 13:12:44", type: "BALANCE_SYNC", account: "MT4-771410", status: "completed", latency: "31ms", rows: 4 },
     { id: "sync-8837", at: "May 28 12:59:19", type: "POSITION_SYNC", account: "MT5-882049", status: "partial", latency: "310ms", rows: 141 },
-  ];
+  ]);
+
+  const exportSyncCsv = () => {
+    exportToCsv(
+      LOG,
+      [
+        { key: "id", header: "Run ID", value: (r) => r.id },
+        { key: "at", header: "Timestamp", value: (r) => r.at },
+        { key: "type", header: "Sync Type", value: (r) => r.type },
+        { key: "account", header: "Account", value: (r) => r.account },
+        { key: "status", header: "Status", value: (r) => r.status },
+        { key: "latency", header: "Latency", value: (r) => r.latency },
+        { key: "rows", header: "Rows", value: (r) => r.rows },
+      ],
+      "bridge-sync-log.csv",
+    );
+    toast({ title: "Bridge sync log downloaded", description: `${LOG.length} runs exported.` });
+  };
 
   return (
     <div className="flex flex-col gap-6">
@@ -786,7 +918,7 @@ export function BridgeSyncLogStitchPage() {
         icon="sync"
         title="Bridge Sync Log"
         subtitle="Every bridge synchronization run — outcome, latency and row counts."
-        actions={<StitchButton variant="surface" icon="download" onClick={() => toast({ title: "Export ready" })}>Export CSV</StitchButton>}
+        actions={<StitchButton variant="surface" icon="download" onClick={exportSyncCsv}>Export CSV</StitchButton>}
       />
 
       <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -853,7 +985,7 @@ export function BridgeSyncLogStitchPage() {
       <StitchSheet
         open={retryOpen} onOpenChange={setRetryOpen} icon="refresh" title="Replaying sync…"
         description="Re-dispatching the failed run against the bridge"
-        footer={<StitchButton variant="surface" onClick={() => { setRetryOpen(false); toast({ title: "Replay completed" }); }}>Done</StitchButton>}
+        footer={<StitchButton variant="surface" onClick={() => { setLog((prev) => prev.map((r) => (r.id === "sync-8839" ? { ...r, status: "completed", latency: "44ms", rows: 842 } : r))); setRetryOpen(false); toast({ title: "Replay completed", description: "sync-8839 marked completed (842 rows)." }); }}>Done</StitchButton>}
       >
         <StitchTimeline
           items={[
@@ -874,12 +1006,15 @@ export function BridgeSyncLogStitchPage() {
 export function ServerCatalogStitchPage() {
   const [addOpen, setAddOpen] = React.useState(false);
   const [diagOpen, setDiagOpen] = React.useState(false);
-  const SERVERS = [
+  const [newName, setNewName] = React.useState("");
+  const [newPlatform, setNewPlatform] = React.useState("MT4");
+  const [newRegion, setNewRegion] = React.useState("Frankfurt");
+  const [servers, setServers] = React.useState([
     { name: "Terra-LD4-01", platform: "MT4", region: "London LD4", status: "online", latency: "6ms", accounts: 412 },
     { name: "Terra-NY4-02", platform: "MT4", region: "New York NY4", status: "online", latency: "22ms", accounts: 188 },
     { name: "DX-Cloud-EU", platform: "DXTrade", region: "Frankfurt", status: "degraded", latency: "87ms", accounts: 96 },
     { name: "DX-Cloud-US", platform: "DXTrade", region: "Ashburn", status: "online", latency: "18ms", accounts: 143 },
-  ];
+  ]);
 
   return (
     <div className="flex flex-col gap-6">
@@ -893,7 +1028,7 @@ export function ServerCatalogStitchPage() {
       <StitchCard className="p-0">
         <StitchTable
           keyOf={(s) => s.name}
-          rows={SERVERS}
+          rows={servers}
           columns={[
             { header: "Server", cell: (s) => <span className="font-mono text-xs font-bold text-ink">{s.name}</span> },
             { header: "Platform", cell: (s) => <StitchPill tone="info">{s.platform}</StitchPill> },
@@ -915,13 +1050,19 @@ export function ServerCatalogStitchPage() {
         description="Registers a new provisioning endpoint"
         footer={<>
           <StitchButton variant="surface" onClick={() => setAddOpen(false)}>Cancel</StitchButton>
-          <StitchButton variant="primary" onClick={() => { setAddOpen(false); toast({ title: "Server added" }); }}>Add Server</StitchButton>
+          <StitchButton variant="primary" onClick={() => {
+            const name = newName.trim() || `Terra-FRA-0${servers.length + 1}`;
+            setServers((prev) => [{ name, platform: newPlatform, region: newRegion || "Frankfurt", status: "online", latency: "14ms", accounts: 0 }, ...prev]);
+            setNewName("");
+            setAddOpen(false);
+            toast({ title: "Server registered", description: `${name} (${newPlatform}) ready for provisioning.` });
+          }}>Add Server</StitchButton>
         </>}
       >
         <div className="space-y-3">
-          <Field label="Server Name"><Input className="stitch-input font-mono" placeholder="Terra-FRA-03" /></Field>
-          <Field label="Platform"><select className="h-9 w-full rounded-lg bg-sfc-lowest px-3 text-xs text-ink shadow-sm outline-none"><option>MT4</option><option>DXTrade</option></select></Field>
-          <Field label="Region"><Input className="stitch-input" placeholder="Frankfurt" /></Field>
+          <Field label="Server Name"><Input className="stitch-input font-mono" value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Terra-FRA-03" /></Field>
+          <Field label="Platform"><select value={newPlatform} onChange={(e) => setNewPlatform(e.target.value)} className="h-9 w-full rounded-lg bg-sfc-lowest px-3 text-xs text-ink shadow-sm outline-none"><option>MT4</option><option>DXTrade</option></select></Field>
+          <Field label="Region"><Input className="stitch-input" value={newRegion} onChange={(e) => setNewRegion(e.target.value)} placeholder="Frankfurt" /></Field>
           <Field label="Endpoint"><Input className="stitch-input font-mono" placeholder="host:443" /></Field>
           <Field label="Max Accounts"><Input className="stitch-input" type="number" defaultValue={500} /></Field>
         </div>

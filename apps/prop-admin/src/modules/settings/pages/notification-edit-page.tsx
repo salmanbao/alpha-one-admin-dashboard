@@ -392,31 +392,29 @@ export function NotificationEditPage() {
             {/* User Segment — collapsible (§12) */}
             <Collapsible open={segmentOpen} onOpenChange={setSegmentOpen}>
               <section className="rounded-lg border bg-card p-4">
-                <CollapsibleTrigger asChild>
-                  <button
-                    type="button"
-                    className="flex w-full items-center justify-between gap-2 text-left"
-                  >
-                    <div className="flex items-start gap-2">
-                      <div className="mt-0.5 rounded-md bg-muted/60 p-1.5">
-                        <Settings2 className="h-4 w-4 text-foreground" />
-                      </div>
-                      <div>
-                        <h2 className="text-sm font-semibold text-foreground">
-                          User Segment
-                        </h2>
-                        <p className="mt-0.5 text-xs text-muted-foreground">
-                          Optional — narrow the audience by trader attributes and account
-                          properties. Empty segment applies to all traders.
-                        </p>
-                      </div>
+                <CollapsibleTrigger
+                  type="button"
+                  className="flex w-full items-center justify-between gap-2 text-left"
+                >
+                  <div className="flex items-start gap-2">
+                    <div className="mt-0.5 rounded-md bg-muted/60 p-1.5">
+                      <Settings2 className="h-4 w-4 text-foreground" />
                     </div>
-                    {segmentOpen ? (
-                      <ChevronDown className="h-4 w-4 text-muted-foreground" />
-                    ) : (
-                      <ChevronRight className="h-4 w-4 text-muted-foreground" />
-                    )}
-                  </button>
+                    <div>
+                      <h2 className="text-sm font-semibold text-foreground">
+                        User Segment
+                      </h2>
+                      <p className="mt-0.5 text-xs text-muted-foreground">
+                        Optional — narrow the audience by trader attributes and account
+                        properties. Empty segment applies to all traders.
+                      </p>
+                    </div>
+                  </div>
+                  {segmentOpen ? (
+                    <ChevronDown className="h-4 w-4 text-muted-foreground" />
+                  ) : (
+                    <ChevronRight className="h-4 w-4 text-muted-foreground" />
+                  )}
                 </CollapsibleTrigger>
                 <CollapsibleContent>
                   <div className="mt-4 grid gap-3 md:grid-cols-2">

@@ -404,22 +404,22 @@ function GroupRow({
         onClick={onToggle}
       >
         <TableCell className="px-3 py-2.5">
-          <Collapsible>
-            <CollapsibleTrigger asChild>
-              <button
-                type="button"
-                className="inline-flex h-6 w-6 items-center justify-center rounded-md hover:bg-muted"
-                aria-label={isOpen ? "Collapse group" : "Expand group"}
-                aria-expanded={isOpen}
-              >
-                {isOpen ? (
-                  <ChevronDown className="h-3.5 w-3.5" />
-                ) : (
-                  <ChevronRight className="h-3.5 w-3.5" />
-                )}
-              </button>
-            </CollapsibleTrigger>
-          </Collapsible>
+          <button
+            type="button"
+            className="inline-flex h-6 w-6 items-center justify-center rounded-md hover:bg-muted"
+            aria-label={isOpen ? "Collapse group" : "Expand group"}
+            aria-expanded={isOpen}
+            onClick={(e) => {
+              e.stopPropagation();
+              onToggle();
+            }}
+          >
+            {isOpen ? (
+              <ChevronDown className="h-3.5 w-3.5" />
+            ) : (
+              <ChevronRight className="h-3.5 w-3.5" />
+            )}
+          </button>
         </TableCell>
         <TableCell className="px-3 py-2.5">
           <div className="flex flex-col">

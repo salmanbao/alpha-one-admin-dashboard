@@ -58,6 +58,7 @@ import { toast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { useDetailOverlay } from "@/components/platform/detail-overlay";
 import { openViewInNewTab } from "@/lib/platform/view-links";
+import { recordAudit } from "@/lib/audit";
 import { simulateChallengeRules } from "@/lib/challenges/rule-simulation";
 import { markFunded, useChallengeFundingMap } from "@/modules/challenges/challenge-funding-store";
 import {
@@ -69,7 +70,6 @@ import {
   useChallengeOverrideVersion,
 } from "@/modules/challenges/challenge-override-store";
 import { emitLifecycle } from "@pfaas/lifecycle";
-import { recordAudit } from "@/lib/audit";
 
 function formatChallengePhase(phase: string): string {
   return phase.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
@@ -105,8 +105,8 @@ function chTone(s: Challenge["status"]): "positive" | "negative" | "warning" | "
     default: return "muted";
   }
 }
-function Select_({ children, defaultValue }: { children: React.ReactNode; defaultValue?: string }) {
-  return <select className="h-9 w-full rounded-lg bg-sfc-lowest px-3 text-xs text-ink shadow-sm outline-none focus:ring-1 focus:ring-tp" defaultValue={defaultValue}>{children}</select>;
+function Select_({ children, ...props }: React.SelectHTMLAttributes<HTMLSelectElement>) {
+  return <select className="h-9 w-full rounded-lg bg-sfc-lowest px-3 text-xs text-ink shadow-sm outline-none focus:ring-1 focus:ring-tp" {...props}>{children}</select>;
 }
 
 function RowMenu({ items }: { items: { label: string; icon: string; action: () => void; danger?: boolean }[] }) {
@@ -1247,6 +1247,41 @@ export function ChallengeConfigStitchPage() {
   const [testOpen, setTestOpen] = React.useState(false);
   const [simOpen, setSimOpen] = React.useState(false);
   const [addOpen, setAddOpen] = React.useState(false);
+  const [defaultCurrency, setDefaultCurrency] = React.useState("USD");
+  const [retryDiscount, setRetryDiscount] = React.useState(20);
+  const [timeLimitDays, setTimeLimitDays] = React.useState(30);
+  const [dailyResetUtc, setDailyResetUtc] = React.useState("23:00");
+  const [savedAt, setSavedAt] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem("pfaas:challenge-global-config");
+      if (raw) {
+        const parsed = JSON.parse(raw) as { defaultCurrency?: string; retryDiscount?: number; timeLimitDays?: number; dailyResetUtc?: string };
+        if (parsed.defaultCurrency) setDefaultCurrency(parsed.defaultCurrency);
+        if (typeof parsed.retryDiscount === "number") setRetryDiscount(parsed.retryDiscount);
+        if (typeof parsed.timeLimitDays === "number") setTimeLimitDays(parsed.timeLimitDays);
+        if (parsed.dailyResetUtc) setDailyResetUtc(parsed.dailyResetUtc);
+      }
+    } catch { /* ignore */ }
+  }, []);
+
+  const handleSaveConfig = () => {
+    const payload = { defaultCurrency, retryDiscount, timeLimitDays, dailyResetUtc };
+    try {
+      window.localStorage.setItem("pfaas:challenge-global-config", JSON.stringify(payload));
+    } catch { /* ignore */ }
+    recordAudit({
+      action: "challenge.config.save",
+      entity: "challenge-config",
+      entityId: "global",
+      summary: `Updated global config (${defaultCurrency}, ${retryDiscount}% retry discount, ${timeLimitDays}d limit, ${dailyResetUtc} UTC reset).`,
+      module: "challenges",
+    });
+    const stamp = new Date().toLocaleTimeString();
+    setSavedAt(stamp);
+    toast({ title: "Configuration saved", description: `Persisted at ${stamp}.` });
+  };
 
   return (
     <div className="flex flex-col gap-6">
@@ -1254,12 +1289,13 @@ export function ChallengeConfigStitchPage() {
         icon="tune"
         title="Challenge Configuration"
         subtitle="Global parameters that apply to every challenge type."
+        chip={savedAt ? <StitchPill tone="positive" icon="check_circle">Saved {savedAt}</StitchPill> : undefined}
         actions={
           <>
             <StitchButton variant="surface" icon="science" onClick={() => setTestOpen(true)}>Dry-Run Test</StitchButton>
             <StitchButton variant="surface" icon="casino" onClick={() => setSimOpen(true)}>Simulate Rules</StitchButton>
             <StitchButton variant="surface" icon="add" onClick={() => setAddOpen(true)}>Add Type</StitchButton>
-            <StitchButton variant="primary" icon="save" onClick={() => toast({ title: "Configuration saved" })}>Save</StitchButton>
+            <StitchButton variant="primary" icon="save" onClick={handleSaveConfig}>Save</StitchButton>
           </>
         }
       />
@@ -1268,15 +1304,15 @@ export function ChallengeConfigStitchPage() {
         <StitchCard>
           <StitchCardHeader icon="toll" title="Pricing" description="Add-on prices and currency defaults" />
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Default Currency"><Select_><option>USD</option><option>EUR</option><option>GBP</option></Select_></Field>
-            <Field label="Retry Discount %"><Input className="stitch-input" type="number" defaultValue={20} /></Field>
+            <Field label="Default Currency"><Select_ value={defaultCurrency} onChange={(e) => setDefaultCurrency(e.target.value)}><option value="USD">USD</option><option value="EUR">EUR</option><option value="GBP">GBP</option></Select_></Field>
+            <Field label="Retry Discount %"><Input className="stitch-input" type="number" value={retryDiscount} onChange={(e) => setRetryDiscount(Number(e.target.value) || 0)} /></Field>
           </div>
         </StitchCard>
         <StitchCard>
           <StitchCardHeader icon="schedule" title="Timing" description="Deadlines and reset windows" />
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Default Time Limit (days)"><Input className="stitch-input" type="number" defaultValue={30} /></Field>
-            <Field label="Daily Reset (UTC)"><Input className="stitch-input" defaultValue="23:00" /></Field>
+            <Field label="Default Time Limit (days)"><Input className="stitch-input" type="number" value={timeLimitDays} onChange={(e) => setTimeLimitDays(Number(e.target.value) || 0)} /></Field>
+            <Field label="Daily Reset (UTC)"><Input className="stitch-input" value={dailyResetUtc} onChange={(e) => setDailyResetUtc(e.target.value)} /></Field>
           </div>
         </StitchCard>
       </div>
@@ -1522,6 +1558,8 @@ export function PhaseDetailStitchPage() {
 export function ChallengeMarketplacePreviewStitchPage() {
   const [tier, setTier] = React.useState<"10k" | "25k" | "50k" | "100k">("100k");
   const [faqOpen, setFaqOpen] = React.useState(false);
+  const [checkoutOpen, setCheckoutOpen] = React.useState(false);
+  const [previewMethod, setPreviewMethod] = React.useState("Card (Stripe)");
   const tiers = { "10k": 89, "25k": 189, "50k": 289, "100k": 549 };
 
   return (
@@ -1573,7 +1611,7 @@ export function ChallengeMarketplacePreviewStitchPage() {
           <p className="text-[10px] font-bold uppercase tracking-widest text-tsc">Account size</p>
           <div className="mt-2 grid grid-cols-2 gap-2">
             {(Object.keys(tiers) as (keyof typeof tiers)[]).map((t) => (
-              <button key={t} onClick={() => setTier(t)} className={cn("rounded-xl px-3 py-3 text-center text-xs font-bold transition-all", tier === t ? "bg-tp text-on-primary shadow-sm" : "bg-sfc-low text-ink hover:bg-sfc-high")}>
+              <button key={t} type="button" onClick={() => setTier(t)} className={cn("rounded-xl px-3 py-3 text-center text-xs font-bold transition-all", tier === t ? "bg-tp text-on-primary shadow-sm" : "bg-sfc-low text-ink hover:bg-sfc-high")}>
                 ${t.toUpperCase()}
               </button>
             ))}
@@ -1581,11 +1619,38 @@ export function ChallengeMarketplacePreviewStitchPage() {
           <div className="mt-5 border-t border-sfc-high pt-4">
             <p className="text-[10px] font-bold uppercase tracking-widest text-tsc">Price</p>
             <p className="mt-1 font-serif text-4xl font-bold text-ink">${tiers[tier]}</p>
-            <StitchButton variant="primary" className="mt-4 w-full justify-center" icon="shopping_cart" onClick={() => toast({ title: "Preview mode — no purchase", description: "This is the admin-side buyer preview." })}>Start Challenge</StitchButton>
+            <StitchButton variant="primary" className="mt-4 w-full justify-center" icon="shopping_cart" onClick={() => setCheckoutOpen(true)}>Start Challenge</StitchButton>
             <p className="mt-2 text-center text-[10px] text-ink-variant">Buyers check out through the configured PSPs.</p>
           </div>
         </StitchCard>
       </div>
+
+      <StitchSheet
+        open={checkoutOpen}
+        onOpenChange={setCheckoutOpen}
+        icon="shopping_cart"
+        title={`Simulated Buyer Checkout — $${tier.toUpperCase()}`}
+        description="Admin buyer-flow preview · no live payment charge occurs."
+        footer={
+          <>
+            <StitchButton variant="surface" onClick={() => setCheckoutOpen(false)}>Close</StitchButton>
+            <StitchButton variant="primary" icon="check_circle" onClick={() => { setCheckoutOpen(false); toast({ title: "Checkout preview verified", description: `Simulated $${tiers[tier]} order via ${previewMethod} for $${tier.toUpperCase()} 2-Phase Standard.` }); }}>Simulate Order</StitchButton>
+          </>
+        }
+      >
+        <div className="space-y-3">
+          <StitchDetailRow label="Plan" value="2-Phase Standard" />
+          <StitchDetailRow label="Account Size" value={`$${tier.toUpperCase()}`} />
+          <StitchDetailRow label="Amount Due" value={`$${tiers[tier]}.00 USD`} />
+          <Field label="Payment Gateway">
+            <Select_ value={previewMethod} onChange={(e) => setPreviewMethod(e.target.value)}>
+              <option value="Card (Stripe)">Card (Stripe)</option>
+              <option value="Crypto (USDC / USDT)">Crypto (USDC / USDT)</option>
+              <option value="Apple Pay / Google Pay">Apple Pay / Google Pay</option>
+            </Select_>
+          </Field>
+        </div>
+      </StitchSheet>
     </div>
   );
 }

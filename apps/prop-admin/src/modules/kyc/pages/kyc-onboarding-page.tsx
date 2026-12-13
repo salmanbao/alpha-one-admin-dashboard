@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { Page, PageHeader, PageContent } from "@/components/platform/page";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -15,6 +15,10 @@ export function KycOnboardingPage() {
   const [step, setStep] = useState(0);
   const steps = ["Personal Info", "Address", "Document", "Selfie", "Review"];
   const [status, setStatus] = useState<"not-started" | "in-progress" | "submitted">("not-started");
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [docFileName, setDocFileName] = useState<string>("passport.pdf (2.4 MB)");
+  const [docUploaded, setDocUploaded] = useState(false);
+  const [selfieCaptured, setSelfieCaptured] = useState(false);
 
   return (
     <Page>
@@ -55,11 +59,25 @@ export function KycOnboardingPage() {
         {step === 2 && <Card><CardHeader className="pb-2"><span className="text-sm font-medium">Identity document</span></CardHeader>
           <CardContent className="space-y-3">
             <p className="text-xs text-muted-foreground">Upload a government-issued photo ID (passport, driver's license, or national ID).</p>
+            <input
+              ref={fileRef}
+              type="file"
+              accept=".pdf,.jpg,.jpeg,.png"
+              className="hidden"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) {
+                  setDocFileName(`${file.name} (${Math.max(0.1, +(file.size / 1048576).toFixed(1))} MB)`);
+                  setDocUploaded(true);
+                  toast({ title: "Document attached", description: file.name });
+                }
+              }}
+            />
             <div className="rounded-lg border-2 border-dashed border-border p-8 text-center">
               <Upload className="mx-auto h-8 w-8 text-muted-foreground/40" />
-              <p className="mt-2 text-sm font-medium">Drop your document here</p>
+              <p className="mt-2 text-sm font-medium">{docUploaded ? `Uploaded: ${docFileName}` : "Drop your document here"}</p>
               <p className="text-xs text-muted-foreground">or click to browse · PDF, JPG, PNG (max 10MB)</p>
-              <Button size="sm" variant="outline" className="mt-2" onClick={() => toast({ title: "Document uploaded", description: "passport.pdf (2.4 MB)" })}>Browse files</Button>
+              <Button size="sm" variant="outline" className="mt-2" onClick={() => fileRef.current?.click()}>{docUploaded ? "Replace file" : "Browse files"}</Button>
             </div>
             <div className="flex gap-2">
               <Button variant="outline" onClick={() => setStep(1)}><ArrowLeft className="mr-1 h-4 w-4" /> Back</Button>
@@ -71,9 +89,9 @@ export function KycOnboardingPage() {
           <CardContent className="space-y-3">
             <p className="text-xs text-muted-foreground">Take a selfie holding your ID document next to your face.</p>
             <div className="rounded-lg border-2 border-dashed border-border p-8 text-center">
-              <ShieldCheck className="mx-auto h-8 w-8 text-muted-foreground/40" />
-              <p className="mt-2 text-sm font-medium">Enable camera and take selfie</p>
-              <Button size="sm" variant="outline" className="mt-2" onClick={() => toast({ title: "Selfie captured", description: "Liveness check passed." })}>Open camera</Button>
+              <ShieldCheck className={`mx-auto h-8 w-8 ${selfieCaptured ? "text-emerald-500" : "text-muted-foreground/40"}`} />
+              <p className="mt-2 text-sm font-medium">{selfieCaptured ? "Selfie captured · Liveness check passed" : "Enable camera and take selfie"}</p>
+              <Button size="sm" variant="outline" className="mt-2" onClick={() => { setSelfieCaptured(true); toast({ title: "Selfie captured", description: "Liveness check passed." }); }}>{selfieCaptured ? "Retake selfie" : "Open camera"}</Button>
             </div>
             <div className="flex gap-2">
               <Button variant="outline" onClick={() => setStep(2)}><ArrowLeft className="mr-1 h-4 w-4" /> Back</Button>
@@ -88,8 +106,8 @@ export function KycOnboardingPage() {
               <p className="flex items-center gap-1"><CheckCircle2 className="h-3 w-3 text-emerald-500" /> DOB: 1990-01-15</p>
               <p className="flex items-center gap-1"><CheckCircle2 className="h-3 w-3 text-emerald-500" /> Country: United States</p>
               <p className="flex items-center gap-1"><CheckCircle2 className="h-3 w-3 text-emerald-500" /> Address: 123 Main St, New York</p>
-              <p className="flex items-center gap-1"><CheckCircle2 className="h-3 w-3 text-emerald-500" /> Document: passport.pdf uploaded</p>
-              <p className="flex items-center gap-1"><CheckCircle2 className="h-3 w-3 text-emerald-500" /> Selfie: captured</p>
+              <p className="flex items-center gap-1"><CheckCircle2 className="h-3 w-3 text-emerald-500" /> Document: {docFileName}</p>
+              <p className="flex items-center gap-1"><CheckCircle2 className="h-3 w-3 text-emerald-500" /> Selfie: {selfieCaptured ? "captured & verified" : "ready (default liveness check)"}</p>
             </div>
             <div className="rounded-md border border-amber-500/20 bg-amber-50/30 p-2 text-xs dark:bg-amber-950/10">
               <p className="font-medium">Consent</p>

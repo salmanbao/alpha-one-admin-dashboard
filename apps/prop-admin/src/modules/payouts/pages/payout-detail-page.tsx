@@ -51,6 +51,76 @@ export function PayoutDetailPage() {
   const aml = payoutAmlBlock(reference);
   const [so0, setSo0] = React.useState(false);
   const [so1, setSo1] = React.useState(false);
+  const [invoiceOpen, setInvoiceOpen] = React.useState(false);
+  const [explorerOpen, setExplorerOpen] = React.useState(false);
+  const [stampOpen, setStampOpen] = React.useState(false);
+  const [auditQuery, setAuditQuery] = React.useState("");
+  const [noteCategory, setNoteCategory] = React.useState<"kyc" | "risk" | "treasury" | "account" | "exception">("kyc");
+  const [noteVisibility, setNoteVisibility] = React.useState<"internal" | "public">("internal");
+  const [noteText, setNoteText] = React.useState(
+    "Quarterly compliance audit confirmation: Trader identity KYC Tier 3 re-verified against Sumsub biometric record #SUM-882049. Ledger debit of $24,500 verified against MT5 terminal bridge tick history with 0 overlapping positions. Approved by Senior Desk Operator Morgan Vance.",
+  );
+  const [noteTags, setNoteTags] = React.useState<string[]>(["sumsub-verified", "zero-drawdown", "hwm-reset-confirmed"]);
+  const [newTagInput, setNewTagInput] = React.useState("");
+  const [addingTag, setAddingTag] = React.useState(false);
+  const [addedAuditNotes, setAddedAuditNotes] = React.useState<Array<{
+    id: string;
+    ts: string;
+    actor: string;
+    role: string;
+    category: string;
+    visibility: string;
+    text: string;
+  }>>([]);
+
+  const copyText = (value: string, label: string) => {
+    void navigator.clipboard?.writeText(value);
+    toast({ title: `${label} copied`, description: value });
+  };
+
+  const downloadReceipt = () => {
+    const content = [
+      `PAYOUT SETTLEMENT RECEIPT`,
+      `========================================`,
+      `Reference:        ${displayRef}`,
+      `Trader:           ${displayName} (${payout?.traderId ?? "—"})`,
+      `Status:           ${(payout?.status ?? "settled").toUpperCase()}`,
+      `Payment Method:   ${payout?.method ?? "USDT TRC-20"}`,
+      `Gross Amount:     ${displayAmount}`,
+      `Profit Split:     ${payout ? `${payout.profitSplit}%` : "80%"}`,
+      `Net Disbursed:    ${displayNet}`,
+      `Beneficiary:      TTX94a2b89c71e0971b489c0288f1`,
+      `Tx Hash:          0x88f1a942b00ef901239c38e91244`,
+      `Invoice:          #INV-2025-0941`,
+      `Attestation:      SEC Rule 17a-4 / HSM Key #0x9482`,
+      `Generated At:     ${new Date().toISOString()}`,
+    ].join("\n");
+    const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `payout-receipt-${displayRef.replace(/[^a-zA-Z0-9_-]/g, "")}.txt`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast({ title: "Receipt downloaded", description: `Saved settlement receipt for ${displayRef}.` });
+  };
+
+  const handleHoldBlockedOrToggle = () => {
+    if (!payout?.reference) return;
+    if (payout.status === "paid" || payout.status === "rejected") {
+      toast({
+        title: "Disbursement sealed",
+        description: `${displayRef} is already ${payout.status}. Use Reverse (Clawback) with compliance sign-off if a clawback is required.`,
+      });
+      return;
+    }
+    const res = applyPayoutDecision(payout.reference, "escalated", { reason: "Compliance hold placed from payout detail" });
+    if (res.ok) {
+      toast({ title: "Payout placed on hold", description: `${displayRef} moved to compliance hold.` });
+    } else {
+      toast({ title: "Hold blocked", description: res.reason, variant: "destructive" });
+    }
+  };
   return (
     <>
       <div className="flex flex-col w-full space-y-6 pb-28">
@@ -78,15 +148,15 @@ export function PayoutDetailPage() {
         )}
         <div className="flex flex-wrap items-center justify-between gap-4 bg-surface-container-low px-5 py-3 rounded-xl shadow-sm">
           <div className="flex items-center gap-3 flex-wrap">
-            <a className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold text-primary hover:bg-surface-container transition-colors" href="#" onClick={(e) => { e.preventDefault(); navigate("payouts"); }}>
-<MsIcon name="arrow_back" className="text-[16px]" />
+            <button type="button" className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold text-primary hover:bg-surface-container transition-colors" onClick={() => navigate("payouts")}>
+              <MsIcon name="arrow_back" className="text-[16px]" />
               <span>Back to Payouts</span>
-            </a>
+            </button>
             <div className="h-4 w-[1px] bg-outline-variant/60"></div>
             <nav className="flex items-center gap-2 text-[11px] font-bold tracking-wider uppercase text-tsc">
               <span>Operations Core</span>
               <span className="text-outline-variant">/</span>
-              <a className="hover:text-primary transition-colors" href="#" onClick={(e) => e.preventDefault()}>Payouts</a>
+              <a className="hover:text-primary transition-colors" href="#payouts" onClick={(e) => { e.preventDefault(); navigate("payouts"); }}>Payouts</a>
               <span className="text-outline-variant">/</span>
               <span className="text-on-surface">Payout Detail</span>
             </nav>
@@ -107,7 +177,7 @@ export function PayoutDetailPage() {
           <div className="space-y-2">
             <div className="flex items-center gap-3 flex-wrap">
               <span className="font-mono text-xl lg:text-2xl font-bold tracking-tight text-on-surface bg-surface-container-high px-3 py-1 rounded-lg">{displayRef}</span>
-              <button className="inline-flex items-center gap-1.5 text-xs text-primary font-semibold hover:bg-surface-container px-2.5 py-1 rounded-lg transition-colors" title="Copy Reference ID">
+              <button type="button" onClick={() => copyText(displayRef, "Reference ID")} className="inline-flex items-center gap-1.5 text-xs text-primary font-semibold hover:bg-surface-container px-2.5 py-1 rounded-lg transition-colors" title="Copy Reference ID">
 <MsIcon name="content_copy" className="text-[16px]" />
                 <span>Copy Reference</span>
               </button>
@@ -136,15 +206,27 @@ export function PayoutDetailPage() {
             </div>
           </div>
           <div className="flex items-center gap-2.5 shrink-0 flex-wrap">
-            <button className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold text-primary bg-surface-container hover:bg-surface-container-high transition-colors">
+            <button
+              type="button"
+              onClick={() => navigate("trader-detail", payout?.traderId ? { id: payout.traderId } : undefined)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold text-primary bg-surface-container hover:bg-surface-container-high transition-colors"
+            >
 <MsIcon name="person_search" className="text-[16px]" />
               <span>View Trader Profile ↗</span>
             </button>
-            <button className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold text-on-surface-variant bg-surface-container hover:bg-surface-container-high transition-colors">
+            <button
+              type="button"
+              onClick={() => setInvoiceOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold text-on-surface-variant bg-surface-container hover:bg-surface-container-high transition-colors"
+            >
 <MsIcon name="receipt_long" className="text-[16px]" />
               <span>Invoice #INV-2025-0941 ↗</span>
             </button>
-            <button className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-primary text-on-primary hover:opacity-90 shadow-sm transition-all">
+            <button
+              type="button"
+              onClick={downloadReceipt}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-primary text-on-primary hover:opacity-90 shadow-sm transition-all"
+            >
 <MsIcon name="download" className="text-[16px]" />
               <span>Download Receipt PDF</span>
             </button>
@@ -313,7 +395,7 @@ export function PayoutDetailPage() {
                     <p className="text-xs text-on-surface-variant mt-1.5">                      Tron Network Node #4 registered 18 block confirmations. Account high-water mark recalibrated. Trader balance updated in MT5 ledger.</p>
                     <div className="mt-2.5 flex items-center gap-2">
                       <span className="font-mono text-xs text-on-surface font-semibold bg-surface-container-lowest px-2 py-0.5 rounded">Tx: 0x88f1a942b00...c38e912</span>
-                      <a className="text-xs text-primary font-bold hover:underline inline-flex items-center gap-1" href="#" onClick={(e) => e.preventDefault()}>TronScan <MsIcon name="open_in_new" className="text-[14px]" /></a>
+                      <a className="text-xs text-primary font-bold hover:underline inline-flex items-center gap-1" href="#explorer" onClick={(e) => { e.preventDefault(); setExplorerOpen(true); }}>TronScan <MsIcon name="open_in_new" className="text-[14px]" /></a>
                     </div>
                   </div>
                 </div>
@@ -324,14 +406,20 @@ export function PayoutDetailPage() {
                 <div>
                   <div className="flex items-center gap-2">
                     <h2 className="font-headline font-bold text-lg text-on-surface">Audit Trail &amp; Forensic Log</h2>
-                    <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-secondary-container text-on-secondary-container">6 Audit Events</span>
+                    <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-secondary-container text-on-secondary-container">{6 + addedAuditNotes.length} Audit Events</span>
                   </div>
                   <p className="text-xs text-on-surface-variant mt-0.5">Immutable event history for compliance and regulatory reporting</p>
                 </div>
                 <div className="flex items-center gap-2">
                   <div className="relative">
 <MsIcon name="search" className="absolute left-2.5 top-1/2 -translate-y-1/2 text-on-surface-variant text-[16px]" />
-<input className="pl-8 pr-3 py-1.5 text-xs rounded-lg bg-surface-container-low text-on-surface placeholder:text-on-surface-variant/70 focus:outline-none focus:ring-1 focus:ring-primary w-40" placeholder="Filter audit trail..." type="text" />
+<input
+  className="pl-8 pr-3 py-1.5 text-xs rounded-lg bg-surface-container-low text-on-surface placeholder:text-on-surface-variant/70 focus:outline-none focus:ring-1 focus:ring-primary w-40"
+  placeholder="Filter audit trail..."
+  type="text"
+  value={auditQuery}
+  onChange={(e) => setAuditQuery(e.target.value)}
+/>
                   </div>
                   <button className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-primary text-on-primary hover:opacity-90 transition-opacity" type="button" onClick={() => setSo0(true)}>
 <MsIcon name="add_comment" className="text-[16px]" />
@@ -352,6 +440,28 @@ export function PayoutDetailPage() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-surface-container-high/60 text-on-surface-variant">
+                    {addedAuditNotes
+                      .filter((n) => !auditQuery.trim() || `${n.actor} ${n.category} ${n.text}`.toLowerCase().includes(auditQuery.trim().toLowerCase()))
+                      .map((n) => (
+                        <tr key={n.id} className="bg-primary/5 hover:bg-surface-container-high/30 transition-colors">
+                          <td className="py-3 px-3.5 font-mono text-[11px] whitespace-nowrap">{n.ts}</td>
+                          <td className="py-3 px-3.5 whitespace-nowrap">
+                            <div className="flex items-center gap-2">
+                              <span className="w-6 h-6 rounded-full bg-primary text-on-primary text-[10px] font-bold flex items-center justify-center">MV</span>
+                              <div>
+                                <p className="font-semibold text-on-surface text-[11px]">{n.actor}</p>
+                                <p className="text-[9px] text-tsc">{n.role}</p>
+                              </div>
+                            </div>
+                          </td>
+                          <td className="py-3 px-3.5 whitespace-nowrap">
+                            <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-primary-fixed text-on-primary-fixed uppercase">{n.category}_NOTE</span>
+                          </td>
+                          <td className="py-3 px-3.5 font-mono text-[10px] text-tsc">{n.visibility}</td>
+                          <td className="py-3 px-3.5 font-mono text-[11px]">194.22.81.4</td>
+                          <td className="py-3 px-3.5 text-on-surface italic">"{n.text}"</td>
+                        </tr>
+                      ))}
                     <tr className="hover:bg-surface-container-high/30 transition-colors">
                       <td className="py-3 px-3.5 font-mono text-[11px] whitespace-nowrap">14:25:08</td>
                       <td className="py-3 px-3.5 whitespace-nowrap">
@@ -494,7 +604,7 @@ export function PayoutDetailPage() {
                   <span className="text-[10px] text-tsc uppercase font-bold block">Assigned Account</span>
                   <div className="flex items-center justify-between mt-1">
                     <span className="font-mono text-xs font-bold text-on-surface">MT5-882049</span>
-                    <a className="text-primary text-[11px] font-semibold hover:underline" href="#" onClick={(e) => e.preventDefault()}>View ↗</a>
+                    <a className="text-primary text-[11px] font-semibold hover:underline" href="#account" onClick={(e) => { e.preventDefault(); navigate("account-workspace"); }}>View ↗</a>
                   </div>
                   <p className="text-[10px] text-on-surface-variant">Funded Master Tier 1 ($100k)</p>
                 </div>
@@ -554,14 +664,14 @@ export function PayoutDetailPage() {
                   <span className="text-[10px] text-tsc uppercase font-bold block">Beneficiary Address (Elena TRC-20)</span>
                   <div className="flex items-center justify-between">
                     <span className="font-mono text-xs text-on-surface font-semibold truncate">TTX94a2b89c71e0971b489c0288f1</span>
-                    <button className="text-primary hover:text-on-surface p-1" title="Copy Address"><MsIcon name="content_copy" className="text-[16px]" /></button>
+                    <button type="button" onClick={() => copyText("TTX94a2b89c71e0971b489c0288f1", "Beneficiary Address")} className="text-primary hover:text-on-surface p-1" title="Copy Address"><MsIcon name="content_copy" className="text-[16px]" /></button>
                   </div>
                 </div>
                 <div className="bg-surface-container-low p-3 rounded-lg space-y-1">
                   <span className="text-[10px] text-tsc uppercase font-bold block">Blockchain Transaction Hash</span>
                   <div className="flex items-center justify-between">
                     <span className="font-mono text-xs text-primary font-semibold truncate">0x88f1a942b00ef901239c38e91244</span>
-                    <a className="text-tsc hover:text-primary p-1" href="#" title="View on TronScan" onClick={(e) => e.preventDefault()}><MsIcon name="open_in_new" className="text-[16px]" /></a>
+                    <a className="text-tsc hover:text-primary p-1" href="#explorer" title="View on TronScan" onClick={(e) => { e.preventDefault(); setExplorerOpen(true); }}><MsIcon name="open_in_new" className="text-[16px]" /></a>
                   </div>
                 </div>
                 <div className="flex justify-between items-center text-[11px] text-on-surface-variant pt-1 px-1">
@@ -597,7 +707,7 @@ export function PayoutDetailPage() {
                 </div>
                 <div className="pt-3 border-t-0 flex items-center justify-between text-[11px] text-tsc">
                   <span>GL Account: <strong>#2100 (Disbursements)</strong></span>
-                  <a className="text-primary font-bold hover:underline inline-flex items-center gap-1" href="#" onClick={(e) => e.preventDefault()}>Open Invoice #INV-2025-0941 ↗</a>
+                  <a className="text-primary font-bold hover:underline inline-flex items-center gap-1" href="#invoice" onClick={(e) => { e.preventDefault(); setInvoiceOpen(true); }}>Open Invoice #INV-2025-0941 ↗</a>
                 </div>
               </div>
             </div>
@@ -643,23 +753,23 @@ export function PayoutDetailPage() {
             </div>
           </div>
           <div className="flex items-center gap-2.5 flex-wrap">
-            <button className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-on-surface-variant bg-surface-container hover:bg-surface-container-high transition-colors">
+            <button type="button" onClick={() => copyText(displayRef, "Reference ID")} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-on-surface-variant bg-surface-container hover:bg-surface-container-high transition-colors">
 <MsIcon name="content_copy" className="text-[16px]" />
               <span>Copy Ref</span>
             </button>
-            <button className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-on-surface-variant bg-surface-container hover:bg-surface-container-high transition-colors">
+            <button type="button" onClick={downloadReceipt} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-on-surface-variant bg-surface-container hover:bg-surface-container-high transition-colors">
 <MsIcon name="download" className="text-[16px]" />
               <span>Receipt PDF</span>
             </button>
-            <button className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-on-surface-variant/40 bg-surface-container-low cursor-not-allowed" disabled title="Cannot hold a cleared disbursement">
+            <button type="button" onClick={handleHoldBlockedOrToggle} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-on-surface-variant bg-surface-container hover:bg-surface-container-high transition-colors">
 <MsIcon name="pause_circle" className="text-[16px]" />
               <span>Put on Hold</span>
             </button>
-            <button className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-error bg-error-container/40 hover:bg-error-container transition-colors" onClick={() => setSo1(true)}>
+            <button type="button" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-error bg-error-container/40 hover:bg-error-container transition-colors" onClick={() => setSo1(true)}>
 <MsIcon name="restart_alt" className="text-[16px]" />
               <span>Reverse (Clawback)</span>
             </button>
-            <button className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl text-xs font-bold bg-primary text-on-primary hover:opacity-90 shadow-sm transition-all">
+            <button type="button" onClick={() => setStampOpen(true)} className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl text-xs font-bold bg-primary text-on-primary hover:opacity-90 shadow-sm transition-all">
 <MsIcon name="approval" className="text-[16px]" />
               <span>Print Ledger Stamp</span>
             </button>
@@ -712,71 +822,87 @@ export function PayoutDetailPage() {
                   <span className="text-[11px] text-on-surface-variant">Required</span>
                 </div>
                 <div className="flex flex-wrap gap-2" id="category-pills">
-                  <button className="category-pill active-pill px-3 py-1.5 rounded-lg text-xs font-semibold bg-primary text-on-primary shadow-sm transition-all flex items-center gap-1.5" data-val="kyc" type="button">
-<MsIcon name="verified_user" className="text-[15px]" />
-                    Compliance &amp; KYC Attestation
-                  </button>
-                  <button className="category-pill px-3 py-1.5 rounded-lg text-xs font-semibold bg-surface-container text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-all flex items-center gap-1.5" data-val="risk" type="button">
-<MsIcon name="shield" className="text-[15px]" />
-                    Risk Surveillance Clearance
-                  </button>
-                  <button className="category-pill px-3 py-1.5 rounded-lg text-xs font-semibold bg-surface-container text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-all flex items-center gap-1.5" data-val="treasury" type="button">
-<MsIcon name="account_balance" className="text-[15px]" />
-                    Treasury &amp; Ledger Note
-                  </button>
-                  <button className="category-pill px-3 py-1.5 rounded-lg text-xs font-semibold bg-surface-container text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-all flex items-center gap-1.5" data-val="account" type="button">
-<MsIcon name="chat" className="text-[15px]" />
-                    Trader Inquiries &amp; Correspondence
-                  </button>
-                  <button className="category-pill px-3 py-1.5 rounded-lg text-xs font-semibold bg-surface-container text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-all flex items-center gap-1.5" data-val="exception" type="button">
-<MsIcon name="report_problem" className="text-[15px]" />
-                    Exception Documentation
-                  </button>
+                  {(
+                    [
+                      { id: "kyc", icon: "verified_user", label: "Compliance & KYC Attestation" },
+                      { id: "risk", icon: "shield", label: "Risk Surveillance Clearance" },
+                      { id: "treasury", icon: "account_balance", label: "Treasury & Ledger Note" },
+                      { id: "account", icon: "chat", label: "Trader Inquiries & Correspondence" },
+                      { id: "exception", icon: "report_problem", label: "Exception Documentation" },
+                    ] as const
+                  ).map((cat) => {
+                    const active = noteCategory === cat.id;
+                    return (
+                      <button
+                        key={cat.id}
+                        type="button"
+                        onClick={() => setNoteCategory(cat.id)}
+                        className={`category-pill px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 ${
+                          active
+                            ? "active-pill bg-primary text-on-primary shadow-sm"
+                            : "bg-surface-container text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high"
+                        }`}
+                      >
+                        <MsIcon name={cat.icon} className="text-[15px]" />
+                        {cat.label}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
               <div className="space-y-2.5">
                 <label className="text-xs font-bold uppercase tracking-wider text-tsc block">Visibility &amp; Dissemination Tier</label>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3" id="visibility-selector">
-                  <label className="relative flex flex-col justify-between p-3.5 rounded-xl bg-surface-container cursor-pointer transition-all hover:bg-surface-container-high shadow-sm ring-2 ring-primary">
-<input defaultChecked className="sr-only" name="visibility" type="radio" defaultValue="internal" />
+                  <button
+                    type="button"
+                    onClick={() => setNoteVisibility("internal")}
+                    className={`relative text-left flex flex-col justify-between p-3.5 rounded-xl cursor-pointer transition-all shadow-sm ${
+                      noteVisibility === "internal" ? "bg-surface-container ring-2 ring-primary" : "bg-surface-container-low hover:bg-surface-container"
+                    }`}
+                  >
                     <div className="space-y-1.5">
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-bold text-on-surface flex items-center gap-1.5">
-<MsIcon name="visibility_off" className="text-[16px] text-primary" />
+                          <MsIcon name="visibility_off" className="text-[16px] text-primary" />
                           Internal Only
                         </span>
-                        <span className="px-1.5 py-0.5 text-[9px] font-extrabold tracking-wider rounded bg-tertiary-fixed text-on-tertiary-fixed uppercase">                          Restricted</span>
+                        <span className="px-1.5 py-0.5 text-[9px] font-extrabold tracking-wider rounded bg-tertiary-fixed text-on-tertiary-fixed uppercase">Restricted</span>
                       </div>
-                      <p className="text-[11px] text-on-surface-variant leading-relaxed">                        Visible solely to desk supervisors, compliance auditors, and treasury. Excluded from trader portal view.</p>
+                      <p className="text-[11px] text-on-surface-variant leading-relaxed">Visible solely to desk supervisors, compliance auditors, and treasury. Excluded from trader portal view.</p>
                     </div>
-                    <div className="mt-3 pt-2 border-t border-outline-variant/15 flex items-center justify-between">
+                    <div className="mt-3 pt-2 border-t border-outline-variant/15 flex items-center justify-between w-full">
                       <span className="text-[10px] font-bold text-error tracking-wider uppercase flex items-center gap-1">
                         <span className="w-1.5 h-1.5 rounded-full bg-error"></span>
                         CONFIDENTIAL
                       </span>
-<MsIcon name="radio_button_checked" className="text-primary text-[18px]" />
+                      <MsIcon name={noteVisibility === "internal" ? "radio_button_checked" : "radio_button_unchecked"} className={noteVisibility === "internal" ? "text-primary text-[18px]" : "text-outline-variant text-[18px]"} />
                     </div>
-                  </label>
-                  <label className="relative flex flex-col justify-between p-3.5 rounded-xl bg-surface-container-low cursor-pointer transition-all hover:bg-surface-container shadow-sm">
-<input className="sr-only" name="visibility" type="radio" defaultValue="public" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setNoteVisibility("public")}
+                    className={`relative text-left flex flex-col justify-between p-3.5 rounded-xl cursor-pointer transition-all shadow-sm ${
+                      noteVisibility === "public" ? "bg-surface-container ring-2 ring-primary" : "bg-surface-container-low hover:bg-surface-container"
+                    }`}
+                  >
                     <div className="space-y-1.5">
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-bold text-on-surface flex items-center gap-1.5">
-<MsIcon name="visibility" className="text-[16px] text-tsc" />
+                          <MsIcon name="visibility" className="text-[16px] text-tsc" />
                           Trader Visible
                         </span>
-                        <span className="px-1.5 py-0.5 text-[9px] font-extrabold tracking-wider rounded bg-surface-container-high text-tsc uppercase">                          Portal</span>
+                        <span className="px-1.5 py-0.5 text-[9px] font-extrabold tracking-wider rounded bg-surface-container-high text-tsc uppercase">Portal</span>
                       </div>
-                      <p className="text-[11px] text-on-surface-variant leading-relaxed">                        Appears in Elena Althaus’s Trader Portal payout receipts and email correspondence ledger.</p>
+                      <p className="text-[11px] text-on-surface-variant leading-relaxed">Appears in {displayName}’s Trader Portal payout receipts and email correspondence ledger.</p>
                     </div>
-                    <div className="mt-3 pt-2 border-t border-outline-variant/15 flex items-center justify-between">
+                    <div className="mt-3 pt-2 border-t border-outline-variant/15 flex items-center justify-between w-full">
                       <span className="text-[10px] font-bold text-primary tracking-wider uppercase flex items-center gap-1">
                         <span className="w-1.5 h-1.5 rounded-full bg-primary"></span>
                         PORTAL VISIBLE
                       </span>
-<MsIcon name="radio_button_unchecked" className="text-outline-variant text-[18px]" />
+                      <MsIcon name={noteVisibility === "public" ? "radio_button_checked" : "radio_button_unchecked"} className={noteVisibility === "public" ? "text-primary text-[18px]" : "text-outline-variant text-[18px]"} />
                     </div>
-                  </label>
+                  </button>
                 </div>
               </div>
               <div className="space-y-2">
@@ -785,9 +911,17 @@ export function PayoutDetailPage() {
                     Audit Note Content
                     <span className="text-error">*</span>
                   </label>
-                  <span className="text-[11px] font-mono text-tsc" id="char-counter">264 characters</span>
+                  <span className="text-[11px] font-mono text-tsc" id="char-counter">{noteText.length} characters</span>
                 </div>
-                <div className="relative rounded-xl overflow-hidden shadow-inner bg-surface-container"><textarea className="w-full p-3.5 text-xs text-on-surface bg-transparent placeholder:text-on-surface-variant/60 focus:outline-none focus:ring-1 focus:ring-primary font-body leading-relaxed resize-none" id="audit-textarea" rows={5} defaultValue="Quarterly compliance audit confirmation: Trader identity KYC Tier 3 re-verified against Sumsub biometric record #SUM-882049. Ledger debit of $24,500 verified against MT5 terminal bridge tick history with 0 overlapping positions. Approved by Senior Desk Operator Morgan Vance." /></div>
+                <div className="relative rounded-xl overflow-hidden shadow-inner bg-surface-container">
+                  <textarea
+                    className="w-full p-3.5 text-xs text-on-surface bg-transparent placeholder:text-on-surface-variant/60 focus:outline-none focus:ring-1 focus:ring-primary font-body leading-relaxed resize-none"
+                    id="audit-textarea"
+                    rows={5}
+                    value={noteText}
+                    onChange={(e) => setNoteText(e.target.value)}
+                  />
+                </div>
                 <div className="flex items-start gap-1.5 text-[11px] text-on-surface-variant">
 <MsIcon name="verified" className="text-[15px] text-primary shrink-0 mt-0.5" />
                   <span>Minimum 20 characters. Stamped with your operator ID (<span className="font-mono text-on-surface font-semibold">#OP-VANCE-LDN-8812</span>) and cryptographically sealed into WORM storage.</span>
@@ -803,25 +937,51 @@ export function PayoutDetailPage() {
               <div className="space-y-2">
                 <label className="text-xs font-bold uppercase tracking-wider text-tsc block">Indexed Telemetry Tags</label>
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-mono font-medium bg-surface-container text-on-surface shadow-xs">
-                    <span className="text-primary font-bold">#</span>
-                    sumsub-verified
-                    <button className="text-tsc hover:text-on-surface ml-0.5" type="button" onClick={() => setSo0(false)}><MsIcon name="close" className="text-[13px]" /></button>
-                  </span>
-                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-mono font-medium bg-surface-container text-on-surface shadow-xs">
-                    <span className="text-primary font-bold">#</span>
-                    zero-drawdown
-                    <button className="text-tsc hover:text-on-surface ml-0.5" type="button" onClick={() => setSo0(false)}><MsIcon name="close" className="text-[13px]" /></button>
-                  </span>
-                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-mono font-medium bg-surface-container text-on-surface shadow-xs">
-                    <span className="text-primary font-bold">#</span>
-                    hwm-reset-confirmed
-                    <button className="text-tsc hover:text-on-surface ml-0.5" type="button" onClick={() => setSo0(false)}><MsIcon name="close" className="text-[13px]" /></button>
-                  </span>
-                  <button className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium bg-surface-container-high text-on-surface-variant hover:text-on-surface hover:bg-surface-variant transition-colors" type="button" onClick={() => setSo0(false)}>
-<MsIcon name="add" className="text-[14px]" />
-                    Add Tag
-                  </button>
+                  {noteTags.map((tag) => (
+                    <span key={tag} className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-mono font-medium bg-surface-container text-on-surface shadow-xs">
+                      <span className="text-primary font-bold">#</span>
+                      {tag}
+                      <button
+                        aria-label={`Remove tag ${tag}`}
+                        className="text-tsc hover:text-on-surface ml-0.5"
+                        type="button"
+                        onClick={() => setNoteTags((prev) => prev.filter((t) => t !== tag))}
+                      >
+                        <MsIcon name="close" className="text-[13px]" />
+                      </button>
+                    </span>
+                  ))}
+                  {addingTag ? (
+                    <div className="inline-flex items-center gap-1">
+                      <input
+                        className="h-7 w-32 rounded-full bg-surface-container px-2.5 text-[11px] font-mono text-on-surface focus:outline-none focus:ring-1 focus:ring-primary"
+                        placeholder="new-tag"
+                        value={newTagInput}
+                        onChange={(e) => setNewTagInput(e.target.value)}
+                      />
+                      <button
+                        type="button"
+                        className="rounded-full bg-primary px-2 py-1 text-[10px] font-semibold text-on-primary"
+                        onClick={() => {
+                          const clean = newTagInput.trim().toLowerCase().replace(/\s+/g, "-");
+                          if (clean && !noteTags.includes(clean)) setNoteTags((prev) => [...prev, clean]);
+                          setNewTagInput("");
+                          setAddingTag(false);
+                        }}
+                      >
+                        Add
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium bg-surface-container-high text-on-surface-variant hover:text-on-surface hover:bg-surface-variant transition-colors"
+                      type="button"
+                      onClick={() => setAddingTag(true)}
+                    >
+                      <MsIcon name="add" className="text-[14px]" />
+                      Add Tag
+                    </button>
+                  )}
                 </div>
               </div>
             </div>
@@ -835,7 +995,31 @@ export function PayoutDetailPage() {
               </div>
               <div className="flex items-center justify-end gap-3 pt-1">
                 <button className="px-4 py-2.5 text-xs font-semibold rounded-xl bg-surface-container text-on-surface hover:bg-surface-container-high transition-colors shadow-xs" id="cancel-note-btn" type="button" onClick={() => setSo0(false)}>                  Cancel</button>
-                <button className="px-5 py-2.5 text-xs font-semibold rounded-xl bg-primary hover:bg-primary-container text-on-primary hover:text-on-primary-fixed shadow-md hover:shadow-lg transition-all flex items-center gap-2 group" id="submit-note-btn" type="button" onClick={() => { toast({ title: "Audit note sealed", description: "Note appended to the immutable payout audit trail." }); setSo0(false); }}>
+                <button
+                  className="px-5 py-2.5 text-xs font-semibold rounded-xl bg-primary hover:bg-primary-container text-on-primary hover:text-on-primary-fixed shadow-md hover:shadow-lg transition-all flex items-center gap-2 group"
+                  id="submit-note-btn"
+                  type="button"
+                  onClick={() => {
+                    if (noteText.trim().length < 20) {
+                      toast({ title: "Note too short", description: "Audit note must be at least 20 characters.", variant: "destructive" });
+                      return;
+                    }
+                    setAddedAuditNotes((prev) => [
+                      {
+                        id: `note-${Date.now()}`,
+                        ts: new Date().toTimeString().slice(0, 8),
+                        actor: "Morgan Vance",
+                        role: "Senior Desk Operator",
+                        category: noteCategory,
+                        visibility: noteVisibility === "internal" ? "INTERNAL ONLY" : "PORTAL VISIBLE",
+                        text: noteText.trim(),
+                      },
+                      ...prev,
+                    ]);
+                    toast({ title: "Audit note sealed", description: "Note appended to the immutable payout audit trail." });
+                    setSo0(false);
+                  }}
+                >
                   <span>Append &amp; Seal Audit Note</span>
 <MsIcon name="arrow_forward" className="text-[16px] group-hover:translate-x-0.5 transition-transform" />
                 </button>
@@ -987,6 +1171,76 @@ export function PayoutDetailPage() {
           </div>
         </div>
         </>
+      )}
+
+      {invoiceOpen && (
+        <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 bg-inverse-surface/60 backdrop-blur-[3px] flex items-center justify-center p-4">
+          <div className="w-full max-w-lg rounded-2xl bg-surface-container-lowest p-6 shadow-2xl space-y-4">
+            <div className="flex items-start justify-between">
+              <div>
+                <h3 className="font-headline text-lg font-bold text-on-surface">Settlement Invoice #INV-2025-0941</h3>
+                <p className="text-xs text-tsc">{displayName} · Ref {displayRef}</p>
+              </div>
+              <button type="button" onClick={() => setInvoiceOpen(false)} className="rounded-lg p-1 text-tsc hover:bg-surface-container"><MsIcon name="close" className="text-[18px]" /></button>
+            </div>
+            <div className="rounded-xl bg-surface-container-low p-4 text-xs space-y-2">
+              <div className="flex justify-between"><span className="text-tsc">Gross Payout Pool</span><span className="font-mono font-bold text-on-surface">{displayAmount}</span></div>
+              <div className="flex justify-between"><span className="text-tsc">Trader Share ({payout?.profitSplit ?? 80}%)</span><span className="font-mono font-bold text-primary">{displayNet}</span></div>
+              <div className="flex justify-between"><span className="text-tsc">GL Ledger Mapping</span><span className="font-mono text-on-surface">#2100 Disbursements · Reconciled</span></div>
+            </div>
+            <div className="flex items-center justify-end gap-2">
+              <button type="button" onClick={() => setInvoiceOpen(false)} className="px-4 py-2 rounded-xl bg-surface-container text-xs font-semibold text-on-surface">Close</button>
+              <button type="button" onClick={() => { setInvoiceOpen(false); navigate("accounting-invoices"); }} className="px-4 py-2 rounded-xl bg-primary text-xs font-semibold text-on-primary">Open Accounting Invoices ↗</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {explorerOpen && (
+        <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 bg-inverse-surface/60 backdrop-blur-[3px] flex items-center justify-center p-4">
+          <div className="w-full max-w-lg rounded-2xl bg-surface-container-lowest p-6 shadow-2xl space-y-4">
+            <div className="flex items-start justify-between">
+              <div>
+                <h3 className="font-headline text-lg font-bold text-on-surface">On-Chain Settlement Proof (Tron TRC-20)</h3>
+                <p className="text-xs text-tsc">Block #68,912,402 · 18 Validator Confirmations</p>
+              </div>
+              <button type="button" onClick={() => setExplorerOpen(false)} className="rounded-lg p-1 text-tsc hover:bg-surface-container"><MsIcon name="close" className="text-[18px]" /></button>
+            </div>
+            <div className="rounded-xl bg-surface-container-low p-4 text-xs space-y-2">
+              <div className="flex justify-between gap-2"><span className="text-tsc">Transaction Hash</span><span className="font-mono font-semibold text-primary truncate">0x88f1a942b00ef901239c38e91244</span></div>
+              <div className="flex justify-between gap-2"><span className="text-tsc">Beneficiary Wallet</span><span className="font-mono text-on-surface">TTX94a2b89c71e0971b489c0288f1</span></div>
+              <div className="flex justify-between gap-2"><span className="text-tsc">Net Settled</span><span className="font-mono font-bold text-primary">{displayNet}</span></div>
+            </div>
+            <div className="flex items-center justify-end gap-2">
+              <button type="button" onClick={() => copyText("0x88f1a942b00ef901239c38e91244", "Transaction Hash")} className="px-4 py-2 rounded-xl bg-surface-container text-xs font-semibold text-on-surface">Copy Tx Hash</button>
+              <button type="button" onClick={() => setExplorerOpen(false)} className="px-4 py-2 rounded-xl bg-primary text-xs font-semibold text-on-primary">Done</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {stampOpen && (
+        <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 bg-inverse-surface/60 backdrop-blur-[3px] flex items-center justify-center p-4">
+          <div className="w-full max-w-md rounded-2xl bg-surface-container-lowest p-6 shadow-2xl space-y-4">
+            <div className="flex items-start justify-between">
+              <div>
+                <h3 className="font-headline text-lg font-bold text-on-surface">SEC Rule 17a-4 WORM Ledger Stamp</h3>
+                <p className="text-xs text-tsc">Cryptographic attestation certificate for {displayRef}</p>
+              </div>
+              <button type="button" onClick={() => setStampOpen(false)} className="rounded-lg p-1 text-tsc hover:bg-surface-container"><MsIcon name="close" className="text-[18px]" /></button>
+            </div>
+            <div className="rounded-xl bg-surface-container-low p-4 font-mono text-[11px] space-y-1.5 text-on-surface">
+              <p>HSM_KEY: #0x9482-LDN-VAULT</p>
+              <p>ENTITY:  {displayRef} · {displayAmount}</p>
+              <p>SIGNER:  Morgan Vance (#OP-VANCE-LDN-8812)</p>
+              <p>SHA256:  9f4a81c2e7b490d11c4820f3e19881c</p>
+            </div>
+            <div className="flex items-center justify-end gap-2">
+              <button type="button" onClick={() => setStampOpen(false)} className="px-4 py-2 rounded-xl bg-surface-container text-xs font-semibold text-on-surface">Close</button>
+              <button type="button" onClick={() => { downloadReceipt(); setStampOpen(false); }} className="px-4 py-2 rounded-xl bg-primary text-xs font-semibold text-on-primary">Export Attestation</button>
+            </div>
+          </div>
+        </div>
       )}
     </>
   );

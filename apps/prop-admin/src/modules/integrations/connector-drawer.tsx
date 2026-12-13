@@ -378,14 +378,12 @@ export function ConnectorDrawer({
 
                 {def.secretExample ? (
                   <Collapsible className="rounded-lg border">
-                    <CollapsibleTrigger asChild>
-                      <button
-                        type="button"
-                        className="flex w-full items-center justify-between px-3 py-2 text-left text-xs font-medium text-foreground hover:bg-muted/50"
-                      >
-                        API key format for this platform
-                        <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
-                      </button>
+                    <CollapsibleTrigger
+                      type="button"
+                      className="flex w-full items-center justify-between px-3 py-2 text-left text-xs font-medium text-foreground hover:bg-muted/50"
+                    >
+                      API key format for this platform
+                      <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
                     </CollapsibleTrigger>
                     <CollapsibleContent>
                       <pre className="overflow-x-auto border-t bg-muted/40 px-3 py-2 text-[11px] text-muted-foreground">

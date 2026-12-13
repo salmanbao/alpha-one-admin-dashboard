@@ -87,7 +87,7 @@ export function TokenManagementPage() {
   const cols: Column<Token>[] = [
     {key:"name",header:"Token",sortValue:t=>t.name,cell:t=><button type="button" className="text-left" onClick={()=>setDetail(t)}><span className="block text-sm font-medium">{t.name}</span><span className="font-mono text-[10px] text-muted-foreground">{t.preview}</span></button>},
     {key:"scopes",header:"Scopes",cell:t=>(
-      <Popover><PopoverTrigger asChild><button type="button" className="flex flex-wrap gap-1">{t.scopes.slice(0,2).map(s=><Badge key={s} variant="outline" className="font-mono text-[9px]">{s}</Badge>)}{t.scopes.length>2&&<Badge variant="outline" className="text-[9px]">+{t.scopes.length-2}</Badge>}</button></PopoverTrigger>
+      <Popover><PopoverTrigger type="button" className="flex flex-wrap gap-1">{t.scopes.slice(0,2).map(s=><Badge key={s} variant="outline" className="font-mono text-[9px]">{s}</Badge>)}{t.scopes.length>2&&<Badge variant="outline" className="text-[9px]">+{t.scopes.length-2}</Badge>}</PopoverTrigger>
         <PopoverContent className="w-64 space-y-0.5 p-2">{t.scopes.map(s=><div key={s} className="font-mono text-[10px]">{s}</div>)}</PopoverContent></Popover>
     )},
     {key:"exp",header:"Expiry",sortValue:t=>t.expiresAt??"9999",cell:t=>{

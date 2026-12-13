@@ -195,7 +195,7 @@ export function BrandGovernancePage() {
                 <div className="rounded border p-3" style={{ fontFamily: draft.tokens.fontFamily, fontSize: `${draft.tokens.fontScale}rem` }}>
                   <div style={{ color: draft.tokens.primaryColor, fontWeight: 700, fontSize: "1.1em" }}>AlphaOne</div>
                   <p className="mt-2 text-sm">Hi trader — your consistency score puts you in the top 12% this quarter.</p>
-                  <button type="button" className="mt-2 rounded px-3 py-1 text-sm text-white" style={{ backgroundColor: draft.tokens.accentColor }}>View your path</button>
+                  <button type="button" onClick={() => toast({ title: "Email CTA preview", description: "Links to trader progression portal using active brand tokens." })} className="mt-2 rounded px-3 py-1 text-sm text-white" style={{ backgroundColor: draft.tokens.accentColor }}>View your path</button>
                   <div className="mt-3 border-t pt-2 text-[10px] text-muted-foreground">
                     {draft.rules.footerText.replace("{{unsubscribe_url}}", "#")}
                     {draft.rules.unsubscribeBranded && <span style={{ color: draft.tokens.primaryColor }}> · Unsubscribe</span>}

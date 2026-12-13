@@ -54,7 +54,7 @@ export function CompetitiveAnalysisPage() {
         description="Compare our challenges against industry benchmarks."
         icon={Zap}
         actions={
-          <Button size="sm" onClick={() => navigate("challenge-create")}>
+          <Button size="sm" onClick={() => navigate("challenge-wizard")}>
             New Challenge
             <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
           </Button>
@@ -166,7 +166,7 @@ export function CompetitiveAnalysisPage() {
                 <Button
                   onClick={() => {
                     setSelected(null);
-                    navigate("challenge-create");
+                    navigate("challenge-wizard");
                   }}
                 >
                   Create Counter-Offer Challenge

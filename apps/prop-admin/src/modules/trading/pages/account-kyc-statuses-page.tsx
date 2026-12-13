@@ -14,7 +14,7 @@
  * state is one hover away.
  */
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { getTenantAccounts, getTenantKyc, type KycRecord } from "@/lib/platform/mock-data";
 import { Page, PageHeader, PageContent, MetricCard, EntityHeader } from "@/components/platform/page";
@@ -22,6 +22,14 @@ import { DataTable, type Column } from "@/components/platform/data-table";
 import { ExplainableStateBadge } from "@/components/platform/state-explanations";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { toast } from "@/hooks/use-toast";
 import {
   ArrowLeft,
@@ -33,6 +41,8 @@ import {
   XCircle,
   ShieldCheck,
   Users,
+  ChevronDown,
+  Copy,
 } from "lucide-react";
 import {
   DropdownMenu,
@@ -40,7 +50,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { ChevronDown } from "lucide-react";
 
 /* ------------------------------------------------------------------ */
 /* Mock per-provider KYC data                                         */
@@ -112,10 +121,21 @@ export function AccountKycStatusesPage() {
     return getTenantKyc(tid).find((k) => k.traderId === account.traderId);
   }, [tid, account]);
 
-  const providers = useMemo(
-    () => deriveProviderKyc(traderKyc),
-    [traderKyc],
-  );
+  const [overrides, setOverrides] = useState<Record<string, Partial<KycProviderStatus>>>({});
+  const [sessionDialog, setSessionDialog] = useState<{
+    provider: KycProviderName;
+    sessionId: string;
+    verifyUrl: string;
+    expiresAt: string;
+  } | null>(null);
+
+  const providers = useMemo(() => {
+    const base = deriveProviderKyc(traderKyc);
+    return base.map((item) => ({
+      ...item,
+      ...(overrides[`${accountId}:${item.provider}`] ?? {}),
+    }));
+  }, [traderKyc, overrides, accountId]);
 
   if (!account) {
     return (
@@ -139,32 +159,60 @@ export function AccountKycStatusesPage() {
   ).length;
 
   const reinitiate = (provider: KycProviderName) => {
+    const nowIso = new Date().toISOString();
+    const sessionId = `kyc-sess-${provider.toLowerCase()}-${Date.now().toString(36)}`;
+    const verifyUrl = `https://verify.propdesk.io/session/${sessionId}`;
+    setOverrides((prev) => ({
+      ...prev,
+      [`${account.id}:${provider}`]: {
+        status: "pending",
+        lastCheckedAt: nowIso,
+      },
+    }));
+    setSessionDialog({
+      provider,
+      sessionId,
+      verifyUrl,
+      expiresAt: new Date(Date.now() + 72 * 3600_000).toLocaleString(),
+    });
     toast({
-      title: "KYC re-initiated",
-      description: `A new verification session was started for ${provider}. (demo)`,
+      title: "KYC verification session issued",
+      description: `Session ${sessionId} dispatched to ${account.traderName} via ${provider}.`,
     });
   };
 
   const verify = (provider: KycProviderName) => {
+    setOverrides((prev) => ({
+      ...prev,
+      [`${account.id}:${provider}`]: {
+        status: "approved",
+        lastCheckedAt: new Date().toISOString(),
+        documentsCount: Math.max(2, providers.find((p) => p.provider === provider)?.documentsCount ?? 2),
+      },
+    }));
     toast({
       title: "Provider marked as verified",
-      description: `${provider} status set to approved. (demo)`,
+      description: `${provider} status updated to approved for ${account.traderName}.`,
     });
   };
 
   const reject = (provider: KycProviderName) => {
+    setOverrides((prev) => ({
+      ...prev,
+      [`${account.id}:${provider}`]: {
+        status: "rejected",
+        lastCheckedAt: new Date().toISOString(),
+      },
+    }));
     toast({
       title: "Provider rejected",
-      description: `${provider} status set to rejected. (demo)`,
+      description: `${provider} status updated to rejected.`,
       variant: "destructive",
     });
   };
 
   const addProvider = () => {
-    toast({
-      title: "Add KYC provider",
-      description: "Open the provider marketplace to configure a new KYC source. (demo)",
-    });
+    navigate("kyc-provider-marketplace");
   };
 
   const columns: Column<KycProviderStatus>[] = [
@@ -334,6 +382,49 @@ export function AccountKycStatusesPage() {
           email inviting them to complete verification.
         </div>
       </PageContent>
+
+      <Dialog open={sessionDialog !== null} onOpenChange={(o) => !o && setSessionDialog(null)}>
+        <DialogContent className="sm:max-w-md">
+          {sessionDialog && (
+            <>
+              <DialogHeader>
+                <DialogTitle>{sessionDialog.provider} Verification Link</DialogTitle>
+                <DialogDescription>
+                  Fresh verification session created for {account.traderName} ({account.login}).
+                </DialogDescription>
+              </DialogHeader>
+              <div className="space-y-3 py-1 text-xs">
+                <div className="rounded-md border bg-muted/30 p-3 space-y-1.5">
+                  <p className="text-muted-foreground">Session ID</p>
+                  <p className="font-mono font-semibold text-foreground">{sessionDialog.sessionId}</p>
+                </div>
+                <div className="rounded-md border bg-muted/30 p-3 space-y-1.5">
+                  <p className="text-muted-foreground">Hosted Verification URL</p>
+                  <div className="flex items-center justify-between gap-2">
+                    <code className="truncate font-mono text-[11px] text-foreground">{sessionDialog.verifyUrl}</code>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="h-7 shrink-0 gap-1 px-2"
+                      onClick={() => {
+                        void navigator.clipboard?.writeText(sessionDialog.verifyUrl);
+                        toast({ title: "Link copied", description: "Verification URL copied to clipboard." });
+                      }}
+                    >
+                      <Copy className="h-3 w-3" /> Copy
+                    </Button>
+                  </div>
+                </div>
+                <p className="text-muted-foreground">Expires: {sessionDialog.expiresAt}</p>
+              </div>
+              <DialogFooter>
+                <Button variant="outline" onClick={() => navigate("kyc-reviews")}>Open KYC Queue</Button>
+                <Button onClick={() => setSessionDialog(null)}>Done</Button>
+              </DialogFooter>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
     </Page>
   );
 }

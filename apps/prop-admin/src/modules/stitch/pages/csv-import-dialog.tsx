@@ -13,14 +13,138 @@
 
 import * as React from "react";
 import { MsIcon } from "@/components/stitch/stitch";
+import { useEscapeKey } from "@/hooks/use-escape-key";
+import { toast } from "@/hooks/use-toast";
+import { recordAudit } from "@/lib/audit";
+import { exportToCsv } from "@/lib/platform/export-utils";
+import { usePlatform } from "@/lib/platform/platform-context";
+
+const CSV_TEMPLATE_ROWS = [
+  {
+    full_name: "Elena Althaus",
+    email_address: "elena.althaus@alphacapital.de",
+    assigned_role: "Risk Desk Manager",
+    desk_id: "LD4-EQUINIX-ALPHA",
+    kyc_tier: "Tier 3",
+    auto_send_creds: "TRUE",
+  },
+  {
+    full_name: "Marcus Vance",
+    email_address: "m.vance@alphacapital.de",
+    assigned_role: "Super Admin (CRO)",
+    desk_id: "LD4-CORE",
+    kyc_tier: "Tier 3",
+    auto_send_creds: "TRUE",
+  },
+];
 
 export function CsvImportDialogStitchPage() {
+  const { navigate } = usePlatform();
   const [so0, setSo0] = React.useState(false);
   const [so1, setSo1] = React.useState(false);
+  const [dialogOpen, setDialogOpen] = React.useState(true);
+  const [fileName, setFileName] = React.useState("trader_onboarding_batch_2025_q2.csv");
+  const [fileSize, setFileSize] = React.useState("184.2 KB");
+  const [uploadedReady, setUploadedReady] = React.useState(false);
+  const [dispatchCreds, setDispatchCreds] = React.useState(true);
+  const [autoSkipInvalid, setAutoSkipInvalid] = React.useState(true);
+  const [defaultRole, setDefaultRole] = React.useState("Trader (Standard Evaluation)");
+  const [welcomeEmail, setWelcomeEmail] = React.useState(true);
+  const [enforceMfa, setEnforceMfa] = React.useState(true);
+  const [initStatus, setInitStatus] = React.useState("active");
+  const [exportManifest, setExportManifest] = React.useState(false);
+  const [termsAck, setTermsAck] = React.useState(true);
+  const [importDispatched, setImportDispatched] = React.useState(false);
+
+  useEscapeKey(so0, () => setSo0(false));
+  useEscapeKey(so1, () => setSo1(false));
+
+  const handleDownloadSchema = () => {
+    exportToCsv(
+      [
+        { column: "full_name", required: "TRUE", description: "Full Legal Name", sample: "Elena Althaus" },
+        { column: "email_address", required: "TRUE", description: "Corporate Email", sample: "elena.althaus@alphacapital.de" },
+        { column: "assigned_role", required: "TRUE", description: "Role & Entitlements", sample: "Risk Desk Manager" },
+        { column: "desk_id", required: "FALSE", description: "Desk Allocation", sample: "LD4-EQUINIX-ALPHA" },
+        { column: "kyc_tier", required: "FALSE", description: "Statutory KYC Level", sample: "Tier 3" },
+        { column: "auto_send_creds", required: "FALSE", description: "Immediate Dispatch", sample: "TRUE" },
+      ],
+      [
+        { key: "column", header: "Column" },
+        { key: "required", header: "Required" },
+        { key: "description", header: "Description" },
+        { key: "sample", header: "Sample" },
+      ],
+      "user_provisioning_schema",
+    );
+    toast({ title: "Schema exported", description: "user_provisioning_schema.csv downloaded." });
+  };
+
+  const handleDownloadTemplate = () => {
+    exportToCsv(
+      CSV_TEMPLATE_ROWS,
+      [
+        { key: "full_name", header: "full_name" },
+        { key: "email_address", header: "email_address" },
+        { key: "assigned_role", header: "assigned_role" },
+        { key: "desk_id", header: "desk_id" },
+        { key: "kyc_tier", header: "kyc_tier" },
+        { key: "auto_send_creds", header: "auto_send_creds" },
+      ],
+      "standard_user_provisioning_template",
+    );
+    toast({ title: "Template downloaded", description: "standard_user_provisioning_template.csv is ready for upload." });
+  };
+
+  const handleConfirmImport = () => {
+    if (!termsAck) {
+      toast({
+        title: "Acknowledgement required",
+        description: "Confirm operational access acknowledgement before dispatching batch import.",
+        variant: "destructive",
+      });
+      return;
+    }
+    setImportDispatched(true);
+    setSo1(false);
+    recordAudit({
+      action: "Bulk imported users via CSV",
+      entity: "user_import",
+      entityId: "BATCH-2025-Q2-419",
+      summary: `Provisioned 138 users from ${fileName} (default role: ${defaultRole}, status: ${initStatus}, MFA: ${enforceMfa ? "enforced" : "optional"})`,
+    });
+    if (exportManifest) {
+      exportToCsv(
+        CSV_TEMPLATE_ROWS,
+        [
+          { key: "full_name", header: "full_name" },
+          { key: "email_address", header: "email_address" },
+          { key: "assigned_role", header: "assigned_role" },
+          { key: "desk_id", header: "desk_id" },
+        ],
+        "batch_2025q2_audit_manifest",
+      );
+    }
+    toast({
+      title: "Batch import queued (138 users)",
+      description: `File ${fileName} dispatched to provisioning pipeline · 4 flagged rows quarantined.`,
+    });
+  };
   return (
     <>
       <div className="flex flex-col w-full relative">
-        <div className="w-full filter blur-[6px] opacity-40 select-none pointer-events-none transition-all duration-300">
+        {!dialogOpen && (
+          <div className="mb-4 p-4 rounded-xl bg-surface-container-low shadow-sm flex flex-wrap items-center justify-between gap-3 z-10">
+            <div className="text-xs text-on-surface">
+              <strong>CSV Import Wizard Closed</strong> — {importDispatched ? "Batch #TERRA-2025Q2-419 dispatched (138 users provisioned)." : "Resume bulk provisioning or return to User Management."}
+            </div>
+            <div className="flex items-center gap-2">
+              <button className="px-3.5 py-2 rounded-lg bg-surface-container hover:bg-surface-container-high text-xs font-semibold text-on-surface" type="button" onClick={() => navigate("user-management")}>Back to Directory</button>
+              <button className="px-3.5 py-2 rounded-lg bg-primary text-on-primary text-xs font-semibold" type="button" onClick={() => setDialogOpen(true)}>Re-open Import Dialog</button>
+            </div>
+          </div>
+        )}
+        <div className={dialogOpen ? "w-full filter blur-[6px] opacity-40 select-none pointer-events-none transition-all duration-300" : "w-full transition-all duration-300"}>
           <div className="flex flex-col gap-6">
             <div className="flex items-center justify-between bg-surface-container-low p-6 rounded-xl shadow-sm">
               <div className="flex items-center gap-4">
@@ -51,6 +175,7 @@ export function CsvImportDialogStitchPage() {
             </div>
           </div>
         </div>
+        {dialogOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 lg:p-8 bg-on-surface/40 backdrop-blur-md" id="csv-import-modal-overlay">
           <div className="relative w-full max-w-5xl max-h-[942px] flex flex-col bg-surface-container-lowest rounded-2xl shadow-[0_20px_60px_rgba(46,50,48,0.18)] overflow-hidden transition-all duration-300">
             <div className="h-1.5 w-full bg-gradient-to-r from-primary via-primary-container to-tertiary"></div>
@@ -60,7 +185,7 @@ export function CsvImportDialogStitchPage() {
                   <span className="w-2 h-2 rounded-full bg-primary animate-pulse"></span>
                   Bulk User Onboarding · RFC 4180 Compliant
                 </div>
-                <button aria-label="Close dialog" className="w-8 h-8 rounded-lg bg-surface-container-high hover:bg-surface-variant text-on-surface-variant hover:text-on-surface flex items-center justify-center transition-colors" type="button"><MsIcon name="close" className="text-[18px]" /></button>
+                <button aria-label="Close dialog" className="w-8 h-8 rounded-lg bg-surface-container-high hover:bg-surface-variant text-on-surface-variant hover:text-on-surface flex items-center justify-center transition-colors" type="button" onClick={() => setDialogOpen(false)}><MsIcon name="close" className="text-[18px]" /></button>
               </div>
               <div className="flex items-start gap-3.5 mt-1">
                 <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary shrink-0 mt-0.5"><MsIcon name="view_column" className="text-[24px]" /></div>
@@ -152,21 +277,21 @@ export function CsvImportDialogStitchPage() {
                   <div className="w-10 h-10 rounded-lg bg-surface-container-highest flex items-center justify-center text-primary"><MsIcon name="description" className="text-[24px]" /></div>
                   <div>
                     <div className="text-sm font-bold text-on-surface flex items-center gap-2">
-                      trader_onboarding_batch_2025_q2.csv
+                      {fileName}
                       <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-primary/10 text-primary">Parsed OK</span>
                     </div>
                     <div className="text-xs text-on-surface-variant mt-0.5">
-                      184.2 KB · 6 Columns Detected:
+                      {fileSize} · 6 Columns Detected:
                       <span className="font-mono text-[11px] text-tsc">full_name, email_address, assigned_role, desk_id, kyc_tier, auto_send_creds</span>
                     </div>
                   </div>
                 </div>
                 <div className="flex items-center gap-2 self-start md:self-auto shrink-0">
-                  <button className="px-3 py-1.5 rounded-lg bg-surface-container-high hover:bg-surface-variant text-on-surface text-xs font-semibold flex items-center gap-1.5 transition-colors" type="button">
+                  <button className="px-3 py-1.5 rounded-lg bg-surface-container-high hover:bg-surface-variant text-on-surface text-xs font-semibold flex items-center gap-1.5 transition-colors" type="button" onClick={handleDownloadSchema}>
 <MsIcon name="download" className="text-[16px]" />
                     Export Schema
                   </button>
-                  <button className="px-3 py-1.5 rounded-lg bg-surface-container-high hover:bg-surface-variant text-on-surface text-xs font-semibold flex items-center gap-1.5 transition-colors" type="button">
+                  <button className="px-3 py-1.5 rounded-lg bg-surface-container-high hover:bg-surface-variant text-on-surface text-xs font-semibold flex items-center gap-1.5 transition-colors" type="button" onClick={() => setSo0(true)}>
 <MsIcon name="sync_alt" className="text-[16px]" />
                     Re-map
                   </button>
@@ -360,14 +485,14 @@ export function CsvImportDialogStitchPage() {
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <label className="flex items-start gap-3 cursor-pointer p-3 rounded-xl bg-surface-container hover:bg-surface-container-high transition-colors">
-<input defaultChecked className="mt-0.5 w-4 h-4 rounded text-primary focus:ring-primary accent-primary cursor-pointer" type="checkbox" />
+<input checked={dispatchCreds} onChange={(e) => setDispatchCreds(e.target.checked)} className="mt-0.5 w-4 h-4 rounded text-primary focus:ring-primary accent-primary cursor-pointer" type="checkbox" />
                     <div className="space-y-0.5">
                       <span className="text-xs font-bold text-on-surface block">Dispatch Instant Credential Activation</span>
                       <span className="text-[11px] text-on-surface-variant block leading-relaxed">                        Triggers institutional SSO activation magic links with dual-factor hardware token setup.</span>
                     </div>
                   </label>
                   <label className="flex items-start gap-3 cursor-pointer p-3 rounded-xl bg-surface-container hover:bg-surface-container-high transition-colors">
-<input defaultChecked className="mt-0.5 w-4 h-4 rounded text-primary focus:ring-primary accent-primary cursor-pointer" type="checkbox" />
+<input checked={autoSkipInvalid} onChange={(e) => setAutoSkipInvalid(e.target.checked)} className="mt-0.5 w-4 h-4 rounded text-primary focus:ring-primary accent-primary cursor-pointer" type="checkbox" />
                     <div className="space-y-0.5">
                       <span className="text-xs font-bold text-on-surface block">Auto-skip Invalid Rows (Fault Tolerance)</span>
                       <span className="text-[11px] text-on-surface-variant block leading-relaxed">                        Proceeds with import for the 138 compliant entries, logging rejected rows into an error export manifest.</span>
@@ -380,7 +505,7 @@ export function CsvImportDialogStitchPage() {
                     <span className="text-[11px] text-on-surface-variant">Applied automatically to Row 006 and other entries with blank role headers.</span>
                   </div>
                   <div className="relative min-w-[260px]">
-                    <select className="w-full bg-surface-container-high text-on-surface font-semibold text-xs rounded-lg px-3 py-2 appearance-none pr-8 cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary" defaultValue="Trader (Standard Evaluation)">
+                    <select className="w-full bg-surface-container-high text-on-surface font-semibold text-xs rounded-lg px-3 py-2 appearance-none pr-8 cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary" value={defaultRole} onChange={(e) => setDefaultRole(e.target.value)}>
                       <option>Trader (Standard Evaluation)</option>
                       <option>Analyst (Read-Only Permissions)</option>
                       <option>Risk Auditor (Read-Only Compliance)</option>
@@ -401,12 +526,12 @@ export function CsvImportDialogStitchPage() {
               </div>
             </div>
             <div className="px-8 py-4 bg-surface-container-low flex flex-col-reverse sm:flex-row items-center justify-between gap-3">
-              <button className="w-full sm:w-auto px-4 py-2 rounded-xl text-xs font-semibold text-error hover:bg-error-container/50 transition-colors flex items-center justify-center gap-1.5" type="button">
+              <button className="w-full sm:w-auto px-4 py-2 rounded-xl text-xs font-semibold text-error hover:bg-error-container/50 transition-colors flex items-center justify-center gap-1.5" type="button" onClick={() => navigate("user-management")}>
 <MsIcon name="delete_sweep" className="text-[16px]" />
                 Cancel / Discard File
               </button>
               <div className="w-full sm:w-auto flex items-center gap-3">
-                <button className="w-full sm:w-auto px-4 py-2 rounded-xl bg-surface-container hover:bg-surface-container-high text-xs font-semibold text-on-surface transition-colors flex items-center justify-center gap-1.5" type="button">
+                <button className="w-full sm:w-auto px-4 py-2 rounded-xl bg-surface-container hover:bg-surface-container-high text-xs font-semibold text-on-surface transition-colors flex items-center justify-center gap-1.5" type="button" onClick={() => setSo0(true)}>
 <MsIcon name="arrow_back" className="text-[16px]" />
                   Back to Column Mapping
                 </button>
@@ -418,6 +543,7 @@ export function CsvImportDialogStitchPage() {
             </div>
           </div>
         </div>
+        )}
       </div>
       {so0 && (
         <>
@@ -468,7 +594,7 @@ export function CsvImportDialogStitchPage() {
             <div className="overflow-y-auto p-8 space-y-7 bg-surface">
               <div className="relative group rounded-xl p-8 sm:p-10 bg-surface-container-low transition-all duration-300 cursor-pointer text-center" id="dropzone-container">
                 <svg className="absolute inset-0 w-full h-full pointer-events-none rounded-xl" xmlns="http://www.w3.org/2000/svg">                  <rect className="opacity-60 group-hover:opacity-100 transition-opacity" fill="none" height="calc(100% - 4px)" rx={10} stroke="#78a886" strokeDasharray="8 8" strokeDashoffset="0" strokeWidth={2} width="calc(100% - 4px)" x={2} y={2}></rect></svg>
-<input accept=".csv,text/csv" className="sr-only" id="csv-file-input" type="file" />
+<input accept=".csv,text/csv" className="sr-only" id="csv-file-input" type="file" onChange={(e) => { const f = e.target.files?.[0]; if (f) { setFileName(f.name); setFileSize(`${Math.max(1, Math.round(f.size / 1024))} KB`); setUploadedReady(true); toast({ title: "CSV file staged", description: `${f.name} ready for column mapping.` }); } }} />
                 <div className="relative z-10 flex flex-col items-center max-w-xl mx-auto space-y-4">
                   <div className="w-16 h-16 rounded-full bg-primary-fixed flex items-center justify-center text-primary group-hover:scale-105 transition-transform duration-300 shadow-sm"><MsIcon name="cloud_upload" className="text-[34px]" /></div>
                   <div className="space-y-1.5">
@@ -484,17 +610,19 @@ export function CsvImportDialogStitchPage() {
 <MsIcon name="folder_open" className="text-[18px]" />
                       Browse CSV File
                     </label>
-                    <a className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-secondary-container hover:bg-surface-container-high text-on-secondary-container font-semibold text-xs sm:text-sm transition-all" href="#" onClick={() => setSo0(false)}>
+                    <button className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-secondary-container hover:bg-surface-container-high text-on-secondary-container font-semibold text-xs sm:text-sm transition-all" type="button" onClick={handleDownloadTemplate}>
 <MsIcon name="download" className="text-[18px] text-tertiary" />
                       Download standard user provisioning template (.csv)
-                    </a>
+                    </button>
                   </div>
-                  <div className="hidden items-center gap-3 px-4 py-2 bg-surface rounded-xl shadow-sm text-xs text-on-surface" id="file-selected-badge">
+                  {uploadedReady && (
+                    <div className="flex items-center gap-3 px-4 py-2 bg-surface rounded-xl shadow-sm text-xs text-on-surface" id="file-selected-badge">
 <MsIcon name="description" className="text-primary text-[20px]" />
-                    <span className="font-semibold font-label" id="file-name">users_batch_desk_LD4.csv</span>
-                    <span className="text-on-surface-variant font-label text-[11px]" id="file-size">(248 KB)</span>
-                    <button className="ml-2 text-error hover:opacity-80" id="remove-file-btn" type="button" onClick={() => setSo0(false)}><MsIcon name="cancel" className="text-[16px]" /></button>
-                  </div>
+                      <span className="font-semibold font-label" id="file-name">{fileName}</span>
+                      <span className="text-on-surface-variant font-label text-[11px]" id="file-size">({fileSize})</span>
+                      <button className="ml-2 text-error hover:opacity-80" id="remove-file-btn" type="button" onClick={() => setUploadedReady(false)}><MsIcon name="cancel" className="text-[16px]" /></button>
+                    </div>
+                  )}
                 </div>
               </div>
               <div className="bg-surface-container-low rounded-xl p-6 space-y-4">
@@ -616,7 +744,7 @@ export function CsvImportDialogStitchPage() {
                         <span className="w-1.5 h-1.5 rounded-full bg-primary"></span>
                         100% Validated
                       </span>
-                      <button className="text-on-surface-variant hover:text-on-surface text-xs font-label px-2 py-1 rounded hover:bg-surface-container" type="button">                        Use Preset</button>
+                      <button className="text-on-surface-variant hover:text-on-surface text-xs font-label px-2 py-1 rounded hover:bg-surface-container" type="button" onClick={() => { setFileName("trader_onboarding_batch_2025_q1.csv"); setFileSize("142.0 KB"); setUploadedReady(true); setSo0(false); toast({ title: "Preset loaded", description: "Loaded trader_onboarding_batch_2025_q1.csv schema preset." }); }}>                        Use Preset</button>
                     </div>
                   </div>
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between p-3 rounded-lg bg-surface text-xs gap-2">
@@ -632,7 +760,7 @@ export function CsvImportDialogStitchPage() {
                         <span className="w-1.5 h-1.5 rounded-full bg-primary"></span>
                         100% Validated
                       </span>
-                      <button className="text-on-surface-variant hover:text-on-surface text-xs font-label px-2 py-1 rounded hover:bg-surface-container" type="button">                        Use Preset</button>
+                      <button className="text-on-surface-variant hover:text-on-surface text-xs font-label px-2 py-1 rounded hover:bg-surface-container" type="button" onClick={() => { setFileName("support_staff_rotation_apr25.csv"); setFileSize("38.4 KB"); setUploadedReady(true); setSo0(false); toast({ title: "Preset loaded", description: "Loaded support_staff_rotation_apr25.csv schema preset." }); }}>                        Use Preset</button>
                     </div>
                   </div>
                 </div>
@@ -646,11 +774,11 @@ export function CsvImportDialogStitchPage() {
               <div className="flex items-center gap-3 w-full sm:w-auto justify-end">
                 <button className="px-5 py-2.5 rounded-xl bg-surface hover:bg-surface-container-high text-on-surface font-semibold text-xs sm:text-sm transition-all shadow-sm" type="button" onClick={() => setSo0(false)}>                  Cancel</button>
                 <div className="relative group">
-                  <button className="px-6 py-2.5 rounded-xl bg-surface-container-high text-on-surface-variant/50 font-semibold text-xs sm:text-sm cursor-not-allowed flex items-center gap-2 transition-all" disabled id="continue-step-btn" type="button" onClick={() => setSo0(false)}>
+                  <button className={`px-6 py-2.5 rounded-xl font-semibold text-xs sm:text-sm flex items-center gap-2 transition-all ${uploadedReady ? "bg-primary text-on-primary cursor-pointer" : "bg-surface-container-high text-on-surface-variant/50 cursor-not-allowed"}`} disabled={!uploadedReady} id="continue-step-btn" type="button" onClick={() => setSo0(false)}>
                     <span>Continue to Column Mapping</span>
 <MsIcon name="arrow_forward" className="text-[18px]" />
                   </button>
-                  <div className="absolute bottom-full right-0 mb-2 hidden group-hover:block whitespace-nowrap bg-inverse-surface text-inverse-on-surface text-[11px] font-label py-1 px-3 rounded shadow-md pointer-events-none z-30">                    Upload a valid CSV file to proceed</div>
+                  {!uploadedReady && <div className="absolute bottom-full right-0 mb-2 hidden group-hover:block whitespace-nowrap bg-inverse-surface text-inverse-on-surface text-[11px] font-label py-1 px-3 rounded shadow-md pointer-events-none z-30">                    Upload a valid CSV file or choose a preset to proceed</div>}
                 </div>
               </div>
             </div>
@@ -830,7 +958,7 @@ export function CsvImportDialogStitchPage() {
                       <span className="text-sm font-bold text-on-surface">Send welcome email and credentials activation link</span>
                       <p className="text-xs text-on-surface-variant font-body">Recipients will receive a secure 24-hour time-limited magic link to set up their password and 2FA authentication.</p>
                     </div>
-<input defaultChecked className="sr-only peer" id="toggle-welcome-email" type="checkbox" />
+<input checked={welcomeEmail} onChange={(e) => setWelcomeEmail(e.target.checked)} className="sr-only peer" id="toggle-welcome-email" type="checkbox" />
                     <div className="w-11 h-6 bg-surface-variant peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-on-primary after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-on-primary after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary relative shrink-0"></div>
                   </label>
                   <label className="pt-3.5 flex items-start justify-between cursor-pointer gap-4">
@@ -838,7 +966,7 @@ export function CsvImportDialogStitchPage() {
                       <span className="text-sm font-bold text-on-surface">Enforce immediate Multi-Factor Authentication (WebAuthn / TOTP)</span>
                       <p className="text-xs text-on-surface-variant font-body">Users cannot place executions or access risk dashboards until security keys or authenticator apps are linked.</p>
                     </div>
-<input defaultChecked className="sr-only peer" id="toggle-mfa-enforce" type="checkbox" />
+<input checked={enforceMfa} onChange={(e) => setEnforceMfa(e.target.checked)} className="sr-only peer" id="toggle-mfa-enforce" type="checkbox" />
                     <div className="w-11 h-6 bg-surface-variant peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-on-primary after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-on-primary after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary relative shrink-0"></div>
                   </label>
                   <div className="pt-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -847,7 +975,7 @@ export function CsvImportDialogStitchPage() {
                       <p className="text-xs text-on-surface-variant font-body">Define the default operational readiness state for imported accounts.</p>
                     </div>
                     <div className="relative shrink-0">
-                      <select className="appearance-none bg-surface text-on-surface text-xs font-semibold px-4 py-2.5 pr-8 rounded-lg outline-none focus:ring-2 focus:ring-primary shadow-sm cursor-pointer" defaultValue="active">
+                      <select className="appearance-none bg-surface text-on-surface text-xs font-semibold px-4 py-2.5 pr-8 rounded-lg outline-none focus:ring-2 focus:ring-primary shadow-sm cursor-pointer" value={initStatus} onChange={(e) => setInitStatus(e.target.value)}>
                         <option value="active">Active immediately</option>
                         <option value="staged">Staged / Inactive pending KYC</option>
                         <option value="quarantine">Restricted Audit Observation</option>
@@ -860,7 +988,7 @@ export function CsvImportDialogStitchPage() {
                       <span className="text-sm font-bold text-on-surface">Export audit manifest to compliance storage upon dispatch</span>
                       <p className="text-xs text-on-surface-variant font-body">Automatically archive S3-WORM JSON payload to the enterprise compliance vault bucket.</p>
                     </div>
-<input className="sr-only peer" id="toggle-manifest-export" type="checkbox" />
+<input checked={exportManifest} onChange={(e) => setExportManifest(e.target.checked)} className="sr-only peer" id="toggle-manifest-export" type="checkbox" />
                     <div className="w-11 h-6 bg-surface-variant peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-on-primary after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-on-primary after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary relative shrink-0"></div>
                   </label>
                 </div>
@@ -874,13 +1002,13 @@ export function CsvImportDialogStitchPage() {
                   </div>
                 </div>
                 <label className="flex items-center gap-3 pt-1 cursor-pointer bg-surface-container-lowest/80 p-2.5 rounded-lg select-none">
-<input defaultChecked className="w-4 h-4 rounded text-primary accent-primary focus:ring-primary cursor-pointer" id="terms-ack" type="checkbox" />
+<input checked={termsAck} onChange={(e) => setTermsAck(e.target.checked)} className="w-4 h-4 rounded text-primary accent-primary focus:ring-primary cursor-pointer" id="terms-ack" type="checkbox" />
                   <span className="text-xs font-semibold text-on-surface">I acknowledge these users will receive operational access according to their assigned roles and institutional risk thresholds.</span>
                 </label>
               </div>
             </div>
             <div className="px-8 py-4 bg-surface-container-low flex flex-col sm:flex-row items-center justify-between gap-3 shadow-[0_-4px_12px_rgba(46,50,48,0.03)]">
-              <button className="w-full sm:w-auto px-4 py-2.5 rounded-lg text-error hover:bg-error-container/40 text-xs font-bold transition-all flex items-center justify-center gap-2" type="button" onClick={() => setSo1(false)}>
+              <button className="w-full sm:w-auto px-4 py-2.5 rounded-lg text-error hover:bg-error-container/40 text-xs font-bold transition-all flex items-center justify-center gap-2" type="button" onClick={() => { setSo1(false); navigate("user-management"); }}>
 <MsIcon name="delete_sweep" className="text-[16px]" />
                 Cancel / Discard
               </button>
@@ -889,7 +1017,7 @@ export function CsvImportDialogStitchPage() {
 <MsIcon name="arrow_back" className="text-[16px]" />
                   Back to Preview
                 </button>
-                <button className="px-6 py-2.5 rounded-lg bg-primary hover:bg-primary/95 text-on-primary text-xs font-bold shadow-md transition-all flex flex-col items-center justify-center group active:scale-[0.99]" id="dispatch-btn" type="button" onClick={() => setSo1(false)}>
+                <button className="px-6 py-2.5 rounded-lg bg-primary hover:bg-primary/95 text-on-primary text-xs font-bold shadow-md transition-all flex flex-col items-center justify-center group active:scale-[0.99]" id="dispatch-btn" type="button" onClick={handleConfirmImport}>
                   <div className="flex items-center gap-2">
                     <span className="font-headline text-sm font-bold tracking-wide">Confirm &amp; Import 138 Users</span>
                     <span className="text-base group-hover:translate-x-1 group-hover:-translate-y-0.5 transition-transform">🚀</span>

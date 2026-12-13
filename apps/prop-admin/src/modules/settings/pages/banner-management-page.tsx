@@ -34,6 +34,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { toast } from "@/hooks/use-toast";
 import {
   Megaphone,
@@ -44,8 +52,8 @@ import {
   ToggleLeft,
   Calendar,
   Layout,
+  ExternalLink,
 } from "lucide-react";
-import { ExternalLink } from "lucide-react";
 
 const POSITION_OPTIONS = ["top", "sidebar", "modal"] as const;
 
@@ -70,23 +78,33 @@ function positionTone(
 }
 
 export function BannerManagementPage() {
-  const { runtime } = usePlatform();
+  const { runtime, navigate } = usePlatform();
   const { openPanel } = useDetailOverlay();
   void runtime;
+  void openPanel;
+  void openViewInNewTab;
   const [tab, setTab] = useState<"announcement" | "marketing">(
     "announcement",
   );
   const [selected, setSelected] = useState<{ type: "announcement" | "marketing"; id: string } | null>(
     null,
   );
-  // Working copies per id (cross-tab safe).
+  // Stateful banners list so created, toggled, and edited banners reflect in the live table.
+  const [createdBanners, setCreatedBanners] = useState<Banner[]>([]);
   const [working, setWorking] = useState<Record<string, Banner>>({});
+  const [composerOpen, setComposerOpen] = useState(false);
+  const [newTitle, setNewTitle] = useState("");
+  const [newContent, setNewContent] = useState("");
+  const [newPosition, setNewPosition] = useState<Banner["position"]>("top");
+  const [newStatus, setNewStatus] = useState<Banner["status"]>("active");
+  const [newStart, setNewStart] = useState(() => new Date().toISOString().slice(0, 10));
+  const [newEnd, setNewEnd] = useState(() => new Date(Date.now() + 30 * 86400_000).toISOString().slice(0, 10));
 
-  const banners = getBanners(tab);
+  const allBanners = [...createdBanners, ...getBanners()].map((b) => working[b.id] ?? b);
+  const bannersForTab = (targetTab: "announcement" | "marketing") =>
+    allBanners.filter((b) => b.type === targetTab);
   const activeBanner = selected
-    ? working[selected.id] ??
-      getBanners().find((b) => b.id === selected.id) ??
-      null
+    ? allBanners.find((b) => b.id === selected.id) ?? null
     : null;
 
   const onRowClick = (b: Banner) => {
@@ -98,20 +116,54 @@ export function BannerManagementPage() {
   };
 
   const updateField = (id: string, patch: Partial<Banner>) => {
+    const base = allBanners.find((b) => b.id === id);
+    if (!base) return;
     setWorking((w) => ({
       ...w,
       [id]: {
-        ...(w[id] ?? getBanners().find((b) => b.id === id)!),
+        ...base,
         ...patch,
       },
     }));
   };
 
-  const onAdd = () =>
+  const onAdd = () => {
+    setNewTitle("");
+    setNewContent("");
+    setNewPosition(tab === "marketing" ? "modal" : "top");
+    setNewStatus("active");
+    setComposerOpen(true);
+  };
+
+  const handleCreateBanner = () => {
+    const title = newTitle.trim();
+    const content = newContent.trim();
+    if (!title || !content) {
+      toast({
+        title: "Missing banner details",
+        description: "Please provide both a headline title and body copy.",
+        variant: "destructive",
+      });
+      return;
+    }
+    const created: Banner = {
+      id: `ban-${Date.now()}`,
+      type: tab,
+      title,
+      content,
+      status: newStatus,
+      position: newPosition,
+      startDate: newStart,
+      endDate: newEnd,
+    };
+    setCreatedBanners((prev) => [created, ...prev]);
+    setSelected({ type: tab, id: created.id });
+    setComposerOpen(false);
     toast({
-      title: "Add banner",
-      description: `Banner composer would open for ${tab} type (demo).`,
+      title: "Banner created",
+      description: `“${created.title}” added to ${tab} banners.`,
     });
+  };
 
   const onToggle = (b: Banner) => {
     const next: Banner["status"] =
@@ -124,6 +176,7 @@ export function BannerManagementPage() {
   };
 
   const onSave = (b: Banner) => {
+    updateField(b.id, b);
     toast({
       title: "Banner saved",
       description: `“${b.title}” updated successfully.`,
@@ -257,29 +310,104 @@ export function BannerManagementPage() {
 
           <TabsContent value="announcement">
             <BannerTabContent
-              banners={getBanners("announcement")}
+              banners={bannersForTab("announcement")}
               columns={columns}
               onRowClick={onRowClick}
               activeBanner={visibleActiveBanner}
               onChange={updateField}
               onSave={onSave}
               onClose={() => setSelected(null)}
+              onOpenBuilder={(id) => navigate("marketing-banner-edit", { id })}
             />
           </TabsContent>
 
           <TabsContent value="marketing">
             <BannerTabContent
-              banners={getBanners("marketing")}
+              banners={bannersForTab("marketing")}
               columns={columns}
               onRowClick={onRowClick}
               activeBanner={visibleActiveBanner}
               onChange={updateField}
               onSave={onSave}
               onClose={() => setSelected(null)}
+              onOpenBuilder={(id) => navigate("marketing-banner-edit", { id })}
             />
           </TabsContent>
         </Tabs>
       </PageContent>
+
+      <Dialog open={composerOpen} onOpenChange={setComposerOpen}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Create {tab === "marketing" ? "Marketing" : "Announcement"} Banner</DialogTitle>
+            <DialogDescription>
+              Configure placement, schedule window, and trader-facing copy for this {tab} banner.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 py-1 text-sm">
+            <div className="space-y-1.5">
+              <Label htmlFor="new-ban-title">Title</Label>
+              <Input
+                id="new-ban-title"
+                placeholder="e.g. Weekend Margin Notice or Q4 Promo"
+                value={newTitle}
+                onChange={(e) => setNewTitle(e.target.value)}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="new-ban-content">Banner Copy</Label>
+              <Textarea
+                id="new-ban-content"
+                rows={3}
+                placeholder="Message displayed to traders…"
+                value={newContent}
+                onChange={(e) => setNewContent(e.target.value)}
+              />
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label>Placement</Label>
+                <Select value={newPosition} onValueChange={(v) => setNewPosition(v as Banner["position"])}>
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {POSITION_OPTIONS.map((opt) => (
+                      <SelectItem key={opt} value={opt} className="capitalize">{opt}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1.5">
+                <Label>Initial Status</Label>
+                <Select value={newStatus} onValueChange={(v) => setNewStatus(v as Banner["status"])}>
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="active">Active</SelectItem>
+                    <SelectItem value="inactive">Inactive (Draft)</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="new-ban-start">Start Date</Label>
+                <Input id="new-ban-start" type="date" value={newStart} onChange={(e) => setNewStart(e.target.value)} />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="new-ban-end">End Date</Label>
+                <Input id="new-ban-end" type="date" value={newEnd} onChange={(e) => setNewEnd(e.target.value)} />
+              </div>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setComposerOpen(false)}>Cancel</Button>
+            <Button onClick={handleCreateBanner}>Create Banner</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </Page>
   );
 }
@@ -292,6 +420,7 @@ function BannerTabContent({
   onChange,
   onSave,
   onClose,
+  onOpenBuilder,
 }: {
   banners: Banner[];
   columns: Column<Banner>[];
@@ -300,6 +429,7 @@ function BannerTabContent({
   onChange: (id: string, patch: Partial<Banner>) => void;
   onSave: (b: Banner) => void;
   onClose: () => void;
+  onOpenBuilder: (id: string) => void;
 }) {
   return (
     <div className="grid gap-4 lg:grid-cols-[1.5fr_1fr]">
@@ -334,6 +464,7 @@ function BannerTabContent({
             onChange={(patch) => onChange(activeBanner.id, patch)}
             onSave={() => onSave(activeBanner)}
             onClose={onClose}
+            onOpenBuilder={() => onOpenBuilder(activeBanner.id)}
           />
         ) : (
           <EmptyState
@@ -353,11 +484,13 @@ function BannerEditor({
   onChange,
   onSave,
   onClose,
+  onOpenBuilder,
 }: {
   banner: Banner;
   onChange: (patch: Partial<Banner>) => void;
   onSave: () => void;
   onClose: () => void;
+  onOpenBuilder: () => void;
 }) {
   const isActive = banner.status === "active";
   return (
@@ -481,7 +614,11 @@ function BannerEditor({
 
       <Separator />
 
-      <div className="flex items-center justify-end gap-2">
+      <div className="flex items-center justify-between gap-2">
+        <Button size="sm" variant="outline" onClick={onOpenBuilder}>
+          <ExternalLink className="h-3.5 w-3.5" />
+          Visual Builder
+        </Button>
         <Button size="sm" onClick={onSave}>
           <Save className="h-3.5 w-3.5" />
           Save Banner

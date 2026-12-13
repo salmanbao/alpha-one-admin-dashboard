@@ -169,7 +169,7 @@ export function ForgotPasswordPage() {
                   value={email}
                   {...emailForm.field("email", email, setEmail)}
                 />
-                <Button className="w-full" disabled={status === "sending"}>
+                <Button type="submit" className="w-full" disabled={status === "sending"}>
                   {status === "sending" ? (
                     <>
                       <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> Sending…

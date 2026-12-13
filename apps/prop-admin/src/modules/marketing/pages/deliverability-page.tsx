@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { toast } from "@/hooks/use-toast";
+import { exportToCsv } from "@/lib/platform/export-utils";
 import { HeartPulse, AlertTriangle, ExternalLink } from "lucide-react";
 import { AreaSeries } from "@/components/platform/charts";
 
@@ -31,7 +32,7 @@ export function DeliverabilityPage() {
   return (
     <Page>
       <PageHeader title="Deliverability Dashboard" description="Per-provider/channel/domain health, 30d trends, alert thresholds, ISP placement hints, recommendations." icon={HeartPulse}
-        actions={<div className="flex gap-2"><Button size="sm" variant="outline" onClick={()=>navigate("deliverability-incidents")}>Incidents (R2-09)</Button><Button size="sm" variant="outline" onClick={()=>toast({title:"Report exported",description:"Deliverability CSV (per domain/provider) exported."})}>Export report</Button></div>} />
+        actions={<div className="flex gap-2"><Button size="sm" variant="outline" onClick={()=>navigate("deliverability-incidents")}>Incidents (R2-09)</Button><Button size="sm" variant="outline" onClick={()=>{ exportToCsv(rows, [{key:"provider",header:"Provider",value:r=>r.provider},{key:"channel",header:"Channel",value:r=>r.channel},{key:"domain",header:"Domain",value:r=>r.domain ?? ""},{key:"sent",header:"Sent 24h",value:r=>r.sent},{key:"delivered",header:"Delivered %",value:r=>r.delivered},{key:"bounce",header:"Bounce %",value:r=>r.bounce},{key:"complaint",header:"Complaint %",value:r=>r.complaint},{key:"reputation",header:"Reputation",value:r=>r.reputation}], `deliverability-${new Date().toISOString().slice(0,10)}.csv`); toast({title:"Report exported",description:"Deliverability CSV downloaded."}); }}>Export report</Button></div>} />
       <PageContent>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
           <MetricCard label="Delivered (24h)" value="98.2%" tone="positive" /><MetricCard label="Bounce rate" value="1.48%" tone="warning" /><MetricCard label="Complaint rate" value="0.09%" tone="positive" /><MetricCard label="Inbox placement (est.)" value="93%" tone="positive" /><MetricCard label="Alerts open" value="2" tone="negative" />

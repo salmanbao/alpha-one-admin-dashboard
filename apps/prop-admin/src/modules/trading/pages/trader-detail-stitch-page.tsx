@@ -67,6 +67,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { toast } from "@/hooks/use-toast";
 import { startImpersonation } from "@/lib/platform/impersonation";
+import { exportToCsv } from "@/lib/platform/export-utils";
 import { cn } from "@/lib/utils";
 
 function MsIconSafe({ name = "more_vert" }: { name?: string }) {
@@ -306,7 +307,31 @@ export function TraderDetailStitchPage() {
             icon="receipt_long"
             title="Payments"
             description="Challenge purchase orders tied to this trader"
-            right={<StitchButton variant="surface" icon="download" onClick={() => toast({ title: "Export ready", description: "Payment history exported to CSV." })}>Export CSV</StitchButton>}
+            right={
+              <StitchButton
+                variant="surface"
+                icon="download"
+                onClick={() => {
+                  const orders = buildOrders(tid).filter((o) => o.traderId === trader.id);
+                  exportToCsv(
+                    orders,
+                    [
+                      { key: "id", header: "Order", value: (o) => o.id },
+                      { key: "challenge", header: "Challenge", value: (o) => o.challenge },
+                      { key: "amount", header: "Amount", value: (o) => o.amount },
+                      { key: "currency", header: "Currency", value: (o) => o.currency },
+                      { key: "method", header: "Method", value: (o) => o.paymentMethod },
+                      { key: "provider", header: "Provider", value: (o) => o.paymentProvider },
+                      { key: "status", header: "Status", value: (o) => o.status },
+                      { key: "createdAt", header: "Date", value: (o) => o.createdAt },
+                    ],
+                    `payments-${trader.id}-${Date.now()}.csv`,
+                  );
+                }}
+              >
+                Export CSV
+              </StitchButton>
+            }
           />
           <StitchTable
             keyOf={(o) => o.id}

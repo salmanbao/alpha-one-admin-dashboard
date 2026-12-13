@@ -390,9 +390,27 @@ export function AccountingInvoicesPage() {
     });
   }
   function handleDownloadPdf(invoice: Invoice) {
+    const body = [
+      `INVOICE ${invoice.id}`,
+      `Trader: ${invoice.trader} <${invoice.email}>`,
+      `Issue Date: ${invoice.issueDate}   Due Date: ${invoice.dueDate}`,
+      `Status: ${invoice.status.toUpperCase()}`,
+      "",
+      ...invoice.lineItems.map((li) => `${li.desc} | qty=${li.qty} | unit=${formatCurrency(li.unit, currency)} | tax=${formatCurrency(li.tax, currency)}`),
+      "",
+      `Total: ${formatCurrency(invoice.total, currency)}`,
+      invoice.notes ? `Notes: ${invoice.notes}` : "",
+    ].join("\n");
+    const blob = new Blob([body], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${invoice.id}.txt`;
+    a.click();
+    URL.revokeObjectURL(url);
     toast({
-      title: "Generating PDF",
-      description: `${invoice.id} download will start shortly (demo).`,
+      title: "Invoice downloaded",
+      description: `${invoice.id}.txt saved.`,
     });
   }
   function confirmCancel(reason: string) {
@@ -786,7 +804,22 @@ export function AccountingInvoicesPage() {
               <Button size="sm" variant="outline" onClick={() => handleDownloadPdf({ ...invoices[0], id: "INV-DRAFT" })}>
                 <Download className="mr-1 h-4 w-4" /> Download PDF
               </Button>
-              <Button size="sm" variant="outline" disabled={!draftTrader.trim()}>
+              <Button size="sm" variant="outline" disabled={!draftTrader.trim()} onClick={() => {
+                handleSend({
+                  ...invoices[0],
+                  id: `INV-NEW-${Date.now().toString().slice(-4)}`,
+                  trader: draftTrader.trim(),
+                  email: draftEmail.trim() || "trader@example.com",
+                  issueDate: draftIssue,
+                  dueDate: draftDue,
+                  notes: draftNotes,
+                  status: "sent",
+                });
+                setCreating(false);
+                setDraftTrader("");
+                setDraftEmail("");
+                setDraftNotes("");
+              }}>
                 <Send className="mr-1 h-4 w-4" /> Send Email
               </Button>
               <Button size="sm" onClick={handleSaveDraft} className="ml-auto">

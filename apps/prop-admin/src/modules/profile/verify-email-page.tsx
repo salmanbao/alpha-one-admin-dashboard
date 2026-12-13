@@ -165,7 +165,7 @@ export function VerifyEmailPage() {
             )}
 
             {status === "sending" && (
-              <Button className="w-full" disabled>
+              <Button type="button" className="w-full" disabled={true}>
                 <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> Sending…
               </Button>
             )}

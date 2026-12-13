@@ -277,15 +277,13 @@ function RichTextEditor({
         </button>
         <Separator orientation="vertical" className="mx-1 h-6" />
         <Popover open={linkOpen} onOpenChange={setLinkOpen}>
-          <PopoverTrigger asChild>
-            <button
-              type="button"
-              className={toolbarButtonClass}
-              title="Insert link"
-              aria-label="Insert link"
-            >
-              <Link2 className="h-3.5 w-3.5" />
-            </button>
+          <PopoverTrigger
+            type="button"
+            className={toolbarButtonClass}
+            title="Insert link"
+            aria-label="Insert link"
+          >
+            <Link2 className="h-3.5 w-3.5" />
           </PopoverTrigger>
           <PopoverContent className="w-80 p-3" align="start">
             <div className="space-y-2">

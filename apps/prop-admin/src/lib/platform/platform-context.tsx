@@ -36,6 +36,8 @@ import { parseUserOverrides } from "@/lib/platform/validation";
 /* Router (client-side view state)                                     */
 /* ------------------------------------------------------------------ */
 
+export type ViewId = string;
+
 export interface RouterState {
   view: string;
   params: Record<string, string>;

@@ -113,7 +113,7 @@ export function WebhooksPage() {
     { key:"url", header:"Endpoint", sortValue:e=>e.url, cell:e=> <span className="font-mono text-xs" title={e.lastError}>{hostPath(e.url)}</span> },
     { key:"status", header:"Status", cell:e=> <StatusBadge tone={e.status==="active"?"success":e.status==="failing"||e.status==="autopaused"?"danger":"muted"}>{e.status==="autopaused"?"Paused (auto)":e.status==="failing"?"Failing":e.status}</StatusBadge> },
     { key:"evs", header:"Events subscribed", cell:e=> (
-      <Popover><PopoverTrigger asChild><button type="button" className="text-xs underline decoration-dotted">{e.events.length} events</button></PopoverTrigger>
+      <Popover><PopoverTrigger type="button" className="text-xs underline decoration-dotted">{e.events.length} events</PopoverTrigger>
         <PopoverContent className="w-64 space-y-0.5 p-2">{e.events.map(x=><div key={x} className="font-mono text-[10px]">{x}</div>)}</PopoverContent></Popover>
     )},
     { key:"rate", header:"Success 24h", sortValue:e=>e.success24h, cell:e=> <div className="w-24"><div className="flex justify-between text-[10px]"><span className={e.success24h<90?"text-destructive":""}>{e.success24h}%</span></div><Progress value={e.success24h} className="h-1.5" /></div> },
@@ -238,7 +238,12 @@ export function WebhooksPage() {
 
                 <div className="flex justify-between">
                   <Button variant="outline" size="sm" onClick={()=>{ patch(ep.id,{status:ep.status==="paused"||ep.status==="autopaused"?"active":"paused"}); toast({title:ep.status==="active"?"Endpoint paused":"Endpoint resumed"}); }}>{ep.status==="active"?<><Pause className="mr-1 h-3.5 w-3.5" />Pause endpoint</>:<><Play className="mr-1 h-3.5 w-3.5" />Resume endpoint</>}</Button>
-                  <Button variant="ghost" size="sm" onClick={()=>toast({title:"Test event sent",description:`Ping delivered to ${hostPath(ep.url)} (200, 94ms).`})}><Send className="mr-1 h-3.5 w-3.5" />Test send</Button>
+                  <Button variant="ghost" size="sm" onClick={() => {
+                    const testDelivery: Delivery = { id: `d${Date.now()}`, ts: new Date().toISOString(), event: "webhook.ping", code: 200, ms: 94, attempt: 1 };
+                    patch(ep.id, { deliveries: [testDelivery, ...ep.deliveries] });
+                    recordAudit({ action: "webhook.test_send", entity: "webhook-endpoint", entityId: ep.id, summary: `Sent test ping to ${hostPath(ep.url)} (200 OK).`, module: "settings" });
+                    toast({ title: "Test event sent", description: `Ping delivered to ${hostPath(ep.url)} (200, 94ms).` });
+                  }}><Send className="mr-1 h-3.5 w-3.5" />Test send</Button>
                 </div>
               </div>
             </>);

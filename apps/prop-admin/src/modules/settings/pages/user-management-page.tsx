@@ -535,7 +535,7 @@ export function UserManagementPage() {
                       Manage Role Access
                     </Button>
                   ) : (
-                    <Button size="sm" variant="outline" onClick={() => { setViewUser(null); navigate("traders"); }}>
+                    <Button size="sm" variant="outline" onClick={() => { setViewUser(null); navigate("trading-traders"); }}>
                       Open Trader Directory
                     </Button>
                   )}

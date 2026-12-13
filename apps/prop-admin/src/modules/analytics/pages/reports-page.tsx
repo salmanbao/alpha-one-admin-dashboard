@@ -79,9 +79,12 @@ export function ReportsPage() {
   );
   // Reports requested in this session — prepended once the mock POST resolves.
   const [requested, setRequested] = useState<Report[]>([]);
+  const [downloadedIds, setDownloadedIds] = useState<Set<string>>(new Set());
   const [requesting, setRequesting] = useState(false);
 
-  const list = [...requested, ...(data ?? [])];
+  const list = [...requested, ...(data ?? [])].map((r) =>
+    downloadedIds.has(r.id) ? { ...r, status: "downloaded" as const } : r
+  );
   const ready = list.filter((r) => r.status === "ready").length;
   const processing = list.filter((r) => r.status === "processing").length;
 
@@ -184,7 +187,24 @@ export function ReportsPage() {
                     </p>
                   </div>
                   {r.status === "ready" && (
-                    <Button size="sm" variant="outline" onClick={() => toast({ title: "Download started", description: `${r.name} (${r.format}) downloading…` })}>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        const content = r.format === "CSV"
+                          ? `id,name,type,date_range,requested_by\n${r.id},"${r.name}",${r.type},"${r.dateRange}","${r.requestedBy}"`
+                          : `${r.name} (${r.id})\nCategory: ${r.type}\nRange: ${r.dateRange}\nRequested by: ${r.requestedBy}`;
+                        const blob = new Blob([content], { type: r.format === "CSV" ? "text/csv;charset=utf-8" : "text/plain;charset=utf-8" });
+                        const url = URL.createObjectURL(blob);
+                        const a = document.createElement("a");
+                        a.href = url;
+                        a.download = `${r.id.toLowerCase()}-${r.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.${r.format === "CSV" ? "csv" : "txt"}`;
+                        a.click();
+                        URL.revokeObjectURL(url);
+                        setDownloadedIds((prev) => new Set(prev).add(r.id));
+                        toast({ title: "Report downloaded", description: `${r.name} (${r.format}) saved.` });
+                      }}
+                    >
                       <Download className="mr-1 h-3.5 w-3.5" /> Download
                     </Button>
                   )}

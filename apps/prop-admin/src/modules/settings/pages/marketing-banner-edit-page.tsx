@@ -529,31 +529,29 @@ export function MarketingBannerEditPage() {
             {/* Scheduling — collapsible (starts collapsed per spec) */}
             <Collapsible open={scheduleOpen} onOpenChange={setScheduleOpen}>
               <section className="rounded-lg border bg-card p-4">
-                <CollapsibleTrigger asChild>
-                  <button
-                    type="button"
-                    className="flex w-full items-center justify-between gap-2 text-left"
-                  >
-                    <div className="flex items-start gap-2">
-                      <div className="mt-0.5 rounded-md bg-muted/60 p-1.5">
-                        <Calendar className="h-4 w-4 text-foreground" />
-                      </div>
-                      <div>
-                        <h2 className="text-sm font-semibold text-foreground">
-                          Scheduling
-                        </h2>
-                        <p className="mt-0.5 text-xs text-muted-foreground">
-                          Optional — when the banner is visible. Defaults to
-                          always-on.
-                        </p>
-                      </div>
+                <CollapsibleTrigger
+                  type="button"
+                  className="flex w-full items-center justify-between gap-2 text-left"
+                >
+                  <div className="flex items-start gap-2">
+                    <div className="mt-0.5 rounded-md bg-muted/60 p-1.5">
+                      <Calendar className="h-4 w-4 text-foreground" />
                     </div>
-                    {scheduleOpen ? (
-                      <ChevronDown className="h-4 w-4 text-muted-foreground" />
-                    ) : (
-                      <ChevronRight className="h-4 w-4 text-muted-foreground" />
-                    )}
-                  </button>
+                    <div>
+                      <h2 className="text-sm font-semibold text-foreground">
+                        Scheduling
+                      </h2>
+                      <p className="mt-0.5 text-xs text-muted-foreground">
+                        Optional — when the banner is visible. Defaults to
+                        always-on.
+                      </p>
+                    </div>
+                  </div>
+                  {scheduleOpen ? (
+                    <ChevronDown className="h-4 w-4 text-muted-foreground" />
+                  ) : (
+                    <ChevronRight className="h-4 w-4 text-muted-foreground" />
+                  )}
                 </CollapsibleTrigger>
                 <CollapsibleContent>
                   <div className="mt-4 grid gap-4 md:grid-cols-2">
@@ -597,30 +595,28 @@ export function MarketingBannerEditPage() {
             {/* Targeting — collapsible */}
             <Collapsible open={targetingOpen} onOpenChange={setTargetingOpen}>
               <section className="rounded-lg border bg-card p-4">
-                <CollapsibleTrigger asChild>
-                  <button
-                    type="button"
-                    className="flex w-full items-center justify-between gap-2 text-left"
-                  >
-                    <div className="flex items-start gap-2">
-                      <div className="mt-0.5 rounded-md bg-muted/60 p-1.5">
-                        <Target className="h-4 w-4 text-foreground" />
-                      </div>
-                      <div>
-                        <h2 className="text-sm font-semibold text-foreground">
-                          Targeting
-                        </h2>
-                        <p className="mt-0.5 text-xs text-muted-foreground">
-                          Optional — narrow who sees this banner.
-                        </p>
-                      </div>
+                <CollapsibleTrigger
+                  type="button"
+                  className="flex w-full items-center justify-between gap-2 text-left"
+                >
+                  <div className="flex items-start gap-2">
+                    <div className="mt-0.5 rounded-md bg-muted/60 p-1.5">
+                      <Target className="h-4 w-4 text-foreground" />
                     </div>
-                    {targetingOpen ? (
-                      <ChevronDown className="h-4 w-4 text-muted-foreground" />
-                    ) : (
-                      <ChevronRight className="h-4 w-4 text-muted-foreground" />
-                    )}
-                  </button>
+                    <div>
+                      <h2 className="text-sm font-semibold text-foreground">
+                        Targeting
+                      </h2>
+                      <p className="mt-0.5 text-xs text-muted-foreground">
+                        Optional — narrow who sees this banner.
+                      </p>
+                    </div>
+                  </div>
+                  {targetingOpen ? (
+                    <ChevronDown className="h-4 w-4 text-muted-foreground" />
+                  ) : (
+                    <ChevronRight className="h-4 w-4 text-muted-foreground" />
+                  )}
                 </CollapsibleTrigger>
                 <CollapsibleContent>
                   <div className="mt-4 grid gap-4">

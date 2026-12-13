@@ -15,6 +15,7 @@ import { StatusBadge } from "@/components/platform/status";
 import { getTenantKyc, getTenantTraders, hashStr } from "@/lib/platform/mock-data";
 import { AlertTriangle, Send, Flag, CheckCircle2, Clock, ShieldAlert } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
+import { recordAudit } from "@/lib/audit";
 
 interface KycRejectedItem {
   id: string;
@@ -71,6 +72,7 @@ export function KycRejectedQueuePage() {
   const tid = runtime.tenant?.id ?? "platform";
   const items = buildRejected(tid);
   const [notifiedIds, setNotifiedIds] = useState<Set<string>>(new Set());
+  const [escalatedIds, setEscalatedIds] = useState<Set<string>>(new Set());
 
   const flagged = items.filter((i) => i.flaggedSuspicious);
   const totalResubs = items.reduce((s, i) => s + i.resubmissions, 0);
@@ -126,6 +128,9 @@ export function KycRejectedQueuePage() {
           {r.flaggedSuspicious && (
             <StatusBadge tone="danger"><Flag className="h-3 w-3" /> Suspicious</StatusBadge>
           )}
+          {escalatedIds.has(r.id) && (
+            <StatusBadge tone="warning"><ShieldAlert className="h-3 w-3" /> Escalated</StatusBadge>
+          )}
           {(notifiedIds.has(r.id) || r.notifiedTrader) && (
             <StatusBadge tone="success"><Send className="h-3 w-3" /> Notified</StatusBadge>
           )}
@@ -141,8 +146,25 @@ export function KycRejectedQueuePage() {
             <Send className="h-3 w-3 mr-1" /> Notify
           </Button>
           {r.flaggedSuspicious && (
-            <Button size="sm" variant="outline" className="text-xs text-amber-700 border-amber-300" onClick={() => toast({ title: "Flagged for review", description: `Case ${r.id} escalated to compliance lead.` })}>
-              <ShieldAlert className="h-3 w-3 mr-1" /> Escalate
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={escalatedIds.has(r.id)}
+              className="text-xs text-amber-700 border-amber-300"
+              onClick={() => {
+                setEscalatedIds((prev) => new Set(prev).add(r.id));
+                recordAudit({
+                  action: "kyc.rejected.escalate",
+                  entity: "kyc-case",
+                  entityId: r.id,
+                  summary: `Escalated suspicious rejected KYC case ${r.id} (${r.traderName}) to compliance lead.`,
+                  severity: "warning",
+                  module: "kyc",
+                });
+                toast({ title: "Escalated to compliance lead", description: `Case ${r.id} locked for compliance lead review.` });
+              }}
+            >
+              <ShieldAlert className="h-3 w-3 mr-1" /> {escalatedIds.has(r.id) ? "Escalated" : "Escalate"}
             </Button>
           )}
         </div>

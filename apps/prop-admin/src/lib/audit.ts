@@ -90,11 +90,19 @@ export interface RecordAuditInput {
   /** Short past-tense action, e.g. "Approved payout" (matches seed style). */
   action: string;
   /** Entity kind, e.g. "payout" — also the default `module` (seed style). */
-  entity: string;
+  entity?: string;
+  entityType?: string;
+  resource?: string;
+  target?: string;
   entityId?: string;
   /** Human-readable one-liner shown in the audit table. */
-  summary: string;
-  severity?: AuditEntry["severity"];
+  summary?: string;
+  detail?: string;
+  details?: string;
+  reason?: string;
+  result?: string;
+  metadata?: Record<string, unknown>;
+  severity?: AuditEntry["severity"] | "high" | "medium" | "low";
   /** Audit-log filter vocabulary; defaults to `entity`. */
   module?: string;
   /** Override the context actor (rare — prefer setAuditContext). */
@@ -103,20 +111,88 @@ export interface RecordAuditInput {
   tenantId?: string;
 }
 
+function normalizeAuditSeverity(
+  sev?: RecordAuditInput["severity"],
+): AuditEntry["severity"] {
+  if (sev === "critical" || sev === "high") return "critical";
+  if (sev === "warning" || sev === "medium") return "warning";
+  return "info";
+}
+
 /** Record a session audit entry (the single write path for the trail). */
-export function recordAudit(input: RecordAuditInput): AuditEntry {
+export function recordAudit(input: RecordAuditInput): AuditEntry;
+export function recordAudit(
+  action: string,
+  meta?: Record<string, unknown>,
+): AuditEntry;
+export function recordAudit(
+  action: string,
+  entity: string,
+  entityId?: string,
+  summaryOrMeta?: string | Record<string, unknown>,
+): AuditEntry;
+export function recordAudit(
+  inputOrAction: RecordAuditInput | string,
+  entityOrMeta?: string | Record<string, unknown>,
+  entityId?: string,
+  summaryOrMeta?: string | Record<string, unknown>,
+): AuditEntry {
   hydrateSessionAudit();
+
+  let resolvedInput: RecordAuditInput;
+  if (typeof inputOrAction === "string") {
+    if (typeof entityOrMeta === "string") {
+      const summary =
+        typeof summaryOrMeta === "string"
+          ? summaryOrMeta
+          : summaryOrMeta
+          ? JSON.stringify(summaryOrMeta)
+          : inputOrAction;
+      resolvedInput = {
+        action: inputOrAction,
+        entity: entityOrMeta,
+        entityId,
+        summary,
+      };
+    } else {
+      resolvedInput = {
+        action: inputOrAction,
+        entity: "operation",
+        summary: entityOrMeta
+          ? `${inputOrAction} (${JSON.stringify(entityOrMeta)})`
+          : inputOrAction,
+      };
+    }
+  } else {
+    resolvedInput = inputOrAction;
+  }
+
+  const entity =
+    resolvedInput.entity ??
+    resolvedInput.entityType ??
+    resolvedInput.resource ??
+    resolvedInput.target ??
+    "operation";
+  const summary =
+    resolvedInput.summary ??
+    resolvedInput.detail ??
+    resolvedInput.details ??
+    resolvedInput.reason ??
+    (resolvedInput.metadata
+      ? `${resolvedInput.action} (${JSON.stringify(resolvedInput.metadata)})`
+      : resolvedInput.action);
+
   const entry: AuditEntry = {
     id: `ses-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
     timestamp: new Date().toISOString(),
-    actor: input.actor ?? context.actor,
-    action: input.action,
-    entity: input.entity,
-    entityId: input.entityId,
-    summary: input.summary,
-    severity: input.severity ?? "info",
-    module: input.module ?? input.entity,
-    tenantId: input.tenantId ?? context.tenantId,
+    actor: resolvedInput.actor ?? context.actor,
+    action: resolvedInput.action,
+    entity,
+    entityId: resolvedInput.entityId,
+    summary,
+    severity: normalizeAuditSeverity(resolvedInput.severity),
+    module: resolvedInput.module ?? entity,
+    tenantId: resolvedInput.tenantId ?? context.tenantId,
   };
   sessionEntries = [...sessionEntries, entry];
   persist();

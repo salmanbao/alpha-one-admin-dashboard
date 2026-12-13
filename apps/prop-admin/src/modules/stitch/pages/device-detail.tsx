@@ -13,22 +13,236 @@
 
 import * as React from "react";
 import { MsIcon } from "@/components/stitch/stitch";
+import { useEscapeKey } from "@/hooks/use-escape-key";
+import { toast } from "@/hooks/use-toast";
+import { recordAudit } from "@/lib/audit";
+import { exportToCsv } from "@/lib/platform/export-utils";
 import { usePlatform } from "@/lib/platform/platform-context";
+
+const DEVICE_SESSIONS_INIT = [
+  {
+    id: "sess_01JWM48AK927QW",
+    badge: "ACTIVE SESSION NOW",
+    category: "Active Sessions",
+    timestamp: "Today, May 18, 2025 · 14:14:08 UTC",
+    title: "SSO WebAuthn Authenticated (FIDO2 Level 3)",
+    subtitle: "Physical hardware security module response confirmed within 42ms envelope.",
+    trader: "Elena Althaus",
+    email: "e.althaus@alphacapital.internal",
+    ip: "84.115.19.42",
+    geo: "Frankfurt am Main, DE · AS3320 Deutsche Telekom AG",
+    active: true,
+    tone: "primary" as const,
+  },
+  {
+    id: "sess_01JWM21BK104AZ",
+    badge: "Rotated / Expired",
+    category: "Active Sessions",
+    timestamp: "Today, May 18, 2025 · 08:30:19 UTC",
+    title: "Passkey Biometric Unlock (Touch ID)",
+    subtitle: "Desk morning session startup authentication token issued.",
+    trader: "Elena Althaus",
+    email: "e.althaus@alphacapital.internal",
+    ip: "84.115.19.42",
+    geo: "Graceful Logout",
+    active: false,
+    tone: "neutral" as const,
+  },
+  {
+    id: "sess_01JWKB9418PA90",
+    badge: "Privilege Shift",
+    category: "Privilege Escalations",
+    timestamp: "Yesterday, May 17, 2025 · 16:45:00 UTC",
+    title: "Multi-Account Switch to Trader Ops Workspace",
+    subtitle: "Dual-signoff routine audit session initiated by Chief Risk Officer.",
+    trader: "Marcus Vance (CRO · Level 4 Ops)",
+    email: "m.vance@alphacapital.internal",
+    ip: "84.115.19.42",
+    geo: "Audit Marked",
+    active: true,
+    tone: "tertiary" as const,
+  },
+  {
+    id: "sess_01JWK88109FIDO",
+    badge: "Hardware Attested",
+    category: "Active Sessions",
+    timestamp: "May 15, 2025 · 09:12:44 UTC",
+    title: "Hardware Token Signature Check (YubiKey 5C NFC)",
+    subtitle: "Periodic desk cryptographic challenge passed successfully.",
+    trader: "Elena Althaus",
+    email: "e.althaus@alphacapital.internal",
+    ip: "84.115.19.42",
+    geo: "Hardware Attested",
+    active: false,
+    tone: "neutral" as const,
+  },
+  {
+    id: "sess_01JWJ77102ROAM",
+    badge: "Network Re-Route",
+    category: "IP Shifts & Roaming",
+    timestamp: "May 12, 2025 · 19:40:22 UTC",
+    title: "Network Interface Roaming (Wi-Fi → Corporate 10GbE Fiber)",
+    subtitle: "Automatic interface transition logged without socket disconnect.",
+    trader: "Elena Althaus",
+    email: "e.althaus@alphacapital.internal",
+    ip: "194.26.29.112 → 84.115.19.42",
+    geo: "Non-disruptive roaming",
+    active: false,
+    tone: "neutral" as const,
+  },
+];
 
 export function DeviceDetailStitchPage() {
   const [so0, setSo0] = React.useState(false);
   const [so1, setSo1] = React.useState(false);
   const { navigate } = usePlatform();
+  const [deviceStatus, setDeviceStatus] = React.useState<"online" | "trusted" | "blocked">("online");
+  const [copiedHash, setCopiedHash] = React.useState(false);
+  const [searchQuery, setSearchQuery] = React.useState("");
+  const [eventFilter, setEventFilter] = React.useState("All Events (48)");
+  const [sessions, setSessions] = React.useState(DEVICE_SESSIONS_INIT);
+  const [showMore, setShowMore] = React.useState(false);
+  const [quarantineCategory, setQuarantineCategory] = React.useState("Suspicious Multi-Operator Access / Potential Credential Compromise");
+  const [regulatoryMemo, setRegulatoryMemo] = React.useState("Routine forensic scan identified concurrent operator session privilege shifting. Placing terminal under temporary quarantine pending physical audit ref #INC-9481-FRA.");
+  const [auditReason, setAuditReason] = React.useState("");
+  const [notifyOperators, setNotifyOperators] = React.useState(true);
+
+  useEscapeKey(so0, () => setSo0(false));
+  useEscapeKey(so1, () => setSo1(false));
+
+  const visibleSessions = React.useMemo(() => {
+    const base = showMore
+      ? [
+          ...sessions,
+          {
+            id: "sess_01JWH12044TLS",
+            badge: "TLS Cert Renewal",
+            category: "Privilege Escalations",
+            timestamp: "May 09, 2025 · 07:05:11 UTC",
+            title: "mTLS Hardware Certificate Auto-Rotation",
+            subtitle: "Zero-downtime certificate rotation verified by HSM Enclave.",
+            trader: "Elena Althaus",
+            email: "e.althaus@alphacapital.internal",
+            ip: "84.115.19.42",
+            geo: "Frankfurt Edge 02",
+            active: false,
+            tone: "neutral" as const,
+          },
+        ]
+      : sessions;
+    return base.filter((s) => {
+      const matchesCat =
+        eventFilter.startsWith("All Events") ||
+        (eventFilter === "Active Sessions" && s.active) ||
+        s.category === eventFilter;
+      const q = searchQuery.trim().toLowerCase();
+      const matchesQ =
+        !q ||
+        s.title.toLowerCase().includes(q) ||
+        s.trader.toLowerCase().includes(q) ||
+        s.id.toLowerCase().includes(q) ||
+        s.ip.toLowerCase().includes(q);
+      return matchesCat && matchesQ;
+    });
+  }, [sessions, showMore, eventFilter, searchQuery]);
+
+  const handleCopyHash = () => {
+    navigator.clipboard?.writeText("fp_94a7c88b432e021fa09cd3491bc01ae4").catch(() => undefined);
+    setCopiedHash(true);
+    toast({ title: "Fingerprint copied", description: "fp_94a7c88b432e021fa09cd3491bc01ae4 copied to clipboard." });
+    setTimeout(() => setCopiedHash(false), 1800);
+  };
+
+  const handleExportCsv = () => {
+    exportToCsv(
+      visibleSessions,
+      [
+        { key: "id", header: "Session ID" },
+        { key: "timestamp", header: "Timestamp" },
+        { key: "badge", header: "Status" },
+        { key: "title", header: "Event" },
+        { key: "trader", header: "Operator" },
+        { key: "ip", header: "IP Address" },
+      ],
+      "device_fp_94a7c88b_sessions",
+    );
+    recordAudit({
+      action: "Exported device audit CSV",
+      entity: "device",
+      entityId: "fp_94a7c88b432e021fa09cd3491bc01ae4",
+      summary: `Exported ${visibleSessions.length} session audit records`,
+    });
+    toast({ title: "Audit trail exported", description: `${visibleSessions.length} session records saved to CSV.` });
+  };
+
+  const handleMarkTrusted = () => {
+    setDeviceStatus("trusted");
+    recordAudit({
+      action: "Marked device trusted",
+      entity: "device",
+      entityId: "fp_94a7c88b432e021fa09cd3491bc01ae4",
+      summary: "Promoted workstation fingerprint to Trusted Corporate Hardware allowlist",
+    });
+    toast({ title: "Device marked as trusted", description: "Fingerprint allowlisted for LD4 Frankfurt desk." });
+  };
+
+  const handleTerminateSession = (sessionId: string) => {
+    setSessions((prev) =>
+      prev.map((s) => (s.id === sessionId ? { ...s, active: false, badge: "Terminated" } : s)),
+    );
+    recordAudit({
+      action: "Terminated device session",
+      entity: "session",
+      entityId: sessionId,
+      summary: `Revoked active session ${sessionId} on fp_94a7c88b432e021fa09cd3491bc01ae4`,
+    });
+    toast({ title: "Session terminated", description: `${sessionId} invalidated in Redis cluster.` });
+  };
+
+  const handleBlockDevice = () => {
+    setDeviceStatus("blocked");
+    setSessions((prev) => prev.map((s) => ({ ...s, active: false, badge: "Quarantined" })));
+    setSo0(false);
+    recordAudit({
+      action: "Blocked and quarantined device",
+      entity: "device",
+      entityId: "fp_94a7c88b432e021fa09cd3491bc01ae4",
+      severity: "critical",
+      summary: `${quarantineCategory}: ${regulatoryMemo.slice(0, 90)}`,
+    });
+    toast({
+      title: "Device blocked & quarantined",
+      description: "fp_94a7c88b432e021fa09cd3491bc01ae4 isolated across LD4/NY4/TY3 gateways.",
+      variant: "destructive",
+    });
+  };
+
+  const handleForceLogoutAll = () => {
+    setSessions((prev) => prev.map((s) => (s.active ? { ...s, active: false, badge: "Force Logged Out" } : s)));
+    setSo1(false);
+    recordAudit({
+      action: "Force logged out all device sessions",
+      entity: "device",
+      entityId: "fp_94a7c88b432e021fa09cd3491bc01ae4",
+      severity: "warning",
+      summary: `Revoked all active sessions (${auditReason.trim() || "Immediate desk security termination"})${notifyOperators ? " · operators notified" : ""}`,
+    });
+    toast({
+      title: "All sessions terminated",
+      description: "Active bearer tokens flushed from Redis cluster.",
+      variant: "destructive",
+    });
+  };
 
   return (
     <>
       <div className="flex flex-col w-full space-y-6">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 bg-surface-container-low px-5 py-3 rounded-xl shadow-sm">
           <div className="flex items-center gap-2.5 text-xs text-on-surface-variant font-medium min-w-0">
-            <a className="inline-flex items-center gap-1.5 text-primary hover:text-on-surface transition-colors font-semibold" href="#" onClick={() => setSo1(true)}>
+            <button className="inline-flex items-center gap-1.5 text-primary hover:text-on-surface transition-colors font-semibold" type="button" onClick={() => navigate("device-activities")}>
 <MsIcon name="arrow_back" className="text-[17px]" />
               <span>Device Activities</span>
-            </a>
+            </button>
             <span className="text-outline-variant font-light">/</span>
             <span className="text-tsc">Audit Trail</span>
             <span className="text-outline-variant font-light">/</span>
@@ -56,36 +270,36 @@ export function DeviceDetailStitchPage() {
                 <h1 className="font-headline font-semibold text-xl text-on-surface tracking-tight">Institutional Terminal Signature</h1>
                 <div className="flex items-center gap-1.5 bg-surface-container-highest px-2.5 py-1 rounded-lg">
                   <span className="font-mono text-xs text-on-surface font-semibold selection:bg-primary-fixed">fp_94a7c88b432e021fa09cd3491bc01ae4</span>
-                  <button className="text-tsc hover:text-on-surface p-0.5 rounded transition-colors" id="copy-btn" title="Copy Fingerprint Hash"><MsIcon name="content_copy" className="text-[15px]" /></button>
+                  <button className="text-tsc hover:text-on-surface p-0.5 rounded transition-colors" id="copy-btn" title="Copy Fingerprint Hash" type="button" onClick={handleCopyHash}><MsIcon name={copiedHash ? "check" : "content_copy"} className="text-[15px]" /></button>
                 </div>
               </div>
               <div className="flex flex-wrap items-center gap-2 text-xs">
                 <span className="px-2.5 py-1 rounded-md bg-secondary-fixed text-on-secondary-fixed font-mono text-[11px] font-semibold tracking-wide">WEB_SOCKET_FINGERPRINT_V4</span>
                 <span className="px-2.5 py-1 rounded-md bg-primary/10 text-primary font-bold text-[11px] tracking-wider uppercase">DESKTOP WORKSTATION</span>
                 <span className="px-2.5 py-1 rounded-md bg-surface-container text-on-surface-variant font-medium">macOS Sequoia 15.3 (Apple Silicon M3 Max)</span>
-                <span className="px-2.5 py-1 rounded-md bg-primary-fixed text-on-primary-fixed font-bold tracking-tight inline-flex items-center gap-1">
+                <span className={`px-2.5 py-1 rounded-md font-bold tracking-tight inline-flex items-center gap-1 ${deviceStatus === "blocked" ? "bg-error-container text-on-error-container" : "bg-primary-fixed text-on-primary-fixed"}`}>
 <MsIcon name="shield" className="text-[14px]" />
-                  REPUTATION: 94/100 (LOW RISK)
+                  {deviceStatus === "blocked" ? "STATUS: QUARANTINED / BLOCKED" : deviceStatus === "trusted" ? "REPUTATION: 99/100 (TRUSTED HARDWARE)" : "REPUTATION: 94/100 (LOW RISK)"}
                 </span>
               </div>
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2 self-start xl:self-center">
-            <button className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-surface-container text-on-surface text-xs font-semibold hover:bg-surface-container-high transition-colors shadow-sm">
+            <button className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-surface-container text-on-surface text-xs font-semibold hover:bg-surface-container-high transition-colors shadow-sm" type="button" onClick={handleExportCsv}>
 <MsIcon name="download" className="text-[17px]" />
               <span>Export CSV</span>
             </button>
-            <button className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-surface-container text-on-surface text-xs font-semibold hover:bg-surface-container-high transition-colors shadow-sm">
+            <button className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-surface-container text-on-surface text-xs font-semibold hover:bg-surface-container-high transition-colors shadow-sm" type="button" onClick={() => setSo1(true)}>
 <MsIcon name="power_settings_new" className="text-[17px]" />
               <span>Force Logout All</span>
             </button>
-            <button className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-primary text-on-primary text-xs font-semibold hover:opacity-95 transition-opacity shadow-sm">
+            <button className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-primary text-on-primary text-xs font-semibold hover:opacity-95 transition-opacity shadow-sm" type="button" onClick={handleMarkTrusted}>
 <MsIcon name="verified_user" className="text-[17px]" />
-              <span>Mark as Trusted</span>
+              <span>{deviceStatus === "trusted" ? "Trusted Device" : "Mark as Trusted"}</span>
             </button>
-            <button className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-error-container text-on-error-container text-xs font-bold hover:bg-error hover:text-on-error transition-colors shadow-sm" onClick={() => setSo0(true)}>
+            <button className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-error-container text-on-error-container text-xs font-bold hover:bg-error hover:text-on-error transition-colors shadow-sm" type="button" onClick={() => setSo0(true)}>
 <MsIcon name="block" className="text-[17px]" />
-              <span>Block Device</span>
+              <span>{deviceStatus === "blocked" ? "Device Blocked" : "Block Device"}</span>
             </button>
           </div>
         </div>
@@ -161,9 +375,9 @@ export function DeviceDetailStitchPage() {
               <div className="flex items-center gap-2">
                 <div className="relative">
 <MsIcon name="filter_list" className="absolute left-2.5 top-1/2 -translate-y-1/2 text-tsc text-[16px]" />
-<input className="pl-8 pr-3 py-1.5 text-xs bg-surface-container rounded-lg text-on-surface placeholder:text-tsc focus:outline-none focus:ring-1 focus:ring-primary w-36 sm:w-44" placeholder="Filter audit trail..." type="text" />
+<input className="pl-8 pr-3 py-1.5 text-xs bg-surface-container rounded-lg text-on-surface placeholder:text-tsc focus:outline-none focus:ring-1 focus:ring-primary w-36 sm:w-44" placeholder="Filter audit trail..." type="text" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} />
                 </div>
-                <select className="text-xs bg-surface-container text-on-surface px-2.5 py-1.5 rounded-lg focus:outline-none focus:ring-1 focus:ring-primary">
+                <select className="text-xs bg-surface-container text-on-surface px-2.5 py-1.5 rounded-lg focus:outline-none focus:ring-1 focus:ring-primary" value={eventFilter} onChange={(e) => setEventFilter(e.target.value)}>
                   <option>All Events (48)</option>
                   <option>Active Sessions</option>
                   <option>IP Shifts &amp; Roaming</option>
@@ -172,165 +386,56 @@ export function DeviceDetailStitchPage() {
               </div>
             </div>
             <div className="relative pl-6 space-y-6 before:content-[''] before:absolute before:left-2.5 before:top-3 before:bottom-3 before:w-0.5 before:bg-surface-container-highest">
-              <div className="relative group">
-                <div className="absolute -left-[27px] top-1.5 w-3.5 h-3.5 rounded-full bg-primary-fixed border-2 border-primary flex items-center justify-center">                  <span className="w-1.5 h-1.5 rounded-full bg-primary"></span></div>
-                <div className="bg-surface-container p-4 rounded-xl shadow-xs space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <span className="px-2 py-0.5 rounded bg-primary text-on-primary text-[10px] font-bold tracking-wider uppercase">ACTIVE SESSION NOW</span>
-                      <span className="text-xs font-mono font-semibold text-tsc">Today, May 18, 2025 · 14:14:08 UTC</span>
+              {visibleSessions.map((sess) => (
+                <div key={sess.id} className="relative group">
+                  <div className={`absolute -left-[27px] top-1.5 w-3.5 h-3.5 rounded-full border-2 flex items-center justify-center ${sess.tone === "primary" ? "bg-primary-fixed border-primary" : sess.tone === "tertiary" ? "bg-tertiary-fixed border-tertiary" : "bg-surface-container-high border-tsc"}`}>
+                    <span className={`w-1.5 h-1.5 rounded-full ${sess.tone === "primary" ? "bg-primary" : sess.tone === "tertiary" ? "bg-tertiary" : "bg-tsc"}`}></span>
+                  </div>
+                  <div className="bg-surface-container p-4 rounded-xl shadow-xs space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span className={`px-2 py-0.5 rounded text-[10px] font-bold tracking-wider uppercase ${sess.active && sess.tone === "primary" ? "bg-primary text-on-primary" : sess.tone === "tertiary" ? "bg-tertiary-fixed text-on-tertiary-fixed" : "bg-surface-container-high text-tsc"}`}>{sess.badge}</span>
+                        <span className="text-xs font-mono font-semibold text-tsc">{sess.timestamp}</span>
+                      </div>
+                      {sess.active ? (
+                        <button className="text-[11px] font-bold text-error bg-error-container px-2.5 py-1 rounded-md hover:bg-error hover:text-on-error transition-colors" type="button" onClick={() => handleTerminateSession(sess.id)}>Terminate Session</button>
+                      ) : (
+                        <span className="text-[11px] font-mono text-tsc">{sess.geo}</span>
+                      )}
                     </div>
-                    <button className="text-[11px] font-bold text-error bg-error-container px-2.5 py-1 rounded-md hover:bg-error hover:text-on-error transition-colors">                      Terminate Session</button>
-                  </div>
-                  <div>
-                    <h3 className="font-headline font-semibold text-base text-on-surface">SSO WebAuthn Authenticated (FIDO2 Level 3)</h3>
-                    <p className="text-xs text-on-surface-variant mt-0.5">Physical hardware security module response confirmed within 42ms envelope.</p>
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs pt-1">
-                    <div className="flex items-center gap-1.5">
+                    <div>
+                      <h3 className="font-headline font-semibold text-base text-on-surface">{sess.title}</h3>
+                      <p className="text-xs text-on-surface-variant mt-0.5">{sess.subtitle}</p>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs pt-1">
+                      <div className="flex items-center gap-1.5">
 <MsIcon name="person" className="text-[16px] text-tsc" />
-                      <span className="text-tsc">Trader:</span>
-                      <span className="font-semibold text-on-surface">Elena Althaus</span>
-                      <span className="text-[11px] text-tsc font-mono">(e.althaus@alphacapital.internal)</span>
-                    </div>
-                    <div className="flex items-center gap-1.5">
+                        <span className="text-tsc">Trader:</span>
+                        <span className="font-semibold text-on-surface">{sess.trader}</span>
+                      </div>
+                      <div className="flex items-center gap-1.5">
 <MsIcon name="router" className="text-[16px] text-tsc" />
-                      <span className="text-tsc">IP:</span>
-                      <span className="font-mono font-semibold text-on-surface">84.115.19.42</span>
-                      <span className="text-[11px] text-tsc">(Frankfurt am Main, DE)</span>
-                    </div>
-                    <div className="flex items-center gap-1.5 sm:col-span-2">
+                        <span className="text-tsc">IP:</span>
+                        <span className="font-mono font-semibold text-on-surface">{sess.ip}</span>
+                      </div>
+                      <div className="flex items-center gap-1.5 sm:col-span-2">
 <MsIcon name="tag" className="text-[16px] text-tsc" />
-                      <span className="text-tsc">Session ID:</span>
-                      <span className="font-mono text-primary font-bold">sess_01JWM48AK927QW</span>
-                      <span className="text-tsc font-mono text-[11px]">· ASN: AS3320 Deutsche Telekom AG</span>
+                        <span className="text-tsc">Session ID:</span>
+                        <span className="font-mono text-primary font-bold">{sess.id}</span>
+                      </div>
                     </div>
                   </div>
                 </div>
-              </div>
-              <div className="relative group">
-                <div className="absolute -left-[27px] top-1.5 w-3.5 h-3.5 rounded-full bg-surface-container-high border-2 border-tsc flex items-center justify-center">                  <span className="w-1.5 h-1.5 rounded-full bg-tsc"></span></div>
-                <div className="bg-surface-container p-4 rounded-xl shadow-xs space-y-2">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <span className="px-2 py-0.5 rounded bg-surface-container-high text-tsc text-[10px] font-bold tracking-wider uppercase">Rotated / Expired</span>
-                      <span className="text-xs font-mono text-tsc">Today, May 18, 2025 · 08:30:19 UTC</span>
-                    </div>
-                    <span className="text-[11px] font-mono text-tsc">Graceful Logout</span>
-                  </div>
-                  <div>
-                    <h3 className="font-headline font-semibold text-sm text-on-surface">Passkey Biometric Unlock (Touch ID)</h3>
-                    <p className="text-xs text-on-surface-variant">Desk morning session startup authentication token issued.</p>
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs pt-1">
-                    <div className="flex items-center gap-1.5">
-<MsIcon name="person" className="text-[16px] text-tsc" />
-                      <span className="text-tsc">Trader:</span>
-                      <span className="font-semibold text-on-surface">Elena Althaus</span>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-<MsIcon name="router" className="text-[16px] text-tsc" />
-                      <span className="text-tsc">IP:</span>
-                      <span className="font-mono text-on-surface">84.115.19.42</span>
-                    </div>
-                    <div className="flex items-center gap-1.5 sm:col-span-2">
-<MsIcon name="tag" className="text-[16px] text-tsc" />
-                      <span className="text-tsc">Session ID:</span>
-                      <span className="font-mono text-tsc font-semibold">sess_01JWM21BK104AZ</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-              <div className="relative group">
-                <div className="absolute -left-[27px] top-1.5 w-3.5 h-3.5 rounded-full bg-tertiary-fixed border-2 border-tertiary flex items-center justify-center">                  <span className="w-1.5 h-1.5 rounded-full bg-tertiary"></span></div>
-                <div className="bg-surface-container p-4 rounded-xl shadow-xs space-y-2">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <span className="px-2 py-0.5 rounded bg-tertiary-fixed text-on-tertiary-fixed text-[10px] font-bold tracking-wider uppercase">Privilege Shift</span>
-                      <span className="text-xs font-mono text-tsc">Yesterday, May 17, 2025 · 16:45:00 UTC</span>
-                    </div>
-                    <span className="text-[11px] font-mono text-tertiary font-bold">Audit Marked</span>
-                  </div>
-                  <div>
-                    <h3 className="font-headline font-semibold text-sm text-on-surface">Multi-Account Switch to Trader Ops Workspace</h3>
-                    <p className="text-xs text-on-surface-variant">Dual-signoff routine audit session initiated by Chief Risk Officer.</p>
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs pt-1">
-                    <div className="flex items-center gap-1.5">
-<MsIcon name="admin_panel_settings" className="text-[16px] text-tertiary" />
-                      <span className="text-tsc">Operator:</span>
-                      <span className="font-semibold text-on-surface">Marcus Vance (CRO · Level 4 Ops)</span>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-<MsIcon name="router" className="text-[16px] text-tsc" />
-                      <span className="text-tsc">IP:</span>
-                      <span className="font-mono text-on-surface">84.115.19.42</span>
-                    </div>
-                    <div className="flex items-center gap-1.5 sm:col-span-2">
-<MsIcon name="tag" className="text-[16px] text-tsc" />
-                      <span className="text-tsc">Session ID:</span>
-                      <span className="font-mono text-tsc font-semibold">sess_01JWKB9418PA90</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-              <div className="relative group">
-                <div className="absolute -left-[27px] top-1.5 w-3.5 h-3.5 rounded-full bg-surface-container-high border-2 border-tsc flex items-center justify-center">                  <span className="w-1.5 h-1.5 rounded-full bg-tsc"></span></div>
-                <div className="bg-surface-container p-4 rounded-xl shadow-xs space-y-2">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-xs font-mono text-tsc">May 15, 2025 · 09:12:44 UTC</span>
-                    <span className="text-[11px] font-mono text-tsc">Hardware Attested</span>
-                  </div>
-                  <div>
-                    <h3 className="font-headline font-semibold text-sm text-on-surface">Hardware Token Signature Check (YubiKey 5C NFC)</h3>
-                    <p className="text-xs text-on-surface-variant">Periodic desk cryptographic challenge passed successfully.</p>
-                  </div>
-                  <div className="flex items-center gap-4 text-xs pt-1">
-                    <div className="flex items-center gap-1.5">
-<MsIcon name="person" className="text-[16px] text-tsc" />
-                      <span className="text-tsc">Trader:</span>
-                      <span className="font-semibold text-on-surface">Elena Althaus</span>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-<MsIcon name="router" className="text-[16px] text-tsc" />
-                      <span className="text-tsc">IP:</span>
-                      <span className="font-mono text-on-surface">84.115.19.42</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-              <div className="relative group">
-                <div className="absolute -left-[27px] top-1.5 w-3.5 h-3.5 rounded-full bg-secondary-fixed border-2 border-tsc flex items-center justify-center">                  <span className="w-1.5 h-1.5 rounded-full bg-tsc"></span></div>
-                <div className="bg-surface-container p-4 rounded-xl shadow-xs space-y-2">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="px-2 py-0.5 rounded bg-surface-container-high text-tsc text-[10px] font-bold tracking-wider uppercase">Network Re-Route</span>
-                    <span className="text-xs font-mono text-tsc">May 12, 2025 · 19:40:22 UTC</span>
-                  </div>
-                  <div>
-                    <h3 className="font-headline font-semibold text-sm text-on-surface">Network Interface Roaming (Wi-Fi → Corporate 10GbE Fiber)</h3>
-                    <p className="text-xs text-on-surface-variant">Automatic interface transition logged without socket disconnect.</p>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-3 text-xs pt-1">
-                    <div className="flex items-center gap-1.5">
-<MsIcon name="swap_horiz" className="text-[16px] text-tsc" />
-                      <span className="text-tsc">IP Shift:</span>
-                      <span className="font-mono text-tsc line-through">194.26.29.112</span>
-                      <span className="text-primary font-bold">→</span>
-                      <span className="font-mono font-semibold text-on-surface">84.115.19.42</span>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-tsc">Operator:</span>
-                      <span className="font-semibold text-on-surface">Elena Althaus</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
+              ))}
+              {visibleSessions.length === 0 && (
+                <div className="p-4 rounded-xl bg-surface-container text-xs text-tsc">No sessions matched the current filter criteria.</div>
+              )}
             </div>
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-surface-container text-xs">
-              <span className="text-tsc">Showing 5 of 48 total audited device sessions</span>
-              <button className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-surface-container text-on-surface font-semibold hover:bg-surface-container-high transition-colors">
+              <span className="text-tsc">Showing {visibleSessions.length} of 48 total audited device sessions</span>
+              <button className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-surface-container text-on-surface font-semibold hover:bg-surface-container-high transition-colors" type="button" onClick={() => setShowMore((prev) => !prev)}>
 <MsIcon name="expand_more" className="text-[16px]" />
-                <span>Load Earlier Sessions (Next 25)</span>
+                <span>{showMore ? "Collapse Earlier Sessions" : "Load Earlier Sessions (Next 25)"}</span>
               </button>
             </div>
           </div>
@@ -460,7 +565,7 @@ export function DeviceDetailStitchPage() {
                       <div className="text-[10px] font-mono text-tsc mt-0.5">46 Logins · Last: 14 mins ago</div>
                     </div>
                   </div>
-                  <a className="w-7 h-7 rounded-lg bg-surface-container-high hover:bg-primary hover:text-on-primary text-on-surface flex items-center justify-center transition-colors shrink-0" href="#" title="View Trader Profile" onClick={(e) => { e.preventDefault(); navigate("trader-detail"); }}><MsIcon name="arrow_outward" className="text-[15px]" /></a>
+                  <button className="w-7 h-7 rounded-lg bg-surface-container-high hover:bg-primary hover:text-on-primary text-on-surface flex items-center justify-center transition-colors shrink-0" title="View Trader Profile" type="button" onClick={() => navigate("trader-detail")}><MsIcon name="arrow_outward" className="text-[15px]" /></button>
                 </div>
                 <div className="p-3 rounded-lg bg-surface-container flex items-center justify-between gap-3">
                   <div className="flex items-center gap-3 min-w-0">
@@ -474,7 +579,7 @@ export function DeviceDetailStitchPage() {
                       <div className="text-[10px] font-mono text-tsc mt-0.5">2 Logins · Last: Yesterday</div>
                     </div>
                   </div>
-                  <a className="w-7 h-7 rounded-lg bg-surface-container-high hover:bg-primary hover:text-on-primary text-on-surface flex items-center justify-center transition-colors shrink-0" href="#" title="View Trader Profile" onClick={(e) => { e.preventDefault(); navigate("trader-detail"); }}><MsIcon name="arrow_outward" className="text-[15px]" /></a>
+                  <button className="w-7 h-7 rounded-lg bg-surface-container-high hover:bg-primary hover:text-on-primary text-on-surface flex items-center justify-center transition-colors shrink-0" title="View Trader Profile" type="button" onClick={() => navigate("trader-detail")}><MsIcon name="arrow_outward" className="text-[15px]" /></button>
                 </div>
               </div>
               <div className="p-2.5 rounded-lg bg-surface-container-high/60 flex items-start gap-2 text-[11px] text-tsc">
@@ -550,7 +655,7 @@ export function DeviceDetailStitchPage() {
                     <span className="text-error">*</span>
                   </label>
                   <div className="relative">
-                    <select className="w-full bg-surface-container-low text-xs rounded-xl px-3.5 py-2.5 text-on-surface appearance-none focus:outline-none focus:ring-2 focus:ring-primary/40 font-medium" id="quarantineCategory" defaultValue="Suspicious Multi-Operator Access / Potential Credential Compromise">
+                    <select className="w-full bg-surface-container-low text-xs rounded-xl px-3.5 py-2.5 text-on-surface appearance-none focus:outline-none focus:ring-2 focus:ring-primary/40 font-medium" id="quarantineCategory" value={quarantineCategory} onChange={(e) => setQuarantineCategory(e.target.value)}>
                       <option>Suspicious Multi-Operator Access / Potential Credential Compromise</option>
                       <option>Anomalous Latency Bypass / Unauthorized Gateway Injection</option>
                       <option>FIDO2 Cryptographic Token Mismatch or Duplicate AAGUID</option>
@@ -564,7 +669,7 @@ export function DeviceDetailStitchPage() {
                     Regulatory Justification Memo
                     <span className="text-error">*</span>
                   </label>
-<textarea className="w-full bg-surface-container-low text-xs rounded-xl p-3 text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40 resize-none font-body leading-relaxed" id="regulatoryMemo" rows={3} defaultValue="Routine forensic scan identified concurrent operator session privilege shifting. Placing terminal under temporary quarantine pending physical audit ref #INC-9481-FRA." />
+<textarea className="w-full bg-surface-container-low text-xs rounded-xl p-3 text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40 resize-none font-body leading-relaxed" id="regulatoryMemo" rows={3} value={regulatoryMemo} onChange={(e) => setRegulatoryMemo(e.target.value)} />
                 </div>
               </div>
               <div className="space-y-2.5 pt-1">
@@ -586,7 +691,7 @@ export function DeviceDetailStitchPage() {
               </div>
               <div className="flex items-center justify-end gap-3 pt-2">
                 <button className="px-4 py-2.5 rounded-xl text-xs font-bold text-on-surface hover:bg-surface-container-high transition-colors" type="button" onClick={() => setSo0(false)}>                  Cancel</button>
-                <button className="px-5 py-2.5 rounded-xl font-semibold text-xs text-on-error bg-error hover:opacity-95 shadow-md flex items-center gap-2 transition-all active:scale-[0.98]" type="button" onClick={() => setSo0(false)}>
+                <button className="px-5 py-2.5 rounded-xl font-semibold text-xs text-on-error bg-error hover:opacity-95 shadow-md flex items-center gap-2 transition-all active:scale-[0.98]" type="button" onClick={handleBlockDevice}>
 <MsIcon name="block" className="text-[18px]" />
                   <span>Block &amp; Quarantine Device</span>
                 </button>
@@ -666,11 +771,11 @@ export function DeviceDetailStitchPage() {
                   <span>Audit Reason / Incident Ticket <span className="text-error">*</span></span>
                   <span className="text-[10px] font-normal text-tsc">Required for SEC/FINRA log</span>
                 </label>
-                <textarea className="w-full px-3 py-2 text-xs rounded-xl bg-surface-container-low text-on-surface placeholder:text-tsc focus:outline-none focus:ring-1 focus:ring-primary transition-all resize-none" id="auditReason" placeholder="e.g. Suspected unauthorized physical workstation access during trading session..." required rows={2}></textarea>
+                <textarea className="w-full px-3 py-2 text-xs rounded-xl bg-surface-container-low text-on-surface placeholder:text-tsc focus:outline-none focus:ring-1 focus:ring-primary transition-all resize-none" id="auditReason" placeholder="e.g. Suspected unauthorized physical workstation access during trading session..." required rows={2} value={auditReason} onChange={(e) => setAuditReason(e.target.value)}></textarea>
               </div>
               <div className="space-y-2.5">
                 <label className="flex items-start gap-2.5 cursor-pointer group">
-<input defaultChecked className="mt-0.5 rounded text-primary focus:ring-primary h-4 w-4 accent-primary cursor-pointer" id="notifyOperators" type="checkbox" />
+<input checked={notifyOperators} onChange={(e) => setNotifyOperators(e.target.checked)} className="mt-0.5 rounded text-primary focus:ring-primary h-4 w-4 accent-primary cursor-pointer" id="notifyOperators" type="checkbox" />
                   <span className="text-xs text-on-surface leading-snug group-hover:text-primary transition-colors">
                     Notify affected operators (
                     <span className="font-semibold">Elena Althaus, Marcus Vance</span>
@@ -690,7 +795,7 @@ export function DeviceDetailStitchPage() {
             <div className="p-6 pt-3 bg-surface-container-low space-y-3">
               <div className="flex items-center justify-end gap-3">
                 <button className="px-4 py-2.5 rounded-xl bg-surface-container-lowest text-on-surface font-semibold text-xs hover:bg-surface-container shadow-sm transition-all" id="cancelBtn" type="button" onClick={() => setSo1(false)}>                  Cancel &amp; Keep Sessions</button>
-                <button className="px-5 py-2.5 rounded-xl bg-error hover:opacity-95 text-on-error font-bold text-xs shadow-md flex items-center gap-2 transition-all" id="submitLogoutBtn" type="button" onClick={() => setSo1(false)}>
+                <button className="px-5 py-2.5 rounded-xl bg-error hover:opacity-95 text-on-error font-bold text-xs shadow-md flex items-center gap-2 transition-all" id="submitLogoutBtn" type="button" onClick={handleForceLogoutAll}>
 <MsIcon name="gavel" className="text-[17px]" />
                   <span>Force Terminate All Sessions</span>
                 </button>

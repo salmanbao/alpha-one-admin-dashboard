@@ -733,31 +733,29 @@ export function EnhancedUserEventsPage() {
         {/* Advanced Filter Panel — collapsible */}
         <Collapsible open={filtersOpen} onOpenChange={setFiltersOpen}>
           <section className="rounded-lg border bg-card p-4">
-            <CollapsibleTrigger asChild>
-              <button
-                type="button"
-                className="flex w-full items-center justify-between gap-2 text-left"
-              >
-                <div className="flex items-start gap-2">
-                  <div className="mt-0.5 rounded-md bg-muted/60 p-1.5">
-                    <Filter className="h-4 w-4 text-foreground" />
-                  </div>
-                  <div>
-                    <h2 className="text-sm font-semibold text-foreground">
-                      Advanced Filters
-                    </h2>
-                    <p className="mt-0.5 text-xs text-muted-foreground">
-                      Multi-select event types, date range, user, account, and
-                      source. Click Apply to filter the table.
-                    </p>
-                  </div>
+            <CollapsibleTrigger
+              type="button"
+              className="flex w-full items-center justify-between gap-2 text-left"
+            >
+              <div className="flex items-start gap-2">
+                <div className="mt-0.5 rounded-md bg-muted/60 p-1.5">
+                  <Filter className="h-4 w-4 text-foreground" />
                 </div>
-                {filtersOpen ? (
-                  <ChevronDown className="h-4 w-4 text-muted-foreground" />
-                ) : (
-                  <ChevronRight className="h-4 w-4 text-muted-foreground" />
-                )}
-              </button>
+                <div>
+                  <h2 className="text-sm font-semibold text-foreground">
+                    Advanced Filters
+                  </h2>
+                  <p className="mt-0.5 text-xs text-muted-foreground">
+                    Multi-select event types, date range, user, account, and
+                    source. Click Apply to filter the table.
+                  </p>
+                </div>
+              </div>
+              {filtersOpen ? (
+                <ChevronDown className="h-4 w-4 text-muted-foreground" />
+              ) : (
+                <ChevronRight className="h-4 w-4 text-muted-foreground" />
+              )}
             </CollapsibleTrigger>
             <CollapsibleContent>
               <Separator className="my-4" />

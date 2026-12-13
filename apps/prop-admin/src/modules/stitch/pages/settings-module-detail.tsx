@@ -13,7 +13,10 @@
 
 import * as React from "react";
 import { MsIcon } from "@/components/stitch/stitch";
+import { useEscapeKey } from "@/hooks/use-escape-key";
 import { toast } from "@/hooks/use-toast";
+import { recordAudit } from "@/lib/audit";
+import { usePlatform } from "@/lib/platform/platform-context";
 
 /** Schema inspector payloads — the tab pair (JSON/YAML) switches between these. */
 const SCHEMA_JSON = `{
@@ -43,7 +46,16 @@ required:
   - default_leverage
   - fix_heartbeat_interval_ms`;
 
+const DECLARED_PERMISSIONS = [
+  { key: "trading.positions.read_live", desc: "Stream aggregate open portfolio lots & equity delta", tier: "Standard" },
+  { key: "trading.orders.execute_market", desc: "Dispatch direct IOC/FOK market tickets to liquidity bridge", tier: "Elevated" },
+  { key: "trading.bridge.override_slippage", desc: "Bypass pre-trade max spread ceiling during news windows", tier: "Critical / Dual-Signoff" },
+  { key: "trading.account.force_quarantine", desc: "Instantly terminate order routing & freeze margin balance", tier: "Critical / Dual-Signoff" },
+  { key: "trading.telemetry.export_pcap", desc: "Extract raw nanosecond FIX network packets for audit sink", tier: "Elevated" },
+];
+
 export function SettingsModuleDetailStitchPage() {
+  const { navigate } = usePlatform();
   const [so0, setSo0] = React.useState(false);
   const [so1, setSo1] = React.useState(false);
   const [so2, setSo2] = React.useState(false);
@@ -51,20 +63,47 @@ export function SettingsModuleDetailStitchPage() {
   // Schema inspector format + storage engine radio (live UI state).
   const [schemaFmt, setSchemaFmt] = React.useState<"json" | "yaml">("json");
   const [ingest, setIngest] = React.useState<"redis" | "direct">("redis");
+  const [moduleEnabled, setModuleEnabled] = React.useState(true);
+  const [permQuery, setPermQuery] = React.useState("");
+  const [selectedTenantOverride, setSelectedTenantOverride] = React.useState("Alpha Capital Media");
+  const [leverage, setLeverage] = React.useState("1:100");
+  const [maxLots, setMaxLots] = React.useState("50.0");
+  const [slippagePips, setSlippagePips] = React.useState("1.5");
+  const [heartbeatMs, setHeartbeatMs] = React.useState(1000);
+  const [auditMemo, setAuditMemo] = React.useState("");
+  const [disableTicket, setDisableTicket] = React.useState("");
+  const [overrideLev, setOverrideLev] = React.useState("1:50 (Restricted Enterprise Tier)");
+  const [overrideLots, setOverrideLots] = React.useState("75.0");
+  const [overrideReason, setOverrideReason] = React.useState("Special high-volume enterprise SLA agreement amendment #ACM-SLA-2025-Q2");
+
+  useEscapeKey(so0, () => setSo0(false));
+  useEscapeKey(so1, () => setSo1(false));
+  useEscapeKey(so2, () => setSo2(false));
+  useEscapeKey(so3, () => setSo3(false));
+
+  const filteredPermissions = React.useMemo(() => {
+    const q = permQuery.trim().toLowerCase();
+    return q
+      ? DECLARED_PERMISSIONS.filter(
+          (p) => p.key.toLowerCase().includes(q) || p.desc.toLowerCase().includes(q),
+        )
+      : DECLARED_PERMISSIONS;
+  }, [permQuery]);
+
   return (
     <>
       <div className="flex flex-col w-full space-y-8">
         <div className="flex flex-wrap items-center justify-between gap-4 p-4 rounded-xl bg-surface-container-low shadow-sm">
           <div className="flex items-center gap-3">
-            <a className="inline-flex items-center gap-1.5 text-xs font-bold text-primary hover:text-primary-container transition-colors py-1 px-2.5 rounded-lg bg-surface hover:bg-surface-container" href="#" onClick={(e) => e.preventDefault()}>
+            <button className="inline-flex items-center gap-1.5 text-xs font-bold text-primary hover:text-primary-container transition-colors py-1 px-2.5 rounded-lg bg-surface hover:bg-surface-container" type="button" onClick={() => navigate("settings")}>
 <MsIcon name="arrow_back" className="text-[15px]" />
               <span>Back to Modules</span>
-            </a>
+            </button>
             <span className="text-tsc text-xs">/</span>
             <nav className="flex items-center gap-1.5 text-xs text-tsc">
-              <span className="hover:text-on-surface cursor-pointer">Settings</span>
+              <button className="hover:text-on-surface cursor-pointer" type="button" onClick={() => navigate("settings")}>Settings</button>
               <span>/</span>
-              <span className="hover:text-on-surface cursor-pointer">Modules</span>
+              <button className="hover:text-on-surface cursor-pointer" type="button" onClick={() => navigate("settings")}>Modules</button>
               <span>/</span>
               <span className="font-semibold text-on-surface">Trading &amp; Execution</span>
             </nav>
@@ -96,32 +135,39 @@ export function SettingsModuleDetailStitchPage() {
                 <h1 className="font-headline font-bold text-2xl lg:text-3xl text-on-surface tracking-tight leading-snug">Trading &amp; Execution</h1>
                 <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-primary-fixed text-on-primary-fixed">v2.8.4 (Latest)</span>
                 <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold tracking-wider uppercase bg-surface-container-high text-tsc">CORE CAPABILITY</span>
-                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-primary/10 text-primary">
-                  <span className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse"></span>
-                  ACTIVE IN PRODUCTION (8/8 Tenants)
+                <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold ${moduleEnabled ? "bg-primary/10 text-primary" : "bg-error-container text-on-error-container"}`}>
+                  <span className={`w-1.5 h-1.5 rounded-full ${moduleEnabled ? "bg-primary animate-pulse" : "bg-error"}`}></span>
+                  {moduleEnabled ? "ACTIVE IN PRODUCTION (8/8 Tenants)" : "STANDBY / DISABLED (0/8 Tenants)"}
                 </span>
               </div>
               <p className="text-sm text-tsc max-w-3xl leading-relaxed">                Real-time order routing, position surveillance, FIX 4.4 bridge connectivity, and multi-tenant ledger synchronization with sub-millisecond memory attestation.</p>
             </div>
           </div>
           <div className="flex items-center gap-2.5 flex-wrap">
-            <button className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-surface-container-low text-xs font-semibold text-error hover:bg-error-container hover:text-on-error-container transition-all shadow-sm" id="btn-disable-module" onClick={() => setSo1(true)}>
+            {moduleEnabled ? (
+              <button className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-surface-container-low text-xs font-semibold text-error hover:bg-error-container hover:text-on-error-container transition-all shadow-sm" id="btn-disable-module" type="button" onClick={() => setSo1(true)}>
 <MsIcon name="power_settings_new" className="text-[17px]" />
-              <span>Disable Module</span>
-            </button>
-            <button className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-surface-container-low text-xs font-semibold text-on-surface hover:bg-surface-container transition-all shadow-sm" onClick={() => setSo0(true)}>
+                <span>Disable Module</span>
+              </button>
+            ) : (
+              <button className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-primary-fixed text-xs font-semibold text-on-primary-fixed hover:bg-primary hover:text-on-primary transition-all shadow-sm" id="btn-enable-module" type="button" onClick={() => { setModuleEnabled(true); recordAudit({ action: "Re-enabled trading module", entity: "module", entityId: "mod_trading_core", summary: "Restored mod_trading_core across 8 tenants" }); toast({ title: "Module re-enabled", description: "mod_trading_core online across 8 tenants." }); }}>
+<MsIcon name="power_settings_new" className="text-[17px]" />
+                <span>Re-enable Module</span>
+              </button>
+            )}
+            <button className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-surface-container-low text-xs font-semibold text-on-surface hover:bg-surface-container transition-all shadow-sm" type="button" onClick={() => setSo0(true)}>
 <MsIcon name="tune" className="text-[17px] text-tsc" />
               <span>Configure Module</span>
             </button>
             {/* Tenant parameter overrides sheet (so3) — global tenant config. */}
-            <button className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-surface-container-low text-xs font-semibold text-on-surface hover:bg-surface-container transition-all shadow-sm" onClick={() => setSo3(true)}>
+            <button className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-surface-container-low text-xs font-semibold text-on-surface hover:bg-surface-container transition-all shadow-sm" type="button" onClick={() => setSo3(true)}>
 <MsIcon name="domain" className="text-[17px] text-tsc" />
               <span>Tenant Overrides</span>
             </button>
-            <a className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary text-xs font-bold text-on-primary hover:bg-primary-container hover:text-on-primary-container transition-all shadow-md" href="#" onClick={(e) => e.preventDefault()}>
+            <button className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary text-xs font-bold text-on-primary hover:bg-primary-container hover:text-on-primary-container transition-all shadow-md" type="button" onClick={() => navigate("trading")}>
 <MsIcon name="rocket_launch" className="text-[17px]" />
               <span>Open Module Live</span>
-            </a>
+            </button>
           </div>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
@@ -254,13 +300,13 @@ export function SettingsModuleDetailStitchPage() {
                   <p className="text-xs text-tsc mt-0.5">Granular operations authorized through institutional token claims</p>
                 </div>
                 {/* RBAC edit modal (so2) — leads to Sign & Broadcast */}
-                <button className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-container hover:bg-surface-container-high text-xs font-semibold text-on-surface transition-all shadow-sm" onClick={() => setSo2(true)}>
+                <button className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-container hover:bg-surface-container-high text-xs font-semibold text-on-surface transition-all shadow-sm" type="button" onClick={() => setSo2(true)}>
 <MsIcon name="edit" className="text-[15px] text-tsc" />
                   Edit Permissions
                 </button>
                 <div className="relative w-full sm:w-56">
 <MsIcon name="filter_list" className="absolute left-2.5 top-2.5 text-tsc text-[16px]" />
-<input className="w-full pl-8 pr-3 py-1.5 text-xs bg-surface-container-low rounded-lg text-on-surface placeholder:text-tsc focus:outline-none focus:bg-surface transition-all" id="perm-search" placeholder="Filter permission key..." type="text" />
+<input className="w-full pl-8 pr-3 py-1.5 text-xs bg-surface-container-low rounded-lg text-on-surface placeholder:text-tsc focus:outline-none focus:bg-surface transition-all" id="perm-search" placeholder="Filter permission key..." type="text" value={permQuery} onChange={(e) => setPermQuery(e.target.value)} />
                 </div>
               </div>
               <div className="overflow-x-auto">
@@ -273,41 +319,17 @@ export function SettingsModuleDetailStitchPage() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-surface-container-low font-normal">
-                    <tr className="hover:bg-surface-container-low/40 transition-colors">
-                      <td className="py-3 px-3 font-mono font-semibold text-primary">trading.positions.read_live</td>
-                      <td className="py-3 px-3 text-on-surface-variant">Stream aggregate open portfolio lots &amp; equity delta</td>
-                      <td className="py-3 px-3">                        <span className="px-2 py-0.5 rounded-full bg-surface-container text-[11px] font-semibold text-on-surface-variant">Standard</span></td>
-                    </tr>
-                    <tr className="hover:bg-surface-container-low/40 transition-colors">
-                      <td className="py-3 px-3 font-mono font-semibold text-primary">trading.orders.execute_market</td>
-                      <td className="py-3 px-3 text-on-surface-variant">Dispatch direct IOC/FOK market tickets to liquidity bridge</td>
-                      <td className="py-3 px-3">                        <span className="px-2 py-0.5 rounded-full bg-secondary-container text-[11px] font-bold text-on-secondary-container">Elevated</span></td>
-                    </tr>
-                    <tr className="hover:bg-surface-container-low/40 transition-colors">
-                      <td className="py-3 px-3 font-mono font-semibold text-primary">trading.bridge.override_slippage</td>
-                      <td className="py-3 px-3 text-on-surface-variant">Bypass pre-trade max spread ceiling during news windows</td>
-                      <td className="py-3 px-3">
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-error-container text-[11px] font-bold text-on-error-container">
-<MsIcon name="security" className="text-[12px]" />
-                          <span>Critical / Dual-Signoff</span>
-                        </span>
-                      </td>
-                    </tr>
-                    <tr className="hover:bg-surface-container-low/40 transition-colors">
-                      <td className="py-3 px-3 font-mono font-semibold text-primary">trading.account.force_quarantine</td>
-                      <td className="py-3 px-3 text-on-surface-variant">Instantly terminate order routing &amp; freeze margin balance</td>
-                      <td className="py-3 px-3">
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-error-container text-[11px] font-bold text-on-error-container">
-<MsIcon name="gavel" className="text-[12px]" />
-                          <span>Critical / Dual-Signoff</span>
-                        </span>
-                      </td>
-                    </tr>
-                    <tr className="hover:bg-surface-container-low/40 transition-colors">
-                      <td className="py-3 px-3 font-mono font-semibold text-primary">trading.telemetry.export_pcap</td>
-                      <td className="py-3 px-3 text-on-surface-variant">Extract raw nanosecond FIX network packets for audit sink</td>
-                      <td className="py-3 px-3">                        <span className="px-2 py-0.5 rounded-full bg-secondary-container text-[11px] font-bold text-on-secondary-container">Elevated</span></td>
-                    </tr>
+                    {filteredPermissions.map((p) => (
+                      <tr key={p.key} className="hover:bg-surface-container-low/40 transition-colors">
+                        <td className="py-3 px-3 font-mono font-semibold text-primary">{p.key}</td>
+                        <td className="py-3 px-3 text-on-surface-variant">{p.desc}</td>
+                        <td className="py-3 px-3">
+                          <span className={`px-2 py-0.5 rounded-full text-[11px] ${p.tier.startsWith("Critical") ? "inline-flex items-center gap-1 bg-error-container font-bold text-on-error-container" : p.tier === "Elevated" ? "bg-secondary-container font-bold text-on-secondary-container" : "bg-surface-container font-semibold text-on-surface-variant"}`}>
+                            {p.tier}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
                   </tbody>
                 </table>
               </div>
@@ -351,10 +373,10 @@ export function SettingsModuleDetailStitchPage() {
                 <h3 className="font-headline font-bold text-xl text-on-surface">Trading Desk Execution</h3>
                 <p className="text-xs text-tsc mt-1">Directly launch the primary broker engine console for instant order surveillance.</p>
               </div>
-              <a className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-primary text-on-primary font-bold text-xs hover:bg-primary-container hover:text-on-primary-container transition-all shadow-md" href="#" onClick={(e) => e.preventDefault()}>
+              <button className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-primary text-on-primary font-bold text-xs hover:bg-primary-container hover:text-on-primary-container transition-all shadow-md" type="button" onClick={() => navigate("trading")}>
 <MsIcon name="open_in_new" className="text-[18px]" />
                 <span>Open Trading Module</span>
-              </a>
+              </button>
               <div className="p-3.5 rounded-lg bg-surface-container space-y-2 text-xs">
                 <div className="flex items-center justify-between text-tsc">
                   <span>Last Deployed:</span>
@@ -382,71 +404,27 @@ export function SettingsModuleDetailStitchPage() {
                 <span className="text-xs font-bold text-primary px-2.5 py-0.5 rounded-full bg-primary-fixed">8 Active</span>
               </div>
               <div className="space-y-3">
-                <div className="p-3 rounded-lg bg-surface-container-low hover:bg-surface-container transition-colors flex items-center justify-between">
-                  <div className="space-y-0.5">
-                    <div className="flex items-center gap-2">
-                      <span className="font-bold text-xs text-on-surface">Alpha Capital Media</span>
-                      <span className="text-[10px] font-mono text-tsc px-1.5 py-0.2 rounded bg-surface">ACM</span>
+                {[
+                  { name: "Alpha Capital Media", code: "ACM", meta: "Oct 14, 2024 · Enterprise Tier-1" },
+                  { name: "Apex Scalper Group", code: "ASG", meta: "Nov 02, 2024 · Institutional Pro" },
+                  { name: "BlueWave Capital", code: "BWC", meta: "Dec 15, 2024 · Enterprise Tier-1" },
+                  { name: "Horizon FX Fund", code: "HFX", meta: "Jan 08, 2025 · Growth Prop" },
+                  { name: "Valkyrie Trading Labs", code: "VTL", meta: "Feb 19, 2025 · Institutional Pro" },
+                ].map((tenant) => (
+                  <div key={tenant.code} className="p-3 rounded-lg bg-surface-container-low hover:bg-surface-container transition-colors flex items-center justify-between">
+                    <div className="space-y-0.5">
+                      <div className="flex items-center gap-2">
+                        <span className="font-bold text-xs text-on-surface">{tenant.name}</span>
+                        <span className="text-[10px] font-mono text-tsc px-1.5 py-0.2 rounded bg-surface">{tenant.code}</span>
+                      </div>
+                      <div className="text-[11px] text-tsc">{tenant.meta}</div>
                     </div>
-                    <div className="text-[11px] text-tsc">Oct 14, 2024 · Enterprise Tier-1</div>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span className="px-2 py-0.5 rounded-full bg-primary-fixed text-on-primary-fixed text-[10px] font-bold">Enabled</span>
-                    <a className="text-primary hover:text-primary-container" href="#" onClick={(e) => e.preventDefault()}><MsIcon name="north_east" className="text-[16px]" /></a>
-                  </div>
-                </div>
-                <div className="p-3 rounded-lg bg-surface-container-low hover:bg-surface-container transition-colors flex items-center justify-between">
-                  <div className="space-y-0.5">
                     <div className="flex items-center gap-2">
-                      <span className="font-bold text-xs text-on-surface">Apex Scalper Group</span>
-                      <span className="text-[10px] font-mono text-tsc px-1.5 py-0.2 rounded bg-surface">ASG</span>
+                      <span className="px-2 py-0.5 rounded-full bg-primary-fixed text-on-primary-fixed text-[10px] font-bold">Enabled</span>
+                      <button aria-label={`Inspect overrides for ${tenant.name}`} className="text-primary hover:text-primary-container" type="button" onClick={() => { setSelectedTenantOverride(tenant.name); setSo3(true); }}><MsIcon name="north_east" className="text-[16px]" /></button>
                     </div>
-                    <div className="text-[11px] text-tsc">Nov 02, 2024 · Institutional Pro</div>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <span className="px-2 py-0.5 rounded-full bg-primary-fixed text-on-primary-fixed text-[10px] font-bold">Enabled</span>
-                    <a className="text-primary hover:text-primary-container" href="#" onClick={(e) => e.preventDefault()}><MsIcon name="north_east" className="text-[16px]" /></a>
-                  </div>
-                </div>
-                <div className="p-3 rounded-lg bg-surface-container-low hover:bg-surface-container transition-colors flex items-center justify-between">
-                  <div className="space-y-0.5">
-                    <div className="flex items-center gap-2">
-                      <span className="font-bold text-xs text-on-surface">BlueWave Capital</span>
-                      <span className="text-[10px] font-mono text-tsc px-1.5 py-0.2 rounded bg-surface">BWC</span>
-                    </div>
-                    <div className="text-[11px] text-tsc">Dec 15, 2024 · Enterprise Tier-1</div>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span className="px-2 py-0.5 rounded-full bg-primary-fixed text-on-primary-fixed text-[10px] font-bold">Enabled</span>
-                    <a className="text-primary hover:text-primary-container" href="#" onClick={(e) => e.preventDefault()}><MsIcon name="north_east" className="text-[16px]" /></a>
-                  </div>
-                </div>
-                <div className="p-3 rounded-lg bg-surface-container-low hover:bg-surface-container transition-colors flex items-center justify-between">
-                  <div className="space-y-0.5">
-                    <div className="flex items-center gap-2">
-                      <span className="font-bold text-xs text-on-surface">Horizon FX Fund</span>
-                      <span className="text-[10px] font-mono text-tsc px-1.5 py-0.2 rounded bg-surface">HFX</span>
-                    </div>
-                    <div className="text-[11px] text-tsc">Jan 08, 2025 · Growth Prop</div>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span className="px-2 py-0.5 rounded-full bg-primary-fixed text-on-primary-fixed text-[10px] font-bold">Enabled</span>
-                    <a className="text-primary hover:text-primary-container" href="#" onClick={(e) => e.preventDefault()}><MsIcon name="north_east" className="text-[16px]" /></a>
-                  </div>
-                </div>
-                <div className="p-3 rounded-lg bg-surface-container-low hover:bg-surface-container transition-colors flex items-center justify-between">
-                  <div className="space-y-0.5">
-                    <div className="flex items-center gap-2">
-                      <span className="font-bold text-xs text-on-surface">Valkyrie Trading Labs</span>
-                      <span className="text-[10px] font-mono text-tsc px-1.5 py-0.2 rounded bg-surface">VTL</span>
-                    </div>
-                    <div className="text-[11px] text-tsc">Feb 19, 2025 · Institutional Pro</div>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span className="px-2 py-0.5 rounded-full bg-primary-fixed text-on-primary-fixed text-[10px] font-bold">Enabled</span>
-                    <a className="text-primary hover:text-primary-container" href="#" onClick={(e) => e.preventDefault()}><MsIcon name="north_east" className="text-[16px]" /></a>
-                  </div>
-                </div>
+                ))}
               </div>
             </div>
             <div className="p-6 rounded-xl bg-surface-container-lowest shadow-sm space-y-5">
@@ -543,7 +521,7 @@ export function SettingsModuleDetailStitchPage() {
                     <span className="text-[10px] uppercase font-bold text-tsc tracking-wider">Broker Gate default</span>
                   </div>
                   <div className="relative">
-                    <select className="w-full appearance-none bg-surface-container text-xs font-semibold text-on-surface rounded-lg px-3.5 py-2.5 pr-9 focus:outline-none focus:bg-surface-container-lowest focus:shadow-sm cursor-pointer transition-all" defaultValue="1:100">
+                    <select className="w-full appearance-none bg-surface-container text-xs font-semibold text-on-surface rounded-lg px-3.5 py-2.5 pr-9 focus:outline-none focus:bg-surface-container-lowest focus:shadow-sm cursor-pointer transition-all" value={leverage} onChange={(e) => setLeverage(e.target.value)}>
                       <option value="1:100">1:100 (Default Standard Prop)</option>
                       <option value="1:50">1:50 (Conservative / Swing Tier)</option>
                       <option value="1:200">1:200 Max Institutional (Restricted)</option>
@@ -559,7 +537,7 @@ export function SettingsModuleDetailStitchPage() {
                       <span className="text-[10px] text-tertiary font-bold">1.0 - 200.0</span>
                     </div>
                     <div className="relative">
-<input className="w-full bg-surface-container text-xs font-semibold text-on-surface rounded-lg px-3.5 py-2.5 pr-10 focus:outline-none focus:bg-surface-container-lowest focus:shadow-sm transition-all" max={200.0} min={1.0} step={0.5} type="number" defaultValue="50.0" />
+<input className="w-full bg-surface-container text-xs font-semibold text-on-surface rounded-lg px-3.5 py-2.5 pr-10 focus:outline-none focus:bg-surface-container-lowest focus:shadow-sm transition-all" max={200.0} min={1.0} step={0.5} type="number" value={maxLots} onChange={(e) => setMaxLots(e.target.value)} />
                       <span className="absolute right-3 top-2.5 text-[11px] font-semibold text-tsc pointer-events-none">lots</span>
                     </div>
                     <p className="text-[11px] text-tsc leading-tight">Aggregate lot cap across all concurrent tickets.</p>
@@ -570,7 +548,7 @@ export function SettingsModuleDetailStitchPage() {
                       <span className="text-[10px] text-primary font-bold">Optimal: 1.5</span>
                     </div>
                     <div className="relative">
-<input className="w-full bg-surface-container text-xs font-semibold text-on-surface rounded-lg px-3.5 py-2.5 pr-12 focus:outline-none focus:bg-surface-container-lowest focus:shadow-sm transition-all" max={10.0} min={0.1} step={0.1} type="number" defaultValue="1.5" />
+<input className="w-full bg-surface-container text-xs font-semibold text-on-surface rounded-lg px-3.5 py-2.5 pr-12 focus:outline-none focus:bg-surface-container-lowest focus:shadow-sm transition-all" max={10.0} min={0.1} step={0.1} type="number" value={slippagePips} onChange={(e) => setSlippagePips(e.target.value)} />
                       <span className="absolute right-3 top-2.5 text-[11px] font-semibold text-tsc pointer-events-none">pips</span>
                     </div>
                     <p className="text-[11px] text-tsc leading-tight">Exceeding slippage triggers immediate 35=3 rejection.</p>
@@ -579,11 +557,11 @@ export function SettingsModuleDetailStitchPage() {
                 <div className="space-y-1.5 pt-1">
                   <div className="flex items-center justify-between">
                     <label className="text-xs font-bold text-on-surface">FIX Heartbeat Interval</label>
-                    <span className="text-[11px] font-mono font-semibold text-on-surface">1000 ms</span>
+                    <span className="text-[11px] font-mono font-semibold text-on-surface">{heartbeatMs} ms</span>
                   </div>
                   <div className="flex items-center gap-3">
-<input className="flex-1 accent-primary h-1.5 bg-surface-container rounded-lg cursor-pointer" max={5000} min={500} step={100} type="range" defaultValue="1000" />
-                    <div className="px-2.5 py-1 rounded bg-surface-container text-xs font-mono font-semibold text-on-surface">                      1.00s</div>
+<input className="flex-1 accent-primary h-1.5 bg-surface-container rounded-lg cursor-pointer" max={5000} min={500} step={100} type="range" value={heartbeatMs} onChange={(e) => setHeartbeatMs(Number(e.target.value))} />
+                    <div className="px-2.5 py-1 rounded bg-surface-container text-xs font-mono font-semibold text-on-surface">                      {(heartbeatMs / 1000).toFixed(2)}s</div>
                   </div>
                   <div className="flex justify-between text-[10px] text-tsc">
                     <span>500 ms (Ultra High Freq)</span>
@@ -693,7 +671,7 @@ export function SettingsModuleDetailStitchPage() {
                     <label className="text-xs font-bold text-on-surface">Audit Notification Memo</label>
                     <span className="text-[10px] text-tsc">Required for Compliance SIEM</span>
                   </div>
-                  <textarea className="w-full bg-surface-container text-xs text-on-surface rounded-lg p-3 placeholder:text-tsc focus:outline-none focus:bg-surface-container-lowest focus:shadow-sm transition-all leading-relaxed" placeholder="e.g. Lowered slippage tolerance from 2.0 to 1.5 pips ahead of US CPI release across all institutional accounts." rows={3}></textarea>
+                  <textarea className="w-full bg-surface-container text-xs text-on-surface rounded-lg p-3 placeholder:text-tsc focus:outline-none focus:bg-surface-container-lowest focus:shadow-sm transition-all leading-relaxed" placeholder="e.g. Lowered slippage tolerance from 2.0 to 1.5 pips ahead of US CPI release across all institutional accounts." rows={3} value={auditMemo} onChange={(e) => setAuditMemo(e.target.value)}></textarea>
                   <div className="flex items-center gap-1.5 text-[11px] text-tsc mt-1">
 <MsIcon name="lock_clock" className="text-[14px]" />
                     <span>This statement will be hashed and signed by CloudHSM into the permanent audit ledger.</span>
@@ -707,26 +685,25 @@ export function SettingsModuleDetailStitchPage() {
 <MsIcon name="difference" className="text-[15px] text-primary" />
                   Manifest Delta Preview
                 </span>
-                <span className="text-[10px] font-mono text-tsc">2 keys modified</span>
+                <span className="text-[10px] font-mono text-tsc">Live schema diff</span>
               </div>
               <div className="font-mono text-[11px] bg-surface-container-low p-2.5 rounded-lg text-on-surface-variant space-y-0.5">
-                <div className="text-tsc opacity-60">  "gateway_heartbeat_ms": 1000,</div>
-                <div className="text-error bg-error-container/30 px-1 rounded">- "slippage_pip_tolerance": 2.0</div>
-                <div className="text-primary bg-primary-fixed/40 px-1 rounded font-semibold">+ "slippage_pip_tolerance": 1.5</div>
-                <div className="text-tsc opacity-60">  "max_lots_per_account": 50.0</div>
+                <div className="text-tsc opacity-60">  "gateway_heartbeat_ms": {heartbeatMs},</div>
+                <div className="text-error bg-error-container/30 px-1 rounded">- "default_leverage": "1:100"</div>
+                <div className="text-primary bg-primary-fixed/40 px-1 rounded font-semibold">+ "default_leverage": "{leverage}", "slippage_pip_tolerance": {slippagePips}, "max_lots": {maxLots}</div>
               </div>
             </div>
           </div>
           <div className="p-6 bg-surface-container-low shadow-[0_-4px_20px_rgba(46,50,48,0.04)] space-y-3">
             <div className="flex items-center justify-between gap-3">
-              <button className="px-3.5 py-2.5 rounded-xl bg-surface-container hover:bg-surface-container-high text-xs font-bold text-on-surface flex items-center gap-2 transition-all cursor-pointer" type="button" onClick={() => toast({ title: "Dry-run passed (0.42ms)", description: "Schema valid · 0 conflicts · no changes applied. Ready to save & deploy." })}>
+              <button className="px-3.5 py-2.5 rounded-xl bg-surface-container hover:bg-surface-container-high text-xs font-bold text-on-surface flex items-center gap-2 transition-all cursor-pointer" type="button" onClick={() => toast({ title: "Dry-run passed (0.42ms)", description: `Schema valid (${leverage}, ${maxLots} lots, ${slippagePips} pips) · 0 conflicts.` })}>
                 <span className="w-2 h-2 rounded-full bg-primary animate-ping"></span>
                 <span>Dry-Run (0.42ms)</span>
                 <span className="text-tertiary">⚡</span>
               </button>
               <div className="flex items-center gap-2.5">
                 <button className="px-4 py-2.5 rounded-xl bg-surface-container hover:bg-surface-container-high text-xs font-semibold text-on-surface transition-all cursor-pointer" id="cancel-btn" type="button" onClick={() => setSo0(false)}>                  Cancel</button>
-                <button className="px-5 py-2.5 rounded-xl bg-primary hover:bg-[#3d6749] text-on-primary text-xs font-semibold flex items-center gap-2 shadow-sm transition-all cursor-pointer" type="button" onClick={() => setSo0(false)}>
+                <button className="px-5 py-2.5 rounded-xl bg-primary hover:bg-[#3d6749] text-on-primary text-xs font-semibold flex items-center gap-2 shadow-sm transition-all cursor-pointer" type="button" onClick={() => { setSo0(false); recordAudit({ action: "Deployed trading module parameters", entity: "module", entityId: "mod_trading_core", summary: `Hot-reloaded ${leverage} leverage, ${maxLots} lots, ${slippagePips} pips, ${heartbeatMs}ms (${auditMemo || ingest})` }); toast({ title: "Parameters hot-reloaded", description: `${leverage} · ${maxLots} lots · ${slippagePips} pips deployed with zero downtime.` }); }}>
                   <span>Save &amp; Deploy Parameters</span>
 <MsIcon name="check" className="text-[16px]" />
                 </button>
@@ -833,7 +810,7 @@ export function SettingsModuleDetailStitchPage() {
               </div>
               <div className="space-y-1">
                 <label className="block text-xs font-bold text-on-surface" htmlFor="change-ticket-input">                  Regulatory Justification / Change Ticket *</label>
-<input className="w-full px-3.5 py-2 rounded-lg bg-surface-container-low text-xs text-on-surface placeholder:text-tsc focus:outline-none focus:bg-surface-container focus:ring-1 focus:ring-primary transition-all" id="change-ticket-input" placeholder="e.g. Scheduled broker infrastructure migration #CHG-2025-9418..." type="text" />
+<input className="w-full px-3.5 py-2 rounded-lg bg-surface-container-low text-xs text-on-surface placeholder:text-tsc focus:outline-none focus:bg-surface-container focus:ring-1 focus:ring-primary transition-all" id="change-ticket-input" placeholder="e.g. Scheduled broker infrastructure migration #CHG-2025-9418..." type="text" value={disableTicket} onChange={(e) => setDisableTicket(e.target.value)} />
               </div>
               <div className="space-y-2 pt-1 text-xs">
                 <label className="flex items-start gap-2.5 cursor-pointer text-on-surface-variant">
@@ -848,7 +825,7 @@ export function SettingsModuleDetailStitchPage() {
             </div>
             <div className="flex items-center justify-end gap-3 pt-2">
               <button className="px-4 py-2.5 rounded-xl bg-surface-container text-xs font-semibold text-on-surface hover:bg-surface-container-high transition-colors" id="btn-cancel" type="button" onClick={() => setSo1(false)}>                Cancel &amp; Keep Module Active</button>
-              <button className="px-5 py-2.5 rounded-xl bg-error text-on-error text-xs font-bold shadow-sm hover:brightness-110 active:scale-[0.99] transition-all flex items-center gap-2" id="btn-confirm-disable" type="button" onClick={() => { setSo1(false); toast({ title: "Module disabled", description: "mod_trading_core deactivated across 8 tenants — FIX bridge connectivity halted.", variant: "destructive" }); }}>
+              <button className="px-5 py-2.5 rounded-xl bg-error text-on-error text-xs font-bold shadow-sm hover:brightness-110 active:scale-[0.99] transition-all flex items-center gap-2" id="btn-confirm-disable" type="button" onClick={() => { setModuleEnabled(false); setSo1(false); recordAudit({ action: "Disabled trading module", entity: "module", entityId: "mod_trading_core", severity: "critical", summary: `Deactivated mod_trading_core across 8 tenants (${disableTicket || "Emergency operator deactivation"})` }); toast({ title: "Module disabled", description: "mod_trading_core deactivated across 8 tenants — FIX bridge connectivity halted.", variant: "destructive" }); }}>
 <MsIcon name="power_settings_new" className="text-[16px]" />
                 <span>Confirm &amp; Disable Engine (8 Tenants)</span>
               </button>
@@ -1100,8 +1077,8 @@ export function SettingsModuleDetailStitchPage() {
                   <span>SEC 17a-4 WORM Certified · Enclave: <strong className="text-on-surface font-semibold">LD4-KMS-01</strong></span>
                 </div>
                 <div className="flex items-center gap-3 w-full sm:w-auto justify-end">
-                  <button className="px-4 py-2.5 rounded-xl bg-surface-container text-xs font-bold text-on-surface hover:bg-surface-container-high transition-colors" type="button" onClick={() => { setSo2(false); toast({ title: "RBAC changes reverted", description: "Unsigned mutations discarded — module permissions unchanged." }); }}>                    Cancel &amp; Revert</button>
-                  <button className="px-6 py-2.5 rounded-xl bg-primary hover:bg-primary-container text-on-primary text-xs font-bold shadow-sm transition-all flex items-center gap-2" type="button" onClick={() => { setSo2(false); toast({ title: "RBAC mutation signed & broadcast", description: "2/2 quorum signatures collected · HSM-signed and propagated to all edge nodes (WORM-logged)." }); }}>
+                  <button className="px-4 py-2.5 rounded-xl bg-surface-container text-xs font-bold text-on-surface hover:bg-surface-container-high transition-colors" type="button" onClick={() => { setSo2(false); recordAudit({ action: "Reverted staged RBAC mutation", entity: "rbac", summary: "Discarded unsigned module permission changes" }); toast({ title: "RBAC changes reverted", description: "Unsigned mutations discarded — module permissions unchanged." }); }}>                    Cancel &amp; Revert</button>
+                  <button className="px-6 py-2.5 rounded-xl bg-primary hover:bg-primary-container text-on-primary text-xs font-bold shadow-sm transition-all flex items-center gap-2" type="button" onClick={() => { setSo2(false); recordAudit({ action: "Signed & broadcast RBAC mutation", entity: "rbac", summary: "2/2 quorum signatures collected · HSM-signed and propagated to edge nodes" }); toast({ title: "RBAC mutation signed & broadcast", description: "2/2 quorum signatures collected · HSM-signed and propagated to all edge nodes (WORM-logged)." }); }}>
 <MsIcon name="lock_open" className="text-[16px]" />
                     <span>Sign &amp; Broadcast RBAC Mutation (2/2)</span>
                   </button>
@@ -1127,8 +1104,8 @@ export function SettingsModuleDetailStitchPage() {
             <div className="flex items-start gap-3.5">
               <div className="w-10 h-10 rounded-xl bg-primary text-on-primary flex items-center justify-center shrink-0 shadow-sm mt-0.5"><MsIcon name="domain" className="text-2xl" /></div>
               <div>
-                <h2 className="text-xl font-headline font-bold text-on-surface tracking-tight leading-snug" id="sheetTitle">                  Tenant Parameter Overrides — Alpha Capital Media</h2>
-                <p className="text-xs text-tsc mt-1 leading-relaxed">                  Apply bespoke execution parameters, leverage caps, and FIX bridge routing overrides specifically for tenant Alpha Capital Media (ACM) without modifying platform defaults.</p>
+                <h2 className="text-xl font-headline font-bold text-on-surface tracking-tight leading-snug" id="sheetTitle">                  Tenant Parameter Overrides — {selectedTenantOverride}</h2>
+                <p className="text-xs text-tsc mt-1 leading-relaxed">                  Apply bespoke execution parameters, leverage caps, and FIX bridge routing overrides specifically for tenant {selectedTenantOverride} without modifying platform defaults.</p>
               </div>
             </div>
           </div>
@@ -1139,7 +1116,7 @@ export function SettingsModuleDetailStitchPage() {
                   <div className="w-11 h-11 rounded-xl bg-surface-container flex items-center justify-center"><MsIcon name="account_balance" className="text-primary text-xl" /></div>
                   <div>
                     <div className="flex items-center gap-2">
-                      <span className="font-bold text-sm text-on-surface">Alpha Capital Media</span>
+                      <span className="font-bold text-sm text-on-surface">{selectedTenantOverride}</span>
                       <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-tertiary-fixed text-on-tertiary-fixed">                        Tier-1 Enterprise</span>
                     </div>
                     <div className="text-xs text-tsc mt-0.5">Active since Oct 2024 · 4,812 active accounts</div>
@@ -1318,13 +1295,13 @@ export function SettingsModuleDetailStitchPage() {
                   <span className="font-bold text-tsc">Leverage:</span>
                   <span className="line-through text-tsc">1:100</span>
 <MsIcon name="arrow_forward" className="text-[13px] text-primary" />
-                  <span className="font-bold text-primary">1:50</span>
+                  <span className="font-bold text-primary">{overrideLev.split(" ")[0]}</span>
                 </div>
                 <div className="px-3 py-1.5 rounded-xl bg-surface-container text-xs font-medium text-on-surface flex items-center gap-1.5">
                   <span className="font-bold text-tsc">Max Lots:</span>
                   <span className="line-through text-tsc">50.0</span>
 <MsIcon name="arrow_forward" className="text-[13px] text-primary" />
-                  <span className="font-bold text-primary">75.0</span>
+                  <span className="font-bold text-primary">{overrideLots}</span>
                 </div>
                 <div className="px-3 py-1.5 rounded-xl bg-surface-container text-xs font-medium text-on-surface flex items-center gap-1.5">
                   <span className="font-bold text-tsc">Gateway:</span>
@@ -1338,25 +1315,25 @@ export function SettingsModuleDetailStitchPage() {
                   Reason for Override
                   <span className="text-error">*</span>
                 </label>
-<textarea className="w-full bg-surface-container-low text-xs text-on-surface rounded-xl p-3 focus:outline-none focus:ring-1 focus:ring-primary shadow-sm leading-relaxed" rows={2} defaultValue="Special high-volume enterprise SLA agreement amendment #ACM-SLA-2025-Q2" />
+<textarea className="w-full bg-surface-container-low text-xs text-on-surface rounded-xl p-3 focus:outline-none focus:ring-1 focus:ring-primary shadow-sm leading-relaxed" rows={2} value={overrideReason} onChange={(e) => setOverrideReason(e.target.value)} />
               </div>
               <label className="flex items-start gap-3 p-3 rounded-xl bg-surface-container cursor-pointer select-none">
 <input defaultChecked className="mt-0.5 rounded text-primary focus:ring-primary h-4 w-4 bg-surface-container-lowest" type="checkbox" />
-                <span className="text-xs text-on-surface-variant leading-relaxed">                  I confirm this override complies with ACM Tenant Risk Mandate and has been pre-cleared by the Risk Committee &amp; Chief Risk Officer.</span>
+                <span className="text-xs text-on-surface-variant leading-relaxed">                  I confirm this override complies with {selectedTenantOverride} Tenant Risk Mandate and has been pre-cleared by the Risk Committee &amp; Chief Risk Officer.</span>
               </label>
             </div>
           </div>
           <div className="flex-shrink-0 bg-surface-container-lowest px-8 py-5 shadow-[0_-1px_0_rgba(74,78,74,0.08)] space-y-3.5">
             <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
-              <button className="w-full sm:w-auto px-4 py-2.5 rounded-xl text-xs font-bold bg-surface-container hover:bg-surface-container-high text-on-surface transition-colors flex items-center justify-center gap-1.5" id="dryRunBtn" type="button" onClick={() => toast({ title: "Simulation passed (0.38ms)", description: "3 overrides validated against ACM tenant risk mandate · 0 policy violations." })}>
+              <button className="w-full sm:w-auto px-4 py-2.5 rounded-xl text-xs font-bold bg-surface-container hover:bg-surface-container-high text-on-surface transition-colors flex items-center justify-center gap-1.5" id="dryRunBtn" type="button" onClick={() => { recordAudit({ action: "Simulated tenant module override", entity: "tenant", entityId: selectedTenantOverride, summary: `Dry-run validated ${overrideLev}, ${overrideLots} lots for ${selectedTenantOverride} (0 violations).` }); toast({ title: "Simulation passed (0.38ms)", description: `3 overrides validated for ${selectedTenantOverride} · 0 policy violations.` }); }}>
                 <span>Dry-Run Simulation (0.38ms)</span>
                 <span className="text-tertiary">⚡</span>
               </button>
               <div className="flex items-center gap-2.5 w-full sm:w-auto justify-end">
-                <button className="px-3.5 py-2.5 rounded-xl text-xs font-semibold text-tsc hover:text-on-surface hover:bg-surface-container transition-colors" type="button" onClick={() => setSo3(false)}>                  Reset to Defaults</button>
+                <button className="px-3.5 py-2.5 rounded-xl text-xs font-semibold text-tsc hover:text-on-surface hover:bg-surface-container transition-colors" type="button" onClick={() => { setOverrideLev("1:100 (Platform Default)"); setOverrideLots("50.0"); recordAudit({ action: "Reset tenant module overrides", entity: "tenant", entityId: selectedTenantOverride, summary: `Restored global schema defaults for ${selectedTenantOverride}` }); toast({ title: "Reset to defaults", description: `${selectedTenantOverride} restored to global module defaults.` }); }}>                  Reset to Defaults</button>
                 <button className="px-4 py-2.5 rounded-xl text-xs font-semibold text-on-surface bg-surface-container-low hover:bg-surface-container transition-colors" id="cancelBtn" type="button" onClick={() => setSo3(false)}>                  Cancel</button>
-                <button className="px-5 py-2.5 rounded-xl text-xs font-bold bg-primary hover:bg-[#3d6749] text-on-primary shadow-sm transition-all flex items-center gap-1.5 active:scale-95" id="applyOverridesBtn" type="button" onClick={() => setSo3(false)}>
-                  <span>Apply Overrides to ACM</span>
+                <button className="px-5 py-2.5 rounded-xl text-xs font-bold bg-primary hover:bg-[#3d6749] text-on-primary shadow-sm transition-all flex items-center gap-1.5 active:scale-95" id="applyOverridesBtn" type="button" onClick={() => { setSo3(false); recordAudit({ action: "Applied tenant module overrides", entity: "tenant", entityId: selectedTenantOverride, summary: `Applied ${overrideLev}, ${overrideLots} lots override to ${selectedTenantOverride}` }); toast({ title: "Tenant overrides applied", description: `${selectedTenantOverride} updated (${overrideLev} · ${overrideLots} lots).` }); }}>
+                  <span>Apply Overrides to {selectedTenantOverride.split(" ")[0]}</span>
 <MsIcon name="check" className="text-sm" />
                 </button>
               </div>
