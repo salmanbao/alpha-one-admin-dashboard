@@ -1382,14 +1382,14 @@ function BasicsStep({
             group with the seeded roster in the Residency report. */}
         <FieldRow label="Data Residency Region" hint="Pin this tenant's payments/KYC data to a specific region. Leave unpinned for global.">
           <Select
-            value={state.region ?? ""}
-            onValueChange={(v) => update({ region: v || undefined })}
+            value={state.region ?? "__unpinned__"}
+            onValueChange={(v) => update({ region: v === "__unpinned__" ? undefined : v })}
           >
             <SelectTrigger className="w-full">
               <SelectValue placeholder="Unpinned (global)" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="">Unpinned (global)</SelectItem>
+              <SelectItem value="__unpinned__">Unpinned (global)</SelectItem>
               {TENANT_REGIONS.map((r) => (
                 <SelectItem key={r.id} value={r.id}>{r.label}</SelectItem>
               ))}

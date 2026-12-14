@@ -232,6 +232,54 @@ export function retryWebhook(id: string, actor = "operator"): Webhook | undefine
   return next.find((w) => w.id === id);
 }
 
+/** Update endpoint metadata / subscriptions (persists + audits). */
+export function updateWebhook(
+  id: string,
+  patch: { name: string; url: string; events: string[]; tenant: string },
+  actor = "operator",
+): Webhook | undefined {
+  const existing = state.webhooks.find((w) => w.id === id);
+  if (!existing) return undefined;
+  const next = state.webhooks.map((w) =>
+    w.id === id
+      ? {
+          ...w,
+          name: patch.name.trim() || w.name,
+          url: patch.url.trim() || w.url,
+          events: patch.events.length > 0 ? patch.events : w.events,
+          tenant: patch.tenant.trim() || w.tenant,
+        }
+      : w,
+  );
+  commit({ ...state, webhooks: next });
+  recordAudit({
+    actor,
+    action: "webhook.update",
+    target: id,
+    detail: `Updated endpoint "${patch.name}" (${patch.url}) — ${patch.events.length} event(s)`,
+    severity: "info",
+  });
+  return next.find((w) => w.id === id);
+}
+
+/** Delete an endpoint and its delivery rows (persists + audits). */
+export function deleteWebhook(id: string, actor = "operator"): Webhook | undefined {
+  const existing = state.webhooks.find((w) => w.id === id);
+  if (!existing) return undefined;
+  commit({
+    webhooks: state.webhooks.filter((w) => w.id !== id),
+    deliveries: state.deliveries.filter((d) => d.webhookId !== id),
+  });
+  recordAudit({
+    actor,
+    action: "webhook.delete",
+    target: id,
+    detail: `Deleted webhook endpoint "${existing.name}" (${existing.url})`,
+    severity: "warning",
+  });
+  return existing;
+}
+
 /* ------------------------------------------------------------------ */
 
 const listeners = new Set<() => void>();

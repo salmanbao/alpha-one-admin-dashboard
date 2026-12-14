@@ -742,17 +742,16 @@ export function TenantBrandingPage() {
                     </div>
                     <div className="py-2 space-y-2">
                       <p className="text-xs text-muted-foreground">Trader Login &amp; Evaluation Challenge Dashboard</p>
-                      <div className="flex gap-2">
-                        <Button
-                          size="sm"
-                          className="text-white text-xs h-8"
+                      <div className="flex gap-2" aria-hidden="true">
+                        <span
+                          className="inline-flex h-8 items-center rounded-md px-3 text-xs font-medium text-white shadow-sm"
                           style={{ backgroundColor: editColor }}
                         >
                           Trader Login
-                        </Button>
-                        <Button size="sm" variant="outline" className="text-xs h-8">
+                        </span>
+                        <span className="inline-flex h-8 items-center rounded-md border bg-background px-3 text-xs font-medium text-foreground">
                           View Rules
-                        </Button>
+                        </span>
                       </div>
                     </div>
                   </div>

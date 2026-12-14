@@ -22,6 +22,7 @@ import { Progress } from "@/components/ui/progress";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
   DialogContent,
@@ -30,6 +31,16 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Textarea } from "@pfaas/ui";
 import { formatCurrency } from "@/components/platform/status";
 import { getTenantTraders } from "@/lib/platform/mock-data";
@@ -705,25 +716,31 @@ function PlanMigrationDialog({
             <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
               4 · Effective date & proration
             </p>
-            <div className="flex flex-wrap gap-4">
-              <label className="flex items-center gap-2 text-sm">
-                <input
-                  type="radio"
-                  name={`migration-effective-${tenant.id}`}
-                  checked={effective === "immediate"}
-                  onChange={() => setEffective("immediate")}
-                />
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                aria-pressed={effective === "immediate"}
+                onClick={() => setEffective("immediate")}
+                className={`rounded-md border px-3 py-2 text-left text-xs font-medium transition-colors ${
+                  effective === "immediate"
+                    ? "border-primary bg-primary/5 text-foreground"
+                    : "border-border text-muted-foreground hover:bg-muted/60"
+                }`}
+              >
                 Immediately (prorated)
-              </label>
-              <label className="flex items-center gap-2 text-sm">
-                <input
-                  type="radio"
-                  name={`migration-effective-${tenant.id}`}
-                  checked={effective === "cycle"}
-                  onChange={() => setEffective("cycle")}
-                />
+              </button>
+              <button
+                type="button"
+                aria-pressed={effective === "cycle"}
+                onClick={() => setEffective("cycle")}
+                className={`rounded-md border px-3 py-2 text-left text-xs font-medium transition-colors ${
+                  effective === "cycle"
+                    ? "border-primary bg-primary/5 text-foreground"
+                    : "border-border text-muted-foreground hover:bg-muted/60"
+                }`}
+              >
                 Next billing cycle
-              </label>
+              </button>
             </div>
 
             {/* Proration calculation (audit #1/#9) — what the change costs today */}
@@ -775,11 +792,10 @@ function PlanMigrationDialog({
             )}
 
             {/* Required acknowledgment (audit #1) — explicit confirmation before applying */}
-            <label className="flex items-start gap-2 rounded-md border border-border p-2.5 text-xs">
-              <input
-                type="checkbox"
+            <label className="flex items-start gap-2 rounded-md border border-border p-2.5 text-xs cursor-pointer">
+              <Checkbox
                 checked={acknowledged}
-                onChange={(e) => setAcknowledged(e.target.checked)}
+                onCheckedChange={(v) => setAcknowledged(v === true)}
                 className="mt-0.5 shrink-0"
               />
               <span>
@@ -870,6 +886,8 @@ interface TenantOverage {
   upgrade: { plan: Plan; headroomPct: number } | null; // smallest tier that clears it
 }
 
+const CAPS_STORAGE_KEY = "pfaas:platform-admin:enforced-caps";
+
 function OverageMonitoringPanel({
   tenantRows,
   plans,
@@ -879,6 +897,17 @@ function OverageMonitoringPanel({
 }) {
   const { navigate, user } = usePlatform();
   const [alertsArmed, setAlertsArmed] = useState<Record<string, boolean>>({});
+  const [enforcedCaps, setEnforcedCaps] = useState<Record<string, { metric: string; limit: string }>>(() => {
+    if (typeof window === "undefined") return {};
+    try {
+      const raw = window.localStorage.getItem(CAPS_STORAGE_KEY);
+      return raw ? (JSON.parse(raw) as Record<string, { metric: string; limit: string }>) : {};
+    } catch {
+      return {};
+    }
+  });
+  const [migrationTarget, setMigrationTarget] = useState<{ tenant: TenantContext; initialTarget: PlanId } | null>(null);
+  const [enforceTarget, setEnforceTarget] = useState<TenantOverage | null>(null);
   // finding #4 — tenant-facing notice (mounted fresh per open)
   const [notice, setNotice] = useState<UsageNoticePrefill | null>(null);
   // Enterprise bespoke quota expansion dialog
@@ -979,33 +1008,53 @@ function OverageMonitoringPanel({
     return { flagged, healthy, upsellMrr };
   }, [tenantRows, plans]);
 
-  const toggleAlerts = (tenantName: string) => {
+  const toggleAlerts = (tenant: TenantContext) => {
     setAlertsArmed((prev) => {
-      const next = !prev[tenantName];
+      const next = !prev[tenant.name];
+      recordAudit({
+        actor: user?.name ?? "Console operator",
+        action: next ? "plans.usage_alerts_armed" : "plans.usage_alerts_muted",
+        target: tenant.id,
+        tenantId: tenant.id,
+        severity: "info",
+        detail: `${tenant.name}: usage alerts ${next ? "armed (80%/95%)" : "muted"}`,
+      });
       toast({
         title: next ? "Usage alerts armed" : "Usage alerts muted",
         description: next
-          ? `${tenantName} will be notified at 80% and 95% of each plan limit.`
-          : `No more limit notifications for ${tenantName}.`,
+          ? `${tenant.name} will be notified at 80% and 95% of each plan limit.`
+          : `No more limit notifications for ${tenant.name}.`,
       });
-      return { ...prev, [tenantName]: next };
+      return { ...prev, [tenant.name]: next };
     });
   };
 
-  const scheduleUpgrade = (tenantName: string, from: string, to: string) => {
-    toast({
-      title: "Plan change scheduled",
-      description: `${tenantName}: ${from} → ${to} at the next billing cycle.`,
+  /** Enforcement path (finding #1): cap the binding metric via confirmation + persistence. */
+  const confirmEnforceCap = () => {
+    if (!enforceTarget) return;
+    const { tenant, binding } = enforceTarget;
+    const limitLabel = `${compact(binding.limit)}${binding.key === "storageGb" ? " GB" : ""}`;
+    const next = { ...enforcedCaps, [tenant.id]: { metric: binding.label, limit: limitLabel } };
+    setEnforcedCaps(next);
+    try {
+      window.localStorage.setItem(CAPS_STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      /* ignore quota */
+    }
+    recordAudit({
+      actor: user?.name ?? "Console operator",
+      action: "plans.hard_cap_enforced",
+      target: tenant.id,
+      tenantId: tenant.id,
+      severity: "warning",
+      detail: `${tenant.name}: ${binding.label} hard-capped at ${limitLabel}`,
     });
-  };
-
-  /** Enforcement path (finding #1): cap the binding metric instead of upgrading. */
-  const enforceLimit = (tenantName: string, metric: string, limit: string) => {
     toast({
-      title: "Limit enforcement scheduled",
-      description: `${tenantName}: ${metric} hard-capped at ${limit} from the next billing cycle — usage above the ceiling is throttled until the plan is upgraded.`,
+      title: "Limit enforcement active",
+      description: `${tenant.name}: ${binding.label} hard-capped at ${limitLabel} — usage above the ceiling is throttled until upgraded.`,
       variant: "destructive",
     });
+    setEnforceTarget(null);
   };
 
   /**
@@ -1127,12 +1176,17 @@ function OverageMonitoringPanel({
                     </Badge>
                   </div>
                   <div className="flex shrink-0 flex-wrap items-center justify-end gap-1">
+                    {enforcedCaps[f.tenant.id] && (
+                      <Badge variant="destructive" className="text-[10px]">
+                        Hard-capped ({enforcedCaps[f.tenant.id].limit})
+                      </Badge>
+                    )}
                     {f.upgrade ? (
                       <Button
                         size="sm"
                         variant="outline"
                         className="h-7 gap-1 text-xs"
-                        onClick={() => scheduleUpgrade(f.tenant.name, f.plan.name, f.upgrade!.plan.name)}
+                        onClick={() => setMigrationTarget({ tenant: f.tenant, initialTarget: f.upgrade!.plan.id })}
                       >
                         <ArrowUpRight className="h-3 w-3" /> Upgrade to {f.upgrade.plan.name}
                       </Button>
@@ -1149,23 +1203,18 @@ function OverageMonitoringPanel({
                     <Button
                       size="sm"
                       variant="outline"
+                      disabled={Boolean(enforcedCaps[f.tenant.id])}
                       className="h-7 gap-1 border-destructive/40 text-xs text-destructive hover:bg-destructive/10 hover:text-destructive"
-                      onClick={() =>
-                        enforceLimit(
-                          f.tenant.name,
-                          b.label,
-                          `${compact(b.limit)}${b.key === "storageGb" ? " GB" : ""}`,
-                        )
-                      }
+                      onClick={() => setEnforceTarget(f)}
                     >
-                      <Lock className="h-3 w-3" /> Enforce cap
+                      <Lock className="h-3 w-3" /> {enforcedCaps[f.tenant.id] ? "Cap enforced" : "Enforce cap"}
                     </Button>
                     <Button
                       size="sm"
                       variant={armed ? "default" : "outline"}
                       className="h-7 gap-1 text-xs"
                       aria-pressed={armed}
-                      onClick={() => toggleAlerts(f.tenant.name)}
+                      onClick={() => toggleAlerts(f.tenant)}
                     >
                       {armed ? <BellRing className="h-3 w-3" /> : <Bell className="h-3 w-3" />}
                       {armed ? "Alerts armed" : "Arm alerts"}
@@ -1303,6 +1352,42 @@ function OverageMonitoringPanel({
             )}
           </DialogContent>
         </Dialog>
+
+        {migrationTarget !== null && (
+          <PlanMigrationDialog
+            tenant={migrationTarget.tenant}
+            plans={plans}
+            initialTarget={migrationTarget.initialTarget}
+            onOpenChange={(o) => !o && setMigrationTarget(null)}
+          />
+        )}
+
+        <AlertDialog open={enforceTarget !== null} onOpenChange={(o) => !o && setEnforceTarget(null)}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Enforce hard cap on {enforceTarget?.tenant.name}?</AlertDialogTitle>
+              <AlertDialogDescription>
+                {enforceTarget && (
+                  <>
+                    Throttles {enforceTarget.binding.label.toLowerCase()} strictly at{" "}
+                    {compact(enforceTarget.binding.limit)}
+                    {enforceTarget.binding.key === "storageGb" ? " GB" : ""} ({enforceTarget.plan.name} plan ceiling).
+                    Requests exceeding this limit will be rejected until the tenant upgrades.
+                  </>
+                )}
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogAction
+                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                onClick={confirmEnforceCap}
+              >
+                Enforce hard cap
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </CardContent>
     </Card>
   );

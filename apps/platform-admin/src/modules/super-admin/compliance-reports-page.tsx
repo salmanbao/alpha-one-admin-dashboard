@@ -18,6 +18,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
   DialogContent,
@@ -440,16 +441,14 @@ export function ComplianceReportsPage() {
                 <legend className="text-sm font-medium">Sections</legend>
                 <div className="grid grid-cols-2 gap-1.5">
                   {SECTION_OPTIONS.map((sec) => (
-                    <label key={sec} className="flex items-center gap-1.5 text-xs">
-                      <input
-                        type="checkbox"
+                    <label key={sec} className="flex items-center gap-1.5 text-xs cursor-pointer">
+                      <Checkbox
                         checked={genSections.includes(sec)}
-                        onChange={(e) =>
+                        onCheckedChange={(v) =>
                           setGenSections((prev) =>
-                            e.target.checked ? [...prev, sec] : prev.filter((s) => s !== sec),
+                            v === true ? (prev.includes(sec) ? prev : [...prev, sec]) : prev.filter((s) => s !== sec),
                           )
                         }
-                        className="h-3.5 w-3.5"
                       />
                       {sec}
                     </label>

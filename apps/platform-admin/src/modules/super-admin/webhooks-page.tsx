@@ -25,17 +25,38 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Label } from "@/components/ui/label";
 import { toast } from "@/hooks/use-toast";
 import {
   listWebhooks,
   listDeliveries,
   createWebhook,
+  updateWebhook,
+  deleteWebhook,
   sendTestEvent,
   pauseWebhook,
   resumeWebhook,
   retryWebhook,
   useWebhooksVersion,
+  type Webhook as WebhookRecord,
 } from "@/lib/platform/webhooks-store";
 import {
   Webhook,
@@ -47,11 +68,12 @@ import {
   Trash2,
   CheckCircle2,
   AlertTriangle,
-  Clock,
   Activity,
   ExternalLink,
   Copy,
-  Send,
+  Eye,
+  EyeOff,
+  SlidersHorizontal,
 } from "lucide-react";
 
 const eventColors: Record<string, string> = {
@@ -101,6 +123,64 @@ export function WebhooksPage() {
   const [newUrl, setNewUrl] = useState("");
   const [newEvents, setNewEvents] = useState("");
   const [newTenant, setNewTenant] = useState("");
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [editName, setEditName] = useState("");
+  const [editUrl, setEditUrl] = useState("");
+  const [editEvents, setEditEvents] = useState("");
+  const [editTenant, setEditTenant] = useState("");
+  const [revealSecret, setRevealSecret] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<WebhookRecord | null>(null);
+
+  const selectedWebhook = useMemo(
+    () => webhooks.find((w) => w.id === selectedId) ?? null,
+    [webhooks, selectedId],
+  );
+
+  const selectedDeliveries = useMemo(
+    () => (selectedId ? deliveries.filter((d) => d.webhookId === selectedId) : []),
+    [deliveries, selectedId],
+  );
+
+  const openInspector = (wh: WebhookRecord) => {
+    setSelectedId(wh.id);
+    setEditName(wh.name);
+    setEditUrl(wh.url);
+    setEditEvents(wh.events.join(", "));
+    setEditTenant(wh.tenant);
+    setRevealSecret(false);
+  };
+
+  const handleSaveInspector = () => {
+    if (!selectedWebhook || !editName.trim() || !editUrl.trim()) return;
+    const updated = updateWebhook(selectedWebhook.id, {
+      name: editName.trim(),
+      url: editUrl.trim(),
+      events: editEvents.split(",").map((e) => e.trim()).filter(Boolean),
+      tenant: editTenant.trim() || selectedWebhook.tenant,
+    });
+    if (updated) {
+      toast({ title: "Endpoint updated", description: `Saved configuration and subscriptions for "${updated.name}".` });
+    }
+  };
+
+  const handleCopySecret = async (secret: string) => {
+    try {
+      await navigator.clipboard?.writeText(secret);
+      toast({ title: "Signing secret copied", description: "HMAC-SHA256 webhook secret copied to clipboard." });
+    } catch {
+      toast({ title: "Signing secret", description: `Secret: ${secret}` });
+    }
+  };
+
+  const handleConfirmDelete = () => {
+    if (!deleteTarget) return;
+    const deleted = deleteWebhook(deleteTarget.id);
+    if (deleted) {
+      toast({ title: "Endpoint deleted", description: `Removed "${deleted.name}" and its delivery history.` });
+      if (selectedId === deleted.id) setSelectedId(null);
+    }
+    setDeleteTarget(null);
+  };
 
   const handleCreate = () => {
     if (!newName.trim() || !newUrl.trim()) return;
@@ -273,7 +353,11 @@ export function WebhooksPage() {
                 </thead>
                 <tbody className="divide-y">
                   {filtered.map((wh) => (
-                    <tr key={wh.id} className="hover:bg-muted/30 transition-colors">
+                    <tr
+                      key={wh.id}
+                      className="cursor-pointer hover:bg-muted/30 transition-colors"
+                      onClick={() => openInspector(wh)}
+                    >
                       <td className="px-4 py-3">
                         <div>
                           <p className="text-sm font-medium">{wh.name}</p>
@@ -307,18 +391,21 @@ export function WebhooksPage() {
                       <td className="px-4 py-3">
                         <StatusBadge tone={statusTones[wh.status]}>{wh.status}</StatusBadge>
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>
                         <div className="flex items-center gap-1">
+                          <Button size="sm" variant="ghost" className="h-7 px-2 text-[10px]" onClick={() => openInspector(wh)} aria-label={`Inspect ${wh.name}`}>
+                            <SlidersHorizontal className="h-3 w-3" /> Inspect
+                          </Button>
                           <Button size="sm" variant="ghost" className="h-7 px-2 text-[10px]" onClick={() => handleTest(wh.id)}>
                             <Play className="h-3 w-3" /> Test
                           </Button>
                           {wh.status === "active" && (
-                            <Button size="sm" variant="outline" className="h-7 px-2 text-[10px]" onClick={() => handlePause(wh.id)}>
+                            <Button size="sm" variant="outline" className="h-7 px-2 text-[10px]" aria-label={`Pause ${wh.name}`} onClick={() => handlePause(wh.id)}>
                               <Pause className="h-3 w-3" />
                             </Button>
                           )}
                           {wh.status === "paused" && (
-                            <Button size="sm" variant="outline" className="h-7 px-2 text-[10px]" onClick={() => handleResume(wh.id)}>
+                            <Button size="sm" variant="outline" className="h-7 px-2 text-[10px]" aria-label={`Resume ${wh.name}`} onClick={() => handleResume(wh.id)}>
                               <RefreshCw className="h-3 w-3" />
                             </Button>
                           )}
@@ -327,6 +414,9 @@ export function WebhooksPage() {
                               <RefreshCw className="h-3 w-3" /> Retry
                             </Button>
                           )}
+                          <Button size="sm" variant="ghost" className="h-7 px-2 text-destructive hover:text-destructive" aria-label={`Delete ${wh.name}`} onClick={() => setDeleteTarget(wh)}>
+                            <Trash2 className="h-3 w-3" />
+                          </Button>
                         </div>
                       </td>
                     </tr>
@@ -398,6 +488,139 @@ export function WebhooksPage() {
           </Card>
         )}
         </PageAsyncBoundary>
+
+        {/* Endpoint Inspector Sheet */}
+        <Sheet open={!!selectedWebhook} onOpenChange={(open) => !open && setSelectedId(null)}>
+          <SheetContent className="w-full sm:max-w-lg overflow-y-auto">
+            {selectedWebhook && (
+              <>
+                <SheetHeader>
+                  <div className="flex items-center gap-2">
+                    <SheetTitle>{selectedWebhook.name}</SheetTitle>
+                    <StatusBadge tone={statusTones[selectedWebhook.status]}>{selectedWebhook.status}</StatusBadge>
+                  </div>
+                  <SheetDescription>
+                    Inspect signing secret, update subscribed events or endpoint URL, and review recent deliveries.
+                  </SheetDescription>
+                </SheetHeader>
+
+                <div className="space-y-4 px-4">
+                  <div className="rounded-lg border bg-muted/30 p-3 space-y-2">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-medium text-muted-foreground">Signing secret</span>
+                      <div className="flex items-center gap-1">
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="h-6 px-2 text-xs"
+                          onClick={() => setRevealSecret((v) => !v)}
+                        >
+                          {revealSecret ? <EyeOff className="mr-1 h-3 w-3" /> : <Eye className="mr-1 h-3 w-3" />}
+                          {revealSecret ? "Hide" : "Reveal"}
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="h-6 px-2 text-xs"
+                          onClick={() => handleCopySecret(selectedWebhook.secret)}
+                        >
+                          <Copy className="mr-1 h-3 w-3" /> Copy
+                        </Button>
+                      </div>
+                    </div>
+                    <p className="font-mono text-xs break-all">
+                      {revealSecret ? selectedWebhook.secret : "whsec_••••••••••••••••"}
+                    </p>
+                  </div>
+
+                  <div className="space-y-3">
+                    <div>
+                      <Label htmlFor="wh-edit-name" className="text-xs">Endpoint Name</Label>
+                      <Input id="wh-edit-name" value={editName} onChange={(e) => setEditName(e.target.value)} className="mt-1" />
+                    </div>
+                    <div>
+                      <Label htmlFor="wh-edit-url" className="text-xs">Endpoint URL</Label>
+                      <Input id="wh-edit-url" value={editUrl} onChange={(e) => setEditUrl(e.target.value)} className="mt-1 font-mono text-xs" />
+                    </div>
+                    <div>
+                      <Label htmlFor="wh-edit-events" className="text-xs">Subscribed Events (comma-separated)</Label>
+                      <Input id="wh-edit-events" value={editEvents} onChange={(e) => setEditEvents(e.target.value)} className="mt-1 font-mono text-xs" />
+                    </div>
+                    <div>
+                      <Label htmlFor="wh-edit-tenant" className="text-xs">Tenant</Label>
+                      <Input id="wh-edit-tenant" value={editTenant} onChange={(e) => setEditTenant(e.target.value)} className="mt-1" />
+                    </div>
+                  </div>
+
+                  <div className="space-y-2 border-t pt-3">
+                    <div className="flex items-center justify-between">
+                      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                        Endpoint Deliveries ({selectedDeliveries.length})
+                      </p>
+                      <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => handleTest(selectedWebhook.id)}>
+                        <Play className="mr-1 h-3 w-3" /> Send Test
+                      </Button>
+                    </div>
+                    {selectedDeliveries.length === 0 ? (
+                      <p className="text-xs text-muted-foreground">No recent deliveries recorded for this endpoint yet.</p>
+                    ) : (
+                      <ul className="space-y-1.5">
+                        {selectedDeliveries.slice(0, 6).map((dlv) => (
+                          <li key={dlv.id} className="flex items-center justify-between rounded-md border p-2 text-xs">
+                            <div>
+                              <span className="font-mono font-medium">{dlv.event}</span>
+                              <p className="text-[10px] text-muted-foreground">
+                                {new Date(dlv.timestamp).toLocaleString()} · {dlv.duration}ms · attempt #{dlv.attempt}
+                              </p>
+                            </div>
+                            <StatusBadge tone={statusTones[dlv.status]}>{dlv.responseCode}</StatusBadge>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                </div>
+
+                <SheetFooter className="mt-4 border-t pt-4 sm:flex-row sm:items-center sm:justify-between">
+                  <Button
+                    variant="destructive"
+                    size="sm"
+                    onClick={() => setDeleteTarget(selectedWebhook)}
+                  >
+                    <Trash2 className="mr-1 h-3.5 w-3.5" /> Delete Endpoint
+                  </Button>
+                  <div className="flex items-center gap-2">
+                    <Button variant="outline" size="sm" onClick={() => setSelectedId(null)}>Close</Button>
+                    <Button size="sm" onClick={handleSaveInspector} disabled={!editName.trim() || !editUrl.trim()}>
+                      Save Changes
+                    </Button>
+                  </div>
+                </SheetFooter>
+              </>
+            )}
+          </SheetContent>
+        </Sheet>
+
+        {/* Delete Confirmation Dialog */}
+        <AlertDialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Delete “{deleteTarget?.name}”?</AlertDialogTitle>
+              <AlertDialogDescription>
+                Event deliveries to {deleteTarget?.url} will stop permanently and all associated delivery logs will be removed. This action is audited.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogAction
+                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                onClick={handleConfirmDelete}
+              >
+                Delete endpoint
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </PageContent>
     </Page>
   );

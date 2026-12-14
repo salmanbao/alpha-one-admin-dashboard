@@ -30,6 +30,16 @@ import { Textarea } from "@/components/ui/textarea";
 import { Separator } from "@/components/ui/separator";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { toast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import {
@@ -100,6 +110,7 @@ export function IntegrationsPage() {
   const [customDesc, setCustomDesc] = useState("");
   const [customUrl, setCustomUrl] = useState("");
   const [testingId, setTestingId] = useState<string | null>(null);
+  const [disconnectTarget, setDisconnectTarget] = useState<{ id: string; name: string } | null>(null);
 
   // Merge seed integrations with custom overrides
   const integrations = useMemo(() => {
@@ -406,7 +417,7 @@ export function IntegrationsPage() {
                           >
                             <Radio className={cn("h-3.5 w-3.5 text-emerald-600", isTesting && "animate-pulse")} />
                           </Button>
-                          <Button size="sm" variant="ghost" className="h-8 px-2 text-destructive hover:text-destructive" aria-label={`Disconnect ${int.name}`} onClick={() => disconnect(int.id, int.name)}>
+                          <Button size="sm" variant="ghost" className="h-8 px-2 text-destructive hover:text-destructive" aria-label={`Disconnect ${int.name}`} onClick={() => setDisconnectTarget({ id: int.id, name: int.name })}>
                             <Unlink className="h-3.5 w-3.5" />
                           </Button>
                         </>
@@ -576,6 +587,31 @@ export function IntegrationsPage() {
           </form>
         </DialogContent>
       </Dialog>
+
+      {/* Disconnect Confirmation */}
+      <AlertDialog open={!!disconnectTarget} onOpenChange={(open) => !open && setDisconnectTarget(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Disconnect {disconnectTarget?.name}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Webhooks and scheduled sync jobs for {disconnectTarget?.name} will pause immediately until reconnected. Existing configuration keys remain preserved.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={() => {
+                if (!disconnectTarget) return;
+                disconnect(disconnectTarget.id, disconnectTarget.name);
+                setDisconnectTarget(null);
+              }}
+            >
+              Disconnect
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Page>
   );
 }

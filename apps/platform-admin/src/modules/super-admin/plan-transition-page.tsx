@@ -41,6 +41,7 @@ import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Select,
   SelectContent,
@@ -613,25 +614,31 @@ export function PlanTransitionPage({ params }: { params: Record<string, string> 
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label className="text-xs text-muted-foreground">Effective</Label>
-                <div className="flex flex-wrap gap-4 text-sm">
-                  <label className="flex items-center gap-2">
-                    <input
-                      type="radio"
-                      name="transition-effective"
-                      checked={effective === "immediate"}
-                      onChange={() => setEffective("immediate")}
-                    />
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    aria-pressed={effective === "immediate"}
+                    onClick={() => setEffective("immediate")}
+                    className={`rounded-md border px-3 py-2 text-left text-xs font-medium transition-colors ${
+                      effective === "immediate"
+                        ? "border-primary bg-primary/5 text-foreground"
+                        : "border-border text-muted-foreground hover:bg-muted/60"
+                    }`}
+                  >
                     Immediately (prorated)
-                  </label>
-                  <label className="flex items-center gap-2">
-                    <input
-                      type="radio"
-                      name="transition-effective"
-                      checked={effective === "cycle"}
-                      onChange={() => setEffective("cycle")}
-                    />
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={effective === "cycle"}
+                    onClick={() => setEffective("cycle")}
+                    className={`rounded-md border px-3 py-2 text-left text-xs font-medium transition-colors ${
+                      effective === "cycle"
+                        ? "border-primary bg-primary/5 text-foreground"
+                        : "border-border text-muted-foreground hover:bg-muted/60"
+                    }`}
+                  >
                     Next billing cycle
-                  </label>
+                  </button>
                 </div>
               </div>
               <div className="space-y-1.5">
@@ -742,11 +749,10 @@ export function PlanTransitionPage({ params }: { params: Record<string, string> 
         {/* 6 · Confirm */}
         <Card>
           <CardContent className="flex flex-col gap-3 pt-4 sm:flex-row sm:items-center sm:justify-between">
-            <label className="flex max-w-2xl items-start gap-2 text-xs">
-              <input
-                type="checkbox"
+            <label className="flex max-w-2xl items-start gap-2 text-xs cursor-pointer">
+              <Checkbox
                 checked={acknowledged}
-                onChange={(e) => setAcknowledged(e.target.checked)}
+                onCheckedChange={(v) => setAcknowledged(v === true)}
                 className="mt-0.5 shrink-0"
               />
               <span>

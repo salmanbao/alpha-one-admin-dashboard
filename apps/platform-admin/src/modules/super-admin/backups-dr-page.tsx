@@ -18,6 +18,7 @@ import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
   DialogContent,
@@ -435,20 +436,16 @@ export function BackupsDrPage() {
               <div className="space-y-2 rounded-md border p-3 text-xs">
                 <p className="font-medium text-foreground">Verification checks</p>
                 <label className="flex items-center gap-2 cursor-pointer">
-                  <input
-                    type="checkbox"
+                  <Checkbox
                     checked={drillCheckSchema}
-                    onChange={(e) => setDrillCheckSchema(e.target.checked)}
-                    className="h-3.5 w-3.5 rounded border-input"
+                    onCheckedChange={(v) => setDrillCheckSchema(v === true)}
                   />
                   <span>Validate ledger &amp; schema SHA-256 checksums post-replay</span>
                 </label>
                 <label className="flex items-center gap-2 cursor-pointer">
-                  <input
-                    type="checkbox"
+                  <Checkbox
                     checked={drillCheckServices}
-                    onChange={(e) => setDrillCheckServices(e.target.checked)}
-                    className="h-3.5 w-3.5 rounded border-input"
+                    onCheckedChange={(v) => setDrillCheckServices(v === true)}
                   />
                   <span>Probe rule engine, billing worker, and tenant auth health</span>
                 </label>

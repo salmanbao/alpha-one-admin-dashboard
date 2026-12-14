@@ -19,6 +19,16 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { BookOpen, Search, Plus, Clock, Users, MessageSquare, CheckCircle2, Edit2 } from "lucide-react";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { recordAudit } from "@/lib/platform/console-store";
@@ -71,6 +81,7 @@ export function KnowledgeBasePage() {
   const [editTitle, setEditTitle] = useState("");
   const [editCategory, setEditCategory] = useState("Getting Started");
   const [editContent, setEditContent] = useState("");
+  const [archiveTarget, setArchiveTarget] = useState<Article | null>(null);
 
   useEffect(() => {
     try {
@@ -294,10 +305,7 @@ export function KnowledgeBasePage() {
                               size="sm"
                               variant="ghost"
                               className="text-xs text-rose-600 dark:text-rose-400"
-                              onClick={() => {
-                                persistArticles(articles.map((x) => (x.id === a.id ? { ...x, status: "archived", updated: "just now" } : x)));
-                                toast({ title: "Article archived", description: `"${a.title}" moved to archive.` });
-                              }}
+                              onClick={() => setArchiveTarget(a)}
                             >
                               Archive
                             </Button>
@@ -334,7 +342,7 @@ export function KnowledgeBasePage() {
               </SheetDescription>
             </SheetHeader>
             {activeArticle && (
-              <div className="mt-4 space-y-4">
+              <div className="space-y-4 px-4">
                 <div>
                   <Label className="text-xs">Title</Label>
                   <Input value={editTitle} onChange={(e) => setEditTitle(e.target.value)} className="mt-1" />
@@ -361,7 +369,7 @@ export function KnowledgeBasePage() {
                 </div>
               </div>
             )}
-            <SheetFooter className="mt-6 flex-wrap gap-2">
+            <SheetFooter className="mt-4 border-t pt-4 sm:flex-row sm:flex-wrap sm:justify-end gap-2">
               <Button variant="outline" onClick={() => setActiveArticle(null)}>Close</Button>
               {activeArticle?.status !== "published" && (
                 <Button variant="secondary" onClick={() => saveArticleEdits("published")}>
@@ -372,6 +380,42 @@ export function KnowledgeBasePage() {
             </SheetFooter>
           </SheetContent>
         </Sheet>
+
+        <AlertDialog open={!!archiveTarget} onOpenChange={(open) => !open && setArchiveTarget(null)}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Archive “{archiveTarget?.title}”?</AlertDialogTitle>
+              <AlertDialogDescription>
+                This article will be removed from public Knowledge Base search results for tenant operators. You can restore it later from the archived list.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogAction
+                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                onClick={() => {
+                  if (!archiveTarget) return;
+                  persistArticles(
+                    articles.map((x) =>
+                      x.id === archiveTarget.id ? { ...x, status: "archived", updated: "just now" } : x,
+                    ),
+                  );
+                  recordAudit({
+                    actor: user.name,
+                    action: "kb.article_archived",
+                    target: archiveTarget.id,
+                    severity: "warning",
+                    detail: `Archived KB article ${archiveTarget.id} ("${archiveTarget.title}")`,
+                  });
+                  toast({ title: "Article archived", description: `"${archiveTarget.title}" moved to archive.` });
+                  setArchiveTarget(null);
+                }}
+              >
+                Archive article
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </PageContent>
     </Page>
   );

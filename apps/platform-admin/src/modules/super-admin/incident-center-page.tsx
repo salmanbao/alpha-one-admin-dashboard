@@ -69,6 +69,11 @@ export function IncidentCenterPage() {
   const effective: Incident | null = selected
     ? { ...selected, ...center.overrides[selected.id] }
     : null;
+  const incidentNotes = effective
+    ? consoleStore.audit.filter(
+        (a) => a.target === effective.id && (a.detail ?? "").startsWith(`Note on ${effective.id}:`),
+      )
+    : [];
 
   // Escalation ladder (docs/21 CON-15 incident ladder).
   const LADDER: Array<Incident["severity"]> = ["medium", "high", "critical"];
@@ -233,13 +238,21 @@ export function IncidentCenterPage() {
               return (
                 <Card
                   key={inc.id}
+                  role="button"
+                  tabIndex={0}
                   className={cn(
-                    "cursor-pointer transition hover:shadow-md",
+                    "cursor-pointer transition hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                     selected?.id === inc.id && "ring-2 ring-primary",
                     sev === "critical" && "border-rose-500/40",
                     sev === "high" && "border-amber-500/40",
                   )}
                   onClick={() => setSelected(inc)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      setSelected(inc);
+                    }
+                  }}
                 >
                   <CardContent className="p-3">
                     <div className="flex items-center gap-2">
@@ -341,8 +354,26 @@ export function IncidentCenterPage() {
                   </div>
                 </div>
 
-                {/* Add note */}
-                <div>
+                {/* Operator notes */}
+                <div className="space-y-2 border-t pt-3">
+                  <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                    Operator notes ({incidentNotes.length})
+                  </p>
+                  {incidentNotes.length > 0 && (
+                    <ul className="space-y-1.5">
+                      {incidentNotes.map((entry) => (
+                        <li key={entry.id} className="rounded-md border bg-muted/30 p-2 text-xs">
+                          <div className="flex items-center justify-between gap-2 text-[10px] text-muted-foreground">
+                            <span className="font-medium text-foreground">{entry.actor}</span>
+                            <span className="tabular-nums">{new Date(entry.at).toLocaleString()}</span>
+                          </div>
+                          <p className="mt-0.5 text-foreground">
+                            {(entry.detail ?? "").replace(`Note on ${effective.id}: `, "")}
+                          </p>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                   <Textarea
                     placeholder="Add an incident note (visible to all operators, audited)…"
                     value={note}
@@ -353,7 +384,6 @@ export function IncidentCenterPage() {
                   <Button
                     size="sm"
                     variant="outline"
-                    className="mt-2"
                     disabled={!note.trim()}
                     onClick={handleAddNote}
                   >
