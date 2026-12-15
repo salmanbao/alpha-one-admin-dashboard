@@ -16,6 +16,7 @@ import {
   RotateCcw,
   Search,
   ShieldCheck,
+  Trash2,
   Wallet,
 } from "lucide-react";
 import { evaluateConsistencyRule } from "@pfaas/platform-core";
@@ -38,6 +39,7 @@ import {
   addWithdrawalMethod,
   closeAllAccountPositions,
   getActiveAccount,
+  removeWithdrawalMethod,
   requestTraderPayout,
   setDefaultWithdrawalMethod,
   useTraderStore,
@@ -105,7 +107,9 @@ export function PayoutEligibilityPage() {
         description="Verify KYC, minimum trading days, consistency rule, realized profit buffer, and zero open positions before requesting."
         actions={
           <Button asChild>
-            <Link href="/payout-request">Proceed to Request Payout</Link>
+            <Link href={`/payout-request?account=${encodeURIComponent(acc.id)}`}>
+              Proceed to Request Payout
+            </Link>
           </Button>
         }
       />
@@ -175,17 +179,24 @@ export function PayoutEligibilityPage() {
 export function PayoutRequestPage() {
   const store = useTraderStore();
   const router = useRouter();
+  const params = useSearchParams();
   const { toast } = useToast();
 
   const fundedAccounts = store.accounts.filter((a) => a.phase === "funded");
-  const [accountId, setAccountId] = useState(fundedAccounts[0]?.id ?? "");
+  const paramAccId = params.get("account");
+  const initialAccId = fundedAccounts.some((a) => a.id === paramAccId)
+    ? (paramAccId as string)
+    : (fundedAccounts[0]?.id ?? "");
+
+  const [accountId, setAccountId] = useState(initialAccId);
   const account = fundedAccounts.find((a) => a.id === accountId) ?? fundedAccounts[0];
   const availableProfit = account
     ? Math.max(0, Number((account.balance - account.startingBalance).toFixed(2)))
     : 0;
-  const openPosCount = account
-    ? store.positions.filter((p) => p.accountId === account.id).length
-    : 0;
+  const openPositions = account
+    ? store.positions.filter((p) => p.accountId === account.id)
+    : [];
+  const openPosCount = openPositions.length;
 
   const [amount, setAmount] = useState(
     availableProfit > 0 ? String(Math.floor(availableProfit)) : "0",
@@ -207,14 +218,20 @@ export function PayoutRequestPage() {
 
   const handleFlattenPositions = () => {
     if (!account) return;
+    const floatingPnl = openPositions.reduce((s, p) => s + p.unrealizedPnl, 0);
+    const expectedBalance = Number((account.balance + floatingPnl).toFixed(2));
+    const expectedAvail = Math.max(0, Math.floor(expectedBalance - account.startingBalance));
     const closedCount = closeAllAccountPositions(account.id);
-    const refreshedAvail = Math.max(0, Math.floor(account.balance - account.startingBalance));
-    if (Number(amount) === 0 && refreshedAvail > 0) {
-      setAmount(String(refreshedAvail));
+    if (
+      Number(amount) === 0 ||
+      Number(amount) > expectedAvail ||
+      Math.abs(Number(amount) - Math.floor(availableProfit)) < 1
+    ) {
+      setAmount(String(expectedAvail));
     }
     toast({
       title: `Closed ${closedCount} open position(s)`,
-      description: `${account.id} is now flat and unlocked for profit withdrawal.`,
+      description: `${account.id} is now flat with ${formatUsd(expectedAvail)} realized profit unlocked.`,
     });
   };
 
@@ -814,16 +831,38 @@ export function WithdrawalMethodsPage() {
                   </div>
                 </div>
                 {!m.isDefault ? (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => {
-                      setDefaultWithdrawalMethod(m.id);
-                      toast({ title: `${m.label} set as default` });
-                    }}
-                  >
-                    Set Default
-                  </Button>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        setDefaultWithdrawalMethod(m.id);
+                        toast({ title: `${m.label} set as default` });
+                      }}
+                    >
+                      Set Default
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      aria-label={`Remove ${m.label}`}
+                      className="text-muted-foreground hover:text-destructive"
+                      onClick={() => {
+                        const res = removeWithdrawalMethod(m.id);
+                        if (!res.ok) {
+                          toast({
+                            title: "Cannot remove method",
+                            description: res.message,
+                            variant: "destructive",
+                          });
+                          return;
+                        }
+                        toast({ title: `Removed ${m.label}` });
+                      }}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </div>
                 ) : null}
               </CardContent>
             </Card>

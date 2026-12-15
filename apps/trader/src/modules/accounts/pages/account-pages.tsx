@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -14,6 +15,7 @@ import {
   Layers,
   RotateCcw,
   Scale,
+  Search,
   ShieldCheck,
   Sparkles,
   Target,
@@ -30,6 +32,7 @@ import { AreaSeries } from "@pfaas/ui/platform-charts";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import {
   Table,
@@ -55,14 +58,30 @@ import {
   PageHeader,
   formatUsd,
 } from "@/components/trader/shared";
+import {
+  filterAccountsByStatus,
+  type AccountStatusFilter,
+} from "@/lib/trader-flow-helpers";
 
 export function MyAccountsPage() {
   const store = useTraderStore();
+  const { toast } = useToast();
   const active = getActiveAccount(store);
+  const [statusFilter, setStatusFilter] = useState<AccountStatusFilter>("all");
+  const [searchQuery, setSearchQuery] = useState("");
 
   const totalFundedCapital = store.accounts
     .filter((a) => a.phase === "funded")
     .reduce((sum, a) => sum + a.startingBalance, 0);
+
+  const counts = {
+    all: store.accounts.length,
+    funded: store.accounts.filter((a) => a.phase === "funded").length,
+    evaluation: store.accounts.filter((a) => a.phase === "phase_1" || a.phase === "phase_2").length,
+    breached: store.accounts.filter((a) => a.status === "breached" || a.phase === "breached").length,
+  };
+
+  const filteredAccounts = filterAccountsByStatus(store.accounts, statusFilter, searchQuery);
 
   return (
     <div className="space-y-6">
@@ -99,93 +118,175 @@ export function MyAccountsPage() {
         />
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2">
-        {store.accounts.map((acc) => {
-          const dd = computeDrawdownHeadroom({
-            startingBalance: acc.startingBalance,
-            balance: acc.balance,
-            equity: acc.equity,
-            dailyStartEquity: acc.dailyStartEquity,
-            maxDailyLossPct: acc.maxDailyLossPct,
-            maxDrawdownPct: acc.maxDrawdownPct,
-            profitTargetPct: acc.profitTargetPct,
-            trailingDrawdown: acc.trailingDrawdown,
-            highWaterMarkEquity: acc.highWaterMarkEquity,
-          });
-          const returnPct = Number(
-            (((acc.equity - acc.startingBalance) / acc.startingBalance) * 100).toFixed(2),
-          );
-          return (
-            <Card key={acc.id} className={acc.id === active.id ? "border-primary ring-1 ring-primary/40" : ""}>
-              <CardHeader className="flex flex-row items-start justify-between gap-2 pb-2">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <CardTitle className="text-base">{acc.label}</CardTitle>
-                    {acc.id === active.id ? (
-                      <span className="text-xs font-semibold text-primary">Selected</span>
-                    ) : null}
-                  </div>
-                  <CardDescription className="font-mono text-xs">
-                    {acc.id} · {acc.platform} · {acc.server}
-                  </CardDescription>
-                </div>
-                <AccountPhaseBadge phase={acc.phase} />
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="grid grid-cols-3 gap-3 rounded-lg bg-muted/40 p-3 text-xs">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="inline-flex flex-wrap items-center gap-1 rounded-lg border border-border bg-muted/40 p-1">
+          {(
+            [
+              { id: "all", label: `All (${counts.all})` },
+              { id: "funded", label: `Funded (${counts.funded})` },
+              { id: "evaluation", label: `Evaluations (${counts.evaluation})` },
+              { id: "breached", label: `Breached (${counts.breached})` },
+            ] as const
+          ).map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setStatusFilter(tab.id)}
+              className={`rounded-md px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-colors ${
+                statusFilter === tab.id
+                  ? "bg-primary text-primary-foreground shadow-xs"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="relative w-full sm:w-64">
+          <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+          <Input
+            aria-label="Search accounts"
+            placeholder="Search ID, program, platform..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="pl-8"
+          />
+        </div>
+      </div>
+
+      {filteredAccounts.length === 0 ? (
+        <Card className="border-dashed">
+          <CardContent className="flex flex-col items-center justify-center gap-3 py-10 text-center">
+            <p className="text-sm font-medium text-foreground">No accounts match your current filter.</p>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setStatusFilter("all");
+                setSearchQuery("");
+              }}
+            >
+              <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
+              Reset Filters
+            </Button>
+          </CardContent>
+        </Card>
+      ) : (
+        <div className="grid gap-4 md:grid-cols-2">
+          {filteredAccounts.map((acc) => {
+            const dd = computeDrawdownHeadroom({
+              startingBalance: acc.startingBalance,
+              balance: acc.balance,
+              equity: acc.equity,
+              dailyStartEquity: acc.dailyStartEquity,
+              maxDailyLossPct: acc.maxDailyLossPct,
+              maxDrawdownPct: acc.maxDrawdownPct,
+              profitTargetPct: acc.profitTargetPct,
+              trailingDrawdown: acc.trailingDrawdown,
+              highWaterMarkEquity: acc.highWaterMarkEquity,
+            });
+            const returnPct = Number(
+              (((acc.equity - acc.startingBalance) / acc.startingBalance) * 100).toFixed(2),
+            );
+            return (
+              <Card key={acc.id} className={acc.id === active.id ? "border-primary ring-1 ring-primary/40" : ""}>
+                <CardHeader className="flex flex-row items-start justify-between gap-2 pb-2">
                   <div>
-                    <div className="text-muted-foreground">Equity</div>
-                    <div className="font-mono font-semibold tabular-nums">{formatUsd(acc.equity)}</div>
+                    <div className="flex items-center gap-2">
+                      <CardTitle className="text-base">{acc.label}</CardTitle>
+                      {acc.id === active.id ? (
+                        <span className="text-xs font-semibold text-primary">Selected</span>
+                      ) : null}
+                    </div>
+                    <CardDescription className="font-mono text-xs">
+                      {acc.id} · {acc.platform} · {acc.server}
+                    </CardDescription>
                   </div>
-                  <div>
-                    <div className="text-muted-foreground">Return</div>
-                    <div
-                      className={`font-mono font-semibold tabular-nums ${
-                        returnPct >= 0 ? "text-emerald-700 dark:text-emerald-400" : "text-destructive"
-                      }`}
-                    >
-                      {returnPct >= 0 ? "+" : ""}
-                      {returnPct}%
+                  <AccountPhaseBadge phase={acc.phase} />
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="grid grid-cols-3 gap-3 rounded-lg bg-muted/40 p-3 text-xs">
+                    <div>
+                      <div className="text-muted-foreground">Equity</div>
+                      <div className="font-mono font-semibold tabular-nums">{formatUsd(acc.equity)}</div>
+                    </div>
+                    <div>
+                      <div className="text-muted-foreground">Return</div>
+                      <div
+                        className={`font-mono font-semibold tabular-nums ${
+                          returnPct >= 0 ? "text-emerald-700 dark:text-emerald-400" : "text-destructive"
+                        }`}
+                      >
+                        {returnPct >= 0 ? "+" : ""}
+                        {returnPct}%
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-muted-foreground">Daily Buffer</div>
+                      <div className="font-mono font-semibold tabular-nums">{formatUsd(dd.dailyBufferUsd)}</div>
                     </div>
                   </div>
-                  <div>
-                    <div className="text-muted-foreground">Daily Buffer</div>
-                    <div className="font-mono font-semibold tabular-nums">{formatUsd(dd.dailyBufferUsd)}</div>
-                  </div>
-                </div>
 
-                <div className="space-y-1">
-                  <div className="flex justify-between text-xs text-muted-foreground">
-                    <span>Max Drawdown Utilization</span>
-                    <span className="font-mono tabular-nums">{dd.maxUsedPct}%</span>
+                  <div className="space-y-1">
+                    <div className="flex justify-between text-xs text-muted-foreground">
+                      <span>Max Drawdown Utilization</span>
+                      <span className="font-mono tabular-nums">{dd.maxUsedPct}%</span>
+                    </div>
+                    <Progress value={dd.maxUsedPct} className="h-1.5" />
                   </div>
-                  <Progress value={dd.maxUsedPct} className="h-1.5" />
-                </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                  <Button variant="outline" size="sm" onClick={() => setActiveAccountId(acc.id)}>
-                    {acc.id === active.id ? "Selected in Workspace" : "Set Active"}
-                  </Button>
-                  <div className="flex gap-2">
-                    <Button variant="ghost" size="sm" asChild>
-                      <Link href={`/trading-credentials?id=${acc.id}`}>
-                        <KeyRound className="mr-1.5 h-3.5 w-3.5" />
-                        Credentials
-                      </Link>
-                    </Button>
-                    <Button size="sm" asChild>
-                      <Link href={`/account-detail?id=${acc.id}`}>
-                        <Eye className="mr-1.5 h-3.5 w-3.5" />
-                        Inspect
-                      </Link>
-                    </Button>
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                    {acc.status === "breached" ? (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          const refreshed = resetBreachedAccount(acc.id);
+                          if (refreshed) {
+                            toast({
+                              title: `Account ${refreshed.id} reset to Phase 1`,
+                              description: `Balance restored to ${formatUsd(refreshed.startingBalance)} and selected as active workspace.`,
+                            });
+                          }
+                        }}
+                      >
+                        <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
+                        Reset Account
+                      </Button>
+                    ) : (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          setActiveAccountId(acc.id);
+                          toast({ title: `Active workspace switched to ${acc.id}` });
+                        }}
+                      >
+                        {acc.id === active.id ? "Selected in Workspace" : "Set Active"}
+                      </Button>
+                    )}
+                    <div className="flex gap-2">
+                      <Button variant="ghost" size="sm" asChild>
+                        <Link href={`/trading-credentials?id=${acc.id}`}>
+                          <KeyRound className="mr-1.5 h-3.5 w-3.5" />
+                          Credentials
+                        </Link>
+                      </Button>
+                      <Button size="sm" asChild>
+                        <Link href={`/account-detail?id=${acc.id}`}>
+                          <Eye className="mr-1.5 h-3.5 w-3.5" />
+                          Inspect
+                        </Link>
+                      </Button>
+                    </div>
                   </div>
-                </div>
-              </CardContent>
-            </Card>
-          );
-        })}
-      </div>
+                </CardContent>
+              </Card>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }
@@ -229,10 +330,30 @@ export function AccountDetailPage() {
         badge={<AccountPhaseBadge phase={account.phase} />}
         actions={
           <>
+            {store.activeAccountId !== account.id ? (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setActiveAccountId(account.id);
+                  toast({ title: `Active workspace switched to ${account.id}` });
+                }}
+              >
+                Set Active Workspace
+              </Button>
+            ) : null}
             <Button variant="outline" size="sm" asChild>
               <Link href={`/trading-credentials?id=${account.id}`}>Credentials</Link>
             </Button>
-            <Button size="sm" asChild>
+            <Button
+              size="sm"
+              asChild
+              onClick={() => {
+                if (store.activeAccountId !== account.id) {
+                  setActiveAccountId(account.id);
+                }
+              }}
+            >
               <Link href="/objectives">View Objectives</Link>
             </Button>
           </>
@@ -257,7 +378,7 @@ export function AccountDetailPage() {
               </Button>
               <Button size="sm" onClick={handleResetBreached}>
                 <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
-                Reset Account (Demo)
+                Reset Account
               </Button>
             </div>
           </CardContent>

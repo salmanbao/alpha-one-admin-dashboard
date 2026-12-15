@@ -17,6 +17,7 @@ import {
   ListChecks,
   Pencil,
   Plus,
+  RotateCcw,
   Search,
   ShieldAlert,
   Trash2,
@@ -63,6 +64,7 @@ import {
   addJournalEntry,
   addTradingPlanRule,
   deleteJournalEntry,
+  deleteTradingPlanRule,
   getActiveAccount,
   toggleTradingPlanRule,
   updateJournalEntry,
@@ -70,6 +72,7 @@ import {
   type JournalEntry,
   type TradingPlanRule,
 } from "@/lib/trader-store";
+import { resolveLatestTradeMonth } from "@/lib/trader-flow-helpers";
 import {
   AccountContextBar,
   KpiMetricCard,
@@ -80,6 +83,7 @@ import {
 
 export function RiskCalculatorPage() {
   const store = useTraderStore();
+  const params = useSearchParams();
   const active = getActiveAccount(store);
   const headroom = computeDrawdownHeadroom({
     startingBalance: active.startingBalance,
@@ -93,8 +97,18 @@ export function RiskCalculatorPage() {
     highWaterMarkEquity: active.highWaterMarkEquity,
   });
 
-  const [symbol, setSymbol] = useState("EURUSD");
-  const [riskPct, setRiskPct] = useState("0.75");
+  const initialSymbolParam = (params.get("symbol") ?? "").toUpperCase();
+  const initialSymbol = store.quotes.some((q) => q.symbol === initialSymbolParam)
+    ? initialSymbolParam
+    : "EURUSD";
+  const rawRiskParam = Number(params.get("riskPct"));
+  const initialRiskPct =
+    Number.isFinite(rawRiskParam) && rawRiskParam >= 0.1 && rawRiskParam <= 10
+      ? String(rawRiskParam)
+      : "0.75";
+
+  const [symbol, setSymbol] = useState(initialSymbol);
+  const [riskPct, setRiskPct] = useState(initialRiskPct);
   const [stopLossPips, setStopLossPips] = useState("22");
 
   const quote = store.quotes.find((q) => q.symbol === symbol) ?? store.quotes[0];
@@ -282,7 +296,9 @@ export function RiskCalculatorPage() {
                 <Link href="/simulator">Stress Test Strategy</Link>
               </Button>
               <Button asChild>
-                <Link href={`/web-terminal?symbol=${symbol}`}>
+                <Link
+                  href={`/web-terminal?symbol=${encodeURIComponent(symbol)}&lots=${calc.recommendedLots.toFixed(2)}&slPips=${Math.max(1, Math.round(Number(stopLossPips) || 20))}`}
+                >
                   Send {calc.recommendedLots.toFixed(2)} Lots to Web Terminal
                 </Link>
               </Button>
@@ -748,13 +764,20 @@ export function TradingCalendarPage() {
   const store = useTraderStore();
   const active = getActiveAccount(store);
   const trades = store.closedTrades.filter((t) => t.accountId === active.id);
+  const latest = useMemo(() => resolveLatestTradeMonth(trades), [trades]);
 
-  // Default to November 2026 where rich multi-day trade history starts, allow switching Prev/Next
   const [cursor, setCursor] = useState<{ year: number; month: number }>({
-    year: 2026,
-    month: 10,
+    year: latest.year,
+    month: latest.month,
   });
-  const [selectedDayKey, setSelectedDayKey] = useState<string | null>("2026-11-29");
+  const [selectedDayKey, setSelectedDayKey] = useState<string | null>(latest.latestDayKey);
+  const [trackedAccountId, setTrackedAccountId] = useState(active.id);
+
+  if (trackedAccountId !== active.id) {
+    setTrackedAccountId(active.id);
+    setCursor({ year: latest.year, month: latest.month });
+    setSelectedDayKey(latest.latestDayKey);
+  }
 
   const grid = useMemo(
     () => buildMonthlyCalendarGrid(cursor.year, cursor.month, trades),
@@ -767,9 +790,16 @@ export function TradingCalendarPage() {
     setSelectedDayKey(null);
   };
 
+  const jumpToLatest = () => {
+    setCursor({ year: latest.year, month: latest.month });
+    setSelectedDayKey(latest.latestDayKey);
+  };
+
   const selectedDayTrades = selectedDayKey
     ? trades.filter((t) => t.closedAt.slice(0, 10) === selectedDayKey)
     : [];
+
+  const isOnLatestMonth = cursor.year === latest.year && cursor.month === latest.month;
 
   return (
     <div className="space-y-6">
@@ -778,25 +808,31 @@ export function TradingCalendarPage() {
         description="Monday–Sunday daily realized heatmap with weekly rollup totals and clickable day trade audit."
         actions={
           <div className="flex items-center gap-1.5">
-            <Button variant="outline" size="sm" onClick={() => shiftMonth(-1)}>
+            <Button
+              variant="outline"
+              size="sm"
+              aria-label="Previous month"
+              onClick={() => shiftMonth(-1)}
+            >
               <ChevronLeft className="h-4 w-4" />
             </Button>
+            <span className="min-w-28 text-center font-mono text-xs font-semibold text-foreground">
+              {grid.monthLabel}
+            </span>
             <Button
-              variant={cursor.year === 2026 && cursor.month === 10 ? "default" : "outline"}
+              variant="outline"
               size="sm"
-              onClick={() => setCursor({ year: 2026, month: 10 })}
+              aria-label="Next month"
+              onClick={() => shiftMonth(1)}
             >
-              Nov 2026
-            </Button>
-            <Button
-              variant={cursor.year === 2026 && cursor.month === 11 ? "default" : "outline"}
-              size="sm"
-              onClick={() => setCursor({ year: 2026, month: 11 })}
-            >
-              Dec 2026
-            </Button>
-            <Button variant="outline" size="sm" onClick={() => shiftMonth(1)}>
               <ChevronRight className="h-4 w-4" />
+            </Button>
+            <Button
+              variant={isOnLatestMonth ? "secondary" : "default"}
+              size="sm"
+              onClick={jumpToLatest}
+            >
+              Latest Session
             </Button>
           </div>
         }
@@ -995,20 +1031,61 @@ export function TradingCalendarPage() {
 export function EconomicCalendarPage() {
   const [impactFilter, setImpactFilter] = useState<"ALL" | "high" | "medium" | "low">("ALL");
   const [currencyFilter, setCurrencyFilter] = useState("ALL");
+  const [query, setQuery] = useState("");
   const newsGuard = evaluateNewsBlackout(ECONOMIC_CALENDAR_EVENTS, 5);
+
+  const highImpactCount = ECONOMIC_CALENDAR_EVENTS.filter((e) => e.impact === "high").length;
 
   const events = ECONOMIC_CALENDAR_EVENTS.filter((e) => {
     if (impactFilter !== "ALL" && e.impact !== impactFilter) return false;
     if (currencyFilter !== "ALL" && e.currency !== currencyFilter) return false;
+    const q = query.trim().toLowerCase();
+    if (q && !`${e.title} ${e.currency} ${e.propFirmRuleNote}`.toLowerCase().includes(q)) {
+      return false;
+    }
     return true;
   });
+
+  const hasFilters = impactFilter !== "ALL" || currencyFilter !== "ALL" || query.trim() !== "";
 
   return (
     <div className="space-y-6">
       <PageHeader
         title="Economic Calendar & News Windows"
         description="Tier-1 macroeconomic releases with automated prop-firm blackout window detection."
+        actions={
+          <Button variant="outline" size="sm" asChild>
+            <Link href="/web-terminal">Open Web Terminal</Link>
+          </Button>
+        }
       />
+
+      <div className="grid gap-4 sm:grid-cols-3">
+        <KpiMetricCard
+          label="Scheduled Releases"
+          value={String(ECONOMIC_CALENDAR_EVENTS.length)}
+          hint={`${events.length} matching current filters`}
+          icon={<CalendarClock className="h-4 w-4" />}
+        />
+        <KpiMetricCard
+          label="Tier-1 High-Impact"
+          value={String(highImpactCount)}
+          hint="±2 min execution restriction window"
+          tone="warning"
+          icon={<AlertTriangle className="h-4 w-4" />}
+        />
+        <KpiMetricCard
+          label="Blackout Guard"
+          value={newsGuard.restrictedActive ? "Active Window" : "Clear to Trade"}
+          hint={
+            newsGuard.restrictedActive && newsGuard.activeEvent
+              ? `${newsGuard.activeEvent.currency} ${newsGuard.activeEvent.title}`
+              : "No immediate Tier-1 restriction"
+          }
+          tone={newsGuard.restrictedActive ? "danger" : "positive"}
+          icon={<ShieldAlert className="h-4 w-4" />}
+        />
+      </div>
 
       {newsGuard.restrictedActive && newsGuard.activeEvent ? (
         <Card className="border-amber-500/40 bg-amber-500/10">
@@ -1025,11 +1102,30 @@ export function EconomicCalendarPage() {
 
       <Card>
         <CardContent className="flex flex-wrap items-center gap-3 py-4">
+          <div className="relative min-w-52 flex-1">
+            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+            <Input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search event, currency, or rule..."
+              className="pl-8"
+            />
+          </div>
+
+          <Button
+            type="button"
+            size="sm"
+            variant={impactFilter === "high" ? "destructive" : "outline"}
+            onClick={() => setImpactFilter((prev) => (prev === "high" ? "ALL" : "high"))}
+          >
+            High-Impact Only ({highImpactCount})
+          </Button>
+
           <Select
             value={impactFilter}
             onValueChange={(v) => setImpactFilter(v as "ALL" | "high" | "medium" | "low")}
           >
-            <SelectTrigger className="w-40">
+            <SelectTrigger className="w-36">
               <SelectValue placeholder="Impact" />
             </SelectTrigger>
             <SelectContent>
@@ -1051,6 +1147,22 @@ export function EconomicCalendarPage() {
               <SelectItem value="GBP">GBP</SelectItem>
             </SelectContent>
           </Select>
+
+          {hasFilters ? (
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              onClick={() => {
+                setImpactFilter("ALL");
+                setCurrencyFilter("ALL");
+                setQuery("");
+              }}
+            >
+              <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
+              Reset
+            </Button>
+          ) : null}
         </CardContent>
       </Card>
 
@@ -1062,44 +1174,64 @@ export function EconomicCalendarPage() {
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Time</TableHead>
-                <TableHead>Currency</TableHead>
-                <TableHead>Impact</TableHead>
-                <TableHead>Event</TableHead>
-                <TableHead>Forecast / Prev</TableHead>
-                <TableHead>Rule Note</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {events.map((ev) => (
-                <TableRow key={ev.id}>
-                  <TableCell className="whitespace-nowrap font-mono text-xs">{ev.timeLabel}</TableCell>
-                  <TableCell className="font-mono font-semibold">{ev.currency}</TableCell>
-                  <TableCell>
-                    <Badge
-                      variant={
-                        ev.impact === "high"
-                          ? "destructive"
-                          : ev.impact === "medium"
-                            ? "secondary"
-                            : "outline"
-                      }
-                    >
-                      {ev.impact.toUpperCase()}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="font-medium">{ev.title}</TableCell>
-                  <TableCell className="whitespace-nowrap font-mono text-xs">
-                    {ev.forecast} / {ev.previous}
-                  </TableCell>
-                  <TableCell className="text-xs text-muted-foreground">{ev.propFirmRuleNote}</TableCell>
+          {events.length === 0 ? (
+            <div className="flex flex-col items-center justify-center gap-3 py-10 text-center">
+              <p className="text-sm text-muted-foreground">
+                No scheduled macroeconomic releases match your current filters.
+              </p>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setImpactFilter("ALL");
+                  setCurrencyFilter("ALL");
+                  setQuery("");
+                }}
+              >
+                <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
+                Reset Filters
+              </Button>
+            </div>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Time</TableHead>
+                  <TableHead>Currency</TableHead>
+                  <TableHead>Impact</TableHead>
+                  <TableHead>Event</TableHead>
+                  <TableHead>Forecast / Prev</TableHead>
+                  <TableHead>Rule Note</TableHead>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+              </TableHeader>
+              <TableBody>
+                {events.map((ev) => (
+                  <TableRow key={ev.id}>
+                    <TableCell className="whitespace-nowrap font-mono text-xs">{ev.timeLabel}</TableCell>
+                    <TableCell className="font-mono font-semibold">{ev.currency}</TableCell>
+                    <TableCell>
+                      <Badge
+                        variant={
+                          ev.impact === "high"
+                            ? "destructive"
+                            : ev.impact === "medium"
+                              ? "secondary"
+                              : "outline"
+                        }
+                      >
+                        {ev.impact.toUpperCase()}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="font-medium">{ev.title}</TableCell>
+                    <TableCell className="whitespace-nowrap font-mono text-xs">
+                      {ev.forecast} / {ev.previous}
+                    </TableCell>
+                    <TableCell className="text-xs text-muted-foreground">{ev.propFirmRuleNote}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
         </CardContent>
       </Card>
     </div>
@@ -1552,7 +1684,21 @@ export function TradingPlanBuilderPage() {
   const store = useTraderStore();
   const { toast } = useToast();
   const [category, setCategory] = useState<TradingPlanRule["category"]>("Entry Criteria");
+  const [filterCat, setFilterCat] = useState<"ALL" | TradingPlanRule["category"]>("ALL");
   const [ruleText, setRuleText] = useState("");
+
+  const activeRules = store.tradingPlan.filter((r) => r.active);
+  const avgAdherence =
+    store.tradingPlan.length > 0
+      ? Math.round(
+          store.tradingPlan.reduce((s, r) => s + r.adherencePct, 0) / store.tradingPlan.length,
+        )
+      : 0;
+
+  const visibleRules =
+    filterCat === "ALL"
+      ? store.tradingPlan
+      : store.tradingPlan.filter((r) => r.category === filterCat);
 
   const handleAdd = (e: React.FormEvent) => {
     e.preventDefault();
@@ -1567,44 +1713,113 @@ export function TradingPlanBuilderPage() {
       <PageHeader
         title="Trading Plan & Pre-Session Checklist"
         description="Codify your entry criteria, daily risk caps, and psychological rules."
+        actions={
+          <Button variant="outline" size="sm" asChild>
+            <Link href="/trading-journal">Open Trade Journal</Link>
+          </Button>
+        }
       />
 
+      <div className="grid gap-4 sm:grid-cols-3">
+        <KpiMetricCard
+          label="Active Pre-Trade Rules"
+          value={String(activeRules.length)}
+          hint={`of ${store.tradingPlan.length} total checklist rules`}
+          tone="positive"
+          icon={<ListChecks className="h-4 w-4" />}
+        />
+        <KpiMetricCard
+          label="Average Plan Adherence"
+          value={`${avgAdherence}%`}
+          hint="Weighted across recent journaled sessions"
+          tone={avgAdherence >= 85 ? "positive" : "warning"}
+          icon={<CheckCircle2 className="h-4 w-4" />}
+        />
+        <KpiMetricCard
+          label="Paused Rules"
+          value={String(store.tradingPlan.length - activeRules.length)}
+          hint="Unchecked rules skipped in pre-session review"
+        />
+      </div>
+
       <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-base">
-            <ListChecks className="h-4 w-4 text-primary" />
-            Active Pre-Trade Rules ({store.tradingPlan.filter((r) => r.active).length})
-          </CardTitle>
+        <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <ListChecks className="h-4 w-4 text-primary" />
+              Checklist Rules ({visibleRules.length})
+            </CardTitle>
+            <CardDescription>Toggle rules active/paused or remove outdated criteria</CardDescription>
+          </div>
+          <div className="inline-flex flex-wrap items-center gap-1 rounded-lg border border-border bg-muted/40 p-1">
+            {(["ALL", "Entry Criteria", "Risk Guardrail", "Session & News", "Psychology"] as const).map(
+              (cat) => (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => setFilterCat(cat)}
+                  className={`rounded-md px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-colors ${
+                    filterCat === cat
+                      ? "bg-primary text-primary-foreground shadow-xs"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  {cat === "ALL" ? "All" : cat}
+                </button>
+              ),
+            )}
+          </div>
         </CardHeader>
         <CardContent className="space-y-3">
-          {store.tradingPlan.map((rule) => (
-            <div
-              key={rule.id}
-              className="flex items-center justify-between gap-4 rounded-xl border border-border p-3"
-            >
-              <div className="flex items-center gap-3">
-                <Checkbox
-                  checked={rule.active}
-                  onCheckedChange={() => toggleTradingPlanRule(rule.id)}
-                />
-                <div>
-                  <div className={`text-sm font-medium ${!rule.active ? "line-through text-muted-foreground" : ""}`}>
-                    {rule.text}
-                  </div>
-                  <div className="text-xs text-muted-foreground">
-                    {rule.category} · {rule.adherencePct}% adherence
+          {visibleRules.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
+              No rules in {filterCat} yet. Add one below to strengthen your pre-session routine.
+            </div>
+          ) : (
+            visibleRules.map((rule) => (
+              <div
+                key={rule.id}
+                className="flex items-center justify-between gap-4 rounded-xl border border-border p-3"
+              >
+                <div className="flex items-center gap-3">
+                  <Checkbox
+                    checked={rule.active}
+                    onCheckedChange={() => toggleTradingPlanRule(rule.id)}
+                  />
+                  <div>
+                    <div className={`text-sm font-medium ${!rule.active ? "line-through text-muted-foreground" : ""}`}>
+                      {rule.text}
+                    </div>
+                    <div className="text-xs text-muted-foreground">
+                      {rule.category} · <span className="font-mono tabular-nums">{rule.adherencePct}%</span> adherence
+                    </div>
                   </div>
                 </div>
+                <div className="flex items-center gap-2">
+                  <span
+                    className={`text-xs font-semibold ${
+                      rule.active ? "text-emerald-700 dark:text-emerald-400" : "text-muted-foreground"
+                    }`}
+                  >
+                    {rule.active ? "Active" : "Paused"}
+                  </span>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    aria-label={`Delete rule: ${rule.text}`}
+                    className="h-7 w-7 p-0 text-muted-foreground hover:text-destructive"
+                    onClick={() => {
+                      deleteTradingPlanRule(rule.id);
+                      toast({ title: "Rule removed from trading plan" });
+                    }}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </Button>
+                </div>
               </div>
-              <span
-                className={`text-xs font-semibold ${
-                  rule.active ? "text-emerald-700 dark:text-emerald-400" : "text-muted-foreground"
-                }`}
-              >
-                {rule.active ? "Active" : "Paused"}
-              </span>
-            </div>
-          ))}
+            ))
+          )}
 
           <form onSubmit={handleAdd} className="flex flex-col gap-2 pt-3 sm:flex-row">
             <Select

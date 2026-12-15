@@ -72,7 +72,7 @@ export function TradingSimulatorPage() {
         actions={
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" size="sm" asChild>
-              <Link href="/risk-calculator">
+              <Link href={`/risk-calculator?riskPct=${encodeURIComponent(riskPerTradePct)}`}>
                 <Calculator className="mr-1.5 h-4 w-4" />
                 Position Size Calc
               </Link>
@@ -311,7 +311,10 @@ export function TradingSimulatorPage() {
               <span>
                 Recommended workflow: size every trade at or below{" "}
                 <strong className="text-foreground">0.75%</strong> risk in{" "}
-                <Link href="/risk-calculator" className="font-medium text-primary underline">
+                <Link
+                  href={`/risk-calculator?riskPct=${encodeURIComponent(riskPerTradePct)}`}
+                  className="font-medium text-primary underline"
+                >
                   Risk Calculator
                 </Link>{" "}
                 to stay well inside {active.maxDailyLossPct}% daily drawdown limits.

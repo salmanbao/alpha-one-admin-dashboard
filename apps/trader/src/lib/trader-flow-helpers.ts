@@ -1,0 +1,230 @@
+export type MarketAssetClass = "FX" | "Metals" | "Indices" | "Crypto";
+
+export interface TerminalQueryPrefill {
+  symbol: string;
+  side: "BUY" | "SELL";
+  lots: string | null;
+  slPips: number | null;
+}
+
+export function parseTerminalQueryParams(
+  params: { get(key: string): string | null },
+  availableSymbols: string[],
+  fallbackSymbol = "EURUSD",
+): TerminalQueryPrefill {
+  const rawSymbol = (params.get("symbol") ?? "").trim().toUpperCase();
+  const symbol = availableSymbols.includes(rawSymbol)
+    ? rawSymbol
+    : availableSymbols[0] ?? fallbackSymbol;
+
+  const rawSide = (params.get("side") ?? "").trim().toUpperCase();
+  const side: "BUY" | "SELL" = rawSide === "SELL" ? "SELL" : "BUY";
+
+  const rawLots = params.get("lots");
+  let lots: string | null = null;
+  if (rawLots !== null && rawLots.trim() !== "") {
+    const parsedLots = Number(rawLots);
+    if (Number.isFinite(parsedLots) && parsedLots > 0) {
+      const clamped = Math.max(0.01, Math.min(50, parsedLots));
+      lots = clamped.toFixed(2);
+    }
+  }
+
+  const rawSlPips = params.get("slPips");
+  let slPips: number | null = null;
+  if (rawSlPips !== null && rawSlPips.trim() !== "") {
+    const parsedPips = Number(rawSlPips);
+    if (Number.isFinite(parsedPips) && parsedPips >= 1) {
+      slPips = Math.min(500, Math.round(parsedPips));
+    }
+  }
+
+  return { symbol, side, lots, slPips };
+}
+
+export function classifyMarketAsset(symbol: string): MarketAssetClass {
+  const upper = symbol.toUpperCase();
+  if (upper.startsWith("XAU") || upper.startsWith("XAG")) return "Metals";
+  if (
+    upper.includes("NAS") ||
+    upper.includes("US30") ||
+    upper.includes("SPX") ||
+    upper.includes("DAX")
+  ) {
+    return "Indices";
+  }
+  if (upper.includes("BTC") || upper.includes("ETH") || upper.includes("SOL")) {
+    return "Crypto";
+  }
+  return "FX";
+}
+
+export function filterMarketQuotes<
+  T extends { symbol: string; session: string },
+>(
+  quotes: readonly T[],
+  assetClass: "ALL" | MarketAssetClass,
+  query: string,
+): T[] {
+  const q = query.trim().toLowerCase();
+  return quotes.filter((item) => {
+    if (assetClass !== "ALL" && classifyMarketAsset(item.symbol) !== assetClass) {
+      return false;
+    }
+    if (q) {
+      const hay = `${item.symbol} ${item.session} ${classifyMarketAsset(item.symbol)}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+}
+
+export type AccountStatusFilter = "all" | "funded" | "evaluation" | "breached";
+
+export function filterAccountsByStatus<
+  T extends {
+    id: string;
+    label: string;
+    programName: string;
+    platform: string;
+    phase: string;
+    status: string;
+  },
+>(accounts: readonly T[], filter: AccountStatusFilter, query: string): T[] {
+  const q = query.trim().toLowerCase();
+  return accounts.filter((acc) => {
+    if (filter === "funded" && acc.phase !== "funded") return false;
+    if (
+      filter === "evaluation" &&
+      acc.phase !== "phase_1" &&
+      acc.phase !== "phase_2"
+    ) {
+      return false;
+    }
+    if (filter === "breached" && acc.status !== "breached" && acc.phase !== "breached") {
+      return false;
+    }
+    if (q) {
+      const hay = `${acc.id} ${acc.label} ${acc.programName} ${acc.platform}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+}
+
+export interface FilteredTradeSummary {
+  count: number;
+  wins: number;
+  losses: number;
+  winRatePct: number;
+  netPnlUsd: number;
+  avgR: number;
+}
+
+export function summarizeFilteredTrades<
+  T extends { netPnl: number; rMultiple?: number },
+>(trades: readonly T[]): FilteredTradeSummary {
+  if (trades.length === 0) {
+    return {
+      count: 0,
+      wins: 0,
+      losses: 0,
+      winRatePct: 0,
+      netPnlUsd: 0,
+      avgR: 0,
+    };
+  }
+  let wins = 0;
+  let losses = 0;
+  let netPnlUsd = 0;
+  let rSum = 0;
+  let rCount = 0;
+  for (const t of trades) {
+    if (t.netPnl >= 0) wins += 1;
+    else losses += 1;
+    netPnlUsd += t.netPnl;
+    if (typeof t.rMultiple === "number" && Number.isFinite(t.rMultiple)) {
+      rSum += t.rMultiple;
+      rCount += 1;
+    }
+  }
+  return {
+    count: trades.length,
+    wins,
+    losses,
+    winRatePct: Math.round((wins / trades.length) * 100),
+    netPnlUsd: Number(netPnlUsd.toFixed(2)),
+    avgR: rCount > 0 ? Number((rSum / rCount).toFixed(2)) : 0,
+  };
+}
+
+export type NotificationFilter = "all" | "unread" | "risk" | "payout" | "account" | "news";
+
+export function filterNotifications<
+  T extends { category: string; read: boolean; title: string; body: string },
+>(items: readonly T[], filter: NotificationFilter, query = ""): T[] {
+  const q = query.trim().toLowerCase();
+  return items.filter((n) => {
+    if (filter === "unread" && n.read) return false;
+    if (
+      filter !== "all" &&
+      filter !== "unread" &&
+      n.category !== filter
+    ) {
+      return false;
+    }
+    if (q && !`${n.title} ${n.body} ${n.category}`.toLowerCase().includes(q)) {
+      return false;
+    }
+    return true;
+  });
+}
+
+export function filterDocuments<
+  T extends { kind: string; title: string; subtitle: string; refCode: string },
+>(docs: readonly T[], kindFilter: string, query: string): T[] {
+  const q = query.trim().toLowerCase();
+  return docs.filter((d) => {
+    if (kindFilter !== "all" && d.kind !== kindFilter) return false;
+    if (
+      q &&
+      !`${d.title} ${d.subtitle} ${d.refCode} ${d.kind}`.toLowerCase().includes(q)
+    ) {
+      return false;
+    }
+    return true;
+  });
+}
+
+export function resolveLatestTradeMonth(
+  trades: readonly { closedAt: string }[],
+  fallbackYear = 2026,
+  fallbackMonthZeroIndexed = 10,
+): { year: number; month: number; latestDayKey: string | null } {
+  let latestIso: string | null = null;
+  for (const t of trades) {
+    if (!t.closedAt || t.closedAt.length < 10) continue;
+    const dayKey = t.closedAt.slice(0, 10);
+    if (!latestIso || dayKey > latestIso) {
+      latestIso = dayKey;
+    }
+  }
+  if (!latestIso) {
+    return {
+      year: fallbackYear,
+      month: fallbackMonthZeroIndexed,
+      latestDayKey: null,
+    };
+  }
+  const [yStr, mStr] = latestIso.split("-");
+  const year = Number(yStr);
+  const month = Number(mStr) - 1;
+  if (!Number.isFinite(year) || !Number.isFinite(month) || month < 0 || month > 11) {
+    return {
+      year: fallbackYear,
+      month: fallbackMonthZeroIndexed,
+      latestDayKey: null,
+    };
+  }
+  return { year, month, latestDayKey: latestIso };
+}

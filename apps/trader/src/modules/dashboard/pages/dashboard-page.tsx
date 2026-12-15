@@ -42,6 +42,7 @@ import { useToast } from "@/hooks/use-toast";
 import {
   ECONOMIC_CALENDAR_EVENTS,
   getActiveAccount,
+  movePositionToBreakeven,
   partialClosePosition,
   promoteEvaluationAccount,
   simulateMarketTick,
@@ -124,7 +125,7 @@ export function DashboardPage() {
               </Button>
               {active.phase === "funded" ? (
                 <Button size="sm" asChild className="whitespace-nowrap">
-                  <Link href="/payout-request">
+                  <Link href={`/payout-request?account=${active.id}`}>
                     <Wallet className="mr-1.5 h-4 w-4" />
                     Request Payout
                   </Link>
@@ -192,48 +193,72 @@ export function DashboardPage() {
       ) : null}
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <KpiMetricCard
-          label="Live Equity"
-          value={formatUsd(active.equity)}
-          hint={`Balance ${formatUsd(active.balance)} · Start ${formatUsd(active.startingBalance)}`}
-          tone={netPnl >= 0 ? "positive" : "danger"}
-          icon={<Activity className="h-4 w-4" />}
-        />
-        <KpiMetricCard
-          label="Daily Loss Buffer"
-          value={formatUsd(headroom.dailyBufferUsd)}
-          hint={`Floor ${formatUsd(headroom.dailyFloorEquity)} · Reset in ${rolloverIn}`}
-          tone={
-            headroom.overallStatus === "critical"
-              ? "danger"
-              : headroom.overallStatus === "caution"
-                ? "warning"
-                : "positive"
-          }
-          icon={<ShieldAlert className="h-4 w-4" />}
-        />
-        <KpiMetricCard
-          label="Max Drawdown Buffer"
-          value={formatUsd(headroom.maxBufferUsd)}
-          hint={`${active.trailingDrawdown ? "Trailing HWM" : "Static"} floor ${formatUsd(headroom.maxFloorEquity)}`}
-          tone={headroom.maxUsedPct >= 75 ? "danger" : "default"}
-          icon={<TrendingUp className="h-4 w-4" />}
-        />
-        <KpiMetricCard
-          label={active.phase === "funded" ? "Withdrawable Profit" : "Target Progress"}
-          value={
-            active.phase === "funded"
-              ? formatUsd(withdrawableUsd)
-              : `${headroom.profitProgressPct}%`
-          }
-          hint={
-            active.phase === "funded"
-              ? `${active.profitSplitPct}% split · Total withdrawn ${formatUsd(active.totalWithdrawnUsd)}`
-              : `Target ${formatUsd(headroom.profitTargetUsd)} (${active.profitTargetPct}%)`
-          }
-          tone="positive"
-          icon={active.phase === "funded" ? <Wallet className="h-4 w-4" /> : <Award className="h-4 w-4" />}
-        />
+        <Link
+          href="/performance-analytics"
+          className="group block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <KpiMetricCard
+            label="Live Equity"
+            value={formatUsd(active.equity)}
+            hint={`Balance ${formatUsd(active.balance)} · Start ${formatUsd(active.startingBalance)}`}
+            tone={netPnl >= 0 ? "positive" : "danger"}
+            icon={<Activity className="h-4 w-4" />}
+            className="h-full transition-colors group-hover:border-primary/45"
+          />
+        </Link>
+        <Link
+          href="/risk-dashboard"
+          className="group block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <KpiMetricCard
+            label="Daily Loss Buffer"
+            value={formatUsd(headroom.dailyBufferUsd)}
+            hint={`Floor ${formatUsd(headroom.dailyFloorEquity)} · Reset in ${rolloverIn}`}
+            tone={
+              headroom.overallStatus === "critical"
+                ? "danger"
+                : headroom.overallStatus === "caution"
+                  ? "warning"
+                  : "positive"
+            }
+            icon={<ShieldAlert className="h-4 w-4" />}
+            className="h-full transition-colors group-hover:border-primary/45"
+          />
+        </Link>
+        <Link
+          href="/objectives"
+          className="group block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <KpiMetricCard
+            label="Max Drawdown Buffer"
+            value={formatUsd(headroom.maxBufferUsd)}
+            hint={`${active.trailingDrawdown ? "Trailing HWM" : "Static"} floor ${formatUsd(headroom.maxFloorEquity)}`}
+            tone={headroom.maxUsedPct >= 75 ? "danger" : "default"}
+            icon={<TrendingUp className="h-4 w-4" />}
+            className="h-full transition-colors group-hover:border-primary/45"
+          />
+        </Link>
+        <Link
+          href={active.phase === "funded" ? `/payout-request?account=${active.id}` : "/objectives"}
+          className="group block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <KpiMetricCard
+            label={active.phase === "funded" ? "Withdrawable Profit" : "Target Progress"}
+            value={
+              active.phase === "funded"
+                ? formatUsd(withdrawableUsd)
+                : `${headroom.profitProgressPct}%`
+            }
+            hint={
+              active.phase === "funded"
+                ? `${active.profitSplitPct}% split · Total withdrawn ${formatUsd(active.totalWithdrawnUsd)}`
+                : `Target ${formatUsd(headroom.profitTargetUsd)} (${active.profitTargetPct}%)`
+            }
+            tone="positive"
+            icon={active.phase === "funded" ? <Wallet className="h-4 w-4" /> : <Award className="h-4 w-4" />}
+            className="h-full transition-colors group-hover:border-primary/45"
+          />
+        </Link>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-3">
@@ -263,9 +288,14 @@ export function DashboardPage() {
         </Card>
 
         <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Trading Objectives & Guardrails</CardTitle>
-            <CardDescription>Real-time rule compliance for {active.id}</CardDescription>
+          <CardHeader className="flex flex-row items-start justify-between gap-2">
+            <div>
+              <CardTitle className="text-base">Trading Objectives &amp; Guardrails</CardTitle>
+              <CardDescription>Real-time rule compliance for {active.id}</CardDescription>
+            </div>
+            <Button variant="ghost" size="sm" asChild className="shrink-0 whitespace-nowrap">
+              <Link href="/objectives">Full Tracker</Link>
+            </Button>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-1.5">
@@ -444,21 +474,60 @@ export function DashboardPage() {
                         {formatUsd(pos.unrealizedPnl, true)}
                       </TableCell>
                       <TableCell className="text-right">
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => {
-                            const closed = partialClosePosition(pos.id, 1);
-                            toast({
-                              title: `Closed ${pos.symbol} (${pos.side})`,
-                              description: closed
-                                ? `Realized ${formatUsd(closed.netPnl, true)} on ${active.id}.`
-                                : undefined,
-                            });
-                          }}
-                        >
-                          Close
-                        </Button>
+                        <div className="flex items-center justify-end gap-1.5">
+                          {pos.stopLoss !== pos.openPrice ? (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              aria-label={`Move ${pos.symbol} stop loss to breakeven`}
+                              onClick={() => {
+                                const moved = movePositionToBreakeven(pos.id);
+                                if (moved) {
+                                  toast({
+                                    title: `SL moved to breakeven (${moved.openPrice})`,
+                                    description: `${pos.symbol} risk protected at entry.`,
+                                  });
+                                }
+                              }}
+                            >
+                              BE
+                            </Button>
+                          ) : null}
+                          {pos.lots >= 0.04 ? (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              aria-label={`Close 50 percent of ${pos.symbol}`}
+                              onClick={() => {
+                                const partial = partialClosePosition(pos.id, 0.5);
+                                toast({
+                                  title: `Trimmed 50% of ${pos.symbol}`,
+                                  description: partial
+                                    ? `Booked ${formatUsd(partial.netPnl, true)} realized P&L.`
+                                    : undefined,
+                                });
+                              }}
+                            >
+                              50%
+                            </Button>
+                          ) : null}
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            aria-label={`Close ${pos.symbol} position`}
+                            onClick={() => {
+                              const closed = partialClosePosition(pos.id, 1);
+                              toast({
+                                title: `Closed ${pos.symbol} (${pos.side})`,
+                                description: closed
+                                  ? `Realized ${formatUsd(closed.netPnl, true)} on ${active.id}.`
+                                  : undefined,
+                              });
+                            }}
+                          >
+                            Close
+                          </Button>
+                        </div>
                       </TableCell>
                     </TableRow>
                   ))}

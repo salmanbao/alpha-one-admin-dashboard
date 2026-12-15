@@ -13,6 +13,7 @@ import {
   ExternalLink,
   Pencil,
   RefreshCw,
+  RotateCcw,
   Search,
   SlidersHorizontal,
 } from "lucide-react";
@@ -23,6 +24,17 @@ import {
   getSymbolDecimals,
   getSymbolPipStep,
 } from "@pfaas/platform-core";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -66,17 +78,34 @@ import {
   PageHeader,
   formatUsd,
 } from "@/components/trader/shared";
+import {
+  classifyMarketAsset,
+  filterMarketQuotes,
+  parseTerminalQueryParams,
+  summarizeFilteredTrades,
+  type MarketAssetClass,
+} from "@/lib/trader-flow-helpers";
 
 function defaultLevelsForSymbol(
   symbol: string,
   side: "BUY" | "SELL",
   bid: number,
   ask: number,
+  customRiskPips?: number | null,
 ) {
   const pip = getSymbolPipStep(symbol);
   const decimals = getSymbolDecimals(symbol);
   const entry = side === "BUY" ? ask : bid;
-  const riskPips = symbol === "XAUUSD" ? 90 : symbol === "NAS100" || symbol === "US30" ? 45 : symbol === "BTCUSD" ? 450 : 28;
+  const riskPips =
+    customRiskPips && customRiskPips >= 1
+      ? customRiskPips
+      : symbol === "XAUUSD"
+        ? 90
+        : symbol === "NAS100" || symbol === "US30"
+          ? 45
+          : symbol === "BTCUSD"
+            ? 450
+            : 28;
   const rewardPips = riskPips * 2;
   const sl = side === "BUY" ? entry - riskPips * pip : entry + riskPips * pip;
   const tp = side === "BUY" ? entry + rewardPips * pip : entry - rewardPips * pip;
@@ -293,16 +322,33 @@ export function OpenPositionsPage() {
               Step Quotes
             </Button>
             {positions.length > 0 ? (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  const count = closeAllAccountPositions(active.id);
-                  toast({ title: `Closed ${count} open position(s) on ${active.id}` });
-                }}
-              >
-                Flatten All
-              </Button>
+              <AlertDialog>
+                <AlertDialogTrigger asChild>
+                  <Button variant="outline" size="sm">
+                    Flatten All ({positions.length})
+                  </Button>
+                </AlertDialogTrigger>
+                <AlertDialogContent>
+                  <AlertDialogHeader>
+                    <AlertDialogTitle>Flatten all {positions.length} open position(s)?</AlertDialogTitle>
+                    <AlertDialogDescription>
+                      This immediately closes every active trade on {active.id} at current market prices (floating P&amp;L{" "}
+                      {formatUsd(totalFloating, true)}).
+                    </AlertDialogDescription>
+                  </AlertDialogHeader>
+                  <AlertDialogFooter>
+                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                    <AlertDialogAction
+                      onClick={() => {
+                        const count = closeAllAccountPositions(active.id);
+                        toast({ title: `Closed ${count} open position(s) on ${active.id}` });
+                      }}
+                    >
+                      Confirm Flatten All
+                    </AlertDialogAction>
+                  </AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
             ) : null}
             <Button size="sm" asChild>
               <Link href="/web-terminal">
@@ -586,6 +632,7 @@ export function TradeHistoryPage({ titleOverride }: { titleOverride?: string }) 
   const active = getActiveAccount(store);
   const [symbolFilter, setSymbolFilter] = useState("ALL");
   const [sideFilter, setSideFilter] = useState("ALL");
+  const [outcomeFilter, setOutcomeFilter] = useState<"ALL" | "WIN" | "LOSS">("ALL");
   const [query, setQuery] = useState("");
 
   const accountTrades = store.closedTrades.filter((t) => t.accountId === active.id);
@@ -594,6 +641,8 @@ export function TradeHistoryPage({ titleOverride }: { titleOverride?: string }) 
   const filtered = accountTrades.filter((t) => {
     if (symbolFilter !== "ALL" && t.symbol !== symbolFilter) return false;
     if (sideFilter !== "ALL" && t.side !== sideFilter) return false;
+    if (outcomeFilter === "WIN" && t.netPnl < 0) return false;
+    if (outcomeFilter === "LOSS" && t.netPnl >= 0) return false;
     if (
       query.trim() &&
       !`${t.id} ${t.symbol} ${t.setupTag} ${t.session ?? ""}`
@@ -604,6 +653,10 @@ export function TradeHistoryPage({ titleOverride }: { titleOverride?: string }) 
     }
     return true;
   });
+
+  const filteredSummary = summarizeFilteredTrades(filtered);
+  const hasFilters =
+    symbolFilter !== "ALL" || sideFilter !== "ALL" || outcomeFilter !== "ALL" || query.trim() !== "";
 
   const exportCsv = () => {
     const header = "TradeID,Symbol,Side,Lots,Entry,Exit,NetPnL,RMultiple,Session,ClosedAt\n";
@@ -635,40 +688,106 @@ export function TradeHistoryPage({ titleOverride }: { titleOverride?: string }) 
       />
       <AccountContextBar />
 
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <KpiMetricCard
+          label="Filtered Executions"
+          value={String(filteredSummary.count)}
+          hint={`${filteredSummary.wins}W / ${filteredSummary.losses}L of ${accountTrades.length} total`}
+        />
+        <KpiMetricCard
+          label="Filtered Win Rate"
+          value={`${filteredSummary.winRatePct}%`}
+          hint="Realized hit ratio"
+          tone={filteredSummary.winRatePct >= 50 ? "positive" : "default"}
+        />
+        <KpiMetricCard
+          label="Filtered Net P&L"
+          value={formatUsd(filteredSummary.netPnlUsd, true)}
+          hint="Net of commission & swap"
+          tone={filteredSummary.netPnlUsd >= 0 ? "positive" : "danger"}
+        />
+        <KpiMetricCard
+          label="Average R-Multiple"
+          value={`${filteredSummary.avgR >= 0 ? "+" : ""}${filteredSummary.avgR.toFixed(2)}R`}
+          hint="Mean risk-adjusted payoff"
+          tone={filteredSummary.avgR >= 0 ? "positive" : "danger"}
+        />
+      </div>
+
       <Card>
-        <CardContent className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center">
+        <CardContent className="flex flex-col gap-3 py-4 lg:flex-row lg:items-center">
           <div className="relative flex-1">
-            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+            <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
             <Input
+              aria-label="Search trade history"
               placeholder="Search ticket, symbol, or setup tag..."
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               className="pl-8"
             />
           </div>
-          <Select value={symbolFilter} onValueChange={setSymbolFilter}>
-            <SelectTrigger className="w-40">
-              <SelectValue placeholder="Symbol" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="ALL">All Symbols</SelectItem>
-              {symbols.map((s) => (
-                <SelectItem key={s} value={s}>
-                  {s}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Select value={sideFilter} onValueChange={setSideFilter}>
-            <SelectTrigger className="w-36">
-              <SelectValue placeholder="Direction" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="ALL">All Sides</SelectItem>
-              <SelectItem value="BUY">BUY (Long)</SelectItem>
-              <SelectItem value="SELL">SELL (Short)</SelectItem>
-            </SelectContent>
-          </Select>
+          <div className="inline-flex flex-wrap items-center gap-1 rounded-lg border border-border bg-muted/40 p-1">
+            {(
+              [
+                { id: "ALL", label: "All" },
+                { id: "WIN", label: "Winners" },
+                { id: "LOSS", label: "Losers" },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setOutcomeFilter(opt.id)}
+                className={`rounded-md px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-colors ${
+                  outcomeFilter === opt.id
+                    ? "bg-primary text-primary-foreground shadow-xs"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Select value={symbolFilter} onValueChange={setSymbolFilter}>
+              <SelectTrigger className="w-36" aria-label="Filter by symbol">
+                <SelectValue placeholder="Symbol" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">All Symbols</SelectItem>
+                {symbols.map((s) => (
+                  <SelectItem key={s} value={s}>
+                    {s}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Select value={sideFilter} onValueChange={setSideFilter}>
+              <SelectTrigger className="w-32" aria-label="Filter by side">
+                <SelectValue placeholder="Direction" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">All Sides</SelectItem>
+                <SelectItem value="BUY">BUY (Long)</SelectItem>
+                <SelectItem value="SELL">SELL (Short)</SelectItem>
+              </SelectContent>
+            </Select>
+            {hasFilters ? (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setQuery("");
+                  setSymbolFilter("ALL");
+                  setSideFilter("ALL");
+                  setOutcomeFilter("ALL");
+                }}
+              >
+                <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
+                Reset
+              </Button>
+            ) : null}
+          </div>
         </CardContent>
       </Card>
 
@@ -972,6 +1091,11 @@ export function OrderDetailPage() {
 
 export function MarketWatchPage() {
   const store = useTraderStore();
+  const [assetFilter, setAssetFilter] = useState<"ALL" | MarketAssetClass>("ALL");
+  const [query, setQuery] = useState("");
+
+  const filteredQuotes = filterMarketQuotes(store.quotes, assetFilter, query);
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -990,45 +1114,100 @@ export function MarketWatchPage() {
         }
       />
 
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="inline-flex flex-wrap items-center gap-1 rounded-lg border border-border bg-muted/40 p-1">
+          {(["ALL", "FX", "Metals", "Indices", "Crypto"] as const).map((cls) => (
+            <button
+              key={cls}
+              type="button"
+              onClick={() => setAssetFilter(cls)}
+              className={`rounded-md px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-colors ${
+                assetFilter === cls
+                  ? "bg-primary text-primary-foreground shadow-xs"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              {cls === "ALL" ? `All (${store.quotes.length})` : cls}
+            </button>
+          ))}
+        </div>
+        <div className="relative w-full sm:w-64">
+          <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+          <Input
+            aria-label="Search market symbols"
+            placeholder="Filter symbol or session..."
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            className="pl-8"
+          />
+        </div>
+      </div>
+
       <Card>
         <CardContent className="pt-4">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Symbol</TableHead>
-                <TableHead>Bid</TableHead>
-                <TableHead>Ask</TableHead>
-                <TableHead>Spread</TableHead>
-                <TableHead>24h Change</TableHead>
-                <TableHead>Session</TableHead>
-                <TableHead className="text-right">Trade</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {store.quotes.map((q) => (
-                <TableRow key={q.symbol}>
-                  <TableCell className="font-mono font-semibold">{q.symbol}</TableCell>
-                  <TableCell className="font-mono tabular-nums">{q.bid}</TableCell>
-                  <TableCell className="font-mono tabular-nums">{q.ask}</TableCell>
-                  <TableCell className="font-mono text-xs tabular-nums">{q.spreadPips} pips</TableCell>
-                  <TableCell
-                    className={`font-mono text-xs font-semibold tabular-nums ${
-                      q.changePct >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-destructive"
-                    }`}
-                  >
-                    {q.changePct >= 0 ? "+" : ""}
-                    {q.changePct}%
-                  </TableCell>
-                  <TableCell className="text-xs text-muted-foreground">{q.session}</TableCell>
-                  <TableCell className="text-right">
-                    <Button variant="outline" size="sm" asChild>
-                      <Link href={`/web-terminal?symbol=${q.symbol}`}>Trade</Link>
-                    </Button>
-                  </TableCell>
+          {filteredQuotes.length === 0 ? (
+            <div className="flex flex-col items-center justify-center gap-2 py-8 text-center">
+              <p className="text-sm text-muted-foreground">No instruments match your filter.</p>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setAssetFilter("ALL");
+                  setQuery("");
+                }}
+              >
+                <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
+                Reset Filter
+              </Button>
+            </div>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Symbol</TableHead>
+                  <TableHead>Class</TableHead>
+                  <TableHead>Bid</TableHead>
+                  <TableHead>Ask</TableHead>
+                  <TableHead>Spread</TableHead>
+                  <TableHead>24h Change</TableHead>
+                  <TableHead>Session</TableHead>
+                  <TableHead className="text-right">Quick Execution</TableHead>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+              </TableHeader>
+              <TableBody>
+                {filteredQuotes.map((q) => (
+                  <TableRow key={q.symbol}>
+                    <TableCell className="font-mono font-semibold">{q.symbol}</TableCell>
+                    <TableCell className="text-xs text-muted-foreground">
+                      {classifyMarketAsset(q.symbol)}
+                    </TableCell>
+                    <TableCell className="font-mono tabular-nums">{q.bid}</TableCell>
+                    <TableCell className="font-mono tabular-nums">{q.ask}</TableCell>
+                    <TableCell className="font-mono text-xs tabular-nums">{q.spreadPips} pips</TableCell>
+                    <TableCell
+                      className={`font-mono text-xs font-semibold tabular-nums ${
+                        q.changePct >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-destructive"
+                      }`}
+                    >
+                      {q.changePct >= 0 ? "+" : ""}
+                      {q.changePct}%
+                    </TableCell>
+                    <TableCell className="text-xs text-muted-foreground">{q.session}</TableCell>
+                    <TableCell className="text-right">
+                      <div className="flex justify-end gap-1.5">
+                        <Button variant="outline" size="sm" asChild>
+                          <Link href={`/web-terminal?symbol=${q.symbol}&side=BUY`}>Buy</Link>
+                        </Button>
+                        <Button variant="ghost" size="sm" asChild>
+                          <Link href={`/web-terminal?symbol=${q.symbol}&side=SELL`}>Sell</Link>
+                        </Button>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
         </CardContent>
       </Card>
     </div>
@@ -1041,23 +1220,29 @@ export function WebTerminalPage() {
   const { toast } = useToast();
   const active = getActiveAccount(store);
 
-  const paramSym = params.get("symbol") ?? "EURUSD";
+  const parsedQuery = parseTerminalQueryParams(
+    params,
+    store.quotes.map((q) => q.symbol),
+  );
   const initialQuote =
-    store.quotes.find((q) => q.symbol === paramSym) ?? store.quotes[0];
+    store.quotes.find((q) => q.symbol === parsedQuery.symbol) ?? store.quotes[0];
   const initialLevels = defaultLevelsForSymbol(
     initialQuote.symbol,
-    "BUY",
+    parsedQuery.side,
     initialQuote.bid,
     initialQuote.ask,
+    parsedQuery.slPips,
   );
 
   const [symbol, setSymbol] = useState(initialQuote.symbol);
-  const [side, setSide] = useState<"BUY" | "SELL">("BUY");
+  const [side, setSide] = useState<"BUY" | "SELL">(parsedQuery.side);
   const [orderKind, setOrderKind] = useState<"MARKET" | "LIMIT">("MARKET");
-  const [lots, setLots] = useState("1.00");
+  const [lots, setLots] = useState(parsedQuery.lots ?? "1.00");
   const [limitPrice, setLimitPrice] = useState("");
   const [stopLoss, setStopLoss] = useState(initialLevels.sl);
   const [takeProfit, setTakeProfit] = useState(initialLevels.tp);
+  const [prefillBannerDismissed, setPrefillBannerDismissed] = useState(false);
+  const hasCalcPrefill = Boolean(parsedQuery.lots || parsedQuery.slPips);
 
   const quote =
     store.quotes.find((q) => q.symbol === symbol) ?? store.quotes[0];
@@ -1171,6 +1356,23 @@ export function WebTerminalPage() {
           <Link href="/economic-calendar" className="font-semibold text-primary whitespace-nowrap hover:underline">
             Calendar
           </Link>
+        </div>
+      ) : null}
+
+      {hasCalcPrefill && !prefillBannerDismissed ? (
+        <div className="flex flex-col gap-2 rounded-xl border border-emerald-500/35 bg-emerald-500/[0.06] px-4 py-2.5 text-xs sm:flex-row sm:items-center sm:justify-between">
+          <span>
+            <strong className="font-semibold text-foreground">Risk Calculator Ticket Loaded:</strong>{" "}
+            {symbol} · {parsedQuery.lots ?? lots} lots
+            {parsedQuery.slPips ? ` · ${parsedQuery.slPips}-pip protective SL (2R TP preset)` : ""}.
+          </span>
+          <button
+            type="button"
+            onClick={() => setPrefillBannerDismissed(true)}
+            className="text-xs font-medium text-muted-foreground hover:text-foreground"
+          >
+            Dismiss
+          </button>
         </div>
       ) : null}
 
@@ -1370,6 +1572,31 @@ export function WebTerminalPage() {
                     onChange={(e) => setTakeProfit(e.target.value)}
                   />
                 </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[11px] text-muted-foreground">Snap TP R:R:</span>
+                {[1, 2, 3].map((rr) => (
+                  <button
+                    key={rr}
+                    type="button"
+                    onClick={() => {
+                      const slVal = Number(stopLoss);
+                      if (!Number.isFinite(slVal) || slVal <= 0) return;
+                      const riskDist = Math.abs(entryPrice - slVal);
+                      if (riskDist <= 0) return;
+                      const dec = getSymbolDecimals(quote.symbol);
+                      const nextTp =
+                        side === "BUY"
+                          ? entryPrice + riskDist * rr
+                          : entryPrice - riskDist * rr;
+                      setTakeProfit(String(Number(nextTp.toFixed(dec))));
+                    }}
+                    className="rounded-md border border-border px-2 py-0.5 font-mono text-[11px] text-muted-foreground transition hover:border-primary/50 hover:text-foreground"
+                  >
+                    1:{rr}
+                  </button>
+                ))}
               </div>
 
               <div className="space-y-1.5 rounded-lg border border-border bg-muted/35 p-3 text-xs">

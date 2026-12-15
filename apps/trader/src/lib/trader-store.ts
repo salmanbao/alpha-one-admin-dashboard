@@ -2159,6 +2159,14 @@ export function addTradingPlanRule(
   writeState({ ...s, tradingPlan: [...s.tradingPlan, next] });
 }
 
+export function deleteTradingPlanRule(id: string): void {
+  const s = readState();
+  writeState({
+    ...s,
+    tradingPlan: s.tradingPlan.filter((r) => r.id !== id),
+  });
+}
+
 export function addWithdrawalMethod(input: {
   type: WithdrawalMethodItem["type"];
   label: string;
@@ -2199,6 +2207,27 @@ export function setDefaultWithdrawalMethod(id: string): void {
       isDefault: m.id === id,
     })),
   });
+}
+
+export function removeWithdrawalMethod(
+  id: string,
+): { ok: true } | { ok: false; message: string } {
+  const s = readState();
+  const target = s.withdrawalMethods.find((m) => m.id === id);
+  if (!target) {
+    return { ok: false, message: "Withdrawal method not found." };
+  }
+  if (s.withdrawalMethods.length <= 1) {
+    return { ok: false, message: "Keep at least one verified payout method on file." };
+  }
+  if (target.isDefault) {
+    return { ok: false, message: "Set another method as default before removing this rail." };
+  }
+  writeState({
+    ...s,
+    withdrawalMethods: s.withdrawalMethods.filter((m) => m.id !== id),
+  });
+  return { ok: true };
 }
 
 export function requestTraderPayout(input: {
@@ -2695,6 +2724,16 @@ export function markAllNotificationsRead(): void {
   });
 }
 
+export function markNotificationRead(id: string, read = true): void {
+  const s = readState();
+  writeState({
+    ...s,
+    notifications: s.notifications.map((n) =>
+      n.id === id ? { ...n, read } : n,
+    ),
+  });
+}
+
 export function revokeSession(sessionId: string): void {
   const s = readState();
   writeState({
@@ -2779,6 +2818,21 @@ export function replyToSupportTicket(ticketId: string, body: string): void {
               },
             ],
           }
+        : t,
+    ),
+  });
+}
+
+export function updateSupportTicketStatus(
+  ticketId: string,
+  status: SupportTicketItem["status"],
+): void {
+  const s = readState();
+  writeState({
+    ...s,
+    tickets: s.tickets.map((t) =>
+      t.id === ticketId
+        ? { ...t, status, updatedAt: new Date().toISOString().slice(0, 10) }
         : t,
     ),
   });
