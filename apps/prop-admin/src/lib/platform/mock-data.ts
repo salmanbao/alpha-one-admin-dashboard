@@ -680,7 +680,7 @@ export interface KycRecord {
   traderId: string;
   traderName: string;
   accountName?: string;
-  status: "pending" | "review" | "approved" | "rejected" | "expired";
+  status: "pending" | "review" | "info-requested" | "approved" | "rejected" | "expired";
   documentType: "passport" | "driving-license" | "national-id";
   country: string;
   submittedAt: string;

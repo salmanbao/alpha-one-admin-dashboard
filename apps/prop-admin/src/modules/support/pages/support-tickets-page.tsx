@@ -131,19 +131,20 @@ function normalizeStatus(raw: string): SupportTicketStatus {
 
 function buildSeedTickets(tid: string): SupportTicketItem[] {
   const raw = getTenantTickets(tid);
+  const tradersByName = new Map(getTenantTraders(tid).map((tr) => [tr.name, tr.id]));
   if (raw.length > 0) {
     return raw.map((t, idx) => {
       const status = normalizeStatus(t.status);
       const priority = normalizePriority(t.priority);
       const createdAt = t.createdAt;
-      const updatedAt = t.updatedAt ?? t.createdAt;
+      const updatedAt = t.lastReplyAt ?? t.createdAt;
       return {
         id: `TK-${String(101 + idx).padStart(3, "0")}`,
         subject: t.subject,
         category: CATEGORIES[idx % CATEGORIES.length],
         status,
         priority,
-        traderId: t.traderId,
+        traderId: tradersByName.get(t.traderName),
         traderName: t.traderName,
         createdAt,
         updatedAt,

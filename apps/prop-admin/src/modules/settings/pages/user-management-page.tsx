@@ -75,7 +75,7 @@ import {
 } from "lucide-react";
 
 type UserStatus = "active" | "invited" | "suspended" | "breached";
-type KycStatus = "approved" | "review" | "pending" | "rejected" | "expired" | "verified";
+type KycStatus = "approved" | "review" | "info-requested" | "pending" | "rejected" | "expired" | "verified";
 
 interface UserRow {
   id: string;

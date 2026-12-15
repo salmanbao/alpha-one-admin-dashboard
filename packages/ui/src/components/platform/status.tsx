@@ -82,6 +82,7 @@ export function kycStatusTone(status: string): Tone {
   switch (status) {
     case "approved": return "success";
     case "review": return "info";
+    case "info-requested":
     case "pending": return "warning";
     case "rejected":
     case "expired": return "danger";

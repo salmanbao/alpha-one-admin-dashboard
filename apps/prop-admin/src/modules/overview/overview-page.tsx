@@ -521,7 +521,7 @@ function buildSummary(
   if (has("accounting")) {
     const allTxns = getTenantTransactions(tid);
     const cutoff = Date.now() - Number(range) * 24 * 60 * 60 * 1000;
-    const windowTxns = allTxns.filter((t) => new Date(t.createdAt).getTime() >= cutoff);
+    const windowTxns = allTxns.filter((t) => new Date(t.date).getTime() >= cutoff);
     const txns = windowTxns.length > 0 ? windowTxns : allTxns;
     out.push({
       moduleId: "accounting",

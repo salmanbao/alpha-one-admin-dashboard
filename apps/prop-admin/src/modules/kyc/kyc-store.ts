@@ -138,6 +138,7 @@ export function effectiveKycStatus(
   if (!d) return r.status;
   if (d.status === "approved") return "approved";
   if (d.status === "rejected") return "rejected";
+  if (d.status === "info-requested") return "info-requested";
   return "review";
 }
 
