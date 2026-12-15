@@ -126,6 +126,25 @@ const categoryColor = {
 
 const STORAGE_KEY = "pfaas:lastSeenVersion";
 
+export function WhatsNewDialogHost() {
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    const handleOpen = () => {
+      setOpen(true);
+      if (typeof window !== "undefined") {
+        window.localStorage.setItem(STORAGE_KEY, CHANGELOG[0]?.version ?? "");
+      }
+    };
+    (window as unknown as { __openWhatsNew?: () => void }).__openWhatsNew = handleOpen;
+    return () => {
+      delete (window as unknown as { __openWhatsNew?: () => void }).__openWhatsNew;
+    };
+  }, []);
+
+  return <WhatsNewDialog open={open} onOpenChange={setOpen} />;
+}
+
 export function WhatsNewButton() {
   const [open, setOpen] = useState(false);
   const [hasNew, setHasNew] = useState(() => {
@@ -143,8 +162,6 @@ export function WhatsNewButton() {
     setHasNew(false);
   };
 
-  // Expose a global opener so other entry points (Help dropdown, ⌘K) can
-  // open the real dialog instead of a "would open here" placeholder toast.
   useEffect(() => {
     (window as unknown as { __openWhatsNew?: () => void }).__openWhatsNew = handleOpen;
     return () => { delete (window as unknown as { __openWhatsNew?: () => void }).__openWhatsNew; };
@@ -155,17 +172,14 @@ export function WhatsNewButton() {
       <Button
         variant="ghost"
         size="icon"
-        className="relative"
+        className="relative h-8 w-8"
         onClick={handleOpen}
         aria-label="What's new"
         title="What's new"
       >
         <Gift className="h-4 w-4" />
         {hasNew ? (
-          <span className="absolute right-0.5 top-0.5 flex h-2 w-2">
-            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-            <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
-          </span>
+          <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-primary" />
         ) : null}
       </Button>
       <WhatsNewDialog open={open} onOpenChange={setOpen} />

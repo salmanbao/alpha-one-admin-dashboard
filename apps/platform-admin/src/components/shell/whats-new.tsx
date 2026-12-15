@@ -126,6 +126,25 @@ const categoryColor = {
 
 const STORAGE_KEY = "pfaas:lastSeenVersion";
 
+export function WhatsNewDialogHost() {
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    const handleOpen = () => {
+      setOpen(true);
+      if (typeof window !== "undefined") {
+        window.localStorage.setItem(STORAGE_KEY, CHANGELOG[0]?.version ?? "");
+      }
+    };
+    (window as unknown as { __openWhatsNew?: () => void }).__openWhatsNew = handleOpen;
+    return () => {
+      delete (window as unknown as { __openWhatsNew?: () => void }).__openWhatsNew;
+    };
+  }, []);
+
+  return <WhatsNewDialog open={open} onOpenChange={setOpen} />;
+}
+
 export function WhatsNewButton() {
   const [open, setOpen] = useState(false);
   const [hasNew, setHasNew] = useState(() => {

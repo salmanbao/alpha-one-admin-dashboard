@@ -31,7 +31,7 @@ import type {
   CopilotContextSelector,
   CopilotExecutionOutcome,
   CopilotLiveSnapshot,
-} from "@pfaas/ui";
+} from "@pfaas/ui/ai-copilot-surface";
 import {
   CHALLENGE_CATALOG,
   ECONOMIC_CALENDAR_EVENTS,

@@ -100,15 +100,14 @@ function resolveDetail(
   }
 }
 
-export function Breadcrumbs() {
-  const { router, navigate, runtime, tenant } = usePlatform();
+export function useBreadcrumbTrail(): { label: string; href?: string }[] {
+  const { router, runtime, tenant } = usePlatform();
   const tenants = useTenants();
   const items = useMemo(() => resolveNavigation(runtime), [runtime]);
 
-  const trail = useMemo(() => {
+  return useMemo(() => {
     const found = findNavForView(items, router.view);
     const out: { label: string; href?: string }[] = [];
-    // find parent (top-level item containing this view)
     const parent = items.find((i) =>
       i.effectiveHref === router.view || i.children?.some((c) => c.href === router.view),
     );
@@ -120,14 +119,9 @@ export function Breadcrumbs() {
     } else if (found) {
       out.push({ label: resolveTermsInString(found.label, tenant) });
     } else {
-      // Detail screens (audit: inconsistent breadcrumbs) — these views are
-      // not sidebar destinations, so resolve their parent list view to show
-      // a full clickable path instead of a lone generated label.
       const detail = resolveDetail(router.view, router.params, tenants);
       if (detail) {
         const parentNav = findNavForView(items, detail.parent);
-        // Mirror the nav-view trail above: section crumb (if the parent
-        // lives inside a sidebar section) › parent list › current screen.
         const section = items.find((i) => i.children?.some((c) => c.href === detail.parent));
         if (section) {
           out.push({
@@ -143,15 +137,19 @@ export function Breadcrumbs() {
         });
         out.push({ label: detail.label });
       } else {
-        // unknown view — use the view name
         out.push({ label: resolveTermsInString(router.view.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()), tenant) });
       }
     }
     return out;
   }, [items, router.view, router.params, tenant, tenants]);
+}
+
+export function Breadcrumbs({ className }: { className?: string }) {
+  const { navigate } = usePlatform();
+  const trail = useBreadcrumbTrail();
 
   return (
-    <Breadcrumb className="mb-3">
+    <Breadcrumb className={cn("mb-3", className)}>
       <BreadcrumbList>
         <BreadcrumbItem>
           <BreadcrumbLink onClick={() => navigate("super-overview")} className="cursor-pointer">
@@ -187,8 +185,8 @@ export function MobileNav() {
   return (
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild>
-        <Button variant="ghost" size="icon" className="md:hidden" aria-label="Open menu">
-          <Menu className="h-5 w-5" />
+        <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0 md:hidden" aria-label="Open menu">
+          <Menu className="h-4 w-4" />
         </Button>
       </SheetTrigger>
       <SheetContent side="left" className="w-72 p-0">

@@ -12,7 +12,7 @@ import { useEffect } from "react";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { Sidebar } from "./sidebar";
 import { Topbar } from "./topbar";
-import { Breadcrumbs, MobileNav } from "./breadcrumbs";
+import { Breadcrumbs } from "./breadcrumbs";
 import { CommandMenu } from "./command-menu";
 import { GlobalSearchDialog } from "./global-search";
 import { KeyboardShortcutsHelp } from "./keyboard-shortcuts-help";
@@ -61,11 +61,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <div className={`flex min-w-0 flex-1 flex-col overflow-x-hidden ${sidebarCollapsed ? "md:ml-14" : "md:ml-60"}`}>
         <Topbar />
         <ImpersonationBanner />
-        <main id="main-content" tabIndex={-1} className="flex-1 px-4 py-4 md:px-6 md:py-6">
-          <div className="md:hidden">
-            <MobileNav />
-          </div>
-          <Breadcrumbs />
+        <main id="main-content" tabIndex={-1} className="flex-1 px-4 py-4 md:px-6 md:py-5">
+          <Breadcrumbs className="mb-3 lg:hidden" />
           {/* Read-only gate (gap S-24) — during an active View-As
               session the routed view renders but its controls are
               inert; navigation and the banner stay live. */}
@@ -73,10 +70,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </main>
         <footer className="mt-auto border-t bg-muted/30 px-4 py-4 text-center text-xs text-muted-foreground md:px-6">
           <div className="flex flex-col items-center justify-between gap-2 sm:flex-row">
-            <span>
-              PFaaS Platform · Multi-tenant white-label infrastructure ·{" "}
-              <span className="font-medium text-foreground">v1.8.0</span>
-            </span>
+            <span>PFaaS Platform · Multi-tenant white-label infrastructure</span>
             <span className="text-muted-foreground/70">
               Press <kbd className="rounded border bg-background px-1 text-[10px]">/</kbd> to search ·{" "}
               <kbd className="rounded border bg-background px-1 text-[10px]">⌘K</kbd> for commands

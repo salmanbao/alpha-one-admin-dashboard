@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -32,7 +33,6 @@ import {
   Megaphone,
   Menu,
   Moon,
-  Plus,
   Rocket,
   Scale,
   Search,
@@ -51,9 +51,8 @@ import {
   Users,
   Wallet,
 } from "lucide-react";
-import { deriveInitials, evaluateNewsBlackout } from "@pfaas/platform-core";
+import { deriveInitials } from "@pfaas/platform-core/profile-helpers";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -71,19 +70,25 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 import {
-  ECONOMIC_CALENDAR_EVENTS,
   getActiveAccount,
   setActiveAccountId,
   toggleTraderDarkMode,
   useTraderStore,
 } from "@/lib/trader-store";
 import { formatUsd, phaseLabel } from "@/components/trader/shared";
-import { setTraderCopilotOpen } from "@/lib/ai-copilot-hook";
-import { TraderAiCopilotDrawer } from "@/components/shell/trader-ai-copilot-drawer";
+import { formatAccountTriggerMeta, resolveHeaderBreadcrumb } from "./header-helpers";
+
+const TraderAiCopilotDrawer = dynamic(
+  () =>
+    import("@/components/shell/trader-ai-copilot-drawer").then(
+      (mod) => mod.TraderAiCopilotDrawer,
+    ),
+  { ssr: false },
+);
 
 interface NavGroup {
   label: string;
@@ -253,12 +258,16 @@ export function TraderShell({ children }: { children: React.ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [cmdOpen, setCmdOpen] = useState(false);
   const [cmdQuery, setCmdQuery] = useState("");
+  const [copilotOpen, setCopilotOpen] = useState(false);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setCmdOpen((prev) => !prev);
+      } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "j") {
+        e.preventDefault();
+        setCopilotOpen((prev) => !prev);
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -302,7 +311,8 @@ export function TraderShell({ children }: { children: React.ReactNode }) {
   }
 
   const unreadCount = store.notifications.filter((n) => !n.read).length;
-  const newsStatus = evaluateNewsBlackout(ECONOMIC_CALENDAR_EVENTS, 5);
+  const breadcrumb = resolveHeaderBreadcrumb(pathname, NAV_GROUPS);
+  const accountMeta = formatAccountTriggerMeta(activeAccount);
 
   return (
     <div className="flex min-h-screen w-full bg-background text-foreground">
@@ -328,14 +338,14 @@ export function TraderShell({ children }: { children: React.ReactNode }) {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col overflow-x-hidden">
-        <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-border/80 bg-background/95 px-4 backdrop-blur md:px-6">
-          <div className="flex min-w-0 items-center gap-2.5">
+        <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-2 border-b border-border/70 bg-background/95 px-3 backdrop-blur sm:gap-4 sm:px-4 md:px-6 lg:gap-6">
+          <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
             <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
               <SheetTrigger asChild>
                 <Button
-                  variant="outline"
+                  variant="ghost"
                   size="icon"
-                  className="h-9 w-9 shrink-0 md:hidden"
+                  className="h-8 w-8 shrink-0 md:hidden"
                   aria-label="Open navigation menu"
                 >
                   <Menu className="h-4 w-4" />
@@ -353,85 +363,72 @@ export function TraderShell({ children }: { children: React.ReactNode }) {
               </SheetContent>
             </Sheet>
 
+            <nav
+              aria-label="Breadcrumb"
+              className="hidden min-w-0 items-center gap-1.5 text-xs text-muted-foreground lg:flex"
+            >
+              <span className="truncate whitespace-nowrap">{breadcrumb.section}</span>
+              <span aria-hidden="true" className="text-border">
+                /
+              </span>
+              <span className="whitespace-nowrap font-medium text-foreground">
+                {breadcrumb.page}
+              </span>
+            </nav>
+
+            <span aria-hidden="true" className="hidden h-4 w-px shrink-0 bg-border lg:block" />
+
             <Select value={activeAccount.id} onValueChange={setActiveAccountId}>
               <SelectTrigger
-                className="h-9 w-52 max-w-[340px] truncate bg-card text-xs sm:w-80"
+                className="h-8 w-full min-w-0 max-w-[170px] gap-1.5 border-border/70 bg-card/80 px-2.5 text-xs shadow-none sm:w-auto sm:min-w-[215px] sm:max-w-[270px] sm:gap-2"
                 aria-label="Active trading account"
               >
-                <span className="truncate font-medium">
-                  {activeAccount.id} · {activeAccount.label} ({formatUsd(activeAccount.equity)})
+                <span className="flex min-w-0 items-center gap-1.5 truncate">
+                  <span className="truncate font-medium text-foreground">
+                    {accountMeta.primary}
+                  </span>
+                  <span aria-hidden="true" className="hidden text-muted-foreground/60 sm:inline">
+                    ·
+                  </span>
+                  <span className="hidden shrink-0 font-mono text-[11px] text-muted-foreground sm:inline">
+                    {accountMeta.secondary}
+                  </span>
                 </span>
               </SelectTrigger>
-              <SelectContent>
+              <SelectContent align="start">
                 {store.accounts.map((acc) => (
-                  <SelectItem key={acc.id} value={acc.id}>
-                    {acc.id} · {acc.label} ({formatUsd(acc.equity)})
+                  <SelectItem key={acc.id} value={acc.id} className="text-xs">
+                    <span className="font-medium">{acc.label}</span>
+                    <span className="text-muted-foreground">
+                      {" "}
+                      · {acc.id} · {phaseLabel(acc.phase)} ({formatUsd(acc.equity)})
+                    </span>
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
-
-            <div className="hidden items-center gap-2 text-xs text-muted-foreground lg:flex">
-              <span className="whitespace-nowrap font-medium text-foreground">
-                {phaseLabel(activeAccount.phase)}
-              </span>
-              {newsStatus.restrictedActive && newsStatus.activeEvent ? (
-                <>
-                  <span aria-hidden="true">·</span>
-                  <Link
-                    href="/economic-calendar"
-                    className="whitespace-nowrap font-medium text-amber-700 hover:underline dark:text-amber-300"
-                  >
-                    News window: {newsStatus.activeEvent.currency} in {newsStatus.activeEvent.minutesUntil}m
-                  </Link>
-                </>
-              ) : null}
-            </div>
           </div>
 
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1 sm:gap-1.5 md:gap-2">
             <Button
               type="button"
               variant="outline"
               size="sm"
-              className="hidden h-9 gap-1.5 border-primary/30 bg-primary/5 px-2.5 text-xs font-medium text-foreground hover:bg-primary/10 md:inline-flex"
-              onClick={() => setTraderCopilotOpen(true)}
-              aria-label="Ask AI Task Assistant"
-            >
-              <Sparkles className="h-3.5 w-3.5 text-primary" />
-              <span className="whitespace-nowrap">Ask AI</span>
-              <kbd className="rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-[10px]">
-                ⌘J
-              </kbd>
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="h-9 w-9 md:hidden"
-              onClick={() => setTraderCopilotOpen(true)}
-              aria-label="Ask AI Task Assistant"
-            >
-              <Sparkles className="h-4 w-4 text-primary" />
-            </Button>
-
-            <Button
-              variant="outline"
-              size="sm"
-              className="hidden h-9 gap-2 px-3 text-xs text-muted-foreground md:inline-flex"
+              className="hidden h-8 w-44 justify-between gap-2 border-border/70 bg-card/60 px-2.5 text-xs font-normal text-muted-foreground shadow-none hover:bg-card hover:text-foreground md:inline-flex xl:w-52"
               onClick={() => setCmdOpen(true)}
               aria-label="Quick search command palette"
             >
-              <Search className="h-3.5 w-3.5" />
-              <span className="whitespace-nowrap">Quick Jump</span>
-              <kbd className="rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-[10px]">
-                ⌘K
-              </kbd>
+              <span className="flex items-center gap-2 whitespace-nowrap">
+                <Search className="h-3.5 w-3.5" />
+                <span>Search…</span>
+              </span>
+              <kbd className="font-mono text-[10px] text-muted-foreground/80">⌘K</kbd>
             </Button>
             <Button
+              type="button"
               variant="ghost"
               size="icon"
-              className="h-9 w-9 md:hidden"
+              className="h-8 w-8 text-muted-foreground hover:text-foreground md:hidden"
               onClick={() => setCmdOpen(true)}
               aria-label="Quick search"
             >
@@ -439,45 +436,43 @@ export function TraderShell({ children }: { children: React.ReactNode }) {
             </Button>
 
             <Button
+              type="button"
               variant="ghost"
               size="icon"
-              className="h-9 w-9"
-              onClick={() => toggleTraderDarkMode()}
-              aria-label="Toggle color theme"
+              className="h-8 w-8 text-muted-foreground hover:text-primary"
+              onClick={() => setCopilotOpen(true)}
+              title="Ask AI Task Assistant (⌘J)"
+              aria-label="Ask AI Task Assistant"
             >
-              {store.profile.darkMode ? (
-                <Sun className="h-4 w-4" />
-              ) : (
-                <Moon className="h-4 w-4" />
-              )}
+              <Sparkles className="h-4 w-4" />
             </Button>
 
-            <Button variant="ghost" size="icon" className="relative h-9 w-9" asChild>
-              <Link href="/notification-center" aria-label="Notifications">
+            <Button
+              variant="ghost"
+              size="icon"
+              className="relative h-8 w-8 text-muted-foreground hover:text-foreground"
+              asChild
+            >
+              <Link href="/notification-center" aria-label="Notifications" title="Notifications">
                 <Bell className="h-4 w-4" />
                 {unreadCount > 0 ? (
-                  <span className="absolute right-1.5 top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground">
+                  <span className="absolute right-1 top-1 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-primary px-1 text-[9px] font-semibold leading-none text-primary-foreground">
                     {unreadCount}
                   </span>
                 ) : null}
               </Link>
             </Button>
 
-            <Button size="sm" asChild className="hidden whitespace-nowrap sm:inline-flex">
-              <Link href="/marketplace">
-                <Plus className="mr-1.5 h-3.5 w-3.5" />
-                Buy Challenge
-              </Link>
-            </Button>
+            <span aria-hidden="true" className="mx-0.5 hidden h-4 w-px bg-border sm:block" />
 
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button
                   variant="ghost"
-                  className="h-9 gap-2 px-1.5"
+                  className="h-8 gap-1.5 rounded-full px-1 hover:bg-muted/70 sm:px-1.5"
                   aria-label="User menu"
                 >
-                  <Avatar className="h-7 w-7 border border-border">
+                  <Avatar className="h-7 w-7 border border-border/80">
                     {store.profile.avatarUrl ? (
                       <AvatarImage
                         src={store.profile.avatarUrl}
@@ -489,13 +484,10 @@ export function TraderShell({ children }: { children: React.ReactNode }) {
                       {deriveInitials(store.profile.fullName)}
                     </AvatarFallback>
                   </Avatar>
-                  <span className="hidden max-w-[120px] truncate text-xs font-medium lg:inline">
-                    {store.profile.fullName}
-                  </span>
                   <ChevronDown className="hidden h-3 w-3 opacity-60 sm:inline" />
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-60">
+              <DropdownMenuContent align="end" className="w-64">
                 <DropdownMenuLabel className="font-normal">
                   <div className="space-y-1">
                     <p className="text-sm font-medium leading-none">
@@ -504,21 +496,35 @@ export function TraderShell({ children }: { children: React.ReactNode }) {
                     <p className="truncate text-xs text-muted-foreground">
                       {store.profile.email}
                     </p>
-                    <div className="flex flex-wrap items-center gap-1 pt-1">
-                      <Badge variant="outline" className="font-mono text-[10px]">
-                        {store.profile.traderId}
-                      </Badge>
-                      <Badge
-                        variant={
-                          store.kyc.status === "verified" ? "default" : "secondary"
-                        }
-                        className="text-[10px]"
+                    <div className="flex items-center gap-1.5 pt-0.5 text-[11px] text-muted-foreground">
+                      <span className="font-mono">{store.profile.traderId}</span>
+                      <span aria-hidden="true">·</span>
+                      <span
+                        className={cn(
+                          "font-medium",
+                          store.kyc.status === "verified"
+                            ? "text-emerald-700 dark:text-emerald-400"
+                            : "text-amber-700 dark:text-amber-400",
+                        )}
                       >
                         {store.kyc.status === "verified" ? "KYC Verified" : "KYC Pending"}
-                      </Badge>
+                      </span>
                     </div>
                   </div>
                 </DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={() => router.push("/marketplace")}>
+                  <ShoppingBag className="mr-2 h-3.5 w-3.5" />
+                  Buy New Challenge
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => toggleTraderDarkMode()}>
+                  {store.profile.darkMode ? (
+                    <Sun className="mr-2 h-3.5 w-3.5" />
+                  ) : (
+                    <Moon className="mr-2 h-3.5 w-3.5" />
+                  )}
+                  {store.profile.darkMode ? "Switch to Light Mode" : "Switch to Dark Mode"}
+                </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onClick={() => router.push("/profile")}>
                   <User className="mr-2 h-3.5 w-3.5" />
@@ -627,7 +633,9 @@ export function TraderShell({ children }: { children: React.ReactNode }) {
         </DialogContent>
       </Dialog>
 
-      <TraderAiCopilotDrawer />
+      {copilotOpen ? (
+        <TraderAiCopilotDrawer open={copilotOpen} onOpenChange={setCopilotOpen} />
+      ) : null}
     </div>
   );
 }

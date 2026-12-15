@@ -25,7 +25,7 @@ import {
   evaluatePhasePromotion,
   resolveScalingMilestone,
   summarizeTradePerformance,
-} from "@pfaas/platform-core";
+} from "@pfaas/platform-core/trader-math";
 import { AreaSeries } from "@pfaas/ui/platform-charts";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -109,92 +109,86 @@ export function DashboardPage() {
   const rolloverIn = useUtcRolloverCountdown();
 
   return (
-    <div className="space-y-6">
-      <PageHeader
-        title="Trader Command Center"
-        description="Real-time equity guardrails, evaluation progress, open market exposure, and payout readiness."
-        actions={
-          <>
-            <Button variant="outline" size="sm" asChild>
-              <Link href="/risk-calculator">
-                <Calculator className="mr-1.5 h-4 w-4" />
-                Risk Calculator
-              </Link>
-            </Button>
-            <Button variant="outline" size="sm" asChild>
-              <Link href="/web-terminal">
-                <CandlestickChart className="mr-1.5 h-4 w-4" />
-                Web Terminal
-              </Link>
-            </Button>
-            {active.phase === "funded" ? (
-              <Button size="sm" asChild>
-                <Link href="/payout-request">
-                  <Wallet className="mr-1.5 h-4 w-4" />
-                  Request Payout
+    <div className="space-y-5">
+      <div className="space-y-3">
+        <PageHeader
+          title="Trader Command Center"
+          description="Real-time equity guardrails, open exposure, and payout readiness."
+          actions={
+            <>
+              <Button variant="outline" size="sm" asChild className="whitespace-nowrap">
+                <Link href="/web-terminal">
+                  <CandlestickChart className="mr-1.5 h-4 w-4" />
+                  Web Terminal
                 </Link>
               </Button>
-            ) : (
-              <Button size="sm" asChild>
-                <Link href="/objectives">
-                  <TrendingUp className="mr-1.5 h-4 w-4" />
-                  Track Objectives
-                </Link>
-              </Button>
-            )}
-          </>
-        }
-      />
+              {active.phase === "funded" ? (
+                <Button size="sm" asChild className="whitespace-nowrap">
+                  <Link href="/payout-request">
+                    <Wallet className="mr-1.5 h-4 w-4" />
+                    Request Payout
+                  </Link>
+                </Button>
+              ) : (
+                <Button size="sm" asChild className="whitespace-nowrap">
+                  <Link href="/objectives">
+                    <TrendingUp className="mr-1.5 h-4 w-4" />
+                    Track Objectives
+                  </Link>
+                </Button>
+              )}
+            </>
+          }
+        />
 
-      <AccountContextBar />
+        <AccountContextBar showEquity={false} />
+      </div>
 
       {active.status === "breached" ? (
-        <Card className="border-destructive/40 bg-destructive/5">
-          <CardContent className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-start gap-3">
-              <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-destructive" />
-              <div>
-                <div className="text-sm font-semibold text-destructive">
-                  Account {active.id} Breached — Trading Disabled
-                </div>
-                <p className="text-xs text-muted-foreground">
-                  {active.breachReason ?? "Drawdown guardrail exceeded."}
-                </p>
+        <div className="flex flex-col gap-3 rounded-lg border border-destructive/40 bg-destructive/5 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-2.5">
+            <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />
+            <div>
+              <div className="text-sm font-semibold text-destructive">
+                Account {active.id} Breached — Trading Disabled
               </div>
+              <p className="text-xs text-muted-foreground">
+                {active.breachReason ?? "Drawdown guardrail exceeded."}
+              </p>
             </div>
-            <div className="flex gap-2">
-              <Button variant="outline" size="sm" asChild>
-                <Link href="/account-breach">Review Incident</Link>
-              </Button>
-              <Button size="sm" asChild>
-                <Link href="/marketplace">Start Fresh Challenge</Link>
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
+          </div>
+          <div className="flex shrink-0 gap-2">
+            <Button variant="outline" size="sm" asChild>
+              <Link href="/account-breach">Review Incident</Link>
+            </Button>
+            <Button size="sm" asChild>
+              <Link href="/marketplace">Start Fresh Challenge</Link>
+            </Button>
+          </div>
+        </div>
       ) : null}
 
       {newsAlert.restrictedActive && newsAlert.activeEvent ? (
-        <Card className="border-amber-500/40 bg-amber-500/5">
-          <CardContent className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center gap-2.5 text-xs">
-              <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
-              <span>
-                <strong>High-Impact News Window:</strong> {newsAlert.activeEvent.title} (
-                {newsAlert.activeEvent.currency}) releases in{" "}
-                <strong>{newsAlert.activeEvent.minutesUntil} min</strong>. Funded accounts must stay
-                flat ±5 min.
-              </span>
-            </div>
-            <Link
-              href="/economic-calendar"
-              className="inline-flex items-center text-xs font-semibold text-primary whitespace-nowrap hover:underline"
-            >
-              Open Economic Calendar
-              <ArrowUpRight className="ml-1 h-3.5 w-3.5" />
-            </Link>
-          </CardContent>
-        </Card>
+        <div className="flex flex-col gap-2 rounded-lg border border-amber-500/30 bg-amber-500/[0.06] px-3.5 py-2 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-2 text-xs text-foreground/90">
+            <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
+            <span>
+              <strong className="font-semibold">High-Impact News Window:</strong>{" "}
+              {newsAlert.activeEvent.title} ({newsAlert.activeEvent.currency}) in{" "}
+              <strong className="font-semibold tabular-nums">
+                {newsAlert.activeEvent.minutesUntil} min
+              </strong>{" "}
+              — funded accounts must stay flat ±5 min.
+            </span>
+          </div>
+          <Link
+            href="/economic-calendar"
+            className="inline-flex shrink-0 items-center text-xs font-medium text-primary whitespace-nowrap hover:underline"
+          >
+            Economic Calendar
+            <ArrowUpRight className="ml-1 h-3.5 w-3.5" />
+          </Link>
+        </div>
       ) : null}
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

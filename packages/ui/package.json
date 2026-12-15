@@ -53,7 +53,8 @@
     "./platform-page": "./src/components/platform/page.tsx",
     "./platform-risk-context": "./src/components/platform/platform-risk-context.tsx",
     "./platform-state-explanations": "./src/components/platform/state-explanations.tsx",
-    "./platform-status": "./src/components/platform/status.tsx"
+    "./platform-status": "./src/components/platform/status.tsx",
+    "./ai-copilot-surface": "./src/components/platform/ai-copilot-surface.tsx"
   },
   "dependencies": {
     "@pfaas/platform-core": "*",

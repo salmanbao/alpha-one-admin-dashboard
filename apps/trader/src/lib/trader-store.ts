@@ -8,11 +8,13 @@ import {
   getSymbolDecimals,
   getSymbolPipStep,
   resolveScalingMilestone,
-  validateCompetitionAction,
-  type CompetitionStandingRow,
   type EconomicEventNotice,
   type TraderTradeRecord,
-} from "@pfaas/platform-core";
+} from "@pfaas/platform-core/trader-math";
+import {
+  validateCompetitionAction,
+  type CompetitionStandingRow,
+} from "@pfaas/platform-core/competition-helpers";
 
 export type AccountPhase =
   | "phase_1"

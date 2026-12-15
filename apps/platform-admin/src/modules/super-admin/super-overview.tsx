@@ -230,46 +230,78 @@ export function SuperAdminOverviewPage() {
     <Page>
       <PageHeader
         title="Platform Overview"
-        description="PFaaS platform health and operational dashboard. Global command center for all tenants and resources."
+        description="Global health, tenant operations, and governance across all prop firms."
         icon={BarChart3}
         actions={
           <>
-            <Button size="sm" variant="outline" onClick={() => navigate("create-tenant")}>
-              <Building2 className="mr-1 h-4 w-4" /> Create Tenant
+            <Button size="sm" variant="outline" onClick={handleExportPlatformReport} className="h-8 gap-1.5 px-3 text-xs">
+              <Package className="h-3.5 w-3.5" />
+              Export Report
             </Button>
-            <Button size="sm" variant="outline" onClick={handleExportPlatformReport}>
-              <Package className="mr-1 h-4 w-4" /> Export Platform Report
-            </Button>
-            <Button size="sm" variant="outline" onClick={() => navigate("incident-center")}>
-              <AlertTriangle className="mr-1 h-4 w-4" /> Subscribe to Alerts
+            <Button size="sm" onClick={() => navigate("create-tenant")} className="h-8 gap-1.5 px-3 text-xs">
+              <Building2 className="h-3.5 w-3.5" />
+              Create Tenant
             </Button>
           </>
         }
       />
       <PageContent>
-        {/* Z0: Header freshness strip with range selector (D12, D19) */}
-        <div className="flex flex-wrap items-center gap-4 mb-4">
-          <div className="flex items-center gap-2" role="status" aria-live="polite">
-            <span className="text-sm text-muted-foreground">
-              Updated {fetchedAt ? formatRelativeTime(fetchedAt) : "—"}
+        {/* Z0: Lightweight operational context & range strip */}
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-y border-border/60 py-2.5 text-xs">
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-muted-foreground" role="status" aria-live="polite">
+            <span
+              className={cn(
+                "font-medium",
+                statusTone === "success"
+                  ? "text-emerald-700 dark:text-emerald-400"
+                  : "text-amber-700 dark:text-amber-400",
+              )}
+            >
+              {statusLabel}
             </span>
-            <Button size="sm" variant="ghost" onClick={() => { data.retry(); setFetchedAt(new Date()); }} aria-label="Refresh data">
-              <RefreshCw className="h-4 w-4" />
-            </Button>
-            <span className="text-xs text-muted-foreground">Auto-refresh 60s</span>
+            <span aria-hidden="true" className="text-border">·</span>
+            <button
+              type="button"
+              onClick={() => navigate("emergency-controls")}
+              className="transition-colors hover:text-foreground"
+            >
+              Emergency controls: <span className="font-mono font-medium text-foreground">{engagedCount}</span> engaged
+              {pendingCount > 0 ? (
+                <span>, <span className="font-mono font-medium text-amber-700 dark:text-amber-400">{pendingCount}</span> pending</span>
+              ) : null}
+            </button>
+            <span aria-hidden="true" className="hidden text-border sm:inline">·</span>
+            <span className="inline-flex items-center gap-1">
+              <span className="hidden sm:inline">
+                Updated {fetchedAt ? formatRelativeTime(fetchedAt) : "—"}
+              </span>
+              <Button
+                size="icon"
+                variant="ghost"
+                className="h-6 w-6 text-muted-foreground hover:text-foreground"
+                onClick={() => {
+                  data.retry();
+                  setFetchedAt(new Date());
+                }}
+                aria-label="Refresh data"
+                title="Refresh data (auto-refreshes every 60s)"
+              >
+                <RefreshCw className="h-3.5 w-3.5" />
+              </Button>
+            </span>
           </div>
-          
-          {/* Range selector (D12) - syncs to URL and is a radiogroup */}
-          <div className="flex items-center gap-2 ml-auto">
-            <span className="text-sm text-muted-foreground">Range:</span>
-            <div className="inline-flex items-center rounded-md border bg-muted/40 p-0.5" role="radiogroup" aria-label="Time range">
+
+          <div className="flex items-center gap-3">
+            <div className="inline-flex items-center rounded-md border border-border/70 bg-muted/40 p-0.5" role="radiogroup" aria-label="Time range">
               {(["7d", "30d", "90d", "MTD"] as const).map((opt) => (
                 <button
                   key={opt}
                   type="button"
                   className={cn(
-                    "rounded px-2.5 py-1 text-xs font-medium transition-colors",
-                    range === opt ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
+                    "rounded px-2 py-0.5 text-xs font-medium transition-colors",
+                    range === opt
+                      ? "bg-background text-foreground shadow-sm"
+                      : "text-muted-foreground hover:text-foreground",
                   )}
                   onClick={() => handleRangeChange(opt)}
                   role="radio"
@@ -279,62 +311,58 @@ export function SuperAdminOverviewPage() {
                 </button>
               ))}
             </div>
+            <button
+              type="button"
+              onClick={() => navigate("incident-center")}
+              className="inline-flex items-center gap-1 whitespace-nowrap font-medium text-primary hover:underline"
+            >
+              Incident Center
+              <ArrowUpRight className="h-3.5 w-3.5" />
+            </button>
           </div>
-
-          <StatusBadge tone={statusTone}>
-            {statusLabel}
-          </StatusBadge>
         </div>
 
-        {/* Z1: Operations Alert Strip (D01 - fixed className + dark mode tokens) */}
-        <div
-          className={cn(
-            "rounded-lg border p-4 mb-4",
-            statusTone === "success"
-              ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-800 dark:text-emerald-200"
-              : "border-amber-500/30 bg-amber-500/10 text-amber-800 dark:text-amber-200",
-          )}
-        >
-          {criticalHigh.length > 0 ? (
-            <div className="space-y-2 text-sm">
-              {criticalHigh.slice(0, 2).map((inc: any) => (
-                <div key={inc.id} className="flex items-center gap-3">
-                  <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-amber-400" />
-                  <div className="flex-1">
-                    <p className="font-medium">{inc.title}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {inc.started} · Owner: {inc.owner}
-                    </p>
-                  </div>
-                  <Button size="sm" variant="ghost" onClick={() => navigate("incident-center")}>
-                    View
-                  </Button>
+        {/* Z1: Conditional active incidents or engaged emergency controls callout */}
+        {criticalHigh.length > 0 || engagedCount > 0 || pendingCount > 0 ? (
+          <div className="flex flex-col gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-900 dark:text-amber-200">
+            {criticalHigh.slice(0, 2).map((inc: any) => (
+              <div key={inc.id} className="flex items-center justify-between gap-3">
+                <div className="flex min-w-0 items-center gap-2">
+                  <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
+                  <span className="truncate font-medium">{inc.title}</span>
+                  <span className="hidden text-muted-foreground sm:inline">
+                    · {inc.started} · Owner: {inc.owner}
+                  </span>
                 </div>
-              ))}
-            </div>
-          ) : (
-            <div className="flex items-center gap-2">
-              <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-              <span className="text-sm text-emerald-700 dark:text-emerald-300">No active platform incidents</span>
-            </div>
-          )}
-        </div>
-
-          {/* Z1b: Emergency Controls Banner */}
-          <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 mb-4">
-            <div className="flex items-center gap-2">
-              <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-amber-400" />
-              <div>
-                <p className="text-sm font-medium text-foreground">Emergency controls engagement</p>
-                <p className="text-xs text-amber-800 dark:text-amber-300">
-                  {engagedCount} engaged · {pendingCount} pending approval
-                </p>
+                <button
+                  type="button"
+                  onClick={() => navigate("incident-center")}
+                  className="shrink-0 font-medium text-amber-800 hover:underline dark:text-amber-300"
+                >
+                  Inspect
+                </button>
               </div>
-            </div>
+            ))}
+            {engagedCount > 0 || pendingCount > 0 ? (
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex min-w-0 items-center gap-2">
+                  <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
+                  <span>
+                    Emergency controls active: <strong>{engagedCount} engaged</strong> ·{" "}
+                    <strong>{pendingCount} pending 2FA approval</strong>
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => navigate("emergency-controls")}
+                  className="shrink-0 font-medium text-amber-800 hover:underline dark:text-amber-300"
+                >
+                  Manage controls
+                </button>
+              </div>
+            ) : null}
           </div>
-          <p className="text-[10px] text-muted-foreground mt-1">
-            Engaging controls takes effect immediately after 2FA approval. Platform Halt requires type-to-confirm and second operator approval.
-          </p>
+        ) : null}
 
         {/* Z2: KPI Band with semantic tones (D14) and delta chips + sparklines (D13) */}
         {tenants.length === 0 ? (

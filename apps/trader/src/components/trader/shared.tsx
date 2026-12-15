@@ -90,7 +90,7 @@ export function PageHeader({
   badge?: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-col gap-3 border-b border-border/70 pb-4 sm:flex-row sm:items-end sm:justify-between">
+    <div className="flex flex-col gap-3 pb-1 sm:flex-row sm:items-end sm:justify-between">
       <div className="space-y-1">
         <div className="flex flex-wrap items-center gap-2.5">
           <h1 className="text-2xl font-semibold tracking-tight text-foreground text-balance">
@@ -100,12 +100,20 @@ export function PageHeader({
         </div>
         <p className="max-w-2xl text-sm text-muted-foreground">{description}</p>
       </div>
-      {actions ? <div className="flex flex-wrap items-center gap-2 shrink-0">{actions}</div> : null}
+      {actions ? (
+        <div className="flex flex-wrap items-center gap-2 shrink-0">{actions}</div>
+      ) : null}
     </div>
   );
 }
 
-export function AccountContextBar({ showSwitch: _showSwitch = true }: { showSwitch?: boolean }) {
+export function AccountContextBar({
+  showSwitch: _showSwitch = true,
+  showEquity = true,
+}: {
+  showSwitch?: boolean;
+  showEquity?: boolean;
+}) {
   const store = useTraderStore();
   const active = getActiveAccount(store);
   const netReturnPct = Number(
@@ -113,39 +121,47 @@ export function AccountContextBar({ showSwitch: _showSwitch = true }: { showSwit
   );
 
   return (
-    <div className="flex flex-col gap-2.5 rounded-xl border border-border/80 bg-card/70 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+    <div className="flex flex-col gap-2 border-y border-border/60 py-2.5 text-xs sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
         <AccountPhaseBadge phase={active.phase} />
-        <span aria-hidden="true" className="text-muted-foreground">·</span>
-        <span className="font-semibold text-foreground">{active.label}</span>
-        <span className="font-mono text-muted-foreground">({active.id})</span>
-        <span aria-hidden="true" className="hidden text-muted-foreground sm:inline">·</span>
+        <span aria-hidden="true" className="text-muted-foreground/60">
+          ·
+        </span>
+        <span className="font-medium text-foreground">{active.label}</span>
+        <span className="font-mono text-muted-foreground">{active.id}</span>
+        <span aria-hidden="true" className="hidden text-muted-foreground/60 sm:inline">
+          ·
+        </span>
         <span className="text-muted-foreground">
           {active.platform} · {active.server} · Login #{active.loginId} · 1:{active.leverage}
         </span>
       </div>
 
-      <div className="flex flex-wrap items-center gap-4 text-xs">
-        <div className="flex items-baseline gap-2">
-          <span className="text-muted-foreground">Equity</span>
-          <span className="font-mono text-sm font-semibold tabular-nums text-foreground">
-            {formatUsd(active.equity)}
-          </span>
-          <span
-            className={cn(
-              "font-mono font-medium tabular-nums",
-              netReturnPct >= 0 ? "text-emerald-700 dark:text-emerald-400" : "text-destructive",
-            )}
-          >
-            ({netReturnPct >= 0 ? "+" : ""}
-            {netReturnPct}%)
-          </span>
-        </div>
+      <div className="flex flex-wrap items-center gap-4">
+        {showEquity ? (
+          <div className="flex items-baseline gap-1.5">
+            <span className="text-muted-foreground">Equity</span>
+            <span className="font-mono text-sm font-semibold tabular-nums text-foreground">
+              {formatUsd(active.equity)}
+            </span>
+            <span
+              className={cn(
+                "font-mono font-medium tabular-nums",
+                netReturnPct >= 0
+                  ? "text-emerald-700 dark:text-emerald-400"
+                  : "text-destructive",
+              )}
+            >
+              ({netReturnPct >= 0 ? "+" : ""}
+              {netReturnPct}%)
+            </span>
+          </div>
+        ) : null}
         <Link
           href={`/account-detail?id=${active.id}`}
           className="font-medium text-primary whitespace-nowrap hover:underline"
         >
-          Inspect account
+          Inspect account →
         </Link>
       </div>
     </div>

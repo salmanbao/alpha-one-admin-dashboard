@@ -23,7 +23,7 @@ import { useChallengeCommercialEvaluator } from "@/lib/challenge-commercial-poli
 import { useAddOnEvaluator } from "@/lib/add-on-entitlements-store";
 import { Sidebar } from "./sidebar";
 import { Topbar } from "./topbar";
-import { Breadcrumbs, MobileNav } from "./breadcrumbs";
+import { Breadcrumbs } from "./breadcrumbs";
 import { CommandMenu } from "./command-menu";
 import { GlobalSearchDialog } from "./global-search";
 import { KeyboardShortcutsHelp } from "./keyboard-shortcuts-help";
@@ -153,11 +153,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </Button>
           </div>
         ) : null}
-        <main id="main-content" tabIndex={-1} className="flex-1 px-4 py-4 md:px-6 md:py-6">
-          <div className="md:hidden">
-            <MobileNav />
-          </div>
-          <Breadcrumbs />
+        <main id="main-content" tabIndex={-1} className="flex-1 px-4 py-4 md:px-6 md:py-5">
+          <Breadcrumbs className="mb-3 lg:hidden" />
           {children}
         </main>
         <footer className="mt-auto border-t bg-muted/30 px-4 py-4 text-center text-xs text-muted-foreground md:px-6">

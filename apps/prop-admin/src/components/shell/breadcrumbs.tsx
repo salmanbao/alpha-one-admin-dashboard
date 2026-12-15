@@ -33,12 +33,12 @@ import { Menu } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 
-export function Breadcrumbs() {
-  const { router, navigate, runtime, tenant, user } = usePlatform();
+export function useBreadcrumbTrail(): { label: string; href?: string }[] {
+  const { router, runtime, tenant, user } = usePlatform();
   const items = useMemo(() => resolveNavigation(runtime), [runtime]);
   const isTraderUser = user.roles.includes("trader");
 
-  const trail = useMemo(() => {
+  return useMemo(() => {
     const preferredItems = isTraderUser
       ? items
       : items.filter((i) => i.id !== "self-service");
@@ -63,7 +63,6 @@ export function Breadcrumbs() {
       return out;
     }
 
-    // Check module routes (e.g. route-only pages like breaches under Risk or firm-exposure under Economics)
     if (!isTraderUser) {
       for (const mod of moduleRegistry.getEnabledModules(runtime)) {
         if (mod.manifest.id === "self-service") continue;
@@ -96,9 +95,14 @@ export function Breadcrumbs() {
     }
     return out;
   }, [items, router.view, tenant, isTraderUser, runtime]);
+}
+
+export function Breadcrumbs({ className }: { className?: string }) {
+  const { navigate } = usePlatform();
+  const trail = useBreadcrumbTrail();
 
   return (
-    <Breadcrumb className="mb-3">
+    <Breadcrumb className={cn("mb-3", className)}>
       <BreadcrumbList>
         <BreadcrumbItem>
           <BreadcrumbLink onClick={() => navigate("overview")} className="cursor-pointer">
@@ -134,8 +138,8 @@ export function MobileNav() {
   return (
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild>
-        <Button variant="ghost" size="icon" className="md:hidden" aria-label="Open menu">
-          <Menu className="h-5 w-5" />
+        <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0 md:hidden" aria-label="Open menu">
+          <Menu className="h-4 w-4" />
         </Button>
       </SheetTrigger>
       <SheetContent side="left" className="w-72 p-0">

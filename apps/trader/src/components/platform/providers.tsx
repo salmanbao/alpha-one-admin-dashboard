@@ -5,7 +5,7 @@ import {
   DEFAULT_AUTH_USER,
   DEFAULT_TENANT_CONTEXT,
   PlatformProvider,
-} from "@pfaas/platform-core";
+} from "@pfaas/platform-core/platform-context";
 import { Toaster } from "@/components/ui/toaster";
 import { ErrorBoundary } from "@/components/platform/error-boundary";
 import { useTraderStore } from "@/lib/trader-store";
