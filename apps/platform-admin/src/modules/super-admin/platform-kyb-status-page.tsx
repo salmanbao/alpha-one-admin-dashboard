@@ -57,8 +57,10 @@ import {
   CheckCircle2,
   Cpu,
   Download,
+  ExternalLink,
   FileCheck2,
   GitBranch,
+  Globe,
   Radio,
   RotateCcw,
   ShieldCheck,
@@ -304,7 +306,14 @@ export function PlatformKybStatusPage() {
         description="Underwrite onboarding prop firms (KYB/UBO), manage staged rule-engine rollouts per tenant, and publish live incidents to the tenant status page."
         icon={ShieldCheck}
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => window.open("/apply", "_blank", "noopener")}
+            >
+              <ExternalLink className="mr-1.5 h-3.5 w-3.5" /> Preview Founder Intake (/apply)
+            </Button>
             <Button variant="outline" size="sm" onClick={handleExportStatusFeed}>
               <Download className="mr-1.5 h-3.5 w-3.5" /> Export Status JSON
             </Button>
@@ -372,8 +381,18 @@ export function PlatformKybStatusPage() {
                       <div className="space-y-1.5">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="font-mono text-xs text-muted-foreground">{item.id}</span>
+                          {item.brandColor ? (
+                            <span
+                              className="inline-block h-3 w-3 rounded-full border shrink-0"
+                              style={{ backgroundColor: item.brandColor }}
+                              title={`Brand color ${item.brandColor}`}
+                            />
+                          ) : null}
                           <span className="font-semibold text-sm">{item.tenantName}</span>
                           <StatusBadge tone={meta.tone}>{meta.label}</StatusBadge>
+                          {item.saasPlan ? (
+                            <StatusBadge tone="info">{item.saasPlan.toUpperCase()} PLAN</StatusBadge>
+                          ) : null}
                           <StatusBadge
                             tone={
                               item.riskTier === "high"
@@ -389,7 +408,29 @@ export function PlatformKybStatusPage() {
                         <div className="text-xs text-muted-foreground">
                           <span className="font-medium text-foreground">{item.legalEntity}</span> ·{" "}
                           {item.jurisdiction} · Reg: <span className="font-mono">{item.registrationNumber}</span>
+                          {item.customDomain ? (
+                            <>
+                              {" "}·{" "}
+                              <span className="inline-flex items-center gap-1 font-mono text-foreground">
+                                <Globe className="h-3 w-3" /> {item.customDomain}
+                              </span>
+                            </>
+                          ) : null}
                         </div>
+                        {item.documents && item.documents.length > 0 ? (
+                          <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                            {item.documents.map((doc) => (
+                              <span
+                                key={doc.id}
+                                className="inline-flex items-center gap-1 rounded border bg-muted/40 px-2 py-0.5 font-mono text-[10px] text-muted-foreground"
+                                title={`SHA-256 ${doc.checksum} · ${doc.sizeLabel}`}
+                              >
+                                <FileCheck2 className="h-3 w-3 text-emerald-600" />
+                                {doc.filename} ({doc.sizeLabel})
+                              </span>
+                            ))}
+                          </div>
+                        ) : null}
                         <div className="flex flex-wrap gap-3 text-xs">
                           <span>
                             UBO:{" "}

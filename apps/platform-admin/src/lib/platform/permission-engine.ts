@@ -7,6 +7,14 @@
 
 import type { AuthUser, PermissionCheck } from "./types";
 
+function matchesPermission(granted: string[], required: string): boolean {
+  if (granted.includes("*")) return true;
+  if (granted.includes(required)) return true;
+  return granted.some(
+    (perm) => perm.endsWith(".*") && required.startsWith(perm.slice(0, -1)),
+  );
+}
+
 export function hasPermission(
   user: AuthUser | undefined,
   permission: PermissionCheck | undefined,
@@ -16,7 +24,7 @@ export function hasPermission(
   if (user.permissions.includes("*")) return true;
   const required = Array.isArray(permission) ? permission : [permission];
   // any-of semantics — if user has any required permission
-  return required.some((p) => user.permissions.includes(p));
+  return required.some((p) => matchesPermission(user.permissions, p));
 }
 
 export function hasAllPermissions(
@@ -26,7 +34,9 @@ export function hasAllPermissions(
   if (!user) return false;
   if (user.permissions.includes("*")) return true;
   return permissions.every((p) =>
-    Array.isArray(p) ? p.some((x) => user.permissions.includes(x)) : user.permissions.includes(p),
+    Array.isArray(p)
+      ? p.some((x) => matchesPermission(user.permissions, x))
+      : matchesPermission(user.permissions, p),
   );
 }
 
@@ -37,7 +47,9 @@ export function hasAnyPermission(
   if (!user) return false;
   if (user.permissions.includes("*")) return true;
   return permissions.some((p) =>
-    Array.isArray(p) ? p.some((x) => user.permissions.includes(x)) : user.permissions.includes(p),
+    Array.isArray(p)
+      ? p.some((x) => matchesPermission(user.permissions, x))
+      : matchesPermission(user.permissions, p),
   );
 }
 

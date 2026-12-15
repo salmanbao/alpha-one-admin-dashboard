@@ -312,3 +312,95 @@ export function verifyTenantEmailAuth(tenantId: string): {
     emailSpfVerified: true,
   });
 }
+
+export interface TenantDnsRecordSpec {
+  id: string;
+  label: string;
+  type: "CNAME" | "TXT";
+  host: string;
+  value: string;
+  category: "dns" | "email";
+}
+
+export function buildTenantDnsRecords(input: {
+  tenantId: string;
+  customDomain: string;
+  cnameTarget: string;
+  emailSenderDomain: string;
+  dmarcPolicy: DmarcPolicy;
+}): TenantDnsRecordSpec[] {
+  const domain = input.customDomain.trim() || "app.propfirm.com";
+  const mailDomain = input.emailSenderDomain.trim() || "mail.propfirm.com";
+  const hostPrefix = domain.split(".").length > 2 ? domain.split(".")[0] : "@";
+  const dkimSuffix = input.tenantId.replace(/[^a-z0-9]/gi, "").slice(0, 12).toUpperCase() || "PFAAS2026";
+  return [
+    {
+      id: "cname",
+      label: "Portal Edge Routing",
+      type: "CNAME",
+      host: hostPrefix,
+      value: input.cnameTarget.trim() || "edge.pfaas-gateway.net",
+      category: "dns",
+    },
+    {
+      id: "validation-txt",
+      label: "Domain Ownership Validation",
+      type: "TXT",
+      host: `_pfaas-validation.${domain}`,
+      value: `pfaas-verify=${input.tenantId}`,
+      category: "dns",
+    },
+    {
+      id: "dkim-txt",
+      label: "DKIM Signing Key",
+      type: "TXT",
+      host: `pfaas._domainkey.${mailDomain}`,
+      value: `v=DKIM1; k=rsa; p=MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8A${dkimSuffix}IDAQAB`,
+      category: "email",
+    },
+    {
+      id: "spf-txt",
+      label: "SPF Sender Authorization",
+      type: "TXT",
+      host: mailDomain,
+      value: "v=spf1 include:mail.pfaas.io ~all",
+      category: "email",
+    },
+    {
+      id: "dmarc-txt",
+      label: "DMARC Policy Record",
+      type: "TXT",
+      host: `_dmarc.${mailDomain}`,
+      value: `v=DMARC1; p=${input.dmarcPolicy}; rua=mailto:dmarc@pfaas.io; adkim=s; aspf=s`,
+      category: "email",
+    },
+  ];
+}
+
+export function completeDomainDnsDkimSslWizard(
+  tenantId: string,
+  input: {
+    customDomain: string;
+    cnameTarget: string;
+    emailSenderDomain: string;
+    dmarcPolicy: DmarcPolicy;
+    sslIssuer?: string;
+  },
+): { ok: boolean; title: string; description: string; sslExpiresAt: string } {
+  const nextExpiry = new Date();
+  nextExpiry.setFullYear(nextExpiry.getFullYear() + 1);
+  const sslExpiresAt = nextExpiry.toISOString().slice(0, 10);
+  const res = updateTenantBranding(tenantId, {
+    customDomain: input.customDomain,
+    cnameTarget: input.cnameTarget,
+    cnameVerified: true,
+    emailSenderDomain: input.emailSenderDomain,
+    emailDkimVerified: true,
+    emailSpfVerified: true,
+    dmarcPolicy: input.dmarcPolicy,
+    sslStatus: "Issued",
+    sslIssuer: input.sslIssuer ?? "Let's Encrypt Authority X3 (TLS 1.3)",
+    sslExpiresAt,
+  });
+  return { ...res, sslExpiresAt };
+}

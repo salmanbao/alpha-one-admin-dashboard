@@ -10,31 +10,39 @@
  * help resources, and demo operator switcher).
  */
 
+import { useState } from "react";
 import {
+  ArrowUpRight,
   Bell,
   Boxes,
   Check,
+  CheckCheck,
   ChevronDown,
+  Circle,
   Command as CommandIcon,
   Info,
   Keyboard,
   LifeBuoy,
   MessageSquare,
   Moon,
+  RotateCcw,
   Search,
   ShieldAlert,
   Sparkles,
   Sun,
+  UserCog,
   Users as UsersIcon,
 } from "lucide-react";
 import { setPlatformCopilotOpen } from "@/lib/platform/ai-copilot-hook";
 import { usePlatform, useUserSwitcher } from "@/lib/platform/platform-context";
+import { resetPlatformMockData } from "@/lib/platform/demo-reset";
 import { can } from "@/lib/platform/permission-engine";
 import { moduleRegistry } from "@/lib/platform/module-registry";
 import { viewRegistry } from "@/lib/platform/view-router";
 import { pendingApprovals, useApprovalRequests } from "@/components/platform/approval-flow";
 import { users } from "@/lib/platform/mock-data";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -47,6 +55,15 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 import { toast } from "@/hooks/use-toast";
 import { MobileNav, useBreadcrumbTrail } from "./breadcrumbs";
@@ -57,6 +74,15 @@ import {
   formatRoleLabel,
   formatTenantTriggerLabel,
 } from "./topbar-helpers";
+
+type NotificationCategory = "all" | "risk" | "payouts" | "kyc" | "system";
+
+function classifyNotificationCategory(moduleName?: string): Exclude<NotificationCategory, "all"> {
+  if (moduleName === "risk") return "risk";
+  if (moduleName === "payouts") return "payouts";
+  if (moduleName === "kyc") return "kyc";
+  return "system";
+}
 
 export function Topbar() {
   const {
@@ -69,6 +95,7 @@ export function Topbar() {
     notifications,
     markAllRead,
     markRead,
+    toggleNotificationRead,
     setCommandOpen,
     setSearchOpen,
     navigate,
@@ -76,8 +103,23 @@ export function Topbar() {
   } = usePlatform();
   const { switchUser } = useUserSwitcher();
   const approvals = useApprovalRequests();
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [notifCategory, setNotifCategory] = useState<NotificationCategory>("all");
 
   const unread = notifications.filter((n) => !n.read).length;
+  const unreadByCategory = {
+    all: unread,
+    risk: notifications.filter((n) => !n.read && classifyNotificationCategory(n.module) === "risk").length,
+    payouts: notifications.filter((n) => !n.read && classifyNotificationCategory(n.module) === "payouts").length,
+    kyc: notifications.filter((n) => !n.read && classifyNotificationCategory(n.module) === "kyc").length,
+    system: notifications.filter((n) => !n.read && classifyNotificationCategory(n.module) === "system").length,
+  };
+  const filteredNotifications =
+    notifCategory === "all"
+      ? notifications
+      : notifications.filter((n) => classifyNotificationCategory(n.module) === notifCategory);
+
+  const superAdminPersonas = users.filter((u) => u.application === "super-admin");
   const pendingApprovalCount = pendingApprovals(approvals).length;
   const trail = useBreadcrumbTrail();
   const crumb = compactBreadcrumbTrail(trail, "Platform Overview");
@@ -276,13 +318,97 @@ export function Topbar() {
             ) : null}
           </Button>
 
+          {/* Unified Demo Persona Switcher & 1-Click Reset Mock Data */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                data-readonly-allow
+                className="h-8 gap-1.5 border-border/70 bg-card/80 px-2 text-xs font-medium shadow-none hover:bg-card"
+                aria-label={`Demo persona: ${roleLabel} — switch role or reset mock data`}
+                title="Switch Demo Persona or Reset Mock Data"
+              >
+                <UserCog className="h-3.5 w-3.5 text-primary shrink-0" />
+                <span className="hidden sm:inline max-w-[120px] truncate">{roleLabel}</span>
+                <ChevronDown className="h-3 w-3 opacity-60 shrink-0" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-72" data-readonly-allow>
+              <DropdownMenuLabel className="flex items-center justify-between text-xs">
+                <span>Demo Persona &amp; RBAC Role</span>
+                <Badge variant="secondary" className="text-[10px] font-normal">
+                  {user.permissions.includes("*") ? "Full *" : `${user.permissions.length} perms`}
+                </Badge>
+              </DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              {superAdminPersonas.map((u) => {
+                const isCurrent = u.id === user.id;
+                const personaRole = formatRoleLabel(u.roles[0]);
+                const scopeHint = u.permissions.includes("*")
+                  ? "Unrestricted wildcard (*)"
+                  : `${u.permissions.length} scoped permissions`;
+                return (
+                  <DropdownMenuItem
+                    key={u.id}
+                    onClick={() => {
+                      switchUser(u);
+                      toast({
+                        title: `Switched persona to ${u.name}`,
+                        description: `${personaRole} · ${scopeHint}`,
+                      });
+                    }}
+                    className="flex items-start gap-2 py-2"
+                  >
+                    <Avatar className="mt-0.5 h-6 w-6 shrink-0">
+                      {u.avatarUrl ? (
+                        <AvatarImage src={u.avatarUrl} alt={u.name} className="object-cover" />
+                      ) : null}
+                      <AvatarFallback className="text-[10px]">{u.initials}</AvatarFallback>
+                    </Avatar>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5">
+                        <span className="truncate text-xs font-medium">{u.name}</span>
+                        <Badge
+                          variant={isCurrent ? "default" : "outline"}
+                          className="h-4 px-1.5 text-[9px] shrink-0"
+                        >
+                          {personaRole}
+                        </Badge>
+                      </div>
+                      <p className="truncate text-[10px] text-muted-foreground">{scopeHint}</p>
+                    </div>
+                    {isCurrent ? <Check className="mt-1 h-3.5 w-3.5 shrink-0 text-primary" /> : null}
+                  </DropdownMenuItem>
+                );
+              })}
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                className="gap-2 text-rose-600 focus:text-rose-600"
+                onClick={() => {
+                  toast({
+                    title: "Resetting mock data…",
+                    description: "Clearing local state and restoring seeded platform fixtures.",
+                  });
+                  resetPlatformMockData();
+                }}
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                Reset Mock Data (1-Click)
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+
+          <Sheet open={notifOpen} onOpenChange={setNotifOpen}>
+            <SheetTrigger asChild>
+              <Button
+                type="button"
                 variant="ghost"
                 size="icon"
+                data-readonly-allow
                 className="relative h-8 w-8 text-muted-foreground hover:text-foreground"
-                aria-label="Notifications"
+                aria-label={unread > 0 ? `Notifications (${unread} unread)` : "Notifications"}
                 title="Notifications"
               >
                 <Bell className="h-4 w-4" />
@@ -292,72 +418,190 @@ export function Topbar() {
                   </span>
                 ) : null}
               </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-80">
-              <div className="flex items-center justify-between border-b px-3 py-2">
-                <span className="text-sm font-semibold">Notifications</span>
-                <Button variant="ghost" size="sm" className="h-6 text-xs" onClick={markAllRead}>
-                  Mark all read
-                </Button>
-              </div>
-              <div className="max-h-80 overflow-y-auto">
-                {notifications.length === 0 ? (
-                  <div className="p-4 text-center text-sm text-muted-foreground">
-                    No notifications
+            </SheetTrigger>
+            <SheetContent
+              side="right"
+              className="flex w-full flex-col p-0 sm:max-w-md"
+              data-readonly-allow
+            >
+              <SheetHeader className="border-b px-4 py-3.5">
+                <div className="flex items-center justify-between gap-2 pr-6">
+                  <div>
+                    <SheetTitle className="flex items-center gap-2 text-base">
+                      <Bell className="h-4 w-4 text-primary" />
+                      Notification Inbox
+                      {unread > 0 ? (
+                        <Badge variant="secondary" className="text-[10px] tabular-nums">
+                          {unread} unread
+                        </Badge>
+                      ) : null}
+                    </SheetTitle>
+                    <SheetDescription className="text-xs">
+                      Real-time risk, payout, KYB/KYC, and governance alerts across tenants.
+                    </SheetDescription>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-7 shrink-0 gap-1 px-2 text-xs"
+                    disabled={unread === 0}
+                    onClick={markAllRead}
+                  >
+                    <CheckCheck className="h-3.5 w-3.5" />
+                    Mark all read
+                  </Button>
+                </div>
+
+                <Tabs
+                  value={notifCategory}
+                  onValueChange={(v) => setNotifCategory(v as NotificationCategory)}
+                  className="mt-2.5 w-full"
+                >
+                  <TabsList className="grid h-auto w-full grid-cols-5 gap-0.5 p-1">
+                    {(
+                      [
+                        { id: "all", label: "All" },
+                        { id: "risk", label: "Risk" },
+                        { id: "payouts", label: "Payouts" },
+                        { id: "kyc", label: "KYC" },
+                        { id: "system", label: "System" },
+                      ] as const
+                    ).map((tab) => (
+                      <TabsTrigger
+                        key={tab.id}
+                        value={tab.id}
+                        className="flex items-center justify-center gap-1 px-1.5 py-1 text-[11px]"
+                      >
+                        <span>{tab.label}</span>
+                        {unreadByCategory[tab.id] > 0 ? (
+                          <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-primary/15 px-1 text-[9px] font-semibold tabular-nums text-primary">
+                            {unreadByCategory[tab.id]}
+                          </span>
+                        ) : null}
+                      </TabsTrigger>
+                    ))}
+                  </TabsList>
+                </Tabs>
+              </SheetHeader>
+
+              <div className="flex-1 overflow-y-auto divide-y">
+                {filteredNotifications.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center px-6 py-14 text-center">
+                    <Bell className="mb-2 h-8 w-8 text-muted-foreground/40" />
+                    <p className="text-sm font-medium text-foreground">All caught up</p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      No notifications in this category right now.
+                    </p>
                   </div>
                 ) : (
-                  notifications.slice(0, 10).map((n) => {
+                  filteredNotifications.map((n) => {
                     const dest =
                       n.actionHref && viewRegistry[n.actionHref] ? n.actionHref : undefined;
+                    const category = classifyNotificationCategory(n.module);
                     return (
-                      <button
+                      <div
                         key={n.id}
-                        type="button"
-                        onClick={() => {
-                          markRead(n.id);
-                          if (dest) navigate(dest);
-                        }}
                         className={cn(
-                          "flex w-full flex-col gap-1 border-b px-3 py-2 text-left transition-colors hover:bg-muted/60",
+                          "group flex items-start gap-2 px-4 py-3 transition-colors hover:bg-muted/50",
                           !n.read && "bg-primary/5",
                         )}
                       >
-                        <div className="flex items-center gap-2">
-                          <span
-                            className="h-1.5 w-1.5 shrink-0 rounded-full"
-                            style={{
-                              background:
-                                n.severity === "critical"
-                                  ? "var(--destructive)"
-                                  : n.severity === "warning"
-                                    ? "#ea580c"
-                                    : n.severity === "success"
-                                      ? "#16a34a"
-                                      : "var(--brand-primary)",
-                            }}
-                          />
-                          <span className="flex-1 text-xs font-medium text-foreground">
-                            {n.title}
-                          </span>
-                          <span className="font-mono text-[10px] text-muted-foreground">
-                            {timeAgo(n.createdAt)}
-                          </span>
-                        </div>
-                        <p className="text-xs text-muted-foreground">{n.message}</p>
-                      </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            markRead(n.id);
+                            if (dest) {
+                              navigate(dest);
+                              setNotifOpen(false);
+                            }
+                          }}
+                          className="flex min-w-0 flex-1 flex-col gap-1 text-left"
+                        >
+                          <div className="flex items-center gap-2">
+                            <span
+                              className="h-2 w-2 shrink-0 rounded-full"
+                              style={{
+                                background:
+                                  n.severity === "critical"
+                                    ? "var(--destructive)"
+                                    : n.severity === "warning"
+                                      ? "#ea580c"
+                                      : n.severity === "success"
+                                        ? "#16a34a"
+                                        : "var(--brand-primary)",
+                              }}
+                            />
+                            <span
+                              className={cn(
+                                "flex-1 truncate text-xs text-foreground",
+                                !n.read ? "font-semibold" : "font-medium",
+                              )}
+                            >
+                              {n.title}
+                            </span>
+                            <span className="shrink-0 font-mono text-[10px] text-muted-foreground">
+                              {timeAgo(n.createdAt)}
+                            </span>
+                          </div>
+                          <p className="text-xs leading-relaxed text-muted-foreground">
+                            {n.message}
+                          </p>
+                          <div className="mt-1 flex items-center gap-2">
+                            <Badge variant="outline" className="h-4 px-1.5 text-[9px] uppercase">
+                              {category === "risk"
+                                ? "Risk Breach"
+                                : category === "payouts"
+                                  ? "Payout"
+                                  : category === "kyc"
+                                    ? "KYC / KYB"
+                                    : "System"}
+                            </Badge>
+                            {dest ? (
+                              <span className="inline-flex items-center gap-0.5 text-[11px] font-medium text-primary group-hover:underline">
+                                {n.actionLabel ?? "Open view"}
+                                <ArrowUpRight className="h-3 w-3" />
+                              </span>
+                            ) : null}
+                          </div>
+                        </button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="mt-0.5 h-7 w-7 shrink-0 text-muted-foreground hover:text-foreground"
+                          onClick={() => toggleNotificationRead(n.id)}
+                          aria-label={n.read ? `Mark "${n.title}" unread` : `Mark "${n.title}" read`}
+                          title={n.read ? "Mark as unread" : "Mark as read"}
+                        >
+                          {n.read ? (
+                            <Circle className="h-3.5 w-3.5 opacity-60" />
+                          ) : (
+                            <Check className="h-3.5 w-3.5 text-primary" />
+                          )}
+                        </Button>
+                      </div>
                     );
                   })
                 )}
               </div>
-              <button
-                type="button"
-                onClick={() => navigate("notifications")}
-                className="flex w-full items-center justify-center gap-1.5 border-t px-3 py-2 text-xs font-medium text-primary hover:bg-primary/5"
-              >
-                <Bell className="h-3 w-3" /> View all in Notification Center
-              </button>
-            </DropdownMenuContent>
-          </DropdownMenu>
+
+              <div className="border-t bg-muted/20 p-3">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="w-full justify-center gap-1.5 text-xs"
+                  onClick={() => {
+                    setNotifOpen(false);
+                    navigate("notifications");
+                  }}
+                >
+                  <Bell className="h-3.5 w-3.5" />
+                  Open Full Notification Center
+                </Button>
+              </div>
+            </SheetContent>
+          </Sheet>
 
           <span aria-hidden="true" className="mx-0.5 hidden h-4 w-px bg-border sm:block" />
 

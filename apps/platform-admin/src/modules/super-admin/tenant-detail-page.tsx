@@ -152,6 +152,7 @@ import {
   SLA_CREDIT_RATES,
   type SlaCreditRow,
 } from "@/lib/platform/sla-credits-store";
+import { buildCrossAppHandoffUrl, getPropAdminBaseUrl } from "@pfaas/platform-core";
 import { cn } from "@/lib/utils";
 import {
   ArrowLeft,
@@ -190,6 +191,7 @@ import {
   ChevronRight,
   Rocket,
   ShieldCheck,
+  ExternalLink,
 } from "lucide-react";
 
 /* ------------------------------------------------------------------ */
@@ -246,7 +248,7 @@ function initialTab(tab: string | undefined): string {
 }
 
 export function TenantDetailPage() {
-  const { router, navigate, pushNotification, user, startImpersonation, setTenant, isImpersonating } = usePlatform();
+  const { router, navigate, pushNotification, user, startImpersonation, setTenant, isImpersonating, impersonationSession } = usePlatform();
   const tenants = useTenants();
   const tenantId = router.params.id ?? router.params.tenantId ?? router.params.tenant;
   const provisioning = useProvisioningStore();
@@ -579,6 +581,47 @@ export function TenantDetailPage() {
             <Button size="sm" variant="outline" onClick={() => navigate("audit-log", { tenant: tenantId })}>
               <ScrollText className="mr-1 h-4 w-4" />Audit log
             </Button>
+            <Button
+              size="sm"
+              variant="secondary"
+              data-readonly-allow
+              disabled={impersonateDeny !== null}
+              title={impersonateDeny ?? `Open ${localTenant.name} in prop-admin (read-only handoff)`}
+              onClick={() => {
+                const alreadyActiveHere =
+                  isImpersonating && impersonationSession?.tenantId === localTenant.id;
+                const expiresAt = alreadyActiveHere && impersonationSession
+                  ? new Date(impersonationSession.expires).toISOString()
+                  : new Date(Date.now() + 15 * 60 * 1000).toISOString();
+                if (!alreadyActiveHere && !isImpersonating) {
+                  startImpersonation({
+                    tenantId: localTenant.id,
+                    tenantName: localTenant.name,
+                    operator: { id: user.id, name: user.name },
+                  });
+                  setTenant(localTenant);
+                }
+                const url = buildCrossAppHandoffUrl(getPropAdminBaseUrl(), {
+                  source: "platform-admin",
+                  tenantId: localTenant.id,
+                  tenantName: localTenant.name,
+                  actorName: user.name,
+                  actorRole: user.roles[0] ?? "super-admin",
+                  reason: `Cross-app Tenant Console inspection from ${localTenant.name} detail`,
+                  readOnly: true,
+                  returnUrl: typeof window !== "undefined" ? window.location.href : undefined,
+                  expiresAt,
+                });
+                window.open(url, "_blank", "noopener");
+                toast({
+                  title: "Opened Tenant Console",
+                  description: `Synchronized read-only View-As session and launched ${localTenant.name} prop-admin console.`,
+                });
+              }}
+            >
+              <ExternalLink className="mr-1 h-4 w-4" />Open Tenant Console
+            </Button>
+
             {/* Login-as / impersonate — privileged action with audit-trail
              * notice (§22 Contextual Actions + §24 friction proportional
              * to consequences). The AlertDialog spells out exactly what

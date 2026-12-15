@@ -92,6 +92,7 @@ export interface PlatformContextValue {
   /* notifications */
   notifications: AppNotification[];
   markRead: (id: string) => void;
+  toggleNotificationRead: (id: string) => void;
   markAllRead: () => void;
   pushNotification: (n: Omit<AppNotification, "id" | "createdAt" | "read">) => void;
   /* impersonation — single source of truth is the console store (P0-1):
@@ -139,50 +140,146 @@ export const PlatformContext = createContext<PlatformContextValue | null>(null);
 /* Default notifications (seeded for demo)                             */
 /* ------------------------------------------------------------------ */
 
+const NOTIFICATIONS_STORAGE_KEY = "pfaas:platform-admin:notifications:v1";
+
 const seedNotifications: AppNotification[] = [
   {
-    id: "n1",
-    title: "New payout request",
-    message: "Tom Allen requested a $4,250 withdrawal.",
-    severity: "info",
-    module: "payouts",
-    read: false,
-    createdAt: new Date(Date.now() - 1000 * 60 * 12).toISOString(),
-    actionLabel: "Review",
-    actionHref: "cross-tenant-queues",
-  },
-  {
-    id: "n2",
-    title: "Breach detected",
-    message: "Max drawdown exceeded on account acct-beta-7.",
+    id: "n-risk-1",
+    title: "Max drawdown breach spike — Beta Trading",
+    message: "Account acct-beta-7 exceeded 10% max drawdown threshold ($12,480 floating loss). Auto-liquidation triggered.",
     severity: "critical",
     module: "risk",
     read: false,
-    createdAt: new Date(Date.now() - 1000 * 60 * 35).toISOString(),
-    actionLabel: "Investigate",
+    createdAt: new Date(Date.now() - 1000 * 60 * 14).toISOString(),
+    actionLabel: "Investigate abuse signals",
     actionHref: "abuse-signals",
   },
   {
-    id: "n3",
-    title: "KYC review needed",
-    message: "5 KYC submissions pending review for > 24h.",
+    id: "n-risk-2",
+    title: "Latency arbitrage cluster flagged",
+    message: "3 correlated funded accounts across Gamma Futures placed sub-400ms gold news orders.",
+    severity: "warning",
+    module: "risk",
+    read: false,
+    createdAt: new Date(Date.now() - 1000 * 60 * 48).toISOString(),
+    actionLabel: "Inspect tenant risk",
+    actionHref: "tenant-risk",
+  },
+  {
+    id: "n-risk-3",
+    title: "Daily drawdown warning resolved",
+    message: "Alpha Capital aggregate book exposure returned below 75% soft-limit threshold.",
+    severity: "info",
+    module: "risk",
+    read: true,
+    createdAt: new Date(Date.now() - 1000 * 60 * 60 * 4).toISOString(),
+    actionLabel: "Open risk engine",
+    actionHref: "risk-engine",
+  },
+  {
+    id: "n-payout-1",
+    title: "Compliance hold — $14,850 withdrawal",
+    message: "Payout PO-88412 (Alpha Capital · Liam Smith) held pending Source-of-Funds & bank statement proof.",
+    severity: "warning",
+    module: "payouts",
+    read: false,
+    createdAt: new Date(Date.now() - 1000 * 60 * 18).toISOString(),
+    actionLabel: "Open hold queue",
+    actionHref: "payout-compliance-hold",
+  },
+  {
+    id: "n-payout-2",
+    title: "High-value payout request awaiting review",
+    message: "Tom Allen (Beta Trading) requested a $4,250 wire withdrawal — SLA target 24h.",
+    severity: "info",
+    module: "payouts",
+    read: false,
+    createdAt: new Date(Date.now() - 1000 * 60 * 52).toISOString(),
+    actionLabel: "Review payouts",
+    actionHref: "payout-operations",
+  },
+  {
+    id: "n-payout-3",
+    title: "USDT-TRC20 rail exception detected",
+    message: "2 payouts exceeded 7-day settlement threshold due to upstream beneficiary rejection.",
+    severity: "critical",
+    module: "payouts",
+    read: false,
+    createdAt: new Date(Date.now() - 1000 * 60 * 115).toISOString(),
+    actionLabel: "Open exception console",
+    actionHref: "payout-exceptions",
+  },
+  {
+    id: "n-kyc-1",
+    title: "Tenant KYB underwriting pending",
+    message: "Gulf Horizon Trading (KYB-9041) uploaded DMCC trade license & UBO passports — ready for sign-off.",
+    severity: "warning",
+    module: "kyc",
+    read: false,
+    createdAt: new Date(Date.now() - 1000 * 60 * 31).toISOString(),
+    actionLabel: "Review KYB queue",
+    actionHref: "platform-kyb-status",
+  },
+  {
+    id: "n-kyc-2",
+    title: "5 trader KYC holds past 24h SLA",
+    message: "Cross-tenant KYC queue has 5 high-risk identity documents awaiting compliance adjudication.",
     severity: "warning",
     module: "kyc",
     read: false,
     createdAt: new Date(Date.now() - 1000 * 60 * 90).toISOString(),
-    actionLabel: "Open",
+    actionLabel: "Open queues",
     actionHref: "cross-tenant-queues",
   },
   {
-    id: "n4",
-    title: "Module enabled",
-    message: "Analytics module was enabled for this tenant.",
+    id: "n-sys-1",
+    title: "Maker-checker approval expiring soon",
+    message: "Two-operator request 'Suspend tenant Gamma Futures' has <7 minutes remaining in approval window.",
+    severity: "critical",
+    module: "settings",
+    read: false,
+    createdAt: new Date(Date.now() - 1000 * 60 * 6).toISOString(),
+    actionLabel: "Open Approval Center",
+    actionHref: "approval-center",
+  },
+  {
+    id: "n-sys-2",
+    title: "Custom domain CNAME pending verification",
+    message: "gamma.gamma1.io DNS validation and ACME TLS certificate issuance awaiting CNAME propagation.",
+    severity: "info",
+    module: "settings",
+    read: false,
+    createdAt: new Date(Date.now() - 1000 * 60 * 140).toISOString(),
+    actionLabel: "Verify DNS & SSL",
+    actionHref: "tenant-branding",
+  },
+  {
+    id: "n-sys-3",
+    title: "Analytics module enabled",
+    message: "Advanced cohort analytics & AI insights were activated for Beta Trading.",
     severity: "success",
     module: "settings",
     read: true,
     createdAt: new Date(Date.now() - 1000 * 60 * 60 * 5).toISOString(),
+    actionLabel: "View system health",
+    actionHref: "system-health",
   },
 ];
+
+function readStoredNotifications(): AppNotification[] {
+  if (typeof window === "undefined") return seedNotifications;
+  try {
+    const raw = window.localStorage.getItem(NOTIFICATIONS_STORAGE_KEY);
+    if (!raw) return seedNotifications;
+    const parsed = JSON.parse(raw) as unknown;
+    if (Array.isArray(parsed) && parsed.length > 0) {
+      return parsed as AppNotification[];
+    }
+  } catch {
+    /* fall back to seed */
+  }
+  return seedNotifications;
+}
 
 /* ------------------------------------------------------------------ */
 /* Provider                                                            */
@@ -460,7 +557,7 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
     // (S5/F7), so the ad-hoc sentinel check here is gone.
     return routerStateFromUrl();
   });
-  const [notifications, setNotifications] = useState<AppNotification[]>(seedNotifications);
+  const [notifications, setNotifications] = useState<AppNotification[]>(readStoredNotifications);
   const [commandOpen, setCommandOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
     // Persist per-tenant sidebar collapse so F5 keeps the operator's choice
@@ -576,6 +673,14 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
       window.localStorage.setItem(DEMO_TENANT_KEY, tenant.id);
     } catch { /* ignore quota errors */ }
   }, [user, tenant]);
+
+  // Persist notifications across reloads
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      window.localStorage.setItem(NOTIFICATIONS_STORAGE_KEY, JSON.stringify(notifications));
+    } catch { /* ignore quota errors */ }
+  }, [notifications]);
 
   // Persist theme mode so reloads keep the operator's preference
   useEffect(() => {
@@ -713,6 +818,9 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
   const markRead = useCallback((id: string) => {
     setNotifications((n) => n.map((x) => (x.id === id ? { ...x, read: true } : x)));
   }, []);
+  const toggleNotificationRead = useCallback((id: string) => {
+    setNotifications((n) => n.map((x) => (x.id === id ? { ...x, read: !x.read } : x)));
+  }, []);
   const markAllRead = useCallback(() => {
     setNotifications((n) => n.map((x) => ({ ...x, read: true })));
   }, []);
@@ -842,6 +950,7 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
     runtime,
     notifications,
     markRead,
+    toggleNotificationRead,
     markAllRead,
     pushNotification,
     commandOpen,

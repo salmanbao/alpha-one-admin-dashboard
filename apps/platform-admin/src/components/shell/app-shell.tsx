@@ -9,6 +9,7 @@
  */
 
 import { useEffect } from "react";
+import { usePathname } from "next/navigation";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { Sidebar } from "./sidebar";
 import { Topbar } from "./topbar";
@@ -24,6 +25,14 @@ import { ApprovalBridge } from "@/components/platform/approval-bridge";
 import { PlatformAiCopilotDrawer } from "./ai-copilot-drawer";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  if (pathname?.startsWith("/apply")) {
+    return <>{children}</>;
+  }
+  return <AuthenticatedAppShell>{children}</AuthenticatedAppShell>;
+}
+
+function AuthenticatedAppShell({ children }: { children: React.ReactNode }) {
   const { setSearchOpen, sidebarCollapsed } = usePlatform();
 
   // "/" opens global search when not typing in an input

@@ -106,4 +106,81 @@ test("tenant-branding-store: validates domain/hex, verifies DNS/SSL/DKIM, and sy
   assert.equal(syncedTenant?.domain, "portal.gammafutures.io");
   assert.equal(syncedTenant?.branding.primaryColor, "#1d4ed8");
   assert.ok(mem.has("pfaas:platform-admin:tenant-branding"));
+
+  const { buildTenantDnsRecords, completeDomainDnsDkimSslWizard } = await import(
+    "./tenant-branding-store"
+  );
+  const records = buildTenantDnsRecords({
+    tenantId: "tenant-gamma",
+    customDomain: "portal.gammafutures.io",
+    cnameTarget: "edge-ap.pfaas-gateway.net",
+    emailSenderDomain: "mail.gammafutures.io",
+    dmarcPolicy: "reject",
+  });
+  assert.equal(records.length, 5);
+  assert.ok(records.some((r) => r.host.startsWith("pfaas._domainkey.")));
+
+  const wizardRes = completeDomainDnsDkimSslWizard("tenant-gamma", {
+    customDomain: "portal.gammafutures.io",
+    cnameTarget: "edge-ap.pfaas-gateway.net",
+    emailSenderDomain: "mail.gammafutures.io",
+    dmarcPolicy: "reject",
+  });
+  assert.equal(wizardRes.ok, true);
+  assert.ok(wizardRes.sslExpiresAt.length === 10);
+});
+
+test("payout-store compliance hold lifecycle: request doc -> upload proof -> release with evidence", async () => {
+  installStorageMock();
+  const {
+    readPayouts,
+    requestComplianceDocument,
+    simulateComplianceEvidenceUpload,
+    releaseComplianceHoldWithEvidence,
+  } = await import("./payout-store");
+
+  const held = readPayouts().find((p) => p.status === "on-hold");
+  assert.ok(held, "Expected at least one seeded on-hold compliance payout");
+
+  const reqRes = requestComplianceDocument(
+    held.id,
+    "Alex Morgan",
+    "source-of-funds",
+    "Upload signed SOF declaration",
+  );
+  assert.equal(reqRes.ok, true);
+  assert.ok((reqRes.payout?.docRequests?.length ?? 0) >= 1);
+
+  const upRes = simulateComplianceEvidenceUpload(
+    held.id,
+    "Trader Upload",
+    "source-of-funds",
+    "sof-2026.pdf",
+    "Verified brokerage statement",
+  );
+  assert.equal(upRes.ok, true);
+  assert.equal(upRes.payout?.evidenceAttachments?.length, 1);
+
+  const relRes = releaseComplianceHoldWithEvidence(
+    held.id,
+    "Alex Morgan",
+    "SOF verified and cleared",
+  );
+  assert.equal(relRes.ok, true);
+  assert.notEqual(relRes.payout?.status, "on-hold");
+  assert.ok(relRes.payout?.resolutionTimeline?.some((e) => e.stage === "released"));
+});
+
+test("permission-engine supports prefix wildcards for restricted platform roles", async () => {
+  const { hasPermission } = await import("./permission-engine");
+  const { users } = await import("./mock-data");
+  const billingAdmin = users.find((u) => u.roles.includes("billing-admin"));
+  const auditReviewer = users.find((u) => u.roles.includes("audit-reviewer"));
+  assert.ok(billingAdmin);
+  assert.ok(auditReviewer);
+
+  assert.equal(hasPermission(billingAdmin, "platform.billing.manage"), true);
+  assert.equal(hasPermission(billingAdmin, "platform.emergency.manage"), false);
+  assert.equal(hasPermission(auditReviewer, "platform.audit.read"), true);
+  assert.equal(hasPermission(auditReviewer, "platform.approvals.approve"), false);
 });

@@ -59,6 +59,11 @@ import { cn } from "@/lib/utils";
 import { useDetailOverlay } from "@/components/platform/detail-overlay";
 import { openViewInNewTab } from "@/lib/platform/view-links";
 import { recordAudit } from "@/lib/audit";
+import { DrawdownStressTester } from "@/modules/risk/components/drawdown-stress-tester";
+import {
+  publishChallengeTemplate,
+  usePublishedChallengeTemplates,
+} from "@/modules/challenges/challenge-templates-store";
 import { simulateChallengeRules } from "@/lib/challenges/rule-simulation";
 import { markFunded, useChallengeFundingMap } from "@/modules/challenges/challenge-funding-store";
 import {
@@ -684,11 +689,49 @@ export function FailedChallengesStitchPage() {
 /* ═══════════════ Create Wizard (challenge-wizard) ═══════════════ */
 
 export function ChallengeWizardStitchPage() {
-  const { navigate } = usePlatform();
-  // PRD §4.10 — exact 7-step wizard (raw.md L13195).
-  const STEPS = ["Basic Info", "Pricing & Sizes", "Phase Configuration", "Trading Rules", "Scaling Plan", "Add-ons", "Review & Publish"];
+  const { navigate, user } = usePlatform();
+  // PRD §4.10 — exact 7-step visual challenge builder with controlled state
+  // across Phase 1 → Phase 2 → Funded Stage → Scaling Plan → Add-ons → Review & Publish.
+  const STEPS = [
+    "Basic Info",
+    "Pricing & Sizes",
+    "Phase Configuration",
+    "Funded Stage & Rules",
+    "Scaling Plan",
+    "Add-ons",
+    "Review & Publish",
+  ];
   const [step, setStep] = React.useState(0);
   const [previewOpen, setPreviewOpen] = React.useState(false);
+
+  // Fully controlled wizard state
+  const [challengeName, setChallengeName] = React.useState("2-Phase Standard");
+  const [description, setDescription] = React.useState(
+    "Industry-standard two-step evaluation. Reach 10% in Phase 1, 5% in Phase 2, then trade funded capital with an 80/20 split.",
+  );
+  const [challengeType, setChallengeType] = React.useState<"1-step" | "2-step" | "3-step" | "instant">("2-step");
+  const [drawdownModel, setDrawdownModel] = React.useState<"static" | "eod_trailing" | "intraday_trailing">("eod_trailing");
+
+  // Funded stage & payout rules (controlled)
+  const [payoutFrequency, setPayoutFrequency] = React.useState("Bi-Weekly");
+  const [firstWithdrawalDelay, setFirstWithdrawalDelay] = React.useState("14 days");
+  const [minPayoutUsd, setMinPayoutUsd] = React.useState(100);
+  const [fundedProfitSplit, setFundedProfitSplit] = React.useState(80);
+  const [leverage, setLeverage] = React.useState("1:100");
+  const [maxLotSize, setMaxLotSize] = React.useState(10);
+  const [allowWeekendHolding, setAllowWeekendHolding] = React.useState(true);
+  const [allowNewsTrading, setAllowNewsTrading] = React.useState(false);
+  const [allowEaCopy, setAllowEaCopy] = React.useState(true);
+  const [consistencyRule, setConsistencyRule] = React.useState(false);
+
+  // Scaling plan (controlled)
+  const [scalingEnabled, setScalingEnabled] = React.useState(true);
+  const [increaseSplitOnScale, setIncreaseSplitOnScale] = React.useState(true);
+  const [triggerPayouts, setTriggerPayouts] = React.useState(4);
+  const [scalePctPerStep, setScalePctPerStep] = React.useState(25);
+  const [maxScaleAmount, setMaxScaleAmount] = React.useState(200000);
+  const [maxProfitSplitPct, setMaxProfitSplitPct] = React.useState(90);
+
   // Keyboard support (finding #6): each step change moves focus to the
   // step's content container and announces the new step via an sr-only
   // aria-live region; the stepper marks aria-current="step"; Left/Right
@@ -704,13 +747,14 @@ export function ChallengeWizardStitchPage() {
     }
     stepBodyRef.current?.focus();
     setStepAnnouncement(`Step ${step + 1} of ${STEPS.length}: ${STEPS[step]}`);
-  }, [step]);
+  }, [step, STEPS.length]);
   // Account size rows (size / price / profit split) — add + remove (PRD
   // accountSizes array with Plus/Trash2 row controls).
   const [sizes, setSizes] = React.useState([
     { id: "s1", size: 10000, price: 99, split: 80 },
     { id: "s2", size: 25000, price: 199, split: 80 },
     { id: "s3", size: 50000, price: 299, split: 80 },
+    { id: "s4", size: 100000, price: 499, split: 80 },
   ]);
   // Phase rows — PRD phases array (targets, losses, days per phase).
   const [phases, setPhases] = React.useState([
@@ -726,23 +770,70 @@ export function ChallengeWizardStitchPage() {
   const updateRow = <T extends { id: string }>(rows: T[], id: string, patch: Partial<T>, set: (v: T[]) => void) =>
     set(rows.map((r) => (r.id === id ? { ...r, ...patch } : r)));
 
+  const handlePublish = () => {
+    const saved = publishChallengeTemplate({
+      name: challengeName.trim() || "Untitled Challenge",
+      description: description.trim(),
+      type: challengeType,
+      drawdownModel,
+      sizes,
+      phases,
+      fundedStage: {
+        profitSplitPct: fundedProfitSplit,
+        payoutFrequency,
+        firstWithdrawalDelay,
+        minPayoutUsd,
+        leverage,
+        maxLotSize,
+        allowWeekendHolding,
+        allowNewsTrading,
+        allowEaCopy,
+        consistencyRule,
+      },
+      scalingPlan: {
+        enabled: scalingEnabled,
+        increaseSplitOnScale,
+        triggerPayouts,
+        scalePctPerStep,
+        maxScaleAmount,
+        maxProfitSplitPct,
+      },
+      addOns,
+      publishedBy: user?.name ?? "Prop Admin",
+    });
+    toast({
+      title: "Challenge template published",
+      description: `"${saved.name}" persisted to catalog (${saved.sizes.length} sizes, ${saved.phases.length} phases).`,
+    });
+    navigate("challenge-types");
+  };
+
+  const primaryPhase = phases[0] ?? { target: 10, daily: 5, overall: 10 };
+  const primarySize = sizes[sizes.length - 1]?.size ?? 100000;
+
   return (
     <div className="flex flex-col gap-6">
       <StitchPageHeader
         icon="design_services"
-        title="Create Challenge"
-        subtitle="Define a reusable challenge template in seven guided steps."
+        title="Visual Challenge Builder"
+        subtitle="Configure Phase 1 → Phase 2 → Funded Stage → Scaling Plan → Add-ons and stress-test drawdown models before publishing."
         actions={<StitchButton variant="ghost" icon="visibility" onClick={() => setPreviewOpen(true)}>Trader Preview</StitchButton>}
       />
 
-      <div className="flex items-center gap-2 rounded-xl bg-sfc-low p-4 shadow-sm" role="list" aria-label="Wizard steps">
+      <div className="flex items-center gap-2 overflow-x-auto rounded-xl bg-sfc-low p-4 shadow-sm" role="list" aria-label="Wizard steps">
         {STEPS.map((s, i) => (
           <React.Fragment key={s}>
-            <div className="flex items-center gap-2" role="listitem" aria-current={i === step ? "step" : undefined}>
+            <button
+              type="button"
+              onClick={() => setStep(i)}
+              className="flex shrink-0 items-center gap-2 text-left"
+              role="listitem"
+              aria-current={i === step ? "step" : undefined}
+            >
               <span className={cn("flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold", i < step ? "bg-tp text-on-primary" : i === step ? "border-2 border-tp bg-sfc-lowest text-tp" : "bg-sfc text-ink-muted")} aria-hidden="true">{i < step ? <MsIconSafe name="check" /> : i + 1}</span>
               <span className={cn("hidden text-xs font-semibold sm:block", i === step ? "text-ink" : "text-ink-variant")}>{s}</span>
-            </div>
-            {i < STEPS.length - 1 ? <div className={cn("h-0.5 flex-1", i < step ? "bg-tp" : "bg-sfc-high")} aria-hidden="true" /> : null}
+            </button>
+            {i < STEPS.length - 1 ? <div className={cn("h-0.5 min-w-4 flex-1", i < step ? "bg-tp" : "bg-sfc-high")} aria-hidden="true" /> : null}
           </React.Fragment>
         ))}
       </div>
@@ -756,6 +847,8 @@ export function ChallengeWizardStitchPage() {
         ref={stepBodyRef}
         tabIndex={-1}
         onKeyDown={(e) => {
+          const tag = (e.target as HTMLElement | null)?.tagName;
+          if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
           if (e.key === "ArrowRight" && step < STEPS.length - 1) {
             e.preventDefault();
             setStep((s) => Math.min(STEPS.length - 1, s + 1));
@@ -769,11 +862,49 @@ export function ChallengeWizardStitchPage() {
       <StitchCard className="min-h-72 p-6">
         {step === 0 ? (
           <div className="space-y-4">
-            <Field label="Challenge Name"><Input className="stitch-input" defaultValue="2-Phase Standard" /></Field>
-            <Field label="Description"><Textarea className="stitch-input" /></Field>
-            <Field label="Type">
-              <Select_ defaultValue="2-step"><option>1-step</option><option>2-step</option><option>3-step</option><option>instant</option></Select_>
+            <Field label="Challenge Name">
+              <Input
+                className="stitch-input"
+                value={challengeName}
+                onChange={(e) => setChallengeName(e.target.value)}
+              />
             </Field>
+            <Field label="Description">
+              <Textarea
+                className="stitch-input"
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+              />
+            </Field>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="Evaluation Structure">
+                <Select_
+                  value={challengeType}
+                  onChange={(e) =>
+                    setChallengeType(e.target.value as "1-step" | "2-step" | "3-step" | "instant")
+                  }
+                >
+                  <option value="1-step">1-step</option>
+                  <option value="2-step">2-step</option>
+                  <option value="3-step">3-step</option>
+                  <option value="instant">instant</option>
+                </Select_>
+              </Field>
+              <Field label="Drawdown Model">
+                <Select_
+                  value={drawdownModel}
+                  onChange={(e) =>
+                    setDrawdownModel(
+                      e.target.value as "static" | "eod_trailing" | "intraday_trailing",
+                    )
+                  }
+                >
+                  <option value="static">Static Balance</option>
+                  <option value="eod_trailing">EOD Trailing</option>
+                  <option value="intraday_trailing">Intraday Equity Trailing</option>
+                </Select_>
+              </Field>
+            </div>
           </div>
         ) : null}
 
@@ -785,14 +916,14 @@ export function ChallengeWizardStitchPage() {
                 <StitchButton
                   variant="surface"
                   icon="add"
-                  onClick={() => setSizes((prev) => [...prev, { id: `s${Date.now()}`, size: 100000, price: 499, split: 80 }])}
+                  onClick={() => setSizes((prev) => [...prev, { id: `s${Date.now()}`, size: 200000, price: 899, split: 80 }])}
                 >
                   Add size
                 </StitchButton>
               </div>
               <div className="space-y-2">
                 {sizes.map((row) => (
-                  <div key={row.id} className="flex items-end gap-2 rounded-lg bg-sfc-low p-3">
+                  <div key={row.id} className="flex flex-wrap items-end gap-2 rounded-lg bg-sfc-low p-3">
                     <Field label="Size (USD)"><Input className="stitch-input" type="number" value={row.size} onChange={(e) => updateRow(sizes, row.id, { size: Number(e.target.value) }, setSizes)} /></Field>
                     <Field label="Price (USD)"><Input className="stitch-input" type="number" value={row.price} onChange={(e) => updateRow(sizes, row.id, { price: Number(e.target.value) }, setSizes)} /></Field>
                     <Field label="Profit split %"><Input className="stitch-input" type="number" value={row.split} onChange={(e) => updateRow(sizes, row.id, { split: Number(e.target.value) }, setSizes)} /></Field>
@@ -810,17 +941,36 @@ export function ChallengeWizardStitchPage() {
               </div>
             </div>
             <div className="grid gap-3 sm:grid-cols-3">
-              <Field label="Payout Frequency"><Select_><option>Weekly</option><option>Bi-Weekly</option><option>Monthly</option></Select_></Field>
-              <Field label="First Withdrawal Delay"><Input className="stitch-input" defaultValue="14 days" /></Field>
-              <Field label="Min Payout Amount"><Input className="stitch-input" type="number" defaultValue={100} /></Field>
+              <Field label="Payout Frequency">
+                <Select_ value={payoutFrequency} onChange={(e) => setPayoutFrequency(e.target.value)}>
+                  <option value="Weekly">Weekly</option>
+                  <option value="Bi-Weekly">Bi-Weekly</option>
+                  <option value="Monthly">Monthly</option>
+                </Select_>
+              </Field>
+              <Field label="First Withdrawal Delay">
+                <Input
+                  className="stitch-input"
+                  value={firstWithdrawalDelay}
+                  onChange={(e) => setFirstWithdrawalDelay(e.target.value)}
+                />
+              </Field>
+              <Field label="Min Payout Amount ($)">
+                <Input
+                  className="stitch-input"
+                  type="number"
+                  value={minPayoutUsd}
+                  onChange={(e) => setMinPayoutUsd(Number(e.target.value) || 0)}
+                />
+              </Field>
             </div>
           </div>
         ) : null}
 
         {step === 2 ? (
-          <div className="space-y-4">
+          <div className="space-y-5">
             <div className="mb-2 flex items-center justify-between">
-              <p className="text-xs font-semibold text-ink">Phases</p>
+              <p className="text-xs font-semibold text-ink">Evaluation Phases (Phase 1 → Phase 2)</p>
               <StitchButton
                 variant="surface"
                 icon="add"
@@ -857,31 +1007,126 @@ export function ChallengeWizardStitchPage() {
                 </div>
               ))}
             </div>
+
+            {/* Embedded What-If Drawdown Stress-Tester synced to Phase 1 */}
+            <DrawdownStressTester
+              key={`${primarySize}-${primaryPhase.daily}-${primaryPhase.overall}-${primaryPhase.target}`}
+              initialStartingBalance={primarySize}
+              initialDailyLossPct={primaryPhase.daily}
+              initialMaxDrawdownPct={primaryPhase.overall}
+              initialProfitTargetPct={primaryPhase.target}
+              compact
+            />
           </div>
         ) : null}
 
         {step === 3 ? (
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Leverage"><Select_><option>1:100</option><option>1:50</option><option>1:30</option></Select_></Field>
-            <Field label="Max Lot Size"><Input className="stitch-input" type="number" defaultValue={10} /></Field>
-            <label className="flex items-center justify-between rounded-lg bg-sfc-low px-3 py-2.5 text-xs font-medium text-ink">Allow weekend holding<Switch defaultChecked /></label>
-            <label className="flex items-center justify-between rounded-lg bg-sfc-low px-3 py-2.5 text-xs font-medium text-ink">Allow news trading<Switch defaultChecked={false} /></label>
-            <label className="flex items-center justify-between rounded-lg bg-sfc-low px-3 py-2.5 text-xs font-medium text-ink">Allow EA / copy trading<Switch defaultChecked /></label>
-            <label className="flex items-center justify-between rounded-lg bg-sfc-low px-3 py-2.5 text-xs font-medium text-ink">Consistency rule<Switch defaultChecked={false} /></label>
+            <Field label="Funded Stage Profit Split (%)">
+              <Input
+                className="stitch-input"
+                type="number"
+                min={50}
+                max={95}
+                value={fundedProfitSplit}
+                onChange={(e) => setFundedProfitSplit(Number(e.target.value) || 80)}
+              />
+            </Field>
+            <Field label="Leverage">
+              <Select_ value={leverage} onChange={(e) => setLeverage(e.target.value)}>
+                <option value="1:100">1:100</option>
+                <option value="1:50">1:50</option>
+                <option value="1:30">1:30</option>
+              </Select_>
+            </Field>
+            <Field label="Max Lot Size">
+              <Input
+                className="stitch-input"
+                type="number"
+                value={maxLotSize}
+                onChange={(e) => setMaxLotSize(Number(e.target.value) || 1)}
+              />
+            </Field>
+            <Field label="Drawdown Model">
+              <Select_
+                value={drawdownModel}
+                onChange={(e) =>
+                  setDrawdownModel(e.target.value as "static" | "eod_trailing" | "intraday_trailing")
+                }
+              >
+                <option value="static">Static Balance</option>
+                <option value="eod_trailing">EOD Trailing</option>
+                <option value="intraday_trailing">Intraday Equity Trailing</option>
+              </Select_>
+            </Field>
+            <label className="flex items-center justify-between rounded-lg bg-sfc-low px-3 py-2.5 text-xs font-medium text-ink">
+              Allow weekend holding
+              <Switch checked={allowWeekendHolding} onCheckedChange={(v) => setAllowWeekendHolding(v === true)} />
+            </label>
+            <label className="flex items-center justify-between rounded-lg bg-sfc-low px-3 py-2.5 text-xs font-medium text-ink">
+              Allow news trading
+              <Switch checked={allowNewsTrading} onCheckedChange={(v) => setAllowNewsTrading(v === true)} />
+            </label>
+            <label className="flex items-center justify-between rounded-lg bg-sfc-low px-3 py-2.5 text-xs font-medium text-ink">
+              Allow EA / copy trading
+              <Switch checked={allowEaCopy} onCheckedChange={(v) => setAllowEaCopy(v === true)} />
+            </label>
+            <label className="flex items-center justify-between rounded-lg bg-sfc-low px-3 py-2.5 text-xs font-medium text-ink">
+              Consistency rule
+              <Switch checked={consistencyRule} onCheckedChange={(v) => setConsistencyRule(v === true)} />
+            </label>
           </div>
         ) : null}
 
         {step === 4 ? (
           <div className="grid gap-3 sm:grid-cols-2">
-            <label className="flex items-center justify-between rounded-lg bg-sfc-low px-3 py-2.5 text-xs font-medium text-ink">Enable scaling plan<Switch defaultChecked /></label>
-            <label className="flex items-center justify-between rounded-lg bg-sfc-low px-3 py-2.5 text-xs font-medium text-ink">Increase split on scale<Switch defaultChecked /></label>
-            <Field label="Trigger payouts"><Input className="stitch-input" type="number" defaultValue={4} /></Field>
-            <Field label="Scale % per step"><Input className="stitch-input" type="number" defaultValue={25} /></Field>
-            <Field label="Max scale amount"><Input className="stitch-input" type="number" defaultValue={200000} /></Field>
-            <Field label="Max profit split %"><Input className="stitch-input" type="number" defaultValue={90} /></Field>
+            <label className="flex items-center justify-between rounded-lg bg-sfc-low px-3 py-2.5 text-xs font-medium text-ink">
+              Enable scaling plan
+              <Switch checked={scalingEnabled} onCheckedChange={(v) => setScalingEnabled(v === true)} />
+            </label>
+            <label className="flex items-center justify-between rounded-lg bg-sfc-low px-3 py-2.5 text-xs font-medium text-ink">
+              Increase split on scale
+              <Switch checked={increaseSplitOnScale} onCheckedChange={(v) => setIncreaseSplitOnScale(v === true)} />
+            </label>
+            <Field label="Trigger payouts">
+              <Input
+                className="stitch-input"
+                type="number"
+                value={triggerPayouts}
+                onChange={(e) => setTriggerPayouts(Number(e.target.value) || 1)}
+              />
+            </Field>
+            <Field label="Scale % per step">
+              <Input
+                className="stitch-input"
+                type="number"
+                value={scalePctPerStep}
+                onChange={(e) => setScalePctPerStep(Number(e.target.value) || 5)}
+              />
+            </Field>
+            <Field label="Max scale amount ($)">
+              <Input
+                className="stitch-input"
+                type="number"
+                value={maxScaleAmount}
+                onChange={(e) => setMaxScaleAmount(Number(e.target.value) || 100000)}
+              />
+            </Field>
+            <Field label="Max profit split %">
+              <Input
+                className="stitch-input"
+                type="number"
+                value={maxProfitSplitPct}
+                onChange={(e) => setMaxProfitSplitPct(Number(e.target.value) || 90)}
+              />
+            </Field>
             <div className="rounded-xl border-l-4 border-tp bg-tp-fixed/40 p-4 sm:col-span-2">
               <p className="text-xs font-bold text-tp-fixed-variant">How scaling works</p>
-              <p className="mt-1 text-xs text-ink-variant">After 4 qualifying payouts the account scales +25% up to $200,000, with the split stepping toward 90%.</p>
+              <p className="mt-1 text-xs text-ink-variant">
+                {scalingEnabled
+                  ? `After ${triggerPayouts} qualifying payouts the funded account scales +${scalePctPerStep}% up to ${formatCurrencyValue(maxScaleAmount, "USD")}${increaseSplitOnScale ? `, with the profit split stepping toward ${maxProfitSplitPct}%` : ""}.`
+                  : "Scaling plan is disabled for this challenge template."}
+              </p>
             </div>
           </div>
         ) : null}
@@ -918,18 +1163,22 @@ export function ChallengeWizardStitchPage() {
         ) : null}
 
         {step === 6 ? (
-          <div className="space-y-3">
+          <div className="space-y-4">
             <div className="grid gap-2 sm:grid-cols-2">
-              <StitchDetailRow label="Name" value="2-Phase Standard" />
-              <StitchDetailRow label="Type" value="2-step" />
-              <StitchDetailRow label="Sizes" value={sizes.map((s) => formatCurrencyValue(s.size, "USD")).join(", ")} />
-              <StitchDetailRow label="Phases" value={phases.map((p) => `${p.label}: ${p.target}%`).join(" · ")} />
-              <StitchDetailRow label="Profit Split" value={`${sizes[0]?.split ?? 80} / ${100 - (sizes[0]?.split ?? 80)}`} />
-              <StitchDetailRow label="Add-ons" value={`${addOns.length} (${addOns.map((a) => a.name).join(", ")})`} />
+              <StitchDetailRow label="Name" value={challengeName} />
+              <StitchDetailRow label="Type & Drawdown" value={`${challengeType} · ${drawdownModel.replace("_", " ")}`} />
+              <StitchDetailRow label="Sizes" value={sizes.map((s) => `${formatCurrencyValue(s.size, "USD")} ($${s.price})`).join(", ")} />
+              <StitchDetailRow label="Phases" value={phases.map((p) => `${p.label}: +${p.target}% / -${p.daily}% D / -${p.overall}% M`).join(" · ")} />
+              <StitchDetailRow label="Funded Stage" value={`${fundedProfitSplit}/${100 - fundedProfitSplit} split · ${payoutFrequency} · ${firstWithdrawalDelay} delay · min $${minPayoutUsd}`} />
+              <StitchDetailRow label="Trading Rules" value={`Lev ${leverage} · Max ${maxLotSize} lots · Weekend ${allowWeekendHolding ? "Yes" : "No"} · News ${allowNewsTrading ? "Yes" : "No"} · EA ${allowEaCopy ? "Yes" : "No"}`} />
+              <StitchDetailRow label="Scaling Plan" value={scalingEnabled ? `+${scalePctPerStep}% every ${triggerPayouts} payouts up to ${formatCurrencyValue(maxScaleAmount, "USD")} (max ${maxProfitSplitPct}% split)` : "Disabled"} />
+              <StitchDetailRow label="Add-ons" value={addOns.length ? `${addOns.length} (${addOns.map((a) => `${a.name} $${a.price}`).join(", ")})` : "None"} />
             </div>
             <div className="rounded-xl border-l-4 border-tp bg-tp-fixed/40 p-4">
               <p className="text-xs font-bold text-tp-fixed-variant">Ready to publish</p>
-              <p className="mt-1 text-xs text-ink-variant">The template becomes selectable in the marketplace preview immediately.</p>
+              <p className="mt-1 text-xs text-ink-variant">
+                Publishing persists this challenge template to the demo catalog and records an audit event.
+              </p>
             </div>
           </div>
         ) : null}
@@ -940,23 +1189,26 @@ export function ChallengeWizardStitchPage() {
         <StitchButton variant="ghost" icon="arrow_back" disabled={step === 0} onClick={() => setStep((s) => Math.max(0, s - 1))}>Back</StitchButton>
         <span className="text-xs font-semibold text-ink-variant">Step {step + 1} of {STEPS.length}</span>
         {step < STEPS.length - 1 ? <StitchButton variant="primary" onClick={() => setStep((s) => Math.min(STEPS.length - 1, s + 1))}>Next</StitchButton>
-          : <StitchButton variant="primary" icon="publish" onClick={() => { toast({ title: "Challenge published" }); navigate("challenge-types"); }}>Publish</StitchButton>}
+          : <StitchButton variant="primary" icon="publish" onClick={handlePublish}>Publish Template</StitchButton>}
       </div>
 
-      {/* Trader preview sheet */}
+      {/* Trader preview sheet — reflects live controlled wizard state */}
       <StitchSheet
         open={previewOpen} onOpenChange={setPreviewOpen} icon="visibility" wide
-        title="Trader preview" description="What the trader sees in the marketplace"
+        title="Trader preview" description="Live preview of what traders see in the challenge catalog"
         footer={<StitchButton variant="primary" onClick={() => setPreviewOpen(false)}>Close</StitchButton>}
       >
         <div className="rounded-xl bg-sfc-low p-5">
-          <p className="font-serif text-lg font-bold text-ink">2-Phase Standard</p>
-          <p className="mt-1 text-xs text-ink-variant">The industry-standard two-step evaluation. Reach 10% in Phase 1, 5% in Phase 2.</p>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="font-serif text-lg font-bold text-ink">{challengeName}</p>
+            <StitchPill tone="info">{challengeType} · {drawdownModel.replace("_", " ")}</StitchPill>
+          </div>
+          <p className="mt-1 text-xs text-ink-variant">{description}</p>
           <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-            <StitchDetailRow label="Profit Target" value="10%" />
-            <StitchDetailRow label="Daily Loss" value="5%" />
-            <StitchDetailRow label="Max DD" value="10%" />
-            <StitchDetailRow label="Split" value="80%" />
+            <StitchDetailRow label="Phase 1 Target" value={`${primaryPhase.target}%`} />
+            <StitchDetailRow label="Daily Loss" value={`${primaryPhase.daily}%`} />
+            <StitchDetailRow label="Max DD" value={`${primaryPhase.overall}%`} />
+            <StitchDetailRow label="Funded Split" value={`${fundedProfitSplit}%`} />
           </div>
         </div>
       </StitchSheet>
@@ -972,13 +1224,31 @@ export function ChallengeTypesStitchPage() {
   const [archiveTarget, setArchiveTarget] = React.useState<string | null>(null);
   const [unpublishTarget, setUnpublishTarget] = React.useState<string | null>(null);
   const { openPanel } = useDetailOverlay();
+  const publishedTemplates = usePublishedChallengeTemplates();
   // PRD §4.18 duplicate/archive mutate the template list — keep it in state
   // so both actions visibly change the table instead of only toasting.
-  const [types, setTypes] = React.useState([
+  const [baseTypes, setBaseTypes] = React.useState([
     { name: "2-Phase Standard", phases: 2, sizes: "10K–100K", split: "80%", active: true, sold30d: 412, activeEvals: 1240 },
     { name: "1-Phase Turbo", phases: 1, sizes: "25K–50K", split: "75%", active: true, sold30d: 168, activeEvals: 512 },
     { name: "Instant Funded", phases: 0, sizes: "25K–100K", split: "70%", active: false, sold30d: 54, activeEvals: 96 },
   ]);
+  const types = React.useMemo(() => {
+    const customRows = publishedTemplates.map((tpl) => {
+      const minS = Math.min(...tpl.sizes.map((s) => s.size));
+      const maxS = Math.max(...tpl.sizes.map((s) => s.size));
+      return {
+        name: tpl.name,
+        phases: tpl.phases.length,
+        sizes: `${Math.round(minS / 1000)}K–${Math.round(maxS / 1000)}K`,
+        split: `${tpl.fundedStage.profitSplitPct}%`,
+        active: true,
+        sold30d: 0,
+        activeEvals: 0,
+      };
+    });
+    return [...customRows, ...baseTypes];
+  }, [publishedTemplates, baseTypes]);
+  const setTypes = setBaseTypes;
 
   const duplicateType = (name: string) => {
     const src = types.find((t) => t.name === name);

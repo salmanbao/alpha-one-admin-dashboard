@@ -47,6 +47,41 @@ export interface PayoutTransition {
   reason: string;
 }
 
+export type ComplianceDocType =
+  | "bank-proof"
+  | "source-of-funds"
+  | "kyc-reverification"
+  | "trading-audit";
+
+export interface ComplianceDocRequest {
+  id: string;
+  docType: ComplianceDocType;
+  message: string;
+  requestedBy: string;
+  requestedAt: string;
+  status: "pending" | "fulfilled";
+}
+
+export interface ComplianceEvidenceItem {
+  id: string;
+  docType: ComplianceDocType;
+  filename: string;
+  summary: string;
+  uploadedBy: string;
+  uploadedAt: string;
+  fileSize: string;
+  checksum: string;
+}
+
+export interface ComplianceTimelineEvent {
+  id: string;
+  stage: "hold-placed" | "doc-requested" | "proof-uploaded" | "released";
+  label: string;
+  actor: string;
+  at: string;
+  detail: string;
+}
+
 /** Extended payout with platform-side fields (R10: PF-12, PF-09, PF-10) */
 export interface PlatformPayout extends Omit<Payout, "status"> {
   status: PlatformPayoutStatus;
@@ -69,6 +104,12 @@ export interface PlatformPayout extends Omit<Payout, "status"> {
     reference: string;
     attachedAt: string;
   };
+  /** Structured compliance document requests for held payouts */
+  docRequests?: ComplianceDocRequest[];
+  /** Uploaded compliance proof items for inline preview */
+  evidenceAttachments?: ComplianceEvidenceItem[];
+  /** 4-stage compliance hold resolution timeline */
+  resolutionTimeline?: ComplianceTimelineEvent[];
   /** Operator annotations (R10: PF-11) */
   notes?: string;
   /** Enriched tenant display name (resolved on read) */
@@ -79,9 +120,79 @@ export interface PlatformPayout extends Omit<Payout, "status"> {
  * Seed fixtures — hydrate from the shared `payouts` fixture in
  * mock-data so every surface starts from the same rows the read-only
  * pages already reconcile against (PF-12: the store replaces the const,
- * it does not fork the data).
+ * it does not fork the data). Enriches 3 older pending rows as active
+ * compliance holds so the Hold Queue & Case Resolution Drawer have
+ * realistic cases out of the box.
  */
-const SEED_PAYOUTS: PlatformPayout[] = seedPayouts.map((p) => ({ ...p }));
+const SEED_PAYOUTS: PlatformPayout[] = (() => {
+  let heldSeeded = 0;
+  return seedPayouts.map((p): PlatformPayout => {
+    if (p.status === "pending" && heldSeeded < 3) {
+      heldSeeded += 1;
+      const reason =
+        heldSeeded === 1
+          ? "AML velocity trigger — first withdrawal >$5,000 requires bank ownership proof"
+          : heldSeeded === 2
+            ? "Compliance KYC re-verification — beneficiary IBAN country differs from registration"
+            : "Source of Funds & trading audit hold — news-window profit spike";
+      const holdAt = p.createdAt;
+      const seededDocReq: ComplianceDocRequest[] =
+        heldSeeded === 1
+          ? [
+              {
+                id: `creq-seed-${p.id}`,
+                docType: "bank-proof",
+                message:
+                  "Please provide a recent bank statement (≤90 days) showing account holder name matching KYC profile.",
+                requestedBy: "Sarah Compliance",
+                requestedAt: holdAt,
+                status: "pending",
+              },
+            ]
+          : [];
+      const timeline: ComplianceTimelineEvent[] = [
+        {
+          id: `ctl-hold-${p.id}`,
+          stage: "hold-placed",
+          label: "Compliance hold placed",
+          actor: "Risk & Compliance Engine",
+          at: holdAt,
+          detail: reason,
+        },
+        ...(seededDocReq.length > 0
+          ? [
+              {
+                id: `ctl-req-${p.id}`,
+                stage: "doc-requested" as const,
+                label: "Bank Proof requested",
+                actor: "Sarah Compliance",
+                at: holdAt,
+                detail: seededDocReq[0].message,
+              },
+            ]
+          : []),
+      ];
+      return {
+        ...p,
+        status: "on-hold",
+        holdReason: reason,
+        docRequests: seededDocReq,
+        evidenceAttachments: [],
+        resolutionTimeline: timeline,
+        history: [
+          {
+            from: "pending",
+            to: "on-hold",
+            at: holdAt,
+            actor: "Risk & Compliance Engine",
+            reason,
+          },
+        ],
+      };
+    }
+    return { ...p };
+  });
+})();
 
 function isValidPayout(v: unknown): v is PlatformPayout {
   return (
@@ -271,6 +382,17 @@ export function holdPayout(id: string, actor: string, reason: string): { ok: boo
   
   const updated = addTransition(p, p.status, "on-hold", actor, reason);
   updated.holdReason = reason;
+  updated.resolutionTimeline = [
+    ...(updated.resolutionTimeline ?? []),
+    {
+      id: `ctl-hold-${Date.now()}`,
+      stage: "hold-placed",
+      label: "Compliance hold placed",
+      actor,
+      at: new Date().toISOString(),
+      detail: reason,
+    },
+  ];
   payouts[idx] = updated;
   writeRaw(payouts);
   
@@ -654,4 +776,242 @@ export function reissuePayout(
   });
   
   return { ok: true, payout: reissue };
+}
+
+function docTypeLabel(docType: ComplianceDocType): string {
+  switch (docType) {
+    case "bank-proof":
+      return "Bank Proof";
+    case "source-of-funds":
+      return "Source of Funds";
+    case "kyc-reverification":
+      return "KYC Re-Verification";
+    case "trading-audit":
+      return "Trading Audit Log";
+  }
+}
+
+function computeDocChecksum(input: string): string {
+  let h = 2166136261;
+  for (let i = 0; i < input.length; i++) {
+    h ^= input.charCodeAt(i);
+    h = Math.imul(h, 16777619) >>> 0;
+  }
+  return `sha256:${h.toString(16).padStart(8, "0")}9b3e7c41a8d2`;
+}
+
+/** Request compliance documentation from trader or tenant operator. */
+export function requestComplianceDocument(
+  id: string,
+  actor: string,
+  docType: ComplianceDocType,
+  message: string,
+): { ok: boolean; payout?: PlatformPayout; error?: string } {
+  const payouts = readRaw();
+  const idx = payouts.findIndex((p) => p.id === id);
+  if (idx === -1) return { ok: false, error: "Payout not found" };
+
+  const trimmed = message.trim();
+  if (!trimmed) return { ok: false, error: "Document request message is required." };
+
+  const p = payouts[idx];
+  const at = new Date().toISOString();
+  const req: ComplianceDocRequest = {
+    id: `creq-${Date.now()}`,
+    docType,
+    message: trimmed,
+    requestedBy: actor,
+    requestedAt: at,
+    status: "pending",
+  };
+  const baseTimeline =
+    p.resolutionTimeline && p.resolutionTimeline.length > 0
+      ? p.resolutionTimeline
+      : [
+          {
+            id: `ctl-hold-${p.id}`,
+            stage: "hold-placed" as const,
+            label: "Compliance hold placed",
+            actor: "Platform Compliance",
+            at: p.createdAt,
+            detail: p.holdReason ?? "Compliance review hold",
+          },
+        ];
+
+  const updated: PlatformPayout = {
+    ...p,
+    docRequests: [...(p.docRequests ?? []), req],
+    resolutionTimeline: [
+      ...baseTimeline,
+      {
+        id: `ctl-req-${Date.now()}`,
+        stage: "doc-requested",
+        label: `${docTypeLabel(docType)} requested`,
+        actor,
+        at,
+        detail: trimmed,
+      },
+    ],
+  };
+
+  payouts[idx] = updated;
+  writeRaw(payouts);
+
+  recordAudit({
+    actor,
+    action: "payout.compliance_doc_requested",
+    target: p.reference,
+    tenantId: p.tenantId,
+    severity: "info",
+    detail: `Requested ${docTypeLabel(docType)} for ${p.reference} (${p.traderName}): ${trimmed}`,
+  });
+
+  return { ok: true, payout: updated };
+}
+
+/** Simulate receiving/uploading trader or tenant compliance proof document. */
+export function simulateComplianceEvidenceUpload(
+  id: string,
+  actor: string,
+  docType: ComplianceDocType,
+  filename: string,
+  summary: string,
+): { ok: boolean; payout?: PlatformPayout; error?: string } {
+  const payouts = readRaw();
+  const idx = payouts.findIndex((p) => p.id === id);
+  if (idx === -1) return { ok: false, error: "Payout not found" };
+
+  const cleanFile = filename.trim();
+  const cleanSummary = summary.trim();
+  if (!cleanFile) return { ok: false, error: "Filename is required." };
+
+  const p = payouts[idx];
+  const at = new Date().toISOString();
+  const item: ComplianceEvidenceItem = {
+    id: `cevid-${Date.now()}`,
+    docType,
+    filename: cleanFile,
+    summary: cleanSummary || `Verified ${docTypeLabel(docType)} package uploaded for ${p.traderName}.`,
+    uploadedBy: actor,
+    uploadedAt: at,
+    fileSize: `${(420 + (cleanFile.length * 37) % 1600).toLocaleString()} KB`,
+    checksum: computeDocChecksum(`${id}:${docType}:${cleanFile}:${at}`),
+  };
+
+  const nextRequests = (p.docRequests ?? []).map((r) =>
+    r.docType === docType && r.status === "pending" ? { ...r, status: "fulfilled" as const } : r,
+  );
+
+  const baseTimeline =
+    p.resolutionTimeline && p.resolutionTimeline.length > 0
+      ? p.resolutionTimeline
+      : [
+          {
+            id: `ctl-hold-${p.id}`,
+            stage: "hold-placed" as const,
+            label: "Compliance hold placed",
+            actor: "Platform Compliance",
+            at: p.createdAt,
+            detail: p.holdReason ?? "Compliance review hold",
+          },
+        ];
+
+  const updated: PlatformPayout = {
+    ...p,
+    docRequests: nextRequests,
+    evidenceAttachments: [...(p.evidenceAttachments ?? []), item],
+    resolutionTimeline: [
+      ...baseTimeline,
+      {
+        id: `ctl-proof-${Date.now()}`,
+        stage: "proof-uploaded",
+        label: `${docTypeLabel(docType)} proof uploaded`,
+        actor,
+        at,
+        detail: `${cleanFile} (${item.fileSize}) — ${item.summary}`,
+      },
+    ],
+  };
+
+  payouts[idx] = updated;
+  writeRaw(payouts);
+
+  recordAudit({
+    actor,
+    action: "payout.compliance_evidence_uploaded",
+    target: p.reference,
+    tenantId: p.tenantId,
+    severity: "info",
+    detail: `Uploaded ${docTypeLabel(docType)} proof "${cleanFile}" for ${p.reference} (${item.checksum})`,
+  });
+
+  return { ok: true, payout: updated };
+}
+
+/** Release a compliance-held payout back into the payout queue with evidence & audit trail. */
+export function releaseComplianceHoldWithEvidence(
+  id: string,
+  actor: string,
+  note: string,
+): { ok: boolean; payout?: PlatformPayout; error?: string } {
+  const payouts = readRaw();
+  const idx = payouts.findIndex((p) => p.id === id);
+  if (idx === -1) return { ok: false, error: "Payout not found" };
+
+  const p = payouts[idx];
+  if (p.status !== "on-hold") {
+    return { ok: false, error: `Payout ${p.reference} is currently "${p.status}", not on hold.` };
+  }
+
+  const cleanNote = note.trim() || "Compliance proof reviewed and cleared for disbursement.";
+  const at = new Date().toISOString();
+  const prevStatus = p.history?.findLast((t) => t.to === "on-hold")?.from || "pending";
+  const transitioned = addTransition(p, "on-hold", prevStatus, actor, cleanNote);
+  delete transitioned.holdReason;
+
+  const baseTimeline =
+    transitioned.resolutionTimeline && transitioned.resolutionTimeline.length > 0
+      ? transitioned.resolutionTimeline
+      : [
+          {
+            id: `ctl-hold-${p.id}`,
+            stage: "hold-placed" as const,
+            label: "Compliance hold placed",
+            actor: "Platform Compliance",
+            at: p.createdAt,
+            detail: p.holdReason ?? "Compliance review hold",
+          },
+        ];
+
+  const updated: PlatformPayout = {
+    ...transitioned,
+    notes: transitioned.notes
+      ? `${transitioned.notes}\n${at} [${actor}]: Released with evidence — ${cleanNote}`
+      : `${at} [${actor}]: Released with evidence — ${cleanNote}`,
+    resolutionTimeline: [
+      ...baseTimeline,
+      {
+        id: `ctl-rel-${Date.now()}`,
+        stage: "released",
+        label: `Released to ${prevStatus} queue`,
+        actor,
+        at,
+        detail: cleanNote,
+      },
+    ],
+  };
+
+  payouts[idx] = updated;
+  writeRaw(payouts);
+
+  recordAudit({
+    actor,
+    action: "payout.compliance_released",
+    target: p.reference,
+    tenantId: p.tenantId,
+    severity: "info",
+    detail: `Released compliance hold on ${p.reference} (${p.amount} ${p.currency}) with ${(p.evidenceAttachments ?? []).length} evidence file(s): ${cleanNote}`,
+  });
+
+  return { ok: true, payout: updated };
 }

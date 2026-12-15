@@ -431,6 +431,17 @@ export const users: AuthUser[] = [
     lastActiveAt: hoursAgo(5),
   },
   {
+    id: "user-alpha-support",
+    tenantId: "tenant-alpha",
+    name: "Maya Okafor",
+    email: "maya@alphacapital.io",
+    initials: "MO",
+    roles: ["support-agent"],
+    permissions: roles.find((r) => r.id === "support-agent")!.permissions,
+    application: "prop-admin",
+    lastActiveAt: hoursAgo(1),
+  },
+  {
     id: "user-beta-admin",
     tenantId: "tenant-beta",
     name: "Daniel Cooper",

@@ -9,7 +9,7 @@
  * brand styling, and live white-label portal preview.
  */
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
 import { DataTable, type Column } from "@/components/platform/data-table";
@@ -48,14 +48,18 @@ import {
   Copy,
   Check,
   Eye,
-  Palette,
-  ShieldAlert,
+  Wand2,
+  Loader2,
+  ArrowRight,
+  ArrowLeft,
 } from "lucide-react";
 import {
   useTenantBrandingConfigs,
   updateTenantBranding,
   verifyTenantDnsAndSsl,
   verifyTenantEmailAuth,
+  buildTenantDnsRecords,
+  completeDomainDnsDkimSslWizard,
   type TenantBrandingConfig,
   type SslStatus,
   type DmarcPolicy,
@@ -94,6 +98,114 @@ export function TenantBrandingPage() {
   const [editTitle, setEditTitle] = useState("");
   const [editLogoUrl, setEditLogoUrl] = useState("");
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+
+  // 4-step Custom Domain, DNS & DKIM Verification Wizard state
+  const [wizardConfig, setWizardConfig] = useState<TenantBrandingConfig | null>(null);
+  const [wizardStep, setWizardStep] = useState<1 | 2 | 3 | 4>(1);
+  const [wizDomain, setWizDomain] = useState("");
+  const [wizCnameTarget, setWizCnameTarget] = useState("edge.pfaas-gateway.net");
+  const [wizEmailDomain, setWizEmailDomain] = useState("");
+  const [wizDmarc, setWizDmarc] = useState<DmarcPolicy>("quarantine");
+  const [dnsVerifyPhase, setDnsVerifyPhase] = useState<
+    "idle" | "querying" | "dns_verified" | "all_verified"
+  >("idle");
+  const [sslProvisionPhase, setSslProvisionPhase] = useState<
+    "pending_cname" | "requesting_acme" | "issuing_tls" | "issued_active"
+  >("pending_cname");
+  const [wizSslExpiry, setWizSslExpiry] = useState<string>("");
+  const wizardTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
+
+  const clearWizardTimers = () => {
+    for (const timer of wizardTimersRef.current) clearTimeout(timer);
+    wizardTimersRef.current = [];
+  };
+
+  useEffect(() => clearWizardTimers, []);
+
+  const openWizard = (c: TenantBrandingConfig) => {
+    clearWizardTimers();
+    setWizardConfig(c);
+    setWizardStep(1);
+    setWizDomain(c.customDomain);
+    setWizCnameTarget(c.cnameTarget);
+    setWizEmailDomain(c.emailSenderDomain);
+    setWizDmarc(c.dmarcPolicy ?? "quarantine");
+    setDnsVerifyPhase(
+      c.cnameVerified && c.emailDkimVerified && c.emailSpfVerified
+        ? "all_verified"
+        : c.cnameVerified
+          ? "dns_verified"
+          : "idle",
+    );
+    setSslProvisionPhase(c.sslStatus === "Issued" ? "issued_active" : "pending_cname");
+    setWizSslExpiry(c.sslExpiresAt ?? "");
+  };
+
+  const closeWizard = () => {
+    clearWizardTimers();
+    setWizardConfig(null);
+  };
+
+  const wizardDnsRecords = useMemo(() => {
+    if (!wizardConfig) return [];
+    return buildTenantDnsRecords({
+      tenantId: wizardConfig.tenantId,
+      customDomain: wizDomain,
+      cnameTarget: wizCnameTarget,
+      emailSenderDomain: wizEmailDomain,
+      dmarcPolicy: wizDmarc,
+    });
+  }, [wizardConfig, wizDomain, wizCnameTarget, wizEmailDomain, wizDmarc]);
+
+  const runDnsDkimVerification = () => {
+    if (!wizardConfig) return;
+    clearWizardTimers();
+    setDnsVerifyPhase("querying");
+    const t1 = setTimeout(() => {
+      setDnsVerifyPhase("dns_verified");
+    }, 650);
+    const t2 = setTimeout(() => {
+      setDnsVerifyPhase("all_verified");
+      updateTenantBranding(wizardConfig.tenantId, {
+        customDomain: wizDomain,
+        cnameTarget: wizCnameTarget,
+        cnameVerified: true,
+        emailSenderDomain: wizEmailDomain,
+        emailDkimVerified: true,
+        emailSpfVerified: true,
+        dmarcPolicy: wizDmarc,
+      });
+      toast({
+        title: "DNS, DKIM & SPF verified",
+        description: `${wizDomain} CNAME/TXT and ${wizEmailDomain} DKIM/SPF records resolved cleanly.`,
+      });
+    }, 1350);
+    wizardTimersRef.current.push(t1, t2);
+  };
+
+  const runSslProvisioning = () => {
+    if (!wizardConfig) return;
+    clearWizardTimers();
+    setSslProvisionPhase("requesting_acme");
+    const t1 = setTimeout(() => {
+      setSslProvisionPhase("issuing_tls");
+    }, 700);
+    const t2 = setTimeout(() => {
+      const res = completeDomainDnsDkimSslWizard(wizardConfig.tenantId, {
+        customDomain: wizDomain,
+        cnameTarget: wizCnameTarget,
+        emailSenderDomain: wizEmailDomain,
+        dmarcPolicy: wizDmarc,
+      });
+      setWizSslExpiry(res.sslExpiresAt);
+      setSslProvisionPhase("issued_active");
+      toast({
+        title: "TLS 1.3 certificate issued & active",
+        description: `${wizDomain} is live with Let's Encrypt Authority X3 (expires ${res.sslExpiresAt}).`,
+      });
+    }, 1500);
+    wizardTimersRef.current.push(t1, t2);
+  };
 
   const copyToClipboard = (text: string, key: string) => {
     navigator.clipboard.writeText(text);
@@ -267,6 +379,17 @@ export function TenantBrandingPage() {
       header: "",
       cell: (c) => (
         <div className="flex justify-end gap-1.5 whitespace-nowrap">
+          <Button
+            variant="secondary"
+            size="sm"
+            className="h-7 px-2 text-xs whitespace-nowrap"
+            onClick={(e) => {
+              e.stopPropagation();
+              openWizard(c);
+            }}
+          >
+            <Wand2 className="h-3 w-3 mr-1" /> DNS &amp; SSL Wizard
+          </Button>
           {!c.cnameVerified || c.sslStatus !== "Issued" ? (
             <Button
               variant="secondary"
@@ -446,10 +569,26 @@ export function TenantBrandingPage() {
         <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
           <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
             <DialogHeader>
-              <DialogTitle className="flex items-center gap-2">
-                <Globe className="h-5 w-5 text-primary" />
-                White-Label Studio &amp; Domain Config — {selectedConfig?.tenantName}
-              </DialogTitle>
+              <div className="flex flex-wrap items-center justify-between gap-2 pr-6">
+                <DialogTitle className="flex items-center gap-2">
+                  <Globe className="h-5 w-5 text-primary" />
+                  White-Label Studio &amp; Domain Config — {selectedConfig?.tenantName}
+                </DialogTitle>
+                {selectedConfig ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    className="h-7 text-xs"
+                    onClick={() => {
+                      setIsEditDialogOpen(false);
+                      openWizard(selectedConfig);
+                    }}
+                  >
+                    <Wand2 className="mr-1 h-3.5 w-3.5" /> Guided DNS &amp; DKIM Wizard
+                  </Button>
+                ) : null}
+              </div>
               <DialogDescription>
                 Configure custom vanity FQDN, DNS verification records, automated TLS or Bring-Your-Own-Certificate (BYOCert), SMTP mail authentication, and portal styling.
               </DialogDescription>
@@ -764,6 +903,399 @@ export function TenantBrandingPage() {
                 Cancel
               </Button>
               <Button onClick={handleSave}>Save Branding &amp; Domain</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* 4-Step Custom Domain, DNS & DKIM Verification Wizard */}
+        <Dialog open={wizardConfig !== null} onOpenChange={(o) => !o && closeWizard()}>
+          <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <Wand2 className="h-4 w-4 text-primary" />
+                Custom Domain, DNS &amp; DKIM Verification Wizard — {wizardConfig?.tenantName}
+              </DialogTitle>
+              <DialogDescription>
+                Guided 4-step provisioning for custom vanity FQDN, authenticated SMTP email (DKIM/SPF/DMARC), and automated ACME TLS 1.3 issuance.
+              </DialogDescription>
+            </DialogHeader>
+
+            {/* Step Indicator */}
+            <ol className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+              {(
+                [
+                  { id: 1, label: "1. Identity" },
+                  { id: 2, label: "2. DNS & DKIM" },
+                  { id: 3, label: "3. Verify" },
+                  { id: 4, label: "4. TLS / SSL" },
+                ] as const
+              ).map((s) => (
+                <li key={s.id}>
+                  <button
+                    type="button"
+                    onClick={() => setWizardStep(s.id)}
+                    className={`w-full rounded-md border px-2.5 py-1.5 text-left text-xs font-medium transition-colors ${
+                      wizardStep === s.id
+                        ? "border-primary bg-primary/10 text-primary"
+                        : wizardStep > s.id
+                          ? "border-emerald-500/40 bg-emerald-50/40 text-emerald-700 dark:bg-emerald-950/20 dark:text-emerald-300"
+                          : "bg-muted/30 text-muted-foreground"
+                    }`}
+                  >
+                    {s.label}
+                  </button>
+                </li>
+              ))}
+            </ol>
+
+            {/* Step 1: Domain & Sender Identity */}
+            {wizardStep === 1 && (
+              <div className="space-y-4 pt-1">
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="wiz-domain" className="text-xs">Custom Portal Domain (FQDN)</Label>
+                    <Input
+                      id="wiz-domain"
+                      value={wizDomain}
+                      onChange={(e) => setWizDomain(e.target.value)}
+                      placeholder="app.propfirm.com"
+                      className="font-mono text-xs"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="wiz-cname" className="text-xs">Edge CNAME Target</Label>
+                    <Input
+                      id="wiz-cname"
+                      value={wizCnameTarget}
+                      onChange={(e) => setWizCnameTarget(e.target.value)}
+                      className="font-mono text-xs"
+                    />
+                  </div>
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="wiz-mail" className="text-xs">Sender Email Domain</Label>
+                    <Input
+                      id="wiz-mail"
+                      value={wizEmailDomain}
+                      onChange={(e) => setWizEmailDomain(e.target.value)}
+                      placeholder="mail.propfirm.com"
+                      className="font-mono text-xs"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="wiz-dmarc" className="text-xs">DMARC Enforcement Policy</Label>
+                    <Select value={wizDmarc} onValueChange={(v) => setWizDmarc(v as DmarcPolicy)}>
+                      <SelectTrigger id="wiz-dmarc" className="text-xs">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="none">none (Monitor only)</SelectItem>
+                        <SelectItem value="quarantine">quarantine (Spam folder)</SelectItem>
+                        <SelectItem value="reject">reject (Strict block)</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Step 2: Copyable DNS, DKIM & SPF Records Table */}
+            {wizardStep === 2 && (
+              <div className="space-y-3 pt-1">
+                <p className="text-xs text-muted-foreground">
+                  Publish these 5 DNS records at your registrar (Cloudflare, Route53, or Namecheap) before running verification.
+                </p>
+                <div className="rounded-lg border overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead>
+                      <tr className="border-b bg-muted/40 text-[10px] uppercase tracking-wide text-muted-foreground">
+                        <th className="px-2.5 py-2">Type</th>
+                        <th className="px-2.5 py-2">Host / Name</th>
+                        <th className="px-2.5 py-2">Value</th>
+                        <th className="px-2.5 py-2">Status</th>
+                        <th className="px-2.5 py-2 text-right">Copy</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y font-mono text-[11px]">
+                      {wizardDnsRecords.map((rec) => {
+                        const verified =
+                          rec.category === "dns"
+                            ? dnsVerifyPhase === "dns_verified" || dnsVerifyPhase === "all_verified"
+                            : dnsVerifyPhase === "all_verified";
+                        return (
+                          <tr key={rec.id}>
+                            <td className="px-2.5 py-2">
+                              <Badge variant="outline" className="text-[10px]">{rec.type}</Badge>
+                            </td>
+                            <td className="px-2.5 py-2 max-w-[140px] truncate" title={rec.host}>
+                              {rec.host}
+                            </td>
+                            <td className="px-2.5 py-2 max-w-[200px] truncate text-muted-foreground" title={rec.value}>
+                              {rec.value}
+                            </td>
+                            <td className="px-2.5 py-2">
+                              <StatusBadge tone={verified ? "success" : "warning"}>
+                                {verified ? "Verified" : "Pending"}
+                              </StatusBadge>
+                            </td>
+                            <td className="px-2.5 py-2 text-right">
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="ghost"
+                                className="h-6 w-6 p-0"
+                                onClick={() => copyToClipboard(rec.value, `wiz-${rec.id}`)}
+                                aria-label={`Copy ${rec.label} value`}
+                              >
+                                {copiedKey === `wiz-${rec.id}` ? (
+                                  <Check className="h-3.5 w-3.5 text-emerald-600" />
+                                ) : (
+                                  <Copy className="h-3.5 w-3.5" />
+                                )}
+                              </Button>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
+            {/* Step 3: Verify DNS & DKIM */}
+            {wizardStep === 3 && (
+              <div className="space-y-4 pt-1">
+                <div className="rounded-lg border bg-muted/20 p-4 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <p className="text-sm font-semibold">Live DNS &amp; DKIM Resolver Check</p>
+                      <p className="text-xs text-muted-foreground">
+                        Queries authoritative nameservers for CNAME, ownership TXT, DKIM selector, SPF, and DMARC.
+                      </p>
+                    </div>
+                    <StatusBadge
+                      tone={
+                        dnsVerifyPhase === "all_verified"
+                          ? "success"
+                          : dnsVerifyPhase === "dns_verified" || dnsVerifyPhase === "querying"
+                            ? "info"
+                            : "warning"
+                      }
+                    >
+                      {dnsVerifyPhase === "idle"
+                        ? "Idle"
+                        : dnsVerifyPhase === "querying"
+                          ? "Querying Resolvers…"
+                          : dnsVerifyPhase === "dns_verified"
+                            ? "CNAME & TXT Verified"
+                            : "DKIM & SPF Valid"}
+                    </StatusBadge>
+                  </div>
+
+                  <div className="grid gap-2 sm:grid-cols-2 text-xs">
+                    <div className="flex items-center justify-between rounded-md border bg-card p-2.5">
+                      <span>CNAME &amp; Validation TXT</span>
+                      <StatusBadge
+                        tone={
+                          dnsVerifyPhase === "dns_verified" || dnsVerifyPhase === "all_verified"
+                            ? "success"
+                            : dnsVerifyPhase === "querying"
+                              ? "info"
+                              : "muted"
+                        }
+                      >
+                        {dnsVerifyPhase === "dns_verified" || dnsVerifyPhase === "all_verified"
+                          ? "Verified"
+                          : dnsVerifyPhase === "querying"
+                            ? "Checking…"
+                            : "Not checked"}
+                      </StatusBadge>
+                    </div>
+                    <div className="flex items-center justify-between rounded-md border bg-card p-2.5">
+                      <span>DKIM (pfaas._domainkey) &amp; SPF</span>
+                      <StatusBadge
+                        tone={
+                          dnsVerifyPhase === "all_verified"
+                            ? "success"
+                            : dnsVerifyPhase === "dns_verified"
+                              ? "info"
+                              : "muted"
+                        }
+                      >
+                        {dnsVerifyPhase === "all_verified"
+                          ? "Valid"
+                          : dnsVerifyPhase === "dns_verified"
+                            ? "Verifying…"
+                            : "Waiting"}
+                      </StatusBadge>
+                    </div>
+                  </div>
+
+                  <Button
+                    type="button"
+                    onClick={runDnsDkimVerification}
+                    disabled={dnsVerifyPhase === "querying" || dnsVerifyPhase === "dns_verified"}
+                    className="w-full"
+                  >
+                    {dnsVerifyPhase === "querying" || dnsVerifyPhase === "dns_verified" ? (
+                      <>
+                        <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
+                        {dnsVerifyPhase === "querying"
+                          ? "Querying Resolvers…"
+                          : "Validating DKIM & SPF Keys…"}
+                      </>
+                    ) : (
+                      <>
+                        <RefreshCw className="mr-1.5 h-4 w-4" />
+                        Verify DNS &amp; DKIM Records
+                      </>
+                    )}
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            {/* Step 4: SSL Certificate Provisioning */}
+            {wizardStep === 4 && (
+              <div className="space-y-4 pt-1">
+                <div className="rounded-lg border bg-muted/20 p-4 space-y-3.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <p className="text-sm font-semibold flex items-center gap-1.5">
+                        <Lock className="h-4 w-4 text-primary" />
+                        ACME TLS 1.3 Certificate Provisioning
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        Automated Let&apos;s Encrypt Authority X3 edge certificate with HSTS preload.
+                      </p>
+                    </div>
+                    <StatusBadge
+                      tone={
+                        sslProvisionPhase === "issued_active"
+                          ? "success"
+                          : sslProvisionPhase === "pending_cname"
+                            ? "warning"
+                            : "info"
+                      }
+                    >
+                      {sslProvisionPhase === "pending_cname"
+                        ? "Pending CNAME"
+                        : sslProvisionPhase === "requesting_acme"
+                          ? "Requesting ACME Challenge…"
+                          : sslProvisionPhase === "issuing_tls"
+                            ? "Issuing TLS 1.3 Certificate…"
+                            : "Issued & Active"}
+                    </StatusBadge>
+                  </div>
+
+                  <ol className="grid gap-2 sm:grid-cols-4 text-[11px]">
+                    {(
+                      [
+                        { id: "pending_cname", label: "Pending CNAME" },
+                        { id: "requesting_acme", label: "ACME Challenge" },
+                        { id: "issuing_tls", label: "Issuing TLS 1.3" },
+                        { id: "issued_active", label: "Issued & Active" },
+                      ] as const
+                    ).map((stage, idx) => {
+                      const order = ["pending_cname", "requesting_acme", "issuing_tls", "issued_active"];
+                      const currentIdx = order.indexOf(sslProvisionPhase);
+                      const reached = idx <= currentIdx;
+                      return (
+                        <li
+                          key={stage.id}
+                          className={`rounded border px-2 py-1.5 font-medium ${
+                            reached
+                              ? "border-emerald-500/40 bg-emerald-50/50 text-emerald-700 dark:bg-emerald-950/20 dark:text-emerald-300"
+                              : "bg-card text-muted-foreground"
+                          }`}
+                        >
+                          {idx + 1}. {stage.label}
+                        </li>
+                      );
+                    })}
+                  </ol>
+
+                  {sslProvisionPhase === "issued_active" ? (
+                    <div className="rounded-md border border-emerald-500/40 bg-emerald-50/40 p-3 text-xs space-y-1.5 dark:bg-emerald-950/20">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-semibold text-emerald-800 dark:text-emerald-300 flex items-center gap-1.5">
+                          <CheckCircle2 className="h-4 w-4" />
+                          {wizDomain} is live with TLS 1.3 + HSTS
+                        </span>
+                        <Badge variant="outline" className="text-[10px]">
+                          Let&apos;s Encrypt Authority X3
+                        </Badge>
+                      </div>
+                      <p className="text-muted-foreground">
+                        Certificate valid until{" "}
+                        <span className="font-mono font-medium text-foreground">
+                          {wizSslExpiry || "2027-12-15"}
+                        </span>{" "}
+                        · Auto-renewal enabled · DKIM + SPF + DMARC ({wizDmarc}) active on{" "}
+                        <span className="font-mono">{wizEmailDomain}</span>.
+                      </p>
+                    </div>
+                  ) : (
+                    <Button
+                      type="button"
+                      className="w-full"
+                      disabled={
+                        sslProvisionPhase === "requesting_acme" ||
+                        sslProvisionPhase === "issuing_tls"
+                      }
+                      onClick={runSslProvisioning}
+                    >
+                      {sslProvisionPhase === "requesting_acme" ||
+                      sslProvisionPhase === "issuing_tls" ? (
+                        <>
+                          <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
+                          {sslProvisionPhase === "requesting_acme"
+                            ? "Requesting ACME Challenge…"
+                            : "Issuing TLS 1.3 Certificate…"}
+                        </>
+                      ) : (
+                        <>
+                          <ShieldCheck className="mr-1.5 h-4 w-4" />
+                          Provision ACME TLS 1.3 Certificate
+                        </>
+                      )}
+                    </Button>
+                  )}
+                </div>
+              </div>
+            )}
+
+            <DialogFooter className="mt-2 flex items-center justify-between sm:justify-between">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  if (wizardStep === 1) closeWizard();
+                  else setWizardStep((s) => (s - 1) as 1 | 2 | 3 | 4);
+                }}
+              >
+                {wizardStep === 1 ? (
+                  "Close"
+                ) : (
+                  <>
+                    <ArrowLeft className="mr-1 h-3.5 w-3.5" /> Back
+                  </>
+                )}
+              </Button>
+              {wizardStep < 4 ? (
+                <Button
+                  type="button"
+                  onClick={() => setWizardStep((s) => (s + 1) as 1 | 2 | 3 | 4)}
+                >
+                  Next Step <ArrowRight className="ml-1 h-3.5 w-3.5" />
+                </Button>
+              ) : (
+                <Button type="button" onClick={closeWizard}>
+                  Done
+                </Button>
+              )}
             </DialogFooter>
           </DialogContent>
         </Dialog>

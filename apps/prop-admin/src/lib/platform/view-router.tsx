@@ -21,6 +21,7 @@ export type ViewComponent = ComponentType<any>;
 
 const VIEWS: Record<string, ViewComponent> = {
   "2fa-setup-dialog": dynamic(() => import("@/modules/stitch/pages/2fa-setup-dialog").then((m) => ({ default: m.Screen2faSetupDialogStitchPage })), { loading: ViewSkeleton }),
+  "abandoned-checkouts": dynamic(() => import("@/modules/crm/pages/abandoned-checkout-page").then((m) => ({ default: m.AbandonedCheckoutsPage })), { loading: ViewSkeleton }),
   "account-broker-details": dynamic(() => import("@/modules/trading/pages/account-broker-details-page").then((m) => ({ default: m.AccountBrokerDetailsPage })), { loading: ViewSkeleton }),
   "account-configuration": dynamic(() => import("@/modules/trading/pages/account-configuration-page").then((m) => ({ default: m.AccountConfigurationPage })), { loading: ViewSkeleton }),
   "account-event-detail": dynamic(() => import("@/modules/trading/pages/account-event-detail-page").then((m) => ({ default: m.AccountEventDetailPage })), { loading: ViewSkeleton }),
@@ -168,6 +169,7 @@ const VIEWS: Record<string, ViewComponent> = {
   "crm-pipeline": dynamic(() => import("@/modules/crm/pages/crm-pages").then((m) => ({ default: m.CrmPipelinePage })), { loading: ViewSkeleton }),
   "csv-import-dialog": dynamic(() => import("@/modules/stitch/pages/csv-import-dialog").then((m) => ({ default: m.CsvImportDialogStitchPage })), { loading: ViewSkeleton }),
   "custom-segmentation": dynamic(() => import("@/modules/stitch/pages/custom-segmentation").then((m) => ({ default: m.CustomSegmentationStitchPage })), { loading: ViewSkeleton }),
+  "daily-cashflow-ledger": dynamic(() => import("@/modules/accounting/daily-cashflow-ledger").then((m) => ({ default: m.DailyCashflowLedgerPage })), { loading: ViewSkeleton }),
   "dashboard-accounts": dynamic(() => import("@/modules/analytics/pages/dashboard-tabs").then((m) => ({ default: m.DashboardAccountsTab })), { loading: ViewSkeleton }),
   "dashboard-orders": dynamic(() => import("@/modules/analytics/pages/dashboard-tabs").then((m) => ({ default: m.DashboardOrdersTab })), { loading: ViewSkeleton }),
   "dashboard-payouts": dynamic(() => import("@/modules/analytics/pages/dashboard-tabs").then((m) => ({ default: m.DashboardPayoutsTab })), { loading: ViewSkeleton }),

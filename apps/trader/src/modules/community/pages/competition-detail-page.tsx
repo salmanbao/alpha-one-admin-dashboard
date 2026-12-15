@@ -261,7 +261,63 @@ export function CompetitionDetailPage({ id }: { id?: string }) {
               <TabsTrigger value="rules">Rules &amp; Eligibility</TabsTrigger>
             </TabsList>
 
-            <TabsContent value="standings">
+            <TabsContent value="standings" className="space-y-4">
+              {comp.joined ? (
+                <div className="sticky top-14 z-10 rounded-xl border border-primary/35 bg-background/95 px-4 py-3 shadow-sm backdrop-blur">
+                  <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
+                    <div className="flex items-center gap-2">
+                      <Trophy className="h-4 w-4 text-primary" />
+                      <span className="font-semibold text-foreground">My Rank</span>
+                      <span className="rounded-md bg-primary/10 px-2 py-0.5 font-mono text-sm font-bold text-primary tabular-nums">
+                        #{comp.myRank ?? "—"}
+                      </span>
+                      {percentile ? (
+                        <span className="hidden text-muted-foreground sm:inline">
+                          (Top {percentile.topPct}%)
+                        </span>
+                      ) : null}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-x-5 gap-y-1 font-mono tabular-nums">
+                      <div>
+                        <span className="text-muted-foreground">Return: </span>
+                        <span
+                          className={`font-semibold ${
+                            (comp.myReturnPct ?? 0) >= 0
+                              ? "text-emerald-700 dark:text-emerald-400"
+                              : "text-destructive"
+                          }`}
+                        >
+                          {(comp.myReturnPct ?? 0) >= 0 ? "+" : ""}
+                          {(comp.myReturnPct ?? 0).toFixed(2)}%
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-muted-foreground">Max DD Used: </span>
+                        <span className="font-semibold text-foreground">
+                          {(comp.myMaxDrawdownUsedPct ?? 0).toFixed(2)}% / {comp.maxDrawdownPct ?? 10}%
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-muted-foreground">Prize Cutoff: </span>
+                        {cutoff ? (
+                          cutoff.inPrizeZone ? (
+                            <span className="font-semibold text-emerald-700 dark:text-emerald-400">
+                              In Top {cutoff.cutoffRank} (+{cutoff.gapPct.toFixed(2)}%)
+                            </span>
+                          ) : (
+                            <span className="font-semibold text-amber-700 dark:text-amber-400">
+                              +{cutoff.gapPct.toFixed(2)}% to #{cutoff.cutoffRank}
+                            </span>
+                          )
+                        ) : (
+                          <span className="font-semibold text-foreground">Pending</span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              ) : null}
+
               <Card>
                 <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                   <div>
@@ -324,58 +380,109 @@ export function CompetitionDetailPage({ id }: { id?: string }) {
                       </Button>
                     </div>
                   ) : (
-                    <Table>
-                      <TableHeader>
-                        <TableRow>
-                          <TableHead>Rank</TableHead>
-                          <TableHead>Trader</TableHead>
-                          <TableHead>Region</TableHead>
-                          <TableHead className="text-right">Win / PF</TableHead>
-                          <TableHead className="text-right">Max DD</TableHead>
-                          <TableHead className="text-right">Return %</TableHead>
-                          <TableHead className="text-right">Equity</TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
+                    <>
+                      <div className="hidden md:block">
+                        <Table>
+                          <TableHeader>
+                            <TableRow>
+                              <TableHead>Rank</TableHead>
+                              <TableHead>Trader</TableHead>
+                              <TableHead>Region</TableHead>
+                              <TableHead className="text-right">Win / PF</TableHead>
+                              <TableHead className="text-right">Max DD</TableHead>
+                              <TableHead className="text-right">Return %</TableHead>
+                              <TableHead className="text-right">Equity</TableHead>
+                            </TableRow>
+                          </TableHeader>
+                          <TableBody>
+                            {filteredStandings.map((row) => (
+                              <TableRow
+                                key={`${row.rank}-${row.handle}`}
+                                className={row.isSelf ? "bg-primary/5 font-semibold" : ""}
+                              >
+                                <TableCell className="font-mono tabular-nums">
+                                  #{row.rank}
+                                </TableCell>
+                                <TableCell>
+                                  <span>{row.handle}</span>
+                                </TableCell>
+                                <TableCell className="font-mono text-xs text-muted-foreground">
+                                  {row.country}
+                                </TableCell>
+                                <TableCell className="text-right font-mono text-xs tabular-nums">
+                                  {row.tradesCount > 0
+                                    ? `${row.winRatePct}% · ${row.profitFactor.toFixed(2)}`
+                                    : "—"}
+                                </TableCell>
+                                <TableCell className="text-right font-mono text-xs tabular-nums">
+                                  {row.maxDrawdownPct.toFixed(2)}%
+                                </TableCell>
+                                <TableCell
+                                  className={`text-right font-mono font-semibold tabular-nums ${
+                                    row.returnPct >= 0
+                                      ? "text-emerald-700 dark:text-emerald-400"
+                                      : "text-destructive"
+                                  }`}
+                                >
+                                  {row.returnPct >= 0 ? "+" : ""}
+                                  {row.returnPct.toFixed(2)}%
+                                </TableCell>
+                                <TableCell className="text-right font-mono tabular-nums">
+                                  {formatUsd(row.equityUsd)}
+                                </TableCell>
+                              </TableRow>
+                            ))}
+                          </TableBody>
+                        </Table>
+                      </div>
+
+                      {/* Mobile <768px Stacked Cards */}
+                      <div className="space-y-2.5 md:hidden">
                         {filteredStandings.map((row) => (
-                          <TableRow
+                          <div
                             key={`${row.rank}-${row.handle}`}
-                            className={row.isSelf ? "bg-primary/5 font-semibold" : ""}
+                            className={`space-y-2 rounded-xl border p-3 text-xs ${
+                              row.isSelf
+                                ? "border-primary/40 bg-primary/5"
+                                : "border-border/80 bg-muted/20"
+                            }`}
                           >
-                            <TableCell className="font-mono tabular-nums">
-                              #{row.rank}
-                            </TableCell>
-                            <TableCell>
-                              <span>{row.handle}</span>
-                            </TableCell>
-                            <TableCell className="font-mono text-xs text-muted-foreground">
-                              {row.country}
-                            </TableCell>
-                            <TableCell className="text-right font-mono text-xs tabular-nums">
-                              {row.tradesCount > 0
-                                ? `${row.winRatePct}% · ${row.profitFactor.toFixed(2)}`
-                                : "—"}
-                            </TableCell>
-                            <TableCell className="text-right font-mono text-xs tabular-nums">
-                              {row.maxDrawdownPct.toFixed(2)}%
-                            </TableCell>
-                            <TableCell
-                              className={`text-right font-mono font-semibold tabular-nums ${
-                                row.returnPct >= 0
-                                  ? "text-emerald-700 dark:text-emerald-400"
-                                  : "text-destructive"
-                              }`}
-                            >
-                              {row.returnPct >= 0 ? "+" : ""}
-                              {row.returnPct.toFixed(2)}%
-                            </TableCell>
-                            <TableCell className="text-right font-mono tabular-nums">
-                              {formatUsd(row.equityUsd)}
-                            </TableCell>
-                          </TableRow>
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="flex items-center gap-2">
+                                <span className="font-mono text-sm font-bold text-foreground">
+                                  #{row.rank}
+                                </span>
+                                <span className="font-semibold text-foreground">{row.handle}</span>
+                                <span className="font-mono text-[11px] text-muted-foreground">
+                                  {row.country}
+                                </span>
+                              </div>
+                              <span
+                                className={`font-mono text-sm font-semibold tabular-nums ${
+                                  row.returnPct >= 0
+                                    ? "text-emerald-700 dark:text-emerald-400"
+                                    : "text-destructive"
+                                }`}
+                              >
+                                {row.returnPct >= 0 ? "+" : ""}
+                                {row.returnPct.toFixed(2)}%
+                              </span>
+                            </div>
+                            <div className="grid grid-cols-3 gap-2 font-mono text-[11px] text-muted-foreground tabular-nums">
+                              <div>
+                                Equity: <span className="text-foreground">{formatUsd(row.equityUsd)}</span>
+                              </div>
+                              <div>
+                                Max DD: <span className="text-foreground">{row.maxDrawdownPct.toFixed(2)}%</span>
+                              </div>
+                              <div className="text-right">
+                                {row.tradesCount > 0 ? `${row.winRatePct}% · PF ${row.profitFactor.toFixed(2)}` : "—"}
+                              </div>
+                            </div>
+                          </div>
                         ))}
-                      </TableBody>
-                    </Table>
+                      </div>
+                    </>
                   )}
                 </CardContent>
               </Card>

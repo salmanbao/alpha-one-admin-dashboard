@@ -5,6 +5,16 @@ import { usePlatform } from "@/lib/platform/platform-context";
 import { makeTermResolver } from "@/lib/platform/terminology";
 import { getTenantAffiliates, affiliateCampaigns, type Affiliate, type AffiliateCampaign } from "@/lib/platform/mock-data";
 import { payCommission, useAffiliatePayouts } from "@/modules/affiliates/affiliate-payouts-store";
+import {
+  decideAffiliateWithdrawal,
+  updateIbTierConfig,
+  updateSelfReferralStatus,
+  useAffiliateIbState,
+  type AffiliateWithdrawalRequest,
+  type CommissionModel,
+  type IbTierConfig,
+  type SelfReferralFraudAlert,
+} from "@/modules/affiliates/affiliate-ib-store";
 import { exportToCsv } from "@/lib/platform/export-utils";
 import { loadDemoState, saveDemoState } from "@/lib/platform/demo-persistence";
 import { demoAffiliateKpisSchema, type DemoAffiliateKpi } from "@/lib/platform/validation";
@@ -30,10 +40,30 @@ import {
   MousePointerClick,
   Plus,
   X,
+  GitFork,
+  ShieldAlert,
+  SlidersHorizontal,
+  CheckCircle2,
+  PauseCircle,
+  XCircle,
+  ChevronRight,
+  ChevronDown,
+  Wallet,
 } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import {
   Dialog,
   DialogContent,
@@ -166,7 +196,9 @@ export function AffiliatesListPage() {
   const { runtime } = usePlatform();
   const tid = runtime.tenant?.id ?? "platform";
   const currency = runtime.tenant?.currency ?? "USD";
+  const actor = runtime.user?.name ?? "Affiliate Ops";
   const aff = getTenantAffiliates(tid);
+  const ibState = useAffiliateIbState();
 
   // PRD §4.18 affiliate lifecycle (approve / suspend / commission rate)
   // lives in session state so the table reflects each decision instantly.
@@ -174,6 +206,18 @@ export function AffiliatesListPage() {
   const [rates, setRates] = React.useState<Record<string, number>>({});
   const [rateTarget, setRateTarget] = React.useState<Affiliate | null>(null);
   const [rateValue, setRateValue] = React.useState("25");
+  const [editingTier, setEditingTier] = React.useState<IbTierConfig | null>(null);
+  const [expandedMasters, setExpandedMasters] = React.useState<Record<string, boolean>>({
+    "ib-master-1": true,
+    "ib-master-2": true,
+  });
+  const [expandedSubs, setExpandedSubs] = React.useState<Record<string, boolean>>({
+    "ib-sub-1": true,
+  });
+
+  const openFraudCount = ibState.fraudAlerts.filter(
+    (f) => f.status === "open" || f.status === "investigating",
+  ).length;
 
   const items = aff.map((a) => ({ ...a, status: statusOverrides[a.id] ?? a.status }));
 
@@ -245,19 +289,400 @@ export function AffiliatesListPage() {
     },
   ];
 
+  const handleSaveTier = () => {
+    if (!editingTier) return;
+    updateIbTierConfig(
+      editingTier.id,
+      {
+        label: editingTier.label,
+        model: editingTier.model,
+        cpaUsd: editingTier.cpaUsd,
+        recurringRevSharePct: editingTier.recurringRevSharePct,
+        subIbOverridePct: editingTier.subIbOverridePct,
+        minMonthlyConversions: editingTier.minMonthlyConversions,
+        payoutWindowDays: editingTier.payoutWindowDays,
+      },
+      actor,
+    );
+    toast({
+      title: `${editingTier.label} updated`,
+      description: `Model: ${editingTier.model.toUpperCase()} · CPA $${editingTier.cpaUsd} · Rev-Share ${editingTier.recurringRevSharePct}% · Sub-IB Override ${editingTier.subIbOverridePct}%.`,
+    });
+    setEditingTier(null);
+  };
+
   return (
     <Page>
-      <PageHeader title="Affiliates" description="All affiliate partners for this tenant." icon={Users} />
+      <PageHeader
+        title="Affiliates & IB Partner Console"
+        description="Partner directory, CPA / Recurring Rev-Share / Hybrid tier rules, multi-tier IB referral trees, and self-referral IP fraud detection."
+        icon={Users}
+      />
       <PageContent>
-        <DataTable
-          columns={columns}
-          data={items}
-          rowKey={(a) => a.id}
-          searchableText={(a) => `${a.name} ${a.code} ${a.tier} ${a.status}`}
-          searchPlaceholder="Search affiliates…"
-          emptyTitle="No affiliates"
-          emptyDescription="This tenant has no affiliate partners yet."
-        />
+        <Tabs defaultValue="directory" className="space-y-4">
+          <TabsList className="flex h-auto flex-wrap justify-start gap-1 bg-muted/60 p-1">
+            <TabsTrigger value="directory" className="gap-1.5 text-xs">
+              <Users className="h-3.5 w-3.5" /> Partner Directory ({items.length})
+            </TabsTrigger>
+            <TabsTrigger value="tiers" className="gap-1.5 text-xs">
+              <SlidersHorizontal className="h-3.5 w-3.5" /> CPA &amp; Rev-Share Tiers
+            </TabsTrigger>
+            <TabsTrigger value="tree" className="gap-1.5 text-xs">
+              <GitFork className="h-3.5 w-3.5" /> IB Referral Tree
+            </TabsTrigger>
+            <TabsTrigger value="fraud" className="gap-1.5 text-xs">
+              <ShieldAlert className="h-3.5 w-3.5 text-rose-600" /> Self-Referral IP Fraud
+              {openFraudCount > 0 ? (
+                <Badge variant="destructive" className="ml-1 h-4 px-1.5 text-[10px]">
+                  {openFraudCount}
+                </Badge>
+              ) : null}
+            </TabsTrigger>
+          </TabsList>
+
+          {/* Tab 1: Partner Directory */}
+          <TabsContent value="directory">
+            <DataTable
+              columns={columns}
+              data={items}
+              rowKey={(a) => a.id}
+              searchableText={(a) => `${a.name} ${a.code} ${a.tier} ${a.status}`}
+              searchPlaceholder="Search affiliates…"
+              emptyTitle="No affiliates"
+              emptyDescription="This tenant has no affiliate partners yet."
+            />
+          </TabsContent>
+
+          {/* Tab 2: CPA vs. Recurring Revenue-Share vs. Hybrid Tiers */}
+          <TabsContent value="tiers" className="space-y-4">
+            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+              {ibState.tiers.map((tier) => (
+                <div
+                  key={tier.id}
+                  className="flex flex-col justify-between rounded-xl border bg-card p-4 shadow-xs"
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <StatusBadge tone={tierTone(tier.id)} className="capitalize">
+                        {tier.id}
+                      </StatusBadge>
+                      <Badge variant="outline" className="font-mono text-[10px] uppercase">
+                        {tier.model === "revshare" ? "Recurring Rev-Share" : tier.model === "hybrid" ? "Hybrid (CPA + Rev)" : "CPA Only"}
+                      </Badge>
+                    </div>
+                    <h3 className="mt-2 text-sm font-semibold text-foreground">{tier.label}</h3>
+                    <dl className="mt-3 space-y-1.5 text-xs">
+                      <div className="flex items-center justify-between">
+                        <dt className="text-muted-foreground">CPA per Qualified Sale</dt>
+                        <dd className="font-mono font-semibold text-foreground">
+                          {formatCurrency(tier.cpaUsd, currency)}
+                        </dd>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <dt className="text-muted-foreground">Recurring Rev-Share</dt>
+                        <dd className="font-mono font-semibold text-emerald-600 dark:text-emerald-400">
+                          {tier.recurringRevSharePct}%
+                        </dd>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <dt className="text-muted-foreground">Tier-2 Sub-IB Override</dt>
+                        <dd className="font-mono font-semibold text-foreground">
+                          {tier.subIbOverridePct}%
+                        </dd>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <dt className="text-muted-foreground">Min Monthly Conv.</dt>
+                        <dd className="font-mono text-foreground">{tier.minMonthlyConversions}</dd>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <dt className="text-muted-foreground">Payout Cycle</dt>
+                        <dd className="font-mono text-foreground">Every {tier.payoutWindowDays}d</dd>
+                      </div>
+                    </dl>
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="mt-4 w-full text-xs"
+                    onClick={() => setEditingTier({ ...tier })}
+                  >
+                    Configure Tier
+                  </Button>
+                </div>
+              ))}
+            </div>
+          </TabsContent>
+
+          {/* Tab 3: Multi-Tier IB Referral Tree */}
+          <TabsContent value="tree" className="space-y-4">
+            <div className="rounded-xl border bg-card p-4 shadow-xs">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-semibold text-foreground">
+                    Multi-Tier Introducing Broker Hierarchy
+                  </h3>
+                  <p className="text-xs text-muted-foreground">
+                    Tier 1 Master IB → Tier 2 Sub-IB → Tier 3 Referred Traders with volume, direct commission, and master override splits.
+                  </p>
+                </div>
+              </div>
+              <div className="space-y-3">
+                {ibState.referralTree.map((master) => {
+                  const isMasterOpen = expandedMasters[master.id] ?? true;
+                  return (
+                    <div key={master.id} className="rounded-lg border bg-muted/20 p-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setExpandedMasters((p) => ({ ...p, [master.id]: !isMasterOpen }))
+                          }
+                          className="flex items-center gap-2 text-left"
+                        >
+                          {isMasterOpen ? (
+                            <ChevronDown className="h-4 w-4 text-muted-foreground" />
+                          ) : (
+                            <ChevronRight className="h-4 w-4 text-muted-foreground" />
+                          )}
+                          <Badge className="text-[10px]">Tier 1 Master IB</Badge>
+                          <span className="text-sm font-semibold text-foreground">{master.name}</span>
+                          <span className="font-mono text-xs text-muted-foreground">({master.code})</span>
+                          <StatusBadge tone={tierTone(master.tier)} className="capitalize">
+                            {master.tier}
+                          </StatusBadge>
+                        </button>
+                        <div className="flex flex-wrap items-center gap-3 text-xs">
+                          <span>
+                            Volume: <strong className="font-mono">{formatCurrency(master.totalVolumeUsd, currency)}</strong>
+                          </span>
+                          <span>
+                            Total Comm: <strong className="font-mono text-emerald-600">{formatCurrency(master.totalCommissionUsd, currency)}</strong>
+                          </span>
+                          <span>
+                            Sub-IB Overrides: <strong className="font-mono text-amber-600">{formatCurrency(master.subIbOverrideTotalUsd, currency)}</strong>
+                          </span>
+                        </div>
+                      </div>
+
+                      {isMasterOpen ? (
+                        <div className="mt-3 space-y-2.5 border-l-2 border-primary/30 pl-4">
+                          {master.subIbs.map((sub) => {
+                            const isSubOpen = expandedSubs[sub.id] ?? false;
+                            return (
+                              <div key={sub.id} className="rounded-lg border bg-background p-3">
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setExpandedSubs((p) => ({ ...p, [sub.id]: !isSubOpen }))
+                                    }
+                                    className="flex items-center gap-2 text-left"
+                                  >
+                                    {isSubOpen ? (
+                                      <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
+                                    ) : (
+                                      <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" />
+                                    )}
+                                    <Badge variant="secondary" className="text-[10px]">Tier 2 Sub-IB</Badge>
+                                    <span className="text-xs font-semibold text-foreground">{sub.name}</span>
+                                    <span className="font-mono text-[11px] text-muted-foreground">{sub.code}</span>
+                                    <span className="text-[11px] text-muted-foreground">
+                                      · {sub.traders.length} referred traders
+                                    </span>
+                                  </button>
+                                  <div className="flex flex-wrap items-center gap-3 text-[11px]">
+                                    <span>Vol: <strong className="font-mono">{formatCurrency(sub.volumeUsd, currency)}</strong></span>
+                                    <span>Direct: <strong className="font-mono text-emerald-600">{formatCurrency(sub.directCommissionUsd, currency)}</strong></span>
+                                    <span>Master Override: <strong className="font-mono text-amber-600">{formatCurrency(sub.masterOverrideUsd, currency)}</strong></span>
+                                  </div>
+                                </div>
+
+                                {isSubOpen ? (
+                                  <div className="mt-2.5 overflow-x-auto border-t pt-2">
+                                    <table className="w-full text-left text-xs">
+                                      <thead className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                                        <tr>
+                                          <th className="py-1 pr-3">Tier 3 Referred Trader</th>
+                                          <th className="py-1 pr-3">Challenge</th>
+                                          <th className="py-1 pr-3">Signup IP</th>
+                                          <th className="py-1 pr-3 text-right">Volume</th>
+                                          <th className="py-1 text-right">Generated Comm.</th>
+                                        </tr>
+                                      </thead>
+                                      <tbody className="divide-y">
+                                        {sub.traders.map((tr) => (
+                                          <tr key={tr.id}>
+                                            <td className="py-1.5 pr-3 font-medium text-foreground">{tr.name}</td>
+                                            <td className="py-1.5 pr-3 text-muted-foreground">{tr.challengeTier}</td>
+                                            <td className="py-1.5 pr-3 font-mono text-[11px]">
+                                              {tr.signupIp}
+                                              {tr.signupIp === "203.0.113.42" ? (
+                                                <Badge variant="destructive" className="ml-1.5 h-4 px-1 text-[9px]">
+                                                  IP Match
+                                                </Badge>
+                                              ) : null}
+                                            </td>
+                                            <td className="py-1.5 pr-3 text-right font-mono">{formatCurrency(tr.volumeUsd, currency)}</td>
+                                            <td className="py-1.5 text-right font-mono text-emerald-600">{formatCurrency(tr.commissionUsd, currency)}</td>
+                                          </tr>
+                                        ))}
+                                      </tbody>
+                                    </table>
+                                  </div>
+                                ) : null}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      ) : null}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </TabsContent>
+
+          {/* Tab 4: Self-Referral IP Fraud Detection */}
+          <TabsContent value="fraud" className="space-y-3">
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+              <MetricCard label="Open Fraud Signals" value={openFraudCount} icon={ShieldAlert} tone={openFraudCount > 0 ? "negative" : "positive"} />
+              <MetricCard
+                label="Commission at Risk"
+                value={formatCurrency(
+                  ibState.fraudAlerts
+                    .filter((f) => f.status !== "cleared")
+                    .reduce((s, f) => s + f.commissionAtRiskUsd, 0),
+                  currency,
+                )}
+                icon={DollarSign}
+                tone="warning"
+              />
+              <MetricCard
+                label="Confirmed Self-Referrals"
+                value={ibState.fraudAlerts.filter((f) => f.status === "confirmed_fraud").length}
+                icon={XCircle}
+                tone="negative"
+              />
+              <MetricCard
+                label="Cleared False Positives"
+                value={ibState.fraudAlerts.filter((f) => f.status === "cleared").length}
+                icon={CheckCircle2}
+                tone="positive"
+              />
+            </div>
+
+            <div className="space-y-3">
+              {ibState.fraudAlerts.map((alert: SelfReferralFraudAlert) => (
+                <div
+                  key={alert.id}
+                  className="rounded-xl border bg-card p-4 shadow-xs space-y-3"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-mono text-xs font-bold text-foreground">{alert.id}</span>
+                        <Badge
+                          variant={alert.severity === "critical" ? "destructive" : "outline"}
+                          className="uppercase text-[10px]"
+                        >
+                          {alert.severity} risk
+                        </Badge>
+                        <StatusBadge
+                          tone={
+                            alert.status === "cleared"
+                              ? "success"
+                              : alert.status === "confirmed_fraud"
+                                ? "danger"
+                                : "warning"
+                          }
+                          className="capitalize"
+                        >
+                          {alert.status.replace("_", " ")}
+                        </StatusBadge>
+                      </div>
+                      <p className="text-sm font-semibold text-foreground">
+                        Partner {alert.affiliateName} ({alert.affiliateCode}) ↔ Referred Trader{" "}
+                        {alert.referredTraderName} ({alert.referredAccountLogin})
+                      </p>
+                    </div>
+                    <div className="text-right">
+                      <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Commission at risk</p>
+                      <p className="font-mono text-sm font-bold text-rose-600 dark:text-rose-400">
+                        {formatCurrency(alert.commissionAtRiskUsd, currency)}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="grid gap-2 rounded-lg border bg-muted/30 p-3 text-xs sm:grid-cols-3">
+                    <div>
+                      <span className="text-[10px] uppercase text-muted-foreground">Partner Login IP</span>
+                      <p className="font-mono font-semibold text-rose-600 dark:text-rose-400">{alert.affiliateLoginIp}</p>
+                    </div>
+                    <div>
+                      <span className="text-[10px] uppercase text-muted-foreground">Referred Trader IP</span>
+                      <p className="font-mono font-semibold text-rose-600 dark:text-rose-400">{alert.referredTraderIp}</p>
+                    </div>
+                    <div>
+                      <span className="text-[10px] uppercase text-muted-foreground">Shared Device Fingerprint</span>
+                      <p className="font-mono text-foreground">{alert.sharedDeviceFingerprint}</p>
+                    </div>
+                  </div>
+
+                  <ul className="space-y-1 text-xs text-muted-foreground">
+                    {alert.matchedSignals.map((sig, i) => (
+                      <li key={i} className="flex items-start gap-1.5">
+                        <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-500" />
+                        <span>{sig}</span>
+                      </li>
+                    ))}
+                  </ul>
+
+                  <div className="flex flex-wrap items-center justify-end gap-2 border-t pt-2.5">
+                    {alert.status !== "investigating" && alert.status !== "confirmed_fraud" ? (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-7 text-xs"
+                        onClick={() => {
+                          updateSelfReferralStatus(alert.id, "investigating", "Assigned to Fraud Ops for IP log review.", actor);
+                          toast({ title: "Flagged for investigation", description: `${alert.id} moved to Investigating.` });
+                        }}
+                      >
+                        Investigate
+                      </Button>
+                    ) : null}
+                    {alert.status !== "cleared" ? (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-7 text-xs text-emerald-700 dark:text-emerald-400"
+                        onClick={() => {
+                          updateSelfReferralStatus(alert.id, "cleared", "Verified distinct KYC holders on shared carrier NAT.", actor);
+                          toast({ title: "Alert cleared", description: `${alert.id} marked false positive — withdrawal gate lifted.` });
+                        }}
+                      >
+                        Clear False Positive
+                      </Button>
+                    ) : null}
+                    {alert.status !== "confirmed_fraud" ? (
+                      <Button
+                        size="sm"
+                        variant="destructive"
+                        className="h-7 text-xs"
+                        onClick={() => {
+                          updateSelfReferralStatus(alert.id, "confirmed_fraud", "Self-referral confirmed via IP + device fingerprint match; clawing back commission.", actor);
+                          toast({ title: "Self-referral confirmed", description: `${alert.affiliateName} flagged; pending withdrawals blocked.`, variant: "destructive" });
+                        }}
+                      >
+                        Confirm Self-Referral Fraud
+                      </Button>
+                    ) : null}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </TabsContent>
+        </Tabs>
 
         {/* PRD §4.18 PATCH /affiliates/:id — commission rate dialog */}
         <Dialog open={!!rateTarget} onOpenChange={(o) => !o && setRateTarget(null)}>
@@ -286,6 +711,86 @@ export function AffiliatesListPage() {
             <DialogFooter>
               <Button variant="outline" size="sm" onClick={() => setRateTarget(null)}>Cancel</Button>
               <Button size="sm" onClick={saveRate}>Save rate</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Edit IB Tier Config Dialog */}
+        <Dialog open={!!editingTier} onOpenChange={(o) => !o && setEditingTier(null)}>
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle>Configure {editingTier?.label}</DialogTitle>
+              <DialogDescription>
+                Tune CPA, recurring revenue-share %, and Tier-2 Sub-IB override percentages.
+              </DialogDescription>
+            </DialogHeader>
+            {editingTier ? (
+              <div className="space-y-3 py-1">
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold">Commission Model</Label>
+                  <Select
+                    value={editingTier.model}
+                    onValueChange={(v) =>
+                      setEditingTier((t) => (t ? { ...t, model: v as CommissionModel } : null))
+                    }
+                  >
+                    <SelectTrigger className="h-9">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="cpa">CPA Only (Flat Fee per Sale)</SelectItem>
+                      <SelectItem value="revshare">Recurring Revenue-Share (%)</SelectItem>
+                      <SelectItem value="hybrid">Hybrid (CPA + Recurring Rev-Share)</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="grid grid-cols-3 gap-3">
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-semibold">CPA ($)</Label>
+                    <Input
+                      type="number"
+                      min={0}
+                      value={editingTier.cpaUsd}
+                      onChange={(e) =>
+                        setEditingTier((t) => (t ? { ...t, cpaUsd: Number(e.target.value) || 0 } : null))
+                      }
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-semibold">Rev-Share (%)</Label>
+                    <Input
+                      type="number"
+                      min={0}
+                      max={60}
+                      value={editingTier.recurringRevSharePct}
+                      onChange={(e) =>
+                        setEditingTier((t) =>
+                          t ? { ...t, recurringRevSharePct: Number(e.target.value) || 0 } : null,
+                        )
+                      }
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-semibold">Sub-IB Override (%)</Label>
+                    <Input
+                      type="number"
+                      min={0}
+                      max={25}
+                      step={0.5}
+                      value={editingTier.subIbOverridePct}
+                      onChange={(e) =>
+                        setEditingTier((t) =>
+                          t ? { ...t, subIbOverridePct: Number(e.target.value) || 0 } : null,
+                        )
+                      }
+                    />
+                  </div>
+                </div>
+              </div>
+            ) : null}
+            <DialogFooter>
+              <Button variant="outline" size="sm" onClick={() => setEditingTier(null)}>Cancel</Button>
+              <Button size="sm" onClick={handleSaveTier}>Save Tier</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
@@ -355,13 +860,60 @@ export function AffiliateCommissionsPage() {
   const { runtime } = usePlatform();
   const tid = runtime.tenant?.id ?? "platform";
   const currency = runtime.tenant?.currency ?? "USD";
+  const actor = runtime.user?.name ?? "Finance Ops";
   const aff = getTenantAffiliates(tid);
   const paidPayouts = useAffiliatePayouts(tid);
+  const ibState = useAffiliateIbState();
   const paidIds = new Set(paidPayouts.map((p) => p.affiliateId));
   const earned = aff.reduce((s, a) => s + a.commissionEarned, 0);
   const pending = aff.reduce((s, a) => s + a.commissionPending, 0);
   const totalConversions = aff.reduce((s, a) => s + a.conversions, 0);
   const avgTicket = totalConversions > 0 ? earned / totalConversions : 0;
+
+  const [decisionTarget, setDecisionTarget] = React.useState<{
+    withdrawal: AffiliateWithdrawalRequest;
+    action: "approved" | "held" | "rejected";
+  } | null>(null);
+  const [decisionNote, setDecisionNote] = React.useState("");
+  const [fraudOverrideAck, setFraudOverrideAck] = React.useState(false);
+
+  const pendingWithdrawalsCount = ibState.withdrawals.filter(
+    (w) => w.status === "pending" || w.status === "under_review",
+  ).length;
+
+  const linkedAlertFor = (w: AffiliateWithdrawalRequest) =>
+    w.linkedFraudAlertId
+      ? ibState.fraudAlerts.find((f) => f.id === w.linkedFraudAlertId)
+      : undefined;
+
+  const activeFraudAlert = decisionTarget ? linkedAlertFor(decisionTarget.withdrawal) : undefined;
+  const hasUnresolvedFraud =
+    activeFraudAlert && activeFraudAlert.status !== "cleared";
+
+  const commitWithdrawalDecision = () => {
+    if (!decisionTarget) return;
+    if (decisionTarget.action === "approved" && hasUnresolvedFraud && !fraudOverrideAck) {
+      toast({
+        title: "Fraud warning acknowledgement required",
+        description: "Confirm override or place this withdrawal on Hold until self-referral IP fraud is cleared.",
+        variant: "destructive",
+      });
+      return;
+    }
+    decideAffiliateWithdrawal(
+      decisionTarget.withdrawal.id,
+      decisionTarget.action,
+      decisionNote,
+      actor,
+    );
+    toast({
+      title: `Withdrawal ${decisionTarget.action}`,
+      description: `${decisionTarget.withdrawal.id} (${decisionTarget.withdrawal.affiliateName} · ${formatCurrency(decisionTarget.withdrawal.amountUsd, currency)}) updated.`,
+    });
+    setDecisionTarget(null);
+    setDecisionNote("");
+    setFraudOverrideAck(false);
+  };
 
   const columns: Column<Affiliate>[] = [
     { key: "name", header: "Affiliate", cell: (a) => <span className="font-medium">{a.name}</span>, sortValue: (a) => a.name },
@@ -417,25 +969,212 @@ export function AffiliateCommissionsPage() {
     },
   ];
 
+  const withdrawalTone = (s: AffiliateWithdrawalRequest["status"]) =>
+    s === "approved" ? "success" : s === "rejected" ? "danger" : s === "held" ? "warning" : "info";
+
   return (
     <Page>
-      <PageHeader title="Commissions" description="Affiliate commission summary and ledger." icon={DollarSign} />
+      <PageHeader
+        title="Commissions & Withdrawal Queue"
+        description="Affiliate commission ledger and fraud-gated partner withdrawal approvals."
+        icon={DollarSign}
+      />
       <PageContent>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <MetricCard label="Total Earned" value={formatCurrency(earned, currency)} icon={DollarSign} tone="positive" />
           <MetricCard label="Pending Payout" value={formatCurrency(pending, currency)} icon={Target} tone="warning" />
+          <MetricCard label="Withdrawal Queue" value={pendingWithdrawalsCount} icon={Wallet} tone={pendingWithdrawalsCount > 0 ? "warning" : "positive"} />
           <MetricCard label="Avg Ticket" value={formatCurrency(avgTicket, currency)} icon={Megaphone} />
-          <MetricCard label="Active Partners" value={aff.filter((a) => a.status === "active").length} icon={Users} tone="positive" />
         </div>
-        <DataTable
-          columns={columns}
-          data={aff}
-          rowKey={(a) => a.id}
-          searchableText={(a) => `${a.name} ${a.tier} ${a.status}`}
-          searchPlaceholder="Search commissions…"
-          emptyTitle="No commissions"
-          emptyDescription="This tenant has no affiliate commission records."
-        />
+
+        <Tabs defaultValue="withdrawals" className="space-y-4">
+          <TabsList className="bg-muted/60 p-1">
+            <TabsTrigger value="withdrawals" className="gap-1.5 text-xs">
+              <Wallet className="h-3.5 w-3.5" /> Withdrawal Approval Queue
+              {pendingWithdrawalsCount > 0 ? (
+                <Badge variant="secondary" className="ml-1 h-4 px-1.5 text-[10px]">
+                  {pendingWithdrawalsCount}
+                </Badge>
+              ) : null}
+            </TabsTrigger>
+            <TabsTrigger value="ledger" className="gap-1.5 text-xs">
+              <DollarSign className="h-3.5 w-3.5" /> Partner Commission Ledger
+            </TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="withdrawals" className="space-y-3">
+            {ibState.withdrawals.map((w) => {
+              const fraud = linkedAlertFor(w);
+              const fraudOpen = fraud && fraud.status !== "cleared";
+              const actionable = w.status === "pending" || w.status === "under_review" || w.status === "held";
+              return (
+                <div
+                  key={w.id}
+                  className={`rounded-xl border bg-card p-4 shadow-xs space-y-2.5 ${fraudOpen ? "border-rose-500/40" : ""}`}
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-mono text-xs font-bold">{w.id}</span>
+                        <StatusBadge tone={withdrawalTone(w.status)} className="capitalize">
+                          {w.status.replace("_", " ")}
+                        </StatusBadge>
+                        <StatusBadge tone={tierTone(w.tier)} className="capitalize">
+                          {w.tier}
+                        </StatusBadge>
+                        {fraudOpen ? (
+                          <Badge variant="destructive" className="gap-1 text-[10px]">
+                            <ShieldAlert className="h-3 w-3" /> Self-Referral Fraud Warning ({fraud.id})
+                          </Badge>
+                        ) : null}
+                      </div>
+                      <p className="text-sm font-semibold text-foreground">
+                        {w.affiliateName} <span className="font-mono text-xs font-normal text-muted-foreground">({w.affiliateCode})</span>
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {w.method} · <span className="font-mono">{w.walletOrBank}</span> · Requested{" "}
+                        {new Date(w.requestedAt).toLocaleString()}
+                      </p>
+                    </div>
+                    <div className="text-right">
+                      <p className="font-mono text-base font-bold text-foreground">
+                        {formatCurrency(w.amountUsd, currency)}
+                      </p>
+                      {w.decidedBy ? (
+                        <p className="text-[11px] text-muted-foreground">
+                          by {w.decidedBy}
+                        </p>
+                      ) : null}
+                    </div>
+                  </div>
+
+                  {fraudOpen ? (
+                    <div className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-800 dark:text-rose-300">
+                      <strong>Fraud Gate ({fraud.severity.toUpperCase()}):</strong> Partner IP{" "}
+                      <span className="font-mono">{fraud.affiliateLoginIp}</span> matched referred trader{" "}
+                      <strong>{fraud.referredTraderName}</strong> ({formatCurrency(fraud.commissionAtRiskUsd, currency)} at risk).
+                    </div>
+                  ) : null}
+
+                  {w.decisionNote ? (
+                    <p className="text-xs text-muted-foreground">Note: {w.decisionNote}</p>
+                  ) : null}
+
+                  {actionable ? (
+                    <div className="flex flex-wrap items-center justify-end gap-2 border-t pt-2.5">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-7 gap-1 text-xs"
+                        onClick={() => {
+                          setDecisionTarget({ withdrawal: w, action: "approved" });
+                          setDecisionNote("");
+                          setFraudOverrideAck(false);
+                        }}
+                      >
+                        <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" /> Approve
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-7 gap-1 text-xs text-amber-700 dark:text-amber-400"
+                        onClick={() => {
+                          setDecisionTarget({ withdrawal: w, action: "held" });
+                          setDecisionNote("Placed on compliance hold pending IP & device review.");
+                          setFraudOverrideAck(false);
+                        }}
+                      >
+                        <PauseCircle className="h-3.5 w-3.5" /> Hold
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="destructive"
+                        className="h-7 gap-1 text-xs"
+                        onClick={() => {
+                          setDecisionTarget({ withdrawal: w, action: "rejected" });
+                          setDecisionNote("");
+                          setFraudOverrideAck(false);
+                        }}
+                      >
+                        <XCircle className="h-3.5 w-3.5" /> Reject
+                      </Button>
+                    </div>
+                  ) : null}
+                </div>
+              );
+            })}
+          </TabsContent>
+
+          <TabsContent value="ledger">
+            <DataTable
+              columns={columns}
+              data={aff}
+              rowKey={(a) => a.id}
+              searchableText={(a) => `${a.name} ${a.tier} ${a.status}`}
+              searchPlaceholder="Search commissions…"
+              emptyTitle="No commissions"
+              emptyDescription="This tenant has no affiliate commission records."
+            />
+          </TabsContent>
+        </Tabs>
+
+        {/* Withdrawal Decision Dialog */}
+        <Dialog open={!!decisionTarget} onOpenChange={(o) => !o && setDecisionTarget(null)}>
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle className="capitalize">
+                {decisionTarget?.action} withdrawal {decisionTarget?.withdrawal.id}
+              </DialogTitle>
+              <DialogDescription>
+                {decisionTarget
+                  ? `${decisionTarget.withdrawal.affiliateName} · ${formatCurrency(decisionTarget.withdrawal.amountUsd, currency)} via ${decisionTarget.withdrawal.method}`
+                  : ""}
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-3 py-1">
+              {decisionTarget?.action === "approved" && hasUnresolvedFraud && activeFraudAlert ? (
+                <div className="space-y-2 rounded-lg border border-rose-500/40 bg-rose-500/10 p-3 text-xs text-rose-800 dark:text-rose-200">
+                  <p className="font-semibold">
+                    Unresolved Self-Referral Fraud Alert ({activeFraudAlert.id})
+                  </p>
+                  <p>
+                    IP <span className="font-mono">{activeFraudAlert.affiliateLoginIp}</span> overlaps with referred trader{" "}
+                    {activeFraudAlert.referredTraderName}. Approving overrides the fraud gate and is audited.
+                  </p>
+                  <label className="flex items-center gap-2 pt-1 font-medium">
+                    <Checkbox
+                      checked={fraudOverrideAck}
+                      onCheckedChange={(v) => setFraudOverrideAck(v === true)}
+                    />
+                    I have reviewed the IP evidence and approve this override
+                  </label>
+                </div>
+              ) : null}
+              <div className="space-y-1.5">
+                <Label htmlFor="wd-note" className="text-xs font-semibold">
+                  Operator Audit Note
+                </Label>
+                <Textarea
+                  id="wd-note"
+                  rows={3}
+                  value={decisionNote}
+                  onChange={(e) => setDecisionNote(e.target.value)}
+                  placeholder="Record justification for Finance & Compliance audit trail…"
+                />
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="outline" size="sm" onClick={() => setDecisionTarget(null)}>Cancel</Button>
+              <Button
+                size="sm"
+                variant={decisionTarget?.action === "rejected" ? "destructive" : "default"}
+                onClick={commitWithdrawalDecision}
+              >
+                Confirm {decisionTarget?.action}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </PageContent>
     </Page>
   );

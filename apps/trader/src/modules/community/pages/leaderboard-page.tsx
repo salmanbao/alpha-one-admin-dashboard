@@ -572,190 +572,243 @@ export function LeaderboardPage() {
               </Button>
             </div>
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow className="border-b border-border/70 bg-muted/35 hover:bg-muted/35">
-                  <TableHead className="w-20 pl-6 text-[11px] font-semibold tracking-tight text-muted-foreground">
-                    Rank
-                  </TableHead>
-                  <TableHead className="text-[11px] font-semibold tracking-tight text-muted-foreground">
-                    Trader
-                  </TableHead>
-                  <TableHead className="text-[11px] font-semibold tracking-tight text-muted-foreground">
-                    Account Tier
-                  </TableHead>
-                  <TableHead className="text-[11px] font-semibold tracking-tight text-muted-foreground">
-                    Win / PF
-                  </TableHead>
-                  <TableHead className="text-[11px] font-semibold tracking-tight text-muted-foreground">
-                    Best Day Share
-                  </TableHead>
-                  <TableHead className="text-[11px] font-semibold tracking-tight text-muted-foreground">
-                    Return %
-                  </TableHead>
-                  <TableHead className="text-right text-[11px] font-semibold tracking-tight text-muted-foreground">
-                    Cumulative Gain
-                  </TableHead>
-                  <TableHead className="w-12 pr-6 text-right text-[11px] font-semibold tracking-tight text-muted-foreground">
-                    <span className="sr-only">Compare</span>
-                  </TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {rows.map((r) => {
-                  const returnBarPct = Math.max(
-                    6,
-                    Math.min(100, Math.round((Math.max(0, r.returnPct) / maxReturn) * 100)),
-                  );
-                  const displayName = r.handle.replace(" (You)", "");
-                  const initials = deriveInitials(displayName);
-                  const isPodium = r.rank <= 3;
+            <>
+              <div className="hidden md:block">
+                <Table>
+                  <TableHeader>
+                    <TableRow className="border-b border-border/70 bg-muted/35 hover:bg-muted/35">
+                      <TableHead className="w-20 pl-6 text-[11px] font-semibold tracking-tight text-muted-foreground">
+                        Rank
+                      </TableHead>
+                      <TableHead className="text-[11px] font-semibold tracking-tight text-muted-foreground">
+                        Trader
+                      </TableHead>
+                      <TableHead className="text-[11px] font-semibold tracking-tight text-muted-foreground">
+                        Account Tier
+                      </TableHead>
+                      <TableHead className="text-[11px] font-semibold tracking-tight text-muted-foreground">
+                        Win / PF
+                      </TableHead>
+                      <TableHead className="text-[11px] font-semibold tracking-tight text-muted-foreground">
+                        Best Day Share
+                      </TableHead>
+                      <TableHead className="text-[11px] font-semibold tracking-tight text-muted-foreground">
+                        Return %
+                      </TableHead>
+                      <TableHead className="text-right text-[11px] font-semibold tracking-tight text-muted-foreground">
+                        Cumulative Gain
+                      </TableHead>
+                      <TableHead className="w-12 pr-6 text-right text-[11px] font-semibold tracking-tight text-muted-foreground">
+                        <span className="sr-only">Compare</span>
+                      </TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {rows.map((r) => {
+                      const returnBarPct = Math.max(
+                        6,
+                        Math.min(100, Math.round((Math.max(0, r.returnPct) / maxReturn) * 100)),
+                      );
+                      const displayName = r.handle.replace(" (You)", "");
+                      const initials = deriveInitials(displayName);
+                      const isPodium = r.rank <= 3;
 
-                  return (
-                    <TableRow
-                      key={`${r.rank}-${r.handle}`}
-                      onClick={() => {
-                        if (!r.isSelf) {
-                          setSelectedTrader(r);
-                        } else {
-                          setSelectedTrader(podiumEntries[0] ?? null);
-                        }
-                      }}
-                      className={
-                        r.isSelf
-                          ? "cursor-pointer bg-emerald-500/[0.08] hover:bg-emerald-500/[0.13] dark:bg-emerald-500/[0.12] dark:hover:bg-emerald-500/[0.18]"
-                          : "cursor-pointer transition-colors hover:bg-muted/40"
-                      }
-                    >
-                      <TableCell className="pl-6 py-3.5 align-middle">
-                        <div className="flex items-center gap-1.5 font-mono text-sm font-semibold tabular-nums">
-                          {rankMedalIcon(r.rank)}
-                          <span
-                            className={
-                              r.rank === 1
-                                ? "text-amber-700 dark:text-amber-300"
-                                : r.isSelf
-                                  ? "font-bold text-primary"
-                                  : isPodium
-                                    ? "text-foreground"
-                                    : "text-muted-foreground"
+                      return (
+                        <TableRow
+                          key={`${r.rank}-${r.handle}`}
+                          onClick={() => {
+                            if (!r.isSelf) {
+                              setSelectedTrader(r);
+                            } else {
+                              setSelectedTrader(podiumEntries[0] ?? null);
                             }
-                          >
-                            #{r.rank}
-                          </span>
-                        </div>
-                      </TableCell>
-
-                      <TableCell className="py-3.5 align-middle">
-                        <div className="flex items-center gap-3">
-                          <Avatar className="h-8 w-8 shrink-0 border border-border/80">
-                            <AvatarFallback
-                              className={
-                                r.isSelf
-                                  ? "bg-primary text-[11px] font-semibold text-primary-foreground"
-                                  : isPodium
-                                    ? "bg-amber-500/15 text-[11px] font-semibold text-amber-800 dark:text-amber-300"
-                                    : "bg-muted text-[11px] font-semibold text-foreground/80"
-                              }
-                            >
-                              {initials}
-                            </AvatarFallback>
-                          </Avatar>
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
-                              <span className="truncate">{displayName}</span>
-                              {r.isSelf ? (
-                                <span className="text-xs font-semibold text-primary">
-                                  (You)
-                                </span>
-                              ) : null}
-                            </div>
-                            <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                              <span className="font-mono">{r.country}</span>
-                              <span aria-hidden="true">·</span>
-                              <span className="tabular-nums">
-                                {r.payoutsCount} {r.payoutsCount === 1 ? "payout" : "payouts"}
-                              </span>
-                            </div>
-                          </div>
-                        </div>
-                      </TableCell>
-
-                      <TableCell className="py-3.5 align-middle">
-                        <span
+                          }}
                           className={
-                            r.tier === "Funded Live"
-                              ? "text-xs font-semibold text-emerald-700 dark:text-emerald-400 whitespace-nowrap"
-                              : "text-xs font-medium text-amber-700 dark:text-amber-400 whitespace-nowrap"
+                            r.isSelf
+                              ? "cursor-pointer bg-emerald-500/[0.08] hover:bg-emerald-500/[0.13] dark:bg-emerald-500/[0.12] dark:hover:bg-emerald-500/[0.18]"
+                              : "cursor-pointer transition-colors hover:bg-muted/40"
                           }
                         >
-                          {r.tier}
-                        </span>
-                      </TableCell>
+                          <TableCell className="pl-6 py-3.5 align-middle">
+                            <div className="flex items-center gap-1.5 font-mono text-sm font-semibold tabular-nums">
+                              {rankMedalIcon(r.rank)}
+                              <span
+                                className={
+                                  r.rank === 1
+                                    ? "text-amber-700 dark:text-amber-300"
+                                    : r.isSelf
+                                      ? "font-bold text-primary"
+                                      : isPodium
+                                        ? "text-foreground"
+                                        : "text-muted-foreground"
+                                }
+                              >
+                                #{r.rank}
+                              </span>
+                            </div>
+                          </TableCell>
 
-                      <TableCell className="py-3.5 align-middle">
-                        <div className="font-mono text-xs tabular-nums">
-                          <span className="font-semibold text-foreground">{r.winRate}</span>
-                          <span className="mx-1.5 text-muted-foreground">·</span>
-                          <span className="text-muted-foreground">PF {r.profitFactor.toFixed(2)}</span>
-                        </div>
-                      </TableCell>
+                          <TableCell className="py-3.5 align-middle">
+                            <div className="flex items-center gap-3">
+                              <Avatar className="h-8 w-8 shrink-0 border border-border/80">
+                                <AvatarFallback
+                                  className={
+                                    r.isSelf
+                                      ? "bg-primary text-[11px] font-semibold text-primary-foreground"
+                                      : isPodium
+                                        ? "bg-amber-500/15 text-[11px] font-semibold text-amber-800 dark:text-amber-300"
+                                        : "bg-muted text-[11px] font-semibold text-foreground/80"
+                                  }
+                                >
+                                  {initials}
+                                </AvatarFallback>
+                              </Avatar>
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
+                                  <span className="truncate">{displayName}</span>
+                                  {r.isSelf ? (
+                                    <span className="text-xs font-semibold text-primary">
+                                      (You)
+                                    </span>
+                                  ) : null}
+                                </div>
+                                <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                                  <span className="font-mono">{r.country}</span>
+                                  <span aria-hidden="true">·</span>
+                                  <span className="tabular-nums">
+                                    {r.payoutsCount} {r.payoutsCount === 1 ? "payout" : "payouts"}
+                                  </span>
+                                </div>
+                              </div>
+                            </div>
+                          </TableCell>
 
-                      <TableCell className="py-3.5 align-middle">
+                          <TableCell className="py-3.5 align-middle">
+                            <span
+                              className={
+                                r.tier === "Funded Live"
+                                  ? "text-xs font-semibold text-emerald-700 dark:text-emerald-400 whitespace-nowrap"
+                                  : "text-xs font-medium text-amber-700 dark:text-amber-400 whitespace-nowrap"
+                              }
+                            >
+                              {r.tier}
+                            </span>
+                          </TableCell>
+
+                          <TableCell className="py-3.5 align-middle">
+                            <div className="font-mono text-xs tabular-nums">
+                              <span className="font-semibold text-foreground">{r.winRate}</span>
+                              <span className="mx-1.5 text-muted-foreground">·</span>
+                              <span className="text-muted-foreground">PF {r.profitFactor.toFixed(2)}</span>
+                            </div>
+                          </TableCell>
+
+                          <TableCell className="py-3.5 align-middle">
+                            <div className="flex items-center gap-2">
+                              <div className="h-1.5 w-14 overflow-hidden rounded-full bg-muted">
+                                <div
+                                  className={`h-full rounded-full ${
+                                    r.consistencyPct <= 33
+                                      ? "bg-emerald-600 dark:bg-emerald-400"
+                                      : "bg-amber-600 dark:bg-amber-400"
+                                  }`}
+                                  style={{ width: `${Math.min(100, r.consistencyPct * 2)}%` }}
+                                />
+                              </div>
+                              <span className="font-mono text-xs tabular-nums text-foreground">
+                                {r.consistencyPct}%
+                              </span>
+                            </div>
+                          </TableCell>
+
+                          <TableCell className="py-3.5 align-middle">
+                            <div className="flex items-center gap-2.5">
+                              <div className="hidden h-1.5 w-16 overflow-hidden rounded-full bg-muted sm:block">
+                                <div
+                                  className={`h-full rounded-full ${
+                                    r.returnPct >= 0
+                                      ? "bg-emerald-600 dark:bg-emerald-400"
+                                      : "bg-destructive"
+                                  }`}
+                                  style={{ width: `${returnBarPct}%` }}
+                                />
+                              </div>
+                              <span
+                                className={`font-mono text-sm font-semibold tabular-nums ${
+                                  r.returnPct >= 0
+                                    ? "text-emerald-700 dark:text-emerald-400"
+                                    : "text-destructive"
+                                }`}
+                              >
+                                {r.returnPct >= 0 ? "+" : ""}
+                                {r.returnPct}%
+                              </span>
+                            </div>
+                          </TableCell>
+
+                          <TableCell className="py-3.5 text-right align-middle font-mono text-sm font-semibold tabular-nums text-foreground">
+                            {formatUsd(r.profitUsd, true)}
+                          </TableCell>
+
+                          <TableCell className="pr-6 py-3.5 text-right align-middle">
+                            <ArrowLeftRight className="ml-auto h-3.5 w-3.5 text-muted-foreground" />
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              </div>
+
+              {/* Mobile <768px Stacked Cards */}
+              <div className="divide-y divide-border/70 md:hidden">
+                {rows.map((r) => {
+                  const displayName = r.handle.replace(" (You)", "");
+                  return (
+                    <button
+                      key={`${r.rank}-${r.handle}`}
+                      type="button"
+                      data-readonly-allow="true"
+                      onClick={() => setSelectedTrader(r.isSelf ? (podiumEntries[0] ?? null) : r)}
+                      className={`w-full space-y-2 p-4 text-left text-xs transition ${
+                        r.isSelf ? "bg-emerald-500/[0.08]" : "hover:bg-muted/30"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2">
-                          <div className="h-1.5 w-14 overflow-hidden rounded-full bg-muted">
-                            <div
-                              className={`h-full rounded-full ${
-                                r.consistencyPct <= 33
-                                  ? "bg-emerald-600 dark:bg-emerald-400"
-                                  : "bg-amber-600 dark:bg-amber-400"
-                              }`}
-                              style={{ width: `${Math.min(100, r.consistencyPct * 2)}%` }}
-                            />
-                          </div>
-                          <span className="font-mono text-xs tabular-nums text-foreground">
-                            {r.consistencyPct}%
-                          </span>
+                          <span className="font-mono text-sm font-bold text-foreground">#{r.rank}</span>
+                          <span className="text-sm font-semibold text-foreground">{displayName}</span>
+                          {r.isSelf ? (
+                            <span className="text-[11px] font-semibold text-primary">(You)</span>
+                          ) : null}
                         </div>
-                      </TableCell>
-
-                      <TableCell className="py-3.5 align-middle">
-                        <div className="flex items-center gap-2.5">
-                          <div className="hidden h-1.5 w-16 overflow-hidden rounded-full bg-muted sm:block">
-                            <div
-                              className={`h-full rounded-full ${
-                                r.returnPct >= 0
-                                  ? "bg-emerald-600 dark:bg-emerald-400"
-                                  : "bg-destructive"
-                              }`}
-                              style={{ width: `${returnBarPct}%` }}
-                            />
-                          </div>
-                          <span
-                            className={`font-mono text-sm font-semibold tabular-nums ${
-                              r.returnPct >= 0
-                                ? "text-emerald-700 dark:text-emerald-400"
-                                : "text-destructive"
-                            }`}
-                          >
-                            {r.returnPct >= 0 ? "+" : ""}
-                            {r.returnPct}%
-                          </span>
+                        <span
+                          className={`font-mono text-sm font-semibold tabular-nums ${
+                            r.returnPct >= 0
+                              ? "text-emerald-700 dark:text-emerald-400"
+                              : "text-destructive"
+                          }`}
+                        >
+                          {r.returnPct >= 0 ? "+" : ""}
+                          {r.returnPct}%
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-3 gap-2 font-mono text-[11px] text-muted-foreground tabular-nums">
+                        <div>
+                          {r.country} · <span className="text-foreground">{r.tier}</span>
                         </div>
-                      </TableCell>
-
-                      <TableCell className="py-3.5 text-right align-middle font-mono text-sm font-semibold tabular-nums text-foreground">
-                        {formatUsd(r.profitUsd, true)}
-                      </TableCell>
-
-                      <TableCell className="pr-6 py-3.5 text-right align-middle">
-                        <ArrowLeftRight className="ml-auto h-3.5 w-3.5 text-muted-foreground" />
-                      </TableCell>
-                    </TableRow>
+                        <div>
+                          {r.winRate} · PF {r.profitFactor.toFixed(2)}
+                        </div>
+                        <div className="text-right font-semibold text-foreground">
+                          {formatUsd(r.profitUsd, true)}
+                        </div>
+                      </div>
+                    </button>
                   );
                 })}
-              </TableBody>
-            </Table>
+              </div>
+            </>
           )}
         </CardContent>
 

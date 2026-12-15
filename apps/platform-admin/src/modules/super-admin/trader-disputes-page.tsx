@@ -5,16 +5,22 @@ import { usePlatform } from "@/lib/platform/platform-context";
 import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
 import { Card, CardContent } from "@/components/ui/card";
 import { DataTable, type Column } from "@/components/platform/data-table";
-import { usePayouts, type PlatformPayout } from "@/lib/platform/payout-store";
+import {
+  releaseComplianceHoldWithEvidence,
+  usePayouts,
+  type PlatformPayout,
+} from "@/lib/platform/payout-store";
+import { ComplianceHoldCaseDrawer } from "@/components/platform/compliance-hold-case-drawer";
 import { exportToCsv } from "@/lib/platform/export-utils";
 import { recordAudit } from "@/lib/platform/console-store";
 import { formatCurrency, StatusBadge } from "@/components/platform/status";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { toast } from "@/hooks/use-toast";
-import { Download, AlertTriangle, Scale, CheckCircle2 } from "lucide-react";
+import { Download, AlertTriangle, Scale, CheckCircle2, Gavel } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 const DISPUTE_RES_KEY = "pfaas.disputes.resolutions";
@@ -34,7 +40,9 @@ export function TraderDisputesPage() {
   const { user } = usePlatform();
   const payouts = usePayouts();
   const [selectedPayout, setSelectedPayout] = useState<PlatformPayout | null>(null);
+  const [casePayoutId, setCasePayoutId] = useState<string | null>(null);
   const [outcome, setOutcome] = useState<DisputeResolution["outcome"]>("uphold-trader");
+  const [releaseHeldOnUphold, setReleaseHeldOnUphold] = useState(true);
   const [disputeReason, setDisputeReason] = useState("");
   const [resolutions, setResolutions] = useState<Record<string, DisputeResolution>>({});
 
@@ -75,17 +83,28 @@ export function TraderDisputesPage() {
     } catch {
       /* ignore */
     }
+    let releasedHold = false;
+    if (outcome === "uphold-trader" && releaseHeldOnUphold && selectedPayout.status === "on-hold") {
+      const releaseRes = releaseComplianceHoldWithEvidence(
+        selectedPayout.id,
+        user.name,
+        `Trader dispute upheld: ${resolution.reason}`,
+      );
+      releasedHold = releaseRes.ok;
+    }
     recordAudit({
       actor: user.name,
       action: "dispute.adjudicated",
       target: selectedPayout.reference,
       tenantId: selectedPayout.tenantId,
       severity: "warning",
-      detail: `Adjudicated dispute for ${selectedPayout.reference} (${outcome}): ${resolution.reason}`,
+      detail: `Adjudicated dispute for ${selectedPayout.reference} (${outcome}${releasedHold ? " · linked compliance hold released" : ""}): ${resolution.reason}`,
     });
     toast({
       title: `Dispute adjudicated — ${selectedPayout.reference}`,
-      description: `Decision: ${outcome}. Recorded in immutable audit log.`,
+      description: releasedHold
+        ? `Decision: ${outcome}. Linked compliance hold released back to payout queue.`
+        : `Decision: ${outcome}. Recorded in immutable audit log.`,
     });
     setSelectedPayout(null);
     setDisputeReason("");
@@ -165,19 +184,30 @@ export function TraderDisputesPage() {
       key: "actions",
       header: "Actions",
       cell: (e) => (
-        <Button
-          size="sm"
-          variant="outline"
-          className="h-7 px-2 text-xs"
-          onClick={(ev) => {
-            ev.stopPropagation();
-            setSelectedPayout(e);
-            setOutcome(resolutions[e.id]?.outcome ?? "uphold-trader");
-            setDisputeReason(resolutions[e.id]?.reason ?? "");
-          }}
-        >
-          <Scale className="mr-1 h-3 w-3" /> {resolutions[e.id] ? "Review" : "Adjudicate"}
-        </Button>
+        <div className="flex items-center gap-1" onClick={(ev) => ev.stopPropagation()}>
+          {e.status === "on-hold" ? (
+            <Button
+              size="sm"
+              variant="secondary"
+              className="h-7 px-2 text-xs"
+              onClick={() => setCasePayoutId(e.id)}
+            >
+              <Gavel className="mr-1 h-3 w-3" /> Hold Case
+            </Button>
+          ) : null}
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-7 px-2 text-xs"
+            onClick={() => {
+              setSelectedPayout(e);
+              setOutcome(resolutions[e.id]?.outcome ?? "uphold-trader");
+              setDisputeReason(resolutions[e.id]?.reason ?? "");
+            }}
+          >
+            <Scale className="mr-1 h-3 w-3" /> {resolutions[e.id] ? "Review" : "Adjudicate"}
+          </Button>
+        </div>
       ),
     },
   ], [resolutions]);
@@ -244,6 +274,24 @@ export function TraderDisputesPage() {
                   {selectedPayout.holdReason && (
                     <div className="pt-1 border-t"><span className="text-muted-foreground">Hold reason: </span><span>{selectedPayout.holdReason}</span></div>
                   )}
+                  <div className="pt-2 border-t">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="h-7 w-full text-xs"
+                      onClick={() => {
+                        const targetId = selectedPayout.id;
+                        setSelectedPayout(null);
+                        setCasePayoutId(targetId);
+                      }}
+                    >
+                      <Gavel className="mr-1.5 h-3.5 w-3.5" />
+                      {selectedPayout.status === "on-hold"
+                        ? "Open Linked Hold Case & Evidence Drawer"
+                        : "Open Compliance Evidence Drawer"}
+                    </Button>
+                  </div>
                 </div>
 
                 <div className="space-y-1.5">
@@ -259,6 +307,21 @@ export function TraderDisputesPage() {
                     </SelectContent>
                   </Select>
                 </div>
+
+                {outcome === "uphold-trader" && selectedPayout.status === "on-hold" ? (
+                  <label className="flex items-start gap-2 rounded-md border border-emerald-500/30 bg-emerald-50/30 p-2.5 text-xs dark:bg-emerald-950/20">
+                    <Checkbox
+                      checked={releaseHeldOnUphold}
+                      onCheckedChange={(v) => setReleaseHeldOnUphold(v === true)}
+                      className="mt-0.5"
+                    />
+                    <span>
+                      Immediately release linked compliance hold on{" "}
+                      <strong className="font-mono">{selectedPayout.reference}</strong> in the
+                      payout store when upholding this dispute.
+                    </span>
+                  </label>
+                ) : null}
 
                 <div className="space-y-1.5">
                   <Label htmlFor="dispute-reason">Adjudication rationale (required for audit)</Label>
@@ -284,6 +347,14 @@ export function TraderDisputesPage() {
           )}
         </SheetContent>
       </Sheet>
+      <ComplianceHoldCaseDrawer
+        payoutId={casePayoutId}
+        open={casePayoutId !== null}
+        onOpenChange={(open) => {
+          if (!open) setCasePayoutId(null);
+        }}
+        actorName={user.name}
+      />
     </Page>
   );
 }

@@ -1,11 +1,14 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Activity,
+  AlertTriangle,
+  ArrowLeft,
+  ArrowUpRight,
   Award,
   BarChart3,
   Bell,
@@ -14,12 +17,16 @@ import {
   Calendar,
   CalendarClock,
   CandlestickChart,
+  Check,
+  CheckCheck,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   CreditCard,
+  Eye,
   FileSpreadsheet,
   FileText,
+  FlaskConical,
   Gauge,
   HelpCircle,
   History,
@@ -34,6 +41,7 @@ import {
   Menu,
   Moon,
   Rocket,
+  RotateCcw,
   Scale,
   Search,
   Settings,
@@ -50,9 +58,17 @@ import {
   UserCheck,
   Users,
   Wallet,
+  X,
 } from "lucide-react";
+import {
+  clearHandoffSession,
+  getPropAdminBaseUrl,
+  hydrateIncomingHandoff,
+  type CrossAppHandoffSession,
+} from "@pfaas/platform-core";
 import { deriveInitials } from "@pfaas/platform-core/profile-helpers";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -72,12 +88,19 @@ import {
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import {
+  applyTraderDemoPersona,
   getActiveAccount,
+  markAllNotificationsRead,
+  markNotificationRead,
+  resetTraderDemoStore,
   setActiveAccountId,
   toggleTraderDarkMode,
   useTraderStore,
+  type NotificationItem,
+  type TraderDemoPersona,
 } from "@/lib/trader-store";
 import { formatUsd, phaseLabel } from "@/components/trader/shared";
 import { formatAccountTriggerMeta, resolveHeaderBreadcrumb } from "./header-helpers";
@@ -249,9 +272,61 @@ function SidebarContent({
   );
 }
 
+type InboxTab = "all" | "risk" | "payout" | "account" | "news";
+
+const INBOX_TABS: Array<{ id: InboxTab; label: string }> = [
+  { id: "all", label: "All" },
+  { id: "risk", label: "Risk Breaches" },
+  { id: "payout", label: "Payout Requests" },
+  { id: "account", label: "KYC / Account" },
+  { id: "news", label: "News / System" },
+];
+
+function matchesInboxTab(item: NotificationItem, tab: InboxTab): boolean {
+  if (tab === "all") return true;
+  if (tab === "news") return item.category === "news" || item.category === "system";
+  return item.category === tab;
+}
+
+const handoffListeners = new Set<() => void>();
+let handoffSnapshot: CrossAppHandoffSession | null = null;
+let handoffHydrated = false;
+
+function subscribeHandoff(cb: () => void): () => void {
+  handoffListeners.add(cb);
+  if (typeof window !== "undefined" && !handoffHydrated) {
+    handoffHydrated = true;
+    const incoming = hydrateIncomingHandoff();
+    if (incoming) {
+      handoffSnapshot = incoming;
+      queueMicrotask(() => {
+        handoffListeners.forEach((fn) => fn());
+      });
+    }
+  }
+  return () => {
+    handoffListeners.delete(cb);
+  };
+}
+
+function getHandoffSnapshot(): CrossAppHandoffSession | null {
+  return handoffSnapshot;
+}
+
+function getHandoffServerSnapshot(): CrossAppHandoffSession | null {
+  return null;
+}
+
+function dismissHandoffSession(): void {
+  clearHandoffSession();
+  handoffSnapshot = null;
+  handoffListeners.forEach((fn) => fn());
+}
+
 export function TraderShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() || "/dashboard";
   const router = useRouter();
+  const { toast } = useToast();
   const store = useTraderStore();
   const activeAccount = getActiveAccount(store);
   const [collapsed, setCollapsed] = useState(false);
@@ -259,6 +334,13 @@ export function TraderShell({ children }: { children: React.ReactNode }) {
   const [cmdOpen, setCmdOpen] = useState(false);
   const [cmdQuery, setCmdQuery] = useState("");
   const [copilotOpen, setCopilotOpen] = useState(false);
+  const [inboxOpen, setInboxOpen] = useState(false);
+  const [inboxTab, setInboxTab] = useState<InboxTab>("all");
+  const handoff = useSyncExternalStore(
+    subscribeHandoff,
+    getHandoffSnapshot,
+    getHandoffServerSnapshot,
+  );
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -311,8 +393,90 @@ export function TraderShell({ children }: { children: React.ReactNode }) {
   }
 
   const unreadCount = store.notifications.filter((n) => !n.read).length;
+  const filteredInbox = store.notifications.filter((n) => matchesInboxTab(n, inboxTab));
   const breadcrumb = resolveHeaderBreadcrumb(pathname, NAV_GROUPS);
   const accountMeta = formatAccountTriggerMeta(activeAccount);
+  const isReadOnlyViewAs = Boolean(handoff && handoff.source === "prop-admin" && handoff.readOnly);
+
+  const handleApplyPersona = (persona: TraderDemoPersona) => {
+    applyTraderDemoPersona(persona);
+    const labelMap: Record<TraderDemoPersona, { title: string; desc: string; href?: string }> = {
+      phase1: {
+        title: "Phase-1 Trader Persona Active",
+        desc: "Switched to ACC-77105 ($50K Phase 1) with pending KYC state.",
+        href: "/dashboard",
+      },
+      funded: {
+        title: "Funded Trader Persona Active",
+        desc: "Switched to ACC-90210 ($200K Prime Funded) with verified KYC.",
+        href: "/dashboard",
+      },
+      breached: {
+        title: "Breached Trader Persona Active",
+        desc: "Switched to ACC-61020 ($25K Classic Breach Forensics).",
+        href: "/account-breach",
+      },
+      affiliate: {
+        title: "Affiliate Partner Persona Active",
+        desc: "Claimable referral commissions & coupon manager ready.",
+        href: "/referrals",
+      },
+    };
+    const info = labelMap[persona];
+    toast({ title: info.title, description: info.desc });
+    if (info.href && pathname !== info.href) {
+      router.push(info.href);
+    }
+  };
+
+  const handleResetDemo = () => {
+    resetTraderDemoStore();
+    toast({
+      title: "Demo data reset",
+      description: "Portal state, onboarding journey, verification draft, and lifecycle log restored.",
+    });
+  };
+
+  const handleExitViewAs = () => {
+    dismissHandoffSession();
+    toast({
+      title: "Exited Support View-As Mode",
+      description: "Interactive trader session restored.",
+    });
+  };
+
+  const handleReadOnlyClickCapture = (e: React.MouseEvent<HTMLElement>) => {
+    if (!isReadOnlyViewAs) return;
+    const target = e.target as HTMLElement | null;
+    if (!target) return;
+    if (
+      target.closest(
+        "[data-readonly-allow], a, [role='tab'], [role='menuitem'], [role='option'], [data-radix-collection-item]",
+      )
+    ) {
+      return;
+    }
+    if (target.closest("button, input[type='submit'], [role='switch'], [role='checkbox']")) {
+      e.preventDefault();
+      e.stopPropagation();
+      toast({
+        title: "Read-only support mode: mutations are disabled",
+        description: "Exit View-As mode to modify trader data or execute orders.",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const handleReadOnlySubmitCapture = (e: React.FormEvent<HTMLElement>) => {
+    if (!isReadOnlyViewAs) return;
+    e.preventDefault();
+    e.stopPropagation();
+    toast({
+      title: "Read-only support mode: mutations are disabled",
+      description: "Exit View-As mode to submit forms.",
+      variant: "destructive",
+    });
+  };
 
   return (
     <div className="flex min-h-screen w-full bg-background text-foreground">
@@ -338,6 +502,43 @@ export function TraderShell({ children }: { children: React.ReactNode }) {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col overflow-x-hidden">
+        {isReadOnlyViewAs && handoff ? (
+          <div
+            role="status"
+            className="sticky top-0 z-40 flex flex-wrap items-center justify-between gap-2 border-b border-amber-500/40 bg-amber-500/15 px-3 py-2 text-xs text-amber-950 backdrop-blur dark:bg-amber-950/60 dark:text-amber-100 md:px-6"
+          >
+            <div className="flex min-w-0 items-center gap-2">
+              <Eye className="h-3.5 w-3.5 shrink-0 text-amber-700 dark:text-amber-300" />
+              <span className="truncate font-medium">
+                <strong>Support View-As (Read-Only)</strong> — Viewing{" "}
+                {handoff.traderName || store.profile.fullName} (
+                {handoff.traderEmail || store.profile.email}) · Operator: {handoff.actorName}
+              </span>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              <a
+                href={handoff.returnUrl || getPropAdminBaseUrl()}
+                data-readonly-allow="true"
+                className="inline-flex items-center gap-1 rounded-md border border-amber-600/40 bg-background/80 px-2.5 py-1 text-[11px] font-semibold text-amber-900 transition hover:bg-background dark:text-amber-100"
+              >
+                <ArrowLeft className="h-3 w-3" />
+                Return to Prop Admin
+              </a>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                data-readonly-allow="true"
+                onClick={handleExitViewAs}
+                className="h-6 border-amber-600/40 bg-amber-600/15 px-2 text-[11px] font-semibold text-amber-950 hover:bg-amber-600/25 dark:text-amber-100"
+              >
+                <X className="mr-1 h-3 w-3" />
+                Exit View-As
+              </Button>
+            </div>
+          </div>
+        ) : null}
+
         <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-2 border-b border-border/70 bg-background/95 px-3 backdrop-blur sm:gap-4 sm:px-4 md:px-6 lg:gap-6">
           <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
             <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
@@ -435,6 +636,73 @@ export function TraderShell({ children }: { children: React.ReactNode }) {
               <Search className="h-4 w-4" />
             </Button>
 
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  data-readonly-allow="true"
+                  className="h-8 gap-1.5 border-border/70 bg-card/60 px-2 text-xs font-medium text-muted-foreground shadow-none hover:bg-card hover:text-foreground"
+                  aria-label="Demo persona and reset menu"
+                  title="Demo Personas & Reset"
+                >
+                  <FlaskConical className="h-3.5 w-3.5 text-primary" />
+                  <span className="hidden lg:inline">Demo</span>
+                  <ChevronDown className="h-3 w-3 opacity-60" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-64">
+                <DropdownMenuLabel className="text-xs font-semibold">
+                  Switch Demo Persona
+                </DropdownMenuLabel>
+                <DropdownMenuItem onClick={() => handleApplyPersona("phase1")}>
+                  <Target className="mr-2 h-3.5 w-3.5 text-amber-600" />
+                  <div className="flex flex-col">
+                    <span className="text-xs font-medium">Phase-1 Trader</span>
+                    <span className="text-[10px] text-muted-foreground">
+                      ACC-77105 · Evaluation · KYC Pending
+                    </span>
+                  </div>
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => handleApplyPersona("funded")}>
+                  <ShieldCheck className="mr-2 h-3.5 w-3.5 text-emerald-600" />
+                  <div className="flex flex-col">
+                    <span className="text-xs font-medium">Funded Trader</span>
+                    <span className="text-[10px] text-muted-foreground">
+                      ACC-90210 · $200K Live · KYC Verified
+                    </span>
+                  </div>
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => handleApplyPersona("breached")}>
+                  <AlertTriangle className="mr-2 h-3.5 w-3.5 text-destructive" />
+                  <div className="flex flex-col">
+                    <span className="text-xs font-medium">Breached Trader</span>
+                    <span className="text-[10px] text-muted-foreground">
+                      ACC-61020 · Forensics &amp; Reset Flow
+                    </span>
+                  </div>
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => handleApplyPersona("affiliate")}>
+                  <Users className="mr-2 h-3.5 w-3.5 text-primary" />
+                  <div className="flex flex-col">
+                    <span className="text-xs font-medium">Affiliate Partner</span>
+                    <span className="text-[10px] text-muted-foreground">
+                      ACC-90210 · Claimable Commissions
+                    </span>
+                  </div>
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  onClick={handleResetDemo}
+                  className="text-destructive focus:text-destructive"
+                >
+                  <RotateCcw className="mr-2 h-3.5 w-3.5" />
+                  Reset Mock Data (1-Click)
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+
             <Button
               type="button"
               variant="ghost"
@@ -447,21 +715,189 @@ export function TraderShell({ children }: { children: React.ReactNode }) {
               <Sparkles className="h-4 w-4" />
             </Button>
 
-            <Button
-              variant="ghost"
-              size="icon"
-              className="relative h-8 w-8 text-muted-foreground hover:text-foreground"
-              asChild
-            >
-              <Link href="/notification-center" aria-label="Notifications" title="Notifications">
-                <Bell className="h-4 w-4" />
-                {unreadCount > 0 ? (
-                  <span className="absolute right-1 top-1 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-primary px-1 text-[9px] font-semibold leading-none text-primary-foreground">
-                    {unreadCount}
-                  </span>
-                ) : null}
-              </Link>
-            </Button>
+            <Sheet open={inboxOpen} onOpenChange={setInboxOpen}>
+              <SheetTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  data-readonly-allow="true"
+                  className="relative h-8 w-8 text-muted-foreground hover:text-foreground"
+                  aria-label="Open notifications inbox"
+                  title="Notifications Inbox"
+                >
+                  <Bell className="h-4 w-4" />
+                  {unreadCount > 0 ? (
+                    <span className="absolute right-1 top-1 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-primary px-1 text-[9px] font-semibold leading-none text-primary-foreground">
+                      {unreadCount}
+                    </span>
+                  ) : null}
+                </Button>
+              </SheetTrigger>
+              <SheetContent side="right" className="flex w-full flex-col p-0 sm:max-w-md">
+                <SheetHeader className="border-b border-border/70 px-5 py-4">
+                  <div className="flex items-center justify-between gap-2 pr-6">
+                    <SheetTitle className="flex items-center gap-2 text-base">
+                      <Bell className="h-4 w-4 text-primary" />
+                      Notifications
+                      {unreadCount > 0 ? (
+                        <Badge variant="secondary" className="font-mono text-[11px]">
+                          {unreadCount} unread
+                        </Badge>
+                      ) : null}
+                    </SheetTitle>
+                    {unreadCount > 0 ? (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="h-7 px-2 text-xs text-primary"
+                        onClick={() => {
+                          markAllNotificationsRead();
+                          toast({ title: "All notifications marked as read" });
+                        }}
+                      >
+                        <CheckCheck className="mr-1 h-3.5 w-3.5" />
+                        Mark all read
+                      </Button>
+                    ) : null}
+                  </div>
+                  <div className="flex flex-wrap gap-1 pt-2" role="tablist" aria-label="Notification categories">
+                    {INBOX_TABS.map((tab) => {
+                      const tabUnread = store.notifications.filter(
+                        (n) => !n.read && matchesInboxTab(n, tab.id),
+                      ).length;
+                      const active = inboxTab === tab.id;
+                      return (
+                        <button
+                          key={tab.id}
+                          type="button"
+                          role="tab"
+                          aria-selected={active}
+                          data-readonly-allow="true"
+                          onClick={() => setInboxTab(tab.id)}
+                          className={cn(
+                            "inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium transition-colors",
+                            active
+                              ? "bg-primary text-primary-foreground"
+                              : "bg-muted/60 text-muted-foreground hover:text-foreground",
+                          )}
+                        >
+                          <span>{tab.label}</span>
+                          {tabUnread > 0 ? (
+                            <span
+                              className={cn(
+                                "rounded-full px-1 font-mono text-[10px]",
+                                active
+                                  ? "bg-primary-foreground/20 text-primary-foreground"
+                                  : "bg-primary/15 text-primary",
+                              )}
+                            >
+                              {tabUnread}
+                            </span>
+                          ) : null}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </SheetHeader>
+
+                <div className="flex-1 divide-y divide-border/60 overflow-y-auto">
+                  {filteredInbox.length === 0 ? (
+                    <div className="flex flex-col items-center justify-center gap-2 px-6 py-12 text-center">
+                      <Bell className="h-7 w-7 text-muted-foreground/40" />
+                      <p className="text-sm font-medium text-foreground">All caught up</p>
+                      <p className="text-xs text-muted-foreground">
+                        No notifications in this category right now.
+                      </p>
+                    </div>
+                  ) : (
+                    filteredInbox.map((n) => (
+                      <div
+                        key={n.id}
+                        className={cn(
+                          "flex items-start gap-3 px-5 py-3.5 transition-colors hover:bg-muted/35",
+                          !n.read && "bg-primary/[0.04]",
+                        )}
+                      >
+                        <span
+                          className={cn(
+                            "mt-1.5 h-2 w-2 shrink-0 rounded-full",
+                            n.read ? "bg-muted-foreground/25" : "bg-primary",
+                          )}
+                        />
+                        <div className="min-w-0 flex-1 space-y-1">
+                          <div className="flex items-start justify-between gap-2">
+                            <button
+                              type="button"
+                              data-readonly-allow="true"
+                              onClick={() => {
+                                if (!n.read) markNotificationRead(n.id, true);
+                                setInboxOpen(false);
+                                if (n.href) router.push(n.href);
+                              }}
+                              className="text-left text-xs font-semibold text-foreground hover:text-primary"
+                            >
+                              {n.title}
+                            </button>
+                            <span className="shrink-0 font-mono text-[10px] text-muted-foreground">
+                              {n.at}
+                            </span>
+                          </div>
+                          <p className="text-xs leading-relaxed text-muted-foreground">{n.body}</p>
+                          <div className="flex items-center justify-between gap-2 pt-1">
+                            <span className="font-mono text-[10px] uppercase tracking-wide text-muted-foreground">
+                              {n.category}
+                            </span>
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => markNotificationRead(n.id, !n.read)}
+                                className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground hover:text-foreground"
+                              >
+                                <Check className="h-3 w-3" />
+                                {n.read ? "Mark unread" : "Mark read"}
+                              </button>
+                              {n.href ? (
+                                <button
+                                  type="button"
+                                  data-readonly-allow="true"
+                                  onClick={() => {
+                                    if (!n.read) markNotificationRead(n.id, true);
+                                    setInboxOpen(false);
+                                    router.push(n.href!);
+                                  }}
+                                  className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-primary hover:underline"
+                                >
+                                  Open
+                                  <ArrowUpRight className="h-3 w-3" />
+                                </button>
+                              ) : null}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+
+                <div className="flex items-center justify-between border-t border-border/70 bg-muted/20 px-5 py-3">
+                  <Link
+                    href="/notification-preferences"
+                    onClick={() => setInboxOpen(false)}
+                    className="text-xs text-muted-foreground hover:text-foreground"
+                  >
+                    Alert Preferences
+                  </Link>
+                  <Button size="sm" variant="outline" asChild>
+                    <Link href="/notification-center" onClick={() => setInboxOpen(false)}>
+                      View Full Notification Center
+                      <ArrowUpRight className="ml-1.5 h-3.5 w-3.5" />
+                    </Link>
+                  </Button>
+                </div>
+              </SheetContent>
+            </Sheet>
 
             <span aria-hidden="true" className="mx-0.5 hidden h-4 w-px bg-border sm:block" />
 
@@ -559,7 +995,12 @@ export function TraderShell({ children }: { children: React.ReactNode }) {
           </div>
         </header>
 
-        <main id="main-content" className="min-w-0 flex-1 px-4 py-5 md:px-6 md:py-6">
+        <main
+          id="main-content"
+          onClickCapture={handleReadOnlyClickCapture}
+          onSubmitCapture={handleReadOnlySubmitCapture}
+          className="min-w-0 flex-1 px-4 py-5 md:px-6 md:py-6"
+        >
           <div className="mx-auto w-full min-w-0 max-w-7xl">{children}</div>
         </main>
 

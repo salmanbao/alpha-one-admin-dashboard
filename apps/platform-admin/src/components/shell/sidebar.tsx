@@ -84,7 +84,7 @@ const GROUP_ICONS: Record<string, LucideIcon> = {
  * tab/section without requiring a separate `params` field on
  * NavigationItem. Hrefs without `?` are passed through unchanged.
  */
-function parseHref(href: string): { view: string; params?: Record<string, string> } {
+export function parseHref(href: string): { view: string; params?: Record<string, string> } {
   const qIdx = href.indexOf("?");
   if (qIdx === -1) return { view: href };
   const view = href.slice(0, qIdx);
@@ -95,9 +95,9 @@ function parseHref(href: string): { view: string; params?: Record<string, string
 }
 
 /** Hrefs may carry `?query`; the router state never does. */
-const baseView = (href?: string) => (href ?? "").split("?")[0];
+export const baseView = (href?: string) => (href ?? "").split("?")[0];
 
-interface NavGroup {
+export interface NavGroup {
   label: string;
   icon: LucideIcon;
   items: NavigationItem[];
@@ -108,7 +108,7 @@ interface NavGroup {
  * manifest's first-appearance order (which is the intended reading order:
  * Tenant Management → Operations → Observability → …).
  */
-function groupChildren(children: NavigationItem[]): NavGroup[] {
+export function groupChildren(children: NavigationItem[]): NavGroup[] {
   const order: string[] = [];
   const byLabel = new Map<string, NavigationItem[]>();
   for (const child of children) {

@@ -31,6 +31,7 @@ const routes: RouteDefinition[] = [
   { path: "crm-contacts", viewId: "crm-contacts", label: "Contacts", permission: "crm.read", module: "crm" },
   { path: "crm-pipeline", viewId: "crm-pipeline", label: "Pipeline", permission: "crm.read", module: "crm" },
   { path: "crm-live-rules", viewId: "crm-live-rules", label: "Live Rule Changes", permission: "crm.read", module: "crm" },
+  { path: "abandoned-checkouts", viewId: "abandoned-checkouts", label: "Abandoned Checkouts & Recovery", permission: "crm.read", module: "crm" },
 ];
 
 const widgets: WidgetDefinition[] = [

@@ -1193,44 +1193,87 @@ export function EconomicCalendarPage() {
               </Button>
             </div>
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Time</TableHead>
-                  <TableHead>Currency</TableHead>
-                  <TableHead>Impact</TableHead>
-                  <TableHead>Event</TableHead>
-                  <TableHead>Forecast / Prev</TableHead>
-                  <TableHead>Rule Note</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
+            <>
+              <div className="hidden md:block">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Time</TableHead>
+                      <TableHead>Currency</TableHead>
+                      <TableHead>Impact</TableHead>
+                      <TableHead>Event</TableHead>
+                      <TableHead>Forecast / Prev</TableHead>
+                      <TableHead>Rule Note</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {events.map((ev) => (
+                      <TableRow key={ev.id}>
+                        <TableCell className="whitespace-nowrap font-mono text-xs">{ev.timeLabel}</TableCell>
+                        <TableCell className="font-mono font-semibold">{ev.currency}</TableCell>
+                        <TableCell>
+                          <Badge
+                            variant={
+                              ev.impact === "high"
+                                ? "destructive"
+                                : ev.impact === "medium"
+                                  ? "secondary"
+                                  : "outline"
+                            }
+                          >
+                            {ev.impact.toUpperCase()}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="font-medium">{ev.title}</TableCell>
+                        <TableCell className="whitespace-nowrap font-mono text-xs">
+                          {ev.forecast} / {ev.previous}
+                        </TableCell>
+                        <TableCell className="text-xs text-muted-foreground">{ev.propFirmRuleNote}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+
+              {/* Mobile <768px Stacked Cards */}
+              <div className="space-y-3 md:hidden">
                 {events.map((ev) => (
-                  <TableRow key={ev.id}>
-                    <TableCell className="whitespace-nowrap font-mono text-xs">{ev.timeLabel}</TableCell>
-                    <TableCell className="font-mono font-semibold">{ev.currency}</TableCell>
-                    <TableCell>
-                      <Badge
-                        variant={
-                          ev.impact === "high"
-                            ? "destructive"
-                            : ev.impact === "medium"
-                              ? "secondary"
-                              : "outline"
-                        }
-                      >
-                        {ev.impact.toUpperCase()}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="font-medium">{ev.title}</TableCell>
-                    <TableCell className="whitespace-nowrap font-mono text-xs">
-                      {ev.forecast} / {ev.previous}
-                    </TableCell>
-                    <TableCell className="text-xs text-muted-foreground">{ev.propFirmRuleNote}</TableCell>
-                  </TableRow>
+                  <div
+                    key={ev.id}
+                    className="space-y-2 rounded-xl border border-border/80 bg-muted/20 p-3.5 text-xs"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono text-sm font-semibold">{ev.currency}</span>
+                        <Badge
+                          variant={
+                            ev.impact === "high"
+                              ? "destructive"
+                              : ev.impact === "medium"
+                                ? "secondary"
+                                : "outline"
+                          }
+                          className="text-[10px]"
+                        >
+                          {ev.impact.toUpperCase()}
+                        </Badge>
+                      </div>
+                      <span className="font-mono text-[11px] text-muted-foreground">
+                        {ev.timeLabel}
+                      </span>
+                    </div>
+                    <div className="text-sm font-semibold text-foreground">{ev.title}</div>
+                    <div className="flex items-center justify-between font-mono text-[11px] text-muted-foreground">
+                      <span>Forecast: <strong className="text-foreground">{ev.forecast}</strong></span>
+                      <span>Prev: <strong className="text-foreground">{ev.previous}</strong></span>
+                    </div>
+                    <p className="border-t border-border/60 pt-2 text-[11px] text-muted-foreground">
+                      {ev.propFirmRuleNote}
+                    </p>
+                  </div>
                 ))}
-              </TableBody>
-            </Table>
+              </div>
+            </>
           )}
         </CardContent>
       </Card>

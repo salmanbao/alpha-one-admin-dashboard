@@ -77,6 +77,10 @@ export interface ApprovalRequest {
   payload?: unknown;
   /** Extra context for the approver's review card (runbook, severity…). */
   detail?: string;
+  /** Structured before-state snapshot for Side-by-Side Maker-Checker diff review. */
+  beforeState?: Record<string, unknown>;
+  /** Structured after-state snapshot for Side-by-Side Maker-Checker diff review. */
+  afterState?: Record<string, unknown>;
 }
 
 export type ApprovalDecisionResult =
@@ -185,6 +189,53 @@ function seedState(): ConsoleState {
         status: "pending_approval",
         origin: "production",
         detail: "Runbook TEN-04 · abuse investigation AB-118",
+        beforeState: {
+          tenant: "Gamma Futures",
+          status: "active",
+          tradingEnabled: true,
+          payoutQueue: "open",
+          activeAccounts: 12,
+        },
+        afterState: {
+          tenant: "Gamma Futures",
+          status: "suspended",
+          tradingEnabled: false,
+          payoutQueue: "frozen",
+          activeAccounts: 0,
+        },
+      },
+      {
+        id: "apr-seed-pending-contract",
+        actionKey: "tenant.contract_override",
+        actionLabel: "Override profit-split & MSA terms — Alpha Capital",
+        blastRadius: [
+          "Trader profit-split ceiling rises from 80% to 90% on funded accounts",
+          "Monthly MSA price override adjusts from $10,000 to $8,500 (−15% discount)",
+          "API quota doubles from 250,000 to 500,000 calls/day with Enterprise 24x7 SLA",
+        ],
+        initiator: { id: "op-priya", name: "Priya Shah" },
+        tenantId: "tenant-alpha",
+        createdAt: t - 2 * 60 * 1000,
+        expiresAt: t - 2 * 60 * 1000 + APPROVAL_TTL_MS,
+        status: "pending_approval",
+        origin: "production",
+        detail: "Enterprise renewal MSA-2026-AC · finance sign-off required",
+        beforeState: {
+          plan: "growth",
+          profitSplitCapPct: 80,
+          monthlyPriceOverrideUsd: 10000,
+          discountPct: 10,
+          apiCallsPerDay: 250000,
+          supportTier: "priority",
+        },
+        afterState: {
+          plan: "enterprise",
+          profitSplitCapPct: 90,
+          monthlyPriceOverrideUsd: 8500,
+          discountPct: 15,
+          apiCallsPerDay: 500000,
+          supportTier: "enterprise_24x7",
+        },
       },
       {
         id: "apr-seed-approved",
@@ -199,6 +250,16 @@ function seedState(): ConsoleState {
         approver: { id: "op-priya", name: "Priya Shah" },
         decidedAt: t - 92 * 60 * 1000,
         executedAt: t - 92 * 60 * 1000,
+        beforeState: {
+          relayRegion: "eu-west",
+          relayState: "streaming",
+          orderRoutingEnabled: true,
+        },
+        afterState: {
+          relayRegion: "eu-west",
+          relayState: "paused",
+          orderRoutingEnabled: false,
+        },
       },
       {
         id: "apr-seed-rejected",
@@ -213,6 +274,18 @@ function seedState(): ConsoleState {
         approver: { id: "op-priya", name: "Priya Shah" },
         decidedAt: t - 4.9 * 60 * 60 * 1000,
         detail: "Rejected — insufficient blast-radius justification",
+        beforeState: {
+          featureFlag: "challenge_payouts",
+          enabled: true,
+          rolloutPct: 100,
+          scope: "fleet-wide",
+        },
+        afterState: {
+          featureFlag: "challenge_payouts",
+          enabled: false,
+          rolloutPct: 0,
+          scope: "fleet-wide",
+        },
       },
     ],
     sessions: [
@@ -455,6 +528,8 @@ export function initiateApproval(input: {
   /** Provenance: "production" (default) or "demo". Demo requests never
    *  engage controls or mutate tenant state when approved. */
   origin?: "production" | "demo";
+  beforeState?: Record<string, unknown>;
+  afterState?: Record<string, unknown>;
 }): ApprovalRequest {
   const controlKey = parseControlAction(input.actionKey);
   const t = now();
@@ -472,6 +547,8 @@ export function initiateApproval(input: {
     origin,
     payload: input.payload,
     detail: input.detail,
+    beforeState: input.beforeState,
+    afterState: input.afterState,
   };
   const nextControls = controlKey && origin === "production"
     ? { ...state.controls, [controlKey]: "pending_approval" as const }

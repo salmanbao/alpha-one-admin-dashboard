@@ -14,14 +14,14 @@ import { recordAudit } from "@/lib/platform/console-store";
 import { exportToCsv } from "@/lib/platform/export-utils";
 import {
   usePayouts,
-  releasePayout,
   holdPayout,
   type PlatformPayout,
   type PlatformPayoutStatus,
 } from "@/lib/platform/payout-store";
 import { tenants as allTenants } from "@/lib/platform/mock-data";
-import { Download, AlertTriangle, Gavel, PlayCircle, Clock, Search, PauseCircle, ExternalLink } from "lucide-react";
+import { Download, AlertTriangle, Gavel, FileCheck2, Clock, Search, PauseCircle, ExternalLink } from "lucide-react";
 import { PromptDialog } from "@/components/platform/prompt-dialog";
+import { ComplianceHoldCaseDrawer } from "@/components/platform/compliance-hold-case-drawer";
 import {
   Select,
   SelectContent,
@@ -43,7 +43,7 @@ export function PayoutComplianceHoldPage() {
   const [search, setSearch] = useState("");
   const [tenantFilter, setTenantFilter] = useState("all");
   const [holdTypeFilter, setHoldTypeFilter] = useState("all");
-  const [releasing, setReleasing] = useState<PlatformPayout | null>(null);
+  const [activeCasePayoutId, setActiveCasePayoutId] = useState<string | null>(null);
   const [holding, setHolding] = useState<PlatformPayout | null>(null);
 
   const onHold = useMemo(
@@ -89,22 +89,6 @@ export function PayoutComplianceHoldPage() {
     acc[p.currency] = (acc[p.currency] || 0) + p.amount;
     return acc;
   }, {} as Record<string, number>);
-
-  function release(p: PlatformPayout, reason: string) {
-    const res = releasePayout(p.id, user.name, reason);
-    if (res.ok) {
-      toast({
-        title: `Released ${p.reference}`,
-        description: `${formatCurrency(p.amount, p.currency)} returned to queue — audited with reason.`,
-      });
-    } else {
-      toast({
-        title: "Release blocked",
-        description: res.error ?? "Payout is not on hold.",
-        variant: "destructive",
-      });
-    }
-  }
 
   function placeHold(p: PlatformPayout, reason: string) {
     const res = holdPayout(p.id, user.name, reason);
@@ -206,9 +190,9 @@ export function PayoutComplianceHoldPage() {
               size="sm"
               variant="outline"
               className="h-7 px-2 text-[10px]"
-              onClick={() => setReleasing(p)}
+              onClick={() => setActiveCasePayoutId(p.id)}
             >
-              <PlayCircle className="mr-1 h-3 w-3" /> Release
+              <FileCheck2 className="mr-1 h-3 w-3" /> Resolve Case
             </Button>
           ) : (
             <Button
@@ -292,7 +276,7 @@ export function PayoutComplianceHoldPage() {
               data={filtered}
               rowKey={(p) => p.id}
               pageSize={20}
-              onRowClick={(p) => navigate("payout-detail", { payoutId: p.id })}
+              onRowClick={(p) => setActiveCasePayoutId(p.id)}
               searchableText={(p) => `${p.reference} ${p.traderName} ${p.tenantName ?? ""}`}
               emptyTitle="No payouts on hold"
               emptyDescription="No payouts match the current filters."
@@ -312,24 +296,13 @@ export function PayoutComplianceHoldPage() {
           </ul>
         </div>
       </PageContent>
-      <PromptDialog
-        open={releasing !== null}
+      <ComplianceHoldCaseDrawer
+        payoutId={activeCasePayoutId}
+        open={activeCasePayoutId !== null}
         onOpenChange={(open) => {
-          if (!open) setReleasing(null);
+          if (!open) setActiveCasePayoutId(null);
         }}
-        title={releasing ? `Release hold on ${releasing.reference}` : "Release compliance hold"}
-        description={
-          releasing
-            ? `Returns ${formatCurrency(releasing.amount, releasing.currency)} for ${releasing.traderName} to the payout queue and logs an audit entry.`
-            : undefined
-        }
-        label="Release reason"
-        placeholder="e.g., KYC/AML re-verification passed"
-        defaultValue=""
-        confirmLabel="Release payout"
-        onConfirm={(reason) => {
-          if (releasing) release(releasing, reason);
-        }}
+        actorName={user.name}
       />
       <PromptDialog
         open={holding !== null}

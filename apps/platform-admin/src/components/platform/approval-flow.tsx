@@ -21,8 +21,10 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/platform/status";
 import { TwoFactorDialog } from "@/components/platform/two-factor-dialog";
+import { MakerCheckerDiffViewer } from "@/components/platform/maker-checker-diff-viewer";
 import { useCountdown, formatCountdown } from "@/hooks/use-countdown";
 import { usePlatform } from "@/lib/platform/platform-context";
+import { can } from "@/lib/platform/permission-engine";
 import {
   useConsoleStore,
   decideApproval,
@@ -178,6 +180,14 @@ export function ApprovalRequestCard({ request, onDecided, id }: ApprovalRequestC
           </ul>
         </div>
 
+        {request.beforeState || request.afterState ? (
+          <MakerCheckerDiffViewer
+            beforeState={request.beforeState}
+            afterState={request.afterState}
+            className="mt-3"
+          />
+        ) : null}
+
         {decisionError ? (
           <div
             className="mt-3 flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/5 p-2.5 text-xs text-destructive"
@@ -200,13 +210,13 @@ export function ApprovalRequestCard({ request, onDecided, id }: ApprovalRequestC
               )}
             </p>
             <div className="flex gap-2">
-              <Button size="sm" variant="outline" onClick={reject} disabled={decisionError !== null || !user?.permissions.includes('platform.approvals.decide')}>
+              <Button size="sm" variant="outline" onClick={reject} disabled={decisionError !== null || !can("platform.approvals.decide", user)}>
                 <XCircle className="mr-1 h-3.5 w-3.5" /> Reject
               </Button>
               <Button
                 size="sm"
                 onClick={() => { setDecisionError(null); setOtpOpen(true); }}
-                disabled={isInitiator || !user?.permissions.includes('platform.approvals.approve')}
+                disabled={isInitiator || !can("platform.approvals.approve", user)}
                 title={isInitiator ? "Self-approval is structurally denied (403)" : undefined}
               >
                 <CheckCircle2 className="mr-1 h-3.5 w-3.5" /> Approve

@@ -1129,7 +1129,7 @@ const SCORING_FACTORS: ReadonlyArray<{
 /* ------------------------------------------------------------------ */
 
 export function CrmPipelinePage() {
-  const { runtime, tenant } = usePlatform();
+  const { runtime, tenant, navigate } = usePlatform();
   const term = makeTermResolver(tenant);
   const tid = runtime.tenant?.id ?? "platform";
   const currency = runtime.tenant?.currency ?? "USD";
@@ -1198,9 +1198,14 @@ export function CrmPipelinePage() {
         description={`Kanban view of the ${term("account").toLowerCase()} → ${term("challenge")} journey. Drag cards between stages or use the per-card Move menu.`}
         icon={GitBranch}
         actions={
-          <Badge variant="secondary" className="text-xs">
-            {contacts.length} contacts
-          </Badge>
+          <div className="flex items-center gap-2">
+            <Button size="sm" variant="outline" onClick={() => navigate("abandoned-checkouts")}>
+              <ArrowRight className="mr-1 h-3.5 w-3.5" /> Abandoned Checkouts Queue
+            </Button>
+            <Badge variant="secondary" className="text-xs">
+              {contacts.length} contacts
+            </Badge>
+          </div>
         }
       />
       <PageContent>

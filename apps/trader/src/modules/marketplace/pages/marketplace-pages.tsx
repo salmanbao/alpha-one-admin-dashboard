@@ -7,8 +7,14 @@ import {
   AlertCircle,
   AlertTriangle,
   CheckCircle2,
+  Copy,
   CreditCard,
   Download,
+  Eye,
+  EyeOff,
+  KeyRound,
+  Landmark,
+  PenLine,
   RotateCcw,
   Search,
   ShieldCheck,
@@ -56,6 +62,7 @@ import {
   PageHeader,
   formatUsd,
 } from "@/components/trader/shared";
+import { QrCodeSvg } from "@/components/trader/qr-code-svg";
 
 export function MarketplacePage() {
   const [modelFilter, setModelFilter] = useState<string>("ALL");
@@ -174,7 +181,9 @@ export function MarketplacePage() {
 export function ChallengeDetailPage() {
   const params = useSearchParams();
   const plan =
-    CHALLENGE_CATALOG.find((c) => c.id === params.get("id")) ?? CHALLENGE_CATALOG[2];
+    CHALLENGE_CATALOG.find((c) => c.id === params.get("id")) ??
+    CHALLENGE_CATALOG.find((c) => c.popular) ??
+    CHALLENGE_CATALOG[0];
 
   return (
     <div className="space-y-6">
@@ -385,21 +394,40 @@ export function CheckoutPage() {
     () => 0,
   );
 
+  const defaultPopularPlan =
+    CHALLENGE_CATALOG.find((c) => c.popular) ?? CHALLENGE_CATALOG[0];
   const [planId, setPlanId] = useState(
     CHALLENGE_CATALOG.some((c) => c.id === params.get("plan"))
       ? (params.get("plan") as string)
-      : CHALLENGE_CATALOG[2].id,
+      : defaultPopularPlan.id,
   );
   const [platform, setPlatform] = useState<TradingPlatformType>("MetaTrader 5");
-  const [coupon, setCoupon] = useState("");
-  const [affiliateCode, setAffiliateCode] = useState("");
+  const [coupon, setCoupon] = useState(params.get("promo") ?? "");
+  const [affiliateCode, setAffiliateCode] = useState(params.get("ref") ?? "");
   const [currency, setCurrency] = useState("USD");
   const [addonSplit90, setAddonSplit90] = useState(false);
   const [addonNoMinDays, setAddonNoMinDays] = useState(false);
   const [addonResetProtection, setAddonResetProtection] = useState(false);
+  const [addonBiWeekly, setAddonBiWeekly] = useState(false);
 
-  const plan = CHALLENGE_CATALOG.find((c) => c.id === planId) ?? CHALLENGE_CATALOG[2];
-  const pricing = calculateCheckoutBreakdown(
+  // Mandatory e-signature state
+  const [termsAccepted, setTermsAccepted] = useState(false);
+  const [eSignName, setESignName] = useState(store.profile.fullName);
+
+  // Interactive mock payment step state
+  const [cardHolder, setCardHolder] = useState(store.profile.fullName);
+  const [cardNumber, setCardNumber] = useState("4242 •••• •••• 4242");
+  const [cardExpiry, setCardExpiry] = useState("09/29");
+  const [cardCvc, setCardCvc] = useState("842");
+  const [cryptoNetwork, setCryptoNetwork] = useState<
+    "USDT (TRC-20)" | "USDC (TRC-20)" | "USDC (ERC-20)" | "USDT (SOL)"
+  >("USDT (TRC-20)");
+  const [cryptoConfirmed, setCryptoConfirmed] = useState(false);
+  const [wireConfirmed, setWireConfirmed] = useState(false);
+  const [ewalletEmail, setEwalletEmail] = useState(store.profile.email);
+
+  const plan = CHALLENGE_CATALOG.find((c) => c.id === planId) ?? defaultPopularPlan;
+  const basePricing = calculateCheckoutBreakdown(
     plan.priceUsd,
     {
       split90: addonSplit90,
@@ -410,9 +438,31 @@ export function CheckoutPage() {
     affiliateCode,
   );
 
+  // Support Bi-weekly Payouts (+10%) add-on + affiliate custom coupons
+  const biWeeklyAddonUsd = addonBiWeekly ? Number((plan.priceUsd * 0.1).toFixed(2)) : 0;
+  const totalAddonsUsd = Number((basePricing.addonsUsd + biWeeklyAddonUsd).toFixed(2));
+  const preDiscountUsd = Number((plan.priceUsd + totalAddonsUsd).toFixed(2));
+  const matchedAffiliateCoupon = store.affiliateCoupons.find(
+    (c) => c.active && c.code.toUpperCase() === coupon.trim().toUpperCase(),
+  );
+  const effectiveDiscountPct =
+    basePricing.discountPct > 0
+      ? basePricing.discountPct
+      : matchedAffiliateCoupon
+        ? matchedAffiliateCoupon.discountPct
+        : 0;
+  const effectiveCouponCode =
+    basePricing.discountPct > 0
+      ? basePricing.couponCode
+      : matchedAffiliateCoupon
+        ? matchedAffiliateCoupon.code
+        : null;
+  const effectiveDiscountUsd = Number(((preDiscountUsd * effectiveDiscountPct) / 100).toFixed(2));
+  const effectiveSubtotalUsd = Number(Math.max(0, preDiscountUsd - effectiveDiscountUsd).toFixed(2));
+
   const methods = getActiveTraderCheckoutMethods(store.profile.tenantId, {
     currency,
-    amountUsd: pricing.subtotalUsd,
+    amountUsd: effectiveSubtotalUsd,
   });
 
   const [selectedMethodId, setSelectedMethodId] = useState<string>(
@@ -425,8 +475,46 @@ export function CheckoutPage() {
   const surchargePct = chosenMethod?.passFeeToTrader
     ? chosenMethod.traderFeeSurchargePct
     : 0;
-  const surchargeUsd = Number(((pricing.subtotalUsd * surchargePct) / 100).toFixed(2));
-  const finalTotal = Number((pricing.subtotalUsd + surchargeUsd).toFixed(2));
+  const surchargeUsd = Number(((effectiveSubtotalUsd * surchargePct) / 100).toFixed(2));
+  const finalTotal = Number((effectiveSubtotalUsd + surchargeUsd).toFixed(2));
+
+  const paymentKind: "card" | "crypto" | "wire" | "ewallet" =
+    chosenMethod?.category === "crypto" || chosenMethod?.id === "crypto"
+      ? "crypto"
+      : chosenMethod?.category === "bank" || chosenMethod?.id === "bank_transfer"
+        ? "wire"
+        : chosenMethod?.category === "ewallet"
+          ? "ewallet"
+          : "card";
+
+  const cryptoDepositAddresses: Record<typeof cryptoNetwork, string> = {
+    "USDT (TRC-20)": "TY7vApexMkt9kL2xQ4pR8mN1vC3zW6bH9",
+    "USDC (TRC-20)": "TR4mApexUsdc7pW2kL9qN5xJ8vB1cZ4fD2",
+    "USDC (ERC-20)": "0x742d35Cc6634C0532925a3b844Bc454e4438f44e",
+    "USDT (SOL)": "ApEx7mK9vQ2xR4pL8nJ5wC3zB6hF1tY9uD4sG",
+  };
+  const activeCryptoAddress = cryptoDepositAddresses[cryptoNetwork];
+  const wireReference = `APX-${store.profile.traderId.replace(/\D/g, "")}-${plan.accountSizeUsd / 1000}K`;
+
+  const copyInline = (label: string, val: string) => {
+    if (typeof navigator !== "undefined" && navigator.clipboard) {
+      navigator.clipboard.writeText(val).catch(() => {});
+    }
+    toast({ title: `${label} copied`, description: val });
+  };
+
+  const eSignValid = termsAccepted && eSignName.trim().length >= 3;
+  const paymentStepValid =
+    paymentKind === "crypto"
+      ? cryptoConfirmed
+      : paymentKind === "wire"
+        ? wireConfirmed
+        : paymentKind === "ewallet"
+          ? ewalletEmail.trim().includes("@")
+          : cardHolder.trim().length >= 2 &&
+            cardNumber.replace(/\s+/g, "").length >= 12 &&
+            cardExpiry.trim().length >= 4 &&
+            cardCvc.trim().length >= 3;
 
   const handleCheckout = (e: React.FormEvent) => {
     e.preventDefault();
@@ -446,17 +534,42 @@ export function CheckoutPage() {
       });
       return;
     }
+    if (!eSignValid) {
+      toast({
+        title: "Trading rules e-signature required",
+        description: "Accept the Trading Rules & Terms and type your full legal name to sign.",
+        variant: "destructive",
+      });
+      return;
+    }
+    if (!paymentStepValid) {
+      toast({
+        title: "Complete payment authorization",
+        description:
+          paymentKind === "crypto"
+            ? "Simulate on-chain confirmation after reviewing the deposit address."
+            : paymentKind === "wire"
+              ? "Confirm your bank wire transfer reference before continuing."
+              : "Verify your card or wallet details before submitting.",
+        variant: "destructive",
+      });
+      return;
+    }
     const result = completeChallengePurchase({
       challengeId: plan.id,
       platform,
-      paymentMethodLabel: chosenMethod.displayLabel,
+      paymentMethodLabel:
+        paymentKind === "crypto"
+          ? `${chosenMethod.displayLabel} · ${cryptoNetwork}`
+          : chosenMethod.displayLabel,
       amountPaidUsd: finalTotal,
-      discountCode: pricing.couponCode ?? undefined,
-      affiliateCode: pricing.affiliateCode ?? undefined,
+      discountCode: effectiveCouponCode ?? undefined,
+      affiliateCode: basePricing.affiliateCode ?? undefined,
       addons: {
         split90: addonSplit90,
         noMinDays: addonNoMinDays,
         resetProtection: addonResetProtection,
+        biWeeklyPayouts: addonBiWeekly,
       },
     });
     toast({
@@ -526,7 +639,7 @@ export function CheckoutPage() {
               </div>
               <div className="space-y-2.5 border-t pt-4 sm:col-span-3">
                 <div className="text-xs font-semibold text-foreground">Optional Account Upgrades</div>
-                <div className="grid gap-3 sm:grid-cols-3">
+                <div className="grid gap-3 sm:grid-cols-2">
                   <label className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-border p-3 text-xs hover:bg-muted/30">
                     <Checkbox
                       checked={addonSplit90}
@@ -535,6 +648,16 @@ export function CheckoutPage() {
                     <div className="flex-1">
                       <div className="font-semibold text-foreground">90/10 Profit Split (+15%)</div>
                       <div className="text-muted-foreground">Lock 90% payout share from your first withdrawal.</div>
+                    </div>
+                  </label>
+                  <label className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-border p-3 text-xs hover:bg-muted/30">
+                    <Checkbox
+                      checked={addonBiWeekly}
+                      onCheckedChange={(v) => setAddonBiWeekly(Boolean(v))}
+                    />
+                    <div className="flex-1">
+                      <div className="font-semibold text-foreground">Bi-weekly Payouts (+10%)</div>
+                      <div className="text-muted-foreground">Accelerated 14-day profit withdrawal cadence from Day 1.</div>
                     </div>
                   </label>
                   <label className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-border p-3 text-xs hover:bg-muted/30">
@@ -589,13 +712,17 @@ export function CheckoutPage() {
 
               {methods.length === 0 ? (
                 <div className="rounded-lg border border-destructive/40 bg-destructive/5 p-4 text-sm text-destructive">
-                  No payment methods are currently enabled for {currency} at ${pricing.subtotalUsd.toFixed(2)}. Try switching
+                  No payment methods are currently enabled for {currency} at ${effectiveSubtotalUsd.toFixed(2)}. Try switching
                   currency to USD or contact support.
                 </div>
               ) : (
                 <RadioGroup
                   value={chosenMethod?.id ?? ""}
-                  onValueChange={setSelectedMethodId}
+                  onValueChange={(nextId) => {
+                    setSelectedMethodId(nextId);
+                    setCryptoConfirmed(false);
+                    setWireConfirmed(false);
+                  }}
                   className="space-y-3"
                 >
                   {methods.map((m) => (
@@ -637,6 +764,240 @@ export function CheckoutPage() {
                   ))}
                 </RadioGroup>
               )}
+
+              {chosenMethod ? (
+                <div className="space-y-3 rounded-xl border border-border/80 bg-muted/25 p-4">
+                  <div className="flex items-center justify-between text-xs font-semibold text-foreground">
+                    <span>Payment Authorization Details · {chosenMethod.displayLabel}</span>
+                    <span className="font-mono text-primary">${finalTotal.toFixed(2)} {currency}</span>
+                  </div>
+
+                  {paymentKind === "card" ? (
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <div className="space-y-1 sm:col-span-2">
+                        <Label htmlFor="chk-card-holder" className="text-xs">Cardholder Name</Label>
+                        <Input
+                          id="chk-card-holder"
+                          value={cardHolder}
+                          onChange={(e) => setCardHolder(e.target.value)}
+                          placeholder="Full name on card"
+                        />
+                      </div>
+                      <div className="space-y-1 sm:col-span-2">
+                        <Label htmlFor="chk-card-num" className="text-xs">Card Number (Test Mode)</Label>
+                        <Input
+                          id="chk-card-num"
+                          value={cardNumber}
+                          onChange={(e) => setCardNumber(e.target.value)}
+                          placeholder="4242 4242 4242 4242"
+                          className="font-mono"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <Label htmlFor="chk-card-exp" className="text-xs">Expiry (MM/YY)</Label>
+                        <Input
+                          id="chk-card-exp"
+                          value={cardExpiry}
+                          onChange={(e) => setCardExpiry(e.target.value)}
+                          placeholder="09/29"
+                          className="font-mono"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <Label htmlFor="chk-card-cvc" className="text-xs">CVC</Label>
+                        <Input
+                          id="chk-card-cvc"
+                          value={cardCvc}
+                          onChange={(e) => setCardCvc(e.target.value)}
+                          placeholder="842"
+                          className="font-mono"
+                        />
+                      </div>
+                    </div>
+                  ) : paymentKind === "crypto" ? (
+                    <div className="space-y-3">
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <div className="space-y-1.5">
+                          <Label className="text-xs">Stablecoin &amp; Network</Label>
+                          <Select
+                            value={cryptoNetwork}
+                            onValueChange={(v) => {
+                              setCryptoNetwork(v as typeof cryptoNetwork);
+                              setCryptoConfirmed(false);
+                            }}
+                          >
+                            <SelectTrigger className="w-full">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="USDT (TRC-20)">USDT (TRC-20)</SelectItem>
+                              <SelectItem value="USDC (TRC-20)">USDC (TRC-20)</SelectItem>
+                              <SelectItem value="USDC (ERC-20)">USDC (ERC-20)</SelectItem>
+                              <SelectItem value="USDT (SOL)">USDT (Solana)</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        <div className="space-y-1.5">
+                          <Label className="text-xs">Exact Amount Due</Label>
+                          <div className="flex h-9 items-center rounded-md border border-border bg-background px-3 font-mono text-xs font-semibold">
+                            {finalTotal.toFixed(2)} {cryptoNetwork.split(" ")[0]}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-col items-center gap-4 rounded-lg border border-border/70 bg-background p-3.5 sm:flex-row">
+                        <div className="shrink-0 overflow-hidden rounded-lg border border-border p-1.5 bg-white">
+                          <QrCodeSvg
+                            value={`pay:${cryptoNetwork}:${activeCryptoAddress}?amount=${finalTotal.toFixed(2)}`}
+                            size={104}
+                            label={`${cryptoNetwork} deposit QR code`}
+                          />
+                        </div>
+                        <div className="min-w-0 flex-1 space-y-2 text-xs">
+                          <div className="font-medium text-foreground">Deposit Address ({cryptoNetwork})</div>
+                          <div className="flex items-center gap-1.5">
+                            <code className="flex-1 truncate rounded bg-muted px-2 py-1.5 font-mono text-[11px]">
+                              {activeCryptoAddress}
+                            </code>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              onClick={() => copyInline("Deposit Address", activeCryptoAddress)}
+                            >
+                              <Copy className="h-3.5 w-3.5" />
+                            </Button>
+                          </div>
+                          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                            {cryptoConfirmed ? (
+                              <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-700 dark:text-emerald-400">
+                                <CheckCircle2 className="h-4 w-4" />
+                                On-chain settlement verified (12/12 confirmations)
+                              </span>
+                            ) : (
+                              <span className="text-muted-foreground">
+                                Awaiting mock on-chain transfer confirmation…
+                              </span>
+                            )}
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant={cryptoConfirmed ? "secondary" : "default"}
+                              onClick={() => {
+                                setCryptoConfirmed(true);
+                                toast({
+                                  title: "On-chain payment detected",
+                                  description: `${finalTotal.toFixed(2)} ${cryptoNetwork} confirmed.`,
+                                });
+                              }}
+                            >
+                              {cryptoConfirmed ? "Confirmed" : "Simulate On-Chain Confirmation"}
+                            </Button>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  ) : paymentKind === "wire" ? (
+                    <div className="space-y-3 text-xs">
+                      <div className="grid gap-2 rounded-lg border border-border/70 bg-background p-3 sm:grid-cols-2">
+                        <div>
+                          <div className="text-muted-foreground">Beneficiary</div>
+                          <div className="font-semibold text-foreground">{store.profile.tenantName} Treasury Ltd.</div>
+                        </div>
+                        <div>
+                          <div className="text-muted-foreground">IBAN / Routing</div>
+                          <div className="font-mono font-semibold text-foreground">GB29 APEX 6016 1331 9268 19</div>
+                        </div>
+                        <div className="sm:col-span-2 flex items-center justify-between gap-2 border-t pt-2">
+                          <div>
+                            <div className="text-muted-foreground">Mandatory Wire Reference Code</div>
+                            <div className="font-mono text-sm font-semibold text-primary">{wireReference}</div>
+                          </div>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => copyInline("Wire Reference", wireReference)}
+                          >
+                            <Copy className="mr-1.5 h-3.5 w-3.5" />
+                            Copy Ref
+                          </Button>
+                        </div>
+                      </div>
+                      <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-border bg-background p-2.5">
+                        <Checkbox
+                          checked={wireConfirmed}
+                          onCheckedChange={(v) => setWireConfirmed(Boolean(v))}
+                        />
+                        <span className="text-foreground">
+                          <Landmark className="mr-1 inline h-3.5 w-3.5 text-primary" />
+                          I have initiated the wire transfer with reference <strong className="font-mono">{wireReference}</strong>.
+                        </span>
+                      </label>
+                    </div>
+                  ) : (
+                    <div className="space-y-1.5">
+                      <Label htmlFor="chk-ewallet" className="text-xs">E-Wallet Account Email</Label>
+                      <Input
+                        id="chk-ewallet"
+                        type="email"
+                        value={ewalletEmail}
+                        onChange={(e) => setEwalletEmail(e.target.value)}
+                        placeholder="trader@example.com"
+                      />
+                    </div>
+                  )}
+                </div>
+              ) : null}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-base">
+                <PenLine className="h-4 w-4 text-primary" />
+                3. Trading Rules &amp; Terms E-Signature
+              </CardTitle>
+              <CardDescription>
+                Required digital acknowledgement of drawdown rules, prohibited strategies, and evaluation terms.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <label className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-border bg-muted/25 p-3 text-xs">
+                <Checkbox
+                  checked={termsAccepted}
+                  onCheckedChange={(v) => setTermsAccepted(Boolean(v))}
+                  className="mt-0.5"
+                />
+                <span className="leading-relaxed text-muted-foreground">
+                  I have read and agree to the{" "}
+                  <Link href="/rules" className="font-medium text-primary underline">
+                    Trading Rules &amp; Drawdown Policy
+                  </Link>{" "}
+                  and{" "}
+                  <Link href="/terms" className="font-medium text-primary underline">
+                    Terms of Service
+                  </Link>
+                  , including daily loss limits ({plan.maxDailyLossPct}%), max drawdown ({plan.maxDrawdownPct}%), and non-refundable evaluation fee terms upon first trade execution.
+                </span>
+              </label>
+              <div className="space-y-1.5">
+                <Label htmlFor="chk-esign" className="text-xs">
+                  Type Full Legal Name to E-Sign
+                </Label>
+                <Input
+                  id="chk-esign"
+                  value={eSignName}
+                  onChange={(e) => setESignName(e.target.value)}
+                  placeholder="Enter your full name"
+                  className="font-serif italic"
+                />
+                <p className="text-[11px] text-muted-foreground">
+                  {eSignValid
+                    ? `Digitally signed as "${eSignName.trim()}" — timestamp locked on submission.`
+                    : "Check the rules acknowledgement and type your full name (min. 3 characters) to unlock payment."}
+                </p>
+              </div>
             </CardContent>
           </Card>
         </div>
@@ -686,16 +1047,16 @@ export function CheckoutPage() {
                 <span className="text-muted-foreground">Program Fee</span>
                 <span className="font-mono tabular-nums">${plan.priceUsd.toFixed(2)}</span>
               </div>
-              {pricing.addonsUsd > 0 ? (
+              {totalAddonsUsd > 0 ? (
                 <div className="flex justify-between text-muted-foreground">
                   <span>Account Add-ons</span>
-                  <span className="font-mono tabular-nums">+${pricing.addonsUsd.toFixed(2)}</span>
+                  <span className="font-mono tabular-nums">+${totalAddonsUsd.toFixed(2)}</span>
                 </div>
               ) : null}
-              {pricing.discountUsd > 0 && pricing.couponCode ? (
+              {effectiveDiscountUsd > 0 && effectiveCouponCode ? (
                 <div className="flex justify-between text-emerald-700 dark:text-emerald-400">
-                  <span>Discount ({pricing.couponCode} · {pricing.discountPct}%)</span>
-                  <span className="font-mono tabular-nums">-${pricing.discountUsd.toFixed(2)}</span>
+                  <span>Discount ({effectiveCouponCode} · {effectiveDiscountPct}%)</span>
+                  <span className="font-mono tabular-nums">-${effectiveDiscountUsd.toFixed(2)}</span>
                 </div>
               ) : null}
               {surchargeUsd > 0 ? (
@@ -709,7 +1070,11 @@ export function CheckoutPage() {
                 <span className="font-mono tabular-nums">${finalTotal.toFixed(2)}</span>
               </div>
             </div>
-            <Button type="submit" className="w-full" disabled={!chosenMethod || kycCheckoutGate}>
+            <Button
+              type="submit"
+              className="w-full"
+              disabled={!chosenMethod || kycCheckoutGate || !eSignValid || !paymentStepValid}
+            >
               <ShieldCheck className="mr-1.5 h-4 w-4" />
               Complete Purchase (${finalTotal.toFixed(2)})
             </Button>
@@ -772,9 +1137,25 @@ export function CheckoutFailurePage() {
 export function PurchaseCompletedPage() {
   const store = useTraderStore();
   const params = useSearchParams();
+  const { toast } = useToast();
+  const [showPasswords, setShowPasswords] = useState(false);
+
   const orderNumber = params.get("order");
   const purchase =
     store.purchases.find((p) => p.orderNumber === orderNumber) ?? store.purchases[0];
+  const provisionedAccount = purchase?.provisionedAccountId
+    ? store.accounts.find((a) => a.id === purchase.provisionedAccountId)
+    : undefined;
+
+  const masterPwd = provisionedAccount?.credentials?.masterPassword ?? "Apx#9042Trd!";
+  const investorPwd = provisionedAccount?.credentials?.investorPassword ?? "Inv#9042View";
+
+  const copyField = (label: string, value: string) => {
+    if (typeof navigator !== "undefined" && navigator.clipboard) {
+      navigator.clipboard.writeText(value).catch(() => {});
+    }
+    toast({ title: `${label} copied`, description: value });
+  };
 
   return (
     <div className="space-y-6">
@@ -783,31 +1164,128 @@ export function PurchaseCompletedPage() {
         description="Your trading credentials are live and synced to your workspace."
       />
       {purchase ? (
-        <Card className="border-emerald-500/40 bg-emerald-500/5">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-lg">
-              <CheckCircle2 className="h-5 w-5 text-emerald-600" />
-              Order {purchase.orderNumber} Confirmed
-            </CardTitle>
-            <CardDescription>
-              {purchase.planName} · {purchase.platform} · Paid ${purchase.amountPaidUsd.toFixed(2)} via{" "}
-              {purchase.paymentMethodLabel}
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-wrap gap-3">
-            <Button asChild>
-              <Link href={`/account-detail?id=${purchase.provisionedAccountId ?? ""}`}>
-                Inspect New Account ({purchase.provisionedAccountId})
-              </Link>
-            </Button>
-            <Button variant="outline" asChild>
-              <Link href="/trading-credentials">View Platform Credentials</Link>
-            </Button>
-            <Button variant="ghost" asChild>
-              <Link href="/dashboard">Go to Dashboard</Link>
-            </Button>
-          </CardContent>
-        </Card>
+        <div className="space-y-5">
+          <Card className="border-emerald-500/40 bg-emerald-500/5">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-lg">
+                <CheckCircle2 className="h-5 w-5 text-emerald-600" />
+                Order {purchase.orderNumber} Confirmed
+              </CardTitle>
+              <CardDescription>
+                {purchase.planName} · {purchase.platform} · Paid ${purchase.amountPaidUsd.toFixed(2)} via{" "}
+                {purchase.paymentMethodLabel}
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="flex flex-wrap gap-3">
+              <Button asChild>
+                <Link href={`/account-detail?id=${purchase.provisionedAccountId ?? ""}`}>
+                  Inspect New Account ({purchase.provisionedAccountId})
+                </Link>
+              </Button>
+              <Button variant="outline" asChild>
+                <Link href="/web-terminal">Launch Web Terminal</Link>
+              </Button>
+              <Button variant="outline" asChild>
+                <Link href="/trading-credentials">All Platform Credentials</Link>
+              </Button>
+              <Button variant="ghost" asChild>
+                <Link href="/dashboard">Go to Dashboard</Link>
+              </Button>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <KeyRound className="h-4 w-4 text-primary" />
+                  Instant Provisioned Trading Credentials
+                </CardTitle>
+                <CardDescription>
+                  Ready to log in immediately on {provisionedAccount?.platform ?? purchase.platform}.
+                </CardDescription>
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setShowPasswords((prev) => !prev)}
+              >
+                {showPasswords ? (
+                  <>
+                    <EyeOff className="mr-1.5 h-3.5 w-3.5" />
+                    Hide Passwords
+                  </>
+                ) : (
+                  <>
+                    <Eye className="mr-1.5 h-3.5 w-3.5" />
+                    Reveal Passwords
+                  </>
+                )}
+              </Button>
+            </CardHeader>
+            <CardContent>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {[
+                  {
+                    label: "Platform",
+                    value: provisionedAccount?.platform ?? purchase.platform,
+                    secret: false,
+                  },
+                  {
+                    label: "Broker Server",
+                    value:
+                      provisionedAccount?.server ??
+                      `Apex-${purchase.platform.replace(/\s+/g, "")}-01`,
+                    secret: false,
+                  },
+                  {
+                    label: "Login ID",
+                    value: provisionedAccount?.loginId ?? "59024811",
+                    secret: false,
+                  },
+                  {
+                    label: "Master Password (Trading)",
+                    value: masterPwd,
+                    secret: true,
+                  },
+                  {
+                    label: "Investor Password (Read-Only)",
+                    value: investorPwd,
+                    secret: true,
+                  },
+                  {
+                    label: "Account ID",
+                    value: purchase.provisionedAccountId ?? "ACC-NEW",
+                    secret: false,
+                  },
+                ].map((cred) => (
+                  <div
+                    key={cred.label}
+                    className="flex items-center justify-between gap-2 rounded-xl border border-border/80 bg-muted/25 px-3.5 py-2.5"
+                  >
+                    <div className="min-w-0">
+                      <div className="text-[11px] text-muted-foreground">{cred.label}</div>
+                      <div className="truncate font-mono text-xs font-semibold text-foreground">
+                        {cred.secret && !showPasswords ? "••••••••••••" : cred.value}
+                      </div>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="h-7 w-7 shrink-0"
+                      aria-label={`Copy ${cred.label}`}
+                      onClick={() => copyField(cred.label, cred.value)}
+                    >
+                      <Copy className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        </div>
       ) : null}
     </div>
   );

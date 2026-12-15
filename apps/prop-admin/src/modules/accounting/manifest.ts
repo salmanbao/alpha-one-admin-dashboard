@@ -35,6 +35,7 @@ const routes: RouteDefinition[] = [
   { path: "accounting-reconciliation", viewId: "accounting-reconciliation", label: "Reconciliation", permission: "accounting.read", module: "accounting" },
   { path: "accounting-invoices", viewId: "accounting-invoices", label: "Invoices", permission: "accounting.read", module: "accounting" },
   { path: "accounting-pl", viewId: "accounting-pl", label: "P&L Statement", permission: "accounting.read", module: "accounting" },
+  { path: "daily-cashflow-ledger", viewId: "daily-cashflow-ledger", label: "Daily Net Cash-Flow Ledger", permission: "accounting.read", module: "accounting" },
 ];
 
 const widgets: WidgetDefinition[] = [

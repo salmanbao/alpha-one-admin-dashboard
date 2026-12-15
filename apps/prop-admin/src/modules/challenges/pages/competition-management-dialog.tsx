@@ -243,13 +243,47 @@ interface EditorProps {
   onSave: (comp: Competition) => void;
 }
 
+const SYMBOL_UNIVERSE = [
+  "EURUSD",
+  "GBPUSD",
+  "USDJPY",
+  "XAUUSD",
+  "US30",
+  "NAS100",
+  "SPX500",
+  "BTCUSD",
+  "ETHUSD",
+] as const;
+
+const WIZARD_STEPS = [
+  "Basics & Schedule",
+  "Entry, Cap & Balance",
+  "Symbols & Risk Rules",
+  "Prize Tiers & Review",
+] as const;
+
 export function CompetitionEditorDialog({ open, onOpenChange, initial, nextId, onSave }: EditorProps) {
+  const [wizardStep, setWizardStep] = useState(0);
   const [templateId, setTemplateId] = useState(initial?.templateId ?? "blank");
   const [name, setName] = useState(initial?.name ?? "");
   const [tagline, setTagline] = useState(initial?.tagline ?? "");
   const [startDate, setStartDate] = useState(initial?.startDate ?? isoDate(7));
   const [endDate, setEndDate] = useState(initial?.endDate ?? isoDate(37));
-  const [pool, setPool] = useState(initial ? String(initial.prizePool) : "");
+  const [entryMode, setEntryMode] = useState<"free" | "paid">(
+    (initial?.entryFeeUsd ?? 0) > 0 ? "paid" : "free",
+  );
+  const [entryFeeUsd, setEntryFeeUsd] = useState(
+    initial?.entryFeeUsd != null ? String(initial.entryFeeUsd) : "25",
+  );
+  const [startingBalanceUsd, setStartingBalanceUsd] = useState(
+    String(initial?.startingBalanceUsd ?? 100000),
+  );
+  const [allowedSymbols, setAllowedSymbols] = useState<string[]>(
+    initial?.allowedSymbols?.length
+      ? initial.allowedSymbols
+      : ["EURUSD", "GBPUSD", "XAUUSD", "NAS100", "US30"],
+  );
+  const [pool, setPool] = useState(initial ? String(initial.prizePool) : "10000");
   const [places, setPlaces] = useState(initial ? String(initial.payoutPlaces) : "10");
   const [cap, setCap] = useState(initial?.participantCap != null ? String(initial.participantCap) : "");
   const [first, setFirst] = useState(initial?.split.first ?? 50);
@@ -264,6 +298,9 @@ export function CompetitionEditorDialog({ open, onOpenChange, initial, nextId, o
   const splitSum = first + second + third;
   const poolNum = Number(pool);
   const placesNum = Number(places);
+  const startBalNum = Number(startingBalanceUsd);
+  const entryFeeNum = entryMode === "paid" ? Number(entryFeeUsd) : 0;
+
   // Live-derived rows when the operator hasn't authored their own tiers.
   const liveTiers: OperatorPrizeTier[] = derivePrizeTiers({
     prizePool: Number.isFinite(poolNum) && poolNum >= 0 ? poolNum : 0,
@@ -273,6 +310,16 @@ export function CompetitionEditorDialog({ open, onOpenChange, initial, nextId, o
   const displayTiers: TierRow[] = tiersDirty ? tiers : rowsFromTiers(liveTiers);
   const errors = {
     name: name.trim() ? undefined : "Name is required.",
+    dates: startDate < endDate ? undefined : "End date must be after the start date.",
+    entryFee:
+      entryMode === "free" || (Number.isFinite(entryFeeNum) && entryFeeNum > 0)
+        ? undefined
+        : "Enter a positive entry fee for paid competitions.",
+    startingBalance:
+      Number.isFinite(startBalNum) && startBalNum >= 1000
+        ? undefined
+        : "Starting simulated balance must be at least $1,000.",
+    symbols: allowedSymbols.length > 0 ? undefined : "Select at least one tradable symbol.",
     pool: !pool.trim()
       ? "Prize pool is required."
       : Number.isFinite(poolNum) && poolNum >= 0
@@ -287,8 +334,14 @@ export function CompetitionEditorDialog({ open, onOpenChange, initial, nextId, o
         ? undefined
         : "Enter a whole number ≥ 1, or leave it empty (uncapped).",
     split: splitSum === 100 ? undefined : `Split must total 100% (currently ${splitSum}%).`,
-    dates: startDate < endDate ? undefined : "End date must be after the start date.",
     tiers: tierRowsError(displayTiers),
+  };
+
+  const stepValid = (s: number): boolean => {
+    if (s === 0) return !errors.name && !errors.dates;
+    if (s === 1) return !errors.entryFee && !errors.startingBalance && !errors.cap;
+    if (s === 2) return !errors.symbols;
+    return !Object.values(errors).some(Boolean);
   };
   const valid = !Object.values(errors).some(Boolean);
 
@@ -306,9 +359,14 @@ export function CompetitionEditorDialog({ open, onOpenChange, initial, nextId, o
       setThird(tpl.split.third);
       setRulesText(tpl.rules.join("\n"));
       setEndDate(isoDate(7 + tpl.days));
-      // New template → tiers follow its pool/split again.
       setTiersDirty(false);
     }
+  };
+
+  const toggleSymbol = (sym: string) => {
+    setAllowedSymbols((prev) =>
+      prev.includes(sym) ? prev.filter((s) => s !== sym) : [...prev, sym],
+    );
   };
 
   /* Prize tier row edits — materialize the derived rows on first touch. */
@@ -346,10 +404,15 @@ export function CompetitionEditorDialog({ open, onOpenChange, initial, nextId, o
       templateId,
       participants: initial?.participants ?? 0,
       participantCap: cap.trim() ? Number(cap) : undefined,
+      entryFeeUsd: entryMode === "paid" ? entryFeeNum : 0,
+      startingBalanceUsd: startBalNum,
+      allowedSymbols,
       prizePool: poolNum,
       payoutPlaces: placesNum,
       split: { first, second, third },
       prizeTiers: tiersDirty ? tiersFromRows(displayTiers) : undefined,
+      warRoomEntrants: initial?.warRoomEntrants,
+      prizeSettlement: initial?.prizeSettlement,
       startDate,
       endDate,
       rules: rulesText.split("\n").map((r) => r.trim()).filter(Boolean),
@@ -366,210 +429,369 @@ export function CompetitionEditorDialog({ open, onOpenChange, initial, nextId, o
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
+      <DialogContent className="max-h-[88vh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>{initial ? `Edit ${initial.name}` : "Create competition"}</DialogTitle>
+          <DialogTitle>
+            {initial ? `Edit ${initial.name}` : "Competition Creation Wizard"}
+          </DialogTitle>
           <DialogDescription>
-            Configure the schedule, prize pool, payout split, and rules. Templates prefill common setups.
+            Step {wizardStep + 1} of {WIZARD_STEPS.length}: {WIZARD_STEPS[wizardStep]}
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-4">
-          {/* Template */}
-          {!initial && (
-            <div className="space-y-1.5">
-              <Label className="text-xs font-semibold">Template</Label>
-              <Select value={templateId} onValueChange={applyTemplate}>
-                <SelectTrigger className="h-9">
-                  <SelectValue placeholder="Pick a template" />
-                </SelectTrigger>
-                <SelectContent>
-                  {COMPETITION_TEMPLATES.map((t) => (
-                    <SelectItem key={t.id} value={t.id}>
-                      {t.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              {COMPETITION_TEMPLATES.find((t) => t.id === templateId) && (
-                <p className="text-[11px] text-muted-foreground">
-                  {COMPETITION_TEMPLATES.find((t) => t.id === templateId)!.description}
-                </p>
-              )}
-            </div>
-          )}
-
-          {/* Name */}
-          <div className="space-y-1.5">
-            <Label className="text-xs font-semibold" htmlFor="comp-name">Competition name</Label>
-            <Input id="comp-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Profit Sprint — November" />
-            {errors.name && <p className="text-[11px] text-destructive">{errors.name}</p>}
-          </div>
-
-          {/* Tagline (trader catalog card copy) */}
-          <div className="space-y-1.5">
-            <Label className="text-xs font-semibold" htmlFor="comp-tagline">Tagline</Label>
-            <Input
-              id="comp-tagline"
-              value={tagline}
-              onChange={(e) => setTagline(e.target.value)}
-              placeholder="e.g. Highest net gain wins — steady hands beat lucky shots."
-            />
-            <p className="text-[10px] text-muted-foreground">Shown on the trader's competition card (Demo).</p>
-          </div>
-
-          {/* Window */}
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1.5">
-              <Label className="text-xs font-semibold" htmlFor="comp-start">Start date</Label>
-              <Input id="comp-start" type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
-            </div>
-            <div className="space-y-1.5">
-              <Label className="text-xs font-semibold" htmlFor="comp-end">End date</Label>
-              <Input id="comp-end" type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} />
-            </div>
-          </div>
-          {errors.dates && <p className="text-[11px] text-destructive">{errors.dates}</p>}
-
-          {/* Prizes */}
-          <div className="grid grid-cols-3 gap-3">
-            <div className="space-y-1.5">
-              <Label className="text-xs font-semibold" htmlFor="comp-pool">Prize pool (USD)</Label>
-              <Input id="comp-pool" type="number" min={0} value={pool} onChange={(e) => setPool(e.target.value)} placeholder="10000" />
-              {errors.pool && <p className="text-[11px] text-destructive">{errors.pool}</p>}
-            </div>
-            <div className="space-y-1.5">
-              <Label className="text-xs font-semibold" htmlFor="comp-places">Paid places</Label>
-              <Input id="comp-places" type="number" min={3} max={100} value={places} onChange={(e) => setPlaces(e.target.value)} />
-              {errors.places && <p className="text-[11px] text-destructive">{errors.places}</p>}
-            </div>
-            <div className="space-y-1.5">
-              <Label className="text-xs font-semibold" htmlFor="comp-cap">Participant cap</Label>
-              <Input id="comp-cap" type="number" min={1} value={cap} onChange={(e) => setCap(e.target.value)} placeholder="Uncapped" />
-              {errors.cap && <p className="text-[11px] text-destructive">{errors.cap}</p>}
-            </div>
-          </div>
-
-          {/* Payout split */}
-          <div className="space-y-1.5">
-            <Label className="text-xs font-semibold">Podium payout split (%)</Label>
-            <div className="grid grid-cols-3 gap-3">
-              <div>
-                <Input type="number" min={0} max={100} value={first} aria-label="1st place percent" onChange={(e) => setFirst(Number(e.target.value))} />
-                <p className="mt-1 text-[10px] text-muted-foreground">1st · {pool.trim() && Number.isFinite(poolNum) ? formatCurrencyValue((poolNum * first) / 100, "USD") : "—"}</p>
-              </div>
-              <div>
-                <Input type="number" min={0} max={100} value={second} aria-label="2nd place percent" onChange={(e) => setSecond(Number(e.target.value))} />
-                <p className="mt-1 text-[10px] text-muted-foreground">2nd · {pool.trim() && Number.isFinite(poolNum) ? formatCurrencyValue((poolNum * second) / 100, "USD") : "—"}</p>
-              </div>
-              <div>
-                <Input type="number" min={0} max={100} value={third} aria-label="3rd place percent" onChange={(e) => setThird(Number(e.target.value))} />
-                <p className="mt-1 text-[10px] text-muted-foreground">3rd · {pool.trim() && Number.isFinite(poolNum) ? formatCurrencyValue((poolNum * third) / 100, "USD") : "—"}</p>
-              </div>
-            </div>
-            {errors.split && <p className="text-[11px] text-destructive">{errors.split}</p>}
-          </div>
-
-          {/* Prize tiers — what the trader's prize table shows */}
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between gap-2">
-              <Label className="text-xs font-semibold">Prize tiers</Label>
-              <div className="flex items-center gap-1">
-                <Button type="button" size="sm" variant="ghost" className="h-6 px-2 text-[10px]" onClick={resetTiers} title="Regenerate the tiers from the pool and podium split">
-                  Reset from split
-                </Button>
-                <Button type="button" size="sm" variant="outline" className="h-6 px-2 text-[10px]" onClick={addTier}>
-                  <Plus className="mr-1 h-3 w-3" /> Add tier
-                </Button>
-              </div>
-            </div>
-            <div className="grid grid-cols-[54px_54px_112px_1fr_84px_28px] gap-2 text-[10px] uppercase tracking-wide text-muted-foreground" aria-hidden="true">
-              <span>From</span>
-              <span>To</span>
-              <span>Kind</span>
-              <span>Label</span>
-              <span>USD</span>
-              <span />
-            </div>
-            <div className="space-y-1.5">
-              {displayTiers.map((row, i) => (
-                <div key={i} className="grid grid-cols-[54px_54px_112px_1fr_84px_28px] items-center gap-2">
-                  <Input
-                    type="number"
-                    min={1}
-                    aria-label={`Tier ${i + 1} first rank`}
-                    value={row.rankFrom}
-                    onChange={(e) => editTier(i, { rankFrom: e.target.value })}
-                  />
-                  <Input
-                    type="number"
-                    min={1}
-                    aria-label={`Tier ${i + 1} last rank`}
-                    value={row.rankTo}
-                    onChange={(e) => editTier(i, { rankTo: e.target.value })}
-                  />
-                  <Select
-                    value={row.kind}
-                    onValueChange={(v) => editTier(i, { kind: v as OperatorPrizeTier["kind"] })}
-                  >
-                    <SelectTrigger className="h-8" aria-label={`Tier ${i + 1} kind`}>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="cash">Cash</SelectItem>
-                      <SelectItem value="funded-account">Funded acct</SelectItem>
-                      <SelectItem value="physical">Physical</SelectItem>
-                      <SelectItem value="promo-credit">Promo credit</SelectItem>
-                    </SelectContent>
-                  </Select>
-                  <Input
-                    aria-label={`Tier ${i + 1} label`}
-                    value={row.label}
-                    onChange={(e) => editTier(i, { label: e.target.value })}
-                    placeholder="e.g. iPhone 17 Pro"
-                  />
-                  <Input
-                    type="number"
-                    min={0}
-                    aria-label={`Tier ${i + 1} value (USD)`}
-                    value={row.valueUsd}
-                    onChange={(e) => editTier(i, { valueUsd: e.target.value })}
-                    placeholder="—"
-                  />
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="ghost"
-                    className="h-8 w-7 px-0"
-                    aria-label={`Remove tier ${i + 1}`}
-                    onClick={() => removeTier(i)}
-                  >
-                    <X className="h-3.5 w-3.5" />
-                  </Button>
-                </div>
-              ))}
-            </div>
-            {errors.tiers && <p className="text-[11px] text-destructive">{errors.tiers}</p>}
-            <p className="text-[10px] text-muted-foreground">
-              Tiers follow the podium split until you edit a row — a physical prize on rank 1 leads the trader's banner (Demo).
-            </p>
-          </div>
-
-          {/* Rules */}
-          <div className="space-y-1.5">
-            <Label className="text-xs font-semibold" htmlFor="comp-rules">Rules (one per line)</Label>
-            <Textarea id="comp-rules" rows={5} value={rulesText} onChange={(e) => setRulesText(e.target.value)} placeholder={"Highest profit % wins\nMinimum 10 trades"} />
-            <p className="text-[10px] text-muted-foreground">
-              {rulesText.split("\n").map((r) => r.trim()).filter(Boolean).length} rule(s)
-            </p>
-          </div>
+        {/* 4-Step Progress Bar */}
+        <div className="grid grid-cols-4 gap-1.5 rounded-lg border bg-muted/30 p-1.5">
+          {WIZARD_STEPS.map((label, idx) => (
+            <button
+              key={label}
+              type="button"
+              onClick={() => setWizardStep(idx)}
+              className={`flex items-center gap-1.5 rounded-md px-2 py-1.5 text-left text-[11px] font-semibold transition-colors ${
+                wizardStep === idx
+                  ? "bg-primary text-primary-foreground shadow-xs"
+                  : idx < wizardStep
+                    ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                    : "text-muted-foreground hover:bg-muted"
+              }`}
+            >
+              <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-current text-[10px]">
+                {idx < wizardStep ? <Check className="h-2.5 w-2.5" /> : idx + 1}
+              </span>
+              <span className="truncate">{label}</span>
+            </button>
+          ))}
         </div>
 
-        <DialogFooter>
-          <Button variant="outline" size="sm" onClick={() => onOpenChange(false)}>Cancel</Button>
-          <Button size="sm" disabled={!valid} onClick={save}>
-            {initial ? "Save changes" : "Create competition"}
+        <div className="space-y-4 py-1">
+          {/* STEP 1: Basics & Schedule */}
+          {wizardStep === 0 ? (
+            <>
+              {!initial && (
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold">Template</Label>
+                  <Select value={templateId} onValueChange={applyTemplate}>
+                    <SelectTrigger className="h-9">
+                      <SelectValue placeholder="Pick a template" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {COMPETITION_TEMPLATES.map((t) => (
+                        <SelectItem key={t.id} value={t.id}>
+                          {t.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  {COMPETITION_TEMPLATES.find((t) => t.id === templateId) && (
+                    <p className="text-[11px] text-muted-foreground">
+                      {COMPETITION_TEMPLATES.find((t) => t.id === templateId)!.description}
+                    </p>
+                  )}
+                </div>
+              )}
+
+              <div className="space-y-1.5">
+                <Label className="text-xs font-semibold" htmlFor="comp-name">Competition name</Label>
+                <Input id="comp-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Q4 Global Scalping Sprint" />
+                {errors.name && <p className="text-[11px] text-destructive">{errors.name}</p>}
+              </div>
+
+              <div className="space-y-1.5">
+                <Label className="text-xs font-semibold" htmlFor="comp-tagline">Tagline</Label>
+                <Input
+                  id="comp-tagline"
+                  value={tagline}
+                  onChange={(e) => setTagline(e.target.value)}
+                  placeholder="e.g. Highest net gain wins — steady hands beat lucky shots."
+                />
+                <p className="text-[10px] text-muted-foreground">Displayed on the trader portal tournament card.</p>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold" htmlFor="comp-start">Start date</Label>
+                  <Input id="comp-start" type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold" htmlFor="comp-end">End date</Label>
+                  <Input id="comp-end" type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} />
+                </div>
+              </div>
+              {errors.dates && <p className="text-[11px] text-destructive">{errors.dates}</p>}
+            </>
+          ) : null}
+
+          {/* STEP 2: Entry Fee [Free vs Paid], Seat Cap & Starting Simulated Balance */}
+          {wizardStep === 1 ? (
+            <>
+              <div className="space-y-2">
+                <Label className="text-xs font-semibold">Entry Model</Label>
+                <div className="grid grid-cols-2 gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setEntryMode("free")}
+                    className={`rounded-lg border p-3 text-left transition-colors ${
+                      entryMode === "free"
+                        ? "border-primary bg-primary/5 ring-1 ring-primary"
+                        : "border-border hover:bg-muted/40"
+                    }`}
+                  >
+                    <p className="text-xs font-bold text-foreground">Free Entry</p>
+                    <p className="mt-0.5 text-[11px] text-muted-foreground">
+                      Open to all eligible traders at $0 buy-in (marketing acquisition).
+                    </p>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEntryMode("paid")}
+                    className={`rounded-lg border p-3 text-left transition-colors ${
+                      entryMode === "paid"
+                        ? "border-primary bg-primary/5 ring-1 ring-primary"
+                        : "border-border hover:bg-muted/40"
+                    }`}
+                  >
+                    <p className="text-xs font-bold text-foreground">Paid Buy-In</p>
+                    <p className="mt-0.5 text-[11px] text-muted-foreground">
+                      Charge a fixed ticket fee to fund prize pools and deter spam entries.
+                    </p>
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold" htmlFor="comp-entry-fee">
+                    Entry Fee (USD)
+                  </Label>
+                  <Input
+                    id="comp-entry-fee"
+                    type="number"
+                    min={0}
+                    disabled={entryMode === "free"}
+                    value={entryMode === "free" ? "0" : entryFeeUsd}
+                    onChange={(e) => setEntryFeeUsd(e.target.value)}
+                  />
+                  {errors.entryFee && <p className="text-[11px] text-destructive">{errors.entryFee}</p>}
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold" htmlFor="comp-cap">
+                    Seat Cap
+                  </Label>
+                  <Input
+                    id="comp-cap"
+                    type="number"
+                    min={1}
+                    value={cap}
+                    onChange={(e) => setCap(e.target.value)}
+                    placeholder="Uncapped"
+                  />
+                  {errors.cap && <p className="text-[11px] text-destructive">{errors.cap}</p>}
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold" htmlFor="comp-start-bal">
+                    Starting Simulated Balance ($)
+                  </Label>
+                  <Input
+                    id="comp-start-bal"
+                    type="number"
+                    min={1000}
+                    step={5000}
+                    value={startingBalanceUsd}
+                    onChange={(e) => setStartingBalanceUsd(e.target.value)}
+                  />
+                  {errors.startingBalance && (
+                    <p className="text-[11px] text-destructive">{errors.startingBalance}</p>
+                  )}
+                </div>
+              </div>
+
+              <div className="rounded-lg border bg-muted/30 p-3 text-xs text-muted-foreground">
+                Every entrant receives an isolated{" "}
+                <strong className="text-foreground">
+                  {Number.isFinite(startBalNum) ? formatCurrencyValue(startBalNum, "USD") : "$100,000"}
+                </strong>{" "}
+                simulated competition account ({entryMode === "free" ? "Free entry" : `$${entryFeeUsd} buy-in`}
+                {cap.trim() ? ` · capped at ${cap} seats` : " · uncapped seats"}).
+              </div>
+            </>
+          ) : null}
+
+          {/* STEP 3: Allowed Symbols & Risk Rules */}
+          {wizardStep === 2 ? (
+            <>
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <Label className="text-xs font-semibold">
+                    Allowed Symbols ({allowedSymbols.length} selected)
+                  </Label>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="h-6 px-2 text-[11px]"
+                    onClick={() => setAllowedSymbols([...SYMBOL_UNIVERSE])}
+                  >
+                    Select all
+                  </Button>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {SYMBOL_UNIVERSE.map((sym) => {
+                    const active = allowedSymbols.includes(sym);
+                    return (
+                      <button
+                        key={sym}
+                        type="button"
+                        onClick={() => toggleSymbol(sym)}
+                        className={`rounded-md border px-2.5 py-1 font-mono text-xs font-semibold transition-colors ${
+                          active
+                            ? "border-primary bg-primary text-primary-foreground"
+                            : "border-border bg-background text-muted-foreground hover:bg-muted"
+                        }`}
+                      >
+                        {sym}
+                      </button>
+                    );
+                  })}
+                </div>
+                {errors.symbols && <p className="text-[11px] text-destructive">{errors.symbols}</p>}
+              </div>
+
+              <div className="space-y-1.5">
+                <Label className="text-xs font-semibold" htmlFor="comp-rules">
+                  Risk &amp; Qualification Rules (one per line)
+                </Label>
+                <Textarea
+                  id="comp-rules"
+                  rows={6}
+                  value={rulesText}
+                  onChange={(e) => setRulesText(e.target.value)}
+                  placeholder={"Highest net profit % wins\nMinimum 10 trades required\nMax daily loss 5%\nNo HFT tick-scalping or correlated hedging"}
+                />
+                <p className="text-[10px] text-muted-foreground">
+                  {rulesText.split("\n").map((r) => r.trim()).filter(Boolean).length} rule(s) configured
+                </p>
+              </div>
+            </>
+          ) : null}
+
+          {/* STEP 4: Cash/Voucher Prize Tiers & Review */}
+          {wizardStep === 3 ? (
+            <>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold" htmlFor="comp-pool">Prize pool (USD)</Label>
+                  <Input id="comp-pool" type="number" min={0} value={pool} onChange={(e) => setPool(e.target.value)} placeholder="10000" />
+                  {errors.pool && <p className="text-[11px] text-destructive">{errors.pool}</p>}
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold" htmlFor="comp-places">Paid places</Label>
+                  <Input id="comp-places" type="number" min={3} max={100} value={places} onChange={(e) => setPlaces(e.target.value)} />
+                  {errors.places && <p className="text-[11px] text-destructive">{errors.places}</p>}
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label className="text-xs font-semibold">Podium payout split (%)</Label>
+                <div className="grid grid-cols-3 gap-3">
+                  <div>
+                    <Input type="number" min={0} max={100} value={first} aria-label="1st place percent" onChange={(e) => setFirst(Number(e.target.value))} />
+                    <p className="mt-1 text-[10px] text-muted-foreground">1st · {pool.trim() && Number.isFinite(poolNum) ? formatCurrencyValue((poolNum * first) / 100, "USD") : "—"}</p>
+                  </div>
+                  <div>
+                    <Input type="number" min={0} max={100} value={second} aria-label="2nd place percent" onChange={(e) => setSecond(Number(e.target.value))} />
+                    <p className="mt-1 text-[10px] text-muted-foreground">2nd · {pool.trim() && Number.isFinite(poolNum) ? formatCurrencyValue((poolNum * second) / 100, "USD") : "—"}</p>
+                  </div>
+                  <div>
+                    <Input type="number" min={0} max={100} value={third} aria-label="3rd place percent" onChange={(e) => setThird(Number(e.target.value))} />
+                    <p className="mt-1 text-[10px] text-muted-foreground">3rd · {pool.trim() && Number.isFinite(poolNum) ? formatCurrencyValue((poolNum * third) / 100, "USD") : "—"}</p>
+                  </div>
+                </div>
+                {errors.split && <p className="text-[11px] text-destructive">{errors.split}</p>}
+              </div>
+
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <Label className="text-xs font-semibold">Cash &amp; Voucher Prize Tiers</Label>
+                  <div className="flex items-center gap-1">
+                    <Button type="button" size="sm" variant="ghost" className="h-6 px-2 text-[10px]" onClick={resetTiers}>
+                      Reset from split
+                    </Button>
+                    <Button type="button" size="sm" variant="outline" className="h-6 px-2 text-[10px]" onClick={addTier}>
+                      <Plus className="mr-1 h-3 w-3" /> Add tier
+                    </Button>
+                  </div>
+                </div>
+                <div className="grid grid-cols-[50px_50px_112px_1fr_80px_28px] gap-2 text-[10px] uppercase tracking-wide text-muted-foreground" aria-hidden="true">
+                  <span>From</span>
+                  <span>To</span>
+                  <span>Kind</span>
+                  <span>Label</span>
+                  <span>USD</span>
+                  <span />
+                </div>
+                <div className="space-y-1.5">
+                  {displayTiers.map((row, i) => (
+                    <div key={i} className="grid grid-cols-[50px_50px_112px_1fr_80px_28px] items-center gap-2">
+                      <Input type="number" min={1} aria-label={`Tier ${i + 1} first rank`} value={row.rankFrom} onChange={(e) => editTier(i, { rankFrom: e.target.value })} />
+                      <Input type="number" min={1} aria-label={`Tier ${i + 1} last rank`} value={row.rankTo} onChange={(e) => editTier(i, { rankTo: e.target.value })} />
+                      <Select value={row.kind} onValueChange={(v) => editTier(i, { kind: v as OperatorPrizeTier["kind"] })}>
+                        <SelectTrigger className="h-8" aria-label={`Tier ${i + 1} kind`}><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="cash">Cash</SelectItem>
+                          <SelectItem value="funded-account">Funded acct</SelectItem>
+                          <SelectItem value="physical">Physical</SelectItem>
+                          <SelectItem value="promo-credit">Voucher / Credit</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      <Input aria-label={`Tier ${i + 1} label`} value={row.label} onChange={(e) => editTier(i, { label: e.target.value })} placeholder="e.g. $50K Challenge Voucher" />
+                      <Input type="number" min={0} aria-label={`Tier ${i + 1} value (USD)`} value={row.valueUsd} onChange={(e) => editTier(i, { valueUsd: e.target.value })} placeholder="—" />
+                      <Button type="button" size="sm" variant="ghost" className="h-8 w-7 px-0" aria-label={`Remove tier ${i + 1}`} onClick={() => removeTier(i)}>
+                        <X className="h-3.5 w-3.5" />
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+                {errors.tiers && <p className="text-[11px] text-destructive">{errors.tiers}</p>}
+              </div>
+
+              {/* Final Summary Review */}
+              <div className="rounded-lg border bg-muted/30 p-3 text-xs space-y-1">
+                <p className="font-semibold text-foreground">Launch Review</p>
+                <p className="text-muted-foreground">
+                  <strong className="text-foreground">{name || "Untitled"}</strong> · {startDate} → {endDate} ·{" "}
+                  {entryMode === "free" ? "Free entry" : `$${entryFeeUsd} paid buy-in`} · Start Balance{" "}
+                  {formatCurrencyValue(Number.isFinite(startBalNum) ? startBalNum : 100000, "USD")} ·{" "}
+                  {allowedSymbols.length} symbols ({allowedSymbols.slice(0, 4).join(", ")}
+                  {allowedSymbols.length > 4 ? "…" : ""}) · Pool{" "}
+                  {formatCurrencyValue(Number.isFinite(poolNum) ? poolNum : 0, "USD")} across top {placesNum} places.
+                </p>
+              </div>
+            </>
+          ) : null}
+        </div>
+
+        <DialogFooter className="flex items-center justify-between sm:justify-between">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => (wizardStep === 0 ? onOpenChange(false) : setWizardStep((s) => s - 1))}
+          >
+            {wizardStep === 0 ? "Cancel" : "Back"}
           </Button>
+          {wizardStep < WIZARD_STEPS.length - 1 ? (
+            <Button
+              type="button"
+              size="sm"
+              disabled={!stepValid(wizardStep)}
+              onClick={() => setWizardStep((s) => Math.min(WIZARD_STEPS.length - 1, s + 1))}
+            >
+              Next: {WIZARD_STEPS[wizardStep + 1]}
+            </Button>
+          ) : (
+            <Button type="button" size="sm" disabled={!valid} onClick={save}>
+              {initial ? "Save changes" : "Publish competition"}
+            </Button>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>

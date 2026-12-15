@@ -7,8 +7,8 @@
  * Mobile sheet navigation mirrors the desktop sidebar.
  */
 
-import { useMemo, useState } from "react";
-import { ChevronRight, Home } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { ChevronRight, Home, Menu } from "lucide-react";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { useTenants } from "@/lib/platform/tenant-store";
 import { resolveTermsInString } from "@/lib/platform/terminology";
@@ -24,6 +24,7 @@ import {
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
 import { Button } from "@/components/ui/button";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import {
   Sheet,
   SheetContent,
@@ -31,9 +32,9 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
-import { Menu } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
+import { baseView, groupChildren, parseHref } from "./sidebar";
 
 /**
  * Detail screens that aren't sidebar destinations (audit #1: breadcrumb
@@ -178,73 +179,178 @@ export function Breadcrumbs({ className }: { className?: string }) {
 }
 
 export function MobileNav() {
-  const { runtime, navigate, tenant, user } = usePlatform();
+  const { runtime, router, navigate, tenant, user } = usePlatform();
   const [open, setOpen] = useState(false);
   const items = useMemo(() => resolveNavigation(runtime), [runtime]);
+  const directItems = useMemo(() => items.filter((i) => !i.isSection), [items]);
+  const groups = useMemo(
+    () => groupChildren(items.flatMap((i) => i.children ?? [])),
+    [items],
+  );
+
+  const isActive = (href?: string) => !!href && baseView(router.view) === baseView(href);
+
+  const [openGroups, setOpenGroups] = useState<Set<string>>(() => {
+    const owner = groups.find((g) => g.items.some((c) => isActive(c.href)));
+    return new Set(owner ? [owner.label] : groups.slice(0, 2).map((g) => g.label));
+  });
+
+  useEffect(() => {
+    const owner = groups.find((g) => g.items.some((c) => isActive(c.href)));
+    if (!owner) return;
+    setOpenGroups((prev) => (prev.has(owner.label) ? prev : new Set([...prev, owner.label])));
+  }, [router.view, groups]);
+
+  const toggleGroup = (label: string) =>
+    setOpenGroups((prev) => {
+      const next = new Set(prev);
+      if (next.has(label)) next.delete(label);
+      else next.add(label);
+      return next;
+    });
+
+  const go = (href: string | undefined) => {
+    if (!href) return;
+    const { view, params } = parseHref(href);
+    navigate(view, params);
+    setOpen(false);
+  };
 
   return (
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild>
-        <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0 md:hidden" aria-label="Open menu">
+        <Button
+          variant="ghost"
+          size="icon"
+          data-readonly-allow
+          className="h-8 w-8 shrink-0 md:hidden"
+          aria-label="Open navigation menu"
+        >
           <Menu className="h-4 w-4" />
         </Button>
       </SheetTrigger>
-      <SheetContent side="left" className="w-72 p-0">
+      <SheetContent side="left" className="flex w-72 flex-col p-0" data-readonly-allow>
         <SheetHeader className="border-b p-4">
-          <SheetTitle className="flex items-center gap-2">
+          <SheetTitle className="flex items-center gap-2.5 text-left">
             <span
-              className="flex h-8 w-8 items-center justify-center rounded-md text-xs font-bold text-white"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-xs font-bold text-white"
               style={{ background: tenant.branding.primaryColor }}
             >
               {tenant.branding.initials}
             </span>
-            <div>
-              <p className="text-sm font-semibold">{tenant.branding.name}</p>
-              <p className="text-[10px] text-muted-foreground">{user.application}</p>
+            <div className="min-w-0">
+              <p className="truncate text-sm font-semibold">{tenant.branding.name}</p>
+              <p className="truncate text-[11px] font-normal text-muted-foreground">
+                {user.name} · {user.roles[0]?.replace(/-/g, " ") ?? user.application}
+              </p>
             </div>
           </SheetTitle>
         </SheetHeader>
-        <nav className="flex h-[calc(100vh-100px)] flex-col overflow-y-auto p-2">
-          <ul className="space-y-0.5">
-            {items.map((item) => (
-              <li key={item.id}>
-                {item.isSection ? (
-                  <div className="mt-2">
-                    <p className="px-2 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-                      {resolveTermsInString(item.label, tenant)}
-                    </p>
-                    <ul className="ml-2 space-y-0.5">
-                      {item.children?.map((c) => (
-                        <li key={c.id}>
-                          <button
-                            onClick={() => {
-                              if (c.href) navigate(c.href);
-                              setOpen(false);
-                            }}
-                            className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-muted"
-                          >
-                            {resolveTermsInString(c.label, tenant)}
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                ) : (
+        <nav aria-label="Mobile navigation" className="flex-1 overflow-y-auto px-2 py-2.5">
+          <ul className="space-y-1">
+            {directItems.map((item) => {
+              const active = isActive(item.effectiveHref);
+              const Icon = item.icon;
+              return (
+                <li key={item.id}>
                   <button
-                    onClick={() => {
-                      if (item.effectiveHref) navigate(item.effectiveHref);
-                      setOpen(false);
-                    }}
-                    className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-muted"
+                    type="button"
+                    onClick={() => go(item.effectiveHref)}
+                    aria-current={active ? "page" : undefined}
+                    className={cn(
+                      "flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-sm font-medium transition-colors",
+                      active
+                        ? "bg-primary/10 text-primary"
+                        : "text-foreground/80 hover:bg-muted",
+                    )}
                   >
-                    {resolveTermsInString(item.label, tenant)}
+                    {Icon ? <Icon className="h-4 w-4 shrink-0" /> : null}
+                    <span className="flex-1 truncate text-left">
+                      {resolveTermsInString(item.label, tenant)}
+                    </span>
                     {item.badge ? (
-                      <Badge variant="secondary" className="ml-auto text-[9px]">{item.badge}</Badge>
+                      <Badge variant="secondary" className="ml-auto text-[9px]">
+                        {item.badge}
+                      </Badge>
                     ) : null}
                   </button>
-                )}
-              </li>
-            ))}
+                </li>
+              );
+            })}
+
+            {groups.map((group) => {
+              const GroupIcon = group.icon;
+              const isOpen = openGroups.has(group.label);
+              const hasActiveChild = group.items.some((c) => isActive(c.href));
+
+              return (
+                <li key={group.label}>
+                  <Collapsible open={isOpen} onOpenChange={() => toggleGroup(group.label)}>
+                    <CollapsibleTrigger asChild>
+                      <button
+                        type="button"
+                        aria-expanded={isOpen}
+                        className={cn(
+                          "flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-sm font-medium transition-colors",
+                          hasActiveChild
+                            ? "bg-accent text-accent-foreground"
+                            : "text-foreground/75 hover:bg-muted/70 hover:text-foreground",
+                        )}
+                      >
+                        <GroupIcon className="h-4 w-4 shrink-0 opacity-80" />
+                        <span className="flex-1 truncate text-left">{group.label}</span>
+                        <span className="text-[10px] tabular-nums text-muted-foreground">
+                          {group.items.length}
+                        </span>
+                        <ChevronRight
+                          className={cn(
+                            "h-3.5 w-3.5 shrink-0 opacity-60 transition-transform",
+                            isOpen && "rotate-90",
+                          )}
+                        />
+                      </button>
+                    </CollapsibleTrigger>
+                    <CollapsibleContent>
+                      <ul className="ml-4 mt-0.5 space-y-0.5 border-l pl-2">
+                        {group.items.map((c, idx) => {
+                          const ChildIcon = c.icon;
+                          const cActive = isActive(c.href);
+                          return (
+                            <li key={`${c.id}-${idx}`}>
+                              <button
+                                type="button"
+                                onClick={() => go(c.href)}
+                                aria-current={cActive ? "page" : undefined}
+                                className={cn(
+                                  "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-[13px] transition-colors",
+                                  cActive
+                                    ? "bg-primary/10 font-medium text-primary"
+                                    : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
+                                )}
+                              >
+                                {ChildIcon ? (
+                                  <ChildIcon className="h-3.5 w-3.5 shrink-0" />
+                                ) : (
+                                  <span className="h-1 w-1 rounded-full bg-current opacity-60" />
+                                )}
+                                <span className="flex-1 truncate text-left">
+                                  {resolveTermsInString(c.label, tenant)}
+                                </span>
+                                {c.badge ? (
+                                  <Badge variant="secondary" className="h-4 px-1 text-[9px]">
+                                    {c.badge}
+                                  </Badge>
+                                ) : null}
+                              </button>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </CollapsibleContent>
+                  </Collapsible>
+                </li>
+              );
+            })}
           </ul>
         </nav>
       </SheetContent>

@@ -24,6 +24,8 @@
  */
 
 import type { ZodType } from "zod";
+import { clearLifecycleLog } from "@pfaas/lifecycle";
+import { clearHandoffSession } from "@pfaas/platform-core";
 
 const PREFIX = "pfaas:demo:";
 
@@ -101,6 +103,10 @@ const DEMO_STORES = [
   "payout-compliance-ops",
   "challenge-overrides",
   "book-routing",
+  // Audit-closure stores (challenge templates, affiliate IB console, abandoned checkouts).
+  "challenge-templates",
+  "affiliate-ib",
+  "abandoned-checkouts",
 ] as const;
 
 /**
@@ -139,9 +145,21 @@ export function resetDemoState(): void {
   try {
     for (const s of DEMO_STORES) window.localStorage.removeItem(PREFIX + s);
     window.localStorage.removeItem("pfaas:auditSession");
+    // Standalone prop-admin stores & demo identity keys
+    window.localStorage.removeItem("pfaas:prop-admin:account-interventions:v1");
+    window.localStorage.removeItem("pfaas:challenge-global-config");
+    window.localStorage.removeItem("pfaas:demoUser");
+    window.localStorage.removeItem("pfaas:demoTenant");
+    window.localStorage.removeItem("pfaas:prop:team-roles:v1");
+    window.localStorage.removeItem("pfaas:prop-admin:rule-versions:v1");
+    window.localStorage.removeItem("pfaas:prop-admin:kyc-blacklist:v1");
+    window.localStorage.removeItem("pfaas:prop-admin:trader-journal");
     // Legacy slot written before provisioning-operator-store declared its
     // bare id (the layer above already prefixes) — clear the orphan once.
     window.localStorage.removeItem("pfaas:demo:pfaas:demo:provisioning-ops");
+    window.sessionStorage.removeItem("pfaas:demo:impersonation");
+    clearLifecycleLog();
+    clearHandoffSession();
   } catch {
     /* ignore */
   }

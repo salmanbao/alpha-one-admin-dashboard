@@ -124,6 +124,20 @@ export function DashboardGrid() {
   const gridInstanceRef = useRef<GridStackInstance | null>(null);
   const [editMode, setEditMode] = useState(false);
   const [isLoaded, setIsLoaded] = useState(false);
+  const [isMobileViewport, setIsMobileViewport] = useState<boolean>(() =>
+    typeof window !== "undefined" ? window.innerWidth < 768 : false,
+  );
+
+  // Track `< 768px` viewport width so mobile renders a clean single-column
+  // vertical flex stack instead of squishing a 12-column GridStack layout.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const mq = window.matchMedia("(max-width: 767px)");
+    const update = () => setIsMobileViewport(mq.matches);
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
   // Map of widgetId → DOM container element that GridStack created.
   // We render React widgets into these containers via createPortal so that
   // PlatformContext (and any other React context from the parent tree) flows
@@ -166,8 +180,12 @@ export function DashboardGrid() {
     }));
   }, [layout, widgets, tenantId, roleId]);
 
-  // Initialize GridStack on mount + when widgets change
+  // Initialize GridStack on mount + when widgets change (desktop >= 768px only)
   useEffect(() => {
+    if (isMobileViewport) {
+      setWidgetMounts([]);
+      return;
+    }
     if (!gridRef.current) return;
 
     let grid: GridStackInstance | null = null;
@@ -283,7 +301,7 @@ export function DashboardGrid() {
       gridInstanceRef.current = null;
       setWidgetMounts([]);
     };
-  }, [tenantId, canEdit, widgets.length]);
+  }, [tenantId, canEdit, widgets.length, isMobileViewport]);
 
   // Toggle edit mode (super-admin only)
   const toggleEditMode = () => {
@@ -393,53 +411,96 @@ export function DashboardGrid() {
         );
       })}
 
-      {/* GridStack container */}
-      <div
-        ref={gridRef}
-        className={cn(
-          "grid-stack",
-          editMode && "grid-stack-edit-mode",
-        )}
-        style={{ minHeight: 200 }}
-      />
+      {/* Mobile (<768px) single-column vertical flex stack vs Desktop GridStack */}
+      {isMobileViewport ? (
+        <div className="flex flex-col gap-3">
+          {widgets.map((widgetDef) => {
+            const Comp = widgetDef.definition.component;
+            const accent = moduleRegistry.get(widgetDef.definition.module)?.manifest.accentColor;
+            return (
+              <div
+                key={`mobile-widget-${widgetDef.definition.id}`}
+                className="overflow-hidden rounded-xl border border-terra-soft bg-card shadow-sm"
+              >
+                <ModuleErrorBoundary name={widgetDef.definition.title}>
+                  <div className="flex flex-col">
+                    <div className="flex items-center justify-between gap-2 border-b border-terra-soft bg-terra-surface/30 px-4 py-2.5">
+                      <h3 className="text-[13px] font-medium text-foreground">
+                        {widgetDef.definition.title}
+                      </h3>
+                      <span
+                        className="rounded-full px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide"
+                        style={{
+                          background: `${accent}14`,
+                          color: accent,
+                        }}
+                      >
+                        {widgetDef.definition.category}
+                      </span>
+                    </div>
+                    <div className="overflow-x-auto p-4">
+                      <Comp
+                        instanceId={`${widgetDef.definition.id}-mobile`}
+                        widgetId={widgetDef.definition.id}
+                      />
+                    </div>
+                  </div>
+                </ModuleErrorBoundary>
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        <>
+          {/* GridStack container */}
+          <div
+            ref={gridRef}
+            className={cn(
+              "grid-stack",
+              editMode && "grid-stack-edit-mode",
+            )}
+            style={{ minHeight: 200 }}
+          />
 
-      {/* Portal each React widget into the DOM container GridStack created.
-          Portals stay inside this React tree, so PlatformContext (and any
-          other parent context) propagates into every widget. This is what
-          makes usePlatform(), useToast(), next-themes, etc. work inside
-          widgets mounted into GridStack-managed DOM nodes. */}
-      {widgetMounts.map(({ widgetId, container }) => {
-        const widgetDef = widgets.find((w) => w.definition.id === widgetId);
-        if (!widgetDef) return null;
-        const Comp = widgetDef.definition.component;
-        const accent = moduleRegistry.get(widgetDef.definition.module)?.manifest.accentColor;
-        return createPortal(
-          <ModuleErrorBoundary name={widgetDef.definition.title}>
-            <div className="flex h-full flex-col overflow-hidden">
-              <div className="flex items-center justify-between gap-2 border-b border-terra-soft bg-terra-surface/30 px-4 py-2.5">
-                <h3 className="text-[13px] font-medium text-foreground">{widgetDef.definition.title}</h3>
-                <span
-                  className="rounded-full px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide"
-                  style={{
-                    background: `${accent}14`,
-                    color: accent,
-                  }}
-                >
-                  {widgetDef.definition.category}
-                </span>
-              </div>
-              <div className="flex-1 overflow-auto p-4">
-                <Comp
-                  instanceId={`${widgetDef.definition.id}-${widgetDef.placement.x}-${widgetDef.placement.y}`}
-                  widgetId={widgetDef.definition.id}
-                />
-              </div>
-            </div>
-          </ModuleErrorBoundary>,
-          container,
-          `widget-${widgetId}`,
-        );
-      })}
+          {/* Portal each React widget into the DOM container GridStack created.
+              Portals stay inside this React tree, so PlatformContext (and any
+              other parent context) propagates into every widget. This is what
+              makes usePlatform(), useToast(), next-themes, etc. work inside
+              widgets mounted into GridStack-managed DOM nodes. */}
+          {widgetMounts.map(({ widgetId, container }) => {
+            const widgetDef = widgets.find((w) => w.definition.id === widgetId);
+            if (!widgetDef) return null;
+            const Comp = widgetDef.definition.component;
+            const accent = moduleRegistry.get(widgetDef.definition.module)?.manifest.accentColor;
+            return createPortal(
+              <ModuleErrorBoundary name={widgetDef.definition.title}>
+                <div className="flex h-full flex-col overflow-hidden">
+                  <div className="flex items-center justify-between gap-2 border-b border-terra-soft bg-terra-surface/30 px-4 py-2.5">
+                    <h3 className="text-[13px] font-medium text-foreground">{widgetDef.definition.title}</h3>
+                    <span
+                      className="rounded-full px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide"
+                      style={{
+                        background: `${accent}14`,
+                        color: accent,
+                      }}
+                    >
+                      {widgetDef.definition.category}
+                    </span>
+                  </div>
+                  <div className="flex-1 overflow-auto p-4">
+                    <Comp
+                      instanceId={`${widgetDef.definition.id}-${widgetDef.placement.x}-${widgetDef.placement.y}`}
+                      widgetId={widgetDef.definition.id}
+                    />
+                  </div>
+                </div>
+              </ModuleErrorBoundary>,
+              container,
+              `widget-${widgetId}`,
+            );
+          })}
+        </>
+      )}
 
       {/* Inline CSS for GridStack widget styling (Terra theme) */}
       <style jsx global>{`

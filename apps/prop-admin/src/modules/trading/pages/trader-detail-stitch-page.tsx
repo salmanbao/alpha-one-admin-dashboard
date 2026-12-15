@@ -17,7 +17,12 @@
  */
 
 import * as React from "react";
-import { formatCurrencyValue, formatCompactCurrencyValue } from "@pfaas/platform-core";
+import {
+  buildCrossAppHandoffUrl,
+  formatCurrencyValue,
+  formatCompactCurrencyValue,
+  getTraderPortalBaseUrl,
+} from "@pfaas/platform-core";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { hasPermission } from "@/lib/platform/permission-engine";
 import { makeTermResolver, plural } from "@/lib/platform/terminology";
@@ -67,6 +72,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { toast } from "@/hooks/use-toast";
 import { startImpersonation } from "@/lib/platform/impersonation";
+import { AccountInterventionDrawer, type IntervenableAccount } from "@/modules/trading/components/account-intervention-drawer";
 import { exportToCsv } from "@/lib/platform/export-utils";
 import { cn } from "@/lib/utils";
 
@@ -154,6 +160,7 @@ export function TraderDetailStitchPage() {
   const [suspendOpen, setSuspendOpen] = React.useState(false);
   const [reactivateOpen, setReactivateOpen] = React.useState(false);
   const [kycRejectOpen, setKycRejectOpen] = React.useState(false);
+  const [interveneAccount, setInterveneAccount] = React.useState<IntervenableAccount | null>(null);
   // PRD trader-360 "Internal Notes" tab — session notes (add/remove).
   const [notes, setNotes] = React.useState<InternalNote[]>([
     { id: "n1", body: "Verified source of funds — bank statements match deposit pattern.", author: "Sarah Chen", at: "2025-05-12 09:14 UTC", pinned: true },
@@ -295,6 +302,21 @@ export function TraderDetailStitchPage() {
               { header: "Balance", cell: (a) => money(a.balance, tenantCur), numeric: true },
               { header: "Equity", cell: (a) => money(a.equity, tenantCur), numeric: true },
               { header: "Status", cell: (a) => <StitchStateBadge state={a.status} tone={a.status === "active" ? "positive" : a.status === "breached" ? "negative" : "muted"} /> },
+              {
+                header: "",
+                cell: (a) => (
+                  <div className="flex justify-end" onClick={(e) => e.stopPropagation()}>
+                    <StitchButton
+                      variant="outline"
+                      icon="tune"
+                      className="h-7 px-2 text-[11px]"
+                      onClick={() => setInterveneAccount(a)}
+                    >
+                      Intervene
+                    </StitchButton>
+                  </div>
+                ),
+              },
             ]}
             emptyState={<EmptyHint title="No accounts" body="This trader has no provisioned accounts yet." />}
           />
@@ -624,7 +646,16 @@ export function TraderDetailStitchPage() {
           <Switch defaultChecked />
         </label>
       </StitchConfirm>
-      <ImpersonateSheet open={impersonateOpen} onOpenChange={setImpersonateOpen} name={trader.name} />
+      <ImpersonateSheet
+        open={impersonateOpen}
+        onOpenChange={setImpersonateOpen}
+        trader={trader}
+      />
+      <AccountInterventionDrawer
+        account={interveneAccount}
+        open={!!interveneAccount}
+        onOpenChange={(o) => !o && setInterveneAccount(null)}
+      />
       <StitchButton variant="ghost" className="hidden" onClick={() => setPayoutScheduleOpen(true)}>payout</StitchButton>
     </div>
   );
@@ -784,41 +815,113 @@ function ResyncSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (o: 
   );
 }
 
-function ImpersonateSheet({ open, onOpenChange, name }: { open: boolean; onOpenChange: (o: boolean) => void; name: string }) {
+function ImpersonateSheet({
+  open,
+  onOpenChange,
+  trader,
+}: {
+  open: boolean;
+  onOpenChange: (o: boolean) => void;
+  trader: Trader;
+}) {
   const [ack, setAck] = React.useState(false);
   const [reason, setReason] = React.useState("");
   const [duration, setDuration] = React.useState(30);
-  const { user } = usePlatform();
+  const { user, tenant } = usePlatform();
   // In-page guard — starting a session requires impersonation.start
   // (prop-admin). The trigger is already disabled for other roles; this
   // covers deep entry points too.
   const allowed = hasPermission(user, "impersonation.start");
   const canBegin = allowed && ack && reason.trim().length > 0;
+
+  const launchTraderPortal = () => {
+    if (!canBegin || typeof window === "undefined") return;
+    const trimmed = reason.trim();
+    const expiresAt = new Date(Date.now() + duration * 60_000).toISOString();
+    startImpersonation(trader.name, user?.name ?? "Platform Admin", {
+      reason: trimmed,
+      durationMinutes: duration,
+      traderId: trader.id,
+      traderEmail: trader.email,
+    });
+    const url = buildCrossAppHandoffUrl(getTraderPortalBaseUrl(), {
+      source: "prop-admin",
+      tenantId: tenant.id,
+      tenantName: tenant.name,
+      traderId: trader.id,
+      traderName: trader.name,
+      traderEmail: trader.email,
+      actorName: user?.name ?? "Platform Admin",
+      actorRole: user?.roles?.[0],
+      reason: trimmed,
+      readOnly: true,
+      returnUrl: window.location.href,
+      expiresAt,
+    });
+    window.open(url, "_blank", "noopener,noreferrer");
+    onOpenChange(false);
+    setAck(false);
+    setReason("");
+  };
+
   return (
     <StitchSheet
-      open={open} onOpenChange={onOpenChange} icon="swap_horiz" title={`Login as ${name}?`}
-      footer={<>
-        <StitchButton variant="surface" onClick={() => onOpenChange(false)}>Cancel</StitchButton>
-        {/* PRD L5494 — session start pushes impersonation_started + opens
-            the shell banner (reason + duration are required inputs). */}
-        <StitchButton
-          variant="primary"
-          disabled={!canBegin}
-          title={canBegin ? undefined : !allowed ? "Requires impersonation.start" : "Acknowledge audit logging and provide a reason"}
-          onClick={() => {
-            onOpenChange(false);
-            startImpersonation(name, user?.name ?? "Platform Admin", { reason: reason.trim(), durationMinutes: duration });
-            setAck(false);
-            setReason("");
-          }}
-        >
-          Begin Session
-        </StitchButton>
-      </>}
+      open={open}
+      onOpenChange={onOpenChange}
+      icon="swap_horiz"
+      title={`Login as ${trader.name}?`}
+      footer={
+        <>
+          <StitchButton variant="surface" onClick={() => onOpenChange(false)}>
+            Cancel
+          </StitchButton>
+          <StitchButton
+            variant="outline"
+            icon="open_in_new"
+            disabled={!canBegin}
+            title={
+              canBegin
+                ? "Opens Trader Portal in a new tab in read-only View-As mode"
+                : !allowed
+                  ? "Requires impersonation.start"
+                  : "Acknowledge audit logging and provide a reason"
+            }
+            onClick={launchTraderPortal}
+          >
+            Open Trader Portal (View-As)
+          </StitchButton>
+          {/* PRD L5494 — session start pushes impersonation_started + opens
+              the shell banner (reason + duration are required inputs). */}
+          <StitchButton
+            variant="primary"
+            disabled={!canBegin}
+            title={
+              canBegin
+                ? undefined
+                : !allowed
+                  ? "Requires impersonation.start"
+                  : "Acknowledge audit logging and provide a reason"
+            }
+            onClick={() => {
+              onOpenChange(false);
+              startImpersonation(trader.name, user?.name ?? "Platform Admin", {
+                reason: reason.trim(),
+                durationMinutes: duration,
+                traderId: trader.id,
+                traderEmail: trader.email,
+              });
+              setAck(false);
+              setReason("");
+            }}
+          >
+            Begin Session
+          </StitchButton>
+        </>
+      }
     >
       <div className="space-y-3">
         <p className="text-sm leading-relaxed text-ink-variant">
-          You will be signed in as <strong className="text-ink">{name}</strong> for {duration} minutes.
+          You will be signed in as <strong className="text-ink">{trader.name}</strong> for {duration} minutes.
           Every action is recorded under your admin ID.
         </p>
         {!allowed ? (

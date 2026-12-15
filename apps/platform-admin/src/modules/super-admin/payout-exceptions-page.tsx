@@ -24,6 +24,7 @@ import { StatusBadge, formatCurrency } from "@/components/platform/status";
 import { DataTable, type Column } from "@/components/platform/data-table";
 import { DestructiveActionDialog } from "@/components/platform/destructive-action-dialog";
 import { PromptDialog } from "@/components/platform/prompt-dialog";
+import { ComplianceHoldCaseDrawer } from "@/components/platform/compliance-hold-case-drawer";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -44,6 +45,7 @@ import {
   CheckCircle2,
   PauseCircle,
   ExternalLink,
+  Gavel,
 } from "lucide-react";
 
 const FAILURE_LABELS: Record<PayoutFailureReason, string> = {
@@ -72,6 +74,7 @@ export function PayoutExceptionsPage() {
   const [bulkRetryReason, setBulkRetryReason] = useState<PayoutFailureReason | null>(null);
   const [escalateTarget, setEscalateTarget] = useState<PlatformPayout | null>(null);
   const [holdTarget, setHoldTarget] = useState<PlatformPayout | null>(null);
+  const [casePayoutId, setCasePayoutId] = useState<string | null>(null);
 
   const failed = useMemo(
     () => payouts.filter((p) => p.status === "failed"),
@@ -305,6 +308,14 @@ export function PayoutExceptionsPage() {
       header: "Actions",
       cell: (p) => (
         <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-7 px-2 text-[10px]"
+            onClick={() => setCasePayoutId(p.id)}
+          >
+            <Gavel className="mr-1 h-3 w-3" /> {p.status === "on-hold" ? "Resolve Hold" : "Case Drawer"}
+          </Button>
           {p.status !== "on-hold" && (
             <Button size="sm" variant="outline" className="h-7 px-2 text-[10px]" onClick={() => setHoldTarget(p)}>
               <PauseCircle className="mr-1 h-3 w-3" /> Hold
@@ -423,7 +434,11 @@ export function PayoutExceptionsPage() {
               data={stuck}
               rowKey={(p) => p.id}
               pageSize={10}
-              onRowClick={(p) => navigate("payout-detail", { payoutId: p.id })}
+              onRowClick={(p) =>
+                p.status === "on-hold"
+                  ? setCasePayoutId(p.id)
+                  : navigate("payout-detail", { payoutId: p.id })
+              }
               searchableText={(p) => `${p.reference} ${p.traderName} ${p.tenantName ?? ""}`}
               emptyTitle="Nothing stuck"
               emptyDescription={`No in-flight payout has exceeded ${STUCK_DAYS} days.`}
@@ -521,6 +536,14 @@ export function PayoutExceptionsPage() {
         onConfirm={(note) => {
           if (escalateTarget) escalate(escalateTarget, note);
         }}
+      />
+      <ComplianceHoldCaseDrawer
+        payoutId={casePayoutId}
+        open={casePayoutId !== null}
+        onOpenChange={(open) => {
+          if (!open) setCasePayoutId(null);
+        }}
+        actorName={user.name}
       />
     </Page>
   );

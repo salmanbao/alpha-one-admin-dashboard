@@ -53,6 +53,7 @@ import { cn } from "@/lib/utils";
 import { exportToCsv } from "@/lib/platform/export-utils";
 import { recordAudit } from "@/lib/audit";
 import { extendAccount, reenableAccount, blockAccount, manualFailAccount } from "@/modules/trading/account-state-store";
+import { AccountInterventionDrawer } from "@/modules/trading/components/account-intervention-drawer";
 
 function MsIconSafe({ name = "more_vert" }: { name?: string }) {
   return <span aria-hidden className="ms-icon text-[18px] leading-none">{name}</span>;
@@ -114,6 +115,7 @@ export function AccountWorkspaceStitchPage() {
   const [resetOpen, setResetOpen] = React.useState(false);
   const [overrideFailOpen, setOverrideFailOpen] = React.useState(false);
   const [overridePassOpen, setOverridePassOpen] = React.useState(false);
+  const [interveneOpen, setInterveneOpen] = React.useState(false);
   const [statusOverride, setStatusOverride] = React.useState<string | null>(null);
 
   const pnl = account.equity - account.balance;
@@ -130,6 +132,7 @@ export function AccountWorkspaceStitchPage() {
         subtitle={`${account.platform} · ${trader?.name ?? "Trader"} · ${account.type}`}
         actions={
           <>
+            <StitchButton variant="primary" icon="tune" onClick={() => setInterveneOpen(true)}>Intervene</StitchButton>
             <StitchButton variant="surface" icon="open_in_new" onClick={() => navigate("trader-detail", { id: account.traderId })}>View Trader</StitchButton>
             <StitchButton variant="surface" icon="sticky_note_2" onClick={() => setNoteOpen(true)}>Add Note</StitchButton>
             <StitchButton variant="surface" icon="sync" onClick={() => setSyncOpen(true)}>Sync Account</StitchButton>
@@ -209,6 +212,11 @@ export function AccountWorkspaceStitchPage() {
           Latest manual override recorded: status updated to <span className="font-mono uppercase">{statusOverride}</span>
         </div>
       ) : null}
+      <AccountInterventionDrawer
+        account={account}
+        open={interveneOpen}
+        onOpenChange={setInterveneOpen}
+      />
     </div>
   );
 }

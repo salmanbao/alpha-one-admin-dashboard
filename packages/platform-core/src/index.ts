@@ -304,5 +304,22 @@ export {
   type SupportMacroTemplate,
 } from "./prop-benchmarks";
 
+export {
+  HANDOFF_SESSION_KEY,
+  HANDOFF_QUERY_PARAMS,
+  getPropAdminBaseUrl,
+  getTraderPortalBaseUrl,
+  getPlatformAdminBaseUrl,
+  buildCrossAppHandoffUrl,
+  parseIncomingHandoffFromSearch,
+  saveHandoffSession,
+  readHandoffSession,
+  clearHandoffSession,
+  hydrateIncomingHandoff,
+  type CrossAppSource,
+  type CrossAppHandoffSession,
+} from "./cross-app-handoff";
+
+
 
 

@@ -128,6 +128,8 @@ interface DataTableProps<T> {
   exportCsv?: TableCsvExport<T>;
   /** Page-size selector options, e.g. `[8, 25, 50, 100]`. */
   pageSizeOptions?: number[];
+  /** Optional custom stacked card renderer for viewports below 768px (`md:hidden`). */
+  renderMobileCard?: (row: T) => React.ReactNode;
 }
 
 function csvEscape(value: string): string {
@@ -173,6 +175,7 @@ export function DataTable<T>({
   columnVisibility,
   exportCsv,
   pageSizeOptions,
+  renderMobileCard,
 }: DataTableProps<T>) {
   const [internal, setInternal] = useState<TableState>({
     search: "",
@@ -385,7 +388,113 @@ export function DataTable<T>({
         </div>
       ) : null}
 
-      <div className="rounded-lg border bg-card">
+      {/* Stacked mobile card fallback (<768px) */}
+      <div className="md:hidden space-y-2.5">
+        {loading ? (
+          Array.from({ length: 4 }).map((_, i) => (
+            <div key={i} className="rounded-lg border bg-card p-3 space-y-2">
+              <Skeleton className="h-4 w-2/3" />
+              <Skeleton className="h-3.5 w-full" />
+              <Skeleton className="h-3.5 w-4/5" />
+            </div>
+          ))
+        ) : paged.length === 0 ? (
+          <div className="rounded-lg border bg-card">
+            <EmptyState
+              title={emptyTitle}
+              description={emptyDescription}
+              icon={Inbox}
+              action={emptyAction}
+              hint={emptyHint}
+            />
+          </div>
+        ) : (
+          paged.map((row) => {
+            const id = rowKey(row);
+            const dataCols = visibleColumns;
+            return (
+              <div
+                key={id}
+                role={onRowClick ? "button" : undefined}
+                tabIndex={onRowClick ? 0 : undefined}
+                onClick={onRowClick ? () => onRowClick(row) : undefined}
+                onKeyDown={
+                  onRowClick
+                    ? (e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          onRowClick(row);
+                        }
+                      }
+                    : undefined
+                }
+                className={`rounded-lg border bg-card p-3 space-y-2 ${
+                  onRowClick
+                    ? "cursor-pointer active:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    : ""
+                }`}
+              >
+                {effectiveSelection ? (
+                  <div
+                    className="flex items-center justify-between pb-1.5 border-b border-border/60"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <label className="inline-flex items-center gap-2 text-xs text-muted-foreground">
+                      <Checkbox
+                        checked={effectiveSelection.selectedIds.has(id)}
+                        onCheckedChange={() => effectiveSelection.onToggle(id)}
+                        aria-label={`Select row ${id}`}
+                      />
+                      <span>Select</span>
+                    </label>
+                  </div>
+                ) : null}
+                {renderMobileCard ? (
+                  renderMobileCard(row)
+                ) : (
+                  <div className="space-y-1.5">
+                    {dataCols.map((c, idx) => {
+                      const label =
+                        typeof c.header === "string" && c.header.trim()
+                          ? c.header
+                          : c.key;
+                      if (idx === 0) {
+                        return (
+                          <div
+                            key={c.key}
+                            className="flex items-start justify-between gap-2 pb-1.5 border-b border-border/50 text-sm font-medium"
+                          >
+                            <div className="min-w-0 flex-1">{c.cell(row)}</div>
+                          </div>
+                        );
+                      }
+                      return (
+                        <div
+                          key={c.key}
+                          className="flex items-start justify-between gap-3 text-xs"
+                        >
+                          <span className="text-muted-foreground shrink-0">
+                            {label}
+                          </span>
+                          <div
+                            className={`min-w-0 text-right ${
+                              c.numeric ? "tabular-nums font-medium" : ""
+                            }`}
+                          >
+                            {c.cell(row)}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            );
+          })
+        )}
+      </div>
+
+      <div className="hidden md:block rounded-lg border bg-card">
         <Table>
           <TableHeader>
             <TableRow className="bg-muted/40 hover:bg-muted/40">

@@ -1,6 +1,16 @@
 export type KybStatus = "pending" | "docs_requested" | "approved" | "rejected";
 export type KybRiskTier = "low" | "medium" | "high";
 
+export interface KybDocumentUpload {
+  id: string;
+  kind: "incorporation_certificate" | "director_id" | "aml_policy";
+  label: string;
+  filename: string;
+  sizeLabel: string;
+  checksum: string;
+  uploadedAt: string;
+}
+
 export interface TenantKybCase {
   id: string;
   tenantId: string;
@@ -17,6 +27,14 @@ export interface TenantKybCase {
   updatedAt: string;
   updatedBy: string;
   lastDecisionNote: string;
+  /** Optional founder self-serve intake fields (from /apply wizard). */
+  saasPlan?: "starter" | "growth" | "scale" | "enterprise";
+  customDomain?: string;
+  brandColor?: string;
+  uboName?: string;
+  uboOwnershipPct?: number;
+  contactEmail?: string;
+  documents?: KybDocumentUpload[];
 }
 
 export type RolloutStage = "canary" | "staged" | "ga" | "rolled_back";
@@ -280,6 +298,103 @@ function validateReason(reason: string): string {
     throw new Error("A written audit reason of at least 5 characters is required.");
   }
   return trimmed;
+}
+
+export interface TenantKybApplicationInput {
+  brandName: string;
+  saasPlan: "starter" | "growth" | "scale" | "enterprise";
+  customDomain: string;
+  brandColor: string;
+  legalEntity: string;
+  jurisdiction: string;
+  registrationNumber: string;
+  uboName: string;
+  uboOwnershipPct?: number;
+  contactEmail: string;
+  documents: KybDocumentUpload[];
+  now?: string;
+}
+
+export function applyTenantKybApplication(
+  state: PlatformKybStatusState,
+  input: TenantKybApplicationInput,
+): { state: PlatformKybStatusState; created: TenantKybCase } {
+  const tenantName = input.brandName.trim();
+  const legalEntity = input.legalEntity.trim();
+  const jurisdiction = input.jurisdiction.trim();
+  const registrationNumber = input.registrationNumber.trim();
+  const customDomain = input.customDomain.trim().toLowerCase();
+  const contactEmail = input.contactEmail.trim().toLowerCase();
+
+  if (tenantName.length < 2) {
+    throw new Error("Firm brand name must be at least 2 characters.");
+  }
+  if (legalEntity.length < 3) {
+    throw new Error("Legal entity name is required.");
+  }
+  if (!jurisdiction || !registrationNumber) {
+    throw new Error("Jurisdiction and corporate registration number are required.");
+  }
+
+  const now = input.now ?? new Date().toISOString();
+  const slug = tenantName
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "") || "firm";
+  const nextNumber = 9050 + state.kybCases.length * 7;
+  const caseId = `KYB-${nextNumber}`;
+  const highRiskJurisdictions = ["saint lucia", "seychelles", "st. vincent", "marshall islands"];
+  const riskTier: KybRiskTier = highRiskJurisdictions.some((j) =>
+    jurisdiction.toLowerCase().includes(j),
+  )
+    ? "high"
+    : input.documents.length >= 3
+      ? "low"
+      : "medium";
+
+  const created: TenantKybCase = {
+    id: caseId,
+    tenantId: `tnt-${slug}`,
+    tenantName,
+    legalEntity,
+    jurisdiction,
+    registrationNumber,
+    uboVerified: false,
+    sanctionsScreening: "clear",
+    paymentUnderwritingStatus: "in_review",
+    riskTier,
+    status: "pending",
+    submittedAt: now,
+    updatedAt: now,
+    updatedBy: contactEmail || "founder.intake",
+    lastDecisionNote: `Self-serve ${input.saasPlan.toUpperCase()} application submitted via /apply (${input.documents.length} KYB document${input.documents.length === 1 ? "" : "s"} attached). Pending Review.`,
+    saasPlan: input.saasPlan,
+    customDomain,
+    brandColor: input.brandColor,
+    uboName: input.uboName.trim(),
+    uboOwnershipPct: input.uboOwnershipPct ?? 100,
+    contactEmail,
+    documents: input.documents,
+  };
+
+  const entry: GovernanceAuditEntry = {
+    id: `AUD-${Date.now()}`,
+    domain: "kyb",
+    targetId: caseId,
+    action: "KYB_APPLICATION_SUBMITTED",
+    actor: contactEmail || "founder.intake",
+    reason: `New prop firm ${tenantName} (${input.saasPlan.toUpperCase()} · ${customDomain}) submitted for KYB underwriting.`,
+    timestamp: now,
+  };
+
+  return {
+    created,
+    state: {
+      ...state,
+      kybCases: [created, ...state.kybCases],
+      auditLog: [entry, ...state.auditLog],
+    },
+  };
 }
 
 export function decideTenantKyb(
@@ -650,4 +765,16 @@ export function mutatePlatformKybStatus(
   const next = updater(readClientState());
   writeClientState(next);
   return next;
+}
+
+/**
+ * Persists a new self-serve prop firm KYB application directly into the
+ * platform KYB underwriting queue (status: "pending" / Pending Review).
+ */
+export function submitTenantKybApplication(
+  input: TenantKybApplicationInput,
+): TenantKybCase {
+  const { state, created } = applyTenantKybApplication(readClientState(), input);
+  writeClientState(state);
+  return created;
 }

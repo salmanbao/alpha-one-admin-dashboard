@@ -2,6 +2,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
   advanceEngineRollout,
+  applyTenantKybApplication,
   buildPublicStatusFeedJson,
   createSeedPlatformKybStatusState,
   decideTenantKyb,
@@ -97,5 +98,40 @@ describe("platform-kyb-status-store", () => {
     const feed = JSON.parse(buildPublicStatusFeedJson(updatedHealth));
     assert.equal(feed.schema, "pfaas.public-status.v1");
     assert.equal(feed.overallStatus, "operational");
+  });
+
+  it("queues a self-serve prop firm KYB application with SaaS plan, branding, UBO, and documents", () => {
+    const seed = createSeedPlatformKybStatusState();
+    const { state, created } = applyTenantKybApplication(seed, {
+      brandName: "Vanguard Prop Capital",
+      saasPlan: "growth",
+      customDomain: "app.vanguardprop.io",
+      brandColor: "#0f766e",
+      legalEntity: "Vanguard Prop Technologies Ltd.",
+      jurisdiction: "United Kingdom",
+      registrationNumber: "UK-15492038",
+      uboName: "Claire Sterling",
+      uboOwnershipPct: 65,
+      contactEmail: "founders@vanguardprop.io",
+      documents: [
+        {
+          id: "doc-1",
+          kind: "incorporation_certificate",
+          label: "Certificate of Incorporation",
+          filename: "inc.pdf",
+          sizeLabel: "1.4 MB",
+          checksum: "abc123",
+          uploadedAt: "2026-04-14T10:00:00Z",
+        },
+      ],
+      now: "2026-04-14T10:00:00Z",
+    });
+
+    assert.equal(created.status, "pending");
+    assert.equal(created.saasPlan, "growth");
+    assert.equal(created.customDomain, "app.vanguardprop.io");
+    assert.equal(created.documents?.length, 1);
+    assert.equal(state.kybCases[0]?.id, created.id);
+    assert.equal(state.auditLog[0]?.action, "KYB_APPLICATION_SUBMITTED");
   });
 });

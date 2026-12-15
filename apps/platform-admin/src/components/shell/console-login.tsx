@@ -14,6 +14,7 @@
  * `Providers` gates on; Sign out clears it.
  */
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -232,9 +233,17 @@ export function ConsoleLogin({ onLogin }: { onLogin: () => void }) {
           </div>
         )}
 
-        <p className="text-center text-[11px] text-muted-foreground">
-          Sessions time out after 15 minutes of inactivity (CON-30).
-        </p>
+        <div className="space-y-2 text-center">
+          <Link
+            href="/apply"
+            className="inline-flex items-center justify-center rounded-lg border border-primary/30 bg-primary/5 px-3.5 py-2 text-xs font-medium text-primary transition-colors hover:bg-primary/10"
+          >
+            New Prop Firm? Apply for Onboarding →
+          </Link>
+          <p className="text-[11px] text-muted-foreground">
+            Sessions time out after 15 minutes of inactivity (CON-30).
+          </p>
+        </div>
       </div>
     </div>
   );

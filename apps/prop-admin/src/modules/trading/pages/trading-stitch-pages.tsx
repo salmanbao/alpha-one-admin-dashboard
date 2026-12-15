@@ -14,7 +14,13 @@
  */
 
 import * as React from "react";
-import { formatCurrencyValue, formatCompactCurrencyValue, formatSignedCurrencyValue } from "@pfaas/platform-core";
+import {
+  buildCrossAppHandoffUrl,
+  formatCurrencyValue,
+  formatCompactCurrencyValue,
+  formatSignedCurrencyValue,
+  getTraderPortalBaseUrl,
+} from "@pfaas/platform-core";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { DemoDataStamp } from "@/components/platform/demo-data";
 import { makeTermResolver, plural } from "@/lib/platform/terminology";
@@ -66,6 +72,7 @@ import {
 } from "@/modules/trading/trader-store";
 import { recordAudit } from "@/lib/audit";
 import { startImpersonation } from "@/lib/platform/impersonation";
+import { AccountInterventionDrawer } from "@/modules/trading/components/account-intervention-drawer";
 
 /* ═══════════════════════════════════════════════════════════════ */
 /* Trading Overview (view-id: trading)                              */
@@ -1058,9 +1065,41 @@ function MessageTraderSheet({ target, onClose }: { target: Trader | null; onClos
 
 /* Impersonate alert dialog */
 function ImpersonateDialog({ target, onClose }: { target: Trader | null; onClose: () => void }) {
-  const { user } = usePlatform();
+  const { user, tenant } = usePlatform();
   const [ack, setAck] = React.useState(false);
   const [reason, setReason] = React.useState("");
+  const canBegin = Boolean(target && ack && reason.trim());
+
+  const openTraderPortal = () => {
+    if (!target || !canBegin || typeof window === "undefined") return;
+    const trimmed = reason.trim();
+    const expiresAt = new Date(Date.now() + 30 * 60_000).toISOString();
+    startImpersonation(target.name, user?.name ?? "Admin", {
+      reason: trimmed,
+      durationMinutes: 30,
+      traderId: target.id,
+      traderEmail: target.email,
+    });
+    const url = buildCrossAppHandoffUrl(getTraderPortalBaseUrl(), {
+      source: "prop-admin",
+      tenantId: tenant.id,
+      tenantName: tenant.name,
+      traderId: target.id,
+      traderName: target.name,
+      traderEmail: target.email,
+      actorName: user?.name ?? "Admin",
+      actorRole: user?.roles?.[0],
+      reason: trimmed,
+      readOnly: true,
+      returnUrl: window.location.href,
+      expiresAt,
+    });
+    window.open(url, "_blank", "noopener,noreferrer");
+    setAck(false);
+    setReason("");
+    onClose();
+  };
+
   return (
     <StitchSheet
       open={!!target}
@@ -1071,11 +1110,24 @@ function ImpersonateDialog({ target, onClose }: { target: Trader | null; onClose
         <>
           <StitchButton variant="surface" onClick={onClose}>Cancel</StitchButton>
           <StitchButton
+            variant="outline"
+            icon="open_in_new"
+            disabled={!canBegin}
+            onClick={openTraderPortal}
+          >
+            Open Trader Portal (View-As)
+          </StitchButton>
+          <StitchButton
             variant="primary"
-            disabled={!ack || !reason.trim()}
+            disabled={!canBegin}
             onClick={() => {
               if (target) {
-                startImpersonation(target.name, user?.name ?? "Admin", { reason: reason.trim(), durationMinutes: 30 });
+                startImpersonation(target.name, user?.name ?? "Admin", {
+                  reason: reason.trim(),
+                  durationMinutes: 30,
+                  traderId: target.id,
+                  traderEmail: target.email,
+                });
               }
               setAck(false);
               setReason("");
@@ -1130,6 +1182,7 @@ export function AccountsStitchPage() {
   const [bulkBlockOpen, setBulkBlockOpen] = React.useState(false);
   const [resetTarget, setResetTarget] = React.useState<TradingAccount | null>(null);
   const [rotateTarget, setRotateTarget] = React.useState<TradingAccount | null>(null);
+  const [interveneTarget, setInterveneTarget] = React.useState<TradingAccount | null>(null);
 
   const filtered = React.useMemo(
     () =>
@@ -1278,8 +1331,26 @@ export function AccountsStitchPage() {
               { header: "Status", cell: (a) => <StitchStateBadge state={a.status} tone={statusTone(a.status)} /> },
               {
                 header: "",
-                cell: (a) => <AccountRowMenu account={a} onBlock={() => setBlockTarget(a)} onReset={() => setResetTarget(a)} onRotate={() => setRotateTarget(a)} />,
-                className: "w-10",
+                cell: (a) => (
+                  <div className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
+                    <StitchButton
+                      variant="outline"
+                      icon="tune"
+                      className="h-7 px-2 text-[11px]"
+                      onClick={() => setInterveneTarget(a)}
+                    >
+                      Intervene
+                    </StitchButton>
+                    <AccountRowMenu
+                      account={a}
+                      onIntervene={() => setInterveneTarget(a)}
+                      onBlock={() => setBlockTarget(a)}
+                      onReset={() => setResetTarget(a)}
+                      onRotate={() => setRotateTarget(a)}
+                    />
+                  </div>
+                ),
+                className: "w-32",
               },
             ]}
           />
@@ -1307,12 +1378,18 @@ export function AccountsStitchPage() {
         onOpenChange={(o) => !o && setRotateTarget(null)}
         title={`Rotate password — ${rotateTarget?.login ?? ""}`}
       />
+      <AccountInterventionDrawer
+        account={interveneTarget}
+        open={!!interveneTarget}
+        onOpenChange={(o) => !o && setInterveneTarget(null)}
+      />
     </div>
   );
 }
 
-function AccountRowMenu({ account, onBlock, onReset, onRotate }: {
+function AccountRowMenu({ account, onIntervene, onBlock, onReset, onRotate }: {
   account: TradingAccount;
+  onIntervene: () => void;
   onBlock: () => void;
   onReset: () => void;
   onRotate: () => void;
@@ -1326,7 +1403,8 @@ function AccountRowMenu({ account, onBlock, onReset, onRotate }: {
   }, []);
   const { navigate } = usePlatform();
   const items: { label: string; icon: string; action: () => void; danger?: boolean }[] = [
-    { label: "Open Workspace", icon: "open_in_new", action: () => navigate("account-workspace") },
+    { label: "Intervene (Drawer)", icon: "tune", action: onIntervene },
+    { label: "Open Workspace", icon: "open_in_new", action: () => navigate("account-workspace", { id: account.id }) },
     { label: "Sync Account", icon: "sync", action: () => toast({ title: "Syncing account", description: `Bridge sync for ${account.login} in progress…` }) },
     { label: "View Events", icon: "history", action: () => navigate("account-events") },
     { label: "Rotate Password", icon: "key", action: onRotate },

@@ -62,7 +62,7 @@ const statusTone = (s: Order["status"]) =>
   s === "paid" ? "success" : s === "pending" ? "info" : s === "failed" ? "danger" : s === "refunded" ? "warning" : "muted";
 
 export function OrdersPage() {
-  const { runtime } = usePlatform();
+  const { runtime, navigate } = usePlatform();
   const { openPanel } = useDetailOverlay();
   const tid = runtime.tenant?.id ?? "platform";
   const currency = runtime.tenant?.currency ?? "USD";
@@ -106,7 +106,17 @@ export function OrdersPage() {
 
   return (
     <Page>
-      <PageHeader title="Orders" description="Challenge purchase orders and payment status." icon={ShoppingCart} />
+      <PageHeader
+        title="Orders"
+        description="Challenge purchase orders and payment status."
+        icon={ShoppingCart}
+        actions={
+          <Button size="sm" variant="outline" onClick={() => navigate("abandoned-checkouts")}>
+            <Clock className="mr-1.5 h-3.5 w-3.5 text-amber-600" />
+            Abandoned Checkouts &amp; Pending Invoices
+          </Button>
+        }
+      />
       <PageContent>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <MetricCard label="Total Orders" value={orders.length} icon={ShoppingCart} />

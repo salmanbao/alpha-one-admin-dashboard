@@ -41,6 +41,8 @@ import {
   unreconcileTransaction,
   useReconciliationVersion,
 } from "@/modules/accounting/reconciliation-store";
+import { DailyCashflowLedgerPanel } from "@/modules/accounting/daily-cashflow-ledger";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 function transactionStatusTone(status: string) {
   if (status === "reconciled") return "success" as const;
@@ -97,37 +99,50 @@ export function AccountingOverviewPage() {
         }
       />
       <PageContent>
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <MetricCard label="Total Revenue" value={formatCurrency(revenue, currency)} icon={ArrowUpCircle} tone="positive" />
-          <MetricCard label={plural(term("payout"))} value={formatCurrency(payouts, currency)} icon={ArrowDownCircle} tone="negative" />
-          <MetricCard label="Fees" value={formatCurrency(fees, currency)} icon={Percent} tone="warning" />
-          <MetricCard label="Net" value={formatCurrency(net, currency)} icon={Wallet} tone={net >= 0 ? "positive" : "negative"} />
-        </div>
-        <div className="grid gap-4 lg:grid-cols-2">
-          <div className="rounded-lg border bg-card p-4">
-            <p className="mb-2 text-sm font-medium">Revenue by type</p>
-            <BarSeries
-              data={(["challenge-fee", "subscription", "payout", "refund", "commission"] as const).map((t) => ({
-                date: t,
-                value: txns.filter((x) => x.type === t).reduce((s, x) => s + x.amount, 0),
-              }))}
-              xKey="date"
-              yKey="value"
-              color="#b45309"
-              formatValue={(v) => formatCurrency(v, currency)}
-            />
-          </div>
-          <div className="rounded-lg border bg-card p-4">
-            <p className="mb-2 text-sm font-medium">Transaction flow</p>
-            <AreaSeries
-              data={transactionFlowSeries(txns.map((t) => ({ date: t.date, amount: t.amount })))}
-              xKey="date"
-              yKey="value"
-              color="#b45309"
-              formatValue={(v) => formatCurrency(v, currency)}
-            />
-          </div>
-        </div>
+        <Tabs defaultValue="summary" className="space-y-4">
+          <TabsList className="bg-muted/60 p-1">
+            <TabsTrigger value="summary" className="text-xs">Ledger Summary</TabsTrigger>
+            <TabsTrigger value="daily-cashflow" className="text-xs">Daily Net Cash-Flow</TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="summary" className="space-y-4">
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+              <MetricCard label="Total Revenue" value={formatCurrency(revenue, currency)} icon={ArrowUpCircle} tone="positive" />
+              <MetricCard label={plural(term("payout"))} value={formatCurrency(payouts, currency)} icon={ArrowDownCircle} tone="negative" />
+              <MetricCard label="Fees" value={formatCurrency(fees, currency)} icon={Percent} tone="warning" />
+              <MetricCard label="Net" value={formatCurrency(net, currency)} icon={Wallet} tone={net >= 0 ? "positive" : "negative"} />
+            </div>
+            <div className="grid gap-4 lg:grid-cols-2">
+              <div className="rounded-lg border bg-card p-4">
+                <p className="mb-2 text-sm font-medium">Revenue by type</p>
+                <BarSeries
+                  data={(["challenge-fee", "subscription", "payout", "refund", "commission"] as const).map((t) => ({
+                    date: t,
+                    value: txns.filter((x) => x.type === t).reduce((s, x) => s + x.amount, 0),
+                  }))}
+                  xKey="date"
+                  yKey="value"
+                  color="#b45309"
+                  formatValue={(v) => formatCurrency(v, currency)}
+                />
+              </div>
+              <div className="rounded-lg border bg-card p-4">
+                <p className="mb-2 text-sm font-medium">Transaction flow</p>
+                <AreaSeries
+                  data={transactionFlowSeries(txns.map((t) => ({ date: t.date, amount: t.amount })))}
+                  xKey="date"
+                  yKey="value"
+                  color="#b45309"
+                  formatValue={(v) => formatCurrency(v, currency)}
+                />
+              </div>
+            </div>
+          </TabsContent>
+
+          <TabsContent value="daily-cashflow">
+            <DailyCashflowLedgerPanel showOpenFullLink />
+          </TabsContent>
+        </Tabs>
       </PageContent>
     </Page>
   );
@@ -365,21 +380,38 @@ export function ReconciliationPage() {
         }
       />
       <PageContent>
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <MetricCard label="Total Volume" value={formatCurrency(total, currency)} icon={Wallet} />
-          <MetricCard label="Reconciled" value={formatCurrency(reconciledTotal, currency)} icon={CheckCircle2} tone="positive" />
-          <MetricCard label="Pending" value={formatCurrency(pendingTotal, currency)} icon={Percent} tone="warning" />
-          <MetricCard label="Reconciliation Rate" value={`${reconciliationRate}%`} icon={ArrowLeftRight} tone={reconciliationRate >= 80 ? "positive" : "warning"} />
-        </div>
-        <DataTable
-          columns={columns}
-          data={unreconciled}
-          rowKey={(t) => t.id}
-          searchableText={(t) => `${t.reference} ${t.type} ${t.description} ${t.status}`}
-          searchPlaceholder="Search pending entries…"
-          emptyTitle="Nothing to reconcile"
-          emptyDescription="All transactions are reconciled against bank statements."
-        />
+        <Tabs defaultValue="bank-match" className="space-y-4">
+          <TabsList className="bg-muted/60 p-1">
+            <TabsTrigger value="bank-match" className="text-xs">
+              Bank Statement Matching ({unreconciled.length})
+            </TabsTrigger>
+            <TabsTrigger value="daily-cashflow" className="text-xs">
+              Daily Net Cash-Flow Ledger
+            </TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="bank-match" className="space-y-4">
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+              <MetricCard label="Total Volume" value={formatCurrency(total, currency)} icon={Wallet} />
+              <MetricCard label="Reconciled" value={formatCurrency(reconciledTotal, currency)} icon={CheckCircle2} tone="positive" />
+              <MetricCard label="Pending" value={formatCurrency(pendingTotal, currency)} icon={Percent} tone="warning" />
+              <MetricCard label="Reconciliation Rate" value={`${reconciliationRate}%`} icon={ArrowLeftRight} tone={reconciliationRate >= 80 ? "positive" : "warning"} />
+            </div>
+            <DataTable
+              columns={columns}
+              data={unreconciled}
+              rowKey={(t) => t.id}
+              searchableText={(t) => `${t.reference} ${t.type} ${t.description} ${t.status}`}
+              searchPlaceholder="Search pending entries…"
+              emptyTitle="Nothing to reconcile"
+              emptyDescription="All transactions are reconciled against bank statements."
+            />
+          </TabsContent>
+
+          <TabsContent value="daily-cashflow">
+            <DailyCashflowLedgerPanel showOpenFullLink />
+          </TabsContent>
+        </Tabs>
 
         <Dialog open={matchModalTargets.length > 0} onOpenChange={(o) => !o && setMatchModalTargets([])}>
           <DialogContent className="max-w-md">

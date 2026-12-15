@@ -3,14 +3,18 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import {
+  ArrowRight,
   ArrowUpRight,
   Award,
   CheckCircle2,
   Copy,
+  Filter,
   Layers,
+  Plus,
   RotateCcw,
   Search,
   Sparkles,
+  Tag,
   TrendingUp,
   Users,
   Wallet,
@@ -25,6 +29,7 @@ import {
   type ReferralLedgerRecord,
 } from "@pfaas/platform-core";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -34,7 +39,16 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
 import {
   Table,
   TableBody,
@@ -46,6 +60,8 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import {
   claimReferralCommission,
+  createAffiliateCoupon,
+  toggleAffiliateCoupon,
   useTraderStore,
 } from "@/lib/trader-store";
 import { KpiMetricCard, PageHeader, formatUsd } from "@/components/trader/shared";
@@ -153,6 +169,30 @@ export function ReferralDashboardPage() {
   const [query, setQuery] = useState("");
   const [simMonthlyCount, setSimMonthlyCount] = useState<number>(15);
   const [simPlanFee, setSimPlanFee] = useState<number>(549);
+  const [newCouponCode, setNewCouponCode] = useState("");
+  const [newCouponDiscount, setNewCouponDiscount] = useState("10");
+
+  const funnel = store.affiliateFunnel;
+  const signupRatePct =
+    funnel.clicks > 0 ? ((funnel.signups / funnel.clicks) * 100).toFixed(1) : "0.0";
+  const purchaseRatePct =
+    funnel.signups > 0 ? ((funnel.purchases / funnel.signups) * 100).toFixed(1) : "0.0";
+  const overallConvPct =
+    funnel.clicks > 0 ? ((funnel.purchases / funnel.clicks) * 100).toFixed(2) : "0.00";
+
+  const handleCreateCoupon = (e: React.FormEvent) => {
+    e.preventDefault();
+    const res = createAffiliateCoupon(newCouponCode, Number(newCouponDiscount));
+    if (!res.ok) {
+      toast({ title: "Could not create coupon", description: res.message, variant: "destructive" });
+      return;
+    }
+    setNewCouponCode("");
+    toast({
+      title: `Coupon ${res.coupon.code} created`,
+      description: `Buyers save ${res.coupon.discountPct}% and attribute directly to your partner tier.`,
+    });
+  };
 
   const partnerLink = `https://trader.apexmarkets.io/?ref=${store.profile.referralCode}`;
   const defaultMethod =
@@ -524,6 +564,170 @@ export function ReferralDashboardPage() {
         })}
       </div>
 
+      {/* Conversion Funnel Metrics & Self-Service Coupon Code Manager */}
+      <div className="grid gap-4 lg:grid-cols-12">
+        <Card className="border-border/85 lg:col-span-5">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <Filter className="h-4 w-4 text-primary" />
+              Conversion Funnel Metrics
+            </CardTitle>
+            <CardDescription className="text-xs">
+              End-to-end partner attribution efficiency from link click to funded challenge checkout.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="grid grid-cols-3 gap-2">
+              <div className="rounded-xl border border-border/80 bg-muted/25 p-3">
+                <div className="text-[11px] text-muted-foreground">Link Clicks</div>
+                <div className="mt-1 font-mono text-lg font-semibold tabular-nums">
+                  {funnel.clicks.toLocaleString()}
+                </div>
+                <div className="mt-0.5 text-[10px] text-muted-foreground">100% top of funnel</div>
+              </div>
+              <div className="rounded-xl border border-border/80 bg-muted/25 p-3">
+                <div className="text-[11px] text-muted-foreground">Trader Signups</div>
+                <div className="mt-1 font-mono text-lg font-semibold tabular-nums">
+                  {funnel.signups.toLocaleString()}
+                </div>
+                <div className="mt-0.5 font-mono text-[10px] font-semibold text-emerald-700 dark:text-emerald-400">
+                  {signupRatePct}% CTR → Signup
+                </div>
+              </div>
+              <div className="rounded-xl border border-primary/35 bg-primary/5 p-3">
+                <div className="text-[11px] text-muted-foreground">Purchases</div>
+                <div className="mt-1 font-mono text-lg font-semibold text-primary tabular-nums">
+                  {funnel.purchases.toLocaleString()}
+                </div>
+                <div className="mt-0.5 font-mono text-[10px] font-semibold text-emerald-700 dark:text-emerald-400">
+                  {purchaseRatePct}% Purchase
+                </div>
+              </div>
+            </div>
+
+            <div className="space-y-2.5">
+              <div className="space-y-1">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="inline-flex items-center gap-1 text-muted-foreground">
+                    Clicks <ArrowRight className="h-3 w-3" /> Signups
+                  </span>
+                  <span className="font-mono font-semibold tabular-nums">{signupRatePct}%</span>
+                </div>
+                <Progress value={Math.min(100, Number(signupRatePct) * 5)} className="h-1.5" />
+              </div>
+              <div className="space-y-1">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="inline-flex items-center gap-1 text-muted-foreground">
+                    Signups <ArrowRight className="h-3 w-3" /> Challenge Purchases
+                  </span>
+                  <span className="font-mono font-semibold tabular-nums">{purchaseRatePct}%</span>
+                </div>
+                <Progress value={Math.min(100, Number(purchaseRatePct))} className="h-1.5" />
+              </div>
+              <div className="flex items-center justify-between rounded-lg border border-border/70 bg-muted/30 px-3 py-2 text-xs">
+                <span className="text-muted-foreground">Overall Click-to-Purchase Conversion</span>
+                <span className="font-mono font-semibold text-emerald-700 dark:text-emerald-400">
+                  {overallConvPct}%
+                </span>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="border-border/85 lg:col-span-7">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <Tag className="h-4 w-4 text-primary" />
+              Self-Service Coupon Code Manager
+            </CardTitle>
+            <CardDescription className="text-xs">
+              Mint custom buyer discount codes that automatically attribute challenge checkouts to your affiliate ledger.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <form onSubmit={handleCreateCoupon} className="grid gap-2.5 sm:grid-cols-12">
+              <div className="space-y-1 sm:col-span-6">
+                <Label htmlFor="aff-cpn-code" className="text-xs">
+                  Custom Coupon Code
+                </Label>
+                <Input
+                  id="aff-cpn-code"
+                  value={newCouponCode}
+                  onChange={(e) => setNewCouponCode(e.target.value.toUpperCase())}
+                  placeholder="e.g. ALEX20"
+                  className="h-9 font-mono text-xs uppercase"
+                />
+              </div>
+              <div className="space-y-1 sm:col-span-3">
+                <Label className="text-xs">Buyer Discount</Label>
+                <Select value={newCouponDiscount} onValueChange={setNewCouponDiscount}>
+                  <SelectTrigger className="h-9 text-xs">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="5">5% Off</SelectItem>
+                    <SelectItem value="10">10% Off</SelectItem>
+                    <SelectItem value="15">15% Off</SelectItem>
+                    <SelectItem value="20">20% Off</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="flex items-end sm:col-span-3">
+                <Button type="submit" size="sm" className="h-9 w-full">
+                  <Plus className="mr-1 h-3.5 w-3.5" />
+                  Create Code
+                </Button>
+              </div>
+            </form>
+
+            <div className="divide-y divide-border/70 rounded-xl border border-border/80">
+              {store.affiliateCoupons.map((cpn) => (
+                <div
+                  key={cpn.id}
+                  className="flex flex-col gap-2.5 px-3.5 py-3 text-xs sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <div className="flex flex-wrap items-center gap-2">
+                    <code className="rounded bg-muted px-2 py-0.5 font-mono text-xs font-semibold text-foreground">
+                      {cpn.code}
+                    </code>
+                    <Badge variant={cpn.active ? "secondary" : "outline"} className="text-[10px]">
+                      {cpn.discountPct}% Off · {cpn.active ? "Active" : "Paused"}
+                    </Badge>
+                    <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
+                      {cpn.redemptions} uses · {formatUsd(cpn.revenueUsd)} rev
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2.5">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      className="h-7 px-2 text-xs"
+                      onClick={() => copyText("Coupon Code", cpn.code)}
+                    >
+                      <Copy className="mr-1 h-3 w-3" />
+                      Copy
+                    </Button>
+                    <div className="flex items-center gap-1.5">
+                      <Switch
+                        checked={cpn.active}
+                        aria-label={`Toggle coupon ${cpn.code}`}
+                        onCheckedChange={() => {
+                          toggleAffiliateCoupon(cpn.id);
+                          toast({
+                            title: `Coupon ${cpn.code} ${cpn.active ? "paused" : "activated"}`,
+                          });
+                        }}
+                      />
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
       {/* Attributed Referrals Ledger */}
       <Card className="gap-0 overflow-hidden border-border/85 py-0 shadow-xs">
         <CardHeader className="flex flex-col gap-3 border-b border-border/65 bg-gradient-to-br from-emerald-500/[0.06] via-card to-card px-6 pt-5 pb-4 xl:flex-row xl:items-end xl:justify-between [.border-b]:pb-4">
@@ -588,94 +792,148 @@ export function ReferralDashboardPage() {
               </Button>
             </div>
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow className="border-b border-border/70 bg-muted/35 hover:bg-muted/35">
-                  <TableHead className="pl-6 text-[11px] font-semibold tracking-tight text-muted-foreground">
-                    Referral ID
-                  </TableHead>
-                  <TableHead className="text-[11px] font-semibold tracking-tight text-muted-foreground">
-                    Attributed Trader
-                  </TableHead>
-                  <TableHead className="text-[11px] font-semibold tracking-tight text-muted-foreground">
-                    Challenge Plan
-                  </TableHead>
-                  <TableHead className="text-[11px] font-semibold tracking-tight text-muted-foreground">
-                    Stage
-                  </TableHead>
-                  <TableHead className="text-[11px] font-semibold tracking-tight text-muted-foreground">
-                    Status
-                  </TableHead>
-                  <TableHead className="text-right text-[11px] font-semibold tracking-tight text-muted-foreground">
-                    Order Value
-                  </TableHead>
-                  <TableHead className="pr-6 text-right text-[11px] font-semibold tracking-tight text-muted-foreground">
-                    Your Share
-                  </TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filteredLedger.map((entry) => {
-                  const initials = deriveInitials(entry.traderMask);
-                  return (
-                    <TableRow key={entry.id} className="hover:bg-muted/35">
-                      <TableCell className="pl-6 py-3.5 font-mono text-xs font-medium text-muted-foreground tabular-nums">
-                        <div>{entry.id}</div>
-                        <div className="text-[11px] font-normal">{entry.enrolledAt}</div>
-                      </TableCell>
-                      <TableCell className="py-3.5">
-                        <div className="flex items-center gap-2.5">
-                          <Avatar className="h-7 w-7 shrink-0 border border-border/80">
-                            <AvatarFallback className="bg-muted text-[10px] font-semibold text-foreground/80">
-                              {initials}
-                            </AvatarFallback>
-                          </Avatar>
-                          <div className="min-w-0">
-                            <div className="text-sm font-medium text-foreground">
-                              {entry.traderMask}
+            <>
+              <div className="hidden md:block">
+                <Table>
+                  <TableHeader>
+                    <TableRow className="border-b border-border/70 bg-muted/35 hover:bg-muted/35">
+                      <TableHead className="pl-6 text-[11px] font-semibold tracking-tight text-muted-foreground">
+                        Referral ID
+                      </TableHead>
+                      <TableHead className="text-[11px] font-semibold tracking-tight text-muted-foreground">
+                        Attributed Trader
+                      </TableHead>
+                      <TableHead className="text-[11px] font-semibold tracking-tight text-muted-foreground">
+                        Challenge Plan
+                      </TableHead>
+                      <TableHead className="text-[11px] font-semibold tracking-tight text-muted-foreground">
+                        Stage
+                      </TableHead>
+                      <TableHead className="text-[11px] font-semibold tracking-tight text-muted-foreground">
+                        Status
+                      </TableHead>
+                      <TableHead className="text-right text-[11px] font-semibold tracking-tight text-muted-foreground">
+                        Order Value
+                      </TableHead>
+                      <TableHead className="pr-6 text-right text-[11px] font-semibold tracking-tight text-muted-foreground">
+                        Your Share
+                      </TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {filteredLedger.map((entry) => {
+                      const initials = deriveInitials(entry.traderMask);
+                      return (
+                        <TableRow key={entry.id} className="hover:bg-muted/35">
+                          <TableCell className="pl-6 py-3.5 font-mono text-xs font-medium text-muted-foreground tabular-nums">
+                            <div>{entry.id}</div>
+                            <div className="text-[11px] font-normal">{entry.enrolledAt}</div>
+                          </TableCell>
+                          <TableCell className="py-3.5">
+                            <div className="flex items-center gap-2.5">
+                              <Avatar className="h-7 w-7 shrink-0 border border-border/80">
+                                <AvatarFallback className="bg-muted text-[10px] font-semibold text-foreground/80">
+                                  {initials}
+                                </AvatarFallback>
+                              </Avatar>
+                              <div className="min-w-0">
+                                <div className="text-sm font-medium text-foreground">
+                                  {entry.traderMask}
+                                </div>
+                                <div className="font-mono text-[11px] text-muted-foreground">
+                                  {entry.country}
+                                </div>
+                              </div>
                             </div>
-                            <div className="font-mono text-[11px] text-muted-foreground">
-                              {entry.country}
-                            </div>
-                          </div>
+                          </TableCell>
+                          <TableCell className="py-3.5 text-xs font-medium text-foreground">
+                            {entry.planName}
+                          </TableCell>
+                          <TableCell className="py-3.5">
+                            <span
+                              className={
+                                entry.accountPhase === "Funded Live"
+                                  ? "text-xs font-semibold text-emerald-700 dark:text-emerald-400 whitespace-nowrap"
+                                  : "text-xs font-medium text-amber-700 dark:text-amber-400 whitespace-nowrap"
+                              }
+                            >
+                              {entry.accountPhase}
+                            </span>
+                          </TableCell>
+                          <TableCell className="py-3.5">
+                            <span
+                              className={
+                                entry.payoutStatus === "Claimable"
+                                  ? "text-xs font-semibold text-primary whitespace-nowrap"
+                                  : "text-xs font-medium text-muted-foreground whitespace-nowrap"
+                              }
+                            >
+                              {entry.payoutStatus}
+                            </span>
+                          </TableCell>
+                          <TableCell className="py-3.5 text-right font-mono text-xs text-muted-foreground tabular-nums">
+                            {formatUsd(entry.orderUsd)}
+                          </TableCell>
+                          <TableCell className="pr-6 py-3.5 text-right font-mono text-sm font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums">
+                            {formatUsd(entry.commissionUsd, true)}
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              </div>
+
+              {/* Mobile <768px Stacked Cards */}
+              <div className="divide-y divide-border/70 md:hidden">
+                {filteredLedger.map((entry) => (
+                  <div key={entry.id} className="space-y-2 p-4 text-xs">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <div className="text-sm font-semibold text-foreground">
+                          {entry.traderMask}{" "}
+                          <span className="font-mono text-[11px] text-muted-foreground">
+                            ({entry.country})
+                          </span>
                         </div>
-                      </TableCell>
-                      <TableCell className="py-3.5 text-xs font-medium text-foreground">
-                        {entry.planName}
-                      </TableCell>
-                      <TableCell className="py-3.5">
+                        <div className="text-[11px] text-muted-foreground">
+                          {entry.planName} · {entry.enrolledAt}
+                        </div>
+                      </div>
+                      <span className="font-mono text-sm font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums">
+                        {formatUsd(entry.commissionUsd, true)}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                      <span className="font-mono text-muted-foreground">
+                        {entry.id} · Order {formatUsd(entry.orderUsd)}
+                      </span>
+                      <div className="flex items-center gap-2">
                         <span
                           className={
                             entry.accountPhase === "Funded Live"
-                              ? "text-xs font-semibold text-emerald-700 dark:text-emerald-400 whitespace-nowrap"
-                              : "text-xs font-medium text-amber-700 dark:text-amber-400 whitespace-nowrap"
+                              ? "font-semibold text-emerald-700 dark:text-emerald-400"
+                              : "font-medium text-amber-700 dark:text-amber-400"
                           }
                         >
                           {entry.accountPhase}
                         </span>
-                      </TableCell>
-                      <TableCell className="py-3.5">
+                        <span className="text-muted-foreground">·</span>
                         <span
                           className={
                             entry.payoutStatus === "Claimable"
-                              ? "text-xs font-semibold text-primary whitespace-nowrap"
-                              : "text-xs font-medium text-muted-foreground whitespace-nowrap"
+                              ? "font-semibold text-primary"
+                              : "text-muted-foreground"
                           }
                         >
                           {entry.payoutStatus}
                         </span>
-                      </TableCell>
-                      <TableCell className="py-3.5 text-right font-mono text-xs text-muted-foreground tabular-nums">
-                        {formatUsd(entry.orderUsd)}
-                      </TableCell>
-                      <TableCell className="pr-6 py-3.5 text-right font-mono text-sm font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums">
-                        {formatUsd(entry.commissionUsd, true)}
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </>
           )}
         </CardContent>
 

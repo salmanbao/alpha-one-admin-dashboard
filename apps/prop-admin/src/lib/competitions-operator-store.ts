@@ -69,6 +69,34 @@ export interface OperatorPrizeTier {
   detail?: string;
 }
 
+export interface WarRoomEntrant {
+  id: string;
+  trader: string;
+  login: string;
+  equity: number;
+  returnPct: number;
+  drawdownPct: number;
+  trades: number;
+  suspiciousFlags: string[];
+  disqualified?: boolean;
+  disqualifyReasonCode?: string;
+  disqualifyNote?: string;
+  disqualifiedBy?: string;
+  disqualifiedAt?: string;
+}
+
+export interface CompetitionPrizeSettlement {
+  settledAt: string;
+  settledBy: string;
+  allocations: {
+    rank: number;
+    trader: string;
+    kind: string;
+    rewardLabel: string;
+    cashUsd: number;
+  }[];
+}
+
 export interface Competition {
   id: string;
   name: string;
@@ -79,6 +107,12 @@ export interface Competition {
   participants: number;
   /** "Capped at N" limit (undefined = uncapped). */
   participantCap?: number;
+  /** Entry fee in USD (0 = Free, >0 = Paid). */
+  entryFeeUsd?: number;
+  /** Simulated starting balance for competition accounts. */
+  startingBalanceUsd?: number;
+  /** Whitelisted trading symbols for this competition. */
+  allowedSymbols?: string[];
   prizePool: number;
   payoutPlaces: number;
   /** Payout split across the podium, in percent (must sum to 100). */
@@ -86,6 +120,10 @@ export interface Competition {
   /** Operator-authored prize tiers; when absent the trader projection
    *  derives them from the pool/split/places. */
   prizeTiers?: OperatorPrizeTier[];
+  /** Live war-room entrant telemetry & suspicious-trade flags. */
+  warRoomEntrants?: WarRoomEntrant[];
+  /** Committed automated prize settlement ledger. */
+  prizeSettlement?: CompetitionPrizeSettlement;
   /** ISO dates (yyyy-mm-dd) — editable in the editor dialog. */
   startDate: string;
   endDate: string;
@@ -99,6 +137,8 @@ export interface Competition {
   leaderboard: { rank: number; trader: string; score: number; prizeAmount: number }[];
   winners: { place: string; trader: string; prizeAmount: number }[];
 }
+
+export type OperatorCompetition = Competition;
 
 /* ------------------------------------------------------------------ */
 /* Date helpers (house rule R9: daysAgo/daysFromNow only)              */
@@ -124,9 +164,21 @@ export const OPERATOR_COMPETITION_SEEDS: Competition[] = [
     status: "active",
     templateId: "profit-sprint",
     participants: 142,
+    entryFeeUsd: 0,
+    startingBalanceUsd: 100000,
+    allowedSymbols: ["EURUSD", "GBPUSD", "XAUUSD", "NAS100", "US30"],
     prizePool: 25000,
     payoutPlaces: 10,
     split: { first: 50, second: 30, third: 20 },
+    warRoomEntrants: [
+      { id: "wr-1", trader: "Liam Smith", login: "MT5-901201", equity: 118540, returnPct: 18.54, drawdownPct: 2.1, trades: 34, suspiciousFlags: [] },
+      { id: "wr-2", trader: "Viktor Koval", login: "MT5-901288", equity: 117920, returnPct: 17.92, drawdownPct: 1.4, trades: 218, suspiciousFlags: ["HFT Tick-Scalping", "Latency Arb"] },
+      { id: "wr-3", trader: "Emma Wilson", login: "MT5-901204", equity: 116210, returnPct: 16.21, drawdownPct: 3.2, trades: 27, suspiciousFlags: [] },
+      { id: "wr-4", trader: "Noah Davis", login: "MT5-901219", equity: 114800, returnPct: 14.8, drawdownPct: 4.1, trades: 19, suspiciousFlags: [] },
+      { id: "wr-5", trader: "Tariq Al-Mansoor", login: "MT5-901312", equity: 113650, returnPct: 13.65, drawdownPct: 2.9, trades: 64, suspiciousFlags: ["Correlated Hedging"] },
+      { id: "wr-6", trader: "Olivia Brown", login: "MT5-901244", equity: 112140, returnPct: 12.14, drawdownPct: 2.4, trades: 22, suspiciousFlags: [] },
+      { id: "wr-7", trader: "James Taylor", login: "MT5-901261", equity: 111320, returnPct: 11.32, drawdownPct: 3.7, trades: 31, suspiciousFlags: [] },
+    ],
     startDate: daysAgo(21),
     endDate: daysFromNow(7),
     rules: [
@@ -162,6 +214,9 @@ export const OPERATOR_COMPETITION_SEEDS: Competition[] = [
     status: "completed",
     templateId: "consistency-cup",
     participants: 89,
+    entryFeeUsd: 25,
+    startingBalanceUsd: 50000,
+    allowedSymbols: ["EURUSD", "GBPUSD", "USDJPY", "XAUUSD"],
     prizePool: 10000,
     payoutPlaces: 5,
     split: { first: 50, second: 30, third: 20 },
@@ -191,6 +246,9 @@ export const OPERATOR_COMPETITION_SEEDS: Competition[] = [
     status: "upcoming",
     templateId: "consistency-cup",
     participants: 0,
+    entryFeeUsd: 49,
+    startingBalanceUsd: 100000,
+    allowedSymbols: ["EURUSD", "GBPUSD", "XAUUSD", "NAS100", "US30", "BTCUSD"],
     prizePool: 50000,
     payoutPlaces: 20,
     split: { first: 45, second: 30, third: 25 },
@@ -700,6 +758,225 @@ export function enrollCompetitionTrader(compId: string, trader: string): void {
   });
   publish(next, "trader-enrolled", "competition.updated", `updated:${compId}:${uniqueKey(compId)}`);
   commit();
+}
+
+/* ------------------------------------------------------------------ */
+/* Live War-Room helpers & mutators                                    */
+/* ------------------------------------------------------------------ */
+
+function ensureWarRoomEntrants(c: Competition): WarRoomEntrant[] {
+  if (c.warRoomEntrants && c.warRoomEntrants.length > 0) return c.warRoomEntrants;
+  const startBal = c.startingBalanceUsd ?? 100000;
+  if (c.leaderboard.length > 0) {
+    return c.leaderboard.map((row, idx) => ({
+      id: `wr-${c.id}-${idx + 1}`,
+      trader: row.trader,
+      login: `MT5-${902000 + idx * 17}`,
+      equity: Math.round(startBal * (1 + row.score / 100)),
+      returnPct: row.score,
+      drawdownPct: Number((1.5 + (idx % 4) * 0.8).toFixed(1)),
+      trades: 14 + idx * 7,
+      suspiciousFlags: [],
+    }));
+  }
+  return c.entrants.map((e, idx) => ({
+    id: `wr-${e.id}`,
+    trader: e.trader,
+    login: `MT5-${903000 + idx * 23}`,
+    equity: Math.round(startBal * (1 + (6 - idx) * 0.014)),
+    returnPct: Number(((6 - idx) * 1.4).toFixed(2)),
+    drawdownPct: Number((1.2 + idx * 0.4).toFixed(1)),
+    trades: 12 + idx * 4,
+    suspiciousFlags: [],
+  }));
+}
+
+function rebuildLeaderboardFromWarRoom(
+  c: Competition,
+  entrants: WarRoomEntrant[],
+): Competition["leaderboard"] {
+  const active = entrants
+    .filter((e) => !e.disqualified)
+    .sort((a, b) => b.returnPct - a.returnPct);
+  return active.map((e, idx) => {
+    const rank = idx + 1;
+    const prizeAmount =
+      rank === 1
+        ? Math.round((c.prizePool * c.split.first) / 100)
+        : rank === 2
+          ? Math.round((c.prizePool * c.split.second) / 100)
+          : rank === 3
+            ? Math.round((c.prizePool * c.split.third) / 100)
+            : 0;
+    return {
+      rank,
+      trader: e.trader,
+      score: Number(e.returnPct.toFixed(2)),
+      prizeAmount,
+    };
+  });
+}
+
+let tickCounter = 0;
+
+/** Advance live war-room telemetry by one simulated market tick and re-rank standings. */
+export function tickCompetitionWarRoom(compId: string): void {
+  const c = get(compId);
+  if (!c || c.paused) return;
+  const base = ensureWarRoomEntrants(c);
+  const startBal = c.startingBalanceUsd ?? 100000;
+  tickCounter += 1;
+  const updated: WarRoomEntrant[] = base.map((e, idx) => {
+    if (e.disqualified) return e;
+    const wave = Math.sin(tickCounter * 1.3 + idx * 2.1) * 0.65 + (idx % 3 === 0 ? 0.12 : -0.05);
+    const nextReturn = Number((e.returnPct + wave).toFixed(2));
+    const nextEquity = Math.round(startBal * (1 + nextReturn / 100));
+    const nextDd = Number(
+      Math.max(0.2, Math.min(9.4, e.drawdownPct + (wave < 0 ? Math.abs(wave) * 0.35 : -0.08))).toFixed(2),
+    );
+    return {
+      ...e,
+      equity: nextEquity,
+      returnPct: nextReturn,
+      drawdownPct: nextDd,
+      trades: e.trades + (tickCounter % 2 === idx % 2 ? 1 : 0),
+    };
+  });
+  const leaderboard = rebuildLeaderboardFromWarRoom(c, updated);
+  const next: Competition = {
+    ...c,
+    warRoomEntrants: updated,
+    leaderboard,
+  };
+  replace(compId, next);
+  commit();
+}
+
+/** Disqualify an entrant with structured reason code + mandatory note, re-rank, and audit. */
+export function disqualifyCompetitionEntrant(
+  compId: string,
+  entrantId: string,
+  reasonCode: string,
+  note: string,
+  actor: string,
+): { ok: true; trader: string } | { ok: false; error: string } {
+  const c = get(compId);
+  if (!c) return { ok: false, error: "Competition not found." };
+  const trimmedNote = note.trim();
+  if (trimmedNote.length < 5) {
+    return { ok: false, error: "Provide an audit note (at least 5 characters) explaining the disqualification." };
+  }
+  const base = ensureWarRoomEntrants(c);
+  const target = base.find((e) => e.id === entrantId);
+  if (!target) return { ok: false, error: "Entrant not found in war-room roster." };
+
+  const updated = base.map((e) =>
+    e.id === entrantId
+      ? {
+          ...e,
+          disqualified: true,
+          disqualifyReasonCode: reasonCode,
+          disqualifyNote: trimmedNote,
+          disqualifiedBy: actor,
+          disqualifiedAt: new Date().toISOString(),
+        }
+      : e,
+  );
+  const leaderboard = rebuildLeaderboardFromWarRoom(c, updated);
+  const next: Competition = {
+    ...c,
+    warRoomEntrants: updated,
+    leaderboard,
+  };
+  replace(compId, next);
+  recordAudit({
+    action: "Disqualified competition entrant",
+    entity: "competition",
+    entityId: compId,
+    summary: `${actor} disqualified ${target.trader} (${target.login}) from ${c.name} [${reasonCode}] — ${trimmedNote}`,
+    severity: "critical",
+    module: "challenges",
+  });
+  publish(next, "entrant-disqualified", "competition.updated", `dq:${compId}:${entrantId}:${uniqueKey(compId)}`);
+  commit();
+  return { ok: true, trader: target.trader };
+}
+
+/** Compute & commit automated rank-by-rank cash & voucher prize settlement. */
+export function settleCompetitionPrizes(
+  compId: string,
+  actor: string,
+): { ok: true; settlement: CompetitionPrizeSettlement } | { ok: false; error: string } {
+  const c = get(compId);
+  if (!c) return { ok: false, error: "Competition not found." };
+  const base = ensureWarRoomEntrants(c);
+  const activeRanked = base
+    .filter((e) => !e.disqualified)
+    .sort((a, b) => b.returnPct - a.returnPct);
+
+  const paidTop = activeRanked.slice(0, Math.min(c.payoutPlaces, activeRanked.length));
+  const flaggedInPayoutBand = paidTop.filter((e) => e.suspiciousFlags.length > 0);
+  if (flaggedInPayoutBand.length > 0) {
+    return {
+      ok: false,
+      error: `Cannot settle: ${flaggedInPayoutBand.length} ranked finisher(s) still carry unresolved suspicious-trade flags (${flaggedInPayoutBand.map((f) => f.trader).join(", ")}). Disqualify or clear them first.`,
+    };
+  }
+
+  const tiers = c.prizeTiers?.length ? c.prizeTiers : derivePrizeTiers(c);
+  const allocations = paidTop.map((entrant, idx) => {
+    const rank = idx + 1;
+    const tier = tiers.find((t) => rank >= t.rankFrom && rank <= t.rankTo);
+    const fallbackCash =
+      rank === 1
+        ? Math.round((c.prizePool * c.split.first) / 100)
+        : rank === 2
+          ? Math.round((c.prizePool * c.split.second) / 100)
+          : rank === 3
+            ? Math.round((c.prizePool * c.split.third) / 100)
+            : 0;
+    const cashUsd = tier?.kind === "cash" ? tier.valueUsd ?? fallbackCash : fallbackCash;
+    return {
+      rank,
+      trader: entrant.trader,
+      kind: tier?.kind ?? (rank <= 3 ? "cash" : "promo-credit"),
+      rewardLabel: tier?.label ?? (cashUsd > 0 ? `${formatCurrencyValue(cashUsd, "USD")} cash` : "Challenge Voucher"),
+      cashUsd,
+    };
+  });
+
+  const settlement: CompetitionPrizeSettlement = {
+    settledAt: new Date().toISOString(),
+    settledBy: actor,
+    allocations,
+  };
+  const winners = allocations.slice(0, 3).map((a, i) => ({
+    place: i === 0 ? "1st" : i === 1 ? "2nd" : "3rd",
+    trader: a.trader,
+    prizeAmount: a.cashUsd,
+  }));
+  const next: Competition = {
+    ...c,
+    status: "completed",
+    paused: false,
+    winnersAnnounced: true,
+    prizesDistributed: true,
+    winners,
+    prizeSettlement: settlement,
+  };
+  replace(compId, next);
+  const totalCash = allocations.reduce((s, a) => s + a.cashUsd, 0);
+  recordAudit({
+    action: "Settled competition prizes",
+    entity: "competition",
+    entityId: compId,
+    summary: `${actor} committed automated prize settlement for ${c.name}: ${allocations.length} finishers (${formatCurrencyValue(totalCash, "USD")} cash + vouchers).`,
+    severity: "info",
+    module: "challenges",
+  });
+  publish(next, "prizes-settled", "competition.finished", `finished:${compId}`, podiumFromWinners(winners));
+  commit();
+  return { ok: true, settlement };
 }
 
 /* ------------------------------------------------------------------ */

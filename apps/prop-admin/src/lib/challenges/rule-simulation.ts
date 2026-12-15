@@ -151,3 +151,225 @@ export function simulateChallengeRules(
     medianFinalEquityPct: Math.round(median(sorted) * 10) / 10,
   };
 }
+
+/* ------------------------------------------------------------------ */
+/* Interactive "What-If" Drawdown Stress-Tester (Static / EOD / Intra) */
+/* ------------------------------------------------------------------ */
+
+export type DrawdownModelKey = "static" | "eod_trailing" | "intraday_trailing";
+
+export type DrawdownVerdict = "PASS" | "BREACHED_DAILY" | "BREACHED_MAX" | "IN_PROGRESS";
+
+export interface StressTestDayInput {
+  day: number;
+  /** Net realized P&L for the session in USD. */
+  realizedPnl: number;
+  /** Highest floating P&L reached intraday relative to start-of-day balance (USD, >= 0). */
+  intradayPeakDelta: number;
+  /** Deepest floating P&L reached intraday relative to start-of-day balance (USD, <= 0). */
+  intradayTroughDelta: number;
+}
+
+export interface StressTestInput {
+  startingBalance: number;
+  dailyLossLimitPct: number;
+  maxDrawdownPct: number;
+  profitTargetPct: number;
+  days: StressTestDayInput[];
+}
+
+export interface StressTestDayPoint {
+  day: number;
+  startBalance: number;
+  intradayPeakEquity: number;
+  intradayTroughEquity: number;
+  endBalance: number;
+  watermark: number;
+  dailyFloor: number;
+  maxFloor: number;
+  effectiveFloor: number;
+  breached: boolean;
+  breachType?: "daily" | "max";
+}
+
+export interface DrawdownModelOutcome {
+  model: DrawdownModelKey;
+  label: string;
+  description: string;
+  verdict: DrawdownVerdict;
+  breachDay: number | null;
+  breachReason: string | null;
+  passDay: number | null;
+  finalBalance: number;
+  finalWatermark: number;
+  finalMaxFloor: number;
+  minHeadroomUsd: number;
+  targetEquity: number;
+  trajectory: StressTestDayPoint[];
+}
+
+export interface DrawdownStressTestResult {
+  startingBalance: number;
+  targetEquity: number;
+  dailyLossDollars: number;
+  maxDrawdownDollars: number;
+  models: Record<DrawdownModelKey, DrawdownModelOutcome>;
+}
+
+const MODEL_META: Record<DrawdownModelKey, { label: string; description: string }> = {
+  static: {
+    label: "Static Balance",
+    description: "Fixed max loss floor anchored to initial starting balance; never trails upward.",
+  },
+  eod_trailing: {
+    label: "EOD Trailing",
+    description: "Max drawdown watermark ratchets up only on closed End-of-Day balance highs.",
+  },
+  intraday_trailing: {
+    label: "Intraday Equity Trailing",
+    description: "Watermark ratchets immediately on unrealized intraday equity peaks (strictest).",
+  },
+};
+
+function evaluateSingleModel(
+  model: DrawdownModelKey,
+  input: StressTestInput,
+): DrawdownModelOutcome {
+  const startBal = Math.max(1000, input.startingBalance);
+  const dailyLossDollars = startBal * (Math.max(0.5, input.dailyLossLimitPct) / 100);
+  const maxDrawdownDollars = startBal * (Math.max(0.5, input.maxDrawdownPct) / 100);
+  const targetEquity = startBal * (1 + Math.max(0.5, input.profitTargetPct) / 100);
+
+  let balance = startBal;
+  let watermark = startBal;
+  let verdict: DrawdownVerdict = "IN_PROGRESS";
+  let breachDay: number | null = null;
+  let breachReason: string | null = null;
+  let passDay: number | null = null;
+  let minHeadroomUsd = maxDrawdownDollars;
+  const trajectory: StressTestDayPoint[] = [];
+
+  for (const row of input.days) {
+    const startBalance = balance;
+    const peakDelta = Math.max(0, row.intradayPeakDelta, row.realizedPnl);
+    const troughDelta = Math.min(0, row.intradayTroughDelta, row.realizedPnl);
+    const intradayPeakEquity = startBalance + peakDelta;
+    const intradayTroughEquity = startBalance + troughDelta;
+    const endBalance = startBalance + row.realizedPnl;
+
+    // Daily loss floor is anchored to start-of-day balance
+    const dailyFloor = startBalance - dailyLossDollars;
+
+    // Intraday equity trailing updates watermark BEFORE testing the trough
+    // (models a spike up followed by a reversal within the same session).
+    if (model === "intraday_trailing" && verdict === "IN_PROGRESS") {
+      watermark = Math.max(watermark, intradayPeakEquity);
+    }
+
+    const activeMaxFloor =
+      model === "static"
+        ? startBal - maxDrawdownDollars
+        : watermark - maxDrawdownDollars;
+    const effectiveFloor = Math.max(dailyFloor, activeMaxFloor);
+
+    const lowestPoint = Math.min(intradayTroughEquity, endBalance);
+    const headroom = lowestPoint - effectiveFloor;
+    if (verdict === "IN_PROGRESS") {
+      minHeadroomUsd = Math.min(minHeadroomUsd, headroom);
+    }
+
+    let breached = false;
+    let breachType: "daily" | "max" | undefined;
+
+    if (verdict === "IN_PROGRESS") {
+      if (lowestPoint <= dailyFloor) {
+        verdict = "BREACHED_DAILY";
+        breachDay = row.day;
+        breachType = "daily";
+        breached = true;
+        breachReason = `Day ${row.day}: Intraday equity ($${Math.round(lowestPoint).toLocaleString()}) breached daily loss floor ($${Math.round(dailyFloor).toLocaleString()}).`;
+      } else if (lowestPoint <= activeMaxFloor) {
+        verdict = "BREACHED_MAX";
+        breachDay = row.day;
+        breachType = "max";
+        breached = true;
+        breachReason = `Day ${row.day}: Equity ($${Math.round(lowestPoint).toLocaleString()}) breached ${MODEL_META[model].label} floor ($${Math.round(activeMaxFloor).toLocaleString()}) from watermark $${Math.round(watermark).toLocaleString()}.`;
+      } else if (endBalance >= targetEquity) {
+        verdict = "PASS";
+        passDay = row.day;
+      }
+    }
+
+    // EOD trailing updates watermark only at day close (if still alive)
+    if (model === "eod_trailing" && !breached && endBalance > watermark) {
+      watermark = endBalance;
+    }
+
+    const recordedMaxFloor =
+      model === "static"
+        ? startBal - maxDrawdownDollars
+        : watermark - maxDrawdownDollars;
+
+    trajectory.push({
+      day: row.day,
+      startBalance,
+      intradayPeakEquity,
+      intradayTroughEquity,
+      endBalance,
+      watermark,
+      dailyFloor,
+      maxFloor: activeMaxFloor,
+      effectiveFloor,
+      breached,
+      breachType,
+    });
+
+    balance = endBalance;
+    // keep final floor updated for post-close readout
+    void recordedMaxFloor;
+  }
+
+  const finalMaxFloor =
+    model === "static" ? startBal - maxDrawdownDollars : watermark - maxDrawdownDollars;
+
+  return {
+    model,
+    label: MODEL_META[model].label,
+    description: MODEL_META[model].description,
+    verdict,
+    breachDay,
+    breachReason,
+    passDay,
+    finalBalance: balance,
+    finalWatermark: watermark,
+    finalMaxFloor,
+    minHeadroomUsd: Math.round(minHeadroomUsd),
+    targetEquity,
+    trajectory,
+  };
+}
+
+/**
+ * Pure deterministic side-by-side stress test across Static, EOD Trailing,
+ * and Intraday Equity Trailing drawdown models.
+ */
+export function stressTestDrawdownModels(
+  input: StressTestInput,
+): DrawdownStressTestResult {
+  const startBal = Math.max(1000, input.startingBalance);
+  const dailyLossDollars = startBal * (Math.max(0.5, input.dailyLossLimitPct) / 100);
+  const maxDrawdownDollars = startBal * (Math.max(0.5, input.maxDrawdownPct) / 100);
+  const targetEquity = startBal * (1 + Math.max(0.5, input.profitTargetPct) / 100);
+
+  return {
+    startingBalance: startBal,
+    targetEquity,
+    dailyLossDollars,
+    maxDrawdownDollars,
+    models: {
+      static: evaluateSingleModel("static", input),
+      eod_trailing: evaluateSingleModel("eod_trailing", input),
+      intraday_trailing: evaluateSingleModel("intraday_trailing", input),
+    },
+  };
+}

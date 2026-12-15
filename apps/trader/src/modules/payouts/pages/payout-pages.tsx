@@ -2,12 +2,11 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import {
   AlertTriangle,
   ArrowUpRight,
   CheckCircle2,
-  Clock,
   Copy,
   CreditCard,
   Landmark,
@@ -46,10 +45,13 @@ import {
   type WithdrawalMethodItem,
 } from "@/lib/trader-store";
 import { KpiMetricCard, PageHeader, formatUsd } from "@/components/trader/shared";
+import { EmbeddedKycEsignModal } from "../components/embedded-kyc-esign-modal";
+import { PayoutStatusTracker } from "../components/payout-status-tracker";
 
 export function PayoutEligibilityPage() {
   const store = useTraderStore();
   const { toast } = useToast();
+  const [kycModalOpen, setKycModalOpen] = useState(false);
   const fundedAccounts = store.accounts.filter((a) => a.phase === "funded");
   const [selectedId, setSelectedId] = useState(fundedAccounts[0]?.id ?? store.accounts[0].id);
   const acc =
@@ -58,6 +60,8 @@ export function PayoutEligibilityPage() {
   const availableProfit = Math.max(0, acc.balance - acc.startingBalance);
   const trades = store.closedTrades.filter((t) => t.accountId === acc.id);
   const consistency = evaluateConsistencyRule(trades, 45);
+  const kycOrAgreementPending =
+    store.kyc.status !== "verified" || !store.kyc.agreementSignedAt;
 
   const checks = [
     {
@@ -153,6 +157,27 @@ export function PayoutEligibilityPage() {
         </Card>
       ) : null}
 
+      {kycOrAgreementPending ? (
+        <Card className="border-destructive/40 bg-destructive/10">
+          <CardContent className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-2.5 text-sm">
+              <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-destructive" />
+              <div>
+                <div className="font-semibold text-foreground">
+                  KYC Verification &amp; Funded Agreement Required
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Upload ID + selfie liveness and e-sign your Funded Agreement right here to unlock instant payouts.
+                </p>
+              </div>
+            </div>
+            <Button size="sm" onClick={() => setKycModalOpen(true)}>
+              Complete KYC &amp; E-Sign
+            </Button>
+          </CardContent>
+        </Card>
+      ) : null}
+
       <div className="grid gap-4 md:grid-cols-2">
         {checks.map((c) => (
           <Card key={c.label}>
@@ -172,15 +197,18 @@ export function PayoutEligibilityPage() {
           </Card>
         ))}
       </div>
+
+      <EmbeddedKycEsignModal open={kycModalOpen} onOpenChange={setKycModalOpen} />
     </div>
   );
 }
 
 export function PayoutRequestPage() {
   const store = useTraderStore();
-  const router = useRouter();
   const params = useSearchParams();
   const { toast } = useToast();
+  const [kycModalOpen, setKycModalOpen] = useState(false);
+  const [submittedPayoutId, setSubmittedPayoutId] = useState<string | null>(null);
 
   const fundedAccounts = store.accounts.filter((a) => a.phase === "funded");
   const paramAccId = params.get("account");
@@ -240,10 +268,13 @@ export function PayoutRequestPage() {
   const netUsd = Number(((gross * splitPct) / 100).toFixed(2));
   const postPayoutBalance = account ? Number((account.balance - gross).toFixed(2)) : 0;
 
-  const kycBlocked = store.kyc.status !== "verified";
+  const kycBlocked = store.kyc.status !== "verified" || !store.kyc.agreementSignedAt;
   const belowMin = gross < minRequired;
   const exceedsAvail = gross > availableProfit;
   const isBlocked = !account || kycBlocked || openPosCount > 0 || belowMin || exceedsAvail;
+  const submittedPayout = submittedPayoutId
+    ? store.payouts.find((p) => p.id === submittedPayoutId) ?? null
+    : null;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -257,24 +288,50 @@ export function PayoutRequestPage() {
       toast({ title: "Payout blocked", description: res.message, variant: "destructive" });
       return;
     }
+    setSubmittedPayoutId(res.payout.id);
     toast({
       title: `Payout ${res.payout.id} requested`,
       description: `${formatUsd(res.payout.netPayoutUsd)} queued to ${res.payout.methodLabel}.`,
     });
-    router.push(`/payout-detail?id=${res.payout.id}`);
   };
 
   return (
     <div className="space-y-6">
       <PageHeader
         title="Request Profit Split Payout"
-        description="Submit realized profits for settlement across your verified USDC, Wise, or bank wire rails."
+        description="Submit realized profits across verified USDT (TRC-20), Rise, Wise, or bank wire rails with live status tracking."
         actions={
           <Button variant="outline" size="sm" asChild>
             <Link href="/withdrawal-methods">Manage Withdrawal Methods</Link>
           </Button>
         }
       />
+
+      {submittedPayout ? (
+        <Card className="border-emerald-500/40 bg-emerald-500/[0.06]">
+          <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <CardTitle className="flex items-center gap-2 text-base">
+                <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                Payout Request {submittedPayout.id} Live Status
+              </CardTitle>
+              <CardDescription>
+                {formatUsd(submittedPayout.netPayoutUsd)} net to {submittedPayout.methodLabel} · Ref{" "}
+                <span className="font-mono">{submittedPayout.txHashOrRef}</span>
+              </CardDescription>
+            </div>
+            <Button size="sm" variant="outline" asChild>
+              <Link href={`/payout-detail?id=${submittedPayout.id}`}>
+                Open Full Receipt
+                <ArrowUpRight className="ml-1.5 h-3.5 w-3.5" />
+              </Link>
+            </Button>
+          </CardHeader>
+          <CardContent>
+            <PayoutStatusTracker payout={submittedPayout} />
+          </CardContent>
+        </Card>
+      ) : null}
 
       {!account ? (
         <Card>
@@ -310,14 +367,21 @@ export function PayoutRequestPage() {
               <Card className="border-destructive/40 bg-destructive/10">
                 <CardContent className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
                   <div className="text-sm">
-                    <div className="font-semibold text-destructive">KYC Verification Required</div>
+                    <div className="font-semibold text-destructive">
+                      KYC Verification &amp; Funded Agreement Required
+                    </div>
                     <p className="text-xs text-muted-foreground">
-                      Identity verification status is currently {store.kyc.status.replace("_", " ")}.
+                      Identity status is {store.kyc.status.replace("_", " ")}. Complete embedded ID + Selfie upload and e-sign now to unlock withdrawal.
                     </p>
                   </div>
-                  <Button size="sm" variant="outline" asChild>
-                    <Link href="/verification">Verify Identity</Link>
-                  </Button>
+                  <div className="flex flex-wrap gap-2">
+                    <Button type="button" size="sm" onClick={() => setKycModalOpen(true)}>
+                      Complete KYC &amp; E-Sign
+                    </Button>
+                    <Button size="sm" variant="outline" asChild>
+                      <Link href="/verification">Full Wizard</Link>
+                    </Button>
+                  </div>
                 </CardContent>
               </Card>
             ) : null}
@@ -453,6 +517,7 @@ export function PayoutRequestPage() {
           </Card>
         </form>
       )}
+      <EmbeddedKycEsignModal open={kycModalOpen} onOpenChange={setKycModalOpen} />
     </div>
   );
 }
@@ -589,103 +654,136 @@ export function PayoutHistoryPage() {
               </Button>
             </div>
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow className="border-b border-border/70 bg-muted/35 hover:bg-muted/35">
-                  <TableHead className="pl-6 text-[11px] font-semibold tracking-tight text-muted-foreground">
-                    Payout Ref
-                  </TableHead>
-                  <TableHead className="text-[11px] font-semibold tracking-tight text-muted-foreground">
-                    Source Account
-                  </TableHead>
-                  <TableHead className="text-[11px] font-semibold tracking-tight text-muted-foreground">
-                    Settlement Rail
-                  </TableHead>
-                  <TableHead className="text-[11px] font-semibold tracking-tight text-muted-foreground">
-                    Split
-                  </TableHead>
-                  <TableHead className="text-[11px] font-semibold tracking-tight text-muted-foreground">
-                    Net Payout
-                  </TableHead>
-                  <TableHead className="text-[11px] font-semibold tracking-tight text-muted-foreground">
-                    Status
-                  </TableHead>
-                  <TableHead className="pr-6 text-right text-[11px] font-semibold tracking-tight text-muted-foreground">
-                    Receipt
-                  </TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filteredPayouts.map((p) => {
-                  const barPct = Math.max(8, Math.min(100, Math.round((p.netPayoutUsd / maxNetUsd) * 100)));
-                  const isPaid = p.status === "paid";
-                  const isCrypto = p.methodLabel.toLowerCase().includes("usdc") || p.methodLabel.toLowerCase().includes("crypto");
-                  return (
-                    <TableRow key={p.id} className="transition-colors hover:bg-muted/35">
-                      <TableCell className="pl-6 py-3.5 align-middle">
-                        <div className="font-mono text-xs font-semibold text-foreground">{p.id}</div>
-                        <div className="font-mono text-[11px] text-muted-foreground">
-                          {p.requestedAt.slice(0, 10)} · {p.txHashOrRef}
-                        </div>
-                      </TableCell>
-                      <TableCell className="py-3.5 align-middle">
-                        <div className="font-mono text-xs font-medium text-foreground">{p.accountId}</div>
-                        <div className="text-[11px] text-muted-foreground tabular-nums">
-                          Gross {formatUsd(p.grossProfitUsd)}
-                        </div>
-                      </TableCell>
-                      <TableCell className="py-3.5 align-middle">
-                        <div className="flex items-center gap-2 text-xs font-medium text-foreground">
-                          {isCrypto ? (
-                            <Wallet className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                          ) : (
-                            <Landmark className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                          )}
-                          <span>{p.methodLabel}</span>
-                        </div>
-                      </TableCell>
-                      <TableCell className="py-3.5 align-middle font-mono text-xs font-semibold text-foreground tabular-nums">
-                        {p.traderSharePct}%
-                      </TableCell>
-                      <TableCell className="py-3.5 align-middle">
-                        <div className="flex items-center gap-2.5">
-                          <div className="hidden h-1.5 w-14 overflow-hidden rounded-full bg-muted sm:block">
-                            <div
-                              className="h-full rounded-full bg-emerald-600 dark:bg-emerald-400"
-                              style={{ width: `${barPct}%` }}
-                            />
-                          </div>
-                          <span className="font-mono text-sm font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums">
-                            {formatUsd(p.netPayoutUsd)}
-                          </span>
-                        </div>
-                      </TableCell>
-                      <TableCell className="py-3.5 align-middle">
-                        {isPaid ? (
-                          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-400 whitespace-nowrap">
-                            <CheckCircle2 className="h-3.5 w-3.5" />
-                            Paid
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-700 dark:text-amber-400 whitespace-nowrap">
-                            <Clock className="h-3.5 w-3.5" />
-                            {p.status.replace("_", " ").replace(/^\w/, (c) => c.toUpperCase())}
-                          </span>
-                        )}
-                      </TableCell>
-                      <TableCell className="pr-6 py-3.5 text-right align-middle">
-                        <Button variant="ghost" size="sm" asChild>
-                          <Link href={`/payout-detail?id=${p.id}`} className="whitespace-nowrap">
-                            Inspect
-                            <ArrowUpRight className="ml-1 h-3.5 w-3.5" />
-                          </Link>
-                        </Button>
-                      </TableCell>
+            <>
+              <div className="hidden md:block">
+                <Table>
+                  <TableHeader>
+                    <TableRow className="border-b border-border/70 bg-muted/35 hover:bg-muted/35">
+                      <TableHead className="pl-6 text-[11px] font-semibold tracking-tight text-muted-foreground">
+                        Payout Ref
+                      </TableHead>
+                      <TableHead className="text-[11px] font-semibold tracking-tight text-muted-foreground">
+                        Source Account
+                      </TableHead>
+                      <TableHead className="text-[11px] font-semibold tracking-tight text-muted-foreground">
+                        Settlement Rail
+                      </TableHead>
+                      <TableHead className="text-[11px] font-semibold tracking-tight text-muted-foreground">
+                        Split
+                      </TableHead>
+                      <TableHead className="text-[11px] font-semibold tracking-tight text-muted-foreground">
+                        Net Payout
+                      </TableHead>
+                      <TableHead className="text-[11px] font-semibold tracking-tight text-muted-foreground">
+                        Live Status Tracker
+                      </TableHead>
+                      <TableHead className="pr-6 text-right text-[11px] font-semibold tracking-tight text-muted-foreground">
+                        Receipt
+                      </TableHead>
                     </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
+                  </TableHeader>
+                  <TableBody>
+                    {filteredPayouts.map((p) => {
+                      const barPct = Math.max(8, Math.min(100, Math.round((p.netPayoutUsd / maxNetUsd) * 100)));
+                      const isCrypto =
+                        p.methodLabel.toLowerCase().includes("usdc") ||
+                        p.methodLabel.toLowerCase().includes("usdt") ||
+                        p.methodLabel.toLowerCase().includes("crypto");
+                      return (
+                        <TableRow key={p.id} className="transition-colors hover:bg-muted/35">
+                          <TableCell className="pl-6 py-3.5 align-middle">
+                            <div className="font-mono text-xs font-semibold text-foreground">{p.id}</div>
+                            <div className="font-mono text-[11px] text-muted-foreground">
+                              {p.requestedAt.slice(0, 10)} · {p.txHashOrRef}
+                            </div>
+                          </TableCell>
+                          <TableCell className="py-3.5 align-middle">
+                            <div className="font-mono text-xs font-medium text-foreground">{p.accountId}</div>
+                            <div className="text-[11px] text-muted-foreground tabular-nums">
+                              Gross {formatUsd(p.grossProfitUsd)}
+                            </div>
+                          </TableCell>
+                          <TableCell className="py-3.5 align-middle">
+                            <div className="flex items-center gap-2 text-xs font-medium text-foreground">
+                              {isCrypto ? (
+                                <Wallet className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                              ) : (
+                                <Landmark className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                              )}
+                              <span>{p.methodLabel}</span>
+                            </div>
+                          </TableCell>
+                          <TableCell className="py-3.5 align-middle font-mono text-xs font-semibold text-foreground tabular-nums">
+                            {p.traderSharePct}%
+                          </TableCell>
+                          <TableCell className="py-3.5 align-middle">
+                            <div className="flex items-center gap-2.5">
+                              <div className="hidden h-1.5 w-14 overflow-hidden rounded-full bg-muted lg:block">
+                                <div
+                                  className="h-full rounded-full bg-emerald-600 dark:bg-emerald-400"
+                                  style={{ width: `${barPct}%` }}
+                                />
+                              </div>
+                              <span className="font-mono text-sm font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums">
+                                {formatUsd(p.netPayoutUsd)}
+                              </span>
+                            </div>
+                          </TableCell>
+                          <TableCell className="py-3.5 align-middle">
+                            <PayoutStatusTracker payout={p} compact />
+                          </TableCell>
+                          <TableCell className="pr-6 py-3.5 text-right align-middle">
+                            <Button variant="ghost" size="sm" asChild>
+                              <Link href={`/payout-detail?id=${p.id}`} className="whitespace-nowrap">
+                                Inspect
+                                <ArrowUpRight className="ml-1 h-3.5 w-3.5" />
+                              </Link>
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              </div>
+
+              {/* Mobile <768px Stacked Cards */}
+              <div className="divide-y divide-border/70 md:hidden">
+                {filteredPayouts.map((p) => (
+                  <div key={p.id} className="space-y-3 p-4 text-xs">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <div className="font-mono text-sm font-semibold text-foreground">{p.id}</div>
+                        <div className="font-mono text-[11px] text-muted-foreground">
+                          {p.requestedAt.slice(0, 10)} · {p.accountId}
+                        </div>
+                      </div>
+                      <div className="text-right">
+                        <div className="font-mono text-sm font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums">
+                          {formatUsd(p.netPayoutUsd)}
+                        </div>
+                        <div className="text-[11px] text-muted-foreground">
+                          {p.traderSharePct}% of {formatUsd(p.grossProfitUsd)}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+                      <span className="font-medium text-foreground">{p.methodLabel}</span>
+                      <span className="font-mono">{p.txHashOrRef}</span>
+                    </div>
+                    <PayoutStatusTracker payout={p} compact />
+                    <div className="flex justify-end pt-1">
+                      <Button variant="outline" size="sm" className="h-7 text-xs" asChild>
+                        <Link href={`/payout-detail?id=${p.id}`}>
+                          Inspect Receipt
+                          <ArrowUpRight className="ml-1 h-3 w-3" />
+                        </Link>
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </>
           )}
         </CardContent>
 
@@ -756,24 +854,32 @@ export function PayoutDetailPage() {
               Copy Reference
             </Button>
           </CardHeader>
-          <CardContent className="grid gap-4 border-t pt-4 text-sm sm:grid-cols-4">
-            <div>
-              <div className="text-xs text-muted-foreground">Account</div>
-              <div className="font-mono font-semibold">{payout.accountId}</div>
-            </div>
-            <div>
-              <div className="text-xs text-muted-foreground">Gross / Share</div>
-              <div className="font-mono font-semibold tabular-nums">
-                {formatUsd(payout.grossProfitUsd)} @ {payout.traderSharePct}%
+          <CardContent className="space-y-5 border-t pt-4 text-sm">
+            <div className="rounded-xl border border-border/70 bg-muted/25 p-4">
+              <div className="mb-2 text-xs font-semibold text-foreground">
+                Live Settlement Pipeline
               </div>
+              <PayoutStatusTracker payout={payout} />
             </div>
-            <div>
-              <div className="text-xs text-muted-foreground">Requested Date</div>
-              <div className="font-mono text-xs">{payout.requestedAt.slice(0, 10)}</div>
-            </div>
-            <div>
-              <div className="text-xs text-muted-foreground">Status</div>
-              <Badge>{payout.status.replace("_", " ")}</Badge>
+            <div className="grid gap-4 sm:grid-cols-4">
+              <div>
+                <div className="text-xs text-muted-foreground">Account</div>
+                <div className="font-mono font-semibold">{payout.accountId}</div>
+              </div>
+              <div>
+                <div className="text-xs text-muted-foreground">Gross / Share</div>
+                <div className="font-mono font-semibold tabular-nums">
+                  {formatUsd(payout.grossProfitUsd)} @ {payout.traderSharePct}%
+                </div>
+              </div>
+              <div>
+                <div className="text-xs text-muted-foreground">Requested Date</div>
+                <div className="font-mono text-xs">{payout.requestedAt.slice(0, 10)}</div>
+              </div>
+              <div>
+                <div className="text-xs text-muted-foreground">Status</div>
+                <Badge>{payout.status.replace("_", " ")}</Badge>
+              </div>
             </div>
           </CardContent>
         </Card>
@@ -785,7 +891,7 @@ export function PayoutDetailPage() {
 export function WithdrawalMethodsPage() {
   const store = useTraderStore();
   const { toast } = useToast();
-  const [type, setType] = useState<WithdrawalMethodItem["type"]>("usdc_trc20");
+  const [type, setType] = useState<WithdrawalMethodItem["type"]>("usdt_trc20");
   const [label, setLabel] = useState("");
   const [dest, setDest] = useState("");
 
@@ -885,6 +991,8 @@ export function WithdrawalMethodsPage() {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
+                    <SelectItem value="usdt_trc20">USDT (TRC-20)</SelectItem>
+                    <SelectItem value="rise">Rise (Riseworks Global)</SelectItem>
                     <SelectItem value="usdc_trc20">USDC (TRC-20)</SelectItem>
                     <SelectItem value="wise">Wise Transfer</SelectItem>
                     <SelectItem value="bank_wire">Bank Wire / ACH (Min $500)</SelectItem>

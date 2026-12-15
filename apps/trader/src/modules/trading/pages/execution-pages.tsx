@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
@@ -11,11 +11,14 @@ import {
   CandlestickChart,
   Download,
   ExternalLink,
+  Pause,
   Pencil,
+  Play,
   RefreshCw,
   RotateCcw,
   Search,
   SlidersHorizontal,
+  Zap,
 } from "lucide-react";
 import {
   computeDrawdownHeadroom,
@@ -63,15 +66,23 @@ import {
   cancelPendingOrder,
   closeAllAccountPositions,
   fillPendingOrderNow,
+  flattenAllPositions,
   getActiveAccount,
   movePositionToBreakeven,
   partialClosePosition,
+  partialClosePositionPercent,
   placeSimulatedOrder,
   simulateMarketTick,
+  updatePositionLevels,
   updatePositionStops,
   useTraderStore,
   type OpenPosition,
 } from "@/lib/trader-store";
+import {
+  InteractiveTerminalChart,
+  TerminalBlotterCard,
+  type TerminalTimeframe,
+} from "../components/terminal-chart-and-blotter";
 import {
   AccountContextBar,
   KpiMetricCard,
@@ -390,114 +401,229 @@ export function OpenPositionsPage() {
               No open positions on {active.id}. Open a trade in Web Terminal or Order Ticket.
             </p>
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Ticket</TableHead>
-                  <TableHead>Symbol</TableHead>
-                  <TableHead>Side</TableHead>
-                  <TableHead>Lots</TableHead>
-                  <TableHead>Entry → Mark</TableHead>
-                  <TableHead>SL / TP</TableHead>
-                  <TableHead className="text-right">Net Floating</TableHead>
-                  <TableHead className="text-right">Manage</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
+            <>
+              <div className="hidden md:block">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Ticket</TableHead>
+                      <TableHead>Symbol</TableHead>
+                      <TableHead>Side</TableHead>
+                      <TableHead>Lots</TableHead>
+                      <TableHead>Entry → Mark</TableHead>
+                      <TableHead>SL / TP</TableHead>
+                      <TableHead className="text-right">Net Floating</TableHead>
+                      <TableHead className="text-right">Manage</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {positions.map((pos) => (
+                      <TableRow key={pos.id}>
+                        <TableCell className="font-mono text-xs">{pos.id}</TableCell>
+                        <TableCell className="font-mono font-semibold">{pos.symbol}</TableCell>
+                        <TableCell className="text-xs font-semibold">
+                          <span className={pos.side === "BUY" ? "text-emerald-700 dark:text-emerald-400" : "text-destructive"}>
+                            {pos.side}
+                          </span>
+                        </TableCell>
+                        <TableCell className="font-mono tabular-nums">{pos.lots.toFixed(2)}</TableCell>
+                        <TableCell className="font-mono text-xs tabular-nums">
+                          {pos.openPrice} → {pos.currentPrice}
+                        </TableCell>
+                        <TableCell className="font-mono text-xs text-muted-foreground tabular-nums">
+                          {pos.stopLoss} / {pos.takeProfit}
+                        </TableCell>
+                        <TableCell
+                          className={`text-right font-mono font-semibold tabular-nums ${
+                            pos.unrealizedPnl >= 0
+                              ? "text-emerald-600 dark:text-emerald-400"
+                              : "text-destructive"
+                          }`}
+                        >
+                          {formatUsd(pos.unrealizedPnl, true)}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <div className="flex flex-wrap justify-end gap-1.5">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => {
+                                setEditingPos(pos);
+                                setEditSl(String(pos.stopLoss));
+                                setEditTp(String(pos.takeProfit));
+                              }}
+                            >
+                              <Pencil className="mr-1 h-3 w-3" />
+                              SL/TP
+                            </Button>
+                            {pos.stopLoss !== pos.openPrice ? (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => {
+                                  const moved = movePositionToBreakeven(pos.id);
+                                  if (moved) {
+                                    toast({
+                                      title: `Moved ${pos.symbol} stop to breakeven`,
+                                      description: `SL locked at ${moved.openPrice}.`,
+                                    });
+                                  }
+                                }}
+                              >
+                                Move BE
+                              </Button>
+                            ) : null}
+                            {pos.lots >= 0.04 ? (
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => {
+                                  const closed = partialClosePosition(pos.id, 0.5);
+                                  toast({
+                                    title: `Scaled out 50% of ${pos.symbol}`,
+                                    description: closed
+                                      ? `Realized ${formatUsd(closed.netPnl, true)}`
+                                      : undefined,
+                                  });
+                                }}
+                              >
+                                Close 50%
+                              </Button>
+                            ) : null}
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => {
+                                const closed = partialClosePosition(pos.id, 1);
+                                toast({
+                                  title: `Position ${pos.id} closed`,
+                                  description: closed
+                                    ? `${pos.symbol} settled for ${formatUsd(closed.netPnl, true)}.`
+                                    : undefined,
+                                });
+                              }}
+                            >
+                              Close
+                            </Button>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+
+              <div className="space-y-3 md:hidden">
                 {positions.map((pos) => (
-                  <TableRow key={pos.id}>
-                    <TableCell className="font-mono text-xs">{pos.id}</TableCell>
-                    <TableCell className="font-mono font-semibold">{pos.symbol}</TableCell>
-                    <TableCell className="text-xs font-semibold">
-                      <span className={pos.side === "BUY" ? "text-emerald-700 dark:text-emerald-400" : "text-destructive"}>
-                        {pos.side}
+                  <div
+                    key={pos.id}
+                    className="space-y-2.5 rounded-xl border border-border/80 bg-muted/20 p-3.5 text-xs"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono text-sm font-semibold">{pos.symbol}</span>
+                        <span
+                          className={`font-semibold ${
+                            pos.side === "BUY"
+                              ? "text-emerald-700 dark:text-emerald-400"
+                              : "text-destructive"
+                          }`}
+                        >
+                          {pos.side} · {pos.lots.toFixed(2)}L
+                        </span>
+                      </div>
+                      <span
+                        className={`font-mono text-sm font-semibold tabular-nums ${
+                          pos.unrealizedPnl >= 0
+                            ? "text-emerald-600 dark:text-emerald-400"
+                            : "text-destructive"
+                        }`}
+                      >
+                        {formatUsd(pos.unrealizedPnl, true)}
                       </span>
-                    </TableCell>
-                    <TableCell className="font-mono tabular-nums">{pos.lots.toFixed(2)}</TableCell>
-                    <TableCell className="font-mono text-xs tabular-nums">
-                      {pos.openPrice} → {pos.currentPrice}
-                    </TableCell>
-                    <TableCell className="font-mono text-xs text-muted-foreground tabular-nums">
-                      {pos.stopLoss} / {pos.takeProfit}
-                    </TableCell>
-                    <TableCell
-                      className={`text-right font-mono font-semibold tabular-nums ${
-                        pos.unrealizedPnl >= 0
-                          ? "text-emerald-600 dark:text-emerald-400"
-                          : "text-destructive"
-                      }`}
-                    >
-                      {formatUsd(pos.unrealizedPnl, true)}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <div className="flex flex-wrap justify-end gap-1.5">
+                    </div>
+                    <div className="grid grid-cols-2 gap-2 font-mono text-[11px] text-muted-foreground tabular-nums">
+                      <div>
+                        Ticket: <span className="text-foreground">{pos.id}</span>
+                      </div>
+                      <div>
+                        Mark: <span className="text-foreground">{pos.openPrice} → {pos.currentPrice}</span>
+                      </div>
+                      <div className="col-span-2">
+                        SL / TP: <span className="text-foreground">{pos.stopLoss} / {pos.takeProfit}</span>
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5 border-t border-border/60 pt-2">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-7 px-2 text-xs"
+                        onClick={() => {
+                          setEditingPos(pos);
+                          setEditSl(String(pos.stopLoss));
+                          setEditTp(String(pos.takeProfit));
+                        }}
+                      >
+                        <Pencil className="mr-1 h-3 w-3" />
+                        SL/TP
+                      </Button>
+                      {pos.stopLoss !== pos.openPrice ? (
                         <Button
                           variant="ghost"
                           size="sm"
+                          className="h-7 px-2 text-xs"
                           onClick={() => {
-                            setEditingPos(pos);
-                            setEditSl(String(pos.stopLoss));
-                            setEditTp(String(pos.takeProfit));
+                            const moved = movePositionToBreakeven(pos.id);
+                            if (moved) {
+                              toast({
+                                title: `Moved ${pos.symbol} stop to breakeven`,
+                                description: `SL locked at ${moved.openPrice}.`,
+                              });
+                            }
                           }}
                         >
-                          <Pencil className="mr-1 h-3 w-3" />
-                          SL/TP
+                          Move BE
                         </Button>
-                        {pos.stopLoss !== pos.openPrice ? (
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => {
-                              const moved = movePositionToBreakeven(pos.id);
-                              if (moved) {
-                                toast({
-                                  title: `Moved ${pos.symbol} stop to breakeven`,
-                                  description: `SL locked at ${moved.openPrice}.`,
-                                });
-                              }
-                            }}
-                          >
-                            Move BE
-                          </Button>
-                        ) : null}
-                        {pos.lots >= 0.04 ? (
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => {
-                              const closed = partialClosePosition(pos.id, 0.5);
-                              toast({
-                                title: `Scaled out 50% of ${pos.symbol}`,
-                                description: closed
-                                  ? `Realized ${formatUsd(closed.netPnl, true)}`
-                                  : undefined,
-                              });
-                            }}
-                          >
-                            Close 50%
-                          </Button>
-                        ) : null}
+                      ) : null}
+                      {pos.lots >= 0.04 ? (
                         <Button
                           variant="outline"
                           size="sm"
+                          className="h-7 px-2 text-xs"
                           onClick={() => {
-                            const closed = partialClosePosition(pos.id, 1);
+                            const closed = partialClosePosition(pos.id, 0.5);
                             toast({
-                              title: `Position ${pos.id} closed`,
+                              title: `Scaled out 50% of ${pos.symbol}`,
                               description: closed
-                                ? `${pos.symbol} settled for ${formatUsd(closed.netPnl, true)}.`
+                                ? `Realized ${formatUsd(closed.netPnl, true)}`
                                 : undefined,
                             });
                           }}
                         >
-                          Close
+                          Close 50%
                         </Button>
-                      </div>
-                    </TableCell>
-                  </TableRow>
+                      ) : null}
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="h-7 px-2 text-xs"
+                        onClick={() => {
+                          const closed = partialClosePosition(pos.id, 1);
+                          toast({
+                            title: `Position ${pos.id} closed`,
+                            description: closed
+                              ? `${pos.symbol} settled for ${formatUsd(closed.netPnl, true)}.`
+                              : undefined,
+                          });
+                        }}
+                      >
+                        Close
+                      </Button>
+                    </div>
+                  </div>
                 ))}
-              </TableBody>
-            </Table>
+              </div>
+            </>
           )}
         </CardContent>
       </Card>
@@ -512,35 +638,97 @@ export function OpenPositionsPage() {
               No working pending orders on {active.id}.
             </p>
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Order ID</TableHead>
-                  <TableHead>Symbol</TableHead>
-                  <TableHead>Type</TableHead>
-                  <TableHead>Lots</TableHead>
-                  <TableHead>Trigger</TableHead>
-                  <TableHead>SL / TP</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
+            <>
+              <div className="hidden md:block">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Order ID</TableHead>
+                      <TableHead>Symbol</TableHead>
+                      <TableHead>Type</TableHead>
+                      <TableHead>Lots</TableHead>
+                      <TableHead>Trigger</TableHead>
+                      <TableHead>SL / TP</TableHead>
+                      <TableHead className="text-right">Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {pending.map((ord) => (
+                      <TableRow key={ord.id}>
+                        <TableCell className="font-mono text-xs">{ord.id}</TableCell>
+                        <TableCell className="font-mono font-semibold">{ord.symbol}</TableCell>
+                        <TableCell>
+                          <Badge variant="outline">{ord.orderType}</Badge>
+                        </TableCell>
+                        <TableCell className="font-mono tabular-nums">{ord.lots.toFixed(2)}</TableCell>
+                        <TableCell className="font-mono tabular-nums">{ord.triggerPrice}</TableCell>
+                        <TableCell className="font-mono text-xs text-muted-foreground tabular-nums">
+                          {ord.stopLoss} / {ord.takeProfit}
+                        </TableCell>
+                        <TableCell className="space-x-2 text-right">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                              const pos = fillPendingOrderNow(ord.id);
+                              toast({
+                                title: pos ? `Filled ${ord.symbol} @ ${ord.triggerPrice}` : "Order not found",
+                              });
+                            }}
+                          >
+                            Simulate Fill
+                          </Button>
+                          <Button variant="ghost" size="sm" asChild>
+                            <Link href={`/order-detail?id=${ord.id}`}>Inspect</Link>
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                              cancelPendingOrder(ord.id);
+                              toast({ title: `Cancelled ${ord.id}` });
+                            }}
+                          >
+                            Cancel
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+
+              <div className="space-y-3 md:hidden">
                 {pending.map((ord) => (
-                  <TableRow key={ord.id}>
-                    <TableCell className="font-mono text-xs">{ord.id}</TableCell>
-                    <TableCell className="font-mono font-semibold">{ord.symbol}</TableCell>
-                    <TableCell>
-                      <Badge variant="outline">{ord.orderType}</Badge>
-                    </TableCell>
-                    <TableCell className="font-mono tabular-nums">{ord.lots.toFixed(2)}</TableCell>
-                    <TableCell className="font-mono tabular-nums">{ord.triggerPrice}</TableCell>
-                    <TableCell className="font-mono text-xs text-muted-foreground tabular-nums">
-                      {ord.stopLoss} / {ord.takeProfit}
-                    </TableCell>
-                    <TableCell className="space-x-2 text-right">
+                  <div
+                    key={ord.id}
+                    className="space-y-2 rounded-xl border border-border/80 bg-muted/20 p-3.5 text-xs"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono text-sm font-semibold">{ord.symbol}</span>
+                        <Badge variant="outline" className="text-[10px]">
+                          {ord.orderType}
+                        </Badge>
+                      </div>
+                      <span className="font-mono text-muted-foreground">{ord.lots.toFixed(2)}L</span>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2 font-mono text-[11px] text-muted-foreground tabular-nums">
+                      <div>
+                        Order: <span className="text-foreground">{ord.id}</span>
+                      </div>
+                      <div>
+                        Trigger: <span className="text-foreground">{ord.triggerPrice}</span>
+                      </div>
+                      <div className="col-span-2">
+                        SL / TP: <span className="text-foreground">{ord.stopLoss} / {ord.takeProfit}</span>
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5 border-t border-border/60 pt-2">
                       <Button
                         variant="outline"
                         size="sm"
+                        className="h-7 px-2 text-xs"
                         onClick={() => {
                           const pos = fillPendingOrderNow(ord.id);
                           toast({
@@ -550,12 +738,13 @@ export function OpenPositionsPage() {
                       >
                         Simulate Fill
                       </Button>
-                      <Button variant="ghost" size="sm" asChild>
+                      <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" asChild>
                         <Link href={`/order-detail?id=${ord.id}`}>Inspect</Link>
                       </Button>
                       <Button
                         variant="outline"
                         size="sm"
+                        className="h-7 px-2 text-xs"
                         onClick={() => {
                           cancelPendingOrder(ord.id);
                           toast({ title: `Cancelled ${ord.id}` });
@@ -563,11 +752,11 @@ export function OpenPositionsPage() {
                       >
                         Cancel
                       </Button>
-                    </TableCell>
-                  </TableRow>
+                    </div>
+                  </div>
                 ))}
-              </TableBody>
-            </Table>
+              </div>
+            </>
           )}
         </CardContent>
       </Card>
@@ -1246,19 +1435,32 @@ export function WebTerminalPage() {
 
   const [symbol, setSymbol] = useState(initialQuote.symbol);
   const [side, setSide] = useState<"BUY" | "SELL">(parsedQuery.side);
-  const [orderKind, setOrderKind] = useState<"MARKET" | "LIMIT">("MARKET");
+  const [orderKind, setOrderKind] = useState<"MARKET" | "LIMIT" | "STOP">("MARKET");
+  const [timeframe, setTimeframe] = useState<TerminalTimeframe>("15m");
+  const [liveFeed, setLiveFeed] = useState(true);
   const [lots, setLots] = useState(parsedQuery.lots ?? "1.00");
+  const [riskMode, setRiskMode] = useState<"pct" | "usd">("pct");
+  const [riskDollarInput, setRiskDollarInput] = useState("500");
   const [limitPrice, setLimitPrice] = useState("");
   const [stopLoss, setStopLoss] = useState(initialLevels.sl);
   const [takeProfit, setTakeProfit] = useState(initialLevels.tp);
   const [prefillBannerDismissed, setPrefillBannerDismissed] = useState(false);
   const hasCalcPrefill = Boolean(parsedQuery.lots || parsedQuery.slPips);
 
+  useEffect(() => {
+    if (!liveFeed) return;
+    const id = window.setInterval(() => {
+      simulateMarketTick("random");
+    }, 2000);
+    return () => window.clearInterval(id);
+  }, [liveFeed]);
+
   const quote =
     store.quotes.find((q) => q.symbol === symbol) ?? store.quotes[0];
   const openPositions = store.positions.filter((p) => p.accountId === active.id);
+  const pendingOrders = store.pendingOrders.filter((o) => o.accountId === active.id);
   const entryPrice =
-    orderKind === "LIMIT" && Number(limitPrice) > 0
+    (orderKind === "LIMIT" || orderKind === "STOP") && Number(limitPrice) > 0
       ? Number(limitPrice)
       : side === "BUY"
         ? quote.ask
@@ -1300,6 +1502,71 @@ export function WebTerminalPage() {
     setSide(nextSide);
     setStopLoss(lv.sl);
     setTakeProfit(lv.tp);
+    if (orderKind !== "MARKET") {
+      const dec = getSymbolDecimals(nextSymbol);
+      const pip = getSymbolPipStep(nextSymbol);
+      const offset = nextSide === "BUY" ? (orderKind === "LIMIT" ? -12 : 12) : orderKind === "LIMIT" ? 12 : -12;
+      setLimitPrice(String(Number(((nextSide === "BUY" ? q.ask : q.bid) + offset * pip).toFixed(dec))));
+    }
+  };
+
+  const applyDollarRiskSizing = (usdAmount: number) => {
+    if (!Number.isFinite(usdAmount) || usdAmount <= 0) return;
+    const slPipsSafe = Math.max(5, previewMetrics.slPips || 25);
+    const computed = Math.max(
+      0.01,
+      Math.min(50, Number((usdAmount / (slPipsSafe * quote.pipValuePerLot)).toFixed(2))),
+    );
+    setLots(computed.toFixed(2));
+  };
+
+  const handleChartDragLevel = (line: "entry" | "sl" | "tp", nextPrice: number) => {
+    if (line === "sl") {
+      setStopLoss(String(nextPrice));
+    } else if (line === "tp") {
+      setTakeProfit(String(nextPrice));
+    } else {
+      if (orderKind === "MARKET") {
+        const refPrice = side === "BUY" ? quote.ask : quote.bid;
+        const nextKind: "LIMIT" | "STOP" =
+          side === "BUY"
+            ? nextPrice < refPrice
+              ? "LIMIT"
+              : "STOP"
+            : nextPrice > refPrice
+              ? "LIMIT"
+              : "STOP";
+        setOrderKind(nextKind);
+      }
+      setLimitPrice(String(nextPrice));
+    }
+  };
+
+  const handleOneClickExecute = (execSide: "BUY" | "SELL") => {
+    const lv =
+      execSide === side
+        ? { sl: Number(stopLoss) || 0, tp: Number(takeProfit) || 0 }
+        : (() => {
+            const auto = defaultLevelsForSymbol(symbol, execSide, quote.bid, quote.ask);
+            return { sl: Number(auto.sl), tp: Number(auto.tp) };
+          })();
+    const res = placeSimulatedOrder({
+      accountId: active.id,
+      symbol,
+      side: execSide,
+      lots: Math.max(0.01, Number(lots) || 0.1),
+      orderKind: "MARKET",
+      stopLoss: lv.sl,
+      takeProfit: lv.tp,
+    });
+    if (!res.ok) {
+      toast({ title: "1-Click order rejected", description: res.message, variant: "destructive" });
+      return;
+    }
+    toast({
+      title: `1-Click ${execSide} ${symbol} filled`,
+      description: `${lots}L @ ${execSide === "BUY" ? quote.ask : quote.bid} (${res.id})`,
+    });
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -1310,7 +1577,7 @@ export function WebTerminalPage() {
       side,
       lots: Math.max(0.01, Number(lots) || 0.1),
       orderKind,
-      limitPrice: limitPrice ? Number(limitPrice) : quote.bid,
+      limitPrice: limitPrice ? Number(limitPrice) : side === "BUY" ? quote.ask : quote.bid,
       stopLoss: Number(stopLoss) || 0,
       takeProfit: Number(takeProfit) || 0,
     });
@@ -1328,9 +1595,27 @@ export function WebTerminalPage() {
     <div className="space-y-6">
       <PageHeader
         title="Web Execution Terminal"
-        description="Paper-execution workstation with interactive SL/TP structure chart, pre-trade drawdown guard, and instant fills."
+        description="Live auto-ticking quotes, interactive draggable SL/TP chart, dollar-risk ticket, and inline blotter controls."
         actions={
           <div className="flex flex-wrap gap-2">
+            <Button
+              variant={liveFeed ? "default" : "outline"}
+              size="sm"
+              data-readonly-allow="true"
+              onClick={() => setLiveFeed((prev) => !prev)}
+            >
+              {liveFeed ? (
+                <>
+                  <Pause className="mr-1.5 h-3.5 w-3.5" />
+                  Live Feed On
+                </>
+              ) : (
+                <>
+                  <Play className="mr-1.5 h-3.5 w-3.5" />
+                  Live Feed Paused
+                </>
+              )}
+            </Button>
             <Button
               variant="outline"
               size="sm"
@@ -1340,7 +1625,7 @@ export function WebTerminalPage() {
               }}
             >
               <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
-              Step Market Quotes
+              Step Quotes
             </Button>
             <Button variant="outline" size="sm" asChild>
               <Link href="/risk-calculator">
@@ -1388,21 +1673,31 @@ export function WebTerminalPage() {
 
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="space-y-5 lg:col-span-2">
-          <MiniPriceActionSvg
+          <InteractiveTerminalChart
             symbol={quote.symbol}
             bid={quote.bid}
             ask={quote.ask}
             side={side}
+            entryOverride={orderKind !== "MARKET" && Number(limitPrice) > 0 ? Number(limitPrice) : undefined}
             stopLoss={Number(stopLoss) || 0}
             takeProfit={Number(takeProfit) || 0}
+            timeframe={timeframe}
+            onTimeframeChange={setTimeframe}
+            onDragLevel={handleChartDragLevel}
           />
 
           <Card>
             <CardHeader>
-              <CardTitle className="flex items-center justify-between text-base">
+              <CardTitle className="flex flex-wrap items-center justify-between gap-2 text-base">
                 <span className="flex items-center gap-2">
                   <Activity className="h-4 w-4 text-primary" />
-                  Instrument Watchlist
+                  Instrument Watchlist &amp; Contract Specs
+                  {liveFeed ? (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-400">
+                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                      LIVE 2s
+                    </span>
+                  ) : null}
                 </span>
                 <span className="font-mono text-xs text-muted-foreground tabular-nums">
                   {quote.symbol}: {quote.bid} / {quote.ask}
@@ -1410,39 +1705,103 @@ export function WebTerminalPage() {
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Symbol</TableHead>
-                    <TableHead>Bid</TableHead>
-                    <TableHead>Ask</TableHead>
-                    <TableHead>Spread</TableHead>
-                    <TableHead className="text-right">Select</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {store.quotes.map((q) => (
-                    <TableRow
-                      key={q.symbol}
-                      className={q.symbol === symbol ? "bg-primary/5" : undefined}
-                    >
-                      <TableCell className="font-mono font-semibold">{q.symbol}</TableCell>
-                      <TableCell className="font-mono tabular-nums">{q.bid}</TableCell>
-                      <TableCell className="font-mono tabular-nums">{q.ask}</TableCell>
-                      <TableCell className="font-mono text-xs tabular-nums">{q.spreadPips}</TableCell>
-                      <TableCell className="text-right">
-                        <Button
-                          variant={q.symbol === symbol ? "default" : "outline"}
-                          size="sm"
-                          onClick={() => switchSymbolOrSide(q.symbol, side)}
-                        >
-                          {q.symbol === symbol ? "Active" : "Load"}
-                        </Button>
-                      </TableCell>
+              <div className="hidden md:block">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Symbol</TableHead>
+                      <TableHead>Session</TableHead>
+                      <TableHead>Bid / Ask</TableHead>
+                      <TableHead>Spread</TableHead>
+                      <TableHead>Swap L / S</TableHead>
+                      <TableHead className="text-right">Select</TableHead>
                     </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+                  </TableHeader>
+                  <TableBody>
+                    {store.quotes.map((q) => (
+                      <TableRow
+                        key={q.symbol}
+                        className={q.symbol === symbol ? "bg-primary/5" : undefined}
+                      >
+                        <TableCell className="font-mono font-semibold">{q.symbol}</TableCell>
+                        <TableCell>
+                          <div className="flex items-center gap-1.5">
+                            <Badge
+                              variant={q.sessionOpen ? "secondary" : "outline"}
+                              className={`text-[10px] ${
+                                q.sessionOpen
+                                  ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400"
+                                  : "text-muted-foreground"
+                              }`}
+                            >
+                              {q.sessionOpen ? "Open" : "Closed"}
+                            </Badge>
+                            <span className="text-[11px] text-muted-foreground">{q.sessionWindow}</span>
+                          </div>
+                        </TableCell>
+                        <TableCell className="font-mono text-xs tabular-nums">
+                          {q.bid} / {q.ask}
+                        </TableCell>
+                        <TableCell className="font-mono text-xs tabular-nums">{q.spreadPips}p</TableCell>
+                        <TableCell className="font-mono text-[11px] tabular-nums">
+                          <span className={q.swapLong >= 0 ? "text-emerald-700 dark:text-emerald-400" : "text-muted-foreground"}>
+                            {q.swapLong >= 0 ? "+" : ""}{q.swapLong}
+                          </span>
+                          {" / "}
+                          <span className={q.swapShort >= 0 ? "text-emerald-700 dark:text-emerald-400" : "text-muted-foreground"}>
+                            {q.swapShort >= 0 ? "+" : ""}{q.swapShort}
+                          </span>
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <Button
+                            variant={q.symbol === symbol ? "default" : "outline"}
+                            size="sm"
+                            data-readonly-allow="true"
+                            onClick={() => switchSymbolOrSide(q.symbol, side)}
+                          >
+                            {q.symbol === symbol ? "Active" : "Load"}
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+
+              <div className="grid gap-2.5 md:hidden">
+                {store.quotes.map((q) => (
+                  <div
+                    key={q.symbol}
+                    className={`flex items-center justify-between gap-2 rounded-xl border p-3 text-xs ${
+                      q.symbol === symbol ? "border-primary bg-primary/5" : "border-border/80 bg-muted/20"
+                    }`}
+                  >
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono font-semibold">{q.symbol}</span>
+                        <Badge
+                          variant={q.sessionOpen ? "secondary" : "outline"}
+                          className="text-[10px]"
+                        >
+                          {q.sessionOpen ? "Open" : "Closed"}
+                        </Badge>
+                      </div>
+                      <div className="font-mono text-[11px] text-muted-foreground tabular-nums">
+                        {q.bid} / {q.ask} · {q.spreadPips}p · Swap {q.swapLong}/{q.swapShort}
+                      </div>
+                    </div>
+                    <Button
+                      variant={q.symbol === symbol ? "default" : "outline"}
+                      size="sm"
+                      className="h-7 text-xs"
+                      data-readonly-allow="true"
+                      onClick={() => switchSymbolOrSide(q.symbol, side)}
+                    >
+                      {q.symbol === symbol ? "Active" : "Load"}
+                    </Button>
+                  </div>
+                ))}
+              </div>
             </CardContent>
           </Card>
         </div>
@@ -1451,14 +1810,80 @@ export function WebTerminalPage() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
               <ArrowDownUp className="h-4 w-4 text-primary" />
-              Order Ticket · {symbol}
+              Smart Order Ticket · {symbol}
             </CardTitle>
             <CardDescription className="font-mono text-xs">
-              Spread {quote.spreadPips} pips · Pip value ${quote.pipValuePerLot}/lot
+              Spread {quote.spreadPips}p · Swap {quote.swapLong}/{quote.swapShort} · ${quote.pipValuePerLot}/lot
             </CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="space-y-4">
+            {/* 1-Click Direct Execution Bar */}
+            <div className="space-y-1.5 rounded-lg border border-border/80 bg-muted/30 p-2.5">
+              <div className="flex items-center justify-between text-[11px] font-medium text-muted-foreground">
+                <span className="inline-flex items-center gap-1 text-foreground">
+                  <Zap className="h-3 w-3 text-primary" />
+                  1-Click Market Execution ({lots}L)
+                </span>
+                <span className="font-mono">{quote.spreadPips}p</span>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={active.status === "breached" || active.status === "locked"}
+                  onClick={() => handleOneClickExecute("SELL")}
+                  className="h-9 bg-destructive/90 font-mono text-xs text-white hover:bg-destructive"
+                >
+                  SELL {quote.bid}
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={active.status === "breached" || active.status === "locked"}
+                  onClick={() => handleOneClickExecute("BUY")}
+                  className="h-9 bg-emerald-600 font-mono text-xs text-white hover:bg-emerald-700"
+                >
+                  BUY {quote.ask}
+                </Button>
+              </div>
+            </div>
+
             <form onSubmit={handleSubmit} className="space-y-4">
+              {/* Order Type Segmented Tabs: MARKET / LIMIT / STOP */}
+              <div className="grid grid-cols-3 gap-1 rounded-lg border border-border bg-muted/40 p-1">
+                {(["MARKET", "LIMIT", "STOP"] as const).map((kind) => (
+                  <button
+                    key={kind}
+                    type="button"
+                    onClick={() => {
+                      setOrderKind(kind);
+                      if (kind !== "MARKET" && !limitPrice) {
+                        const dec = getSymbolDecimals(symbol);
+                        const pip = getSymbolPipStep(symbol);
+                        const delta =
+                          side === "BUY"
+                            ? kind === "LIMIT"
+                              ? -12
+                              : 12
+                            : kind === "LIMIT"
+                              ? 12
+                              : -12;
+                        setLimitPrice(
+                          String(Number(((side === "BUY" ? quote.ask : quote.bid) + delta * pip).toFixed(dec))),
+                        );
+                      }
+                    }}
+                    className={`rounded-md py-1.5 font-mono text-[11px] font-semibold transition ${
+                      orderKind === kind
+                        ? "bg-primary text-primary-foreground shadow-xs"
+                        : "text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    {kind}
+                  </button>
+                ))}
+              </div>
+
               <div className="grid grid-cols-2 gap-2">
                 <Button
                   type="button"
@@ -1478,36 +1903,38 @@ export function WebTerminalPage() {
                 </Button>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div className="min-w-0 space-y-1.5">
-                  <Label>Order Type</Label>
-                  <Select
-                    value={orderKind}
-                    onValueChange={(v) => setOrderKind(v as "MARKET" | "LIMIT")}
-                  >
-                    <SelectTrigger className="w-full">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="MARKET">Market</SelectItem>
-                      <SelectItem value="LIMIT">Limit</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="min-w-0 space-y-1.5">
-                  <Label htmlFor="wt-lots">Volume (Lots)</Label>
-                  <Input
-                    id="wt-lots"
-                    type="number"
-                    step="0.01"
-                    min="0.01"
-                    value={lots}
-                    onChange={(e) => setLots(e.target.value)}
-                  />
-                </div>
-              </div>
-
               <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <Label htmlFor="wt-lots" className="text-xs">Volume (Lots)</Label>
+                  <div className="inline-flex rounded-md border border-border bg-muted/40 p-0.5 text-[10px]">
+                    <button
+                      type="button"
+                      onClick={() => setRiskMode("pct")}
+                      className={`rounded px-1.5 py-0.5 font-mono font-medium ${
+                        riskMode === "pct" ? "bg-background text-foreground shadow-xs" : "text-muted-foreground"
+                      }`}
+                    >
+                      Risk %
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setRiskMode("usd")}
+                      className={`rounded px-1.5 py-0.5 font-mono font-medium ${
+                        riskMode === "usd" ? "bg-background text-foreground shadow-xs" : "text-muted-foreground"
+                      }`}
+                    >
+                      Risk $
+                    </button>
+                  </div>
+                </div>
+                <Input
+                  id="wt-lots"
+                  type="number"
+                  step="0.01"
+                  min="0.01"
+                  value={lots}
+                  onChange={(e) => setLots(e.target.value)}
+                />
                 <div className="flex flex-wrap gap-1.5">
                   {["0.25", "0.50", "1.00", "2.00"].map((preset) => (
                     <button
@@ -1524,39 +1951,65 @@ export function WebTerminalPage() {
                     </button>
                   ))}
                 </div>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-[11px] text-muted-foreground">Risk %:</span>
-                  {[0.5, 1, 1.5, 2].map((pct) => (
-                    <button
-                      key={pct}
+
+                {riskMode === "pct" ? (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-[11px] text-muted-foreground">Risk %:</span>
+                    {[0.5, 1, 1.5, 2].map((pct) => (
+                      <button
+                        key={pct}
+                        type="button"
+                        onClick={() => applyDollarRiskSizing((active.balance * pct) / 100)}
+                        className="rounded-md border border-border px-2 py-0.5 font-mono text-[11px] text-muted-foreground transition hover:border-primary/50 hover:text-foreground"
+                      >
+                        {pct}%
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-2">
+                    <div className="relative flex-1">
+                      <span className="pointer-events-none absolute left-2.5 top-2 font-mono text-xs text-muted-foreground">
+                        $
+                      </span>
+                      <Input
+                        aria-label="Dollar risk amount"
+                        type="number"
+                        min="25"
+                        step="25"
+                        value={riskDollarInput}
+                        onChange={(e) => {
+                          setRiskDollarInput(e.target.value);
+                          applyDollarRiskSizing(Number(e.target.value));
+                        }}
+                        className="h-8 pl-6 font-mono text-xs"
+                      />
+                    </div>
+                    <Button
                       type="button"
-                      onClick={() => {
-                        const riskDollar = (active.balance * pct) / 100;
-                        const slPipsSafe = Math.max(5, previewMetrics.slPips || 25);
-                        const computed = Math.max(
-                          0.01,
-                          Math.min(25, Number((riskDollar / (slPipsSafe * quote.pipValuePerLot)).toFixed(2))),
-                        );
-                        setLots(computed.toFixed(2));
-                      }}
-                      className="rounded-md border border-border px-2 py-0.5 font-mono text-[11px] text-muted-foreground transition hover:border-primary/50 hover:text-foreground"
+                      size="sm"
+                      variant="outline"
+                      className="h-8 text-xs"
+                      onClick={() => applyDollarRiskSizing(Number(riskDollarInput))}
                     >
-                      {pct}%
-                    </button>
-                  ))}
-                </div>
+                      Size Lots
+                    </Button>
+                  </div>
+                )}
               </div>
 
-              {orderKind === "LIMIT" ? (
+              {orderKind === "LIMIT" || orderKind === "STOP" ? (
                 <div className="space-y-1.5">
-                  <Label htmlFor="wt-limit">Trigger Price</Label>
+                  <Label htmlFor="wt-limit">
+                    {orderKind === "STOP" ? "Stop Trigger Price" : "Limit Trigger Price"}
+                  </Label>
                   <Input
                     id="wt-limit"
                     type="number"
                     step="any"
                     value={limitPrice}
                     onChange={(e) => setLimitPrice(e.target.value)}
-                    placeholder={String(quote.bid)}
+                    placeholder={String(side === "BUY" ? quote.ask : quote.bid)}
                   />
                 </div>
               ) : null}
@@ -1638,73 +2091,49 @@ export function WebTerminalPage() {
         </Card>
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Active Positions on {active.id} ({openPositions.length})</CardTitle>
-        </CardHeader>
-        <CardContent>
-          {openPositions.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No open trades on this account.</p>
-          ) : (
-            <div className="flex flex-wrap gap-3">
-              {openPositions.map((p) => (
-                <div
-                  key={p.id}
-                  className="flex items-center justify-between gap-4 rounded-lg border border-border bg-muted/30 px-3 py-2 text-xs"
-                >
-                  <span>
-                    <strong className="font-mono">{p.symbol}</strong> {p.side} {p.lots}L
-                  </span>
-                  <span
-                    className={`font-mono font-semibold tabular-nums ${
-                      p.unrealizedPnl >= 0 ? "text-emerald-700 dark:text-emerald-400" : "text-destructive"
-                    }`}
-                  >
-                    {formatUsd(p.unrealizedPnl, true)}
-                  </span>
-                  <div className="flex gap-1.5">
-                    {p.stopLoss !== p.openPrice ? (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => {
-                          const moved = movePositionToBreakeven(p.id);
-                          if (moved) {
-                            toast({
-                              title: `Moved ${p.symbol} SL to breakeven (${moved.openPrice})`,
-                            });
-                          }
-                        }}
-                      >
-                        BE
-                      </Button>
-                    ) : null}
-                    {p.lots >= 0.04 ? (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => partialClosePosition(p.id, 0.5)}
-                      >
-                        50%
-                      </Button>
-                    ) : null}
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => {
-                        partialClosePosition(p.id, 1);
-                        toast({ title: `Closed ${p.symbol} (${p.id})` });
-                      }}
-                    >
-                      Close
-                    </Button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </CardContent>
-      </Card>
+      <TerminalBlotterCard
+        accountId={active.id}
+        openPositions={openPositions}
+        pendingOrders={pendingOrders}
+        onMoveBreakeven={(posId) => {
+          const moved = movePositionToBreakeven(posId);
+          if (moved) {
+            toast({ title: `Moved ${moved.symbol} SL to breakeven (${moved.openPrice})` });
+          }
+        }}
+        onSaveLevels={(posId, sl, tp) => {
+          updatePositionLevels(posId, sl, tp);
+          toast({ title: `Updated SL/TP on ${posId}`, description: `SL ${sl} · TP ${tp}` });
+        }}
+        onPartialClosePercent={(posId, pct) => {
+          const closed = partialClosePositionPercent(posId, pct);
+          toast({
+            title: `Closed ${pct}% of ${closed?.symbol ?? posId}`,
+            description: closed ? `Realized ${formatUsd(closed.netPnl, true)}` : undefined,
+          });
+        }}
+        onFullClose={(posId) => {
+          const closed = partialClosePosition(posId, 1);
+          toast({
+            title: `Closed ${closed?.symbol ?? posId}`,
+            description: closed ? `Settled for ${formatUsd(closed.netPnl, true)}` : undefined,
+          });
+        }}
+        onFlattenAll={() => {
+          const count = flattenAllPositions(active.id);
+          toast({ title: `Flattened ${count} open position(s) on ${active.id}` });
+        }}
+        onFillPending={(orderId) => {
+          const pos = fillPendingOrderNow(orderId);
+          toast({
+            title: pos ? `Filled ${pos.symbol} @ ${pos.openPrice}` : "Order not found",
+          });
+        }}
+        onCancelPending={(orderId) => {
+          cancelPendingOrder(orderId);
+          toast({ title: `Cancelled pending order ${orderId}` });
+        }}
+      />
     </div>
   );
 }

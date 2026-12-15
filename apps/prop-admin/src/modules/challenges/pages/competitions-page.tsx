@@ -51,6 +51,8 @@ import {
   CompetitionEditorDialog,
   CompetitionEnrollmentDialog,
 } from "./competition-management-dialog";
+import { CompetitionWarRoom } from "@/modules/challenges/components/competition-war-room";
+import { Activity } from "lucide-react";
 
 const statusTone = (s: Competition["status"]) =>
   s === "active" ? "success" : s === "upcoming" ? "info" : "muted";
@@ -94,6 +96,7 @@ export function CompetitionsPage() {
   // reviewers can triage one bucket at a time (audit: enrollment
   // management view with status filtering).
   const [statusFilter, setStatusFilter] = useState<Competition["status"] | "all">("all");
+  const [warRoomOpen, setWarRoomOpen] = useState(false);
 
   const selected =
     (selectedId ? list.find((c) => c.id === selectedId) : undefined) ?? list[0] ?? null;
@@ -282,7 +285,15 @@ export function CompetitionsPage() {
 
           {/* Competition detail */}
           {selected && (
-            <Card>
+            <div className="space-y-4">
+              {warRoomOpen ? (
+                <CompetitionWarRoom
+                  competition={selected}
+                  actorName={user?.name ?? "Competition Ops"}
+                  canManage={canManage}
+                />
+              ) : null}
+              <Card>
               <CardHeader className="flex flex-row items-center justify-between pb-2">
                 <div>
                   <div className="flex items-center gap-2">
@@ -292,14 +303,24 @@ export function CompetitionsPage() {
                   </div>
                   <p className="text-xs text-muted-foreground">{prizeLine(selected)}</p>
                 </div>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="h-7 px-2 text-[11px]"
-                  onClick={() => setEnrollmentFor(selected)}
-                >
-                  <UserPlus className="mr-1 h-3 w-3" /> Manage entrants
-                </Button>
+                <div className="flex items-center gap-1.5">
+                  <Button
+                    size="sm"
+                    variant={warRoomOpen ? "default" : "outline"}
+                    className="h-7 px-2 text-[11px]"
+                    onClick={() => setWarRoomOpen((o) => !o)}
+                  >
+                    <Activity className="mr-1 h-3 w-3" /> {warRoomOpen ? "Hide War-Room" : "Open Live War-Room"}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-7 px-2 text-[11px]"
+                    onClick={() => setEnrollmentFor(selected)}
+                  >
+                    <UserPlus className="mr-1 h-3 w-3" /> Manage entrants
+                  </Button>
+                </div>
               </CardHeader>
               <CardContent className="space-y-3">
                 {/* Management actions (challenge.update) */}
@@ -457,6 +478,7 @@ export function CompetitionsPage() {
                 </div>
               </CardContent>
             </Card>
+            </div>
           )}
         </div>
       </PageContent>

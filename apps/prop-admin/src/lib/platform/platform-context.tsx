@@ -31,6 +31,11 @@ import {
 import { applyTenantBranding, applyThemeMode } from "./theme-engine";
 import { setAuditContext } from "@/lib/audit";
 import { parseUserOverrides } from "@/lib/platform/validation";
+import {
+  clearHandoffSession,
+  hydrateIncomingHandoff,
+  type CrossAppHandoffSession,
+} from "@pfaas/platform-core";
 
 /* ------------------------------------------------------------------ */
 /* Router (client-side view state)                                     */
@@ -72,8 +77,12 @@ export interface PlatformContextValue {
   /* notifications */
   notifications: AppNotification[];
   markRead: (id: string) => void;
+  toggleNotificationRead: (id: string) => void;
   markAllRead: () => void;
   pushNotification: (n: Omit<AppNotification, "id" | "createdAt" | "read">) => void;
+  /* incoming cross-app handoff (Super-Admin View-As) */
+  incomingHandoff: CrossAppHandoffSession | null;
+  exitIncomingHandoff: () => void;
   /* command menu */
   commandOpen: boolean;
   setCommandOpen: (open: boolean) => void;
@@ -103,45 +112,91 @@ export const PlatformContext = createContext<PlatformContextValue | null>(null);
 const seedNotifications: AppNotification[] = [
   {
     id: "n1",
-    title: "New payout request",
-    message: "Tom Allen requested a $4,250 withdrawal.",
+    title: "High-value payout awaiting review",
+    message: "Liam Smith requested a $4,250 withdrawal (80% profit split · Match2Pay USDT).",
     severity: "info",
     module: "payouts",
     read: false,
     createdAt: new Date(Date.now() - 1000 * 60 * 12).toISOString(),
-    actionLabel: "Review",
-    actionHref: "payouts",
+    actionLabel: "Review payout",
+    actionHref: "payouts-pending",
   },
   {
     id: "n2",
-    title: "Breach detected",
-    message: "Max drawdown exceeded on account acct-beta-7.",
+    title: "Max drawdown breach triggered",
+    message: "Account acct-tenant-alpha-4 crossed 10% trailing max drawdown (-$5,140 on XAUUSD).",
     severity: "critical",
     module: "risk",
     read: false,
-    createdAt: new Date(Date.now() - 1000 * 60 * 35).toISOString(),
-    actionLabel: "Investigate",
+    createdAt: new Date(Date.now() - 1000 * 60 * 28).toISOString(),
+    actionLabel: "Investigate breach",
     actionHref: "breaches",
   },
   {
     id: "n3",
-    title: "KYC review needed",
-    message: "5 KYC submissions pending review for > 24h.",
+    title: "KYC verification hold (SLA > 24h)",
+    message: "5 identity packets pending manual document review before payout release.",
     severity: "warning",
     module: "kyc",
     read: false,
-    createdAt: new Date(Date.now() - 1000 * 60 * 90).toISOString(),
-    actionLabel: "Open",
-    actionHref: "kyc",
+    createdAt: new Date(Date.now() - 1000 * 60 * 55).toISOString(),
+    actionLabel: "Open KYC queue",
+    actionHref: "kyc-reviews",
   },
   {
     id: "n4",
-    title: "Module enabled",
-    message: "Analytics module was enabled for this tenant.",
+    title: "Daily loss warning — 85% threshold",
+    message: "Noah Khan (MT5-882019) used $4,250 of $5,000 daily loss limit during NY session.",
+    severity: "warning",
+    module: "risk",
+    read: false,
+    createdAt: new Date(Date.now() - 1000 * 60 * 95).toISOString(),
+    actionLabel: "View risk alerts",
+    actionHref: "breaches",
+  },
+  {
+    id: "n5",
+    title: "Payout fraud check cleared",
+    message: "Emma Garcia's $2,890 bank transfer passed velocity and IP overlap screening.",
+    severity: "success",
+    module: "payouts",
+    read: false,
+    createdAt: new Date(Date.now() - 1000 * 60 * 140).toISOString(),
+    actionLabel: "Approve payout",
+    actionHref: "payouts-pending",
+  },
+  {
+    id: "n6",
+    title: "Sanctions & PEP re-screening flag",
+    message: "Automated nightly portfolio sweep flagged 1 high-risk KYC profile for secondary sign-off.",
+    severity: "critical",
+    module: "kyc",
+    read: false,
+    createdAt: new Date(Date.now() - 1000 * 60 * 195).toISOString(),
+    actionLabel: "Review KYC risk",
+    actionHref: "kyc-risk",
+  },
+  {
+    id: "n7",
+    title: "MT5 Liquidity Bridge latency spike",
+    message: "LD4 Equinix bridge briefly hit 142ms p95 latency (recovered to 14ms nominal).",
+    severity: "warning",
+    module: "system",
+    read: false,
+    createdAt: new Date(Date.now() - 1000 * 60 * 240).toISOString(),
+    actionLabel: "System health",
+    actionHref: "system-health",
+  },
+  {
+    id: "n8",
+    title: "Webhook delivery recovered",
+    message: "Match2Pay deposit webhook endpoint resumed 200 OK responses after 2 retries.",
     severity: "success",
     module: "settings",
     read: true,
     createdAt: new Date(Date.now() - 1000 * 60 * 60 * 5).toISOString(),
+    actionLabel: "View webhooks",
+    actionHref: "webhooks",
   },
 ];
 
@@ -277,6 +332,29 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
   });
   const [customizeOpen, setCustomizeOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [incomingHandoff, setIncomingHandoff] = useState<CrossAppHandoffSession | null>(null);
+
+  const availableTenants = useMemo(
+    () => [platformTenant, ...tenants, ...customTenants],
+    [customTenants],
+  );
+
+  // Hydrate incoming Super-Admin View-As handoff from URL params or sessionStorage on mount.
+  useEffect(() => {
+    const session = hydrateIncomingHandoff();
+    if (session?.source === "platform-admin") {
+      setIncomingHandoff(session);
+      if (session.tenantId) {
+        const matched = availableTenants.find((t) => t.id === session.tenantId);
+        if (matched) setTenant(matched);
+      }
+    }
+  }, [availableTenants]);
+
+  const exitIncomingHandoff = useCallback(() => {
+    clearHandoffSession();
+    setIncomingHandoff(null);
+  }, []);
 
   // Reload hiddenWidgets + sidebarCollapsed whenever the active tenant
   // changes — otherwise switching tenants leaves stale per-tenant state.
@@ -449,6 +527,9 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
   const markRead = useCallback((id: string) => {
     setNotifications((n) => n.map((x) => (x.id === id ? { ...x, read: true } : x)));
   }, []);
+  const toggleNotificationRead = useCallback((id: string) => {
+    setNotifications((n) => n.map((x) => (x.id === id ? { ...x, read: !x.read } : x)));
+  }, []);
   const markAllRead = useCallback(() => {
     setNotifications((n) => n.map((x) => ({ ...x, read: true })));
   }, []);
@@ -486,7 +567,7 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
     updateUser,
     tenant,
     setTenant,
-    availableTenants: [platformTenant, ...tenants, ...customTenants],
+    availableTenants,
     registerTenant,
     themeMode,
     setThemeMode,
@@ -496,8 +577,11 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
     runtime,
     notifications,
     markRead,
+    toggleNotificationRead,
     markAllRead,
     pushNotification,
+    incomingHandoff,
+    exitIncomingHandoff,
     commandOpen,
     setCommandOpen,
     sidebarCollapsed,

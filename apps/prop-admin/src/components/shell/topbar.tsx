@@ -9,21 +9,31 @@
  * (housing command palette, theme switch, help resources, and demo operator switcher).
  */
 
+import { useMemo, useState } from "react";
 import {
+  AlertTriangle,
+  ArrowUpRight,
   Bell,
   Boxes,
   Check,
+  CheckCheck,
   ChevronDown,
   Command as CommandIcon,
+  CreditCard,
   Info,
   Keyboard,
   LifeBuoy,
+  MailCheck,
+  MailOpen,
   MessageSquare,
   Moon,
   RotateCcw,
   Search,
+  Server,
+  ShieldCheck,
   Sparkles,
   Sun,
+  UserCog,
   Users as UsersIcon,
 } from "lucide-react";
 import { useRouter as useNextRouter } from "next/navigation";
@@ -32,8 +42,14 @@ import { usePlatform, useUserSwitcher } from "@/lib/platform/platform-context";
 import { moduleRegistry } from "@/lib/platform/module-registry";
 import { demoSwitchersEnabled } from "@/lib/platform/demo-switchers";
 import { resetDemoState } from "@/lib/platform/demo-persistence";
-import { users } from "@/lib/platform/mock-data";
+import {
+  getTenantBreaches,
+  getTenantKyc,
+  getTenantPayouts,
+  users,
+} from "@/lib/platform/mock-data";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -46,6 +62,17 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import type { AppNotification } from "@/lib/platform/types";
 import { cn } from "@/lib/utils";
 import { toast } from "@/hooks/use-toast";
 import { MobileNav, useBreadcrumbTrail } from "./breadcrumbs";
@@ -55,6 +82,22 @@ import {
   formatRoleLabel,
   formatTenantTriggerLabel,
 } from "./topbar-helpers";
+
+type InboxCategory = "all" | "risk" | "payouts" | "kyc" | "system";
+
+function classifyNotificationCategory(n: AppNotification): Exclude<InboxCategory, "all"> {
+  const mod = (n.module ?? "").toLowerCase();
+  if (mod === "risk" || mod === "breaches" || /breach|drawdown|risk/i.test(n.title)) {
+    return "risk";
+  }
+  if (mod === "payouts" || /payout|withdrawal/i.test(n.title)) {
+    return "payouts";
+  }
+  if (mod === "kyc" || mod === "compliance" || /kyc|sanction|pep/i.test(n.title)) {
+    return "kyc";
+  }
+  return "system";
+}
 
 export function Topbar() {
   const {
@@ -67,6 +110,7 @@ export function Topbar() {
     notifications,
     markAllRead,
     markRead,
+    toggleNotificationRead,
     setCommandOpen,
     setSearchOpen,
     navigate,
@@ -75,7 +119,119 @@ export function Topbar() {
   const { switchUser } = useUserSwitcher();
   const nextRouter = useNextRouter();
 
-  const unread = notifications.filter((n) => !n.read).length;
+  const [inboxOpen, setInboxOpen] = useState(false);
+  const [inboxCategory, setInboxCategory] = useState<InboxCategory>("all");
+  const [resetPopoverOpen, setResetPopoverOpen] = useState(false);
+  const [localReadOverrides, setLocalReadOverrides] = useState<Record<string, boolean>>({});
+
+  // Hydrate inbox with live tenant risk breaches, pending payouts, and KYC holds
+  // alongside the platform notifications feed so every category tab is rich and actionable.
+  const inboxItems = useMemo(() => {
+    const tid = tenant.id;
+    const derived: AppNotification[] = [];
+
+    const openBreaches = getTenantBreaches(tid).filter((b) => b.status === "open").slice(0, 2);
+    for (const b of openBreaches) {
+      derived.push({
+        id: `live-breach-${b.id}`,
+        title: `${b.type.replace(/-/g, " ")} — ${b.traderName}`,
+        message: `${b.rule} on account ${b.accountId}.`,
+        severity: b.severity === "critical" ? "critical" : "warning",
+        module: "risk",
+        read: localReadOverrides[`live-breach-${b.id}`] ?? false,
+        createdAt: b.triggeredAt,
+        actionLabel: "Inspect breaches",
+        actionHref: "breaches",
+      });
+    }
+
+    const pendingPayouts = getTenantPayouts(tid).filter((p) => p.status === "pending").slice(0, 2);
+    for (const p of pendingPayouts) {
+      derived.push({
+        id: `live-payout-${p.id}`,
+        title: `Payout pending — ${p.traderName}`,
+        message: `$${p.amount.toLocaleString()} via ${p.method.replace(/-/g, " ")} (${p.profitSplit}% split).`,
+        severity: "info",
+        module: "payouts",
+        read: localReadOverrides[`live-payout-${p.id}`] ?? false,
+        createdAt: p.createdAt,
+        actionLabel: "Review payouts",
+        actionHref: "payouts-pending",
+      });
+    }
+
+    const pendingKyc = getTenantKyc(tid)
+      .filter((k) => k.status === "pending" || k.status === "review")
+      .slice(0, 2);
+    for (const k of pendingKyc) {
+      derived.push({
+        id: `live-kyc-${k.id}`,
+        title: `KYC hold — ${k.traderName}`,
+        message: `${k.documentType.replace(/-/g, " ")} (${k.country}) · ${k.riskLevel} risk awaiting review.`,
+        severity: k.riskLevel === "high" ? "critical" : "warning",
+        module: "kyc",
+        read: localReadOverrides[`live-kyc-${k.id}`] ?? false,
+        createdAt: k.submittedAt,
+        actionLabel: "Open KYC queue",
+        actionHref: "kyc-reviews",
+      });
+    }
+
+    return [...notifications, ...derived].sort(
+      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+    );
+  }, [notifications, tenant.id, localReadOverrides]);
+
+  const unread = inboxItems.filter((n) => !n.read).length;
+  const unreadByCategory = useMemo(() => {
+    const counts: Record<InboxCategory, number> = {
+      all: 0,
+      risk: 0,
+      payouts: 0,
+      kyc: 0,
+      system: 0,
+    };
+    for (const item of inboxItems) {
+      if (!item.read) {
+        counts.all += 1;
+        counts[classifyNotificationCategory(item)] += 1;
+      }
+    }
+    return counts;
+  }, [inboxItems]);
+
+  const filteredInbox = useMemo(() => {
+    if (inboxCategory === "all") return inboxItems;
+    return inboxItems.filter((n) => classifyNotificationCategory(n) === inboxCategory);
+  }, [inboxItems, inboxCategory]);
+
+  const handleMarkItemRead = (id: string) => {
+    if (id.startsWith("live-")) {
+      setLocalReadOverrides((prev) => ({ ...prev, [id]: true }));
+    } else {
+      markRead(id);
+    }
+  };
+
+  const handleToggleItemRead = (id: string) => {
+    if (id.startsWith("live-")) {
+      setLocalReadOverrides((prev) => ({ ...prev, [id]: !(prev[id] ?? false) }));
+    } else {
+      toggleNotificationRead(id);
+    }
+  };
+
+  const handleMarkAllInboxRead = () => {
+    markAllRead();
+    setLocalReadOverrides((prev) => {
+      const next = { ...prev };
+      for (const item of inboxItems) {
+        if (item.id.startsWith("live-")) next[item.id] = true;
+      }
+      return next;
+    });
+  };
+
   const trail = useBreadcrumbTrail();
   const crumb = compactBreadcrumbTrail(trail, "Overview");
   const tenantLabel = formatTenantTriggerLabel(tenant);
@@ -240,14 +396,128 @@ export function Topbar() {
           )}
         </div>
 
-        {/* Right zone: Quiet search + AI copilot + notifications + user menu */}
+        {/* Right zone: Demo Persona & Reset + search + AI copilot + notifications + user menu */}
         <div className="flex shrink-0 items-center gap-1 sm:gap-1.5 md:gap-2">
+          {demoSwitchersEnabled ? (
+            <div className="hidden items-center gap-1 rounded-lg border border-border/70 bg-card/70 p-0.5 lg:flex">
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    data-readonly-allow="true"
+                    className="h-7 gap-1.5 px-2 text-xs font-medium text-foreground hover:bg-muted/80"
+                    aria-label="Switch demo persona"
+                    title="Switch Demo Role Persona"
+                  >
+                    <UserCog className="h-3.5 w-3.5 text-primary" />
+                    <span className="max-w-[115px] truncate">{roleLabel}</span>
+                    <ChevronDown className="h-3 w-3 opacity-60" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-72">
+                  <DropdownMenuLabel className="flex items-center justify-between text-[11px] font-medium text-muted-foreground">
+                    <span>Demo Role Personas</span>
+                    <Badge variant="outline" className="text-[9px] font-mono">
+                      RBAC
+                    </Badge>
+                  </DropdownMenuLabel>
+                  <DropdownMenuSeparator />
+                  {users.map((u) => (
+                    <DropdownMenuItem
+                      key={u.id}
+                      onClick={() => {
+                        switchUser(u);
+                        toast({
+                          title: `Switched persona: ${u.name}`,
+                          description: `Active role is now ${formatRoleLabel(u.roles[0])}.`,
+                        });
+                      }}
+                      className="flex items-center gap-2 py-1.5"
+                    >
+                      <Avatar className="h-6 w-6">
+                        {u.avatarUrl ? (
+                          <AvatarImage src={u.avatarUrl} alt={u.name} className="object-cover" />
+                        ) : null}
+                        <AvatarFallback className="bg-primary/10 text-[10px] font-semibold text-primary">
+                          {u.initials}
+                        </AvatarFallback>
+                      </Avatar>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-xs font-medium text-foreground">{u.name}</p>
+                        <p className="truncate text-[10px] text-muted-foreground">
+                          {formatRoleLabel(u.roles[0])} · {u.email}
+                        </p>
+                      </div>
+                      {u.id === user.id ? <Check className="h-3.5 w-3.5 text-primary" /> : null}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+
+              <span aria-hidden="true" className="h-4 w-px bg-border/80" />
+
+              <Popover open={resetPopoverOpen} onOpenChange={setResetPopoverOpen}>
+                <PopoverTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    data-readonly-allow="true"
+                    className="h-7 gap-1 px-2 text-xs font-medium text-muted-foreground hover:bg-rose-500/10 hover:text-rose-600 dark:hover:text-rose-400"
+                    title="Reset all demo mock data"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    <span className="hidden xl:inline">Reset Mock Data</span>
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent align="end" className="w-72 p-3">
+                  <div className="space-y-2.5">
+                    <div className="space-y-1">
+                      <p className="text-xs font-semibold text-foreground">Reset all mock data?</p>
+                      <p className="text-[11px] leading-relaxed text-muted-foreground">
+                        Clears all persisted demo stores, account interventions, rule versions,
+                        audit log, and cross-app lifecycle events, then reloads pristine seed data.
+                      </p>
+                    </div>
+                    <div className="flex items-center justify-end gap-2">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        className="h-7 px-2.5 text-xs"
+                        onClick={() => setResetPopoverOpen(false)}
+                      >
+                        Cancel
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="destructive"
+                        data-readonly-allow="true"
+                        className="h-7 gap-1 px-2.5 text-xs"
+                        onClick={() => {
+                          setResetPopoverOpen(false);
+                          resetDemoState();
+                        }}
+                      >
+                        <RotateCcw className="h-3 w-3" />
+                        Confirm Reset
+                      </Button>
+                    </div>
+                  </div>
+                </PopoverContent>
+              </Popover>
+            </div>
+          ) : null}
+
           <Button
             type="button"
             variant="outline"
             size="sm"
             onClick={() => setSearchOpen(true)}
-            className="hidden h-8 w-44 justify-between gap-2 border-border/70 bg-card/60 px-2.5 text-xs font-normal text-muted-foreground shadow-none hover:bg-card hover:text-foreground md:inline-flex xl:w-52"
+            className="hidden h-8 w-40 justify-between gap-2 border-border/70 bg-card/60 px-2.5 text-xs font-normal text-muted-foreground shadow-none hover:bg-card hover:text-foreground md:inline-flex xl:w-44"
             aria-label="Search workspace"
           >
             <span className="flex items-center gap-2 whitespace-nowrap">
@@ -279,37 +549,109 @@ export function Topbar() {
             <Sparkles className="h-4 w-4" />
           </Button>
 
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
+          {/* Interactive Slide-Over Notification Inbox Drawer */}
+          <Sheet open={inboxOpen} onOpenChange={setInboxOpen}>
+            <SheetTrigger asChild>
               <Button
+                type="button"
                 variant="ghost"
                 size="icon"
+                data-readonly-allow="true"
                 className="relative h-8 w-8 text-muted-foreground hover:text-foreground"
-                aria-label="Notifications"
-                title="Notifications"
+                aria-label={`Notifications (${unread} unread)`}
+                title="Notification Inbox"
               >
                 <Bell className="h-4 w-4" />
                 {unread > 0 ? (
                   <span className="absolute right-1 top-1 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-primary px-1 text-[9px] font-semibold leading-none text-primary-foreground">
-                    {unread}
+                    {unread > 99 ? "99+" : unread}
                   </span>
                 ) : null}
               </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-80">
-              <div className="flex items-center justify-between border-b px-3 py-2">
-                <span className="text-sm font-semibold">Notifications</span>
-                <Button variant="ghost" size="sm" className="h-6 text-xs" onClick={markAllRead}>
-                  Mark all read
-                </Button>
+            </SheetTrigger>
+            <SheetContent side="right" className="flex w-full flex-col p-0 sm:max-w-md">
+              <SheetHeader className="border-b px-5 py-4">
+                <div className="flex items-center justify-between gap-2 pr-6">
+                  <div className="flex items-center gap-2">
+                    <SheetTitle className="text-base">Notification Inbox</SheetTitle>
+                    {unread > 0 ? (
+                      <Badge variant="secondary" className="h-5 px-1.5 text-[10px] font-semibold">
+                        {unread} unread
+                      </Badge>
+                    ) : null}
+                  </div>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    data-readonly-allow="true"
+                    disabled={unread === 0}
+                    className="h-7 gap-1 px-2 text-xs"
+                    onClick={handleMarkAllInboxRead}
+                  >
+                    <CheckCheck className="h-3.5 w-3.5" />
+                    Mark all read
+                  </Button>
+                </div>
+                <SheetDescription className="text-xs">
+                  Actionable alerts across risk breaches, payouts, KYC holds, and platform systems.
+                </SheetDescription>
+              </SheetHeader>
+
+              <div className="border-b px-4 py-2.5">
+                <Tabs
+                  value={inboxCategory}
+                  onValueChange={(v) => setInboxCategory(v as InboxCategory)}
+                >
+                  <TabsList className="grid h-auto w-full grid-cols-5 gap-1 bg-muted/60 p-1">
+                    {(
+                      [
+                        { id: "all", label: "All" },
+                        { id: "risk", label: "Risk" },
+                        { id: "payouts", label: "Payouts" },
+                        { id: "kyc", label: "KYC" },
+                        { id: "system", label: "System" },
+                      ] as const
+                    ).map((tab) => (
+                      <TabsTrigger
+                        key={tab.id}
+                        value={tab.id}
+                        className="flex flex-col items-center gap-0.5 px-1 py-1.5 text-[11px] leading-none"
+                      >
+                        <span>{tab.label}</span>
+                        {unreadByCategory[tab.id] > 0 ? (
+                          <span className="rounded-full bg-primary/15 px-1.5 py-0.5 text-[9px] font-bold text-primary">
+                            {unreadByCategory[tab.id]}
+                          </span>
+                        ) : (
+                          <span className="text-[9px] text-muted-foreground/70">0</span>
+                        )}
+                      </TabsTrigger>
+                    ))}
+                  </TabsList>
+                </Tabs>
               </div>
-              <div className="max-h-80 overflow-y-auto">
-                {notifications.length === 0 ? (
-                  <div className="p-4 text-center text-sm text-muted-foreground">
-                    No notifications
+
+              <div className="flex-1 overflow-y-auto divide-y">
+                {filteredInbox.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center gap-2 px-6 py-16 text-center">
+                    <Bell className="h-8 w-8 text-muted-foreground/40" />
+                    <p className="text-sm font-medium text-foreground">All caught up</p>
+                    <p className="text-xs text-muted-foreground">
+                      No notifications in this category right now.
+                    </p>
                   </div>
                 ) : (
-                  notifications.slice(0, 10).map((n) => {
+                  filteredInbox.map((n) => {
+                    const cat = classifyNotificationCategory(n);
+                    const CatIcon =
+                      cat === "risk"
+                        ? AlertTriangle
+                        : cat === "payouts"
+                          ? CreditCard
+                          : cat === "kyc"
+                            ? ShieldCheck
+                            : Server;
                     const viewModule = moduleRegistry
                       .getAll()
                       .flatMap((m) =>
@@ -318,56 +660,119 @@ export function Topbar() {
                       .find((r) => r.viewId === n.actionHref)?.moduleId;
                     const moduleEnabled =
                       !viewModule || enabledModules.some((m) => m.manifest.id === viewModule);
-                    const dest = moduleEnabled ? n.actionHref : undefined;
+                    const dest = moduleEnabled ? n.actionHref : "notifications";
                     return (
-                      <button
+                      <div
                         key={n.id}
-                        type="button"
-                        onClick={() => {
-                          markRead(n.id);
-                          if (dest) navigate(dest);
-                        }}
                         className={cn(
-                          "flex w-full flex-col gap-1 border-b px-3 py-2 text-left transition-colors hover:bg-muted/60",
+                          "group flex flex-col gap-2 px-5 py-3.5 transition-colors hover:bg-muted/40",
                           !n.read && "bg-primary/5",
                         )}
                       >
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-start gap-2.5">
                           <span
-                            className="h-1.5 w-1.5 shrink-0 rounded-full"
-                            style={{
-                              background:
-                                n.severity === "critical"
-                                  ? "var(--destructive)"
-                                  : n.severity === "warning"
-                                    ? "#ea580c"
-                                    : n.severity === "success"
-                                      ? "#16a34a"
-                                      : "var(--brand-primary)",
-                            }}
-                          />
-                          <span className="flex-1 text-xs font-medium text-foreground">
-                            {n.title}
+                            className={cn(
+                              "mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg",
+                              n.severity === "critical"
+                                ? "bg-rose-500/15 text-rose-600 dark:text-rose-400"
+                                : n.severity === "warning"
+                                  ? "bg-amber-500/15 text-amber-600 dark:text-amber-400"
+                                  : n.severity === "success"
+                                    ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
+                                    : "bg-primary/10 text-primary",
+                            )}
+                          >
+                            <CatIcon className="h-3.5 w-3.5" />
                           </span>
-                          <span className="font-mono text-[10px] text-muted-foreground">
-                            {timeAgo(n.createdAt)}
-                          </span>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-start justify-between gap-2">
+                              <p
+                                className={cn(
+                                  "text-xs leading-snug text-foreground",
+                                  !n.read ? "font-semibold" : "font-medium",
+                                )}
+                              >
+                                {!n.read ? (
+                                  <span
+                                    className="mr-1.5 inline-block h-1.5 w-1.5 rounded-full bg-primary align-middle"
+                                    aria-hidden="true"
+                                  />
+                                ) : null}
+                                {n.title}
+                              </p>
+                              <span className="shrink-0 font-mono text-[10px] text-muted-foreground">
+                                {timeAgo(n.createdAt)}
+                              </span>
+                            </div>
+                            <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                              {n.message}
+                            </p>
+                            <div className="mt-2 flex items-center justify-between gap-2">
+                              {dest ? (
+                                <Button
+                                  type="button"
+                                  variant="link"
+                                  size="sm"
+                                  data-readonly-allow="true"
+                                  className="h-auto gap-1 p-0 text-xs font-semibold text-primary"
+                                  onClick={() => {
+                                    handleMarkItemRead(n.id);
+                                    setInboxOpen(false);
+                                    navigate(dest);
+                                  }}
+                                >
+                                  {n.actionLabel ?? "Open view"}
+                                  <ArrowUpRight className="h-3 w-3" />
+                                </Button>
+                              ) : (
+                                <span />
+                              )}
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                data-readonly-allow="true"
+                                className="h-6 gap-1 px-2 text-[11px] text-muted-foreground hover:text-foreground"
+                                onClick={() => handleToggleItemRead(n.id)}
+                                title={n.read ? "Mark as unread" : "Mark as read"}
+                              >
+                                {n.read ? (
+                                  <>
+                                    <MailOpen className="h-3 w-3" /> Unread
+                                  </>
+                                ) : (
+                                  <>
+                                    <MailCheck className="h-3 w-3" /> Mark read
+                                  </>
+                                )}
+                              </Button>
+                            </div>
+                          </div>
                         </div>
-                        <p className="text-xs text-muted-foreground">{n.message}</p>
-                      </button>
+                      </div>
                     );
                   })
                 )}
               </div>
-              <button
-                type="button"
-                onClick={() => navigate("notifications")}
-                className="flex w-full items-center justify-center gap-1.5 border-t px-3 py-2 text-xs font-medium text-primary hover:bg-primary/5"
-              >
-                <Bell className="h-3 w-3" /> View all in Notification Center
-              </button>
-            </DropdownMenuContent>
-          </DropdownMenu>
+
+              <div className="border-t bg-muted/20 p-3">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  data-readonly-allow="true"
+                  className="w-full justify-center gap-1.5 text-xs"
+                  onClick={() => {
+                    setInboxOpen(false);
+                    navigate("notifications");
+                  }}
+                >
+                  <Bell className="h-3.5 w-3.5" />
+                  Open full Notification Center
+                </Button>
+              </div>
+            </SheetContent>
+          </Sheet>
 
           <span aria-hidden="true" className="mx-0.5 hidden h-4 w-px bg-border sm:block" />
 

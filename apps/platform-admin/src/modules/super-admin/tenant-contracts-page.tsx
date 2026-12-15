@@ -46,6 +46,7 @@ import {
 import { TENANT_REGIONS, regionLabel } from "@/lib/platform/regions";
 import { useAsyncMock, mockAsync } from "@/lib/platform/async-mock";
 import { PageAsyncBoundary } from "@/components/platform/guards";
+import { SensitiveActionDialog } from "@/components/platform/sensitive-action-dialog";
 import { toast } from "@/hooks/use-toast";
 import {
   FileSpreadsheet,
@@ -99,6 +100,12 @@ export function TenantContractsPage() {
   const [apiCallsPerDay, setApiCallsPerDay] = useState("");
   const [storageGb, setStorageGb] = useState("");
   const [eventsPerDay, setEventsPerDay] = useState("");
+  const [pendingCommit, setPendingCommit] = useState<{
+    tenant: TenantContext;
+    terms: Parameters<typeof saveTenantCommercialTerms>[1];
+    beforeState: Record<string, unknown>;
+    afterState: Record<string, unknown>;
+  } | null>(null);
 
   const roster = useMemo(
     () => tenants.filter((t) => t.id !== "platform"),
@@ -181,41 +188,83 @@ export function TenantContractsPage() {
       return;
     }
 
-    saveTenantCommercialTerms(
-      editing,
-      {
-        plan,
-        billingCycle,
-        priceOverride: parsedOverride,
-        discountPct: parsedDiscount,
-        taxId,
-        region: region === "unpinned" ? "" : region,
-        kycProvider: kycProvider === "none" ? "" : kycProvider,
-        contract:
-          startedAt || renewsAt || contractTerm.trim()
-            ? {
-                startedAt: startedAt || undefined,
-                renewsAt: renewsAt || undefined,
-                term: contractTerm.trim() || undefined,
-              }
-            : undefined,
-        entitlements: {
-          seats: Math.round(parsedSeats),
-          rateTier,
-          supportTier,
-          quotas: {
-            apiCallsPerDay: Math.round(parsedApi),
-            storageGb: Math.round(parsedStorage),
-            eventsPerDay: Math.round(parsedEvents),
-          },
+    const nextTerms: Parameters<typeof saveTenantCommercialTerms>[1] = {
+      plan,
+      billingCycle,
+      priceOverride: parsedOverride,
+      discountPct: parsedDiscount,
+      taxId,
+      region: region === "unpinned" ? "" : region,
+      kycProvider: kycProvider === "none" ? "" : kycProvider,
+      contract:
+        startedAt || renewsAt || contractTerm.trim()
+          ? {
+              startedAt: startedAt || undefined,
+              renewsAt: renewsAt || undefined,
+              term: contractTerm.trim() || undefined,
+            }
+          : undefined,
+      entitlements: {
+        seats: Math.round(parsedSeats),
+        rateTier,
+        supportTier,
+        quotas: {
+          apiCallsPerDay: Math.round(parsedApi),
+          storageGb: Math.round(parsedStorage),
+          eventsPerDay: Math.round(parsedEvents),
         },
       },
-      user.name,
-    );
+    };
 
-    toast({
-      title: "Contract & entitlements updated",
-      description: `Saved commercial terms and SLA quotas for ${editing.name}.`,
+    const currentEff = effectiveEntitlements(editing);
+    const beforeState: Record<string, unknown> = {
+      plan: editing.plan,
+      billingCycle: editing.billingCycle ?? "monthly",
+      contractTerm: editing.contract?.term ?? "Monthly",
+      priceOverrideUsd: editing.priceOverride ?? 0,
+      discountPct: editing.discountPct ?? 0,
+      effectiveMrrUsd: effectiveMonthlyPrice(editing),
+      region: editing.region ?? "unpinned",
+      kycProvider: editing.kycProvider ?? "none",
+      taxId: editing.taxId ?? "",
+      renewsAt: editing.contract?.renewsAt?.slice(0, 10) ?? "",
+      seats: currentEff.seats,
+      rateTier: currentEff.rateTier,
+      supportTier: currentEff.supportTier,
+      apiCallsPerDay: currentEff.apiCallsPerDay,
+      storageGb: currentEff.storageGb,
+      eventsPerDay: currentEff.eventsPerDay,
+    };
+
+    const nextEffectiveMrr = effectiveMonthlyPrice({
+      plan,
+      priceOverride: parsedOverride,
+      discountPct: parsedDiscount,
+    });
+    const afterState: Record<string, unknown> = {
+      plan,
+      billingCycle,
+      contractTerm: contractTerm.trim() || "Monthly",
+      priceOverrideUsd: parsedOverride,
+      discountPct: parsedDiscount,
+      effectiveMrrUsd: nextEffectiveMrr,
+      region,
+      kycProvider,
+      taxId,
+      renewsAt,
+      seats: Math.round(parsedSeats),
+      rateTier,
+      supportTier,
+      apiCallsPerDay: Math.round(parsedApi),
+      storageGb: Math.round(parsedStorage),
+      eventsPerDay: Math.round(parsedEvents),
+    };
+
+    setPendingCommit({
+      tenant: editing,
+      terms: nextTerms,
+      beforeState,
+      afterState,
     });
     setEditing(null);
   };
@@ -771,6 +820,44 @@ export function TenantContractsPage() {
           </form>
         </DialogContent>
       </Dialog>
+      <SensitiveActionDialog
+        open={pendingCommit !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingCommit(null);
+        }}
+        actionKey="tenant.contract_terms_update"
+        title={
+          pendingCommit
+            ? `Apply commercial & quota changes — ${pendingCommit.tenant.name}`
+            : "Apply commercial changes"
+        }
+        consequence="Updates contracted pricing, discount percentages, SLA tier, and API/storage quotas immediately upon 2FA confirmation."
+        blastRadius={
+          pendingCommit
+            ? [
+                `Contracted MRR: ${formatCurrency(Number(pendingCommit.beforeState.effectiveMrrUsd))} → ${formatCurrency(Number(pendingCommit.afterState.effectiveMrrUsd))}`,
+                `Plan tier: ${String(pendingCommit.beforeState.plan)} → ${String(pendingCommit.afterState.plan)} (${String(pendingCommit.afterState.supportTier).replace(/_/g, " ")} SLA)`,
+                `Quotas: ${Number(pendingCommit.afterState.seats)} seats · ${Number(pendingCommit.afterState.apiCallsPerDay).toLocaleString()} API calls/day`,
+              ]
+            : undefined
+        }
+        tenantId={pendingCommit?.tenant.id}
+        requireReason
+        beforeState={pendingCommit?.beforeState}
+        afterState={pendingCommit?.afterState}
+        onExecute={(reason) => {
+          if (!pendingCommit) return;
+          saveTenantCommercialTerms(
+            pendingCommit.tenant,
+            pendingCommit.terms,
+            `${user.name}${reason ? ` (${reason})` : ""}`,
+          );
+          toast({
+            title: "Contract & entitlements updated",
+            description: `Saved commercial terms and SLA quotas for ${pendingCommit.tenant.name} (2FA verified & audited).`,
+          });
+        }}
+      />
     </Page>
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { emitLifecycle } from "@pfaas/lifecycle";
+import { clearLifecycleLog, emitLifecycle } from "@pfaas/lifecycle";
 import {
   computePositionMetrics,
   evaluatePhasePromotion,
@@ -20,6 +20,7 @@ export type AccountPhase =
   | "phase_1"
   | "phase_2"
   | "funded"
+  | "competition"
   | "provisioning"
   | "breached"
   | "locked";
@@ -65,10 +66,16 @@ export interface TraderAccount {
   label: string;
   programName: string;
   phase: AccountPhase;
+  stage?: string;
   status: "active" | "passed" | "breached" | "provisioning" | "locked";
   platform: TradingPlatformType;
   server: string;
   loginId: string;
+  credentials?: {
+    masterPassword: string;
+    investorPassword: string;
+  };
+  biWeeklyPayouts?: boolean;
   leverage: number;
   startingBalance: number;
   balance: number;
@@ -160,7 +167,7 @@ export interface TradingPlanRule {
 
 export interface WithdrawalMethodItem {
   id: string;
-  type: "bank_wire" | "usdc_trc20" | "wise" | "bitcoin";
+  type: "bank_wire" | "usdc_trc20" | "usdt_trc20" | "rise" | "wise" | "bitcoin";
   label: string;
   destinationMasked: string;
   currency: string;
@@ -177,7 +184,7 @@ export interface PayoutRecord {
   traderSharePct: number;
   netPayoutUsd: number;
   methodLabel: string;
-  status: "paid" | "processing" | "under_review" | "rejected";
+  status: "requested" | "under_review" | "approved" | "processing" | "paid" | "rejected";
   requestedAt: string;
   settledAt?: string;
   txHashOrRef: string;
@@ -374,7 +381,29 @@ export interface MarketQuoteItem {
   pipValuePerLot: number;
   contractSizeUsd: number;
   session: string;
+  swapLong: number;
+  swapShort: number;
+  sessionOpen: boolean;
+  sessionWindow: string;
 }
+
+export interface AffiliateFunnelMetrics {
+  clicks: number;
+  signups: number;
+  purchases: number;
+}
+
+export interface AffiliateCouponItem {
+  id: string;
+  code: string;
+  discountPct: number;
+  redemptions: number;
+  revenueUsd: number;
+  active: boolean;
+  createdAt: string;
+}
+
+export type TraderDemoPersona = "phase1" | "funded" | "breached" | "affiliate";
 
 export interface TraderStoreState {
   profile: TraderProfileState;
@@ -386,6 +415,8 @@ export interface TraderStoreState {
     earnedCommissionUsd: number;
     availableCommissionUsd: number;
   };
+  affiliateFunnel: AffiliateFunnelMetrics;
+  affiliateCoupons: AffiliateCouponItem[];
   accounts: TraderAccount[];
   positions: OpenPosition[];
   pendingOrders: PendingOrder[];
@@ -405,6 +436,39 @@ export interface TraderStoreState {
 }
 
 export const CHALLENGE_CATALOG: ChallengeCatalogItem[] = [
+  {
+    id: "eval-1step-5k",
+    name: "$5K 1-Step Express",
+    model: "1-Step Express",
+    accountSizeUsd: 5_000,
+    priceUsd: 59,
+    profitTargetStep1Pct: 10,
+    maxDailyLossPct: 4,
+    maxDrawdownPct: 6,
+    trailingDrawdown: true,
+    profitSplitPct: 80,
+    minTradingDays: 3,
+    leverage: 50,
+    payoutCadence: "Bi-weekly (14d)",
+    highlights: ["Entry-tier single-phase evaluation", "3 minimum trading days", "MT5, cTrader, TradeLocker"],
+  },
+  {
+    id: "eval-2step-10k",
+    name: "$10K 2-Step Standard",
+    model: "2-Step Evaluation",
+    accountSizeUsd: 10_000,
+    priceUsd: 99,
+    profitTargetStep1Pct: 8,
+    profitTargetStep2Pct: 5,
+    maxDailyLossPct: 5,
+    maxDrawdownPct: 10,
+    trailingDrawdown: false,
+    profitSplitPct: 80,
+    minTradingDays: 4,
+    leverage: 100,
+    payoutCadence: "Bi-weekly (14d)",
+    highlights: ["Static 10% balance drawdown", "Weekend holding allowed", "Refundable fee on 1st payout"],
+  },
   {
     id: "eval-2step-25k",
     name: "$25K 2-Step Classic",
@@ -509,13 +573,13 @@ export const CHALLENGE_CATALOG: ChallengeCatalogItem[] = [
 ];
 
 export const MARKET_WATCH_QUOTES = [
-  { symbol: "EURUSD", bid: 1.08412, ask: 1.08419, spreadPips: 0.7, changePct: 0.24, pipValuePerLot: 10, contractSizeUsd: 100_000, session: "London / NY" },
-  { symbol: "GBPUSD", bid: 1.26834, ask: 1.26845, spreadPips: 1.1, changePct: -0.18, pipValuePerLot: 10, contractSizeUsd: 100_000, session: "London / NY" },
-  { symbol: "XAUUSD", bid: 2648.40, ask: 2648.72, spreadPips: 3.2, changePct: 0.86, pipValuePerLot: 10, contractSizeUsd: 100_000, session: "Global Metals" },
-  { symbol: "NAS100", bid: 20942.5, ask: 20944.0, spreadPips: 1.5, changePct: 1.12, pipValuePerLot: 1, contractSizeUsd: 20_000, session: "New York" },
-  { symbol: "US30", bid: 44125.0, ask: 44127.2, spreadPips: 2.2, changePct: 0.45, pipValuePerLot: 1, contractSizeUsd: 44_000, session: "New York" },
-  { symbol: "USDJPY", bid: 153.482, ask: 153.494, spreadPips: 1.2, changePct: -0.34, pipValuePerLot: 6.52, contractSizeUsd: 100_000, session: "Asian / NY" },
-  { symbol: "BTCUSD", bid: 96420.0, ask: 96452.0, spreadPips: 32.0, changePct: 2.15, pipValuePerLot: 1, contractSizeUsd: 96_400, session: "24/7 Crypto" },
+  { symbol: "EURUSD", bid: 1.08412, ask: 1.08419, spreadPips: 0.7, changePct: 0.24, pipValuePerLot: 10, contractSizeUsd: 100_000, session: "London / NY", swapLong: -5.4, swapShort: 2.1, sessionOpen: true, sessionWindow: "24/5 FX Open" },
+  { symbol: "GBPUSD", bid: 1.26834, ask: 1.26845, spreadPips: 1.1, changePct: -0.18, pipValuePerLot: 10, contractSizeUsd: 100_000, session: "London / NY", swapLong: -3.8, swapShort: 1.2, sessionOpen: true, sessionWindow: "24/5 FX Open" },
+  { symbol: "XAUUSD", bid: 2648.40, ask: 2648.72, spreadPips: 3.2, changePct: 0.86, pipValuePerLot: 10, contractSizeUsd: 100_000, session: "Global Metals", swapLong: -18.5, swapShort: 7.4, sessionOpen: true, sessionWindow: "23/5 Metals Open" },
+  { symbol: "NAS100", bid: 20942.5, ask: 20944.0, spreadPips: 1.5, changePct: 1.12, pipValuePerLot: 1, contractSizeUsd: 20_000, session: "New York", swapLong: -9.2, swapShort: 3.6, sessionOpen: true, sessionWindow: "NY Cash Open" },
+  { symbol: "US30", bid: 44125.0, ask: 44127.2, spreadPips: 2.2, changePct: 0.45, pipValuePerLot: 1, contractSizeUsd: 44_000, session: "New York", swapLong: -11.4, swapShort: 4.1, sessionOpen: true, sessionWindow: "NY Cash Open" },
+  { symbol: "USDJPY", bid: 153.482, ask: 153.494, spreadPips: 1.2, changePct: -0.34, pipValuePerLot: 6.52, contractSizeUsd: 100_000, session: "Asian / NY", swapLong: 8.6, swapShort: -14.2, sessionOpen: false, sessionWindow: "Tokyo Closed · NY Active" },
+  { symbol: "BTCUSD", bid: 96420.0, ask: 96452.0, spreadPips: 32.0, changePct: 2.15, pipValuePerLot: 1, contractSizeUsd: 96_400, session: "24/7 Crypto", swapLong: -24.0, swapShort: -12.0, sessionOpen: true, sessionWindow: "24/7 Live" },
 ] as const;
 
 export const ECONOMIC_CALENDAR_EVENTS: EconomicCalendarItem[] = [
@@ -659,6 +723,31 @@ const INITIAL_STATE: TraderStoreState = {
     earnedCommissionUsd: 1420,
     availableCommissionUsd: 340,
   },
+  affiliateFunnel: {
+    clicks: 1240,
+    signups: 96,
+    purchases: 18,
+  },
+  affiliateCoupons: [
+    {
+      id: "CPN-101",
+      code: "ALEX10",
+      discountPct: 10,
+      redemptions: 12,
+      revenueUsd: 6420,
+      active: true,
+      createdAt: "2026-10-15",
+    },
+    {
+      id: "CPN-102",
+      code: "APEXVIP15",
+      discountPct: 15,
+      redemptions: 6,
+      revenueUsd: 4890,
+      active: true,
+      createdAt: "2026-11-04",
+    },
+  ],
   accounts: [
     {
       id: "ACC-90210",
@@ -847,6 +936,39 @@ const INITIAL_STATE: TraderStoreState = {
         { day: "Sep 11", equity: 25_420, balance: 25_420 },
         { day: "Sep 14", equity: 24_980, balance: 24_980 },
         { day: "Sep 15", equity: 23_690, balance: 23_690 },
+      ],
+    },
+    {
+      id: "CMP-DEC-40821",
+      label: "Competition $100K",
+      programName: "December Institutional Open",
+      phase: "competition",
+      stage: "Competition",
+      status: "active",
+      platform: "MetaTrader 5",
+      server: "ApexMarkets-Comp01",
+      loginId: "94082101",
+      leverage: 50,
+      startingBalance: 100_000,
+      balance: 107_420,
+      equity: 107_420,
+      dailyStartEquity: 106_150,
+      highWaterMarkEquity: 108_100,
+      trailingDrawdown: false,
+      maxDailyLossPct: 5,
+      maxDrawdownPct: 10,
+      profitTargetPct: 0,
+      tradingDaysCompleted: 6,
+      minTradingDays: 5,
+      profitSplitPct: 0,
+      completedPayouts: 0,
+      totalWithdrawnUsd: 0,
+      nextPayoutEligibleDate: "Prize Pool Settlement",
+      createdAt: "2026-12-01",
+      equitySeries: [
+        { day: "Dec 01", equity: 100_000, balance: 100_000 },
+        { day: "Dec 02", equity: 103_450, balance: 103_450 },
+        { day: "Dec 03", equity: 107_420, balance: 107_420 },
       ],
     },
   ],
@@ -1185,13 +1307,24 @@ const INITIAL_STATE: TraderStoreState = {
   withdrawalMethods: [
     {
       id: "WM-1",
-      type: "usdc_trc20",
-      label: "USDC (TRC-20 Wallet)",
+      type: "usdt_trc20",
+      label: "USDT (TRC-20 Wallet)",
       destinationMasked: "TY7v••••9kL2",
-      currency: "USD",
+      currency: "USDT",
       minUsd: 100,
       settlementSla: "1–3 hours",
       isDefault: true,
+      verified: true,
+    },
+    {
+      id: "WM-RISE",
+      type: "rise",
+      label: "Rise (Riseworks Global)",
+      destinationMasked: "alex.rivera@riseworks.io",
+      currency: "USD / Crypto",
+      minUsd: 100,
+      settlementSla: "Same business day",
+      isDefault: false,
       verified: true,
     },
     {
@@ -1655,12 +1788,26 @@ function readState(): TraderStoreState {
         },
         quotes:
           Array.isArray(parsed.quotes) && parsed.quotes.length > 0
-            ? parsed.quotes
+            ? parsed.quotes.map((q) => {
+                const seed = MARKET_WATCH_QUOTES.find((m) => m.symbol === q.symbol) ?? MARKET_WATCH_QUOTES[0];
+                return {
+                  ...seed,
+                  ...q,
+                  swapLong: typeof q.swapLong === "number" ? q.swapLong : seed.swapLong,
+                  swapShort: typeof q.swapShort === "number" ? q.swapShort : seed.swapShort,
+                  sessionOpen: typeof q.sessionOpen === "boolean" ? q.sessionOpen : seed.sessionOpen,
+                  sessionWindow: q.sessionWindow ?? seed.sessionWindow,
+                };
+              })
             : INITIAL_STATE.quotes,
         signedAgreementIds: Array.isArray(parsed.signedAgreementIds)
           ? parsed.signedAgreementIds
           : INITIAL_STATE.signedAgreementIds,
         referralStats: parsed.referralStats ?? INITIAL_STATE.referralStats,
+        affiliateFunnel: parsed.affiliateFunnel ?? INITIAL_STATE.affiliateFunnel,
+        affiliateCoupons: Array.isArray(parsed.affiliateCoupons)
+          ? parsed.affiliateCoupons
+          : INITIAL_STATE.affiliateCoupons,
         competitions: Array.isArray(parsed.competitions)
           ? [
               ...INITIAL_STATE.competitions.map((seed) => {
@@ -1770,7 +1917,7 @@ export function placeSimulatedOrder(input: {
   symbol: string;
   side: "BUY" | "SELL";
   lots: number;
-  orderKind: "MARKET" | "LIMIT";
+  orderKind: "MARKET" | "LIMIT" | "STOP";
   limitPrice?: number;
   stopLoss: number;
   takeProfit: number;
@@ -1786,13 +1933,21 @@ export function placeSimulatedOrder(input: {
     MARKET_WATCH_QUOTES[0];
   const price = input.side === "BUY" ? quote.ask : quote.bid;
 
-  if (input.orderKind === "LIMIT" && input.limitPrice) {
+  if ((input.orderKind === "LIMIT" || input.orderKind === "STOP") && input.limitPrice) {
     const id = `ORD-${Math.floor(1000 + Math.random() * 9000)}`;
+    const orderType: PendingOrder["orderType"] =
+      input.orderKind === "STOP"
+        ? input.side === "BUY"
+          ? "BUY STOP"
+          : "SELL STOP"
+        : input.side === "BUY"
+          ? "BUY LIMIT"
+          : "SELL LIMIT";
     const nextOrder: PendingOrder = {
       id,
       accountId: acc.id,
       symbol: quote.symbol,
-      orderType: input.side === "BUY" ? "BUY LIMIT" : "SELL LIMIT",
+      orderType,
       lots: input.lots,
       triggerPrice: input.limitPrice,
       stopLoss: input.stopLoss,
@@ -1852,6 +2007,14 @@ export function updatePositionStops(
   });
 }
 
+export function updatePositionLevels(
+  positionId: string,
+  sl: number,
+  tp: number,
+): void {
+  updatePositionStops(positionId, sl, tp);
+}
+
 export function movePositionToBreakeven(positionId: string): OpenPosition | null {
   const s = readState();
   const target = s.positions.find((p) => p.id === positionId);
@@ -1866,13 +2029,14 @@ export function movePositionToBreakeven(positionId: string): OpenPosition | null
 
 export function partialClosePosition(
   positionId: string,
-  fraction: 0.25 | 0.5 | 1 = 1,
+  fraction = 1,
 ): ClosedTrade | null {
   const s = readState();
   const pos = s.positions.find((p) => p.id === positionId);
   if (!pos) return null;
 
-  const closeFraction = fraction >= 0.99 || pos.lots <= 0.02 ? 1 : fraction;
+  const clampedFraction = Math.max(0.1, Math.min(1, fraction));
+  const closeFraction = clampedFraction >= 0.99 || pos.lots <= 0.02 ? 1 : clampedFraction;
   const closedLots =
     closeFraction === 1 ? pos.lots : Number(Math.max(0.01, pos.lots * closeFraction).toFixed(2));
   const remainingLots =
@@ -1974,6 +2138,14 @@ export function partialClosePosition(
   return closedTrade;
 }
 
+export function partialClosePositionPercent(
+  positionId: string,
+  percent: number,
+): ClosedTrade | null {
+  const clamped = Math.max(10, Math.min(100, Math.round(percent)));
+  return partialClosePosition(positionId, clamped / 100);
+}
+
 export function closeOpenPosition(positionId: string): void {
   partialClosePosition(positionId, 1);
 }
@@ -1983,6 +2155,12 @@ export function closeAllAccountPositions(accountId: string): number {
   const ids = s.positions.filter((p) => p.accountId === accountId).map((p) => p.id);
   ids.forEach((id) => partialClosePosition(id, 1));
   return ids.length;
+}
+
+export function flattenAllPositions(accountId?: string): number {
+  const s = readState();
+  const targetAccountId = accountId ?? s.activeAccountId;
+  return closeAllAccountPositions(targetAccountId);
 }
 
 export function fillPendingOrderNow(orderId: string): OpenPosition | null {
@@ -2181,7 +2359,12 @@ export function addWithdrawalMethod(input: {
     destinationMasked: input.destinationMasked,
     currency: input.currency,
     minUsd: input.type === "bank_wire" ? 500 : 100,
-    settlementSla: input.type === "usdc_trc20" ? "1–3 hours" : "1–2 business days",
+    settlementSla:
+      input.type === "usdc_trc20" || input.type === "usdt_trc20"
+        ? "1–3 hours"
+        : input.type === "rise" || input.type === "wise"
+          ? "Same business day"
+          : "1–2 business days",
     isDefault: s.withdrawalMethods.length === 0,
     verified: true,
   };
@@ -2277,7 +2460,7 @@ export function requestTraderPayout(input: {
     traderSharePct: acc.profitSplitPct,
     netPayoutUsd,
     methodLabel: method.label,
-    status: "under_review",
+    status: "requested",
     requestedAt: new Date().toISOString(),
     txHashOrRef: `REQ-${Date.now().toString().slice(-6)}`,
   };
@@ -2323,6 +2506,119 @@ export function requestTraderPayout(input: {
   });
 
   return { ok: true, payout };
+}
+
+export function advancePayoutStatus(payoutId: string): PayoutRecord | null {
+  const s = readState();
+  const target = s.payouts.find((p) => p.id === payoutId);
+  if (!target) return null;
+
+  let nextStatus: PayoutRecord["status"] = target.status;
+  if (target.status === "requested") nextStatus = "under_review";
+  else if (target.status === "under_review") nextStatus = "approved";
+  else if (target.status === "approved" || target.status === "processing") nextStatus = "paid";
+  else return target;
+
+  const settledAt =
+    nextStatus === "paid" ? new Date().toISOString() : target.settledAt;
+  const updated: PayoutRecord = {
+    ...target,
+    status: nextStatus,
+    settledAt,
+  };
+
+  writeState({
+    ...s,
+    payouts: s.payouts.map((p) => (p.id === payoutId ? updated : p)),
+    notifications: [
+      {
+        id: `NTF-PAY-${Date.now().toString().slice(-5)}`,
+        category: "payout",
+        title: `Payout ${updated.id} moved to ${nextStatus.replace("_", " ").toUpperCase()}`,
+        body: `${updated.methodLabel} · $${updated.netPayoutUsd.toLocaleString("en-US", { minimumFractionDigits: 2 })}`,
+        at: "Just now",
+        read: false,
+        href: `/payout-detail?id=${updated.id}`,
+      },
+      ...s.notifications,
+    ],
+  });
+  return updated;
+}
+
+export function completeEmbeddedKycAndAgreement(input: {
+  fullName: string;
+  country: string;
+  documentType: KycState["documentType"];
+  idFrontName: string;
+  idBackName: string;
+  selfieName: string;
+  eSignedName: string;
+}): void {
+  const s = readState();
+  const nowIso = new Date().toISOString();
+  const today = nowIso.slice(0, 10);
+  const agrId = `DOC-AGR-${Date.now().toString().slice(-4)}`;
+
+  emitLifecycle({
+    actor: "trader",
+    entity: { kind: "kyc", id: "self" },
+    name: "kyc.approved",
+    payload: {
+      applicant: input.fullName,
+      country: input.country,
+      documentType: input.documentType,
+      source: "embedded-payout-wizard",
+    },
+  });
+
+  writeState({
+    ...s,
+    profile: {
+      ...s.profile,
+      fullName: input.fullName.trim() || s.profile.fullName,
+      country: input.country.trim() || s.profile.country,
+      eSignedAt: nowIso,
+    },
+    kyc: {
+      ...s.kyc,
+      status: "verified",
+      provider: s.kyc.provider ?? "Sumsub",
+      fullName: input.fullName.trim() || s.kyc.fullName,
+      country: input.country.trim() || s.kyc.country,
+      documentType: input.documentType,
+      addressVerified: true,
+      selfieLivenessPassed: true,
+      agreementSignedAt: nowIso,
+      submittedAt: today,
+      reviewedAt: today,
+    },
+    signedAgreementIds: Array.from(new Set([...s.signedAgreementIds, "DOC-6", agrId])),
+    documents: [
+      {
+        id: agrId,
+        kind: "agreement",
+        title: "Signed Funded Trader Payout & Services Agreement",
+        subtitle: `Digitally e-signed by ${input.eSignedName.trim()} (${input.idFrontName}, ${input.idBackName}, ${input.selfieName})`,
+        accountId: s.activeAccountId,
+        issuedAt: today,
+        refCode: `AGR-FUNDED-${Date.now().toString().slice(-5)}`,
+      },
+      ...s.documents,
+    ],
+    notifications: [
+      {
+        id: `NTF-KYC-${Date.now().toString().slice(-5)}`,
+        category: "account",
+        title: "KYC Verified & Funded Agreement Signed",
+        body: "Identity liveness and Funded Trader Agreement approved. Payout withdrawals are now unlocked.",
+        at: "Just now",
+        read: false,
+        href: "/payout-request",
+      },
+      ...s.notifications,
+    ],
+  });
 }
 
 export function promoteEvaluationAccount(
@@ -2508,12 +2804,136 @@ export function resetTraderDemoStore(): void {
   if (typeof window !== "undefined") {
     try {
       window.localStorage.removeItem(STORAGE_KEY);
+      window.localStorage.removeItem("pfaas:trader:journey");
+      window.localStorage.removeItem("pfaas:trader:verificationDraft");
+      window.sessionStorage.removeItem("pfaas:trader:verificationDraft");
     } catch {
       /* ignore */
     }
   }
+  clearLifecycleLog();
   cachedRaw = undefined;
   writeState(INITIAL_STATE);
+}
+
+export function applyTraderDemoPersona(persona: TraderDemoPersona): void {
+  const s = readState();
+  const hasAcc = (id: string) => s.accounts.some((a) => a.id === id);
+  const ensureSeedAcc = (id: string) => {
+    if (hasAcc(id)) return s.accounts;
+    const seed = INITIAL_STATE.accounts.find((a) => a.id === id);
+    return seed ? [seed, ...s.accounts] : s.accounts;
+  };
+
+  if (persona === "phase1") {
+    const accounts = ensureSeedAcc("ACC-77105");
+    writeState({
+      ...s,
+      accounts,
+      activeAccountId: "ACC-77105",
+      kyc: {
+        ...s.kyc,
+        status: "not_started",
+        agreementSignedAt: undefined,
+      },
+      notifications: [
+        {
+          id: `NTF-PER-${Date.now().toString().slice(-5)}`,
+          category: "account",
+          title: "Demo Persona: Phase-1 Evaluation Trader Active",
+          body: "Switched to ACC-77105 ($50K Phase 1) with pending KYC verification state.",
+          at: "Just now",
+          read: false,
+          href: "/dashboard",
+        },
+        ...s.notifications,
+      ],
+    });
+    return;
+  }
+
+  if (persona === "breached") {
+    const accounts = ensureSeedAcc("ACC-61020").map((a) => {
+      if (a.id !== "ACC-61020") return a;
+      const seedBreached = INITIAL_STATE.accounts.find((sa) => sa.id === "ACC-61020");
+      return seedBreached ?? a;
+    });
+    writeState({
+      ...s,
+      accounts,
+      activeAccountId: "ACC-61020",
+      notifications: [
+        {
+          id: `NTF-PER-${Date.now().toString().slice(-5)}`,
+          category: "risk",
+          title: "Demo Persona: Breached Account Forensics Active",
+          body: "Switched to ACC-61020 ($25K Classic — Daily Loss Limit Breach). Inspect cause & reset options.",
+          at: "Just now",
+          read: false,
+          href: "/account-breach",
+        },
+        ...s.notifications,
+      ],
+    });
+    return;
+  }
+
+  if (persona === "affiliate") {
+    const accounts = ensureSeedAcc("ACC-90210");
+    writeState({
+      ...s,
+      accounts,
+      activeAccountId: "ACC-90210",
+      kyc: {
+        ...s.kyc,
+        status: "verified",
+        agreementSignedAt: s.kyc.agreementSignedAt ?? INITIAL_STATE.kyc.agreementSignedAt,
+      },
+      referralStats: {
+        referredTraders: Math.max(18, s.referralStats.referredTraders),
+        earnedCommissionUsd: Math.max(1420, s.referralStats.earnedCommissionUsd),
+        availableCommissionUsd: Math.max(340, s.referralStats.availableCommissionUsd),
+      },
+      notifications: [
+        {
+          id: `NTF-PER-${Date.now().toString().slice(-5)}`,
+          category: "payout",
+          title: "Demo Persona: Affiliate Partner Active",
+          body: "Unclaimed partner commissions ready to settle on /referrals with active coupon manager.",
+          at: "Just now",
+          read: false,
+          href: "/referrals",
+        },
+        ...s.notifications,
+      ],
+    });
+    return;
+  }
+
+  // Default: "funded"
+  const accounts = ensureSeedAcc("ACC-90210");
+  writeState({
+    ...s,
+    accounts,
+    activeAccountId: "ACC-90210",
+    kyc: {
+      ...s.kyc,
+      status: "verified",
+      agreementSignedAt: s.kyc.agreementSignedAt ?? INITIAL_STATE.kyc.agreementSignedAt,
+    },
+    notifications: [
+      {
+        id: `NTF-PER-${Date.now().toString().slice(-5)}`,
+        category: "account",
+        title: "Demo Persona: Funded Live Trader Active",
+        body: "Switched to ACC-90210 ($200K Prime Funded) with verified KYC & payout eligibility.",
+        at: "Just now",
+        read: false,
+        href: "/payout-request",
+      },
+      ...s.notifications,
+    ],
+  });
 }
 
 export function completeChallengePurchase(input: {
@@ -2523,12 +2943,18 @@ export function completeChallengePurchase(input: {
   amountPaidUsd: number;
   discountCode?: string;
   affiliateCode?: string;
-  addons?: { split90?: boolean; noMinDays?: boolean; resetProtection?: boolean };
+  addons?: {
+    split90?: boolean;
+    noMinDays?: boolean;
+    resetProtection?: boolean;
+    biWeeklyPayouts?: boolean;
+  };
 }): { purchase: PurchaseRecord; account: TraderAccount } {
   const s = readState();
   const item =
     CHALLENGE_CATALOG.find((c) => c.id === input.challengeId) ??
-    CHALLENGE_CATALOG[2];
+    CHALLENGE_CATALOG.find((c) => c.popular) ??
+    CHALLENGE_CATALOG[0];
   const accountId = `ACC-${Math.floor(10000 + Math.random() * 89999)}`;
   const orderNumber = `ORD-2026-${Math.floor(1000 + Math.random() * 8999)}`;
   const phase: AccountPhase =
@@ -2541,8 +2967,12 @@ export function completeChallengePurchase(input: {
   if (input.addons?.split90) addonTags.push("90% Split");
   if (input.addons?.noMinDays) addonTags.push("0 Min Days");
   if (input.addons?.resetProtection) addonTags.push("Reset Protection");
+  if (input.addons?.biWeeklyPayouts) addonTags.push("Bi-Weekly Payouts");
   const fullPlanLabel =
     addonTags.length > 0 ? `${item.name} (${addonTags.join(", ")})` : item.name;
+  const credSuffix = Math.floor(1000 + Math.random() * 9000);
+  const masterPassword = `Apx#${credSuffix}Trd!`;
+  const investorPassword = `Inv#${credSuffix}View`;
 
   const newAccount: TraderAccount = {
     id: accountId,
@@ -2555,6 +2985,11 @@ export function completeChallengePurchase(input: {
     platform: input.platform,
     server: `Apex-${input.platform.replace(/\s+/g, "")}-01`,
     loginId: String(Math.floor(10_000_000 + Math.random() * 89_000_000)),
+    credentials: {
+      masterPassword,
+      investorPassword,
+    },
+    biWeeklyPayouts: Boolean(input.addons?.biWeeklyPayouts),
     leverage: item.leverage,
     startingBalance: item.accountSizeUsd,
     balance: item.accountSizeUsd,
@@ -2863,8 +3298,44 @@ export function joinCompetition(
     href: `/competitions/${target.id}`,
   };
 
+  const startEquity = target.startingEquityUsd ?? 100_000;
+  const compAccount: TraderAccount = {
+    id: accountId,
+    label: `Competition $${Math.round(startEquity / 1000)}K`,
+    programName: target.title,
+    phase: "competition",
+    stage: "Competition",
+    status: "active",
+    platform: "MetaTrader 5",
+    server: "ApexMarkets-Comp01",
+    loginId: String(Math.floor(90_000_000 + Math.random() * 9_000_000)),
+    leverage: target.leverage ?? 50,
+    startingBalance: startEquity,
+    balance: startEquity,
+    equity: startEquity,
+    dailyStartEquity: startEquity,
+    highWaterMarkEquity: startEquity,
+    trailingDrawdown: false,
+    maxDailyLossPct: target.maxDailyLossPct ?? 5,
+    maxDrawdownPct: target.maxDrawdownPct ?? 10,
+    profitTargetPct: 0,
+    tradingDaysCompleted: 0,
+    minTradingDays: target.minTradingDays ?? 5,
+    profitSplitPct: 0,
+    completedPayouts: 0,
+    totalWithdrawnUsd: 0,
+    nextPayoutEligibleDate: "Prize Pool Settlement",
+    createdAt: new Date().toISOString().slice(0, 10),
+    equitySeries: [{ day: "Start", equity: startEquity, balance: startEquity }],
+  };
+
+  const nextAccounts = s.accounts.some((a) => a.id === accountId)
+    ? s.accounts
+    : [...s.accounts, compAccount];
+
   writeState({
     ...s,
+    accounts: nextAccounts,
     notifications: [newNotification, ...s.notifications],
     competitions: s.competitions.map((c) =>
       c.id === compId
@@ -2898,8 +3369,19 @@ export function leaveCompetition(
   if (!check.ok) {
     return { ok: false, message: check.reason };
   }
+  const removedAccountId = target.competitionAccountId;
+  const remainingAccounts = removedAccountId
+    ? s.accounts.filter((a) => a.id !== removedAccountId)
+    : s.accounts;
+  const nextActiveAccountId =
+    removedAccountId && s.activeAccountId === removedAccountId
+      ? (remainingAccounts[0]?.id ?? s.activeAccountId)
+      : s.activeAccountId;
+
   writeState({
     ...s,
+    accounts: remainingAccounts,
+    activeAccountId: nextActiveAccountId,
     competitions: s.competitions.map((c) =>
       c.id === compId
         ? {
@@ -2948,4 +3430,43 @@ export function claimReferralCommission():
     },
   });
   return { ok: true, payout };
+}
+
+export function createAffiliateCoupon(
+  code: string,
+  discountPct: number,
+): { ok: true; coupon: AffiliateCouponItem } | { ok: false; message: string } {
+  const s = readState();
+  const cleanCode = code.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "");
+  if (cleanCode.length < 3 || cleanCode.length > 20) {
+    return { ok: false, message: "Coupon code must be 3–20 letters or numbers." };
+  }
+  if (s.affiliateCoupons.some((c) => c.code.toUpperCase() === cleanCode)) {
+    return { ok: false, message: `Code ${cleanCode} already exists.` };
+  }
+  const clampedPct = Math.max(5, Math.min(25, Math.round(discountPct)));
+  const coupon: AffiliateCouponItem = {
+    id: `CPN-${Date.now().toString().slice(-4)}`,
+    code: cleanCode,
+    discountPct: clampedPct,
+    redemptions: 0,
+    revenueUsd: 0,
+    active: true,
+    createdAt: new Date().toISOString().slice(0, 10),
+  };
+  writeState({
+    ...s,
+    affiliateCoupons: [coupon, ...s.affiliateCoupons],
+  });
+  return { ok: true, coupon };
+}
+
+export function toggleAffiliateCoupon(id: string): void {
+  const s = readState();
+  writeState({
+    ...s,
+    affiliateCoupons: s.affiliateCoupons.map((c) =>
+      c.id === id ? { ...c, active: !c.active } : c,
+    ),
+  });
 }

@@ -31,6 +31,10 @@ import { recordAudit } from "@/lib/audit";
 export interface ImpersonationSession {
   /** Trader being impersonated (display name) */
   name: string;
+  /** Optional trader id for cross-app Trader Portal View-As handoff */
+  traderId?: string;
+  /** Optional trader email for cross-app Trader Portal View-As handoff */
+  traderEmail?: string;
   /** Admin who started the session (imp claim) */
   impersonator: string;
   /** Session start, ISO timestamp */
@@ -46,9 +50,45 @@ export interface StartImpersonationOptions {
   reason: string;
   /** Session length in minutes (15 / 30 / 60 in the UI). */
   durationMinutes: number;
+  /** Optional trader ID for cross-app handoff. */
+  traderId?: string;
+  /** Optional trader email for cross-app handoff. */
+  traderEmail?: string;
 }
 
-let session: ImpersonationSession | null = null;
+const IMPERSONATION_TAB_KEY = "pfaas:demo:impersonation";
+
+function readPersistedSession(): ImpersonationSession | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.sessionStorage.getItem(IMPERSONATION_TAB_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as ImpersonationSession;
+    if (!parsed?.name || !parsed?.expiresAt) return null;
+    if (new Date(parsed.expiresAt).getTime() <= Date.now()) {
+      window.sessionStorage.removeItem(IMPERSONATION_TAB_KEY);
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function writePersistedSession(next: ImpersonationSession | null): void {
+  if (typeof window === "undefined") return;
+  try {
+    if (next) {
+      window.sessionStorage.setItem(IMPERSONATION_TAB_KEY, JSON.stringify(next));
+    } else {
+      window.sessionStorage.removeItem(IMPERSONATION_TAB_KEY);
+    }
+  } catch {
+    /* ignore storage restrictions */
+  }
+}
+
+let session: ImpersonationSession | null = readPersistedSession();
 const listeners = new Set<() => void>();
 
 function emit(): void {
@@ -74,17 +114,20 @@ export function startImpersonation(
   const expiresAt = new Date(startedAt.getTime() + opts.durationMinutes * 60_000);
   session = {
     name,
+    traderId: opts.traderId,
+    traderEmail: opts.traderEmail,
     impersonator,
     startedAt: startedAt.toISOString(),
     reason,
     expiresAt: expiresAt.toISOString(),
   };
+  writePersistedSession(session);
   emit();
   // PRD L5545 — every session is recorded against the admin's ID.
   recordAudit({
     action: "Started impersonation",
     entity: "impersonation",
-    entityId: name,
+    entityId: opts.traderId ?? name,
     summary: `${impersonator} → ${name} for ${opts.durationMinutes} min — ${reason}`,
     severity: "critical",
   });
@@ -102,6 +145,7 @@ export function endImpersonation(endReason?: string): void {
   if (!session) return;
   const { name, impersonator, reason } = session;
   session = null;
+  writePersistedSession(null);
   emit();
   recordAudit({
     action: "Ended impersonation",
@@ -121,6 +165,9 @@ export function endImpersonation(endReason?: string): void {
 
 /** The active session, if any. */
 export function getImpersonation(): ImpersonationSession | null {
+  if (!session && typeof window !== "undefined") {
+    session = readPersistedSession();
+  }
   return session;
 }
 
@@ -132,7 +179,11 @@ export function subscribeImpersonation(fn: () => void): () => void {
 
 /** React subscription hook for the active session. */
 export function useImpersonation(): ImpersonationSession | null {
-  const [current, setCurrent] = useState<ImpersonationSession | null>(session);
-  useEffect(() => subscribeImpersonation(() => setCurrent(session)), []);
+  const [current, setCurrent] = useState<ImpersonationSession | null>(() => getImpersonation());
+  useEffect(() => {
+    const sync = () => setCurrent(getImpersonation());
+    sync();
+    return subscribeImpersonation(sync);
+  }, []);
   return current;
 }

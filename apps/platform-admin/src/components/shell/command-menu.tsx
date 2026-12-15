@@ -18,10 +18,11 @@ import {
   CommandSeparator,
 } from "@/components/ui/command";
 import { usePlatform, useUserSwitcher } from "@/lib/platform/platform-context";
-import { useTenants } from "@/lib/platform/tenant-store";
+import { resetPlatformMockData } from "@/lib/platform/demo-reset";
 import { resolveNavigation } from "@/lib/platform/navigation-engine";
 import { moduleRegistry } from "@/lib/platform/module-registry";
 import { users as allUsers } from "@/lib/platform/mock-data";
+import { formatRoleLabel } from "./topbar-helpers";
 import {
   LayoutDashboard,
   Settings as SettingsIcon,
@@ -35,6 +36,7 @@ import {
   History,
   Boxes,
   UserCog,
+  RotateCcw,
 } from "lucide-react";
 import type { CommandAction } from "@/lib/platform/types";
 
@@ -183,12 +185,21 @@ export function CommandMenu() {
     for (const u of users.filter((u) => u.application === "super-admin")) {
       out.push({
         id: `user-${u.id}`,
-        label: `Switch user → ${u.name} (${u.roles[0]})`,
-        group: "Users",
+        label: `Switch persona → ${u.name} (${formatRoleLabel(u.roles[0])})`,
+        group: "Demo Personas",
         icon: Users,
+        keywords: [u.roles[0] ?? "", u.email, "persona", "role"],
         run: () => switchUser(u),
       });
     }
+    out.push({
+      id: "qa-reset-mock-data",
+      label: "Reset mock data (restore seeded fixtures)",
+      group: "Quick actions",
+      icon: RotateCcw,
+      keywords: ["reset", "clear", "demo", "seed", "localStorage"],
+      run: () => resetPlatformMockData(),
+    });
     // module management
     if (user.application === "super-admin") {
       out.push({

@@ -28,6 +28,8 @@ export function phaseLabel(phase: TraderAccount["phase"]): string {
       return "Phase 2";
     case "phase_1":
       return "Phase 1";
+    case "competition":
+      return "Competition";
     case "provisioning":
       return "Provisioning";
     case "breached":
@@ -67,6 +69,7 @@ export function AccountPhaseBadge({ phase }: { phase: TraderAccount["phase"] }) 
     funded: "text-emerald-700 dark:text-emerald-400",
     phase_2: "text-primary",
     phase_1: "text-amber-700 dark:text-amber-400",
+    competition: "text-indigo-700 dark:text-indigo-400",
     provisioning: "text-sky-700 dark:text-sky-400",
     breached: "text-destructive",
     locked: "text-muted-foreground",

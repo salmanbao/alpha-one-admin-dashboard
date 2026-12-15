@@ -124,6 +124,8 @@ interface DataTableProps<T> {
   exportCsv?: TableCsvExport<T>;
   /** Page-size selector options, e.g. `[8, 25, 50, 100]`. */
   pageSizeOptions?: number[];
+  /** Optional custom mobile card renderer (<768px). When omitted, DataTable renders an automatic stacked label/value card. */
+  renderMobileCard?: (row: T) => React.ReactNode;
 }
 
 function csvEscape(value: string): string {
@@ -165,6 +167,7 @@ export function DataTable<T>({
   columnVisibility,
   exportCsv,
   pageSizeOptions,
+  renderMobileCard,
 }: DataTableProps<T>) {
   const [internal, setInternal] = useState<TableState>({
     search: "",
@@ -355,7 +358,8 @@ export function DataTable<T>({
         </div>
       ) : null}
 
-      <div className="rounded-lg border bg-card">
+      {/* Desktop table (≥768px) */}
+      <div className="hidden md:block rounded-lg border bg-card">
         <Table>
           <TableHeader>
             <TableRow className="bg-muted/40 hover:bg-muted/40">
@@ -448,6 +452,142 @@ export function DataTable<T>({
             )}
           </TableBody>
         </Table>
+      </div>
+
+      {/* Responsive stacked card fallback (<768px) */}
+      <div className="space-y-2.5 md:hidden">
+        {loading ? (
+          Array.from({ length: 4 }).map((_, i) => (
+            <div key={i} className="rounded-lg border bg-card p-3.5 space-y-2.5">
+              <Skeleton className="h-4 w-2/3" />
+              <div className="grid grid-cols-2 gap-2">
+                <Skeleton className="h-3.5 w-full" />
+                <Skeleton className="h-3.5 w-full" />
+              </div>
+              <Skeleton className="h-3.5 w-1/2" />
+            </div>
+          ))
+        ) : paged.length === 0 ? (
+          <div className="rounded-lg border bg-card">
+            <EmptyState
+              title={emptyTitle}
+              description={emptyDescription}
+              icon={Inbox}
+              action={emptyAction}
+              hint={emptyHint}
+            />
+          </div>
+        ) : (
+          paged.map((row) => {
+            const id = rowKey(row);
+            const isSelected = Boolean(selection?.selectedIds.has(id));
+            const primaryCol = visibleColumns[0];
+            const actionCol = visibleColumns.find((c) => c.key === "actions");
+            const detailCols = visibleColumns.filter(
+              (c) => c.key !== primaryCol?.key && c.key !== "actions",
+            );
+
+            return (
+              <div
+                key={id}
+                role={onRowClick ? "button" : undefined}
+                tabIndex={onRowClick ? 0 : undefined}
+                onClick={onRowClick ? () => onRowClick(row) : undefined}
+                onKeyDown={
+                  onRowClick
+                    ? (e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          onRowClick(row);
+                        }
+                      }
+                    : undefined
+                }
+                className={`rounded-lg border bg-card p-3.5 text-sm shadow-xs transition-colors ${
+                  onRowClick
+                    ? "cursor-pointer hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    : ""
+                } ${isSelected ? "border-primary/50 bg-primary/5" : ""}`}
+              >
+                {renderMobileCard ? (
+                  <div className="flex items-start gap-2.5">
+                    {selection ? (
+                      <div
+                        className="pt-0.5"
+                        onClick={(e) => e.stopPropagation()}
+                        onKeyDown={(e) => e.stopPropagation()}
+                      >
+                        <Checkbox
+                          checked={isSelected}
+                          onCheckedChange={() => selection.onToggle(id)}
+                          aria-label={`Select row ${id}`}
+                        />
+                      </div>
+                    ) : null}
+                    <div className="min-w-0 flex-1">{renderMobileCard(row)}</div>
+                  </div>
+                ) : (
+                  <div className="space-y-2.5">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex min-w-0 items-start gap-2">
+                        {selection ? (
+                          <div
+                            className="pt-0.5"
+                            onClick={(e) => e.stopPropagation()}
+                            onKeyDown={(e) => e.stopPropagation()}
+                          >
+                            <Checkbox
+                              checked={isSelected}
+                              onCheckedChange={() => selection.onToggle(id)}
+                              aria-label={`Select row ${id}`}
+                            />
+                          </div>
+                        ) : null}
+                        {primaryCol ? (
+                          <div className="min-w-0 font-medium text-foreground">
+                            {primaryCol.cell(row)}
+                          </div>
+                        ) : null}
+                      </div>
+                      {actionCol ? (
+                        <div
+                          className="shrink-0"
+                          onClick={(e) => e.stopPropagation()}
+                          onKeyDown={(e) => e.stopPropagation()}
+                        >
+                          {actionCol.cell(row)}
+                        </div>
+                      ) : null}
+                    </div>
+                    {detailCols.length > 0 ? (
+                      <dl className="grid grid-cols-1 gap-2 border-t pt-2.5 sm:grid-cols-2">
+                        {detailCols.map((c) => {
+                          const label =
+                            typeof c.header === "string" && c.header.trim()
+                              ? c.header
+                              : c.key.replace(/[-_]/g, " ");
+                          return (
+                            <div
+                              key={c.key}
+                              className="flex items-baseline justify-between gap-3 sm:flex-col sm:items-start sm:gap-0.5"
+                            >
+                              <dt className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                                {label}
+                              </dt>
+                              <dd className="min-w-0 text-right sm:text-left">
+                                {c.cell(row)}
+                              </dd>
+                            </div>
+                          );
+                        })}
+                      </dl>
+                    ) : null}
+                  </div>
+                )}
+              </div>
+            );
+          })
+        )}
       </div>
 
       {showFooter ? (

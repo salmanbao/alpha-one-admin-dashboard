@@ -619,45 +619,96 @@ export function StitchTable<T>({
       {rows.length === 0 && emptyState ? (
         <div className="p-8">{emptyState}</div>
       ) : (
-        <table className="w-full text-left text-xs">
-          <thead>
-            <tr className="bg-sfc text-[11px] font-semibold uppercase tracking-wider text-ink">
-              {columns.map((c, i) => (
-                <th
-                  key={i}
-                  className={cn(
-                    "whitespace-nowrap px-3.5 py-3",
-                    c.numeric && "text-right tabular-nums",
-                    c.className,
-                  )}
-                >
-                  {c.header}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-sfc-high/60 text-ink-variant">
+        <>
+          {/* Desktop table (>= 768px) */}
+          <div className="hidden md:block">
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="bg-sfc text-[11px] font-semibold uppercase tracking-wider text-ink">
+                  {columns.map((c, i) => (
+                    <th
+                      key={i}
+                      className={cn(
+                        "whitespace-nowrap px-3.5 py-3",
+                        c.numeric && "text-right tabular-nums",
+                        c.className,
+                      )}
+                    >
+                      {c.header}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-sfc-high/60 text-ink-variant">
+                {paged.map((row) => (
+                  <tr
+                    key={keyOf(row)}
+                    onClick={onRowClick ? () => onRowClick(row) : undefined}
+                    className={cn(
+                      "transition-colors hover:bg-sfc-high/30",
+                      onRowClick && "cursor-pointer",
+                    )}
+                  >
+                    {columns.map((c, i) => (
+                      <td
+                        key={i}
+                        className={cn("px-3.5 py-3", c.numeric && "text-right tabular-nums", c.className)}
+                      >
+                        {c.cell(row)}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Mobile stacked card fallback (< 768px) */}
+          <div className="flex flex-col gap-2.5 p-2.5 md:hidden">
             {paged.map((row) => (
-              <tr
+              <div
                 key={keyOf(row)}
                 onClick={onRowClick ? () => onRowClick(row) : undefined}
                 className={cn(
-                  "transition-colors hover:bg-sfc-high/30",
-                  onRowClick && "cursor-pointer",
+                  "rounded-xl border border-sfc-high/80 bg-sfc-lowest p-3 shadow-xs transition-colors",
+                  onRowClick && "cursor-pointer active:bg-sfc-high/30",
                 )}
               >
-                {columns.map((c, i) => (
-                  <td
-                    key={i}
-                    className={cn("px-3.5 py-3", c.numeric && "text-right tabular-nums", c.className)}
-                  >
-                    {c.cell(row)}
-                  </td>
-                ))}
-              </tr>
+                <dl className="divide-y divide-sfc-high/40 text-xs">
+                  {columns.map((c, i) => {
+                    const hasLabel =
+                      c.header !== null &&
+                      c.header !== undefined &&
+                      (typeof c.header !== "string" || c.header.trim().length > 0);
+                    return (
+                      <div
+                        key={i}
+                        className="flex items-center justify-between gap-3 py-1.5 first:pt-0 last:pb-0"
+                      >
+                        {hasLabel ? (
+                          <dt className="shrink-0 text-[10px] font-semibold uppercase tracking-wider text-ink-muted">
+                            {c.header}
+                          </dt>
+                        ) : (
+                          <dt className="sr-only">Action</dt>
+                        )}
+                        <dd
+                          className={cn(
+                            "min-w-0 text-right text-ink-variant",
+                            c.numeric && "tabular-nums font-medium",
+                            !hasLabel && "ml-auto",
+                          )}
+                        >
+                          {c.cell(row)}
+                        </dd>
+                      </div>
+                    );
+                  })}
+                </dl>
+              </div>
             ))}
-          </tbody>
-        </table>
+          </div>
+        </>
       )}
       {pageSize && rows.length > 0 && totalPages > 1 ? (
         <div className="flex items-center justify-between border-t border-sfc-high/60 px-3.5 py-2.5 text-xs text-ink-variant">

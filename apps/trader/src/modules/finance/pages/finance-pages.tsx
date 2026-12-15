@@ -11,15 +11,35 @@ import {
   Download,
   FileSpreadsheet,
   FileText,
+  Image as ImageIcon,
   PenLine,
   Printer,
+  QrCode,
   RotateCcw,
   Search,
+  Share2,
   ShieldCheck,
 } from "lucide-react";
+import {
+  CERT_CANVAS_HEIGHT,
+  CERT_CANVAS_WIDTH,
+  buildCertificateSvg,
+  buildVerificationUrl,
+  computeCertFingerprint,
+  createSeedGlobalTemplates,
+  type CertType,
+} from "@pfaas/platform-core";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import {
   Table,
@@ -30,39 +50,291 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useToast } from "@/hooks/use-toast";
-import { getActiveAccount, signFundedAgreement, useTraderStore } from "@/lib/trader-store";
+import {
+  getActiveAccount,
+  signFundedAgreement,
+  useTraderStore,
+  type TraderDocumentItem,
+  type TraderStoreState,
+} from "@/lib/trader-store";
 import { filterDocuments } from "@/lib/trader-flow-helpers";
 import { KpiMetricCard, PageHeader, formatUsd } from "@/components/trader/shared";
+import { QrCodeSvg, buildQrSvgDataUrl } from "@/components/trader/qr-code-svg";
+
+const SEED_CERT_TEMPLATES = createSeedGlobalTemplates();
+
+function buildTraderCertArtifacts(doc: TraderDocumentItem, store: TraderStoreState) {
+  const isPayout = doc.title.toLowerCase().includes("payout");
+  const isPhase = doc.title.toLowerCase().includes("phase");
+  const certType: CertType = isPayout
+    ? "payout"
+    : isPhase
+      ? "phase_pass"
+      : "funded_trader";
+  const template =
+    SEED_CERT_TEMPLATES.find((t) => t.certType === certType) ?? SEED_CERT_TEMPLATES[0];
+  const account = store.accounts.find((a) => a.id === doc.accountId) ?? getActiveAccount(store);
+  const verificationUrl = buildVerificationUrl(
+    doc.refCode,
+    undefined,
+    store.profile.tenantId,
+  );
+  const fingerprint = computeCertFingerprint({
+    id: doc.id,
+    verificationCode: doc.refCode,
+    traderEmail: store.profile.email,
+    certType,
+    issuedAt: doc.issuedAt,
+    metricDisplay: doc.amountLabel ?? formatUsd(account.startingBalance),
+  });
+  const qrDataUrl = buildQrSvgDataUrl(verificationUrl, 160);
+  const svgMarkup = buildCertificateSvg(
+    template,
+    {
+      traderName: store.profile.fullName,
+      accountSize: formatUsd(account.startingBalance),
+      challengeName: account.programName,
+      payoutAmount: doc.amountLabel ?? formatUsd(account.totalWithdrawnUsd || 6375),
+      profitSplit: `${account.profitSplitPct}%`,
+      issuedDateIso: doc.issuedAt,
+      verificationCode: doc.refCode,
+      firmName: store.profile.tenantName,
+    },
+    {
+      qrDataUrl,
+      fingerprint,
+      verificationUrl,
+      showHashFooter: true,
+    },
+  );
+  return { svgMarkup, verificationUrl, fingerprint };
+}
+
+function downloadCertificateSvg(doc: TraderDocumentItem, svgMarkup: string) {
+  const blob = new Blob([svgMarkup], { type: "image/svg+xml;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `${doc.refCode.toLowerCase()}.svg`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function downloadCertificatePng(
+  doc: TraderDocumentItem,
+  svgMarkup: string,
+  onDone?: (ok: boolean) => void,
+) {
+  const svgBlob = new Blob([svgMarkup], { type: "image/svg+xml;charset=utf-8" });
+  const url = URL.createObjectURL(svgBlob);
+  const img = new window.Image();
+  img.onload = () => {
+    try {
+      const canvas = document.createElement("canvas");
+      canvas.width = CERT_CANVAS_WIDTH;
+      canvas.height = CERT_CANVAS_HEIGHT;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) {
+        onDone?.(false);
+        return;
+      }
+      ctx.fillStyle = "#FAF7F0";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      const pngUrl = canvas.toDataURL("image/png");
+      const a = document.createElement("a");
+      a.href = pngUrl;
+      a.download = `${doc.refCode.toLowerCase()}.png`;
+      a.click();
+      onDone?.(true);
+    } catch {
+      onDone?.(false);
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  };
+  img.onerror = () => {
+    URL.revokeObjectURL(url);
+    onDone?.(false);
+  };
+  img.src = url;
+}
+
+function CertificateShareVerifyDialog({
+  doc,
+  store,
+  open,
+  onOpenChange,
+}: {
+  doc: TraderDocumentItem | null;
+  store: TraderStoreState;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const { toast } = useToast();
+  if (!doc) return null;
+  const { verificationUrl, fingerprint } = buildTraderCertArtifacts(doc, store);
+
+  const copyText = (label: string, val: string) => {
+    if (typeof navigator !== "undefined" && navigator.clipboard) {
+      navigator.clipboard.writeText(val).catch(() => {});
+    }
+    toast({ title: `${label} copied`, description: val });
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2 text-base">
+            <QrCode className="h-4 w-4 text-primary" />
+            Share &amp; Verify Official Certificate
+          </DialogTitle>
+          <DialogDescription>
+            Anyone can verify this credential using the link, reference code, or QR seal below.
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="flex flex-col items-center gap-4 rounded-xl border border-border/80 bg-muted/25 p-4 sm:flex-row">
+          <div className="shrink-0 overflow-hidden rounded-lg border border-border bg-white p-2">
+            <QrCodeSvg value={verificationUrl} size={132} label={`QR verification seal for ${doc.refCode}`} />
+          </div>
+          <div className="min-w-0 flex-1 space-y-2 text-xs">
+            <div className="font-semibold text-foreground">{doc.title}</div>
+            <div>
+              <div className="text-[11px] text-muted-foreground">Verification Code</div>
+              <div className="font-mono font-semibold text-foreground">{doc.refCode}</div>
+            </div>
+            <div>
+              <div className="text-[11px] text-muted-foreground">Cryptographic Seal</div>
+              <div className="font-mono text-[11px] text-emerald-700 dark:text-emerald-400">
+                {fingerprint}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="space-y-1.5">
+          <div className="text-xs font-medium text-muted-foreground">Public Verification URL</div>
+          <div className="flex items-center gap-2">
+            <Input readOnly value={verificationUrl} className="font-mono text-xs" />
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => copyText("Verification URL", verificationUrl)}
+            >
+              <Copy className="mr-1.5 h-3.5 w-3.5" />
+              Copy Link
+            </Button>
+          </div>
+        </div>
+
+        <DialogFooter>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => copyText("Reference Code", doc.refCode)}
+          >
+            Copy Ref Code
+          </Button>
+          <Button type="button" onClick={() => onOpenChange(false)}>
+            Done
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
 
 export function CertificatesPage() {
   const store = useTraderStore();
+  const { toast } = useToast();
+  const [shareDoc, setShareDoc] = useState<TraderDocumentItem | null>(null);
   const certs = store.documents.filter((d) => d.kind === "certificate");
+
   return (
     <div className="space-y-6">
       <PageHeader
         title="Funded & Payout Certificates"
-        description="Official signed milestone certificates verifiable by reference ID."
+        description="Official signed milestone certificates downloadable as vector SVG, high-resolution PNG, or verifiable QR links."
       />
       <div className="grid gap-5 md:grid-cols-2">
-        {certs.map((c) => (
-          <Card key={c.id} className="border-primary/30 bg-gradient-to-br from-card to-primary/5">
-            <CardHeader>
-              <div className="flex items-center justify-between gap-2">
-                <Award className="h-6 w-6 text-primary" />
-                <span className="font-mono text-xs font-medium text-muted-foreground">{c.refCode}</span>
+        {certs.map((c) => {
+          const { svgMarkup } = buildTraderCertArtifacts(c, store);
+          const previewDataUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgMarkup)}`;
+          return (
+            <Card key={c.id} className="overflow-hidden border-primary/30 bg-gradient-to-br from-card to-primary/5">
+              <div className="border-b border-border/60 bg-muted/30 p-3">
+                <img
+                  src={previewDataUrl}
+                  alt={c.title}
+                  className="aspect-[1120/792] w-full rounded-lg border border-border/70 object-cover shadow-xs"
+                />
               </div>
-              <CardTitle className="mt-2 text-lg">{c.title}</CardTitle>
-              <CardDescription>{c.subtitle}</CardDescription>
-            </CardHeader>
-            <CardContent className="flex items-center justify-between">
-              <span className="text-xs text-muted-foreground">Issued {c.issuedAt}</span>
-              <Button variant="outline" size="sm" asChild>
-                <Link href={`/document-viewer?id=${c.id}`}>Open Certificate</Link>
-              </Button>
-            </CardContent>
-          </Card>
-        ))}
+              <CardHeader className="pb-3">
+                <div className="flex items-center justify-between gap-2">
+                  <Award className="h-5 w-5 text-primary" />
+                  <span className="font-mono text-xs font-medium text-muted-foreground">{c.refCode}</span>
+                </div>
+                <CardTitle className="mt-1.5 text-base">{c.title}</CardTitle>
+                <CardDescription>
+                  {c.subtitle} · Issued {c.issuedAt}
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="flex flex-wrap items-center gap-2 pt-0">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    downloadCertificateSvg(c, svgMarkup);
+                    toast({ title: `Downloaded ${c.refCode}.svg` });
+                  }}
+                >
+                  <Download className="mr-1.5 h-3.5 w-3.5" />
+                  SVG
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() =>
+                    downloadCertificatePng(c, svgMarkup, (ok) =>
+                      toast({
+                        title: ok ? `Downloaded ${c.refCode}.png` : "PNG export failed",
+                        variant: ok ? "default" : "destructive",
+                      }),
+                    )
+                  }
+                >
+                  <ImageIcon className="mr-1.5 h-3.5 w-3.5" />
+                  PNG
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setShareDoc(c)}
+                >
+                  <Share2 className="mr-1.5 h-3.5 w-3.5" />
+                  Share &amp; Verify
+                </Button>
+                <Button variant="default" size="sm" className="ml-auto" asChild>
+                  <Link href={`/document-viewer?id=${c.id}`}>Inspect</Link>
+                </Button>
+              </CardContent>
+            </Card>
+          );
+        })}
       </div>
+
+      <CertificateShareVerifyDialog
+        doc={shareDoc}
+        store={store}
+        open={Boolean(shareDoc)}
+        onOpenChange={(open) => !open && setShareDoc(null)}
+      />
     </div>
   );
 }
@@ -465,8 +737,10 @@ export function DocumentViewerPage() {
   const store = useTraderStore();
   const params = useSearchParams();
   const { toast } = useToast();
+  const [shareOpen, setShareOpen] = useState(false);
   const doc = store.documents.find((d) => d.id === params.get("id")) ?? store.documents[0];
   const isSigned = doc ? store.signedAgreementIds.includes(doc.id) : false;
+  const certArtifacts = doc && doc.kind === "certificate" ? buildTraderCertArtifacts(doc, store) : null;
 
   const copyRef = (val: string) => {
     if (typeof navigator !== "undefined" && navigator.clipboard) {
@@ -483,10 +757,45 @@ export function DocumentViewerPage() {
         actions={
           doc ? (
             <div className="flex flex-wrap gap-2">
-              <Button variant="outline" size="sm" onClick={() => copyRef(doc.refCode)}>
-                <Copy className="mr-1.5 h-3.5 w-3.5" />
-                Copy Ref
-              </Button>
+              {certArtifacts ? (
+                <>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      downloadCertificateSvg(doc, certArtifacts.svgMarkup);
+                      toast({ title: `Downloaded ${doc.refCode}.svg` });
+                    }}
+                  >
+                    <Download className="mr-1.5 h-3.5 w-3.5" />
+                    Download SVG
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() =>
+                      downloadCertificatePng(doc, certArtifacts.svgMarkup, (ok) =>
+                        toast({
+                          title: ok ? `Downloaded ${doc.refCode}.png` : "PNG export failed",
+                          variant: ok ? "default" : "destructive",
+                        }),
+                      )
+                    }
+                  >
+                    <ImageIcon className="mr-1.5 h-3.5 w-3.5" />
+                    Download PNG
+                  </Button>
+                  <Button variant="outline" size="sm" onClick={() => setShareOpen(true)}>
+                    <Share2 className="mr-1.5 h-3.5 w-3.5" />
+                    Share &amp; Verify
+                  </Button>
+                </>
+              ) : (
+                <Button variant="outline" size="sm" onClick={() => copyRef(doc.refCode)}>
+                  <Copy className="mr-1.5 h-3.5 w-3.5" />
+                  Copy Ref
+                </Button>
+              )}
               <Button size="sm" onClick={() => window.print()}>
                 <Printer className="mr-1.5 h-3.5 w-3.5" />
                 Print / Save PDF
@@ -498,6 +807,15 @@ export function DocumentViewerPage() {
       {doc ? (
         <Card className="border-primary/30 bg-gradient-to-b from-card via-card to-primary/5">
           <CardContent className="space-y-6 py-8">
+            {certArtifacts ? (
+              <div className="overflow-hidden rounded-xl border border-border/80 bg-muted/20 p-3">
+                <img
+                  src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(certArtifacts.svgMarkup)}`}
+                  alt={doc.title}
+                  className="mx-auto aspect-[1120/792] w-full max-w-4xl rounded-lg shadow-sm"
+                />
+              </div>
+            ) : null}
             <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border/80 pb-5">
               <div className="flex items-center gap-3">
                 <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary/10 text-primary">
@@ -594,6 +912,12 @@ export function DocumentViewerPage() {
           </CardContent>
         </Card>
       ) : null}
+      <CertificateShareVerifyDialog
+        doc={doc ?? null}
+        store={store}
+        open={shareOpen}
+        onOpenChange={setShareOpen}
+      />
     </div>
   );
 }

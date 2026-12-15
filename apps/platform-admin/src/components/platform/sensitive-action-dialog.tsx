@@ -35,6 +35,7 @@ import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Textarea } from "@/components/ui/textarea";
 import { TwoFactorDialog } from "@/components/platform/two-factor-dialog";
+import { MakerCheckerDiffViewer } from "@/components/platform/maker-checker-diff-viewer";
 import { usePlatform } from "@/lib/platform/platform-context";
 import {
   initiateApproval,
@@ -84,6 +85,10 @@ interface SensitiveActionDialogProps {
    * approves, from any page, even after a reload (S-09 / P0-2).
    */
   approvalPayload?: unknown;
+  /** Optional Before snapshot rendered inside the Side-by-Side Diff Viewer prior to 2FA. */
+  beforeState?: Record<string, unknown>;
+  /** Optional After snapshot rendered inside the Side-by-Side Diff Viewer prior to 2FA. */
+  afterState?: Record<string, unknown>;
   /** Executes the action (mock async). Called after 2FA with the reason. */
   onExecute: (reason: string) => void | Promise<void>;
   /** Fired when a two-operator request enters `pending_approval`. */
@@ -103,6 +108,8 @@ export function SensitiveActionDialog({
   detail,
   tenantId,
   approvalPayload,
+  beforeState,
+  afterState,
   onExecute,
   onApprovalInitiated,
 }: SensitiveActionDialogProps) {
@@ -152,6 +159,8 @@ export function SensitiveActionDialog({
             initiator: { id: user.id, name: user.name },
             tenantId,
             payload: approvalPayload,
+            beforeState,
+            afterState,
             detail: detail ? `${detail} · reason: ${reasonSnapshot}` : `Reason: ${reasonSnapshot}`,
           });
           if (cancelled) return;
@@ -185,7 +194,7 @@ export function SensitiveActionDialog({
     <>
       {/* ── Review + result steps ─────────────────────────────────── */}
       <Dialog open={open && step !== "otp"} onOpenChange={onOpenChange}>
-        <DialogContent className="sm:max-w-lg">
+        <DialogContent className={beforeState || afterState ? "sm:max-w-2xl max-h-[90vh] overflow-y-auto" : "sm:max-w-lg"}>
           {step === "review" && (
             <>
               <DialogHeader>
@@ -230,6 +239,14 @@ export function SensitiveActionDialog({
                     <p className="mt-2 text-xs text-muted-foreground">{detail}</p>
                   ) : null}
                 </div>
+
+                {beforeState || afterState ? (
+                  <MakerCheckerDiffViewer
+                    beforeState={beforeState}
+                    afterState={afterState}
+                    compact
+                  />
+                ) : null}
 
                 {requireReason ? (
                   <div>

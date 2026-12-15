@@ -39,9 +39,10 @@ import { impersonationDenyReason } from "@/lib/platform/impersonation-policy";
 import { useTenants } from "@/lib/platform/tenant-store";
 import { useCountdown, formatCountdown, timeAgo } from "@/hooks/use-countdown";
 import { users as allUsers } from "@/lib/platform/mock-data";
+import { buildCrossAppHandoffUrl, getPropAdminBaseUrl } from "@pfaas/platform-core";
 import {
   Eye, AlertTriangle, Lock, User, Building2,
-  Timer, RefreshCw, LogOut,
+  Timer, RefreshCw, LogOut, ExternalLink,
 } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
@@ -107,6 +108,26 @@ export function TenantViewAsPage() {
     // viewAsUser now), so restoring is about the tenant context.
     const pt = tenants.find((t) => t.id === "platform");
     setTenant(pt ?? { id: "platform", name: "PFaaS Platform", plan: "enterprise", status: "active", application: "super-admin" } as TenantContext);
+  };
+
+  const openTenantConsole = (targetTenantId: string, targetTenantName: string, expiresMs?: number) => {
+    const expiresAt = new Date(expiresMs ?? Date.now() + 15 * 60 * 1000).toISOString();
+    const url = buildCrossAppHandoffUrl(getPropAdminBaseUrl(), {
+      source: "platform-admin",
+      tenantId: targetTenantId,
+      tenantName: targetTenantName,
+      actorName: currentUser.name,
+      actorRole: currentUser.roles[0] ?? "super-admin",
+      reason: `View-As session (${viewAsRole}) initiated from Tenant View-As`,
+      readOnly: true,
+      returnUrl: typeof window !== "undefined" ? window.location.href : undefined,
+      expiresAt,
+    });
+    window.open(url, "_blank", "noopener");
+    toast({
+      title: "Opened Tenant Console",
+      description: `Launched read-only prop-admin handoff for ${targetTenantName} in a new tab.`,
+    });
   };
 
   const launch = () => {
@@ -191,11 +212,25 @@ export function TenantViewAsPage() {
                   {formatCountdown(remaining)}
                 </span>
                 {/* Session controls stay live inside the read-only gate */}
-                <span data-readonly-allow className="flex items-center gap-2">
-                  <Button size="sm" variant="outline" onClick={renew}>
+                <span data-readonly-allow className="flex flex-wrap items-center gap-2">
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    data-readonly-allow
+                    onClick={() =>
+                      openTenantConsole(
+                        activeSession.tenantId,
+                        activeSession.tenantName,
+                        activeSession.expiresAt,
+                      )
+                    }
+                  >
+                    <ExternalLink className="mr-1 h-3.5 w-3.5" /> Open Tenant Console
+                  </Button>
+                  <Button size="sm" variant="outline" data-readonly-allow onClick={renew}>
                     <RefreshCw className="mr-1 h-3.5 w-3.5" /> Renew 15 min
                   </Button>
-                  <Button size="sm" variant="destructive" onClick={end}>
+                  <Button size="sm" variant="destructive" data-readonly-allow onClick={end}>
                     <LogOut className="mr-1 h-3.5 w-3.5" /> End session
                   </Button>
                 </span>

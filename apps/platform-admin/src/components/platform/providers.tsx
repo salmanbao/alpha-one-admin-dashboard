@@ -8,6 +8,7 @@
  * credentials + mandatory 2FA before the console mounts.
  */
 import { useState, useEffect } from "react";
+import { usePathname } from "next/navigation";
 import { PlatformProvider } from "@/lib/platform/platform-context";
 import { bootstrapModules } from "@/lib/platform/module-bootstrap";
 import { applyThemeMode } from "@/lib/platform/theme-engine";
@@ -20,6 +21,8 @@ const BOOTED_KEY = "pfaas:booted";
 const SESSION_KEY = "pfaas:session";
 
 export function Providers({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const isPublicRoute = pathname?.startsWith("/apply") ?? false;
   const [mounted, setMounted] = useState(false);
   const [sessionOk, setSessionOk] = useState(false);
 
@@ -47,6 +50,16 @@ export function Providers({ children }: { children: React.ReactNode }) {
       <div className="flex min-h-screen items-center justify-center bg-background text-sm text-muted-foreground">
         Preparing console…
       </div>
+    );
+  }
+
+  // Public self-serve onboarding route (/apply) bypasses operator login & console shell.
+  if (isPublicRoute) {
+    return (
+      <>
+        {children}
+        <Toaster />
+      </>
     );
   }
 

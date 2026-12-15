@@ -463,6 +463,43 @@ export const demoCompetitionsOpsSchema = z.array(
         }),
       )
       .optional(),
+    entryFeeUsd: z.number().nonnegative().optional(),
+    startingBalanceUsd: z.number().positive().optional(),
+    allowedSymbols: z.array(z.string()).optional(),
+    warRoomEntrants: z
+      .array(
+        z.object({
+          id: z.string(),
+          trader: z.string(),
+          login: z.string(),
+          equity: z.number(),
+          returnPct: z.number(),
+          drawdownPct: z.number(),
+          trades: z.number(),
+          suspiciousFlags: z.array(z.string()),
+          disqualified: z.boolean().optional(),
+          disqualifyReasonCode: z.string().optional(),
+          disqualifyNote: z.string().optional(),
+          disqualifiedBy: z.string().optional(),
+          disqualifiedAt: z.string().optional(),
+        }),
+      )
+      .optional(),
+    prizeSettlement: z
+      .object({
+        settledAt: z.string(),
+        settledBy: z.string(),
+        allocations: z.array(
+          z.object({
+            rank: z.number(),
+            trader: z.string(),
+            kind: z.string(),
+            rewardLabel: z.string(),
+            cashUsd: z.number(),
+          }),
+        ),
+      })
+      .optional(),
     startDate: z.string(),
     endDate: z.string(),
     rules: z.array(z.string()),

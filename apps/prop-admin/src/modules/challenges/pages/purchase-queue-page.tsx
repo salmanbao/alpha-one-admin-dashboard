@@ -142,6 +142,12 @@ export function PurchaseQueuePage() {
         title="Purchase Queue"
         description="Challenge purchases awaiting operator action"
         icon={Package}
+        actions={
+          <Button size="sm" variant="outline" onClick={() => navigate("abandoned-checkouts")}>
+            <AlertTriangle className="mr-1.5 h-3.5 w-3.5 text-amber-600" />
+            Abandoned Checkouts &amp; Recovery
+          </Button>
+        }
       />
       <PageContent>
         {/* Source badge */}
