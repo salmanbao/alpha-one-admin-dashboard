@@ -3,7 +3,17 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { CalendarCheck, HelpCircle, LifeBuoy, Plus, Search, Send } from "lucide-react";
+import {
+  ArrowLeft,
+  CalendarCheck,
+  CheckCircle2,
+  HelpCircle,
+  LifeBuoy,
+  Plus,
+  RotateCcw,
+  Search,
+  Send,
+} from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -15,10 +25,11 @@ import { useToast } from "@/hooks/use-toast";
 import {
   createSupportTicket,
   replyToSupportTicket,
+  updateSupportTicketStatus,
   useTraderStore,
   type SupportTicketItem,
 } from "@/lib/trader-store";
-import { PageHeader } from "@/components/trader/shared";
+import { KpiMetricCard, PageHeader } from "@/components/trader/shared";
 
 export function SupportPage() {
   const store = useTraderStore();
@@ -68,6 +79,28 @@ export function SupportPage() {
         }
       />
 
+      <div className="grid gap-4 sm:grid-cols-3">
+        <KpiMetricCard
+          label="Open Queue"
+          value={String(store.tickets.filter((t) => t.status === "open").length)}
+          hint="Active specialist review"
+          icon={<LifeBuoy className="h-4 w-4" />}
+        />
+        <KpiMetricCard
+          label="Awaiting Your Reply"
+          value={String(store.tickets.filter((t) => t.status === "awaiting_trader").length)}
+          hint="Specialist responded"
+          tone="warning"
+        />
+        <KpiMetricCard
+          label="Resolved Cases"
+          value={String(store.tickets.filter((t) => t.status === "resolved").length)}
+          hint="Closed with audit trail"
+          tone="positive"
+          icon={<CheckCircle2 className="h-4 w-4" />}
+        />
+      </div>
+
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="space-y-4 lg:col-span-2">
           <Card>
@@ -95,30 +128,51 @@ export function SupportPage() {
             </CardContent>
           </Card>
 
-          {filtered.map((t) => (
-            <Card key={t.id}>
-              <CardHeader className="flex flex-row items-start justify-between gap-2 pb-2">
-                <div>
-                  <CardTitle className="text-base">{t.subject}</CardTitle>
-                  <CardDescription>
-                    {t.id} · {t.category} · Updated {t.updatedAt}
-                  </CardDescription>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Badge variant="outline">{t.priority}</Badge>
-                  <Badge variant={t.status === "resolved" ? "secondary" : "default"}>
-                    {t.status.replace("_", " ")}
-                  </Badge>
-                </div>
-              </CardHeader>
-              <CardContent className="flex items-center justify-between text-xs text-muted-foreground">
-                <span>{t.messages[t.messages.length - 1]?.body.slice(0, 120)}...</span>
-                <Button variant="outline" size="sm" asChild>
-                  <Link href={`/ticket-detail?id=${t.id}`}>Open Thread</Link>
+          {filtered.length === 0 ? (
+            <Card>
+              <CardContent className="flex flex-col items-center justify-center gap-3 py-10 text-center">
+                <p className="text-sm text-muted-foreground">
+                  No support tickets match your current search or status filter.
+                </p>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setQuery("");
+                    setStatusFilter("ALL");
+                  }}
+                >
+                  <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
+                  Reset Filters
                 </Button>
               </CardContent>
             </Card>
-          ))}
+          ) : (
+            filtered.map((t) => (
+              <Card key={t.id}>
+                <CardHeader className="flex flex-row items-start justify-between gap-2 pb-2">
+                  <div>
+                    <CardTitle className="text-base">{t.subject}</CardTitle>
+                    <CardDescription>
+                      {t.id} · {t.category} · Updated {t.updatedAt}
+                    </CardDescription>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Badge variant="outline">{t.priority}</Badge>
+                    <Badge variant={t.status === "resolved" ? "secondary" : "default"}>
+                      {t.status.replace("_", " ")}
+                    </Badge>
+                  </div>
+                </CardHeader>
+                <CardContent className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
+                  <span>{t.messages[t.messages.length - 1]?.body.slice(0, 120)}...</span>
+                  <Button variant="outline" size="sm" asChild className="shrink-0">
+                    <Link href={`/ticket-detail?id=${t.id}`}>Open Thread</Link>
+                  </Button>
+                </CardContent>
+              </Card>
+            ))
+          )}
         </div>
 
         <Card className="h-fit">
@@ -219,6 +273,30 @@ export function TicketDetailPage() {
         title={`${ticket.id} · ${ticket.subject}`}
         description={`${ticket.category} · Priority: ${ticket.priority}`}
         badge={<Badge>{ticket.status.replace("_", " ")}</Badge>}
+        actions={
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" size="sm" asChild>
+              <Link href="/support">
+                <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
+                Back to Tickets
+              </Link>
+            </Button>
+            <Button
+              variant={ticket.status === "resolved" ? "outline" : "default"}
+              size="sm"
+              onClick={() => {
+                const nextStatus = ticket.status === "resolved" ? "open" : "resolved";
+                updateSupportTicketStatus(ticket.id, nextStatus);
+                toast({
+                  title: nextStatus === "resolved" ? "Ticket marked resolved" : "Ticket reopened",
+                });
+              }}
+            >
+              <CheckCircle2 className="mr-1.5 h-3.5 w-3.5" />
+              {ticket.status === "resolved" ? "Reopen Ticket" : "Mark Resolved"}
+            </Button>
+          </div>
+        }
       />
 
       <div className="space-y-3 max-w-3xl">
@@ -256,12 +334,63 @@ export function TicketDetailPage() {
 }
 
 export function HelpCenterPage() {
+  const [query, setQuery] = useState("");
+  const [catFilter, setCatFilter] = useState<
+    "ALL" | "Rules & Drawdown" | "Payouts & Scaling" | "Platform & Verification"
+  >("ALL");
+
   const faqs = [
-    { q: "How is daily drawdown calculated?", a: "5% (or 4% on Express) of the higher of daily opening balance or equity at 22:00 UTC rollover." },
-    { q: "When can I request my first funded payout?", a: "After completing your minimum trading days and accumulating at least $100 net profit in your funded cycle." },
-    { q: "How does Capital Scaling work?", a: "Every +10% cumulative return and 2 completed payouts upgrades your allocation +25% and increases your split toward 90/10." },
-    { q: "Which payout methods settle fastest?", a: "USDC (TRC-20) settles within 1–3 hours; Wise settles same business day." },
+    {
+      category: "Rules & Drawdown" as const,
+      q: "How is daily drawdown calculated?",
+      a: "5% (or 4% on Express) of the higher of daily opening balance or equity at 22:00 UTC rollover.",
+      href: "/risk-dashboard",
+      linkLabel: "Open Risk Monitor",
+    },
+    {
+      category: "Rules & Drawdown" as const,
+      q: "What is the 45% consistency guideline?",
+      a: "No single trading day should represent more than 45% of your cumulative realized cycle profit when requesting a funded split.",
+      href: "/objectives",
+      linkLabel: "Check Consistency Score",
+    },
+    {
+      category: "Payouts & Scaling" as const,
+      q: "When can I request my first funded payout?",
+      a: "After completing your minimum trading days and accumulating at least $100 net profit in your funded cycle with all positions flat.",
+      href: "/payout-eligibility",
+      linkLabel: "Check Payout Eligibility",
+    },
+    {
+      category: "Payouts & Scaling" as const,
+      q: "How does Capital Scaling work?",
+      a: "Every +10% cumulative return and 2 completed payouts upgrades your allocation +25% and increases your split toward 90/10.",
+      href: "/scaling-plan",
+      linkLabel: "Inspect Scaling Roadmap",
+    },
+    {
+      category: "Payouts & Scaling" as const,
+      q: "Which payout methods settle fastest?",
+      a: "USDC (TRC-20) settles within 1–3 hours; Wise settles same business day; Bank Wire/ACH settles in 1–2 business days.",
+      href: "/withdrawal-methods",
+      linkLabel: "Manage Payout Rails",
+    },
+    {
+      category: "Platform & Verification" as const,
+      q: "Where do I find my MT5 / cTrader / TradeLocker bridge credentials?",
+      a: "Your server endpoint, login ID, and read-only investor password are stored under Platform Login Credentials.",
+      href: "/trading-credentials",
+      linkLabel: "View Credentials",
+    },
   ];
+
+  const visibleFaqs = faqs.filter((f) => {
+    if (catFilter !== "ALL" && f.category !== catFilter) return false;
+    const q = query.trim().toLowerCase();
+    if (q && !`${f.q} ${f.a} ${f.category}`.toLowerCase().includes(q)) return false;
+    return true;
+  });
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -273,19 +402,82 @@ export function HelpCenterPage() {
           </Button>
         }
       />
-      <div className="grid gap-4 md:grid-cols-2">
-        {faqs.map((f) => (
-          <Card key={f.q}>
-            <CardHeader className="pb-2">
-              <CardTitle className="flex items-center gap-2 text-base">
-                <HelpCircle className="h-4 w-4 text-primary" />
-                {f.q}
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="text-sm text-muted-foreground">{f.a}</CardContent>
-          </Card>
-        ))}
-      </div>
+
+      <Card>
+        <CardContent className="flex flex-col gap-3 py-4 lg:flex-row lg:items-center lg:justify-between">
+          <div className="inline-flex flex-wrap items-center gap-1 rounded-lg border border-border bg-muted/40 p-1">
+            {(
+              ["ALL", "Rules & Drawdown", "Payouts & Scaling", "Platform & Verification"] as const
+            ).map((cat) => (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => setCatFilter(cat)}
+                className={`rounded-md px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-colors ${
+                  catFilter === cat
+                    ? "bg-primary text-primary-foreground shadow-xs"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {cat === "ALL" ? "All Topics" : cat}
+              </button>
+            ))}
+          </div>
+          <div className="relative w-full lg:w-64">
+            <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+            <Input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search knowledge base..."
+              className="h-9 pl-8 text-xs"
+            />
+          </div>
+        </CardContent>
+      </Card>
+
+      {visibleFaqs.length === 0 ? (
+        <Card>
+          <CardContent className="flex flex-col items-center justify-center gap-3 py-10 text-center">
+            <p className="text-sm text-muted-foreground">
+              No help articles matched &ldquo;{query}&rdquo;.
+            </p>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setQuery("");
+                setCatFilter("ALL");
+              }}
+            >
+              <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
+              Reset Search
+            </Button>
+          </CardContent>
+        </Card>
+      ) : (
+        <div className="grid gap-4 md:grid-cols-2">
+          {visibleFaqs.map((f) => (
+            <Card key={f.q} className="flex flex-col justify-between">
+              <CardHeader className="pb-2">
+                <div className="text-[11px] font-medium text-muted-foreground">{f.category}</div>
+                <CardTitle className="flex items-start gap-2 text-base">
+                  <HelpCircle className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                  <span>{f.q}</span>
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3 text-sm text-muted-foreground">
+                <p>{f.a}</p>
+                <Link
+                  href={f.href}
+                  className="inline-flex text-xs font-medium text-primary hover:underline"
+                >
+                  {f.linkLabel} →
+                </Link>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
@@ -294,40 +486,80 @@ export function RiskConsultationPage() {
   const { toast } = useToast();
   const [slot, setSlot] = useState("Tomorrow · 14:00 UTC");
   const [topic, setTopic] = useState("Drawdown Recovery & Lot Sizing Audit");
+  const [booked, setBooked] = useState<{ slot: string; topic: string; refId: string } | null>(null);
+
+  const handleConfirm = () => {
+    if (!slot.trim() || !topic.trim()) {
+      toast({ title: "Enter a preferred slot and focus area", variant: "destructive" });
+      return;
+    }
+    const refId = `RSK-${Math.floor(1000 + Math.random() * 9000)}`;
+    setBooked({ slot: slot.trim(), topic: topic.trim(), refId });
+    toast({
+      title: "Risk consultation booked",
+      description: `Calendar invite sent for ${slot.trim()} (Ref ${refId}).`,
+    });
+  };
+
   return (
     <div className="space-y-6">
       <PageHeader
         title="1-on-1 Risk Desk Consultation"
         description="Schedule a session with our institutional risk analysts to audit expectancy and drawdown control."
       />
-      <Card className="max-w-xl">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-base">
-            <CalendarCheck className="h-4 w-4 text-primary" />
-            Book Analyst Review
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="space-y-1.5">
-            <Label>Preferred Time Slot</Label>
-            <Input value={slot} onChange={(e) => setSlot(e.target.value)} />
-          </div>
-          <div className="space-y-1.5">
-            <Label>Focus Area</Label>
-            <Input value={topic} onChange={(e) => setTopic(e.target.value)} />
-          </div>
-          <Button
-            onClick={() =>
-              toast({
-                title: "Risk consultation booked",
-                description: `Calendar invite sent for ${slot}.`,
-              })
-            }
-          >
-            Confirm Session
-          </Button>
-        </CardContent>
-      </Card>
+      {booked ? (
+        <Card className="max-w-xl border-emerald-500/40 bg-emerald-500/5">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base text-emerald-700 dark:text-emerald-400">
+              <CheckCircle2 className="h-5 w-5" />
+              Consultation Confirmed · {booked.refId}
+            </CardTitle>
+            <CardDescription>
+              An institutional risk analyst invite has been dispatched to your registered email.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4 text-sm">
+            <div className="grid gap-3 rounded-lg border border-border bg-background/70 p-4 sm:grid-cols-2">
+              <div>
+                <div className="text-xs text-muted-foreground">Scheduled Slot</div>
+                <div className="font-mono font-semibold">{booked.slot}</div>
+              </div>
+              <div>
+                <div className="text-xs text-muted-foreground">Audit Focus</div>
+                <div className="font-medium">{booked.topic}</div>
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="outline" size="sm" onClick={() => setBooked(null)}>
+                Reschedule Session
+              </Button>
+              <Button size="sm" asChild>
+                <Link href="/risk-dashboard">Return to Risk Monitor</Link>
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      ) : (
+        <Card className="max-w-xl">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <CalendarCheck className="h-4 w-4 text-primary" />
+              Book Analyst Review
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="risk-slot">Preferred Time Slot</Label>
+              <Input id="risk-slot" value={slot} onChange={(e) => setSlot(e.target.value)} />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="risk-topic">Focus Area</Label>
+              <Input id="risk-topic" value={topic} onChange={(e) => setTopic(e.target.value)} />
+            </div>
+            <Button onClick={handleConfirm}>Confirm Session</Button>
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 }

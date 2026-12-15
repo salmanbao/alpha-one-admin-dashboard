@@ -1195,10 +1195,20 @@ export function MarketWatchPage() {
                     <TableCell className="text-xs text-muted-foreground">{q.session}</TableCell>
                     <TableCell className="text-right">
                       <div className="flex justify-end gap-1.5">
-                        <Button variant="outline" size="sm" asChild>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="h-7 border-emerald-600/30 px-2.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-500/10 hover:text-emerald-800 dark:text-emerald-400"
+                          asChild
+                        >
                           <Link href={`/web-terminal?symbol=${q.symbol}&side=BUY`}>Buy</Link>
                         </Button>
-                        <Button variant="ghost" size="sm" asChild>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="h-7 border-destructive/30 px-2.5 text-xs font-semibold text-destructive hover:bg-destructive/10 hover:text-destructive"
+                          asChild
+                        >
                           <Link href={`/web-terminal?symbol=${q.symbol}&side=SELL`}>Sell</Link>
                         </Button>
                       </div>

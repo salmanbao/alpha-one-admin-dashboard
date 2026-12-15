@@ -31,6 +31,7 @@ import {
 } from "@/components/ui/table";
 import { useToast } from "@/hooks/use-toast";
 import { getActiveAccount, signFundedAgreement, useTraderStore } from "@/lib/trader-store";
+import { filterDocuments } from "@/lib/trader-flow-helpers";
 import { KpiMetricCard, PageHeader, formatUsd } from "@/components/trader/shared";
 
 export function CertificatesPage() {
@@ -344,6 +345,20 @@ export function AccountStatementPage() {
 
 export function DocumentsPage() {
   const store = useTraderStore();
+  const [kindFilter, setKindFilter] = useState("all");
+  const [query, setQuery] = useState("");
+
+  const filteredDocs = filterDocuments(store.documents, kindFilter, query);
+
+  const kindTabs = [
+    { id: "all", label: `All (${store.documents.length})` },
+    { id: "certificate", label: "Certificates" },
+    { id: "agreement", label: "Agreements" },
+    { id: "statement", label: "Statements" },
+    { id: "invoice", label: "Invoices" },
+    { id: "tax", label: "Tax" },
+  ];
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -355,41 +370,91 @@ export function DocumentsPage() {
           </Button>
         }
       />
+
+      <Card>
+        <CardContent className="flex flex-col gap-3 py-4 lg:flex-row lg:items-center lg:justify-between">
+          <div className="inline-flex flex-wrap items-center gap-1 rounded-lg border border-border bg-muted/40 p-1">
+            {kindTabs.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setKindFilter(t.id)}
+                className={`rounded-md px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-colors ${
+                  kindFilter === t.id
+                    ? "bg-primary text-primary-foreground shadow-xs"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+          <div className="relative w-full lg:w-64">
+            <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+            <Input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search document or ref..."
+              className="h-9 pl-8 text-xs"
+            />
+          </div>
+        </CardContent>
+      </Card>
+
       <Card>
         <CardContent className="pt-4">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Type</TableHead>
-                <TableHead>Document</TableHead>
-                <TableHead>Reference</TableHead>
-                <TableHead>Issued</TableHead>
-                <TableHead className="text-right">Action</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {store.documents.map((d) => (
-                <TableRow key={d.id}>
-                  <TableCell>
-                    <span className="font-mono text-xs uppercase text-muted-foreground">
-                      {d.kind}
-                    </span>
-                  </TableCell>
-                  <TableCell>
-                    <div className="font-medium text-sm">{d.title}</div>
-                    <div className="text-xs text-muted-foreground">{d.subtitle}</div>
-                  </TableCell>
-                  <TableCell className="font-mono text-xs">{d.refCode}</TableCell>
-                  <TableCell className="font-mono text-xs">{d.issuedAt}</TableCell>
-                  <TableCell className="text-right">
-                    <Button variant="outline" size="sm" asChild>
-                      <Link href={`/document-viewer?id=${d.id}`}>Open</Link>
-                    </Button>
-                  </TableCell>
+          {filteredDocs.length === 0 ? (
+            <div className="flex flex-col items-center justify-center gap-3 py-10 text-center">
+              <p className="text-sm text-muted-foreground">
+                No documents match your current category or search query.
+              </p>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setKindFilter("all");
+                  setQuery("");
+                }}
+              >
+                <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
+                Reset Filters
+              </Button>
+            </div>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Type</TableHead>
+                  <TableHead>Document</TableHead>
+                  <TableHead>Reference</TableHead>
+                  <TableHead>Issued</TableHead>
+                  <TableHead className="text-right">Action</TableHead>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+              </TableHeader>
+              <TableBody>
+                {filteredDocs.map((d) => (
+                  <TableRow key={d.id}>
+                    <TableCell>
+                      <span className="font-mono text-xs uppercase text-muted-foreground">
+                        {d.kind}
+                      </span>
+                    </TableCell>
+                    <TableCell>
+                      <div className="font-medium text-sm">{d.title}</div>
+                      <div className="text-xs text-muted-foreground">{d.subtitle}</div>
+                    </TableCell>
+                    <TableCell className="font-mono text-xs">{d.refCode}</TableCell>
+                    <TableCell className="font-mono text-xs">{d.issuedAt}</TableCell>
+                    <TableCell className="text-right">
+                      <Button variant="outline" size="sm" asChild>
+                        <Link href={`/document-viewer?id=${d.id}`}>Open</Link>
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
         </CardContent>
       </Card>
     </div>

@@ -174,12 +174,14 @@ export function KpiMetricCard({
   hint,
   tone = "default",
   icon,
+  className,
 }: {
   label: string;
   value: string;
   hint: string;
   tone?: "default" | "positive" | "warning" | "danger";
   icon?: React.ReactNode;
+  className?: string;
 }) {
   const toneClass =
     tone === "positive"
@@ -191,7 +193,7 @@ export function KpiMetricCard({
           : "text-foreground";
 
   return (
-    <Card className="border-border/80">
+    <Card className={cn("border-border/80", className)}>
       <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-1.5">
         <CardDescription className="text-xs font-medium tracking-tight text-muted-foreground">
           {label}

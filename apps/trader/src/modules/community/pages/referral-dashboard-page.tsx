@@ -178,9 +178,19 @@ export function ReferralDashboardPage() {
     [simMonthlyCount, simPlanFee, projectedTier.currentTier.ratePct],
   );
 
+  const effectiveLedger = useMemo(
+    () =>
+      ATTRIBUTED_LEDGER.map((row) =>
+        stats.availableCommissionUsd <= 0 && row.payoutStatus === "Claimable"
+          ? { ...row, payoutStatus: "Settled" as const }
+          : row,
+      ),
+    [stats.availableCommissionUsd],
+  );
+
   const filteredLedger = useMemo(
-    () => filterReferralLedger(ATTRIBUTED_LEDGER, ledgerFilter, query),
-    [ledgerFilter, query],
+    () => filterReferralLedger(effectiveLedger, ledgerFilter, query),
+    [effectiveLedger, ledgerFilter, query],
   );
 
   const copyText = (label: string, value: string) => {

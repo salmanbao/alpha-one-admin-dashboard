@@ -8,10 +8,13 @@ import {
   Bell,
   CheckCircle2,
   Copy,
+  Eye,
+  EyeOff,
   KeyRound,
   Monitor,
   Plus,
   RotateCcw,
+  Search,
   ShieldCheck,
   Trash2,
 } from "lucide-react";
@@ -46,6 +49,7 @@ import {
   createApiToken,
   getActiveAccount,
   markAllNotificationsRead,
+  markNotificationRead,
   resetTraderDemoStore,
   revokeApiToken,
   revokeSession,
@@ -53,6 +57,10 @@ import {
   updateProfileSettings,
   useTraderStore,
 } from "@/lib/trader-store";
+import {
+  filterNotifications,
+  type NotificationFilter,
+} from "@/lib/trader-flow-helpers";
 import { AccountContextBar, PageHeader } from "@/components/trader/shared";
 
 export function AccountSettingsPage() {
@@ -563,14 +571,18 @@ export function TradingCredentialsPage() {
   const store = useTraderStore();
   const params = useSearchParams();
   const { toast } = useToast();
+  const [showPasswords, setShowPasswords] = useState(false);
   const acc =
     store.accounts.find((a) => a.id === params.get("id")) ?? getActiveAccount(store);
 
-  const copyText = (label: string, val: string) => {
+  const copyText = (label: string, val: string, isSecret = false) => {
     if (typeof navigator !== "undefined" && navigator.clipboard) {
       navigator.clipboard.writeText(val).catch(() => {});
     }
-    toast({ title: `${label} copied`, description: val });
+    toast({
+      title: `${label} copied`,
+      description: isSecret ? "Copied securely to clipboard." : val,
+    });
   };
 
   return (
@@ -582,18 +594,36 @@ export function TradingCredentialsPage() {
       <AccountContextBar />
 
       <Card className="max-w-2xl">
-        <CardHeader>
+        <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <CardTitle className="flex items-center gap-2 text-base">
             <KeyRound className="h-4 w-4 text-primary" />
             {acc.platform} Bridge Credentials — {acc.id}
           </CardTitle>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setShowPasswords((prev) => !prev)}
+          >
+            {showPasswords ? (
+              <>
+                <EyeOff className="mr-1.5 h-3.5 w-3.5" />
+                Hide Passwords
+              </>
+            ) : (
+              <>
+                <Eye className="mr-1.5 h-3.5 w-3.5" />
+                Show Passwords
+              </>
+            )}
+          </Button>
         </CardHeader>
         <CardContent className="space-y-3 text-sm">
           {[
-            { label: "Broker Server", val: acc.server },
-            { label: "Account Login ID", val: acc.loginId },
-            { label: "Trader Password", val: "ApX#9241!Trd" },
-            { label: "Investor (Read-Only) Password", val: "Inv#4409!Obs" },
+            { label: "Broker Server", val: acc.server, isSecret: false },
+            { label: "Account Login ID", val: acc.loginId, isSecret: false },
+            { label: "Trader Password", val: "ApX#9241!Trd", isSecret: true },
+            { label: "Investor (Read-Only) Password", val: "Inv#4409!Obs", isSecret: true },
           ].map((row) => (
             <div
               key={row.label}
@@ -601,12 +631,14 @@ export function TradingCredentialsPage() {
             >
               <div>
                 <div className="text-xs text-muted-foreground">{row.label}</div>
-                <div className="font-mono font-semibold">{row.val}</div>
+                <div className="font-mono font-semibold">
+                  {row.isSecret && !showPasswords ? "••••••••••••" : row.val}
+                </div>
               </div>
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => copyText(row.label, row.val)}
+                onClick={() => copyText(row.label, row.val, row.isSecret)}
               >
                 <Copy className="mr-1.5 h-3.5 w-3.5" />
                 Copy
@@ -622,6 +654,21 @@ export function TradingCredentialsPage() {
 export function NotificationCenterPage() {
   const store = useTraderStore();
   const { toast } = useToast();
+  const [filter, setFilter] = useState<NotificationFilter>("all");
+  const [query, setQuery] = useState("");
+
+  const unreadCount = store.notifications.filter((n) => !n.read).length;
+  const visible = filterNotifications(store.notifications, filter, query);
+
+  const filterTabs: { id: NotificationFilter; label: string }[] = [
+    { id: "all", label: `All (${store.notifications.length})` },
+    { id: "unread", label: `Unread (${unreadCount})` },
+    { id: "risk", label: "Risk" },
+    { id: "payout", label: "Payout" },
+    { id: "account", label: "Account" },
+    { id: "news", label: "News" },
+  ];
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -632,6 +679,7 @@ export function NotificationCenterPage() {
             <Button
               variant="outline"
               size="sm"
+              disabled={unreadCount === 0}
               onClick={() => {
                 markAllNotificationsRead();
                 toast({ title: "All notifications marked as read" });
@@ -646,30 +694,103 @@ export function NotificationCenterPage() {
         }
       />
 
-      <div className="space-y-3">
-        {store.notifications.map((n) => (
-          <Card key={n.id} className={n.read ? "opacity-80" : "border-primary/40"}>
-            <CardContent className="flex flex-col gap-2 py-4 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex items-start gap-3">
-                <Bell className="mt-0.5 h-4 w-4 text-primary" />
-                <div>
-                  <div className="flex items-center gap-2 text-sm font-semibold">
-                    <span>{n.title}</span>
-                    {!n.read ? <Badge>New</Badge> : null}
+      <Card>
+        <CardContent className="flex flex-col gap-3 py-4 lg:flex-row lg:items-center lg:justify-between">
+          <div className="inline-flex flex-wrap items-center gap-1 rounded-lg border border-border bg-muted/40 p-1">
+            {filterTabs.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setFilter(t.id)}
+                className={`rounded-md px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-colors ${
+                  filter === t.id
+                    ? "bg-primary text-primary-foreground shadow-xs"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+          <div className="relative w-full lg:w-64">
+            <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+            <Input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search alerts..."
+              className="h-9 pl-8 text-xs"
+            />
+          </div>
+        </CardContent>
+      </Card>
+
+      {visible.length === 0 ? (
+        <Card>
+          <CardContent className="flex flex-col items-center justify-center gap-3 py-12 text-center">
+            <p className="text-sm font-medium text-foreground">
+              {filter === "unread" && !query.trim()
+                ? "You are all caught up — zero unread notifications."
+                : "No notifications match your current filter."}
+            </p>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setFilter("all");
+                setQuery("");
+              }}
+            >
+              <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
+              Show All Notifications
+            </Button>
+          </CardContent>
+        </Card>
+      ) : (
+        <div className="space-y-3">
+          {visible.map((n) => (
+            <Card key={n.id} className={n.read ? "opacity-80" : "border-primary/40"}>
+              <CardContent className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex items-start gap-3">
+                  <Bell className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2 text-sm font-semibold">
+                      <span>{n.title}</span>
+                      {!n.read ? <Badge>New</Badge> : null}
+                      <span className="font-mono text-[10px] uppercase text-muted-foreground">
+                        {n.category}
+                      </span>
+                    </div>
+                    <p className="text-xs text-muted-foreground">{n.body}</p>
+                    <p className="mt-1 text-[11px] text-muted-foreground">{n.at}</p>
                   </div>
-                  <p className="text-xs text-muted-foreground">{n.body}</p>
-                  <p className="mt-1 text-[11px] text-muted-foreground">{n.at}</p>
                 </div>
-              </div>
-              {n.href ? (
-                <Button variant="outline" size="sm" asChild>
-                  <Link href={n.href}>Open</Link>
-                </Button>
-              ) : null}
-            </CardContent>
-          </Card>
-        ))}
-      </div>
+                <div className="flex shrink-0 items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => markNotificationRead(n.id, !n.read)}
+                  >
+                    {n.read ? "Mark Unread" : "Mark Read"}
+                  </Button>
+                  {n.href ? (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      asChild
+                      onClick={() => {
+                        if (!n.read) markNotificationRead(n.id, true);
+                      }}
+                    >
+                      <Link href={n.href}>Open</Link>
+                    </Button>
+                  ) : null}
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
