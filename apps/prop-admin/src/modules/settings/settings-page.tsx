@@ -134,6 +134,7 @@ const CATEGORY_ORDER: SettingsCardSpec["category"][] = [
 export function SettingsPage() {
   const { router, navigate, tenant, runtime } = usePlatform();
   const [query, setQuery] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState<"all" | SettingsCardSpec["category"]>("all");
   const [showQuickEdit, setShowQuickEdit] = useState<boolean>(
     Boolean(router.params.tab),
   );
@@ -153,13 +154,13 @@ export function SettingsPage() {
   };
 
   const filtered = useMemo(() => {
-    if (!query.trim()) return SETTINGS_CARDS;
-    const q = query.toLowerCase();
-    return SETTINGS_CARDS.filter(
-      (c) =>
-        `${c.title} ${c.description} ${c.category}`.toLowerCase().includes(q),
-    );
-  }, [query]);
+    const q = query.trim().toLowerCase();
+    return SETTINGS_CARDS.filter((c) => {
+      if (categoryFilter !== "all" && c.category !== categoryFilter) return false;
+      if (!q) return true;
+      return `${c.title} ${c.description} ${c.category}`.toLowerCase().includes(q);
+    });
+  }, [query, categoryFilter]);
 
   const grouped = useMemo(() => {
     const map = new Map<SettingsCardSpec["category"], SettingsCardSpec[]>();
@@ -197,50 +198,94 @@ export function SettingsPage() {
       <PageContent>
         {/* KPI row — §9 KPI rules (value + meaning, not bare metrics) */}
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-          <MetricCard
-            label="Settings Sections"
-            value={totalSections}
-            deltaLabel="across 5 categories"
-            icon={SettingsIcon}
-          />
+          <button
+            type="button"
+            onClick={() => {
+              setCategoryFilter("all");
+              setQuery("");
+            }}
+            className="block w-full rounded-lg text-left transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <MetricCard
+              label="Settings Sections"
+              value={totalSections}
+              deltaLabel="across 5 categories"
+              icon={SettingsIcon}
+            />
+          </button>
           <MetricCard
             label="Tenant Age"
             value={recentlyModified}
             deltaLabel="since tenant created"
             icon={RefreshCw}
           />
-          <MetricCard
-            label="Active Modules"
-            value={activeModules}
-            deltaLabel={`${runtime.enabledFeatures.length} feature flags`}
-            icon={Package}
-            tone="positive"
-          />
-          <MetricCard
-            label="Firm Status"
-            value={tenant.status.charAt(0).toUpperCase() + tenant.status.slice(1)}
-            deltaLabel={`${tenant.plan} plan`}
-            icon={ShieldCheck}
-            tone={
-              tenant.status === "active"
-                ? "positive"
-                : tenant.status === "trial"
-                  ? "warning"
-                  : "default"
-            }
-          />
+          <button
+            type="button"
+            onClick={() => openQuickEdit("modules")}
+            className="block w-full rounded-lg text-left transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <MetricCard
+              label="Active Modules"
+              value={activeModules}
+              deltaLabel={`${runtime.enabledFeatures.length} feature flags · click to edit`}
+              icon={Package}
+              tone="positive"
+            />
+          </button>
+          <button
+            type="button"
+            onClick={() => openQuickEdit("general")}
+            className="block w-full rounded-lg text-left transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <MetricCard
+              label="Firm Status"
+              value={tenant.status.charAt(0).toUpperCase() + tenant.status.slice(1)}
+              deltaLabel={`${tenant.plan} plan`}
+              icon={ShieldCheck}
+              tone={
+                tenant.status === "active"
+                  ? "positive"
+                  : tenant.status === "trial"
+                    ? "warning"
+                    : "default"
+              }
+            />
+          </button>
         </div>
 
-        {/* Search bar */}
-        <div className="relative">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search settings sections by title or description…"
-            className="pl-9"
-            aria-label="Search settings sections"
-          />
+        {/* Search + category filter bar */}
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Filter settings by category">
+            <Button
+              size="sm"
+              variant={categoryFilter === "all" ? "default" : "outline"}
+              className="h-7 px-2.5 text-xs"
+              onClick={() => setCategoryFilter("all")}
+            >
+              All ({SETTINGS_CARDS.length})
+            </Button>
+            {CATEGORY_ORDER.map((cat) => (
+              <Button
+                key={cat}
+                size="sm"
+                variant={categoryFilter === cat ? "default" : "outline"}
+                className="h-7 px-2.5 text-xs"
+                onClick={() => setCategoryFilter(cat)}
+              >
+                {cat}
+              </Button>
+            ))}
+          </div>
+          <div className="relative w-full sm:w-72">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search settings sections…"
+              className="h-8 pl-9 text-xs"
+              aria-label="Search settings sections"
+            />
+          </div>
         </div>
 
         {/* Landing grid — grouped by category */}

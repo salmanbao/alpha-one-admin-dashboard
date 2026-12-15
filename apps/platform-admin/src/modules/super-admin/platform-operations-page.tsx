@@ -34,12 +34,13 @@ import {
 } from "@/components/ui/sheet";
 import { StatusBadge } from "@/components/platform/status";
 import {
-  tenants as allTenants,
   getTenantPayouts,
   getTenantKyc,
   getTenantTickets,
   getTenantBreaches,
 } from "@/lib/platform/mock-data";
+import { useTenants } from "@/lib/platform/tenant-store";
+import { formatControlKeyLabel } from "@/lib/platform/dashboard-flow-helpers";
 import {
   PLATFORM_FACTS,
   PLATFORM_SERVICES,
@@ -119,13 +120,14 @@ export function PlatformOperationsPage() {
     retry,
   } = useAsyncMock(() => mockAsync(() => true, { delayMs: 400 }), []);
   const { navigate } = usePlatform();
+  const firmTenants = useTenants().filter((t) => t.id !== "platform");
 
-  const activeTenants = allTenants.filter((t) => t.status === "active").length;
-  const suspendedTenants = allTenants.filter((t) => t.status === "suspended").length;
-  const pendingPayoutsAll = allTenants.reduce((s, t) => s + getTenantPayouts(t.id).filter((p) => p.status === "pending").length, 0);
-  const pendingKycAll = allTenants.reduce((s, t) => s + getTenantKyc(t.id).filter((k) => k.status === "pending" || k.status === "review").length, 0);
-  const openBreachesAll = allTenants.reduce((s, t) => s + getTenantBreaches(t.id).filter((b) => b.status === "open").length, 0);
-  const openTicketsAll = allTenants.reduce((s, t) => s + getTenantTickets(t.id).filter((tk) => tk.status === "open").length, 0);
+  const activeTenants = firmTenants.filter((t) => t.status === "active").length;
+  const suspendedTenants = firmTenants.filter((t) => t.status === "suspended").length;
+  const pendingPayoutsAll = firmTenants.reduce((s, t) => s + getTenantPayouts(t.id).filter((p) => p.status === "pending").length, 0);
+  const pendingKycAll = firmTenants.reduce((s, t) => s + getTenantKyc(t.id).filter((k) => k.status === "pending" || k.status === "review").length, 0);
+  const openBreachesAll = firmTenants.reduce((s, t) => s + getTenantBreaches(t.id).filter((b) => b.status === "open").length, 0);
+  const openTicketsAll = firmTenants.reduce((s, t) => s + getTenantTickets(t.id).filter((tk) => tk.status === "open").length, 0);
 
   const operationalCount = PLATFORM_SERVICES.filter((s) => s.status === "operational").length;
   const degradedCount = PLATFORM_SERVICES.filter((s) => s.status === "degraded").length;
@@ -188,14 +190,14 @@ export function PlatformOperationsPage() {
     // Emergency controls attention items (R0 attention rule)
     activeEmergencyControlKeys.forEach(controlKey => {
       const controlState = consoleStore.controls[controlKey];
-      const controlName = controlKey.replace('_', ' ');
+      const controlName = formatControlKeyLabel(controlKey);
       
       derived.unshift({
         id: `emergency-${controlKey}`,
         severity: controlState === "pending_approval" ? "warning" : "critical",
         title: `${controlName} ${controlState === "pending_approval" ? "pending approval" : "engaged"}`,
-        detail: `Control "${controlKey}" is ${controlState === "pending_approval" ? "pending" : "active"}`,
-        cta: "View details",
+        detail: `Control "${controlName}" is ${controlState === "pending_approval" ? "pending two-operator approval" : "currently engaged"}`,
+        cta: "Manage control",
         navigateTo: "emergency-controls",
         navigateParams: {},
       });

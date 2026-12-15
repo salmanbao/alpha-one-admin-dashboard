@@ -8,9 +8,12 @@
  * store versions so decisions anywhere update the hub instantly.
  */
 
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { resolveTermsInString } from "@/lib/platform/terminology";
+import { filterPendingQueueCards } from "@/lib/platform/prop-flow-helpers";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 import {
   getTenantAffiliates,
   getTenantAiInsights,
@@ -62,6 +65,7 @@ import {
   CreditCard,
   RefreshCw,
   Pause,
+  Search,
 } from "lucide-react";
 
 interface SummaryCard {
@@ -220,7 +224,19 @@ export function PendingTasksPage() {
     description: resolveTermsInString(c.description, tenant),
   })), [cards, tenant]);
 
+  const [onlyActionable, setOnlyActionable] = useState(false);
+  const [queueQuery, setQueueQuery] = useState("");
+
+  const visibleCards = useMemo(() => {
+    return filterPendingQueueCards(
+      resolvedCards.map((c) => ({ ...c, title: c.label, subtitle: c.description })),
+      onlyActionable,
+      queueQuery,
+    );
+  }, [resolvedCards, onlyActionable, queueQuery]);
+
   const totalPending = resolvedCards.reduce((s, c) => s + c.count, 0);
+  const actionableQueueCount = resolvedCards.filter((c) => c.count > 0).length;
 
   // Keep nav badge in sync with the wired pending count (R2-04).
   useEffect(() => {
@@ -247,7 +263,16 @@ export function PendingTasksPage() {
 
   // Recent activity feed — derived from effective KYC/payout state + new queues.
   const recentActivity = useMemo(() => {
-    const items: { id: string; title: string; summary: string; time: string; icon: React.ComponentType<{ className?: string; style?: React.CSSProperties }>; tone: "info" | "warning" | "critical" | "success" }[] = [];
+    const items: {
+      id: string;
+      title: string;
+      summary: string;
+      time: string;
+      icon: React.ComponentType<{ className?: string; style?: React.CSSProperties }>;
+      tone: "info" | "warning" | "critical" | "success";
+      viewId: string;
+      params?: Record<string, string>;
+    }[] = [];
 
     const pending = payouts.filter((p) => p.status === "pending").slice(0, 2);
     for (const p of pending) {
@@ -258,6 +283,8 @@ export function PendingTasksPage() {
         time: timeAgo(new Date(p.createdAt)),
         icon: Wallet,
         tone: "warning",
+        viewId: "payout-detail",
+        params: { id: p.reference },
       });
     }
 
@@ -270,6 +297,7 @@ export function PendingTasksPage() {
         time: timeAgo(new Date(k.submittedAt)),
         icon: ShieldCheck,
         tone: "info",
+        viewId: "kyc-reviews",
       });
     }
 
@@ -285,6 +313,7 @@ export function PendingTasksPage() {
         time: timeAgo(new Date(p.createdAt)),
         icon: Package,
         tone: "info",
+        viewId: "purchase-queue",
       });
     }
 
@@ -303,6 +332,7 @@ export function PendingTasksPage() {
         time: timeAgo(new Date(p.createdAt)),
         icon: Server,
         tone: p.status === "active" ? "success" : "info",
+        viewId: "provisioning-queue",
       });
     }
 
@@ -315,6 +345,8 @@ export function PendingTasksPage() {
         time: timeAgo(new Date(e.createdAt)),
         icon: ShieldAlert,
         tone: "critical",
+        viewId: "payout-detail",
+        params: { id: e.payoutReference },
       });
     }
 
@@ -329,6 +361,7 @@ export function PendingTasksPage() {
         time: timeAgo(new Date(m.createdAt)),
         icon: CreditCard,
         tone: "info",
+        viewId: "payout-methods-review",
       });
     }
 
@@ -346,6 +379,7 @@ export function PendingTasksPage() {
         time: timeAgo(new Date(ins.generatedAt)),
         icon: ins.severity === "critical" ? AlertTriangle : ins.severity === "warning" ? AlertTriangle : TrendingUp,
         tone: toneMap[ins.severity] ?? "info",
+        viewId: "ai-insights",
       });
     }
 
@@ -377,18 +411,20 @@ export function PendingTasksPage() {
             </div>
             <p className="mt-1 text-3xl font-bold tabular-nums text-amber-800 dark:text-amber-300">{totalPending}</p>
             <p className="text-xs text-amber-700/80 dark:text-amber-400/80">
-              across {cards.length} categories
+              across {actionableQueueCount} active of {cards.length} queues
             </p>
           </div>
           <div className="rounded-lg border bg-card p-4">
             <div className="flex items-center gap-2">
               <Calendar className="h-4 w-4 text-muted-foreground" />
-              <p className="text-sm font-medium">Illustrative forecast (this week)</p>
+              <p className="text-sm font-medium">Projected Weekly Payouts</p>
             </div>
             <p className="mt-1 text-3xl font-bold tabular-nums">
               {formatCurrency(forecastTotal, currency)}
             </p>
-            <p className="text-xs text-muted-foreground">demo projection — not historical data</p>
+            <p className="text-xs text-muted-foreground">
+              Estimated from {pendingWithdrawals} pending withdrawal{pendingWithdrawals === 1 ? "" : "s"}
+            </p>
           </div>
           <div className="rounded-lg border bg-card p-4">
             <div className="flex items-center gap-2">
@@ -400,85 +436,138 @@ export function PendingTasksPage() {
           </div>
         </div>
 
-        {/* Summary cards grid */}
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
-          {resolvedCards.map((c) => {
-            const isWarning = c.count > 0;
-            const tone = isWarning ? "warning" : "success";
-            const accentColor = tone === "warning" ? "#d97706" : "#059669";
-            const info = routeInfo[c.id] ?? { label: c.viewId };
-            const moduleEnabled = !info.moduleId || isModuleEnabledSafe(runtime, info.moduleId);
-            return (
-              <button
-                key={c.id}
-                type="button"
-                onClick={() => { if (moduleEnabled) onCardClick(c); }}
-                disabled={!moduleEnabled}
-                aria-disabled={!moduleEnabled}
-                title={!moduleEnabled ? `Enable the "${info.moduleId}" module to manage this queue` : undefined}
-                className={cn(
-                  "group relative overflow-hidden rounded-lg border bg-card p-4 text-left transition-all",
-                  moduleEnabled
-                    ? "hover:shadow-md hover:-translate-y-0.5"
-                    : "cursor-not-allowed opacity-55",
-                  moduleEnabled && isWarning
-                    ? "border-amber-500/40 hover:border-amber-500/60"
-                    : moduleEnabled
-                    ? "border-emerald-500/40 hover:border-emerald-500/60"
-                    : "border-border",
-                )}
-                aria-label={
-                  moduleEnabled
-                    ? `${c.label}: ${c.count} pending. Click to view.`
-                    : `${c.label}: ${c.count} pending. The ${info.moduleId} module is not enabled for this tenant.`
-                }
-              >
-                <span className="absolute inset-y-0 left-0 w-1" style={{ background: accentColor }} />
-                <div className="flex items-start justify-between pl-2">
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
-                      <div
-                        className="rounded-md p-1.5"
-                        style={{
-                          background: isWarning
-                            ? "rgba(217, 119, 6, 0.12)"
-                            : "rgba(5, 150, 105, 0.12)",
-                        }}
-                      >
-                        <c.icon
-                          className="h-4 w-4"
-                          style={{ color: accentColor }}
-                        />
-                      </div>
-                      <p className="truncate text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-                        {c.label}
-                      </p>
-                    </div>
-                    <p className="mt-2 text-3xl font-bold tabular-nums" style={{ color: accentColor }}>
-                      {c.count}
-                    </p>
-                    <p className="mt-0.5 text-xs text-muted-foreground">{c.description}</p>
-                  </div>
-                  <ArrowRight
-                    className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5"
-                  />
-                </div>
-                <div className="mt-3 pl-2 text-[11px] font-medium text-muted-foreground/80">
-                  {!moduleEnabled
-                    ? `Module "${info.moduleId}" not enabled`
-                    : `Opens ${info.label} →`}
-                </div>
-              </button>
-            );
-          })}
+        {/* Queue filter bar */}
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-card px-3 py-2.5">
+          <div className="flex items-center gap-1.5" role="group" aria-label="Filter pending queues">
+            <Button
+              size="sm"
+              variant={!onlyActionable ? "default" : "outline"}
+              className="h-7 px-2.5 text-xs"
+              onClick={() => setOnlyActionable(false)}
+            >
+              All Queues ({resolvedCards.length})
+            </Button>
+            <Button
+              size="sm"
+              variant={onlyActionable ? "default" : "outline"}
+              className="h-7 px-2.5 text-xs"
+              onClick={() => setOnlyActionable(true)}
+            >
+              Needs Action ({actionableQueueCount})
+            </Button>
+          </div>
+          <div className="relative w-full sm:w-64">
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={queueQuery}
+              onChange={(e) => setQueueQuery(e.target.value)}
+              placeholder="Filter operational queues…"
+              aria-label="Filter operational queues"
+              className="h-8 pl-8 text-xs"
+            />
+          </div>
         </div>
+
+        {/* Summary cards grid */}
+        {visibleCards.length === 0 ? (
+          <div className="rounded-lg border bg-card p-8 text-center">
+            <p className="text-sm font-medium text-foreground">No queues match your current filter</p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              {onlyActionable
+                ? "All filtered operational queues are currently clear."
+                : "Try adjusting your search query."}
+            </p>
+            <Button
+              size="sm"
+              variant="outline"
+              className="mt-3 h-7 text-xs"
+              onClick={() => {
+                setOnlyActionable(false);
+                setQueueQuery("");
+              }}
+            >
+              Reset filters
+            </Button>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
+            {visibleCards.map((c) => {
+              const isWarning = c.count > 0;
+              const tone = isWarning ? "warning" : "success";
+              const accentColor = tone === "warning" ? "#d97706" : "#059669";
+              const info = routeInfo[c.id] ?? { label: c.viewId };
+              const moduleEnabled = !info.moduleId || isModuleEnabledSafe(runtime, info.moduleId);
+              return (
+                <button
+                  key={c.id}
+                  type="button"
+                  onClick={() => { if (moduleEnabled) onCardClick(c); }}
+                  disabled={!moduleEnabled}
+                  aria-disabled={!moduleEnabled}
+                  title={!moduleEnabled ? `Enable the "${info.moduleId}" module to manage this queue` : undefined}
+                  className={cn(
+                    "group relative overflow-hidden rounded-lg border bg-card p-4 text-left transition-all",
+                    moduleEnabled
+                      ? "hover:shadow-md hover:-translate-y-0.5"
+                      : "cursor-not-allowed opacity-55",
+                    moduleEnabled && isWarning
+                      ? "border-amber-500/40 hover:border-amber-500/70"
+                      : moduleEnabled
+                      ? "border-border hover:border-emerald-500/60"
+                      : "border-border",
+                  )}
+                  aria-label={
+                    moduleEnabled
+                      ? `${c.label}: ${c.count} pending. Click to view.`
+                      : `${c.label}: ${c.count} pending. The ${info.moduleId} module is not enabled for this tenant.`
+                  }
+                >
+                  <div className="flex items-start justify-between">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2">
+                        <div
+                          className="rounded-md p-1.5"
+                          style={{
+                            background: isWarning
+                              ? "rgba(217, 119, 6, 0.12)"
+                              : "rgba(5, 150, 105, 0.12)",
+                          }}
+                        >
+                          <c.icon
+                            className="h-4 w-4"
+                            style={{ color: accentColor }}
+                          />
+                        </div>
+                        <p className="truncate text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                          {c.label}
+                        </p>
+                      </div>
+                      <p className="mt-2 text-3xl font-bold tabular-nums" style={{ color: accentColor }}>
+                        {c.count}
+                      </p>
+                      <p className="mt-0.5 text-xs text-muted-foreground">{c.description}</p>
+                    </div>
+                    <ArrowRight
+                      className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5"
+                    />
+                  </div>
+                  <div className="mt-3 text-[11px] font-medium text-muted-foreground/80">
+                    {!moduleEnabled
+                      ? `Module "${info.moduleId}" not enabled`
+                      : `Opens ${info.label} →`}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        )}
 
         {/* Forecast + Recent Activity side-by-side */}
         <div className="grid gap-4 lg:grid-cols-2">
           <div className="rounded-lg border bg-card p-4">
             <div className="mb-3 flex items-center gap-2">
               <TrendingUp className="h-4 w-4 text-emerald-600" />
-              <p className="text-sm font-medium">Withdrawal forecast (illustrative projection)</p>
+              <p className="text-sm font-medium">Weekly Payout Projection</p>
             </div>
             <BarSeries
               data={forecast}
@@ -489,7 +578,7 @@ export function PendingTasksPage() {
               formatValue={(v) => formatCurrency(v, currency)}
             />
             <p className="mt-2 text-xs text-muted-foreground">
-              Illustrative projection (demo): scaled from {pendingWithdrawals} pending withdrawal{pendingWithdrawals === 1 ? "" : "s"}. Not a historical distribution.
+              Scaled from {pendingWithdrawals} pending withdrawal{pendingWithdrawals === 1 ? "" : "s"} in the active queue.
             </p>
           </div>
 
@@ -504,7 +593,7 @@ export function PendingTasksPage() {
                 <p className="text-xs">No recent activity.</p>
               </div>
             ) : (
-              <ol className="relative flex flex-col gap-3">
+              <ol className="relative flex flex-col gap-2">
                 {recentActivity.map((a, i) => {
                   const Icon = a.icon;
                   const toneColor =
@@ -516,26 +605,35 @@ export function PendingTasksPage() {
                       ? "#059669"
                       : "#4a7c59";
                   return (
-                    <li key={a.id} className="relative flex gap-3">
+                    <li key={a.id} className="relative">
                       {i < recentActivity.length - 1 ? (
                         <span
-                          className="absolute left-[15px] top-7 h-[calc(100%-12px)] w-px bg-border"
+                          className="pointer-events-none absolute left-[21px] top-8 h-[calc(100%-10px)] w-px bg-border"
                           aria-hidden="true"
                         />
                       ) : null}
-                      <div
-                        className="relative z-10 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border"
-                        style={{ borderColor: `${toneColor}40`, background: `${toneColor}10` }}
+                      <button
+                        type="button"
+                        onClick={() => navigate(a.viewId, a.params)}
+                        className="group flex w-full items-start gap-3 rounded-md p-1.5 text-left transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       >
-                        <Icon className="h-3.5 w-3.5" style={{ color: toneColor }} />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-baseline justify-between gap-2">
-                          <p className="truncate text-sm font-medium text-foreground">{a.title}</p>
-                          <span className="shrink-0 text-[10px] text-muted-foreground">{a.time}</span>
+                        <div
+                          className="relative z-10 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border"
+                          style={{ borderColor: `${toneColor}40`, background: `${toneColor}10` }}
+                        >
+                          <Icon className="h-3.5 w-3.5" style={{ color: toneColor }} />
                         </div>
-                        <p className="mt-0.5 text-xs text-muted-foreground">{a.summary}</p>
-                      </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-baseline justify-between gap-2">
+                            <p className="truncate text-sm font-medium text-foreground group-hover:text-primary">
+                              {a.title}
+                            </p>
+                            <span className="shrink-0 text-[10px] text-muted-foreground">{a.time}</span>
+                          </div>
+                          <p className="mt-0.5 text-xs text-muted-foreground">{a.summary}</p>
+                        </div>
+                        <ArrowRight className="mt-1 h-3.5 w-3.5 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
+                      </button>
                     </li>
                   );
                 })}
@@ -545,8 +643,7 @@ export function PendingTasksPage() {
         </div>
 
         <p className="text-xs text-muted-foreground">
-          Counts reflect KYC and payout decisions in the current session (subscribed to live stores). Click a card to open
-          the related queue. The withdrawal forecast is an illustrative demo projection, not a historical distribution.
+          Counts reflect live KYC, payout, and intake decisions in the current session. Click any queue card or activity item to jump straight into its workflow.
         </p>
       </PageContent>
     </Page>

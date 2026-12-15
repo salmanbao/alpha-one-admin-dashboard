@@ -15,9 +15,10 @@ import { healthOf, tenantHealthScore, tenantForecast } from "@/lib/platform/tena
 import { PLATFORM_FACTS } from "@/lib/platform/operations-signals";
 import { readIncidents, effectiveSeverity } from "@/lib/platform/incident-center-store";
 import { computeLiveQueueRollup } from "@/lib/platform/fleet-governance";
-import { getTenantKyc, getTenantBreaches, getTenantPayouts, getTenantTickets } from "@/lib/platform/mock-data";
+import { getTenantKyc, getTenantBreaches, getTenantPayouts, getTenantTickets, getTenantTraders } from "@/lib/platform/mock-data";
 import { timeAgo } from "@/hooks/use-countdown";
-import { listOpenTasks, startTask } from "@/lib/platform/pending-tasks-store";
+import { listOpenTasks, startTask, reviewTask, usePendingTasksVersion } from "@/lib/platform/pending-tasks-store";
+import { computeFleetTraderCount, formatAgeHours } from "@/lib/platform/dashboard-flow-helpers";
 import { listAnnouncements } from "@/lib/platform/announcements-store";
 import { readJobOverrides, useJobOverrides } from "@/lib/platform/jobs-store";
 import { usePlans } from "@/lib/platform/plan-catalog-store";
@@ -48,6 +49,7 @@ export function SuperAdminOverviewPage() {
   const plans = usePlans();
   const consoleStore = useConsoleStore();
   const jobs = useJobOverrides();
+  usePendingTasksVersion();
   
   // --- Z0-Z1: Header & Alert Strip ---
   const incidentState = data.incidentState || { overrides: {}, acks: {} };
@@ -77,16 +79,18 @@ export function SuperAdminOverviewPage() {
 
   // --- Z2: KPI Band ---
   const tenants = data.tenants || [];
+  const firmTenants = useMemo(() => tenants.filter((t: any) => t.id !== "platform"), [tenants]);
   const mrrValue = data.mrrValue || 
-    tenants.reduce((sum: number, t: any) => {
+    firmTenants.reduce((sum: number, t: any) => {
       const plan = plans.find((p: any) => p.id === t.plan);
       return sum + (plan ? plan.priceMonthly : 0);
     }, 0);
-  const activeCount = tenants.filter((t: any) => t.status === "active").length;
+  const activeCount = firmTenants.filter((t: any) => t.status === "active").length;
 
-  const totalTraders = useMemo(() => {
-    return tenants.reduce((s: number, t: any) => s + (t.traderCount || 0), 0);
-  }, [tenants]);
+  const totalTraders = useMemo(
+    () => computeFleetTraderCount(firmTenants, getTenantTraders),
+    [firmTenants],
+  );
 
   // Pending Approvals - bind to approval-center store (D02)
   const pendingApprovals = consoleStore.approvals?.filter((a: any) => a.status === "pending_approval").length ?? 0;
@@ -193,12 +197,12 @@ export function SuperAdminOverviewPage() {
   }, [tenants]);
 
   const handleExportPlatformReport = () => {
-    const rows = tenants.map((t: any) => ({
+    const rows = firmTenants.map((t: any) => ({
       id: t.id,
       name: t.name,
       status: t.status,
       plan: t.plan,
-      traders: t.traderCount ?? 0,
+      traders: getTenantTraders(t.id).length,
       health: healthOf(t),
       healthScore: tenantHealthScore(t).score,
       enabledModules: (t.enabledModules ?? []).join("; "),
@@ -389,6 +393,7 @@ export function SuperAdminOverviewPage() {
             tone="positive"
             delta={5}
             deltaLabel={range}
+            onClick={() => navigate("tenants")}
           />
           <MetricCard
             label="Fleet Traders"
@@ -397,6 +402,7 @@ export function SuperAdminOverviewPage() {
             tone="positive"
             delta={2}
             deltaLabel={range}
+            onClick={() => navigate("tenant-health")}
           />
           <MetricCard
             label="Platform MRR"
@@ -405,14 +411,16 @@ export function SuperAdminOverviewPage() {
             tone="positive"
             delta={12}
             deltaLabel={range}
+            onClick={() => navigate("platform-financials")}
           />
           <MetricCard
             label="Open Queues"
-            value={(data.pendingTasks?.length || 0) + criticalHigh.length}
+            value={liveQueues.kyc.count + liveQueues.risk.count + liveQueues.payouts.count + liveQueues.support.count}
             icon={AlertTriangle}
             tone="warning"
             delta={-3}
             deltaLabel={range}
+            onClick={() => navigate("cross-tenant-queues")}
           />
           <MetricCard
             label="Pending Approvals"
@@ -421,6 +429,7 @@ export function SuperAdminOverviewPage() {
             tone="warning"
             delta={0}
             deltaLabel={range}
+            onClick={() => navigate("approval-center")}
           />
           <MetricCard
             label="Failed Jobs 24h"
@@ -429,16 +438,26 @@ export function SuperAdminOverviewPage() {
             tone="negative"
             delta={-8}
             deltaLabel={range}
+            onClick={() => navigate("jobs-dashboard")}
           />
         </div>
         )}
 
         {/* Z3: Work Queues and Pending Tasks */}
         <div className="grid gap-4 md:grid-cols-2">
-          {/* Left: Cross-Tenant Operations - with counts, age, SLA chips (D16) */}
+          {/* Left: Cross-Tenant Operations - with counts, clean aging, and SLA status */}
           <Card>
             <CardHeader className="pb-2">
-              <span className="text-sm font-semibold">Cross-Tenant Operations</span>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-sm font-semibold">Cross-Tenant Operations</span>
+                <button
+                  type="button"
+                  onClick={() => navigate("cross-tenant-queues")}
+                  className="text-xs font-medium text-primary hover:underline"
+                >
+                  Open queue triage
+                </button>
+              </div>
             </CardHeader>
             <CardContent className="space-y-3">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -453,29 +472,39 @@ export function SuperAdminOverviewPage() {
                     <button
                       type="button"
                       key={q.id}
-                      className="text-left p-3 rounded-lg border bg-card hover:bg-muted/50 transition-colors"
+                      className="text-left p-3 rounded-lg border bg-card hover:border-primary/40 hover:bg-muted/40 transition-colors"
                       onClick={() => navigate("cross-tenant-queues", { queue: q.id })}
                     >
-                      <div className="flex items-center gap-2 mb-1.5">
-                        <QIcon className="h-4 w-4 text-muted-foreground" />
-                        <span className="text-sm font-medium">{q.label}</span>
+                      <div className="flex items-center justify-between gap-2 mb-2">
+                        <span className="flex items-center gap-2 text-sm font-medium text-foreground">
+                          <QIcon className="h-4 w-4 text-muted-foreground" />
+                          {q.label}
+                        </span>
+                        <span className="font-mono text-base font-semibold text-foreground tabular-nums">
+                          {q.metric.count}
+                        </span>
                       </div>
-                      <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                        <span className="font-semibold text-foreground tabular-nums">{q.metric.count}</span>
-                        <span>items</span>
-                        <Badge variant="secondary" className="tabular-nums">Oldest: {q.metric.oldestHours}h</Badge>
-                        {q.metric.slaBreached ? (
-                          <Badge variant="destructive">SLA Breach</Badge>
-                        ) : (
-                          <Badge variant="outline" className="text-emerald-600 dark:text-emerald-400 border-emerald-500/30">SLA OK</Badge>
-                        )}
+                      <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                        <span className="tabular-nums">
+                          Oldest: <strong className="font-medium text-foreground">{formatAgeHours(q.metric.oldestHours)}</strong>
+                        </span>
+                        <span
+                          className={cn(
+                            "font-medium",
+                            q.metric.slaBreached
+                              ? "text-rose-600 dark:text-rose-400"
+                              : "text-emerald-700 dark:text-emerald-400",
+                          )}
+                        >
+                          {q.metric.slaBreached ? "SLA breach" : "Within SLA"}
+                        </span>
                       </div>
                     </button>
                   );
                 })}
               </div>
               <p className="text-xs text-muted-foreground">
-                Unified queue roll-up across every tenant — triage systemic issues from one place.
+                Unified queue roll-up across every tenant — click any queue to triage tenant backlogs.
               </p>
             </CardContent>
           </Card>
@@ -483,34 +512,66 @@ export function SuperAdminOverviewPage() {
           {/* Right: Pending Tasks */}
           <Card>
             <CardHeader className="pb-2">
-              <span className="text-sm font-semibold">Pending Tasks</span>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-sm font-semibold">Pending Tasks</span>
+                <button
+                  type="button"
+                  onClick={() => navigate("pending-tasks")}
+                  className="text-xs font-medium text-primary hover:underline"
+                >
+                  View all ({openTasks.length})
+                </button>
+              </div>
             </CardHeader>
             <CardContent className="space-y-3">
               {topTasks.length > 0 ? (
                 <div className="space-y-2">
                   {topTasks.map((task: any) => (
-                    <div key={task.id} className="flex items-center gap-3 p-2 rounded bg-muted hover:bg-primary/5 transition">
-                      <span className={`badge ${traderStatusTone(task.priority)} mr-1`}>
+                    <div key={task.id} className="flex items-center gap-3 rounded-lg border border-border/60 bg-muted/30 px-3 py-2 transition-colors hover:bg-muted/60">
+                      <StatusBadge
+                        tone={
+                          task.priority === "urgent"
+                            ? "danger"
+                            : task.priority === "high"
+                              ? "warning"
+                              : task.priority === "medium"
+                                ? "info"
+                                : "muted"
+                        }
+                      >
                         {task.priority}
-                      </span>
-                      <div className="flex-1">
-                        <p className="font-medium truncate">{task.title}</p>
-                        <p className="text-xs text-muted-foreground">{task.description}</p>
+                      </StatusBadge>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-medium text-foreground">{task.title}</p>
+                        <p className="truncate text-xs text-muted-foreground">{task.description}</p>
                       </div>
-                      <Button size="sm" variant="ghost" onClick={() => { navigate(task.route); startTask(task.id); }}>
-                        Act
-                      </Button>
+                      <div className="flex shrink-0 items-center gap-1">
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground"
+                          onClick={() => reviewTask(task.id)}
+                          title="Mark reviewed"
+                        >
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-7 px-2.5 text-xs"
+                          onClick={() => { startTask(task.id); navigate(task.route); }}
+                        >
+                          Act
+                        </Button>
+                      </div>
                     </div>
                   ))}
                 </div>
               ) : (
-                <p className="text-sm text-muted-foreground">
-                  No pending tasks. All clear.
+                <p className="py-6 text-center text-sm text-muted-foreground">
+                  No pending tasks — operations inbox is clear.
                 </p>
               )}
-              <Button size="sm" variant="link" onClick={() => navigate("pending-tasks")}>
-                View all {openTasks.length} tasks
-              </Button>
             </CardContent>
           </Card>
         </div>
@@ -650,22 +711,31 @@ export function SuperAdminOverviewPage() {
         </div>
 
         {/* Z6: Governance Feed and Announcements */}
-        <div className="grid grid-cols-1 gap-6">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
           {/* Audit Feed — real audit rows from the console store (D08) */}
           <Card>
             <CardHeader className="pb-2">
-              <span className="text-sm font-medium">Platform Audit</span>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-sm font-medium">Platform Audit</span>
+                <button
+                  type="button"
+                  onClick={() => navigate("platform-audit")}
+                  className="text-xs font-medium text-primary hover:underline"
+                >
+                  View audit log
+                </button>
+              </div>
             </CardHeader>
             <CardContent className="space-y-2 text-sm">
               {consoleStore.audit.length > 0 ? (
-                <div className="space-y-2">
-                  {consoleStore.audit.slice(0, 8).map((audit) => (
-                    <div key={audit.id} className="flex items-center gap-2 p-1 rounded bg-muted hover:bg-primary/5 transition">
-                      <span className="text-[10px] font-medium">{audit.actor}</span>
-                      <span className="text-[10px] text-muted-foreground ml-2 flex-1 truncate">
+                <div className="space-y-1.5">
+                  {consoleStore.audit.slice(0, 6).map((audit) => (
+                    <div key={audit.id} className="flex items-center gap-2 rounded-md border border-border/50 bg-muted/30 px-2.5 py-1.5 text-xs">
+                      <span className="font-medium text-foreground">{audit.actor}</span>
+                      <span className="flex-1 truncate font-mono text-[11px] text-muted-foreground">
                         {audit.action}
                       </span>
-                      <span className="text-[10px] text-muted-foreground shrink-0">
+                      <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">
                         {timeAgo(audit.at)}
                       </span>
                     </div>
@@ -674,64 +744,67 @@ export function SuperAdminOverviewPage() {
               ) : (
                 <p className="text-muted-foreground">No audit entries</p>
               )}
-              <Button size="sm" variant="link" onClick={() => navigate("platform-audit")}>
-                View audit log
-              </Button>
             </CardContent>
           </Card>
 
           {/* Announcements */}
           <Card>
             <CardHeader className="pb-2">
-              <span className="text-sm font-medium">Announcements</span>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-sm font-medium">Announcements</span>
+                <button
+                  type="button"
+                  onClick={() => navigate("announcements")}
+                  className="text-xs font-medium text-primary hover:underline"
+                >
+                  Manage announcements
+                </button>
+              </div>
             </CardHeader>
             <CardContent className="space-y-2 text-sm">
               {visibleAnnouncements.length > 0 ? (
-                <div className="space-y-2">
+                <div className="space-y-1.5">
                   {visibleAnnouncements.map((ann: any) => (
-                    <div key={ann.id} className="flex items-start gap-2 p-1 rounded bg-muted hover:bg-primary/5 transition">
-                      <AlertTriangle className="mt-0.5 h-3 w-3" />
-                      <div className="flex-1">
-                        <p className="font-medium truncate">{ann.title}</p>
-                        <p className="text-[10px] text-muted-foreground">
-                          {ann.start} — {ann.scope}
+                    <div key={ann.id} className="flex items-start gap-2 rounded-md border border-border/50 bg-muted/30 px-2.5 py-2">
+                      <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-xs font-medium text-foreground">{ann.title}</p>
+                        <p className="text-[11px] text-muted-foreground">
+                          {ann.start} · {ann.scope}
                         </p>
                       </div>
                     </div>
                   ))}
                 </div>
               ) : (
-                <p className="text-muted-foreground">No announcements</p>
+                <p className="text-muted-foreground">No active announcements</p>
               )}
-              <Button size="sm" variant="link" onClick={() => navigate("announcements")}>
-                Manage announcements
-              </Button>
             </CardContent>
           </Card>
         </div>
 
-        {/* Z7: Footer Quick Links - all wired (D10) */}
-        <div className="mt-8 text-center">
-          <p className="text-xs text-muted-foreground mb-3">Quick Links</p>
-          <div className="inline-flex gap-4">
-            <Button size="sm" variant="outline" onClick={() => navigate("getting-started")}>
+        {/* Z7: Footer Quick Links - responsive wrap */}
+        <div className="mt-4 border-t border-border/60 pt-5 text-center">
+          <p className="mb-2.5 text-xs font-medium text-muted-foreground">Quick Links</p>
+          <div className="flex flex-wrap justify-center gap-2">
+            <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => navigate("getting-started")}>
               Getting Started
             </Button>
-            <Button size="sm" variant="outline" onClick={() => navigate("platform-architecture")}>
+            <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => navigate("platform-architecture")}>
               Platform Architecture
             </Button>
-            <Button size="sm" variant="outline" onClick={() => navigate("support-assist")}>
+            <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => navigate("support-assist")}>
               Support Assist
             </Button>
-            <Button size="sm" variant="outline" onClick={() => navigate("knowledge-base")}>
+            <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => navigate("knowledge-base")}>
               Knowledge Base
             </Button>
-            <Button size="sm" variant="outline" onClick={() => navigate("changelog")}>
+            <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => navigate("changelog")}>
               What&apos;s New
             </Button>
           </div>
-          <p className="mt-4 text-xs text-muted-foreground">
-            {PLATFORM_FACTS.platformVersion} · us-east-1 · support@alpha1.io
+          <p className="mt-3 text-xs text-muted-foreground">
+            Primary region: us-east-1 · support@alpha1.io
           </p>
         </div>
       </PageContent>

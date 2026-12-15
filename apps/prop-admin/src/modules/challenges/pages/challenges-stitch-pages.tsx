@@ -70,6 +70,7 @@ import {
   useChallengeOverrideVersion,
 } from "@/modules/challenges/challenge-override-store";
 import { emitLifecycle } from "@pfaas/lifecycle";
+import { filterChallenges, type ChallengeStatusFilter } from "@/lib/platform/prop-flow-helpers";
 
 function formatChallengePhase(phase: string): string {
   return phase.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
@@ -152,6 +153,8 @@ export function ChallengesOverviewStitchPage() {
   const [payoutAmount, setPayoutAmount] = React.useState("4800");
   const [payoutMethod, setPayoutMethod] = React.useState("Bank Transfer");
   const [payoutNote, setPayoutNote] = React.useState("");
+  const [searchQuery, setSearchQuery] = React.useState("");
+  const [statusFilter, setStatusFilter] = React.useState<ChallengeStatusFilter>("all");
 
   const closeFail = () => {
     setFailTarget(null);
@@ -218,6 +221,12 @@ export function ChallengesOverviewStitchPage() {
 
   const active = challenges.filter((c) => c.status === "in-progress");
   const passed = challenges.filter((c) => c.status === "passed" || c.status === "funded");
+  const failed = challenges.filter((c) => c.status === "failed");
+  const visibleChallenges = filterChallenges(
+    challenges.map((c) => ({ ...c, planName: c.name })),
+    searchQuery,
+    statusFilter,
+  );
 
   return (
     <div className="flex flex-col gap-6">
@@ -231,7 +240,7 @@ export function ChallengesOverviewStitchPage() {
       <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StitchKpi label="Active" value={active.length} icon="trending_up" hint="Click to open the active queue" onClick={() => navigate("challenges-active")} />
         <StitchKpi label="Passed" value={passed.length} tone="positive" icon="workspace_premium" hint="Eligible for funding or payout" onClick={() => navigate("challenges-passed")} />
-        <StitchKpi label="Failed" value={challenges.filter((c) => c.status === "failed").length} tone="negative" icon="trending_down" hint="Review re-engagement options" onClick={() => navigate("challenges-failed")} />
+        <StitchKpi label="Failed" value={failed.length} tone="negative" icon="trending_down" hint="Review re-engagement options" onClick={() => navigate("challenges-failed")} />
         <StitchKpi label="Avg Progress" value={`${Math.round(challenges.reduce((s, c) => s + c.progressPct, 0) / Math.max(1, challenges.length))}%`} icon="speed" hint="Across active challenges" />
       </section>
 
@@ -249,10 +258,41 @@ export function ChallengesOverviewStitchPage() {
       </div>
 
       <StitchCard className="p-0">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-sfc-high/60 px-4 py-3">
+          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter challenges by status">
+            {([
+              { id: "all", label: `All (${challenges.length})` },
+              { id: "in-progress", label: `In Progress (${active.length})` },
+              { id: "passed", label: `Passed / Funded (${passed.length})` },
+              { id: "failed", label: `Failed (${failed.length})` },
+            ] as const).map((tab) => (
+              <StitchButton
+                key={tab.id}
+                variant={statusFilter === tab.id ? "primary" : "surface"}
+                className="h-7 px-2.5 text-xs"
+                onClick={() => setStatusFilter(tab.id)}
+              >
+                {tab.label}
+              </StitchButton>
+            ))}
+          </div>
+          <div className="flex items-center gap-2">
+            <Input
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search trader, plan, or phase…"
+              aria-label="Search challenges"
+              className="h-8 w-56 text-xs"
+            />
+            <span className="text-[11px] font-medium text-ink-variant tabular-nums">
+              {visibleChallenges.length} shown
+            </span>
+          </div>
+        </div>
         <StitchTable
           keyOf={(c) => c.id}
           onRowClick={(c) => openPanel("challenge-edit", { id: c.id })}
-          rows={challenges.slice(0, 12)}
+          rows={visibleChallenges}
           columns={[
             { header: "Trader", cell: (c) => <span className="font-semibold text-ink">{c.traderName}</span> },
             { header: "Challenge", cell: (c) => c.name },

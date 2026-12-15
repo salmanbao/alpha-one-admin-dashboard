@@ -70,6 +70,8 @@ export interface IncidentCenterState {
   overrides: Record<string, IncidentOverrides>;
   /** Per-provider correlation acknowledgements (UC-P4). */
   acks: Record<string, CorrelationAck>;
+  /** Operator-declared incidents persisted alongside seed incidents. */
+  customIncidents?: Incident[];
 }
 
 /* ------------------------------------------------------------------ */
@@ -147,7 +149,7 @@ const SEED_INCIDENTS: Incident[] = [
   },
 ];
 
-const DEFAULT_STATE: IncidentCenterState = { overrides: {}, acks: {} };
+const DEFAULT_STATE: IncidentCenterState = { overrides: {}, acks: {}, customIncidents: [] };
 
 /* ------------------------------------------------------------------ */
 /* Persistence                                                         */
@@ -164,6 +166,7 @@ function readRaw(): IncidentCenterState {
     return {
       overrides: p.overrides && typeof p.overrides === "object" ? p.overrides : {},
       acks: p.acks && typeof p.acks === "object" ? p.acks : {},
+      customIncidents: Array.isArray(p.customIncidents) ? p.customIncidents : [],
     };
   } catch {
     return DEFAULT_STATE;
@@ -208,9 +211,53 @@ export function useIncidentCenter(): IncidentCenterState {
   return JSON.parse(raw) as IncidentCenterState;
 }
 
-/** The seed incidents (module const — read-only source of truth). */
+/** All incidents (newly declared operator incidents + seed incidents). */
 export function readIncidents(): Incident[] {
-  return SEED_INCIDENTS.map((i) => ({ ...i }));
+  const custom = readRaw().customIncidents ?? [];
+  return [...custom.map((i) => ({ ...i })), ...SEED_INCIDENTS.map((i) => ({ ...i }))];
+}
+
+export interface CreateIncidentInput {
+  title: string;
+  severity: Exclude<IncidentSeverity, "resolved">;
+  affectedTenantIds: string[];
+  affectedServices: string[];
+  currentImpact: string;
+  owner: string;
+  providerId?: string;
+  runbook?: string;
+}
+
+/** Declare and persist a new incident + write a Platform Audit row. */
+export function createIncident(input: CreateIncidentInput, actor: string): Incident {
+  const state = readRaw();
+  const existing = state.customIncidents ?? [];
+  const nextNum = SEED_INCIDENTS.length + existing.length + 1;
+  const incident: Incident = {
+    id: `INC-${String(nextNum).padStart(3, "0")}`,
+    title: input.title.trim(),
+    severity: input.severity,
+    affectedTenantIds: input.affectedTenantIds.length > 0 ? input.affectedTenantIds : ["tenant-alpha"],
+    providerId: input.providerId || undefined,
+    affectedServices: input.affectedServices.length > 0 ? input.affectedServices : ["api-gateway"],
+    started: "Just now",
+    currentImpact: input.currentImpact.trim() || "Investigating customer impact.",
+    owner: input.owner,
+    runbook: input.runbook?.trim() || "RB-OPS-001",
+    relatedAlerts: [`ALT-${nextNum}01 (Operator declared)`],
+  };
+  writeRaw({
+    ...state,
+    customIncidents: [incident, ...existing],
+  });
+  recordAudit({
+    actor,
+    action: "console.declare_incident",
+    target: incident.id,
+    severity: input.severity === "critical" ? "critical" : "warning",
+    detail: `Declared ${input.severity} incident ${incident.id}: ${incident.title}`,
+  });
+  return incident;
 }
 
 /* ------------------------------------------------------------------ */

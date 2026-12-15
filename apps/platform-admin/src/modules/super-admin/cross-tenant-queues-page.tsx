@@ -35,13 +35,10 @@ import {
   ShieldAlert,
   Wallet,
   AlertTriangle,
-  CheckCircle,
-  Clock,
-  RefreshCw,
+  ArrowUpRight,
 } from "lucide-react";
-import { LineSeries } from "@/components/platform/charts";
+import { computeOldestQueueAgeHours, formatAgeHours } from "@/lib/platform/dashboard-flow-helpers";
 import { cn } from "@/lib/utils";
-import { useEffect } from "react";
 
 function parseParams(params: Record<string, string>): { queue?: string } {
   return {
@@ -76,6 +73,8 @@ export function CrossTenantQueuesPage() {
   )
     ? queueParam
     : undefined;
+
+  const [slaFilter, setSlaFilter] = useState<"all" | "breached" | "ok">("all");
 
   // Sync the filter back to the URL (§51) — clearing it drops the param.
   const setQueueFilter = (value: string | undefined) => {
@@ -127,46 +126,16 @@ export function CrossTenantQueuesPage() {
                   (tk) => tk.status === "open",
                 );
 
-                const oldestKyc =
-                  kycItems.length > 0
-                    ? Math.floor(
-                        (Date.now() - new Date(kycItems[0].submittedAt).getTime()) /
-                          36e5,
-                      ) // hours
-                    : null;
-                const oldestRisk =
-                  riskItems.length > 0
-                    ? Math.floor(
-                        (Date.now() - new Date(riskItems[0].triggeredAt).getTime()) /
-                          36e5,
-                      ) // hours
-                    : null;
-                const oldestPayout =
-                  payoutItems.length > 0
-                    ? Math.floor(
-                        (Date.now() - new Date(payoutItems[0].createdAt).getTime()) /
-                          36e5,
-                      ) // hours
-                    : null;
-                const oldestSupport =
-                  supportItems.length > 0
-                    ? Math.floor(
-                        (Date.now() - new Date(supportItems[0].createdAt).getTime()) /
-                          36e5,
-                      ) // hours
-                    : null;
-
-                const oldestAge =
-                  [oldestKyc, oldestRisk, oldestPayout, oldestSupport]
-                    .filter((a): a is number => a != null)
-                    .reduce((a, b) => Math.min(a, b), Infinity) ?? null;
+                const oldestAge = computeOldestQueueAgeHours([
+                  ...kycItems.map((k) => k.submittedAt),
+                  ...riskItems.map((b) => b.triggeredAt),
+                  ...payoutItems.map((p) => p.createdAt),
+                  ...supportItems.map((tk) => tk.createdAt),
+                ]);
 
                 const slaWindows = { payouts: 24 }; // 24h payout SLA baseline
                 const slaBreached =
-                  oldestAge != null &&
-                  oldestAge > slaWindows["payouts"]
-                    ? true
-                    : false;
+                  oldestAge != null && oldestAge > slaWindows.payouts;
 
                 return {
                   tenant: t,
@@ -253,12 +222,20 @@ export function CrossTenantQueuesPage() {
       numeric: true,
       sortValue: (r) => r.payouts,
       cell: (r) => (
-        <span className={cn(
-          "font-mono tabular-nums",
-          r.payouts > QUEUE_THRESHOLDS.payoutsOverThreshold && "text-rose-600",
-        )}>
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            navigate("payout-operations", { tenant: r.tenant.id });
+          }}
+          className={cn(
+            "font-mono tabular-nums underline-offset-2 hover:underline",
+            r.payouts > QUEUE_THRESHOLDS.payoutsOverThreshold && "font-semibold text-rose-600 dark:text-rose-400",
+          )}
+          title={`Inspect ${r.tenant.name} payouts`}
+        >
           {r.payouts}
-        </span>
+        </button>
       ),
     },
     {
@@ -276,7 +253,7 @@ export function CrossTenantQueuesPage() {
       cell: (r) => (
         <span className={cn(
           "font-mono tabular-nums font-medium",
-          r.total > QUEUE_THRESHOLDS.kycOverThreshold && "text-rose-600",
+          r.total > QUEUE_THRESHOLDS.kycOverThreshold && "text-rose-600 dark:text-rose-400",
         )}>
           {r.total}
         </span>
@@ -286,15 +263,14 @@ export function CrossTenantQueuesPage() {
       key: "oldestAge",
       header: "Oldest",
       numeric: true,
-      sortValue: (r) => r.oldestAge ?? Infinity,
+      sortValue: (r) => r.oldestAge ?? -1,
       cell: (r) => {
-        if (r.oldestAge == null) return <span>—</span>;
+        if (r.oldestAge == null) return <span className="text-muted-foreground">—</span>;
         const hrs = r.oldestAge;
-        const label = hrs === 1 ? "1h" : `${hrs}h`;
-        const tone = hrs > QUEUE_THRESHOLDS.payoutsOverThreshold ? "warning" : "default";
+        const tone = hrs > 24 ? "warning" : "default";
         return (
-          <StatusBadge tone={tone} className="text-xs">
-            {label}
+          <StatusBadge tone={tone} className="text-xs tabular-nums">
+            {formatAgeHours(hrs)}
           </StatusBadge>
         );
       },
@@ -330,35 +306,66 @@ export function CrossTenantQueuesPage() {
     <Page>
       <PageHeader
         title="Cross-Tenant Queue Overview"
-        description="Monitor KYC, risk, payout and support queues across all tenants. Sort by total to find the most backlogged tenants."
+        description="Monitor KYC, risk, payout and support queues across all tenants. Click any tenant row or payout count to triage."
         icon={Inbox}
+        actions={
+          <Button size="sm" variant="outline" onClick={() => navigate("payout-operations")}>
+            Payout Operations <ArrowUpRight className="ml-1 h-3.5 w-3.5" />
+          </Button>
+        }
       />
       <PageContent>
-        {/* Status chip row — ?queue= filter, mirrors system-health pattern */}
-        <div className="grid gap-2 sm:grid-cols-5 mb-4">
-          {([
-            { id: "all", label: "All" },
-            { id: "kyc", label: "KYC" },
-            { id: "risk", label: "Risk" },
-            { id: "payouts", label: "Payouts" },
-            { id: "support", label: "Support" },
-          ] as const).map((tab) => {
-            const active = tab.id === "all" ? !queueFilter || queueFilter === "all" : queueFilter === tab.id;
-            return (
-              <Button
-                key={tab.id}
-                size="sm"
-                variant={active ? "default" : "outline"}
-                onClick={() => setQueueFilter(tab.id)}
+        {/* Status chip row — ?queue= filter + SLA filter */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {([
+              { id: "all", label: "All Queues" },
+              { id: "kyc", label: "KYC" },
+              { id: "risk", label: "Risk" },
+              { id: "payouts", label: "Payouts" },
+              { id: "support", label: "Support" },
+            ] as const).map((tab) => {
+              const active = tab.id === "all" ? !queueFilter || queueFilter === "all" : queueFilter === tab.id;
+              return (
+                <Button
+                  key={tab.id}
+                  size="sm"
+                  className="h-8 text-xs"
+                  variant={active ? "default" : "outline"}
+                  onClick={() => setQueueFilter(tab.id)}
+                >
+                  {tab.label}
+                </Button>
+              );
+            })}
+          </div>
+          <div className="flex items-center gap-1 rounded-md border bg-muted/40 p-0.5 text-xs">
+            {(
+              [
+                { id: "all", label: "All SLA" },
+                { id: "breached", label: "Breached" },
+                { id: "ok", label: "Within SLA" },
+              ] as const
+            ).map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                onClick={() => setSlaFilter(s.id)}
+                className={cn(
+                  "rounded px-2.5 py-1 transition-colors",
+                  slaFilter === s.id
+                    ? "bg-background font-medium text-foreground shadow-xs"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
               >
-                {tab.label}
-              </Button>
-            );
-          })}
+                {s.label}
+              </button>
+            ))}
+          </div>
         </div>
 
         {/* KPI row with filter-aware tone emphasis */}
-        <div className="grid gap-3 sm:grid-cols-4 mb-6">
+        <div className="grid gap-3 sm:grid-cols-4">
           <MetricCard
             label="KYC pending"
             value={totalKyc}
@@ -390,16 +397,21 @@ export function CrossTenantQueuesPage() {
         </div>
 
         <Card>
-          <CardContent className="pt-0">
+          <CardContent className="pt-4">
             <DataTable
               columns={cols}
               data={rows.filter((r) => {
-                if (!queueFilter || queueFilter === "all") return true;
-                return r[queueFilter as "kyc" | "risk" | "payouts" | "support"] > 0;
+                if (queueFilter && queueFilter !== "all") {
+                  if (r[queueFilter as "kyc" | "risk" | "payouts" | "support"] <= 0) return false;
+                }
+                if (slaFilter === "breached" && !r.slaBreached) return false;
+                if (slaFilter === "ok" && r.slaBreached) return false;
+                return true;
               })}
               rowKey={(r) => r.tenant.id}
               pageSize={10}
-              searchableText={(r) => r.tenant.name}
+              searchableText={(r) => `${r.tenant.name} ${r.tenant.plan}`}
+              searchPlaceholder="Search tenants by name or plan…"
               onRowClick={(row) =>
                 navigate("tenant-detail", { id: row.tenant.id })
               }
@@ -407,7 +419,6 @@ export function CrossTenantQueuesPage() {
           </CardContent>
         </Card>
 
-        {/* Aging & SLA columns replace fabricated trend charts (P0-3) */}
         {rows.length === 0 ? (
           <Card>
             <CardContent className="flex flex-col items-center gap-4 py-12">
@@ -424,9 +435,9 @@ export function CrossTenantQueuesPage() {
 
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle>Aging & SLA</CardTitle>
-            <CardDescription>
-              Oldest pending item age per tenant; SLA breach markers for payouts &gt;24h
+            <CardTitle className="text-sm">Aging &amp; SLA Summary</CardTitle>
+            <CardDescription className="text-xs">
+              Oldest pending item age per tenant; SLA breach markers for items &gt;24h
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-2">
@@ -439,21 +450,25 @@ export function CrossTenantQueuesPage() {
                     type="button"
                     key={r.tenant.id}
                     onClick={() => navigate("tenant-detail", { id: r.tenant.id })}
-                    className="rounded-lg border p-3 text-left text-xs transition hover:bg-muted/40"
+                    className="rounded-lg border p-3 text-left text-xs transition hover:border-primary/40 hover:bg-muted/40"
                   >
-                    <span className="font-medium text-foreground">
-                      {r.tenant.name}</span>
-                    <div className="mt-1 flex items-center gap-1.5">
-                      <StatusBadge
-                        tone={oldest > QUEUE_THRESHOLDS.payoutsOverThreshold ? "warning" : "default"}
+                    <span className="block truncate font-medium text-foreground">
+                      {r.tenant.name}
+                    </span>
+                    <div className="mt-1.5 flex items-center justify-between gap-1.5">
+                      <span className="font-mono text-muted-foreground tabular-nums">
+                        Oldest {formatAgeHours(oldest)}
+                      </span>
+                      <span
+                        className={cn(
+                          "font-medium",
+                          r.slaBreached
+                            ? "text-rose-600 dark:text-rose-400"
+                            : "text-emerald-700 dark:text-emerald-400",
+                        )}
                       >
-                        {oldest}h oldest
-                      </StatusBadge>
-                      {r.slaBreached && (
-                        <StatusBadge tone="danger">
-                          <AlertTriangle className="h-2.5 w-2.5" /> SLA
-                        </StatusBadge>
-                      )}
+                        {r.slaBreached ? "Breached" : "OK"}
+                      </span>
                     </div>
                   </button>
                 );

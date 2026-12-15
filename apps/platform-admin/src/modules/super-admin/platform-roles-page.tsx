@@ -17,12 +17,13 @@ import { useState, useMemo } from "react";
 import { useAsyncMock, mockAsync } from "@/lib/platform/async-mock";
 import { PageAsyncBoundary } from "@/components/platform/guards";
 import { usePlatform } from "@/lib/platform/platform-context";
-import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
+import { Page, PageHeader, PageContent } from "@/components/platform/page";
 import { StatusBadge } from "@/components/platform/status";
 import { SensitiveActionDialog } from "@/components/platform/sensitive-action-dialog";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import {
   permissionCatalog,
@@ -38,7 +39,9 @@ import {
   Edit2,
   Copy,
   CheckCircle2,
-  XCircle,
+  Lock,
+  Search,
+  ArrowUpRight,
 } from "lucide-react";
 
 export function PlatformRolesPage() {
@@ -56,11 +59,31 @@ export function PlatformRolesPage() {
   const platformPermissions = useMemo(() => permissionCatalog("platform"), []);
   const [selectedRole, setSelectedRole] = useState<string | null>(null);
   const [cloneTarget, setCloneTarget] = useState<StoredRole | null>(null);
+  const [roleSearch, setRoleSearch] = useState("");
+
+  const filteredRoles = useMemo(() => {
+    const q = roleSearch.trim().toLowerCase();
+    if (!q) return roles;
+    return roles.filter(
+      (r) =>
+        r.name.toLowerCase().includes(q) ||
+        r.description.toLowerCase().includes(q),
+    );
+  }, [roles, roleSearch]);
 
   const role = useMemo(
-    () => roles.find((r) => r.id === selectedRole) ?? roles[0],
-    [roles, selectedRole]
+    () => roles.find((r) => r.id === selectedRole) ?? filteredRoles[0] ?? roles[0],
+    [roles, filteredRoles, selectedRole]
   );
+
+  const grantedPermissionCount = useMemo(() => {
+    if (!role) return 0;
+    return platformPermissions.filter((perm) =>
+      role.permissions.some(
+        (p) => p === "*" || p === perm.id || (p.endsWith(".*") && perm.id.startsWith(p.replace(".*", ""))),
+      ),
+    ).length;
+  }, [role, platformPermissions]);
 
   return (
     <Page>
@@ -104,15 +127,24 @@ export function PlatformRolesPage() {
         <div className="grid gap-4 lg:grid-cols-3">
           {/* Role list */}
           <Card>
-            <CardHeader className="pb-2">
+            <CardHeader className="pb-2 space-y-2.5">
               <div className="flex items-center justify-between">
                 <h2 className="text-base font-semibold">Roles</h2>
-                <Badge variant="secondary" className="text-[10px]">{roles.length}</Badge>
+                <Badge variant="secondary" className="text-[10px]">{filteredRoles.length}</Badge>
+              </div>
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-muted-foreground" />
+                <Input
+                  value={roleSearch}
+                  onChange={(e) => setRoleSearch(e.target.value)}
+                  placeholder="Search roles…"
+                  className="h-8 pl-8 text-xs"
+                />
               </div>
             </CardHeader>
             <CardContent>
               <div className="space-y-1">
-                {roles.map((r) => (
+                {filteredRoles.map((r) => (
                   <button
                     key={r.id}
                     onClick={() => setSelectedRole(r.id)}
@@ -133,12 +165,15 @@ export function PlatformRolesPage() {
                       <p className="text-[11px] text-muted-foreground">{r.assignedUsers} users</p>
                     </div>
                     {r.builtIn ? (
-                      <XCircle className="h-4 w-4 text-muted-foreground" aria-label="Built-in, immutable" />
+                      <Lock className="h-3.5 w-3.5 text-muted-foreground" aria-label="Built-in, immutable" />
                     ) : (
                       <CheckCircle2 className="h-4 w-4 text-emerald-500" aria-label="Editable" />
                     )}
                   </button>
                 ))}
+                {filteredRoles.length === 0 && (
+                  <p className="py-6 text-center text-xs text-muted-foreground">No roles match &ldquo;{roleSearch}&rdquo;.</p>
+                )}
               </div>
             </CardContent>
           </Card>
@@ -188,13 +223,23 @@ export function PlatformRolesPage() {
                 <div className="space-y-4">
                   {/* Stats */}
                   <div className="grid gap-4 sm:grid-cols-3">
-                    <div className="rounded-lg bg-muted/50 p-4">
-                      <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">Users Assigned</p>
-                      <p className="mt-1 text-2xl font-bold">{role.assignedUsers}</p>
-                    </div>
+                    <button
+                      type="button"
+                      onClick={() => navigate("platform-staff")}
+                      className="group rounded-lg bg-muted/50 p-4 text-left transition-colors hover:bg-muted"
+                    >
+                      <p className="flex items-center justify-between text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
+                        <span>Users Assigned</span>
+                        <ArrowUpRight className="h-3.5 w-3.5 opacity-60 group-hover:opacity-100" />
+                      </p>
+                      <p className="mt-1 text-2xl font-bold tabular-nums">{role.assignedUsers}</p>
+                    </button>
                     <div className="rounded-lg bg-muted/50 p-4">
                       <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">Permissions</p>
-                      <p className="mt-1 text-2xl font-bold">{role.permissions.length}</p>
+                      <p className="mt-1 text-2xl font-bold tabular-nums">
+                        {grantedPermissionCount}
+                        <span className="ml-1 text-xs font-normal text-muted-foreground">/ {platformPermissions.length}</span>
+                      </p>
                     </div>
                     <div className="rounded-lg bg-muted/50 p-4">
                       <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">Status</p>
@@ -212,12 +257,14 @@ export function PlatformRolesPage() {
                   <div>
                     <div className="mb-3 flex items-center justify-between">
                       <h3 className="text-sm font-semibold">Permission Matrix</h3>
-                      <Badge variant="secondary" className="text-[10px]">{role.permissions.length} granted</Badge>
+                      <Badge variant="secondary" className="text-[10px]">
+                        {grantedPermissionCount} of {platformPermissions.length} granted
+                      </Badge>
                     </div>
                     <div className="space-y-1">
                       {platformPermissions.map((perm) => {
                         const granted = role.permissions.some(
-                          (p) => p === perm.id || (p.endsWith(".*") && perm.id.startsWith(p.replace(".*", "")))
+                          (p) => p === "*" || p === perm.id || (p.endsWith(".*") && perm.id.startsWith(p.replace(".*", "")))
                         );
                         return (
                           <div

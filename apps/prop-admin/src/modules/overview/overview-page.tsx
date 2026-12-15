@@ -32,6 +32,10 @@ import { roles } from "@/lib/platform/mock-data";
 import { useState, useCallback, useEffect } from "react";
 import { toast } from "@/hooks/use-toast";
 import { PlatformEmptyState } from "@/components/platform/platform-empty-state";
+import { effectivePayoutStatus, usePayoutVersion } from "@/modules/payouts/payout-store";
+import { effectiveBreachStatus, useBreachVersion } from "@/modules/risk/breach-store";
+import { effectiveKycStatus, useKycVersion } from "@/modules/kyc/kyc-store";
+import { useEvaluationVersion } from "@/modules/trading/evaluation-store";
 
 export function OverviewPage() {
   const { runtime, tenant, user, navigate, setCustomizeOpen, hiddenWidgets } = usePlatform();
@@ -58,11 +62,16 @@ export function OverviewPage() {
     }, 600);
   }, []);
 
+  const payoutVersion = usePayoutVersion();
+  const breachVersion = useBreachVersion();
+  const kycVersion = useKycVersion();
+  useEvaluationVersion();
+
   // Aggregate the single most important KPI from each enabled module
   const tid = tenant.id;
   const summary = buildSummary(tid, tenant.currency, enabled.map((m) => m.manifest.id), term, range);
 
-  // Sync live stats to actual values so the live sidebar matches the KPI row.
+  // Sync live stats to actual effective values so the live sidebar matches the KPI row.
   useEffect(() => {
     const traders = getTenantTraders(tid);
     const positions = getTenantPositions(tid);
@@ -71,10 +80,10 @@ export function OverviewPage() {
     syncLiveStats({
       activeTraders: traders.filter((t) => t.status === "active").length,
       openPositions: positions.length,
-      pendingPayouts: payouts.filter((p) => p.status === "pending").length,
-      openBreaches: breaches.filter((b) => b.status === "open").length,
+      pendingPayouts: payouts.filter((p) => effectivePayoutStatus(p) === "pending").length,
+      openBreaches: breaches.filter((b) => effectiveBreachStatus(b) === "open").length,
     });
-  }, [tid, refreshKey]);
+  }, [tid, refreshKey, payoutVersion, breachVersion, kycVersion]);
 
   const roleName = roles.find((r) => r.id === user.roles[0])?.name ?? user.roles[0]?.replace(/-/g, " ");
 
@@ -152,7 +161,14 @@ export function OverviewPage() {
                 className="block w-full rounded-lg text-left transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 title={`Go to ${s.moduleName}`}
               >
-                <MetricCard label={s.label} value={s.value} delta={s.delta} icon={s.icon} tone={s.tone} />
+                <MetricCard
+                  label={s.label}
+                  value={s.value}
+                  delta={s.delta}
+                  deltaLabel={s.deltaLabel}
+                  icon={s.icon}
+                  tone={s.tone}
+                />
               </button>
             ))}
           </div>
@@ -203,38 +219,54 @@ export function OverviewPage() {
             </div>
             {/* Live stats mini-panel */}
             <div className="mt-3 grid grid-cols-2 gap-2">
-              <div className="rounded-lg border bg-card p-3">
+              <button
+                type="button"
+                onClick={() => navigate("trading-traders")}
+                className="rounded-lg border bg-card p-3 text-left transition-colors hover:border-primary/40 hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
                 <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
                   {resolveTermsInString("Active Traders", tenant)}
                 </p>
                 <p className="text-lg font-bold tabular-nums text-foreground">
                   <AnimatedNumber value={live.activeTraders} />
                 </p>
-              </div>
-              <div className="rounded-lg border bg-card p-3">
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate("trading-positions")}
+                className="rounded-lg border bg-card p-3 text-left transition-colors hover:border-primary/40 hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
                 <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
                   Open Positions
                 </p>
                 <p className="text-lg font-bold tabular-nums text-foreground">
                   <AnimatedNumber value={live.openPositions} />
                 </p>
-              </div>
-              <div className="rounded-lg border bg-card p-3">
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate("payouts-pending")}
+                className="rounded-lg border bg-card p-3 text-left transition-colors hover:border-primary/40 hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
                 <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
                   {resolveTermsInString("Pending Payouts", tenant)}
                 </p>
                 <p className="text-lg font-bold tabular-nums text-foreground">
                   <AnimatedNumber value={live.pendingPayouts} />
                 </p>
-              </div>
-              <div className="rounded-lg border bg-card p-3">
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate("breaches")}
+                className="rounded-lg border bg-card p-3 text-left transition-colors hover:border-primary/40 hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
                 <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
                   Open Breaches
                 </p>
                 <p className="text-lg font-bold tabular-nums text-rose-600">
                   <AnimatedNumber value={live.openBreaches} className="text-rose-600" />
                 </p>
-              </div>
+              </button>
             </div>
           </aside>
         </div>
@@ -249,8 +281,15 @@ export function OverviewPage() {
  * Rows drill into the payout-detail view (the PRD clock/drill-down
  * affordance that previously had no entry point).
  */
-function RecentPayoutsWidget({ tid, navigate }: { tid: string; navigate: (v: string) => void }) {
-  const recent = [...getTenantPayouts(tid)]
+function RecentPayoutsWidget({
+  tid,
+  navigate,
+}: {
+  tid: string;
+  navigate: (v: string, params?: Record<string, string>) => void;
+}) {
+  const recent = getTenantPayouts(tid)
+    .map((p) => ({ ...p, status: effectivePayoutStatus(p) }))
     .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
     .slice(0, 5);
   return (
@@ -272,7 +311,7 @@ function RecentPayoutsWidget({ tid, navigate }: { tid: string; navigate: (v: str
             <li key={p.id}>
               <button
                 type="button"
-                onClick={() => navigate("payout-detail")}
+                onClick={() => navigate("payout-detail", { id: p.reference })}
                 className="flex w-full items-center justify-between gap-3 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-muted/60"
               >
                 <span className="min-w-0">
@@ -287,7 +326,7 @@ function RecentPayoutsWidget({ tid, navigate }: { tid: string; navigate: (v: str
                   </span>
                   <Badge
                     variant="outline"
-                    className={`text-[9px] ${
+                    className={`text-[9px] capitalize ${
                       p.status === "paid"
                         ? "border-emerald-500/40 text-emerald-700 dark:text-emerald-400"
                         : p.status === "rejected"
@@ -309,10 +348,17 @@ function RecentPayoutsWidget({ tid, navigate }: { tid: string; navigate: (v: str
 
 /**
  * PRD §4.7 — "Risk Alerts" widget (GET /dashboard/risk-alerts).
- * Lists open breaches ordered severity-first; rows drill into Risk.
+ * Lists open breaches ordered severity-first; rows drill directly into breach-detail.
  */
-function RiskAlertsWidget({ tid, navigate }: { tid: string; navigate: (v: string) => void }) {
+function RiskAlertsWidget({
+  tid,
+  navigate,
+}: {
+  tid: string;
+  navigate: (v: string, params?: Record<string, string>) => void;
+}) {
   const open = getTenantBreaches(tid)
+    .map((b) => ({ ...b, status: effectiveBreachStatus(b) }))
     .filter((b) => b.status === "open")
     .sort((a, b) => (a.severity === "critical" ? -1 : 0) - (b.severity === "critical" ? -1 : 0));
   return (
@@ -328,7 +374,7 @@ function RiskAlertsWidget({ tid, navigate }: { tid: string; navigate: (v: string
       </div>
       {open.length === 0 ? (
         <p className="py-6 text-center text-xs text-muted-foreground">
-          No active alerts — every tenant is within its risk rules.
+          No active alerts — all accounts are within risk rules.
         </p>
       ) : (
         <ul className="space-y-1.5">
@@ -336,16 +382,18 @@ function RiskAlertsWidget({ tid, navigate }: { tid: string; navigate: (v: string
             <li key={b.id}>
               <button
                 type="button"
-                onClick={() => navigate("risk-cases")}
+                onClick={() => navigate("breach-detail", { id: b.id })}
                 className="flex w-full items-center justify-between gap-3 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-muted/60"
               >
                 <span className="min-w-0">
-                  <span className="block truncate text-xs font-medium text-foreground">{b.type}</span>
+                  <span className="block truncate text-xs font-medium text-foreground">
+                    {b.traderName} · {b.type.replace(/-/g, " ")}
+                  </span>
                   <span className="block truncate text-[10px] text-muted-foreground">{b.rule}</span>
                 </span>
                 <Badge
                   variant="outline"
-                  className={`shrink-0 text-[9px] ${
+                  className={`shrink-0 text-[9px] capitalize ${
                     b.severity === "critical"
                       ? "border-rose-500/40 text-rose-700 dark:text-rose-400"
                       : "border-amber-500/40 text-amber-700 dark:text-amber-400"
@@ -421,7 +469,7 @@ function buildSummary(
     });
   }
   if (has("risk")) {
-    const breaches = getTenantBreaches(tid).filter((b) => b.status === "open").length;
+    const breaches = getTenantBreaches(tid).filter((b) => effectiveBreachStatus(b) === "open").length;
     out.push({
       moduleId: "risk",
       moduleName: "Risk",
@@ -433,7 +481,7 @@ function buildSummary(
     });
   }
   if (has("payouts")) {
-    const pending = getTenantPayouts(tid).filter((p) => p.status === "pending").length;
+    const pending = getTenantPayouts(tid).filter((p) => effectivePayoutStatus(p) === "pending").length;
     out.push({
       moduleId: "payouts",
       moduleName: "Payouts",
@@ -471,11 +519,14 @@ function buildSummary(
     });
   }
   if (has("accounting")) {
-    const txns = getTenantTransactions(tid);
+    const allTxns = getTenantTransactions(tid);
+    const cutoff = Date.now() - Number(range) * 24 * 60 * 60 * 1000;
+    const windowTxns = allTxns.filter((t) => new Date(t.createdAt).getTime() >= cutoff);
+    const txns = windowTxns.length > 0 ? windowTxns : allTxns;
     out.push({
       moduleId: "accounting",
       moduleName: "Accounting",
-      label: "Net Flow (30d)",
+      label: `Net Flow (${range}d)`,
       value: formatCurrency(txns.reduce((s, t) => s + (t.type === "payout" ? -t.amount : t.amount), 0), currency),
       deltaLabel: `${txns.length} txns`,
       icon: Activity,
@@ -484,7 +535,10 @@ function buildSummary(
     });
   }
   if (has("kyc")) {
-    const pendingKyc = getTenantKyc(tid).filter((k) => k.status === "pending" || k.status === "review").length;
+    const pendingKyc = getTenantKyc(tid).filter((k) => {
+      const s = effectiveKycStatus(k);
+      return s === "pending" || s === "review";
+    }).length;
     out.push({
       moduleId: "kyc",
       moduleName: "KYC",

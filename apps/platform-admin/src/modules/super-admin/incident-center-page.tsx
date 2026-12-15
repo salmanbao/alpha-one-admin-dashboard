@@ -9,16 +9,33 @@
  * Actions: open incident, assign operator, add note, escalate, resolve.
  */
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useAsyncMock, mockAsync } from "@/lib/platform/async-mock";
 import { PageAsyncBoundary } from "@/components/platform/guards";
 import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { StatusBadge } from "@/components/platform/status";
 import { Textarea } from "@/components/ui/textarea";
-import { AlertTriangle, CheckCircle2, Clock, User, ShieldAlert, BookOpen, ArrowRight, MessageSquare } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Clock, User, ShieldAlert, BookOpen, ArrowRight, MessageSquare, Plus, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toast } from "@/hooks/use-toast";
 import { recordAudit, useConsoleStore, type OperatorRef } from "@/lib/platform/console-store";
@@ -26,10 +43,12 @@ import {
   readIncidents,
   useIncidentCenter,
   setIncidentOverride,
+  createIncident,
   acknowledgeCorrelation,
   correlationsFor,
   effectiveSeverity,
   type Incident,
+  type IncidentSeverity,
   type Correlation,
 } from "@/lib/platform/incident-center-store";
 import { providerById, providerName } from "@/lib/platform/provider-catalog";
@@ -57,11 +76,24 @@ export function IncidentCenterPage() {
   const consoleStore = useConsoleStore();
   const operator: OperatorRef = { id: user.id, name: user.name };
 
-  const incidents = readIncidents();
   const center = useIncidentCenter();
+  const incidents = useMemo(() => readIncidents(), [center]);
   const tenants = useTenants();
+  const firmTenants = useMemo(() => tenants.filter((t) => t.id !== "platform"), [tenants]);
 
-  const [selected, setSelected] = useState<Incident | null>(incidents[0]);
+  const [selectedId, setSelectedId] = useState<string | null>(incidents[0]?.id ?? null);
+  const selected = useMemo(
+    () => incidents.find((i) => i.id === selectedId) ?? incidents[0] ?? null,
+    [incidents, selectedId],
+  );
+  const [searchQuery, setSearchQuery] = useState("");
+  const [severityFilter, setSeverityFilter] = useState<"all" | "open" | IncidentSeverity>("all");
+  const [declareOpen, setDeclareOpen] = useState(false);
+  const [newTitle, setNewTitle] = useState("");
+  const [newSeverity, setNewSeverity] = useState<Exclude<IncidentSeverity, "resolved">>("high");
+  const [newService, setNewService] = useState("mt5-bridge");
+  const [newTenantId, setNewTenantId] = useState("all");
+  const [newImpact, setNewImpact] = useState("");
   const [note, setNote] = useState("");
   const [escalateOpen, setEscalateOpen] = useState(false);
   const [resolveOpen, setResolveOpen] = useState(false);
@@ -160,6 +192,49 @@ export function IncidentCenterPage() {
     setNote("");
   };
 
+  const handleDeclareIncident = () => {
+    if (newTitle.trim().length < 4) return;
+    const affectedTenantIds =
+      newTenantId === "all"
+        ? firmTenants.slice(0, 3).map((t) => t.id)
+        : [newTenantId];
+    const created = createIncident(
+      {
+        title: newTitle.trim(),
+        severity: newSeverity,
+        affectedTenantIds,
+        affectedServices: [newService],
+        currentImpact: newImpact.trim() || "Investigating service degradation across impacted tenants.",
+        owner: user.name,
+      },
+      user.name,
+    );
+    setSelectedId(created.id);
+    setDeclareOpen(false);
+    setNewTitle("");
+    setNewImpact("");
+    toast({
+      title: `Incident ${created.id} declared`,
+      description: `${created.title} (${created.severity}) added to the live incident rail.`,
+    });
+  };
+
+  const filteredIncidents = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return incidents.filter((inc) => {
+      const sev = severityOf(inc);
+      if (severityFilter === "open" && sev === "resolved") return false;
+      if (severityFilter !== "all" && severityFilter !== "open" && sev !== severityFilter) return false;
+      if (!q) return true;
+      return (
+        inc.title.toLowerCase().includes(q) ||
+        inc.id.toLowerCase().includes(q) ||
+        inc.currentImpact.toLowerCase().includes(q) ||
+        inc.affectedServices.some((s) => s.toLowerCase().includes(q))
+      );
+    });
+  }, [incidents, searchQuery, severityFilter, center.overrides]);
+
   const countBy = (sev: Incident["severity"]) =>
     incidents.filter((i) => severityOf(i) === sev).length;
   const critical = countBy("critical");
@@ -171,8 +246,13 @@ export function IncidentCenterPage() {
     <Page>
       <PageHeader
         title="Incident Control Center"
-        description="Active and resolved incidents. Each item links to the affected service and runbook."
+        description="Active and resolved incidents. Each item links to the affected service, tenants, and runbook."
         icon={ShieldAlert}
+        actions={
+          <Button size="sm" onClick={() => setDeclareOpen(true)} className="h-8 gap-1.5 text-xs">
+            <Plus className="h-3.5 w-3.5" /> Declare Incident
+          </Button>
+        }
       />
       <PageContent>
         <PageAsyncBoundary
@@ -224,16 +304,47 @@ export function IncidentCenterPage() {
         )}
 
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <MetricCard label="Critical" value={critical} icon={AlertTriangle} tone={critical > 0 ? "negative" : "positive"} />
-          <MetricCard label="High" value={high} icon={AlertTriangle} tone={high > 0 ? "warning" : "positive"} />
-          <MetricCard label="Medium" value={medium} icon={Clock} tone={medium > 0 ? "warning" : "positive"} />
-          <MetricCard label="Resolved (24h)" value={resolved} icon={CheckCircle2} tone="positive" />
+          <MetricCard label="Critical" value={critical} icon={AlertTriangle} tone={critical > 0 ? "negative" : "positive"} onClick={() => setSeverityFilter(severityFilter === "critical" ? "all" : "critical")} />
+          <MetricCard label="High" value={high} icon={AlertTriangle} tone={high > 0 ? "warning" : "positive"} onClick={() => setSeverityFilter(severityFilter === "high" ? "all" : "high")} />
+          <MetricCard label="Medium" value={medium} icon={Clock} tone={medium > 0 ? "warning" : "positive"} onClick={() => setSeverityFilter(severityFilter === "medium" ? "all" : "medium")} />
+          <MetricCard label="Resolved (24h)" value={resolved} icon={CheckCircle2} tone="positive" onClick={() => setSeverityFilter(severityFilter === "resolved" ? "all" : "resolved")} />
+        </div>
+
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <div className="relative w-full max-w-xs">
+            <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+            <Input
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search incidents, IDs, or services…"
+              className="h-8 pl-8 text-xs"
+            />
+          </div>
+          <div className="flex flex-wrap items-center gap-1">
+            {(["all", "open", "critical", "high", "medium", "resolved"] as const).map((sev) => (
+              <Button
+                key={sev}
+                size="sm"
+                variant={severityFilter === sev ? "default" : "outline"}
+                className="h-7 px-2.5 text-xs capitalize"
+                onClick={() => setSeverityFilter(sev)}
+              >
+                {sev}
+              </Button>
+            ))}
+          </div>
         </div>
 
         <div className="grid gap-4 lg:grid-cols-[1fr_1.5fr]">
           {/* Incident list */}
           <div className="space-y-2">
-            {incidents.map((inc) => {
+            {filteredIncidents.length === 0 ? (
+              <Card>
+                <CardContent className="py-8 text-center text-xs text-muted-foreground">
+                  No incidents match the current filter.
+                </CardContent>
+              </Card>
+            ) : filteredIncidents.map((inc) => {
               const sev = severityOf(inc);
               return (
                 <Card
@@ -246,11 +357,11 @@ export function IncidentCenterPage() {
                     sev === "critical" && "border-rose-500/40",
                     sev === "high" && "border-amber-500/40",
                   )}
-                  onClick={() => setSelected(inc)}
+                  onClick={() => setSelectedId(inc.id)}
                   onKeyDown={(e) => {
                     if (e.key === "Enter" || e.key === " ") {
                       e.preventDefault();
-                      setSelected(inc);
+                      setSelectedId(inc.id);
                     }
                   }}
                 >
@@ -287,11 +398,22 @@ export function IncidentCenterPage() {
                 <div className="grid grid-cols-2 gap-3 text-xs">
                   <div>
                     <p className="text-[10px] uppercase tracking-wide text-muted-foreground">Affected tenants</p>
-                    <p className="font-medium">{effective.affectedTenantIds.map(tenantName).join(", ")}</p>
+                    <div className="mt-1 flex flex-wrap gap-1.5">
+                      {effective.affectedTenantIds.map((tid) => (
+                        <button
+                          key={tid}
+                          type="button"
+                          onClick={() => navigate("tenant-detail", { id: tid, tab: "incidents" })}
+                          className="inline-flex items-center gap-1 rounded border bg-muted/40 px-1.5 py-0.5 text-[11px] font-medium text-foreground transition-colors hover:border-primary/40 hover:text-primary"
+                        >
+                          {tenantName(tid)} <ArrowRight className="h-2.5 w-2.5" />
+                        </button>
+                      ))}
+                    </div>
                   </div>
                   <div>
                     <p className="text-[10px] uppercase tracking-wide text-muted-foreground">Affected services</p>
-                    <p className="font-medium">{effective.affectedServices.join(", ")}</p>
+                    <p className="mt-1 font-medium">{effective.affectedServices.join(", ")}</p>
                   </div>
                   <div>
                     <p className="text-[10px] uppercase tracking-wide text-muted-foreground">Owner</p>
@@ -434,6 +556,97 @@ export function IncidentCenterPage() {
         )}
         </PageAsyncBoundary>
       </PageContent>
+
+      <Dialog open={declareOpen} onOpenChange={setDeclareOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Declare platform incident</DialogTitle>
+            <DialogDescription>
+              Creates a live incident record, notifies the overview rail, and writes a Platform Audit entry.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 py-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="inc-title" className="text-xs">Incident title</Label>
+              <Input
+                id="inc-title"
+                value={newTitle}
+                onChange={(e) => setNewTitle(e.target.value)}
+                placeholder="e.g. Elevated payout webhook timeouts"
+                className="h-8 text-xs"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label className="text-xs">Severity</Label>
+                <Select
+                  value={newSeverity}
+                  onValueChange={(v) => setNewSeverity(v as Exclude<IncidentSeverity, "resolved">)}
+                >
+                  <SelectTrigger className="h-8 text-xs">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="critical">Critical</SelectItem>
+                    <SelectItem value="high">High</SelectItem>
+                    <SelectItem value="medium">Medium</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs">Affected service</Label>
+                <Select value={newService} onValueChange={setNewService}>
+                  <SelectTrigger className="h-8 text-xs">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="mt5-bridge">mt5-bridge</SelectItem>
+                    <SelectItem value="api-gateway">api-gateway</SelectItem>
+                    <SelectItem value="payment-processor">payment-processor</SelectItem>
+                    <SelectItem value="notification-service">notification-service</SelectItem>
+                    <SelectItem value="kyc-provider">kyc-provider</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-xs">Impacted tenant scope</Label>
+              <Select value={newTenantId} onValueChange={setNewTenantId}>
+                <SelectTrigger className="h-8 text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Fleet-wide ({firmTenants.length} firms)</SelectItem>
+                  {firmTenants.map((t) => (
+                    <SelectItem key={t.id} value={t.id}>
+                      {t.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="inc-impact" className="text-xs">Current customer impact</Label>
+              <Textarea
+                id="inc-impact"
+                value={newImpact}
+                onChange={(e) => setNewImpact(e.target.value)}
+                placeholder="Describe observable symptoms, latency, or impacted workflows…"
+                rows={3}
+                className="text-xs"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" size="sm" onClick={() => setDeclareOpen(false)}>
+              Cancel
+            </Button>
+            <Button size="sm" disabled={newTitle.trim().length < 4} onClick={handleDeclareIncident}>
+              Declare incident
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </Page>
   );
 }

@@ -16,7 +16,7 @@ import { DataTable, type Column } from "@/components/platform/data-table";
 import { StatusBadge, breachSeverityTone, formatCurrency } from "@/components/platform/status";
 import { AttentionCenter } from "@/components/platform/attention-center";
 import { BarSeries, DonutSeries } from "@/components/platform/charts";
-import { ShieldAlert, ShieldCheck, AlertTriangle, Activity, Users, DollarSign, Lightbulb } from "lucide-react";
+import { ShieldAlert, ShieldCheck, AlertTriangle, Activity, Users, DollarSign, Lightbulb, CheckCircle2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -27,6 +27,9 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { toast } from "@/hooks/use-toast";
+import { computeBreachSummary } from "@/lib/platform/prop-flow-helpers";
+import { recordAudit } from "@/lib/audit";
+import { cn } from "@/lib/utils";
 
 /* ------------------------------------------------------------------ */
 /* Helpers                                                             */
@@ -88,6 +91,7 @@ export function RiskOverviewPage() {
   const open = breaches.filter((b) => b.status === "open").length;
   const critical = breaches.filter((b) => b.severity === "critical").length;
   const resolved = breaches.filter((b) => b.status === "resolved").length;
+  const [recentStatus, setRecentStatus] = useState<"all" | "open" | "resolved">("all");
 
   // Grounded risk metrics derived from actual tenant accounts, positions, and breaches
   const accounts = getTenantAccounts(tid);
@@ -349,8 +353,23 @@ export function RiskOverviewPage() {
         <RiskInsightsPanel tenantId={tid} breaches={breaches} />
 
         <div className="rounded-lg border bg-card p-4">
-          <p className="mb-3 text-sm font-medium">Recent Breaches</p>
-          <BreachesTable filter={(b) => true} />
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <p className="text-sm font-medium">Recent Breaches</p>
+            <div className="flex items-center gap-1" role="group" aria-label="Filter recent breaches">
+              {(["all", "open", "resolved"] as const).map((st) => (
+                <Button
+                  key={st}
+                  size="sm"
+                  variant={recentStatus === st ? "default" : "outline"}
+                  className="h-7 px-2.5 text-xs capitalize"
+                  onClick={() => setRecentStatus(st)}
+                >
+                  {st} ({st === "all" ? breaches.length : st === "open" ? open : resolved})
+                </Button>
+              ))}
+            </div>
+          </div>
+          <BreachesTable filter={(b) => recentStatus === "all" || b.status === recentStatus} />
         </div>
       </PageContent>
     </Page>
@@ -593,8 +612,22 @@ const STATUSES = ["open", "resolved"] as const;
 const DATE_RANGES = ["24h", "7d", "30d"] as const;
 
 export function BreachesPage() {
-  const { tenant } = usePlatform();
+  const { runtime, tenant, user } = usePlatform();
   const term = makeTermResolver(tenant);
+  const tid = runtime.tenant?.id ?? "platform";
+  const trader = getTraderForUser(user);
+  useBreachVersion();
+  const [preset, setPreset] = useState<"all" | "open" | "critical" | "warning" | "resolved">("all");
+
+  const allBreaches = (trader ? getTraderBreaches(trader.id) : getTenantBreaches(tid)).map((b) => ({
+    ...b,
+    status: effectiveBreachStatus(b),
+  }));
+  const summary = computeBreachSummary(allBreaches);
+
+  const togglePreset = (next: "open" | "critical" | "warning" | "resolved") =>
+    setPreset((cur) => (cur === next ? "all" : next));
+
   return (
     <Page>
       <PageHeader
@@ -603,7 +636,59 @@ export function BreachesPage() {
         icon={ShieldAlert}
       />
       <PageContent>
-        <BreachesTable filter={() => true} showFilters />
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <button
+            type="button"
+            onClick={() => togglePreset("open")}
+            className={cn(
+              "block w-full rounded-lg text-left transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              preset === "open" && "ring-2 ring-amber-500/40",
+            )}
+          >
+            <MetricCard label="Open Breaches" value={summary.open} icon={ShieldAlert} tone={summary.open > 0 ? "warning" : "positive"} />
+          </button>
+          <button
+            type="button"
+            onClick={() => togglePreset("critical")}
+            className={cn(
+              "block w-full rounded-lg text-left transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              preset === "critical" && "ring-2 ring-rose-500/40",
+            )}
+          >
+            <MetricCard label="Critical Open" value={summary.criticalOpen} icon={AlertTriangle} tone={summary.criticalOpen > 0 ? "negative" : "positive"} />
+          </button>
+          <button
+            type="button"
+            onClick={() => togglePreset("warning")}
+            className={cn(
+              "block w-full rounded-lg text-left transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              preset === "warning" && "ring-2 ring-amber-500/40",
+            )}
+          >
+            <MetricCard label="Warning Open" value={summary.warningOpen} icon={Activity} tone="warning" />
+          </button>
+          <button
+            type="button"
+            onClick={() => togglePreset("resolved")}
+            className={cn(
+              "block w-full rounded-lg text-left transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              preset === "resolved" && "ring-2 ring-emerald-500/40",
+            )}
+          >
+            <MetricCard label="Resolved" value={summary.resolved} icon={ShieldCheck} tone="positive" />
+          </button>
+        </div>
+        <BreachesTable
+          filter={(b) => {
+            if (preset === "open") return b.status === "open";
+            if (preset === "critical") return b.status === "open" && b.severity === "critical";
+            if (preset === "warning") return b.status === "open" && b.severity !== "critical";
+            if (preset === "resolved") return b.status === "resolved";
+            return true;
+          }}
+          showFilters
+          enableBulk
+        />
       </PageContent>
     </Page>
   );
@@ -612,9 +697,11 @@ export function BreachesPage() {
 function BreachesTable({
   filter,
   showFilters = false,
+  enableBulk = false,
 }: {
   filter: (b: Breach) => boolean;
   showFilters?: boolean;
+  enableBulk?: boolean;
 }) {
   const { runtime, navigate, tenant, user } = usePlatform();
   const term = makeTermResolver(tenant);
@@ -631,6 +718,7 @@ function BreachesTable({
   const [sevFilter, setSevFilter] = useState<string>("all");
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [rangeFilter, setRangeFilter] = useState<string>("all");
+  const [selected, setSelected] = useState<string[]>([]);
 
   const rangeCutoff = useMemo(() => {
     if (rangeFilter === "24h") return Date.now() - 24 * 60 * 60 * 1000;
@@ -649,6 +737,50 @@ function BreachesTable({
     if (rangeCutoff > 0 && new Date(b.triggeredAt).getTime() < rangeCutoff) return false;
     return true;
   });
+
+  const selectedOpen = breaches.filter((b) => selected.includes(b.id) && b.status === "open");
+
+  const runBulkResolve = () => {
+    if (selectedOpen.length === 0) return;
+    selectedOpen.forEach((b) => resolveBreach(b.id));
+    recordAudit({
+      action: "Bulk resolved breaches",
+      entity: "breach",
+      summary: `Resolved ${selectedOpen.length} breach(es): ${selectedOpen.map((b) => b.id).join(", ")}`,
+      severity: "info",
+      module: "risk",
+    });
+    toast({
+      title: `${selectedOpen.length} breach${selectedOpen.length === 1 ? "" : "es"} resolved`,
+      description: "Selected breaches marked resolved and logged in the audit trail.",
+    });
+    setSelected([]);
+  };
+
+  const runBulkEscalate = () => {
+    if (selectedOpen.length === 0) return;
+    const results = selectedOpen.map((b) => escalateBreach(tid, b));
+    const created = results.filter((r) => r.created);
+    recordAudit({
+      action: "Bulk escalated breaches",
+      entity: "risk-case",
+      summary: `Escalated ${selectedOpen.length} breach(es); opened ${created.length} new risk case(s).`,
+      severity: "warning",
+      module: "risk",
+    });
+    toast(
+      created.length > 0
+        ? {
+            title: `${created.length} risk case${created.length === 1 ? "" : "s"} opened`,
+            description: `Cases ${created.map((r) => r.id).join(", ")} marked escalated in Risk Cases.`,
+          }
+        : {
+            title: "Already escalated",
+            description: "All selected breaches already have escalated risk cases.",
+          },
+    );
+    setSelected([]);
+  };
 
   const columns: Column<Breach>[] = [
     {
@@ -813,6 +945,21 @@ function BreachesTable({
       searchableText={(b) => `${b.traderName} ${b.type} ${b.rule}`}
       searchPlaceholder="Search breaches…"
       toolbar={filters}
+      selectable={enableBulk}
+      selectedIds={selected}
+      onSelectionChange={setSelected}
+      bulkToolbar={
+        enableBulk && canResolve && selectedOpen.length > 0 ? (
+          <>
+            <Button size="sm" variant="outline" className="h-7 text-[11px]" onClick={runBulkResolve}>
+              <CheckCircle2 className="mr-1 h-3 w-3" /> Resolve selected ({selectedOpen.length})
+            </Button>
+            <Button size="sm" variant="destructive" className="h-7 text-[11px]" onClick={runBulkEscalate}>
+              <AlertTriangle className="mr-1 h-3 w-3" /> Escalate selected ({selectedOpen.length})
+            </Button>
+          </>
+        ) : null
+      }
       onRowClick={(b) => navigate("breach-detail", { id: b.id })}
       emptyTitle="No breaches"
       emptyDescription="When rule violations are detected, they will appear here for review."

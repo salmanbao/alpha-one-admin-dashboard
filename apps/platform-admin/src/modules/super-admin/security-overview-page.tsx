@@ -40,6 +40,9 @@ import {
   ShieldAlert,
   Ban,
   RefreshCw,
+  Undo2,
+  Users,
+  ShieldOff,
 } from "lucide-react";
 
 interface SecurityEvent {
@@ -98,6 +101,7 @@ export function SecurityOverviewPage() {
   const [blockTarget, setBlockTarget] = useState<{ ip: string; actor: string } | null>(null);
   const [rotateTarget, setRotateTarget] = useState<CredentialRecord | null>(null);
   const [selectedEvent, setSelectedEvent] = useState<SecurityEvent | null>(null);
+  const [severityFilter, setSeverityFilter] = useState<"all" | SecurityEvent["severity"]>("all");
 
   useEffect(() => {
     try {
@@ -145,6 +149,37 @@ export function SecurityOverviewPage() {
     toast({ title: `Blocked ${ip}`, description: "Edge WAF deny rule deployed and recorded in audit log." });
   };
 
+  const unblockIp = (ip: string) => {
+    if (!blockedIps.includes(ip)) return;
+    const next = blockedIps.filter((item) => item !== ip);
+    setBlockedIps(next);
+    try {
+      localStorage.setItem(BLOCKED_IPS_KEY, JSON.stringify(next));
+    } catch {
+      /* ignore */
+    }
+    const newEvt: SecurityEvent = {
+      id: `SE-${Date.now().toString().slice(-4)}`,
+      type: "Edge IP unblocked",
+      severity: "info",
+      actor: user.name,
+      detail: `Removed WAF edge deny rule for ${ip}`,
+      ip,
+      timestamp: "Just now",
+    };
+    setExtraEvents((prev) => [newEvt, ...prev]);
+    recordAudit({
+      actor: user.name,
+      action: "security.ip_unblocked",
+      target: ip,
+      severity: "info",
+      detail: `Unblocked IP ${ip} from WAF edge`,
+    });
+    toast({ title: `Unblocked ${ip}`, description: "Edge WAF deny rule removed and audited." });
+  };
+
+  const filteredEvents = severityFilter === "all" ? events : events.filter((e) => e.severity === severityFilter);
+
   const rotateCredential = (cred: CredentialRecord) => {
     const nowLabel = "Just rotated";
     const next = { ...rotatedCreds, [cred.id]: nowLabel };
@@ -190,7 +225,22 @@ export function SecurityOverviewPage() {
         if (e.ip === "—") return null;
         const isBlocked = blockedIps.includes(e.ip);
         if (isBlocked) {
-          return <Badge variant="secondary" className="text-[10px]">Blocked</Badge>;
+          return (
+            <div className="flex items-center gap-1.5">
+              <Badge variant="secondary" className="text-[10px]">Blocked</Badge>
+              <Button
+                size="sm"
+                variant="ghost"
+                className="h-7 px-2 text-xs"
+                onClick={(ev) => {
+                  ev.stopPropagation();
+                  unblockIp(e.ip);
+                }}
+              >
+                <Undo2 className="mr-1 h-3 w-3" /> Unblock
+              </Button>
+            </div>
+          );
         }
         return (
           <Button
@@ -213,20 +263,27 @@ export function SecurityOverviewPage() {
     <Page>
       <PageHeader
         title="Security Overview"
-        description="Platform security posture — edge anomaly containment, credential rotation, MFA compliance, and certificate health."
+        description="Edge anomaly containment, credential rotation, MFA compliance, and certificate health."
         icon={Lock}
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center justify-end gap-2">
             {unblockedSuspicious.length > 0 && (
               <Button
                 size="sm"
                 variant="destructive"
+                className="whitespace-nowrap"
                 onClick={() => setBlockTarget({ ip: unblockedSuspicious[0].ip, actor: unblockedSuspicious[0].actor })}
               >
-                <Ban className="mr-1.5 h-3.5 w-3.5" /> Block Suspicious IP ({unblockedSuspicious[0].ip})
+                <Ban className="mr-1.5 h-3.5 w-3.5" /> Block IP ({unblockedSuspicious[0].ip})
               </Button>
             )}
-            <Button size="sm" variant="outline" onClick={() => navigate("audit-log")}>
+            <Button size="sm" variant="outline" className="whitespace-nowrap" onClick={() => navigate("tenant-sessions")}>
+              <Users className="mr-1.5 h-3.5 w-3.5" /> Sessions
+            </Button>
+            <Button size="sm" variant="outline" className="whitespace-nowrap" onClick={() => navigate("abuse-signals")}>
+              <ShieldOff className="mr-1.5 h-3.5 w-3.5" /> Abuse
+            </Button>
+            <Button size="sm" variant="outline" className="whitespace-nowrap" onClick={() => navigate("audit-log")}>
               Audit Trail
             </Button>
           </div>
@@ -306,23 +363,59 @@ export function SecurityOverviewPage() {
                   <span className="flex items-center gap-1.5"><Eye className="h-3.5 w-3.5 text-muted-foreground" />Security events (24h)</span>
                   <span className="font-medium tabular-nums">{events.length}</span>
                 </div>
+                {blockedIps.length > 0 ? (
+                  <div className="mt-2 border-t pt-2.5 space-y-1.5">
+                    <p className="text-[11px] font-medium text-muted-foreground">Active WAF Deny Rules</p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {blockedIps.map((ip) => (
+                        <div key={ip} className="inline-flex items-center gap-1.5 rounded-md border bg-muted/40 px-2 py-1 text-[11px]">
+                          <span className="font-mono">{ip}</span>
+                          <button
+                            type="button"
+                            onClick={() => unblockIp(ip)}
+                            className="text-muted-foreground hover:text-foreground underline underline-offset-2"
+                          >
+                            Unblock
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
               </CardContent>
             </Card>
           </div>
 
           <Card>
-            <CardHeader className="pb-2"><span className="text-sm font-medium">Security events</span></CardHeader>
+            <CardHeader className="pb-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-sm font-medium">Security events</span>
+                <div className="flex items-center gap-1">
+                  {(["all", "critical", "warning", "info"] as const).map((sev) => (
+                    <Button
+                      key={sev}
+                      size="sm"
+                      variant={severityFilter === sev ? "default" : "outline"}
+                      onClick={() => setSeverityFilter(sev)}
+                      className="h-7 px-2.5 text-xs capitalize"
+                    >
+                      {sev}
+                    </Button>
+                  ))}
+                </div>
+              </div>
+            </CardHeader>
             <CardContent>
               <DataTable
                 columns={columns}
-                data={events}
+                data={filteredEvents}
                 rowKey={(e) => e.id}
                 onRowClick={(e) => setSelectedEvent(e)}
                 searchableText={(e) => `${e.type} ${e.actor} ${e.detail} ${e.ip}`}
                 searchPlaceholder="Search security events or IPs…"
                 pageSize={10}
-                emptyTitle="No events"
-                emptyDescription="Security events will appear here."
+                emptyTitle="No matching events"
+                emptyDescription={severityFilter === "all" ? "Security events will appear here." : "Try clearing the severity filter."}
               />
             </CardContent>
           </Card>
@@ -366,6 +459,14 @@ export function SecurityOverviewPage() {
                         onClick={() => setBlockTarget({ ip: selectedEvent.ip, actor: selectedEvent.actor })}
                       >
                         <Ban className="mr-1.5 h-3.5 w-3.5" /> Block IP ({selectedEvent.ip})
+                      </Button>
+                    ) : selectedEvent.ip !== "—" && blockedIps.includes(selectedEvent.ip) ? (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => unblockIp(selectedEvent.ip)}
+                      >
+                        <Undo2 className="mr-1.5 h-3.5 w-3.5" /> Unblock IP ({selectedEvent.ip})
                       </Button>
                     ) : null}
                     <Button

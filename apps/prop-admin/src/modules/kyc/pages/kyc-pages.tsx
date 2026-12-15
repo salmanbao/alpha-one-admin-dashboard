@@ -118,11 +118,12 @@ const REQUESTABLE_DOCS = [
 ] as const;
 
 export function KycOverviewPage() {
-  const { runtime, tenant } = usePlatform();
+  const { runtime, tenant, navigate } = usePlatform();
   const term = makeTermResolver(tenant);
   const tid = runtime.tenant?.id ?? "platform";
   useKycVersion(); // KPIs recompute when decisions change
   useLifecycleLog(); // R2-W3-01 — cross-app submissions re-render this queue
+  const [viewerRecord, setViewerRecord] = useState<KycRecord | null>(null);
   const records = getTenantKyc(tid).map((r) => ({ ...r, status: effectiveKycStatus(r) }));
   const pending = records.filter((r) => r.status === "pending").length;
   const inReview = records.filter((r) => r.status === "review").length;
@@ -185,6 +186,23 @@ export function KycOverviewPage() {
       cell: (r) => <span className="text-xs text-muted-foreground">{new Date(r.submittedAt).toLocaleDateString()}</span>,
       sortValue: (r) => r.submittedAt,
     },
+    {
+      key: "actions",
+      header: "",
+      cell: (r) => (
+        <Button
+          size="sm"
+          variant="outline"
+          className="h-7 px-2 text-xs"
+          onClick={(e) => {
+            e.stopPropagation();
+            setViewerRecord(r);
+          }}
+        >
+          <Eye className="mr-1 h-3 w-3" /> Review
+        </Button>
+      ),
+    },
   ];
 
   return (
@@ -194,29 +212,70 @@ export function KycOverviewPage() {
         description={`Identity verification and anti-money-laundering checks for ${plural(term("account")).toLowerCase()}.`}
         icon={ShieldCheck}
         actions={
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={handleExport}
-          >
-            <Download className="mr-1 h-4 w-4" /> Export
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button size="sm" onClick={() => navigate("kyc-reviews")}>
+              Open Review Queue ({pending + inReview})
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={handleExport}
+            >
+              <Download className="mr-1 h-4 w-4" /> Export
+            </Button>
+          </div>
         }
       />
       <PageContent>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-          <MetricCard label="Pending" value={pending} icon={Clock} tone="warning" />
-          <MetricCard label="In Review" value={inReview} icon={FileSearch} />
-          <MetricCard label="Approved" value={approved} icon={CheckCircle2} tone="positive" />
-          <MetricCard label="Rejected" value={rejected} icon={XCircle} tone="negative" />
-          <MetricCard label="High Risk" value={highRisk} icon={AlertTriangle} tone="negative" />
+          <button
+            type="button"
+            onClick={() => navigate("kyc-reviews")}
+            className="block w-full rounded-lg text-left transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <MetricCard label="Pending" value={pending} icon={Clock} tone="warning" />
+          </button>
+          <button
+            type="button"
+            onClick={() => navigate("kyc-reviews")}
+            className="block w-full rounded-lg text-left transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <MetricCard label="In Review" value={inReview} icon={FileSearch} />
+          </button>
+          <button
+            type="button"
+            onClick={() => navigate("kyc-reviews")}
+            className="block w-full rounded-lg text-left transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <MetricCard label="Approved" value={approved} icon={CheckCircle2} tone="positive" />
+          </button>
+          <button
+            type="button"
+            onClick={() => navigate("kyc-reviews")}
+            className="block w-full rounded-lg text-left transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <MetricCard label="Rejected" value={rejected} icon={XCircle} tone="negative" />
+          </button>
+          <button
+            type="button"
+            onClick={() => navigate("kyc-risk")}
+            className="block w-full rounded-lg text-left transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <MetricCard label="High Risk" value={highRisk} icon={AlertTriangle} tone="negative" />
+          </button>
         </div>
         <div className="rounded-lg border bg-card p-4">
-          <p className="mb-3 text-sm font-medium">Recent Submissions</p>
+          <div className="mb-3 flex items-center justify-between">
+            <p className="text-sm font-medium">Recent Submissions</p>
+            <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => navigate("kyc-reviews")}>
+              View full queue
+            </Button>
+          </div>
           <DataTable
             columns={recentColumns}
             data={recent}
             rowKey={(r) => r.id}
+            onRowClick={(r) => setViewerRecord(r)}
             searchableText={(r) => `${r.traderName} ${r.documentType} ${r.country} ${r.status}`}
             searchPlaceholder="Search submissions…"
             pageSize={6}
@@ -225,6 +284,15 @@ export function KycOverviewPage() {
           />
         </div>
       </PageContent>
+      {viewerRecord && (
+        <KycDocumentViewer
+          record={viewerRecord}
+          open={!!viewerRecord}
+          onOpenChange={(o) => {
+            if (!o) setViewerRecord(null);
+          }}
+        />
+      )}
     </Page>
   );
 }
@@ -541,7 +609,37 @@ export function KycReviewsPage() {
   const term = makeTermResolver(tenant);
   const tid = runtime.tenant?.id ?? "platform";
   useKycVersion(); // rows react to decisions
+  useLifecycleLog(); // live cross-app KYC submissions update queue immediately
   const records = getTenantKyc(tid).map((r) => ({ ...r, status: effectiveKycStatus(r) }));
+
+  const [statusFilter, setStatusFilter] = useState<
+    "all" | "action-needed" | "info-requested" | "approved" | "rejected"
+  >("all");
+  const [riskFilter, setRiskFilter] = useState<"all" | KycRecord["riskLevel"]>("all");
+
+  const counts = {
+    actionNeeded: records.filter((r) => r.status === "pending" || r.status === "review").length,
+    infoRequested: records.filter((r) => r.status === "info-requested").length,
+    approved: records.filter((r) => r.status === "approved").length,
+    rejected: records.filter((r) => r.status === "rejected").length,
+  };
+
+  const filteredRecords = records.filter((r) => {
+    if (statusFilter === "action-needed" && r.status !== "pending" && r.status !== "review") {
+      return false;
+    }
+    if (
+      statusFilter !== "all" &&
+      statusFilter !== "action-needed" &&
+      r.status !== statusFilter
+    ) {
+      return false;
+    }
+    if (riskFilter !== "all" && r.riskLevel !== riskFilter) {
+      return false;
+    }
+    return true;
+  });
 
   // SF-13: bulk decision path — selection via the DataTable API, actions
   // gated behind the same kyc.approve permission as the per-row buttons.
@@ -549,7 +647,7 @@ export function KycReviewsPage() {
   const [selected, setSelected] = useState<string[]>([]);
   const [bulkRejectOpen, setBulkRejectOpen] = useState(false);
   const [bulkRejectReason, setBulkRejectReason] = useState("");
-  const actionable = records.filter(
+  const actionable = filteredRecords.filter(
     (r) => selected.includes(r.id) && (r.status === "pending" || r.status === "review"),
   );
 
@@ -629,19 +727,95 @@ export function KycReviewsPage() {
     <Page>
       <PageHeader title={`${term("account")} KYC Reviews`} description={`Identity verification queue and history for ${plural(term("account")).toLowerCase()}.`} icon={FileSearch} />
       <PageContent>
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <button
+            type="button"
+            onClick={() => setStatusFilter((cur) => (cur === "action-needed" ? "all" : "action-needed"))}
+            className={`block w-full rounded-lg text-left transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+              statusFilter === "action-needed" ? "ring-2 ring-amber-500/40" : ""
+            }`}
+          >
+            <MetricCard label="Action Needed" value={counts.actionNeeded} icon={Clock} tone={counts.actionNeeded > 0 ? "warning" : "positive"} />
+          </button>
+          <button
+            type="button"
+            onClick={() => setStatusFilter((cur) => (cur === "info-requested" ? "all" : "info-requested"))}
+            className={`block w-full rounded-lg text-left transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+              statusFilter === "info-requested" ? "ring-2 ring-sky-500/40" : ""
+            }`}
+          >
+            <MetricCard label="Info Requested" value={counts.infoRequested} icon={FileText} />
+          </button>
+          <button
+            type="button"
+            onClick={() => setStatusFilter((cur) => (cur === "approved" ? "all" : "approved"))}
+            className={`block w-full rounded-lg text-left transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+              statusFilter === "approved" ? "ring-2 ring-emerald-500/40" : ""
+            }`}
+          >
+            <MetricCard label="Approved" value={counts.approved} icon={CheckCircle2} tone="positive" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setStatusFilter((cur) => (cur === "rejected" ? "all" : "rejected"))}
+            className={`block w-full rounded-lg text-left transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+              statusFilter === "rejected" ? "ring-2 ring-rose-500/40" : ""
+            }`}
+          >
+            <MetricCard label="Rejected" value={counts.rejected} icon={XCircle} tone="negative" />
+          </button>
+        </div>
         <div className="rounded-lg border bg-card p-4">
-          <p className="mb-3 text-sm font-medium">All Submissions ({records.length})</p>
+          <p className="mb-3 text-sm font-medium">
+            Submissions ({filteredRecords.length} of {records.length})
+          </p>
           <DataTable
             columns={columns}
-            data={records}
+            data={filteredRecords}
             rowKey={(r) => r.id}
             searchableText={(r) => `${r.traderName} ${r.documentType} ${r.country} ${r.status} ${r.riskLevel}`}
             searchPlaceholder="Search KYC records…"
-            emptyTitle="No KYC records"
-            emptyDescription="Submissions from traders will appear here."
+            emptyTitle="No matching KYC records"
+            emptyDescription="Adjust the status or risk filter, or wait for new trader submissions."
             selectable
             selectedIds={selected}
             onSelectionChange={setSelected}
+            toolbar={
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Filter KYC by status">
+                  {([
+                    { id: "all", label: `All (${records.length})` },
+                    { id: "action-needed", label: `Action Needed (${counts.actionNeeded})` },
+                    { id: "info-requested", label: `Info Requested (${counts.infoRequested})` },
+                    { id: "approved", label: `Approved (${counts.approved})` },
+                    { id: "rejected", label: `Rejected (${counts.rejected})` },
+                  ] as const).map((item) => (
+                    <Button
+                      key={item.id}
+                      size="sm"
+                      variant={statusFilter === item.id ? "default" : "outline"}
+                      className="h-7 px-2.5 text-xs"
+                      onClick={() => setStatusFilter(item.id)}
+                    >
+                      {item.label}
+                    </Button>
+                  ))}
+                </div>
+                <div className="flex items-center gap-1 border-l pl-2" role="group" aria-label="Filter KYC by risk">
+                  {(["all", "high", "medium", "low"] as const).map((lvl) => (
+                    <Button
+                      key={lvl}
+                      size="sm"
+                      variant={riskFilter === lvl ? "secondary" : "ghost"}
+                      className="h-7 px-2 text-xs capitalize"
+                      onClick={() => setRiskFilter(lvl)}
+                    >
+                      {lvl === "all" ? "Any risk" : lvl}
+                    </Button>
+                  ))}
+                </div>
+              </div>
+            }
             bulkToolbar={
               canApprove && actionable.length > 0 ? (
                 <>

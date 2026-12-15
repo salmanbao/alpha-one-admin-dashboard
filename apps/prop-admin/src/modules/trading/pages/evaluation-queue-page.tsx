@@ -27,6 +27,7 @@ import {
   useEvaluationVersion,
   type Evaluation,
 } from "@/modules/trading/evaluation-store";
+import { computeEvaluationProgressPct } from "@/lib/platform/prop-flow-helpers";
 import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
 import { DataTable, type Column } from "@/components/platform/data-table";
 import { StatusBadge } from "@/components/platform/status";
@@ -343,8 +344,8 @@ export function EvaluationQueuePage() {
       key: "progress",
       header: "Profit vs Target",
       cell: (ev) => {
-        const pct = Math.min(100, Math.round((ev.profitPct / ev.targetPct) * 100));
-        const met = ev.profitPct >= ev.targetPct;
+        const pct = computeEvaluationProgressPct(ev.profitPct, ev.targetPct);
+        const met = ev.targetPct > 0 ? ev.profitPct >= ev.targetPct : ev.profitPct > 0;
         return (
           <div className="min-w-[96px]">
             <span className={cn("text-xs font-semibold", met ? "text-emerald-600" : "text-muted-foreground")}>
@@ -496,10 +497,46 @@ export function EvaluationQueuePage() {
       />
       <PageContent>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <MetricCard label="Pending" value={counts.pending} icon={Clock} tone="warning" />
-          <MetricCard label="Approved" value={counts.approved} icon={CheckCircle2} tone="positive" />
-          <MetricCard label="Rejected" value={counts.rejected} icon={XCircle} tone="negative" />
-          <MetricCard label="Overridden" value={counts.overridden} icon={Scale} tone="info" />
+          <button
+            type="button"
+            onClick={() => setTab("pending")}
+            className={cn(
+              "block w-full rounded-lg text-left transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              tab === "pending" && "ring-2 ring-amber-500/40",
+            )}
+          >
+            <MetricCard label="Pending" value={counts.pending} icon={Clock} tone="warning" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab("approved")}
+            className={cn(
+              "block w-full rounded-lg text-left transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              tab === "approved" && "ring-2 ring-emerald-500/40",
+            )}
+          >
+            <MetricCard label="Approved" value={counts.approved} icon={CheckCircle2} tone="positive" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab("rejected")}
+            className={cn(
+              "block w-full rounded-lg text-left transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              tab === "rejected" && "ring-2 ring-rose-500/40",
+            )}
+          >
+            <MetricCard label="Rejected" value={counts.rejected} icon={XCircle} tone="negative" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab("overridden")}
+            className={cn(
+              "block w-full rounded-lg text-left transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              tab === "overridden" && "ring-2 ring-sky-500/40",
+            )}
+          >
+            <MetricCard label="Overridden" value={counts.overridden} icon={Scale} tone="info" />
+          </button>
         </div>
 
         <div className="rounded-lg border bg-card p-4">
@@ -543,9 +580,10 @@ export function EvaluationQueuePage() {
                   <TabsTrigger value="pending">
                     Pending ({counts.pending})
                   </TabsTrigger>
-                  <TabsTrigger value="approved">Approved</TabsTrigger>
-                  <TabsTrigger value="rejected">Rejected</TabsTrigger>
-                  <TabsTrigger value="all">All</TabsTrigger>
+                  <TabsTrigger value="approved">Approved ({counts.approved})</TabsTrigger>
+                  <TabsTrigger value="rejected">Rejected ({counts.rejected})</TabsTrigger>
+                  <TabsTrigger value="overridden">Overridden ({counts.overridden})</TabsTrigger>
+                  <TabsTrigger value="all">All ({evaluations.length})</TabsTrigger>
                 </TabsList>
               </Tabs>
             }

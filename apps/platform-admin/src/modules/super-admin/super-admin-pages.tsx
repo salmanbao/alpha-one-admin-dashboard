@@ -72,14 +72,15 @@ export { SystemHealthPage } from "./system-health-page";
 export { AuditLogPage } from "./audit-log-page";
 export { PlatformPropFirmRolesPage } from "./platform-prop-firm-roles-page";
 
+import { useMemo, useState } from "react";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
 import { StatusBadge } from "@/components/platform/status";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
-import { readTenants } from "@/lib/platform/tenant-store";
+import { useTenants } from "@/lib/platform/tenant-store";
 import { moduleRegistry } from "@/lib/platform/module-registry";
 import {
   Package,
@@ -93,86 +94,194 @@ import {
   Database,
   Globe,
   Zap,
+  Search,
+  Layers,
 } from "lucide-react";
 
 export function ModuleCatalogPage() {
   const allModules = moduleRegistry.getAll();
+  const tenants = useTenants().filter((t) => t.id !== "platform");
   const { navigate } = usePlatform();
+  const [query, setQuery] = useState("");
+  const [category, setCategory] = useState("all");
+
+  const categories = useMemo(
+    () =>
+      Array.from(
+        new Set(allModules.map((m) => m.manifest.category ?? "general")),
+      ).sort(),
+    [allModules],
+  );
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return allModules.filter((m) => {
+      const cat = m.manifest.category ?? "general";
+      if (category !== "all" && cat !== category) return false;
+      if (!q) return true;
+      return (
+        m.manifest.name.toLowerCase().includes(q) ||
+        m.manifest.id.toLowerCase().includes(q) ||
+        (m.manifest.description ?? "").toLowerCase().includes(q) ||
+        cat.toLowerCase().includes(q) ||
+        (m.manifest.permissions ?? []).some((p) => p.id.toLowerCase().includes(q))
+      );
+    });
+  }, [allModules, category, query]);
+
+  const totalInstallations = useMemo(
+    () =>
+      allModules.reduce(
+        (sum, m) => sum + tenants.filter((t) => t.enabledModules.includes(m.manifest.id)).length,
+        0,
+      ),
+    [allModules, tenants],
+  );
+  const totalPermissions = useMemo(
+    () => allModules.reduce((sum, m) => sum + (m.manifest.permissions?.length ?? 0), 0),
+    [allModules],
+  );
+
   return (
     <Page>
-      <PageHeader title="Service Catalog" description="All modules available on the platform." icon={Package} />
+      <PageHeader
+        title="Service Catalog"
+        description="All platform modules, tenant adoption counts, and module-level configuration."
+        icon={Package}
+        actions={
+          <Button size="sm" variant="outline" onClick={() => navigate("feature-flags")}>
+            Feature Flags
+          </Button>
+        }
+      />
       <PageContent>
-        <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
-          {allModules.map((m) => {
-            const Icon = m.manifest.icon;
-            const adopters = readTenants().filter((t) => t.enabledModules.includes(m.manifest.id)).length;
-            return (
-              <Card
-                key={m.manifest.id}
-                className="cursor-pointer transition-colors hover:border-primary/40"
-                onClick={() => navigate("module-detail", { module: m.manifest.id })}
-              >
-                <CardHeader className="pb-2">
-                  <div className="flex items-start gap-3">
-                    <div className="rounded-md p-2" style={{ background: `${m.manifest.accentColor}1a`, color: m.manifest.accentColor }}>
-                      {Icon ? <Icon className="h-5 w-5" /> : null}
-                    </div>
-                    <div className="flex-1">
-                      <div className="flex items-center gap-2">
-                        <span className="text-sm font-semibold">{m.manifest.name}</span>
-                        <Badge variant="outline" className="text-[9px]">{m.manifest.version}</Badge>
-                      </div>
-                      <p className="text-xs text-muted-foreground">{m.manifest.category}</p>
-                    </div>
-                  </div>
-                </CardHeader>
-                <CardContent>
-                  <p className="mb-2 text-xs text-muted-foreground">{m.manifest.description}</p>
-                  <Separator className="my-2" />
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="text-muted-foreground">{adopters} tenant{adopters !== 1 ? "s" : ""}</span>
-                    <div className="flex flex-wrap gap-1">
-                      {m.manifest.supportedApplications?.map((a) => (
-                        <Badge key={a} variant="secondary" className="text-[9px]">{a}</Badge>
-                      ))}
-                    </div>
-                  </div>
-                  {m.manifest.permissions?.length ? (
-                    <div className="mt-2 flex flex-wrap gap-1">
-                      {m.manifest.permissions.slice(0, 4).map((p) => (
-                        <Badge key={p.id} variant="outline" className="text-[9px]">{p.id}</Badge>
-                      ))}
-                    </div>
-                  ) : null}
-                  <div className="mt-3 flex gap-2">
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="h-7 flex-1 text-xs"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        navigate("module-detail", { module: m.manifest.id });
-                      }}
-                    >
-                      Details
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="h-7 flex-1 text-xs"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        navigate("module-settings", { module: m.manifest.id });
-                      }}
-                    >
-                      Configure
-                    </Button>
-                  </div>
-                </CardContent>
-              </Card>
-            );
-          })}
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <MetricCard label="Catalog Modules" value={allModules.length} icon={Package} />
+          <MetricCard label="Categories" value={categories.length} icon={Layers} />
+          <MetricCard label="Active Installations" value={totalInstallations} icon={Users} tone="positive" />
+          <MetricCard label="Permission Scopes" value={totalPermissions} icon={ShieldCheck} />
         </div>
+
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="relative max-w-sm flex-1">
+            <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+            <Input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search modules, categories, or permissions…"
+              className="h-8 pl-8 text-xs"
+            />
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Button
+              size="sm"
+              variant={category === "all" ? "default" : "outline"}
+              className="h-7 px-2.5 text-xs"
+              onClick={() => setCategory("all")}
+            >
+              All ({allModules.length})
+            </Button>
+            {categories.map((cat) => (
+              <Button
+                key={cat}
+                size="sm"
+                variant={category === cat ? "default" : "outline"}
+                className="h-7 px-2.5 text-xs capitalize"
+                onClick={() => setCategory(cat)}
+              >
+                {cat}
+              </Button>
+            ))}
+          </div>
+        </div>
+
+        {filtered.length === 0 ? (
+          <Card>
+            <CardContent className="py-10 text-center text-sm text-muted-foreground">
+              No modules match &ldquo;{query}&rdquo;.
+              <div className="mt-3">
+                <Button size="sm" variant="outline" onClick={() => { setQuery(""); setCategory("all"); }}>
+                  Clear filters
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        ) : (
+          <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+            {filtered.map((m) => {
+              const Icon = m.manifest.icon;
+              const adopters = tenants.filter((t) => t.enabledModules.includes(m.manifest.id)).length;
+              const apps = m.manifest.supportedApplications?.join(" · ") || "All apps";
+              const permCount = m.manifest.permissions?.length ?? 0;
+              return (
+                <Card
+                  key={m.manifest.id}
+                  className="flex cursor-pointer flex-col transition-colors hover:border-primary/40"
+                  onClick={() => navigate("module-detail", { module: m.manifest.id })}
+                >
+                  <CardHeader className="pb-2">
+                    <div className="flex items-start gap-3">
+                      <div
+                        className="rounded-md p-2"
+                        style={{ background: `${m.manifest.accentColor}1a`, color: m.manifest.accentColor }}
+                      >
+                        {Icon ? <Icon className="h-5 w-5" /> : null}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="truncate text-sm font-semibold">{m.manifest.name}</span>
+                          <span className="shrink-0 font-mono text-[11px] text-muted-foreground">
+                            {m.manifest.version}
+                          </span>
+                        </div>
+                        <p className="text-xs capitalize text-muted-foreground">{m.manifest.category}</p>
+                      </div>
+                    </div>
+                  </CardHeader>
+                  <CardContent className="flex flex-1 flex-col">
+                    <p className="mb-3 flex-1 text-xs leading-relaxed text-muted-foreground">
+                      {m.manifest.description}
+                    </p>
+                    <Separator className="my-2" />
+                    <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                      <span className="tabular-nums">
+                        <strong className="font-medium text-foreground">{adopters}</strong>/{tenants.length} firms
+                      </span>
+                      <span className="truncate">{apps}</span>
+                    </div>
+                    <p className="mt-1 text-[11px] text-muted-foreground">
+                      {permCount} permission scope{permCount === 1 ? "" : "s"}
+                    </p>
+                    <div className="mt-3 flex gap-2">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-7 flex-1 text-xs"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          navigate("module-detail", { module: m.manifest.id });
+                        }}
+                      >
+                        Details
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-7 flex-1 text-xs"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          navigate("module-settings", { module: m.manifest.id });
+                        }}
+                      >
+                        Configure
+                      </Button>
+                    </div>
+                  </CardContent>
+                </Card>
+              );
+            })}
+          </div>
+        )}
       </PageContent>
     </Page>
   );

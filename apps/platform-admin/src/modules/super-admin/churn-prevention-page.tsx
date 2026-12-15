@@ -7,8 +7,7 @@
  * Tier 3 — At-risk account detection, intervention rules, saved-revenue tracking.
  */
 
-import { useState, useMemo } from "react";
-import { useAsyncMock, mockAsync } from "@/lib/platform/async-mock";
+import { useState, useMemo, useEffect } from "react";
 import { PageAsyncBoundary } from "@/components/platform/guards";
 import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
 import { StatusBadge, formatCurrency } from "@/components/platform/status";
@@ -67,9 +66,11 @@ import {
   Pencil,
   Trash2,
   ExternalLink,
+  Search,
 } from "lucide-react";
 import { useTenants } from "@/lib/platform/tenant-store";
-import { tenantHealthScore, tenantForecast, type TenantForecast } from "@/lib/platform/tenant-health";
+import { tenantForecast, type TenantForecast } from "@/lib/platform/tenant-health";
+import { computeChurnSummary } from "@/lib/platform/dashboard-flow-helpers";
 import { readPlans } from "@/lib/platform/plan-catalog-store";
 import {
   createChurnRule,
@@ -91,9 +92,10 @@ const stageTones: Record<string, "success" | "warning" | "info" | "danger"> = {
 
 const riskColor = (score: number) => (score >= 80 ? "#b83230" : score >= 60 ? "#705c30" : "#4a7c59");
 
-/** Map every live tenant to an at-risk view row using tenantHealthScore / tenantForecast (live signals — replaces the hardcoded demoAtRisk array). */
-function toAtRiskRow(tenant: any, forecast: TenantForecast) {
-  const health = tenantHealthScore(tenant);
+const CHURN_INTERVENED_KEY = "pfaas:platform-admin:churn-intervened";
+
+/** Map every live tenant to an at-risk view row using tenantForecast (live signals — replaces the hardcoded demoAtRisk array). */
+function toAtRiskRow(tenant: TenantContext, forecast: TenantForecast) {
   const signals: string[] = [];
   if (tenant.status !== "active") signals.push(`Status: ${tenant.status}`);
   if (tenant.enabledModules.length < 5) signals.push(`Only ${tenant.enabledModules.length} module${tenant.enabledModules.length === 1 ? "" : "s"} enabled`);
@@ -121,27 +123,65 @@ function getPlanPrice(plan: TenantContext["plan"]): number {
 
 export function ChurnPreventionPage() {
   const { navigate, user } = usePlatform();
-  const tenants = useTenants();
+  const allTenants = useTenants();
+  const tenants = useMemo(() => allTenants.filter((t) => t.id !== "platform"), [allTenants]);
   const forecasts = useMemo(() => tenants.map((t) => ({ tenant: t, forecast: tenantForecast(t) })), [tenants]);
 
-  const filtered = useMemo(() => {
-    return forecasts.map(({ tenant, forecast }) => toAtRiskRow(tenant, forecast));
-  }, [forecasts]);
-
-  const stats = useMemo(() => {
-    return {
-      atRiskCount: filtered.filter((u) => u.stage !== "recovered").length,
-      mrrAtRisk: filtered.filter((u) => u.stage !== "recovered").reduce((s, u) => s + u.mrr, 0),
-      savedRevenue: filtered.reduce((s, u) => s + u.savedValue, 0),
-      activeRules: forecasts.filter((f) => f.forecast.churnRisk === "high").length,
-    };
-  }, [filtered, forecasts]);
-
   const [stageFilter, setStageFilter] = useState<string>("all");
+  const [searchQuery, setSearchQuery] = useState<string>("");
+  const [intervenedIds, setIntervenedIds] = useState<string[]>([]);
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(CHURN_INTERVENED_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) setIntervenedIds(parsed);
+      }
+    } catch {
+      /* ignore malformed storage */
+    }
+  }, []);
+
+  useChurnRulesVersion();
+  const rules = listChurnRules();
+
+  const filtered = useMemo(() => {
+    return forecasts.map(({ tenant, forecast }) => {
+      const row = toAtRiskRow(tenant, forecast);
+      const effectiveStage =
+        intervenedIds.includes(row.tenantId) && row.stage !== "recovered"
+          ? "intervention-sent"
+          : row.stage;
+      return {
+        ...row,
+        stage: effectiveStage,
+        savedValue: effectiveStage === "intervention-sent" ? row.mrr : 0,
+      };
+    });
+  }, [forecasts, intervenedIds]);
+
+  const stats = useMemo(
+    () =>
+      computeChurnSummary(
+        filtered,
+        intervenedIds,
+        rules.filter((r) => r.status === "active").length,
+      ),
+    [filtered, intervenedIds, rules],
+  );
 
   const stageFiltered = useMemo(() => {
-    return stageFilter === "all" ? filtered : filtered.filter((u) => u.stage === stageFilter);
-  }, [filtered, stageFilter]);
+    const q = searchQuery.trim().toLowerCase();
+    return filtered.filter((u) => {
+      if (stageFilter !== "all" && u.stage !== stageFilter) return false;
+      if (!q) return true;
+      return (
+        u.name.toLowerCase().includes(q) ||
+        u.signals.some((s) => s.toLowerCase().includes(q))
+      );
+    });
+  }, [filtered, stageFilter, searchQuery]);
 
   const [interventionDialogOpen, setInterventionDialogOpen] = useState(false);
   const [selectedAccount, setSelectedAccount] = useState<{ name: string; tenantId: string; mrr: number } | null>(null);
@@ -159,7 +199,6 @@ export function ChurnPreventionPage() {
   const [ruleTrigger, setRuleTrigger] = useState("");
   const [ruleAction, setRuleAction] = useState("");
   const [reportOpen, setReportOpen] = useState(false);
-  const [intervenedIds, setIntervenedIds] = useState<string[]>([]);
 
   const recordIntervention = (account: string, tenantId: string, action: string, note: string) => {
     recordAudit({
@@ -170,12 +209,17 @@ export function ChurnPreventionPage() {
       severity: "info",
       detail: `${action}: ${note}`,
     });
-    setIntervenedIds((prev) => (prev.includes(tenantId) ? prev : [...prev, tenantId]));
+    setIntervenedIds((prev) => {
+      const next = prev.includes(tenantId) ? prev : [...prev, tenantId];
+      try {
+        localStorage.setItem(CHURN_INTERVENED_KEY, JSON.stringify(next));
+      } catch {
+        /* ignore storage quota */
+      }
+      return next;
+    });
     toast({ title: "Intervention recorded", description: `${action} for ${account} — audit row written.` });
   };
-
-  useChurnRulesVersion();
-  const rules = listChurnRules();
 
   const handleToggleRule = (id: string) => {
     const rule = toggleChurnRule(id, user.name);
@@ -283,16 +327,40 @@ export function ChurnPreventionPage() {
             <MetricCard label="At-Risk Accounts" value={stats.atRiskCount} icon={AlertTriangle} tone="negative" />
             <MetricCard label="MRR at Risk" value={formatCurrency(stats.mrrAtRisk)} icon={TrendingDown} tone="warning" />
             <MetricCard label="Revenue Saved (30d)" value={formatCurrency(stats.savedRevenue)} icon={HeartHandshake} tone="positive" />
-            <MetricCard label="High-Risk Tenants" value={stats.activeRules} icon={CheckCircle2} />
+            <MetricCard label="Active Rules" value={stats.activeRules} icon={CheckCircle2} />
           </div>
 
-          {/* Stage filter */}
-          <div className="flex items-center gap-2">
-            <span className="text-sm font-medium">Stage:</span>
-            <Button size="sm" variant={stageFilter === "all" ? "default" : "outline"} onClick={() => setStageFilter("all")}>All</Button>
-            <Button size="sm" variant={stageFilter === "at-risk" ? "default" : "outline"} onClick={() => setStageFilter("at-risk")} className="text-[10px]">At-Risk</Button>
-            <Button size="sm" variant={stageFilter === "intervention-sent" ? "default" : "outline"} onClick={() => setStageFilter("intervention-sent")} className="text-[10px]">Intervention Sent</Button>
-            <Button size="sm" variant={stageFilter === "monitoring" ? "default" : "outline"} onClick={() => setStageFilter("monitoring")} className="text-[10px]">Monitoring</Button>
+          {/* Search & Stage filter */}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-xs font-medium text-muted-foreground mr-1">Stage:</span>
+              {[
+                { key: "all", label: "All" },
+                { key: "at-risk", label: "At-Risk" },
+                { key: "intervention-sent", label: "Intervention Sent" },
+                { key: "monitoring", label: "Monitoring" },
+                { key: "recovered", label: "Recovered" },
+              ].map((opt) => (
+                <Button
+                  key={opt.key}
+                  size="sm"
+                  variant={stageFilter === opt.key ? "default" : "outline"}
+                  onClick={() => setStageFilter(opt.key)}
+                  className="h-7 px-2.5 text-xs"
+                >
+                  {opt.label}
+                </Button>
+              ))}
+            </div>
+            <div className="relative w-full sm:w-64">
+              <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-muted-foreground" />
+              <Input
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search at-risk firms or signals…"
+                className="h-8 pl-8 text-xs"
+              />
+            </div>
           </div>
 
           {/* At-risk accounts */}
@@ -342,8 +410,8 @@ export function ChurnPreventionPage() {
                           </div>
                         </td>
                         <td className="px-4 py-3">
-                          <StatusBadge tone={stageTones[intervenedIds.includes(u.tenantId) ? "intervention-sent" : u.stage]}>
-                            {intervenedIds.includes(u.tenantId) ? "intervention-sent" : u.stage}
+                          <StatusBadge tone={stageTones[u.stage] ?? "info"}>
+                            {u.stage}
                           </StatusBadge>
                         </td>
                         <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>

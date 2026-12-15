@@ -107,7 +107,7 @@ function parseTabParam(raw: unknown): TabId {
 }
 
 export function TeamRolesPage() {
-  const { router, tenant } = usePlatform();
+  const { router, tenant, navigate } = usePlatform();
   const store = useTeamRolesStore();
 
   const tabParam = parseTabParam(router.params.tab);
@@ -519,32 +519,65 @@ export function TeamRolesPage() {
       <PageContent className="space-y-5">
         {/* KPI Row */}
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <MetricCard
-            label="Active & Invited Staff"
-            value={String(stats.totalStaff)}
-            deltaLabel={`${stats.active} active · ${stats.invited} pending invite`}
-            icon={Users}
-            tone="positive"
-          />
-          <MetricCard
-            label="Defined Firm Roles"
-            value={String(stats.totalRoles)}
-            deltaLabel={`${stats.firmCustom} firm · ${stats.platformSynced} platform synced`}
-            icon={Shield}
-          />
-          <MetricCard
-            label="Privileged Write Roles"
-            value={String(stats.privilegedWriteRoles)}
-            deltaLabel="Risk, Payouts, or Settings write"
-            icon={ShieldCheck}
-            tone={stats.privilegedWriteRoles > 4 ? "warning" : "info"}
-          />
-          <MetricCard
-            label="Entitled Firm Modules"
-            value={String(tenant.enabledModules.length)}
-            deltaLabel={`${tenant.name} (${tenant.plan} plan)`}
-            icon={CheckCircle2}
-          />
+          <button
+            type="button"
+            onClick={() => setActiveTab("staff")}
+            className={cn(
+              "block w-full rounded-lg text-left transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              activeTab === "staff" && "ring-2 ring-primary/30",
+            )}
+          >
+            <MetricCard
+              label="Active & Invited Staff"
+              value={String(stats.totalStaff)}
+              deltaLabel={`${stats.active} active · ${stats.invited} pending invite`}
+              icon={Users}
+              tone="positive"
+            />
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab("roles")}
+            className={cn(
+              "block w-full rounded-lg text-left transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              activeTab === "roles" && "ring-2 ring-primary/30",
+            )}
+          >
+            <MetricCard
+              label="Defined Firm Roles"
+              value={String(stats.totalRoles)}
+              deltaLabel={`${stats.firmCustom} firm · ${stats.platformSynced} platform synced`}
+              icon={Shield}
+            />
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab("matrix")}
+            className={cn(
+              "block w-full rounded-lg text-left transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              activeTab === "matrix" && "ring-2 ring-primary/30",
+            )}
+          >
+            <MetricCard
+              label="Privileged Write Roles"
+              value={String(stats.privilegedWriteRoles)}
+              deltaLabel="Risk, Payouts, or Settings write"
+              icon={ShieldCheck}
+              tone={stats.privilegedWriteRoles > 4 ? "warning" : "info"}
+            />
+          </button>
+          <button
+            type="button"
+            onClick={() => navigate("settings", { tab: "modules" })}
+            className="block w-full rounded-lg text-left transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <MetricCard
+              label="Entitled Firm Modules"
+              value={String(tenant.enabledModules.length)}
+              deltaLabel={`${tenant.name} (${tenant.plan} plan)`}
+              icon={CheckCircle2}
+            />
+          </button>
         </div>
 
         {/* Navigation Tabs */}

@@ -138,7 +138,13 @@ const payoutExportColumns = (
   { key: "processedAt", header: "Processed", value: (p: Payout) => p.processedAt ?? "" },
 ];
 
-function PayoutsTable({ filter }: { filter: (p: Payout) => boolean }) {
+function PayoutsTable({
+  filter,
+  toolbar,
+}: {
+  filter: (p: Payout) => boolean;
+  toolbar?: React.ReactNode;
+}) {
   const { runtime, tenant, user } = usePlatform();
   const { openPanel } = useDetailOverlay();
   const term = makeTermResolver(tenant);
@@ -254,7 +260,7 @@ function PayoutsTable({ filter }: { filter: (p: Payout) => boolean }) {
             ? `AML hold ${aml.caseId} — approval blocked until released (compliance.aml.approve)`
             : decideTitle;
         return p.status === "pending" ? (
-          <div className="flex gap-1">
+          <div className="flex gap-1" onClick={(e) => e.stopPropagation()}>
             <Button
               size="sm"
               variant="default"
@@ -310,7 +316,8 @@ function PayoutsTable({ filter }: { filter: (p: Payout) => boolean }) {
             size="sm"
             disabled={!canDecide || !!aml || !!fraud}
             title={heldTitle}
-            onClick={() => {
+            onClick={(e) => {
+              e.stopPropagation();
               const result = applyPayoutDecision(p.reference, "processing");
               if (!result.ok) {
                 toast({
@@ -341,6 +348,7 @@ function PayoutsTable({ filter }: { filter: (p: Payout) => boolean }) {
       onRowClick={(p) => openPanel("payout-detail", { id: p.reference })}
       searchableText={(p) => `${p.reference} ${p.traderName} ${p.method} ${p.status}`}
       searchPlaceholder={resolveTermsInString("Search payouts…", tenant)}
+      toolbar={toolbar}
       emptyTitle="No payouts yet"
       emptyDescription="Withdrawal requests will appear here once traders submit them."
     />
@@ -388,6 +396,18 @@ export function PayoutsOverviewPage() {
     );
   };
 
+  const [statusFilter, setStatusFilter] = useState<
+    "all" | "pending" | "approved" | "processing" | "paid" | "rejected"
+  >("all");
+  const statusCounts = {
+    all: pays.length,
+    pending,
+    approved: pays.filter((p) => p.status === "approved").length,
+    processing: pays.filter((p) => p.status === "processing").length,
+    paid: paid.length,
+    rejected: pays.filter((p) => p.status === "rejected").length,
+  };
+
   return (
     <Page>
       <PageHeader
@@ -395,19 +415,45 @@ export function PayoutsOverviewPage() {
         description={`${term("account")} withdrawal requests and approvals.`}
         icon={Wallet}
         actions={
-          <>
+          <div className="flex items-center gap-2">
+            {!trader && (
+              <Button size="sm" onClick={() => navigate("payouts-pending")}>
+                Review Pending ({pending})
+              </Button>
+            )}
             <Button size="sm" variant="outline" onClick={handleExport}>Export</Button>
-          </>
+          </div>
         }
       />
       <PageContent>
-        <p className="text-xs text-muted-foreground rounded-md border border-dashed px-3 py-2 bg-muted/20">
-          Demo data: payout metrics and records shown here are illustrative.
-        </p>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-5">
-          <MetricCard label="Pending" value={pending} icon={Clock} tone="warning" />
-          <MetricCard label="Paid (30d)" value={paid30d.length} icon={CheckCircle2} tone="positive" />
-          <MetricCard label={`Total ${term("payout")}`} value={formatCurrency(totalPaid, currency)} icon={Banknote} tone="positive" />
+          <button
+            type="button"
+            onClick={() => setStatusFilter((cur) => (cur === "pending" ? "all" : "pending"))}
+            className={cn(
+              "block w-full rounded-lg text-left transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              statusFilter === "pending" && "ring-2 ring-amber-500/40",
+            )}
+          >
+            <MetricCard label="Pending" value={pending} icon={Clock} tone="warning" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setStatusFilter((cur) => (cur === "paid" ? "all" : "paid"))}
+            className={cn(
+              "block w-full rounded-lg text-left transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              statusFilter === "paid" && "ring-2 ring-emerald-500/40",
+            )}
+          >
+            <MetricCard label="Paid (30d)" value={paid30d.length} icon={CheckCircle2} tone="positive" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setStatusFilter("all")}
+            className="block w-full rounded-lg text-left transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <MetricCard label={`Total ${term("payout")}`} value={formatCurrency(totalPaid, currency)} icon={Banknote} tone="positive" />
+          </button>
           <MetricCard label="Avg Split" value={`${avgSplit}%`} icon={Wallet} />
           <MetricCard
             label="Avg Processing Time"
@@ -449,7 +495,24 @@ export function PayoutsOverviewPage() {
 
         <div className="rounded-lg border bg-card p-4">
           <p className="mb-3 text-sm font-medium">All {plural(term("payout"))}</p>
-          <PayoutsTable filter={() => true} />
+          <PayoutsTable
+            filter={(p) => statusFilter === "all" || p.status === statusFilter}
+            toolbar={
+              <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Filter payouts by status">
+                {(["all", "pending", "approved", "processing", "paid", "rejected"] as const).map((st) => (
+                  <Button
+                    key={st}
+                    size="sm"
+                    variant={statusFilter === st ? "default" : "outline"}
+                    className="h-7 px-2.5 text-xs capitalize"
+                    onClick={() => setStatusFilter(st)}
+                  >
+                    {st} ({statusCounts[st]})
+                  </Button>
+                ))}
+              </div>
+            }
+          />
         </div>
       </PageContent>
     </Page>
@@ -564,6 +627,7 @@ function promisedByOfPayout(p: Payout): Date {
  * rows the queue renders — no separate truth.
  */
 function PayoutSlaPanel({ tid, pending }: { tid: string; pending: Payout[] }) {
+  const { openPanel } = useDetailOverlay();
   const now = Date.now();
   let fresh = 0;
   let aging = 0;
@@ -594,7 +658,7 @@ function PayoutSlaPanel({ tid, pending }: { tid: string; pending: Payout[] }) {
         <div>
           <p className="text-sm font-medium">Payout SLA monitor</p>
           <p className="text-xs text-muted-foreground">
-            Every pending request counted down against its promised payout window (Demo).
+            Every pending request tracked against its promised payout window.
           </p>
         </div>
         <Badge variant={onTimePct === null ? "secondary" : onTimePct >= 90 ? "default" : "destructive"}>
@@ -612,19 +676,28 @@ function PayoutSlaPanel({ tid, pending }: { tid: string; pending: Payout[] }) {
       {overdue.length > 0 && (
         <ul className="mt-2 space-y-1 border-t pt-2">
           {overdue.slice(0, 5).map(({ p, breachedHours }) => (
-            <li key={p.reference} className="flex flex-wrap items-center gap-2 text-xs text-rose-600 dark:text-rose-400">
-              <AlertTriangle className="h-3 w-3 shrink-0" />
-              <span className="font-medium">Payout {p.reference}</span>
-              <span>
-                breached its promise {breachedHours < 1
-                  ? `${Math.round(breachedHours * 60)}m`
-                  : `${Math.round(breachedHours)}h`}{" "}
-                ago — {p.traderName} · {formatCurrency(p.amount, p.currency)}
-              </span>
+            <li key={p.reference}>
+              <button
+                type="button"
+                onClick={() => openPanel("payout-detail", { id: p.reference })}
+                className="flex w-full flex-wrap items-center justify-between gap-2 rounded-md px-2 py-1 text-left text-xs text-rose-600 transition-colors hover:bg-rose-500/10 dark:text-rose-400"
+              >
+                <span className="flex flex-wrap items-center gap-2">
+                  <AlertTriangle className="h-3 w-3 shrink-0" />
+                  <span className="font-medium">Payout {p.reference}</span>
+                  <span>
+                    breached its promise {breachedHours < 1
+                      ? `${Math.round(breachedHours * 60)}m`
+                      : `${Math.round(breachedHours)}h`}{" "}
+                    ago — {p.traderName} · {formatCurrency(p.amount, p.currency)}
+                  </span>
+                </span>
+                <span className="text-[11px] font-medium underline underline-offset-2">Inspect</span>
+              </button>
             </li>
           ))}
           {overdue.length > 5 && (
-            <li className="text-xs text-muted-foreground">…and {overdue.length - 5} more past promise</li>
+            <li className="px-2 text-xs text-muted-foreground">…and {overdue.length - 5} more past promise</li>
           )}
         </ul>
       )}

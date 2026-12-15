@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Page, PageHeader, PageContent } from "@/components/platform/page";
+import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -23,12 +23,14 @@ import { useDunningRecords, escalateDunning, sendReminder, suspendTenant, reinst
 import { usePlatform } from "@/lib/platform/platform-context";
 import { recordAudit } from "@/lib/platform/console-store";
 import { toast } from "@/hooks/use-toast";
-import { Download, AlertCircle, CreditCard, AlertTriangle, FileText, Ban, Play } from "lucide-react";
+import { Download, AlertCircle, CreditCard, AlertTriangle, FileText, Ban, Play, Layers, TrendingUp, Send, DollarSign, Clock } from "lucide-react";
 
 type PendingDunningConfirm =
   | { type: "remind"; dunningId?: string; tenantId: string; tenantName: string; invoiceNumber: string }
   | { type: "escalate"; record: DunningRecord }
   | { type: "reinstate"; record: DunningRecord };
+
+type BillingStatusFilter = "all" | "paid" | "pending" | "past due" | "disputed";
 
 export function PlatformBillingPage() {
   const { navigate, user } = usePlatform();
@@ -37,6 +39,7 @@ export function PlatformBillingPage() {
 
   const [pendingConfirm, setPendingConfirm] = useState<PendingDunningConfirm | null>(null);
   const [suspendTarget, setSuspendTarget] = useState<DunningRecord | null>(null);
+  const [statusFilter, setStatusFilter] = useState<BillingStatusFilter>("all");
 
   // Build billing records from the real invoice store (P0-1).
   const records = invoices.map((inv) => ({
@@ -77,6 +80,12 @@ export function PlatformBillingPage() {
       })),
   );
   const totalRevenue = records.filter((r) => r.status === "paid").reduce((s, r) => s + r.amount, 0);
+  const pendingCount = records.filter((r) => r.status === "draft" || r.status === "sent").length;
+  const filteredRecords = records.filter((r) => {
+    if (statusFilter === "all") return true;
+    if (statusFilter === "pending") return r.status === "draft" || r.status === "sent";
+    return r.status === statusFilter;
+  });
 
   // Build dunning actions based on status
   const dunningActions = (record: DunningRecord) => {
@@ -240,13 +249,53 @@ export function PlatformBillingPage() {
 
   return (
     <Page>
-      <PageHeader title="Billing & Invoices" description="Subscription billing, invoice tracking, and payment status across all tenants." icon={CreditCard} />
+      <PageHeader
+        title="Billing & Invoices"
+        description="Subscription billing, invoice tracking, and payment status across all tenants."
+        icon={CreditCard}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="outline" size="sm" onClick={() => navigate("plans")}>
+              <Layers className="mr-1.5 h-3.5 w-3.5" /> Plans
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => navigate("platform-financials")}>
+              <TrendingUp className="mr-1.5 h-3.5 w-3.5" /> Financials
+            </Button>
+            <Button size="sm" onClick={() => navigate("send-billing")}>
+              <Send className="mr-1.5 h-3.5 w-3.5" /> Send Billing Notice
+            </Button>
+          </div>
+        }
+      />
       <PageContent>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 mb-6">
-          <Card><CardContent className="pt-6"><p className="text-xs text-muted-foreground">Invoices (30d)</p><p className="text-2xl font-bold tabular-nums">{records.length}</p></CardContent></Card>
-          <Card><CardContent className="pt-6"><p className="text-xs text-muted-foreground">Paid revenue</p><p className="text-2xl font-bold tabular-nums">{formatCurrency(totalRevenue)}</p></CardContent></Card>
-          <Card><CardContent className="pt-6"><p className="text-xs text-muted-foreground">Pending</p><p className="text-2xl font-bold tabular-nums">{records.filter((r) => r.status === "draft" || r.status === "sent").length}</p></CardContent></Card>
-          <Card className={pastDue.length > 0 ? "border-rose-500/30 bg-rose-500/10" : ""}><CardContent className="pt-6"><p className="text-xs text-muted-foreground flex items-center gap-1">Overdue <AlertCircle className="h-3 w-3 text-rose-500" /></p><p className="text-2xl font-bold tabular-nums text-rose-600 dark:text-rose-400">{pastDue.length}</p></CardContent></Card>
+          <MetricCard
+            label="Invoices (30d)"
+            value={records.length}
+            icon={FileText}
+            onClick={() => setStatusFilter("all")}
+          />
+          <MetricCard
+            label="Paid revenue"
+            value={formatCurrency(totalRevenue)}
+            icon={DollarSign}
+            tone="positive"
+            onClick={() => setStatusFilter(statusFilter === "paid" ? "all" : "paid")}
+          />
+          <MetricCard
+            label="Pending"
+            value={pendingCount}
+            icon={Clock}
+            tone={pendingCount > 0 ? "warning" : "positive"}
+            onClick={() => setStatusFilter(statusFilter === "pending" ? "all" : "pending")}
+          />
+          <MetricCard
+            label="Overdue"
+            value={pastDue.length}
+            icon={AlertCircle}
+            tone={pastDue.length > 0 ? "negative" : "positive"}
+            onClick={() => setStatusFilter(statusFilter === "past due" ? "all" : "past due")}
+          />
         </div>
 
         {pastDue.length > 0 && (
@@ -305,18 +354,43 @@ export function PlatformBillingPage() {
         )}
 
         <Card>
-          <CardHeader className="pb-2"><span className="text-sm font-medium">Invoice ledger</span></CardHeader>
+          <CardHeader className="pb-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-sm font-medium">Invoice ledger</span>
+              <div className="flex flex-wrap items-center gap-1">
+                {(
+                  [
+                    { id: "all", label: "All" },
+                    { id: "paid", label: "Paid" },
+                    { id: "pending", label: "Sent / Draft" },
+                    { id: "past due", label: "Past Due" },
+                    { id: "disputed", label: "Disputed" },
+                  ] as const
+                ).map((opt) => (
+                  <Button
+                    key={opt.id}
+                    size="sm"
+                    variant={statusFilter === opt.id ? "default" : "outline"}
+                    onClick={() => setStatusFilter(opt.id)}
+                    className="h-7 px-2.5 text-xs"
+                  >
+                    {opt.label}
+                  </Button>
+                ))}
+              </div>
+            </div>
+          </CardHeader>
           <CardContent>
             <DataTable
               columns={columns}
-              data={records}
+              data={filteredRecords}
               rowKey={(r) => r.id}
               onRowClick={(r) => r.invoiceId && navigate("invoice-detail", { id: r.invoiceId })}
               searchableText={(r) => `${r.id} ${r.tenantName} ${r.status}`}
               searchPlaceholder="Search invoices…"
               pageSize={10}
-              emptyTitle="No invoices yet"
-              emptyDescription="Invoices appear after the first billing cycle."
+              emptyTitle="No matching invoices"
+              emptyDescription={statusFilter === "all" ? "Invoices appear after the first billing cycle." : "Try clearing the active status filter."}
             />
           </CardContent>
         </Card>
