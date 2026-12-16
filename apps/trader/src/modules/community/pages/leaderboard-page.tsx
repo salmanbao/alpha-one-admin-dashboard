@@ -6,8 +6,14 @@ import {
   ArrowLeftRight,
   ArrowUpRight,
   BarChart3,
+  Calendar,
   CheckCircle2,
+  Clock,
+  ExternalLink,
+  Eye,
+  EyeOff,
   Globe,
+  Layers,
   Medal,
   RotateCcw,
   Scale,
@@ -30,6 +36,7 @@ import {
   type LeaderboardTierFilter,
 } from "@pfaas/platform-core";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -55,6 +62,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
 import {
   Table,
   TableBody,
@@ -64,7 +72,58 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { KpiMetricCard, PageHeader, formatUsd } from "@/components/trader/shared";
-import { getActiveAccount, useTraderStore } from "@/lib/trader-store";
+import { useToast } from "@/hooks/use-toast";
+import {
+  getActiveAccount,
+  updateProfileSettings,
+  useTraderStore,
+} from "@/lib/trader-store";
+import { toCountryCode } from "../components/competition-shared";
+
+type TimeframeFilter = "month" | "quarter" | "all_time";
+type ProgramFilter = "ALL" | "200K Prime" | "100K Pro" | "50K Standard";
+
+interface EnrichedTraderMeta {
+  primaryInstrument: string;
+  avgHoldLabel: string;
+  programTier: Exclude<ProgramFilter, "ALL">;
+  slug: string;
+}
+
+const TRADER_META: Record<string, EnrichedTraderMeta> = {
+  MacroVanguard: { primaryInstrument: "XAUUSD", avgHoldLabel: "3h 18m", programTier: "200K Prime", slug: "macro-vanguard" },
+  NordicPips: { primaryInstrument: "EURUSD", avgHoldLabel: "2h 40m", programTier: "200K Prime", slug: "nordic-pips" },
+  GoldVector: { primaryInstrument: "XAUUSD", avgHoldLabel: "1h 52m", programTier: "100K Pro", slug: "gold-vector" },
+  LondonOpenFX: { primaryInstrument: "GBPUSD", avgHoldLabel: "2h 05m", programTier: "100K Pro", slug: "london-open-fx" },
+  TokyoSessionX: { primaryInstrument: "USDJPY", avgHoldLabel: "1h 24m", programTier: "50K Standard", slug: "tokyo-session-x" },
+  ZurichYield: { primaryInstrument: "EURUSD", avgHoldLabel: "4h 12m", programTier: "200K Prime", slug: "zurich-yield" },
+  ApexQuantNY: { primaryInstrument: "NAS100", avgHoldLabel: "48m", programTier: "100K Pro", slug: "apex-quant-ny" },
+  MapleScalper: { primaryInstrument: "US30", avgHoldLabel: "34m", programTier: "50K Standard", slug: "maple-scalper" },
+};
+
+const TIMEFRAME_MULT: Record<TimeframeFilter, number> = {
+  month: 1,
+  quarter: 2.15,
+  all_time: 3.4,
+};
+
+function formatHoldMins(mins: number): string {
+  if (!Number.isFinite(mins) || mins <= 0) return "1h 45m";
+  const rounded = Math.round(mins);
+  const h = Math.floor(rounded / 60);
+  const m = rounded % 60;
+  return h > 0 ? `${h}h ${String(m).padStart(2, "0")}m` : `${m}m`;
+}
+
+function toRecordSlug(name: string): string {
+  return (
+    name
+      .toLowerCase()
+      .replace(/^@/, "")
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "") || "trader"
+  );
+}
 
 const BASE_LEADERBOARD: LeaderboardEntryRecord[] = [
   { rank: 1, handle: "MacroVanguard", country: "UK", tier: "Funded Live", returnPct: 24.8, winRate: "69%", profitFactor: 2.64, consistencyPct: 28, payoutsCount: 6, profitUsd: 24800 },
@@ -117,41 +176,117 @@ function deltaLabel(diff: number, suffix: string, invertGood = false): { text: s
 
 export function LeaderboardPage() {
   const store = useTraderStore();
+  const { toast } = useToast();
   const active = getActiveAccount(store);
-  const perf = summarizeTradePerformance(
-    store.closedTrades.filter((t) => t.accountId === active.id),
+  const activeClosed = useMemo(
+    () => store.closedTrades.filter((t) => t.accountId === active.id),
+    [store.closedTrades, active.id],
   );
+  const perf = summarizeTradePerformance(activeClosed);
 
+  const [timeframe, setTimeframe] = useState<TimeframeFilter>("month");
+  const [programFilter, setProgramFilter] = useState<ProgramFilter>("ALL");
   const [tierFilter, setTierFilter] = useState<LeaderboardTierFilter>("ALL");
   const [regionFilter, setRegionFilter] = useState<LeaderboardRegionFilter>("ALL");
   const [sortBy, setSortBy] = useState<LeaderboardSortBy>("return_desc");
   const [query, setQuery] = useState("");
   const [selectedTrader, setSelectedTrader] = useState<LeaderboardEntryRecord | null>(null);
+  const [aliasInput, setAliasInput] = useState(
+    () => store.profile.publicHandle ?? store.profile.fullName,
+  );
+
+  const publicOptIn = store.profile.publicLeaderboardOptIn ?? true;
+  const selfDisplayAlias =
+    (store.profile.publicHandle?.trim() || store.profile.fullName).replace(/^@/, "");
+  const selfRecordSlug = toRecordSlug(selfDisplayAlias);
+
+  // Compute live consistency % (best single day profit share), primary instrument, and avg hold time
+  const selfTelemetry = useMemo(() => {
+    const dayTotals = new Map<string, number>();
+    const symbolCounts = new Map<string, number>();
+    let totalDuration = 0;
+    for (const t of activeClosed) {
+      const dayKey = t.closedAt.slice(0, 10);
+      dayTotals.set(dayKey, (dayTotals.get(dayKey) ?? 0) + t.netPnl);
+      symbolCounts.set(t.symbol, (symbolCounts.get(t.symbol) ?? 0) + 1);
+      totalDuration += t.durationMins ?? 0;
+    }
+    const totalPositive = Array.from(dayTotals.values())
+      .filter((v) => v > 0)
+      .reduce((acc, v) => acc + v, 0);
+    const maxDay = Math.max(0, ...Array.from(dayTotals.values()));
+    const consistencyPct =
+      totalPositive > 0 ? Math.min(100, Math.round((maxDay / totalPositive) * 100)) : 24;
+
+    const topSymbol =
+      Array.from(symbolCounts.entries()).sort((a, b) => b[1] - a[1])[0]?.[0] ?? "EURUSD";
+    const avgHoldLabel =
+      activeClosed.length > 0
+        ? formatHoldMins(totalDuration / activeClosed.length)
+        : "2h 10m";
+    const programTier: Exclude<ProgramFilter, "ALL"> =
+      active.startingBalance >= 200_000
+        ? "200K Prime"
+        : active.startingBalance >= 100_000
+          ? "100K Pro"
+          : "50K Standard";
+
+    return { consistencyPct, primaryInstrument: topSymbol, avgHoldLabel, programTier };
+  }, [activeClosed, active.startingBalance]);
+
+  const scaledBaseBoard = useMemo(() => {
+    const mult = TIMEFRAME_MULT[timeframe];
+    return BASE_LEADERBOARD.map((row) => ({
+      ...row,
+      returnPct: Number((row.returnPct * mult).toFixed(1)),
+      profitUsd: Math.round(row.profitUsd * mult),
+      payoutsCount:
+        timeframe === "month"
+          ? row.payoutsCount
+          : Math.round(row.payoutsCount * (timeframe === "quarter" ? 2 : 3.5)),
+    }));
+  }, [timeframe]);
 
   const selfReturnPct = Number(
     (
       ((active.equity - active.startingBalance + active.totalWithdrawnUsd) /
         active.startingBalance) *
-      100
+      100 *
+      (timeframe === "month" ? 1 : timeframe === "quarter" ? 1.8 : 2.6)
     ).toFixed(1),
   );
 
+  // Dynamically compute self global rank from return vs benchmark field
+  const computedSelfRank = useMemo(() => {
+    const beaten = scaledBaseBoard.filter((r) => r.returnPct > selfReturnPct).length;
+    if (beaten < scaledBaseBoard.length) return beaten + 1;
+    const gapFromEighth = Math.max(
+      0,
+      (scaledBaseBoard[scaledBaseBoard.length - 1]?.returnPct ?? 10) - selfReturnPct,
+    );
+    return 9 + Math.round(gapFromEighth * 2.5);
+  }, [scaledBaseBoard, selfReturnPct]);
+
   const selfRow: LeaderboardEntryRecord = useMemo(
     () => ({
-      rank: 24,
-      handle: `${store.profile.fullName} (You)`,
-      country: "US",
+      rank: computedSelfRank,
+      handle: publicOptIn ? `${selfDisplayAlias} (You)` : `Private Trader #${store.profile.traderId.slice(-4)} (You)`,
+      country: toCountryCode(store.profile.country),
       tier: active.phase === "funded" ? "Funded Live" : "Evaluation",
       returnPct: selfReturnPct,
       winRate: `${perf.winRatePct}%`,
       profitFactor: perf.profitFactor,
-      consistencyPct: 32,
+      consistencyPct: selfTelemetry.consistencyPct,
       payoutsCount: active.completedPayouts,
       profitUsd: Math.round(active.equity - active.startingBalance + active.totalWithdrawnUsd),
       isSelf: true,
     }),
     [
-      store.profile.fullName,
+      computedSelfRank,
+      publicOptIn,
+      selfDisplayAlias,
+      store.profile.traderId,
+      store.profile.country,
       active.phase,
       active.completedPayouts,
       active.equity,
@@ -160,33 +295,58 @@ export function LeaderboardPage() {
       selfReturnPct,
       perf.winRatePct,
       perf.profitFactor,
+      selfTelemetry.consistencyPct,
     ],
   );
 
-  const allEntries = useMemo(() => [...BASE_LEADERBOARD, selfRow], [selfRow]);
-  const podiumEntries = useMemo(() => BASE_LEADERBOARD.slice(0, 3), []);
+  const allEntries = useMemo(() => [...scaledBaseBoard, selfRow], [scaledBaseBoard, selfRow]);
+  const podiumEntries = useMemo(() => scaledBaseBoard.slice(0, 3), [scaledBaseBoard]);
   const summary = useMemo(() => summarizeLeaderboardField(allEntries), [allEntries]);
-  const gap = useMemo(() => computeLeaderboardGap(selfRow, BASE_LEADERBOARD), [selfRow]);
+  const gap = useMemo(() => computeLeaderboardGap(selfRow, scaledBaseBoard), [selfRow, scaledBaseBoard]);
 
-  const rows = useMemo(
-    () =>
-      filterAndSortLeaderboard(allEntries, {
-        tierFilter,
-        regionFilter,
-        query,
-        sortBy,
-      }),
-    [allEntries, tierFilter, regionFilter, query, sortBy],
-  );
+  const rows = useMemo(() => {
+    const baseFiltered = filterAndSortLeaderboard(allEntries, {
+      tierFilter,
+      regionFilter,
+      query,
+      sortBy,
+    });
+    if (programFilter === "ALL") return baseFiltered;
+    return baseFiltered.filter((r) => {
+      if (r.isSelf) return selfTelemetry.programTier === programFilter;
+      return TRADER_META[r.handle]?.programTier === programFilter;
+    });
+  }, [allEntries, tierFilter, regionFilter, query, sortBy, programFilter, selfTelemetry.programTier]);
 
   const hasActiveFilters =
-    tierFilter !== "ALL" || regionFilter !== "ALL" || query.trim() !== "" || sortBy !== "return_desc";
+    tierFilter !== "ALL" ||
+    regionFilter !== "ALL" ||
+    programFilter !== "ALL" ||
+    timeframe !== "month" ||
+    query.trim() !== "" ||
+    sortBy !== "return_desc";
 
   const resetFilters = () => {
+    setTimeframe("month");
+    setProgramFilter("ALL");
     setTierFilter("ALL");
     setRegionFilter("ALL");
     setSortBy("return_desc");
     setQuery("");
+  };
+
+  const handleSavePrivacy = () => {
+    const cleaned = aliasInput.trim() || store.profile.fullName;
+    updateProfileSettings({
+      publicHandle: cleaned,
+      publicLeaderboardOptIn: publicOptIn,
+    });
+    toast({
+      title: "Leaderboard display alias updated",
+      description: publicOptIn
+        ? `Public standings now display "${cleaned}".`
+        : "Private mode active — your handle is masked on public boards.",
+    });
   };
 
   const maxReturn = Math.max(1, summary.leaderReturnPct || 24.8);
@@ -198,6 +358,12 @@ export function LeaderboardPage() {
         description="Verified monthly net return, profit factor, and single-day consistency standings across active Apex Markets traders."
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            <Button variant="outline" size="sm" asChild>
+              <Link href={`/trader-record/${selfRecordSlug}`} className="whitespace-nowrap">
+                <ExternalLink className="mr-1.5 h-4 w-4" />
+                My Track Record
+              </Link>
+            </Button>
             <Button variant="outline" size="sm" asChild>
               <Link href="/competitions" className="whitespace-nowrap">
                 <Trophy className="mr-1.5 h-4 w-4" />
@@ -362,10 +528,10 @@ export function LeaderboardPage() {
               </span>
             </div>
             <CardTitle className="mt-1 text-lg font-semibold text-white">
-              {store.profile.fullName}
+              {publicOptIn ? selfDisplayAlias : "Private Standing"}
             </CardTitle>
             <CardDescription className="text-xs text-white/70">
-              {active.label} · {selfRow.tier}
+              {active.label} · {selfRow.tier} · {selfRow.country}
             </CardDescription>
           </CardHeader>
 
@@ -446,23 +612,104 @@ export function LeaderboardPage() {
         </Card>
       </div>
 
-      {/* Interactive Filter, Region, Search & Sort Toolbar */}
-      <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
-        <div className="inline-flex flex-wrap items-center gap-1 rounded-lg border border-border bg-muted/40 p-1">
-          {TIER_TABS.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => setTierFilter(t.id)}
-              className={`rounded-md px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-colors ${
-                tierFilter === t.id
-                  ? "bg-primary text-primary-foreground shadow-xs"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              {t.label}
-            </button>
-          ))}
+      {/* Public Leaderboard Privacy & Custom Alias Bar */}
+      <Card className="border-border/80">
+        <CardContent className="flex flex-col gap-3 p-4 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex items-start gap-3">
+            <Switch
+              checked={publicOptIn}
+              aria-label="Opt in to public leaderboard"
+              onCheckedChange={(checked) => {
+                updateProfileSettings({ publicLeaderboardOptIn: checked });
+                toast({
+                  title: checked ? "Public leaderboard enabled" : "Leaderboard privacy enabled",
+                  description: checked
+                    ? `Visible on global standings as ${selfDisplayAlias}.`
+                    : "Your handle is now masked to other traders.",
+                });
+              }}
+            />
+            <div className="text-xs">
+              <div className="flex items-center gap-1.5 font-semibold text-foreground">
+                {publicOptIn ? (
+                  <Eye className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                ) : (
+                  <EyeOff className="h-3.5 w-3.5 text-muted-foreground" />
+                )}
+                Public Leaderboard Visibility &amp; Verified Track Record
+              </div>
+              <p className="text-muted-foreground">
+                {publicOptIn
+                  ? "Your alias and verified stats appear on public standings and link to your audited track record."
+                  : "Masked mode active — only you can see your row on the global standings."}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <Input
+              aria-label="Custom leaderboard alias"
+              value={aliasInput}
+              onChange={(e) => setAliasInput(e.target.value)}
+              placeholder="Public alias..."
+              className="h-8 w-44 text-xs"
+            />
+            <Button size="sm" variant="outline" className="h-8 text-xs" onClick={handleSavePrivacy}>
+              Save Alias
+            </Button>
+            <Button size="sm" variant="ghost" className="h-8 text-xs" asChild>
+              <Link href={`/trader-record/${selfRecordSlug}`}>
+                Track Record
+                <ArrowUpRight className="ml-1 h-3.5 w-3.5" />
+              </Link>
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Interactive Filter, Timeframe, Program Tier, Region, Search & Sort Toolbar */}
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="inline-flex flex-wrap items-center gap-1 rounded-lg border border-border bg-muted/40 p-1">
+            {TIER_TABS.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setTierFilter(t.id)}
+                className={`rounded-md px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-colors ${
+                  tierFilter === t.id
+                    ? "bg-primary text-primary-foreground shadow-xs"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="inline-flex items-center gap-1 rounded-lg border border-border bg-muted/40 p-1">
+            {(
+              [
+                { id: "month", label: "This Month" },
+                { id: "quarter", label: "Quarter" },
+                { id: "all_time", label: "All-Time" },
+              ] as const
+            ).map((tf) => (
+              <button
+                key={tf.id}
+                type="button"
+                onClick={() => setTimeframe(tf.id)}
+                className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1.5 text-xs font-medium whitespace-nowrap transition-colors ${
+                  timeframe === tf.id
+                    ? "bg-card text-foreground shadow-xs border border-border/60"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <Calendar className="h-3 w-3" />
+                {tf.label}
+              </button>
+            ))}
+          </div>
         </div>
 
         <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
@@ -475,6 +722,22 @@ export function LeaderboardPage() {
               className="pl-8"
             />
           </div>
+
+          <Select
+            value={programFilter}
+            onValueChange={(val) => setProgramFilter(val as ProgramFilter)}
+          >
+            <SelectTrigger className="w-full sm:w-44" aria-label="Filter by program tier">
+              <Layers className="mr-1.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+              <SelectValue placeholder="All Programs" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="ALL">All Program Tiers</SelectItem>
+              <SelectItem value="200K Prime">$200K Prime</SelectItem>
+              <SelectItem value="100K Pro">$100K Pro</SelectItem>
+              <SelectItem value="50K Standard">$50K Standard</SelectItem>
+            </SelectContent>
+          </Select>
 
           <Select
             value={regionFilter}
@@ -587,6 +850,9 @@ export function LeaderboardPage() {
                         Account Tier
                       </TableHead>
                       <TableHead className="text-[11px] font-semibold tracking-tight text-muted-foreground">
+                        Instrument / Hold
+                      </TableHead>
+                      <TableHead className="text-[11px] font-semibold tracking-tight text-muted-foreground">
                         Win / PF
                       </TableHead>
                       <TableHead className="text-[11px] font-semibold tracking-tight text-muted-foreground">
@@ -693,6 +959,27 @@ export function LeaderboardPage() {
                             >
                               {r.tier}
                             </span>
+                            <div className="text-[11px] text-muted-foreground">
+                              {r.isSelf
+                                ? selfTelemetry.programTier
+                                : (TRADER_META[r.handle]?.programTier ?? "100K Pro")}
+                            </div>
+                          </TableCell>
+
+                          <TableCell className="py-3.5 align-middle">
+                            <div className="flex items-center gap-1.5">
+                              <Badge variant="outline" className="font-mono text-[10px]">
+                                {r.isSelf
+                                  ? selfTelemetry.primaryInstrument
+                                  : (TRADER_META[r.handle]?.primaryInstrument ?? "EURUSD")}
+                              </Badge>
+                              <span className="inline-flex items-center gap-1 font-mono text-[11px] text-muted-foreground">
+                                <Clock className="h-3 w-3" />
+                                {r.isSelf
+                                  ? selfTelemetry.avgHoldLabel
+                                  : (TRADER_META[r.handle]?.avgHoldLabel ?? "2h 00m")}
+                              </span>
+                            </div>
                           </TableCell>
 
                           <TableCell className="py-3.5 align-middle">
@@ -947,7 +1234,18 @@ export function LeaderboardPage() {
                 <Button variant="outline" size="sm" onClick={() => setSelectedTrader(null)}>
                   Close
                 </Button>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button variant="outline" size="sm" asChild>
+                    <Link
+                      href={`/trader-record/${
+                        TRADER_META[selectedTrader.handle]?.slug ??
+                        toRecordSlug(selectedTrader.handle)
+                      }`}
+                    >
+                      <ExternalLink className="mr-1.5 h-3.5 w-3.5" />
+                      Track Record
+                    </Link>
+                  </Button>
                   <Button variant="outline" size="sm" asChild>
                     <Link href="/performance-analytics">
                       <BarChart3 className="mr-1.5 h-3.5 w-3.5" />

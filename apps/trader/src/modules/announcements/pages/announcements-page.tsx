@@ -4,11 +4,14 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import {
   Activity,
+  AlertTriangle,
   ArrowUpRight,
   BellRing,
   CalendarClock,
   CheckCircle2,
+  Clock,
   Cpu,
+  FileText,
   Megaphone,
   Pin,
   RotateCcw,
@@ -16,11 +19,13 @@ import {
   ShieldAlert,
   Terminal,
   Wallet,
+  Wrench,
 } from "lucide-react";
 import {
   countAnnouncementsByTag,
   filterAnnouncementsFeed,
 } from "@pfaas/platform-core";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -29,10 +34,90 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { KpiMetricCard, PageHeader } from "@/components/trader/shared";
 import { useToast } from "@/hooks/use-toast";
-import { ANNOUNCEMENTS_FEED } from "@/lib/trader-store";
+import {
+  ANNOUNCEMENTS_FEED,
+  toggleAnnouncementAcknowledged,
+  useTraderStore,
+} from "@/lib/trader-store";
+
+const RELEASE_DETAILS: Record<
+  string,
+  {
+    version: string;
+    requiresAck: boolean;
+    affectedStages: string[];
+    bullets: string[];
+  }
+> = {
+  "ann-1": {
+    version: "Bridge v4.8.2",
+    requiresAck: false,
+    affectedStages: ["Phase 1 Eval", "Phase 2 Verification", "Funded Live", "Competitions"],
+    bullets: [
+      "Upgraded cross-connect peering between London LD4 and New York NY4 liquidity aggregators (-18ms p95 fill latency).",
+      "cTrader & TradeLocker order-book snapshots now synchronize at 50ms cadence with zero change to raw commission ($3.50/lot RT).",
+      "Existing EAs, TradeZella sync keys, and MT5 logins require zero reconfiguration.",
+    ],
+  },
+  "ann-2": {
+    version: "Treasury v2.4",
+    requiresAck: false,
+    affectedStages: ["Funded Live (2+ Payouts)"],
+    bullets: [
+      "Automated compliance pre-checks now settle verified USDT/USDC TRC-20 withdrawals under $25,000 in under 2 hours.",
+      "Requires 24-hour payout whitelist lock active on destination address.",
+      "Riseworks and Wise rails remain unchanged with same-business-day settlement.",
+    ],
+  },
+  "ann-3": {
+    version: "Risk Policy v3.2",
+    requiresAck: true,
+    affectedStages: ["Phase 1 Eval", "Phase 2 Verification", "Funded Live"],
+    bullets: [
+      "Mandatory compliance notice: Holiday liquidity thinning can widen XAUUSD and Index spreads 3–5x near session close.",
+      "Funded Live accounts must remain flat ±5 minutes around Tier-1 red-folder news (NFP, CPI, FOMC).",
+      "Hard daily equity loss limits continue monitoring floating PnL continuously through rollover at 22:00 UTC.",
+    ],
+  },
+};
+
+const MARKET_HOLIDAYS_SCHEDULE = [
+  {
+    date: "Dec 24 (Thu)",
+    event: "Christmas Eve Early Close",
+    impact: "US Indices & Metals close 18:00 UTC · FX closes 21:00 UTC",
+    tone: "warning" as const,
+  },
+  {
+    date: "Dec 25 (Fri)",
+    event: "Christmas Day — Market Closed",
+    impact: "FX, Metals & Indices closed all day · Crypto 24/7 remains open",
+    tone: "destructive" as const,
+  },
+  {
+    date: "Dec 27 (Sun)",
+    event: "Scheduled Bridge Maintenance",
+    impact: "MT5 / cTrader DB indexing 07:00–09:00 UTC (Non-trading window)",
+    tone: "info" as const,
+  },
+  {
+    date: "Dec 31 (Thu)",
+    event: "New Year's Eve Rollover",
+    impact: "Early Metals close 20:00 UTC · Elevated swap spread risk",
+    tone: "warning" as const,
+  },
+];
 
 const TAG_LINKS: Record<string, { label: string; href: string }> = {
   "Platform Upgrade": { label: "Open Web Terminal", href: "/web-terminal" },
@@ -63,14 +148,27 @@ function tagTextClass(tag: string): string {
 }
 
 export function AnnouncementsPage() {
+  const store = useTraderStore();
   const { toast } = useToast();
   const [filter, setFilter] = useState<string>("ALL");
   const [query, setQuery] = useState<string>("");
   const [pinnedOnly, setPinnedOnly] = useState<boolean>(false);
-  const [acknowledgedIds, setAcknowledgedIds] = useState<string[]>([]);
+  const [drawerItem, setDrawerItem] = useState<(typeof ANNOUNCEMENTS_FEED)[number] | null>(null);
+
+  const acknowledgedIds = store.acknowledgedAnnouncementIds ?? [];
 
   const categories = ["ALL", "Platform Upgrade", "Payout Operations", "Risk Policy"];
   const counts = useMemo(() => countAnnouncementsByTag(ANNOUNCEMENTS_FEED), []);
+
+  const pendingRequiredCount = useMemo(
+    () =>
+      ANNOUNCEMENTS_FEED.filter(
+        (item) =>
+          (RELEASE_DETAILS[item.id]?.requiresAck || item.tag === "Risk Policy") &&
+          !acknowledgedIds.includes(item.id),
+      ).length,
+    [acknowledgedIds],
+  );
 
   const pinnedNotice = useMemo(
     () => ANNOUNCEMENTS_FEED.find((item) => item.pinned) ?? ANNOUNCEMENTS_FEED[0],
@@ -88,16 +186,10 @@ export function AnnouncementsPage() {
   );
 
   const toggleAck = (id: string, title: string) => {
-    setAcknowledgedIds((prev) => {
-      const exists = prev.includes(id);
-      if (!exists) {
-        toast({
-          title: "Advisory acknowledged",
-          description: title,
-        });
-        return [...prev, id];
-      }
-      return prev.filter((x) => x !== id);
+    const nowAck = toggleAnnouncementAcknowledged(id);
+    toast({
+      title: nowAck ? "Compliance advisory acknowledged" : "Acknowledgment cleared",
+      description: title,
     });
   };
 
@@ -135,7 +227,12 @@ export function AnnouncementsPage() {
         <KpiMetricCard
           label="Active Advisories"
           value={String(counts.total)}
-          hint={`${counts.pinned} pinned release · ${acknowledgedIds.length} acknowledged`}
+          hint={
+            pendingRequiredCount > 0
+              ? `${pendingRequiredCount} policy notice requires sign-off · ${acknowledgedIds.length} read`
+              : `${counts.pinned} pinned · All policy notices signed`
+          }
+          tone={pendingRequiredCount > 0 ? "warning" : "positive"}
           icon={<Megaphone className="h-4 w-4" />}
         />
         <KpiMetricCard
@@ -309,11 +406,17 @@ export function AnnouncementsPage() {
             visible.map((item) => {
               const action = TAG_LINKS[item.tag];
               const impact = TAG_IMPACTS[item.tag];
+              const meta = RELEASE_DETAILS[item.id];
+              const requiresAck = meta?.requiresAck || item.tag === "Risk Policy";
               const isAck = acknowledgedIds.includes(item.id);
               return (
                 <Card
                   key={item.id}
-                  className="gap-0 overflow-hidden border-border/85 py-0 shadow-xs transition-colors hover:border-primary/35"
+                  className={`gap-0 overflow-hidden py-0 shadow-xs transition-colors hover:border-primary/35 ${
+                    requiresAck && !isAck
+                      ? "border-amber-500/50"
+                      : "border-border/85"
+                  }`}
                 >
                   <CardHeader
                     className={`flex flex-row flex-wrap items-center justify-between gap-2 px-6 pt-4 pb-3 [.border-b]:pb-3 ${tagHeaderAccent(item.tag)}`}
@@ -328,6 +431,20 @@ export function AnnouncementsPage() {
                       <span className="font-mono text-muted-foreground tabular-nums">
                         {item.date}
                       </span>
+                      {meta?.version ? (
+                        <Badge variant="outline" className="font-mono text-[10px]">
+                          {meta.version}
+                        </Badge>
+                      ) : null}
+                      {requiresAck && !isAck ? (
+                        <Badge
+                          variant="outline"
+                          className="border-amber-500/50 bg-amber-500/10 text-[10px] font-semibold text-amber-800 dark:text-amber-300"
+                        >
+                          <AlertTriangle className="mr-1 h-3 w-3" />
+                          Requires Acknowledgment
+                        </Badge>
+                      ) : null}
                     </div>
                     <div className="flex items-center gap-3 text-xs">
                       {item.pinned ? (
@@ -342,11 +459,13 @@ export function AnnouncementsPage() {
                         className={`inline-flex items-center gap-1 font-medium transition-colors ${
                           isAck
                             ? "text-emerald-700 dark:text-emerald-400"
-                            : "text-muted-foreground hover:text-foreground"
+                            : requiresAck
+                              ? "text-amber-700 hover:text-amber-900 dark:text-amber-300"
+                              : "text-muted-foreground hover:text-foreground"
                         }`}
                       >
                         <CheckCircle2 className="h-3.5 w-3.5" />
-                        {isAck ? "Acknowledged" : "Mark Read"}
+                        {isAck ? "Acknowledged" : requiresAck ? "Acknowledge Policy" : "Mark Read"}
                       </button>
                     </div>
                   </CardHeader>
@@ -361,19 +480,40 @@ export function AnnouncementsPage() {
                       </CardDescription>
                     </div>
 
+                    {meta?.affectedStages?.length ? (
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-[11px] text-muted-foreground">Affects:</span>
+                        {meta.affectedStages.map((stage) => (
+                          <Badge key={stage} variant="secondary" className="text-[10px] font-normal">
+                            {stage}
+                          </Badge>
+                        ))}
+                      </div>
+                    ) : null}
+
                     <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/60 pt-3 text-xs">
                       <span className="text-muted-foreground">
                         {impact ?? "Applies to active Apex Markets trader accounts"}
                       </span>
-                      {action ? (
-                        <Link
-                          href={action.href}
-                          className="inline-flex items-center gap-1 font-semibold text-primary hover:underline whitespace-nowrap"
+                      <div className="flex items-center gap-3">
+                        <button
+                          type="button"
+                          onClick={() => setDrawerItem(item)}
+                          className="inline-flex items-center gap-1 font-medium text-foreground hover:text-primary"
                         >
-                          {action.label}
-                          <ArrowUpRight className="h-3.5 w-3.5" />
-                        </Link>
-                      ) : null}
+                          <FileText className="h-3.5 w-3.5" />
+                          Full Release Notes
+                        </button>
+                        {action ? (
+                          <Link
+                            href={action.href}
+                            className="inline-flex items-center gap-1 font-semibold text-primary hover:underline whitespace-nowrap"
+                          >
+                            {action.label}
+                            <ArrowUpRight className="h-3.5 w-3.5" />
+                          </Link>
+                        ) : null}
+                      </div>
                     </div>
                   </CardContent>
                 </Card>
@@ -429,6 +569,41 @@ export function AnnouncementsPage() {
             </CardContent>
           </Card>
 
+          {/* Upcoming Market Holidays / Early Close & Maintenance Windows */}
+          <Card className="gap-0 overflow-hidden border-border/85 py-0 shadow-xs">
+            <CardHeader className="border-b border-border/65 bg-muted/30 px-5 pt-4 pb-3 [.border-b]:pb-3">
+              <CardTitle className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                <Clock className="h-4 w-4 text-primary" />
+                Market Holidays &amp; Maintenance
+              </CardTitle>
+              <CardDescription className="text-xs">
+                Upcoming early closes, holiday liquidity windows, and bridge maintenance.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="divide-y divide-border/60 px-5 py-1 text-xs">
+              {MARKET_HOLIDAYS_SCHEDULE.map((row) => (
+                <div key={row.date} className="space-y-1 py-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold text-foreground">{row.event}</span>
+                    <Badge
+                      variant="outline"
+                      className={
+                        row.tone === "destructive"
+                          ? "border-destructive/40 text-[10px] text-destructive"
+                          : row.tone === "warning"
+                            ? "border-amber-500/40 text-[10px] text-amber-700 dark:text-amber-300"
+                            : "text-[10px]"
+                      }
+                    >
+                      {row.date}
+                    </Badge>
+                  </div>
+                  <p className="text-[11px] leading-relaxed text-muted-foreground">{row.impact}</p>
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+
           <Card className="gap-0 overflow-hidden border-border/85 py-0 shadow-xs">
             <CardHeader className="border-b border-border/65 bg-muted/30 px-5 pt-4 pb-3 [.border-b]:pb-3">
               <CardTitle className="flex items-center gap-2 text-sm font-semibold text-foreground">
@@ -471,6 +646,77 @@ export function AnnouncementsPage() {
           </Card>
         </div>
       </div>
+
+      {/* Expandable Full Release-Note Drawer / Modal */}
+      <Dialog
+        open={drawerItem !== null}
+        onOpenChange={(open) => {
+          if (!open) setDrawerItem(null);
+        }}
+      >
+        <DialogContent className="sm:max-w-lg">
+          {drawerItem ? (
+            <>
+              <DialogHeader>
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  <Badge variant="secondary">{drawerItem.tag}</Badge>
+                  <span className="font-mono text-muted-foreground">{drawerItem.date}</span>
+                  {RELEASE_DETAILS[drawerItem.id]?.version ? (
+                    <Badge variant="outline" className="font-mono text-[10px]">
+                      {RELEASE_DETAILS[drawerItem.id]?.version}
+                    </Badge>
+                  ) : null}
+                </div>
+                <DialogTitle className="mt-1 text-base">{drawerItem.title}</DialogTitle>
+                <DialogDescription>{drawerItem.summary}</DialogDescription>
+              </DialogHeader>
+
+              <div className="space-y-4 py-1 text-xs">
+                <div>
+                  <div className="mb-1.5 font-semibold text-foreground">Affected Account Stages</div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {(RELEASE_DETAILS[drawerItem.id]?.affectedStages ?? ["All Active Accounts"]).map(
+                      (stage) => (
+                        <Badge key={stage} variant="outline" className="text-[11px]">
+                          {stage}
+                        </Badge>
+                      ),
+                    )}
+                  </div>
+                </div>
+
+                <div className="rounded-xl border border-border/80 bg-muted/20 p-3.5 space-y-2">
+                  <div className="flex items-center gap-1.5 font-semibold text-foreground">
+                    <Wrench className="h-3.5 w-3.5 text-primary" />
+                    Operational &amp; Rule Specification
+                  </div>
+                  <ul className="space-y-1.5 text-muted-foreground leading-relaxed">
+                    {(RELEASE_DETAILS[drawerItem.id]?.bullets ?? [drawerItem.summary]).map((b) => (
+                      <li key={b}>• {b}</li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+
+              <DialogFooter className="gap-2 sm:justify-between">
+                <Button
+                  size="sm"
+                  variant={acknowledgedIds.includes(drawerItem.id) ? "outline" : "default"}
+                  onClick={() => toggleAck(drawerItem.id, drawerItem.title)}
+                >
+                  <CheckCircle2 className="mr-1.5 h-3.5 w-3.5" />
+                  {acknowledgedIds.includes(drawerItem.id)
+                    ? "Acknowledged"
+                    : "Confirm Acknowledgment"}
+                </Button>
+                <Button variant="outline" size="sm" onClick={() => setDrawerItem(null)}>
+                  Close
+                </Button>
+              </DialogFooter>
+            </>
+          ) : null}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

@@ -62,6 +62,51 @@ import {
   useTraderBattleArena,
 } from "./battle-arena-hook";
 import { useToast } from "@/hooks/use-toast";
+import { classifyMarketAsset } from "./trader-flow-helpers";
+
+function defaultStopLossPipsForSymbol(symbol: string): number {
+  const assetClass = classifyMarketAsset(symbol);
+  switch (assetClass) {
+    case "Metals":
+      return 50;
+    case "Indices":
+      return 80;
+    case "Crypto":
+      return 500;
+    case "FX":
+    default:
+      return 25;
+  }
+}
+
+function accountStatusDisplay(acc: { status: string; phase: string }): string {
+  if (acc.status === "breached" || acc.phase === "breached") return "Breached";
+  if (acc.status === "locked" || acc.phase === "locked") return "Locked";
+  if (acc.status === "provisioning" || acc.phase === "provisioning") return "Provisioning";
+  if (acc.phase === "funded") return "Funded Live";
+  if (acc.phase === "competition") return "Competition";
+  if (acc.phase === "phase_2") return "Phase 2";
+  return "Phase 1";
+}
+
+function symbolExposedToCurrency(symbol: string, currency: string): boolean {
+  const s = symbol.toUpperCase();
+  const c = currency.toUpperCase();
+  if (s.includes(c)) return true;
+  if (
+    c === "USD" &&
+    (s === "NAS100" ||
+      s === "US30" ||
+      s === "SPX500" ||
+      s.startsWith("XAU") ||
+      s.startsWith("XAG") ||
+      s.startsWith("BTC") ||
+      s.startsWith("ETH"))
+  ) {
+    return true;
+  }
+  return false;
+}
 
 let traderDrawerOpen = false;
 const traderDrawerListeners = new Set<() => void>();
@@ -150,12 +195,13 @@ export function useTraderCopilotSurfaceProps(): Omit<
           const symbol = String(vals.symbol ?? selectedSymbol).toUpperCase();
           const tf = String(vals.timeframe ?? selectedTimeframe).toUpperCase();
           const riskPct = Math.max(0.25, Number(vals.riskPct) || 1);
+          const defaultSlPips = defaultStopLossPipsForSymbol(symbol);
           const quote = store.quotes.find((q) => q.symbol === symbol) ?? store.quotes[0];
           const news = evaluateNewsBlackout(ECONOMIC_CALENDAR_EVENTS, 5);
           const risk = calculatePositionRisk({
             accountBalance: activeAccount.balance,
             riskPct,
-            stopLossPips: 30,
+            stopLossPips: defaultSlPips,
             pipValuePerLot: quote?.pipValuePerLot ?? 10,
             contractSizeUsd: quote?.contractSizeUsd ?? 100_000,
             leverage: activeAccount.leverage,
@@ -167,11 +213,11 @@ export function useTraderCopilotSurfaceProps(): Omit<
           return {
             ok: true,
             headline: `${symbol} · ${tf} Analysis (${bias})`,
-            detail: `${quote?.session ?? "London/NY"} session · Spread ${quote?.spreadPips ?? 1.8} pips. ${news.restrictedActive && news.activeEvent ? `Blackout warning: ${news.activeEvent.currency} ${news.activeEvent.title} in ${news.activeEvent.minutesUntil}m.` : "No immediate blackout restriction."} At ${riskPct}% risk (30-pip SL), normalized size = ${risk.recommendedLots} lots.`,
+            detail: `${quote?.session ?? "London/NY"} session · Spread ${quote?.spreadPips ?? 1.8} pips. ${news.restrictedActive && news.activeEvent ? `Blackout warning: ${news.activeEvent.currency} ${news.activeEvent.title} in ${news.activeEvent.minutesUntil}m.` : "No immediate blackout restriction."} At ${riskPct}% risk (${defaultSlPips}-pip ${classifyMarketAsset(symbol)} SL), normalized size = ${risk.recommendedLots} lots.`,
             metrics: [
               { label: "Bid / Ask", value: `${quote?.bid ?? "—"} / ${quote?.ask ?? "—"}` },
               { label: "Spread", value: `${quote?.spreadPips ?? 0} pips` },
-              { label: `${riskPct}% Size (30p)`, value: `${risk.recommendedLots} lots` },
+              { label: `${riskPct}% Size (${defaultSlPips}p)`, value: `${risk.recommendedLots} lots` },
               { label: "2R Target", value: `+$${risk.tp2ProfitUsd.toLocaleString()}` },
             ],
             sourcesChecked: [
@@ -416,6 +462,29 @@ export function useTraderCopilotSurfaceProps(): Omit<
         }
 
         case "trader_diagnose_drawdown": {
+          if (activeAccount.status === "breached" || activeAccount.phase === "breached") {
+            const forensics = activeAccount.breachForensics;
+            return {
+              ok: false,
+              headline: `${activeAccount.id} BREACHED — ${forensics?.ruleName ?? "Drawdown Limit Exceeded"}`,
+              detail: forensics
+                ? `Breached at ${forensics.occurredAtUtc}: ${forensics.thresholdLabel} crossed (actual ${forensics.actualValueLabel}). Triggering ticket ${forensics.causingTrade.ticketId} (${forensics.causingTrade.symbol} ${forensics.causingTrade.side}, ${forensics.causingTrade.lots}L). ${forensics.causingTrade.executionNote}`
+                : activeAccount.breachReason ?? "Drawdown guardrail violated. Review forensics, submit an outage dispute, or reset the account.",
+              metrics: [
+                { label: "Rule Violated", value: forensics?.ruleCode ?? "DRAWDOWN" },
+                { label: "Breach Equity", value: `$${(forensics?.equityAtBreachUsd ?? activeAccount.equity).toLocaleString()}` },
+                { label: "Causing Ticket", value: forensics?.causingTrade.ticketId ?? "Auto Guard" },
+                { label: "Breach Delta", value: forensics ? `-$${Math.abs(forensics.breachDeltaUsd).toLocaleString()}` : "Terminated" },
+              ],
+              sourcesChecked: [
+                `Account ${activeAccount.id} Breach Forensics`,
+                "Risk Engine Audit Timeline",
+              ],
+              destinationLabel: "Open Breach Forensics",
+              destinationTarget: "/account-breach",
+            };
+          }
+
           const dd = computeDrawdownHeadroom({
             startingBalance: activeAccount.startingBalance,
             balance: activeAccount.balance,
@@ -471,10 +540,32 @@ export function useTraderCopilotSurfaceProps(): Omit<
             ? "SELL"
             : "BUY") as "BUY" | "SELL";
           const lots = Math.max(0.01, Number(vals.lots) || 0.5);
-          const stopLossPips = Math.max(5, Number(vals.stopLossPips) || 30);
+          const stopLossPips = Math.max(5, Number(vals.stopLossPips) || defaultStopLossPipsForSymbol(symbol));
           const placeOrder = Boolean(vals.placeOrder);
 
+          if (activeAccount.status === "breached" || activeAccount.phase === "breached") {
+            return {
+              ok: false,
+              headline: `Order blocked — ${activeAccount.id} is Breached`,
+              detail:
+                activeAccount.breachReason ??
+                "Trading is disabled on breached accounts. Switch to an active account or reset this evaluation first.",
+              metrics: [
+                { label: "Account", value: activeAccount.id },
+                { label: "Status", value: "BREACHED" },
+              ],
+              destinationLabel: "Open Breach Forensics",
+              destinationTarget: "/account-breach",
+            };
+          }
+
           const newsStatus = evaluateNewsBlackout(ECONOMIC_CALENDAR_EVENTS, 5);
+          const isFundedBlackoutHit =
+            activeAccount.phase === "funded" &&
+            newsStatus.restrictedActive &&
+            newsStatus.activeEvent &&
+            symbolExposedToCurrency(symbol, newsStatus.activeEvent.currency);
+
           const quote =
             store.quotes.find((q) => q.symbol === symbol) ?? store.quotes[0];
           const decimals = getSymbolDecimals(symbol);
@@ -490,11 +581,26 @@ export function useTraderCopilotSurfaceProps(): Omit<
 
           const terminalUrl = `/web-terminal?symbol=${encodeURIComponent(symbol)}&side=${side}&lots=${lots}`;
 
+          if (placeOrder && isFundedBlackoutHit && newsStatus.activeEvent) {
+            return {
+              ok: false,
+              headline: `Blocked by Funded News Blackout (±5 min)`,
+              detail: `${newsStatus.activeEvent.currency} ${newsStatus.activeEvent.title} releases in ${newsStatus.activeEvent.minutesUntil}m. Funded account ${activeAccount.id} cannot open new ${symbol} executions inside the ±5 min blackout window.`,
+              metrics: [
+                { label: "Restricted Symbol", value: symbol },
+                { label: "Event", value: `${newsStatus.activeEvent.currency} (${newsStatus.activeEvent.minutesUntil}m)` },
+                { label: "Account Phase", value: "Funded Live" },
+              ],
+              destinationLabel: "Open Economic Calendar",
+              destinationTarget: "/economic-calendar",
+            };
+          }
+
           if (!placeOrder) {
             return {
               ok: true,
               headline: `Staged ${side} ${lots} ${symbol} ticket (${stopLossPips} pip SL)`,
-              detail: `${newsStatus.restrictedActive && newsStatus.activeEvent ? `Caution: ${newsStatus.activeEvent.currency} high-impact news window in ${newsStatus.activeEvent.minutesUntil}m. ` : "News window clear. "}Suggested SL ${stopLoss} / 2R TP ${takeProfit}.`,
+              detail: `${isFundedBlackoutHit && newsStatus.activeEvent ? `FUNDED BLACKOUT ACTIVE: ${newsStatus.activeEvent.currency} ${newsStatus.activeEvent.title} in ${newsStatus.activeEvent.minutesUntil}m — wait until window clears before submitting. ` : newsStatus.restrictedActive && newsStatus.activeEvent ? `Caution: ${newsStatus.activeEvent.currency} high-impact news window in ${newsStatus.activeEvent.minutesUntil}m. ` : "News window clear. "}Suggested SL ${stopLoss} / 2R TP ${takeProfit}.`,
               metrics: [
                 { label: "Instrument", value: `${side} ${symbol}` },
                 { label: "Lots", value: String(lots) },
@@ -1284,10 +1390,10 @@ export function useTraderCopilotSurfaceProps(): Omit<
         value: activeAccount.id,
         options: store.accounts.map((a) => ({
           value: a.id,
-          label: `${a.id} · ${a.label} · Connected`,
+          label: `${a.id} · ${a.label} · ${accountStatusDisplay(a)}`,
         })),
         onChange: (val) => setActiveAccountId(val),
-        modes: ["chat", "analyze", "review"],
+        modes: ["chat", "analyze", "review", "briefing"],
       },
       {
         id: "market-symbol",
@@ -1341,11 +1447,16 @@ export function useTraderCopilotSurfaceProps(): Omit<
       },
       review: {
         title: `${activeAccount.id} · ${activeAccount.label}`,
-        subtitle: `${activeAccount.platform} · Connected`,
-        freshnessLabel: "Fresh snapshot checked",
+        subtitle: `${activeAccount.platform} · ${accountStatusDisplay(activeAccount)}`,
+        freshnessLabel:
+          activeAccount.status === "breached" ? "Account Breached" : "Fresh snapshot checked",
         metrics: [
           { label: "Live Equity", value: `$${activeAccount.equity.toLocaleString()}` },
-          { label: "Daily Cushion", value: `$${activeDrawdown.dailyBufferUsd.toLocaleString()}`, tone: "positive" },
+          {
+            label: "Daily Cushion",
+            value: `$${activeDrawdown.dailyBufferUsd.toLocaleString()}`,
+            tone: activeAccount.status === "breached" ? "warning" : "positive",
+          },
           { label: "Max DD Cushion", value: `$${activeDrawdown.maxBufferUsd.toLocaleString()}` },
           { label: "Open Positions", value: String(openPositionsOnActive) },
         ],
@@ -1386,24 +1497,33 @@ export function useTraderCopilotSurfaceProps(): Omit<
       subtitle: "Select an upcoming release, inspect rule impact, or jump straight back into discussion.",
       searchPlaceholder: "Search CPI, NFP, PMI, rates...",
       sourceLabel: "Published economic schedule · UTC",
-      categories: ["All", "USD", "CAD", "EUR", "High Impact"],
+      categories: ["All", "USD", "EUR", "GBP", "JPY", "CAD", "High Impact"],
       externalLabel: "Full Calendar Page",
       externalTarget: "/economic-calendar",
       items: ECONOMIC_CALENDAR_EVENTS.map((ev) => ({
         id: ev.id,
         timeLabel: ev.timeLabel.replace("Today · ", ""),
         dateLabel: ev.minutesUntil <= 1440 ? "Today" : "Upcoming",
-        category: ev.impact === "high" ? ev.currency : ev.currency,
-        badgeText: `${ev.currency} · ${ev.impact === "high" ? "High impact" : "Medium"}`,
-        badgeTone: ev.impact === "high" ? "high" : "medium",
+        category: ev.currency,
+        badgeText: `${ev.currency} · ${
+          ev.impact === "high" ? "High impact" : ev.impact === "medium" ? "Medium" : "Low"
+        }`,
+        badgeTone: ev.impact,
         title: ev.title,
-        meta: `Forecast ${ev.forecast ?? "Not supplied"} · Previous ${ev.previous ?? "Not supplied"} · ${ev.propFirmRuleNote}`,
+        meta: `Forecast ${ev.forecast ?? "Not supplied"} · Previous ${ev.previous ?? "Not supplied"}${ev.actual ? ` · Actual ${ev.actual}` : ""} · ${ev.propFirmRuleNote}`,
         actionLabel: "Analyze impact",
         actionPrompt: `Check ${ev.currency} ${ev.title} high-impact news window on my account`,
       })),
     }),
     [],
   );
+
+  const newsPostureLabel =
+    newsStatus.restrictedActive && newsStatus.activeEvent
+      ? activeAccount.phase === "funded"
+        ? `Blackout ±5m (${newsStatus.activeEvent.currency})`
+        : `News ${newsStatus.activeEvent.minutesUntil}m (Eval)`
+      : "Clear";
 
   return {
     role: "trader",
@@ -1412,10 +1532,10 @@ export function useTraderCopilotSurfaceProps(): Omit<
     description:
       "Calculate lot sizes, audit positions & performance, simulate challenge pass odds, manage scaling/rules, enter competitions, launch Battle Arena duels, and request payouts from one screen.",
     contextChips: [
-      { label: "Active", value: activeAccount.id },
+      { label: "Active", value: `${activeAccount.id} (${accountStatusDisplay(activeAccount)})` },
       { label: "Equity", value: `$${activeAccount.equity.toLocaleString()}` },
-      { label: "Open Pos", value: String(openPositionsOnActive) },
-      { label: "Arena Duels", value: String(arena.matches.length) },
+      { label: "Daily DD Buffer", value: `$${activeDrawdown.dailyBufferUsd.toLocaleString()}` },
+      { label: "News Posture", value: newsPostureLabel },
     ],
     planningContext,
     contextSelectors,

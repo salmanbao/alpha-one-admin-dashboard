@@ -7,9 +7,12 @@ import {
   ArrowUpRight,
   Award,
   CheckCircle2,
+  Clock,
   Copy,
   Filter,
+  Gift,
   Layers,
+  Link2,
   Plus,
   RotateCcw,
   Search,
@@ -171,6 +174,8 @@ export function ReferralDashboardPage() {
   const [simPlanFee, setSimPlanFee] = useState<number>(549);
   const [newCouponCode, setNewCouponCode] = useState("");
   const [newCouponDiscount, setNewCouponDiscount] = useState("10");
+  const [utmSource, setUtmSource] = useState("youtube");
+  const [utmCampaign, setUtmCampaign] = useState("q4_funded_review");
 
   const funnel = store.affiliateFunnel;
   const signupRatePct =
@@ -194,7 +199,15 @@ export function ReferralDashboardPage() {
     });
   };
 
-  const partnerLink = `https://trader.apexmarkets.io/?ref=${store.profile.referralCode}`;
+  const basePartnerLink = `https://trader.apexmarkets.io/?ref=${store.profile.referralCode}`;
+  const partnerLink = useMemo(() => {
+    const params = new URLSearchParams();
+    params.set("ref", store.profile.referralCode);
+    if (utmSource.trim()) params.set("utm_source", utmSource.trim().toLowerCase());
+    if (utmCampaign.trim()) params.set("utm_campaign", utmCampaign.trim().toLowerCase());
+    return `https://trader.apexmarkets.io/?${params.toString()}`;
+  }, [store.profile.referralCode, utmSource, utmCampaign]);
+
   const defaultMethod =
     store.withdrawalMethods.find((m) => m.isDefault) ?? store.withdrawalMethods[0];
 
@@ -202,6 +215,45 @@ export function ReferralDashboardPage() {
     () => resolvePartnerTier(stats.referredTraders),
     [stats.referredTraders],
   );
+
+  // Separate Pending (14-day refund hold), Claimable, and Paid Out
+  const pendingHoldUsd = 239.7;
+  const paidOutUsd = Math.max(
+    0,
+    Number((stats.earnedCommissionUsd - stats.availableCommissionUsd - pendingHoldUsd).toFixed(2)),
+  );
+
+  const affiliatePayoutHistory = useMemo(() => {
+    const dynamicClaims = store.payouts
+      .filter((p) => p.accountId === "PARTNER-AFFILIATE")
+      .map((p) => ({
+        id: p.id,
+        date: p.requestedAt.slice(0, 10),
+        amountUsd: p.netPayoutUsd,
+        method: p.methodLabel,
+        status: p.status === "paid" ? "Paid Out" : "Processing",
+        ref: p.txHashOrRef,
+      }));
+    const seededHistory = [
+      {
+        id: "PAY-AFF-3902",
+        date: "2026-11-20",
+        amountUsd: 485.0,
+        method: "USDT (TRC-20 Wallet)",
+        status: "Paid Out",
+        ref: "tron:0x72c1...49a8",
+      },
+      {
+        id: "PAY-AFF-3614",
+        date: "2026-11-01",
+        amountUsd: 355.3,
+        method: "Wise Multi-Currency",
+        status: "Paid Out",
+        ref: "WISE-7721904",
+      },
+    ];
+    return [...dynamicClaims, ...seededHistory];
+  }, [store.payouts]);
 
   const projectedTier = useMemo(
     () => resolvePartnerTier(Math.max(stats.referredTraders, simMonthlyCount)),
@@ -260,6 +312,12 @@ export function ReferralDashboardPage() {
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Button variant="outline" size="sm" asChild>
+              <Link href="/referral-rewards" className="whitespace-nowrap">
+                <Gift className="mr-1.5 h-4 w-4" />
+                Milestone Perks
+              </Link>
+            </Button>
+            <Button variant="outline" size="sm" asChild>
               <Link href="/withdrawal-methods" className="whitespace-nowrap">
                 <Wallet className="mr-1.5 h-4 w-4" />
                 Payout Rails
@@ -280,37 +338,33 @@ export function ReferralDashboardPage() {
         <KpiMetricCard
           label="Referred Traders"
           value={String(stats.referredTraders)}
-          hint="Verified signups via your partner code"
+          hint={`Active tier: ${tierStatus.currentTier.label} (${tierStatus.currentTier.ratePct}%)`}
           icon={<Users className="h-4 w-4" />}
         />
         <KpiMetricCard
-          label="Lifetime Commission"
-          value={formatUsd(stats.earnedCommissionUsd)}
-          hint="Recurring 15% partner attribution"
-          tone="positive"
-          icon={<Award className="h-4 w-4" />}
+          label="Pending (14d Hold)"
+          value={formatUsd(pendingHoldUsd)}
+          hint="Clears automatically after 14-day refund window"
+          tone="warning"
+          icon={<Clock className="h-4 w-4" />}
         />
         <KpiMetricCard
-          label="Available to Claim"
+          label="Claimable Now"
           value={formatUsd(stats.availableCommissionUsd)}
           hint={
             stats.availableCommissionUsd > 0
               ? `Ready to route to ${defaultMethod?.label ?? "USDC Wallet"}`
-              : "All earned commissions settled"
+              : "All matured commissions claimed"
           }
           tone={stats.availableCommissionUsd > 0 ? "positive" : "default"}
           icon={<Wallet className="h-4 w-4" />}
         />
         <KpiMetricCard
-          label="Active Partner Tier"
-          value={`${tierStatus.currentTier.ratePct}%`}
-          hint={
-            tierStatus.nextTier
-              ? `${tierStatus.currentTier.label} · ${tierStatus.referralsToNextTier} to ${tierStatus.nextTier.label}`
-              : `${tierStatus.currentTier.label} · Top tier unlocked`
-          }
+          label="Paid Out Lifetime"
+          value={formatUsd(paidOutUsd)}
+          hint={`Recurring ${tierStatus.currentTier.ratePct}% partner attribution (${formatUsd(stats.earnedCommissionUsd)} total)`}
           tone="positive"
-          icon={<Layers className="h-4 w-4" />}
+          icon={<Award className="h-4 w-4" />}
         />
       </div>
 
@@ -341,19 +395,55 @@ export function ReferralDashboardPage() {
             </CardHeader>
 
             <CardContent className="space-y-5 px-6 py-5">
-              {/* Attribution Link Bar */}
-              <div className="space-y-2">
+              {/* Attribution Link Bar + UTM Campaign Builder */}
+              <div className="space-y-3">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="font-medium text-muted-foreground">
-                    Dedicated Attribution URL
+                  <span className="inline-flex items-center gap-1.5 font-medium text-muted-foreground">
+                    <Link2 className="h-3.5 w-3.5 text-primary" />
+                    UTM Campaign Link Builder
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => copyText("Partner Code", store.profile.referralCode)}
-                    className="font-medium text-primary hover:underline"
-                  >
-                    Copy code only
-                  </button>
+                  <div className="flex items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={() => copyText("Base Partner Link", basePartnerLink)}
+                      className="font-medium text-muted-foreground hover:text-foreground"
+                    >
+                      Copy clean URL
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => copyText("Partner Code", store.profile.referralCode)}
+                      className="font-medium text-primary hover:underline"
+                    >
+                      Copy code only
+                    </button>
+                  </div>
+                </div>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <div className="space-y-1">
+                    <Label htmlFor="utm-source" className="text-[11px] text-muted-foreground">
+                      utm_source
+                    </Label>
+                    <Input
+                      id="utm-source"
+                      value={utmSource}
+                      onChange={(e) => setUtmSource(e.target.value)}
+                      placeholder="e.g. youtube, x, discord"
+                      className="h-8 font-mono text-xs"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="utm-campaign" className="text-[11px] text-muted-foreground">
+                      utm_campaign
+                    </Label>
+                    <Input
+                      id="utm-campaign"
+                      value={utmCampaign}
+                      onChange={(e) => setUtmCampaign(e.target.value)}
+                      placeholder="e.g. dec_funded_promo"
+                      className="h-8 font-mono text-xs"
+                    />
+                  </div>
                 </div>
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
                   <code className="flex-1 truncate rounded-lg border border-border/80 bg-muted/35 px-3.5 py-2.5 font-mono text-xs text-foreground">
@@ -361,11 +451,11 @@ export function ReferralDashboardPage() {
                   </code>
                   <Button
                     variant="outline"
-                    onClick={() => copyText("Partner Link", partnerLink)}
+                    onClick={() => copyText("UTM Partner Link", partnerLink)}
                     className="shrink-0 whitespace-nowrap"
                   >
                     <Copy className="mr-1.5 h-3.5 w-3.5" />
-                    Copy Partner Link
+                    Copy UTM Link
                   </Button>
                 </div>
               </div>
@@ -681,52 +771,136 @@ export function ReferralDashboardPage() {
             </form>
 
             <div className="divide-y divide-border/70 rounded-xl border border-border/80">
-              {store.affiliateCoupons.map((cpn) => (
-                <div
-                  key={cpn.id}
-                  className="flex flex-col gap-2.5 px-3.5 py-3 text-xs sm:flex-row sm:items-center sm:justify-between"
-                >
-                  <div className="flex flex-wrap items-center gap-2">
-                    <code className="rounded bg-muted px-2 py-0.5 font-mono text-xs font-semibold text-foreground">
-                      {cpn.code}
-                    </code>
-                    <Badge variant={cpn.active ? "secondary" : "outline"} className="text-[10px]">
-                      {cpn.discountPct}% Off · {cpn.active ? "Active" : "Paused"}
-                    </Badge>
-                    <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
-                      {cpn.redemptions} uses · {formatUsd(cpn.revenueUsd)} rev
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-2.5">
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="ghost"
-                      className="h-7 px-2 text-xs"
-                      onClick={() => copyText("Coupon Code", cpn.code)}
-                    >
-                      <Copy className="mr-1 h-3 w-3" />
-                      Copy
-                    </Button>
-                    <div className="flex items-center gap-1.5">
-                      <Switch
-                        checked={cpn.active}
-                        aria-label={`Toggle coupon ${cpn.code}`}
-                        onCheckedChange={() => {
-                          toggleAffiliateCoupon(cpn.id);
-                          toast({
-                            title: `Coupon ${cpn.code} ${cpn.active ? "paused" : "activated"}`,
-                          });
-                        }}
-                      />
+              {store.affiliateCoupons.map((cpn) => {
+                const estViews = Math.max(cpn.redemptions * 14, 18);
+                const convPct = ((cpn.redemptions / estViews) * 100).toFixed(1);
+                const earnedUsd = Math.round(
+                  (cpn.revenueUsd * tierStatus.currentTier.ratePct) / 100,
+                );
+                return (
+                  <div
+                    key={cpn.id}
+                    className="flex flex-col gap-2.5 px-3.5 py-3 text-xs sm:flex-row sm:items-center sm:justify-between"
+                  >
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <code className="rounded bg-muted px-2 py-0.5 font-mono text-xs font-semibold text-foreground">
+                          {cpn.code}
+                        </code>
+                        <Badge variant={cpn.active ? "secondary" : "outline"} className="text-[10px]">
+                          {cpn.discountPct}% Off · {cpn.active ? "Active" : "Paused"}
+                        </Badge>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 font-mono text-[11px] text-muted-foreground tabular-nums">
+                        <span>{cpn.redemptions} redemptions</span>
+                        <span>·</span>
+                        <span>{convPct}% checkout conv.</span>
+                        <span>·</span>
+                        <span>{formatUsd(cpn.revenueUsd)} vol</span>
+                        <span>·</span>
+                        <span className="font-semibold text-emerald-700 dark:text-emerald-400">
+                          {formatUsd(earnedUsd)} earned ({tierStatus.currentTier.ratePct}%)
+                        </span>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2.5">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        className="h-7 px-2 text-xs"
+                        onClick={() => copyText("Coupon Code", cpn.code)}
+                      >
+                        <Copy className="mr-1 h-3 w-3" />
+                        Copy
+                      </Button>
+                      <div className="flex items-center gap-1.5">
+                        <Switch
+                          checked={cpn.active}
+                          aria-label={`Toggle coupon ${cpn.code}`}
+                          onCheckedChange={() => {
+                            toggleAffiliateCoupon(cpn.id);
+                            toast({
+                              title: `Coupon ${cpn.code} ${cpn.active ? "paused" : "activated"}`,
+                            });
+                          }}
+                        />
+                      </div>
                     </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </CardContent>
         </Card>
       </div>
+
+      {/* Inline Affiliate Payout History Table */}
+      <Card className="gap-0 overflow-hidden border-border/85 py-0 shadow-xs">
+        <CardHeader className="flex flex-col gap-2 border-b border-border/65 bg-muted/20 px-6 pt-4 pb-3.5 sm:flex-row sm:items-center sm:justify-between [.border-b]:pb-3.5">
+          <div>
+            <CardTitle className="text-base font-semibold text-foreground">
+              Affiliate Payout History
+            </CardTitle>
+            <CardDescription className="text-xs">
+              Settled and in-flight partner commission disbursements (14-day refund hold cleared).
+            </CardDescription>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <Badge variant="outline" className="font-mono">
+              Pending Hold: {formatUsd(pendingHoldUsd)}
+            </Badge>
+            <Badge variant="secondary" className="font-mono text-emerald-700 dark:text-emerald-400">
+              Paid Out: {formatUsd(paidOutUsd)}
+            </Badge>
+          </div>
+        </CardHeader>
+        <CardContent className="p-0">
+          <Table>
+            <TableHeader>
+              <TableRow className="bg-muted/30">
+                <TableHead className="pl-6 text-[11px]">Payout ID</TableHead>
+                <TableHead className="text-[11px]">Date</TableHead>
+                <TableHead className="text-[11px]">Settlement Rail</TableHead>
+                <TableHead className="text-[11px]">Reference</TableHead>
+                <TableHead className="text-[11px]">Status</TableHead>
+                <TableHead className="pr-6 text-right text-[11px]">Amount</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {affiliatePayoutHistory.map((row) => (
+                <TableRow key={row.id}>
+                  <TableCell className="pl-6 font-mono text-xs font-semibold text-foreground">
+                    {row.id}
+                  </TableCell>
+                  <TableCell className="font-mono text-xs text-muted-foreground">
+                    {row.date}
+                  </TableCell>
+                  <TableCell className="text-xs text-foreground">{row.method}</TableCell>
+                  <TableCell className="font-mono text-[11px] text-muted-foreground">
+                    {row.ref}
+                  </TableCell>
+                  <TableCell>
+                    <Badge
+                      variant={row.status === "Paid Out" ? "secondary" : "outline"}
+                      className={
+                        row.status === "Paid Out"
+                          ? "text-[10px] text-emerald-700 dark:text-emerald-400"
+                          : "text-[10px] text-amber-700 dark:text-amber-400"
+                      }
+                    >
+                      {row.status}
+                    </Badge>
+                  </TableCell>
+                  <TableCell className="pr-6 text-right font-mono text-xs font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums">
+                    {formatUsd(row.amountUsd)}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
 
       {/* Attributed Referrals Ledger */}
       <Card className="gap-0 overflow-hidden border-border/85 py-0 shadow-xs">

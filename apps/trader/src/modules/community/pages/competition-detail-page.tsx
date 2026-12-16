@@ -1,12 +1,19 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import Link from "next/link";
 import {
+  AlertTriangle,
   ArrowLeft,
+  Award,
   CheckCircle2,
   Copy,
+  Download,
+  Eye,
+  EyeOff,
+  KeyRound,
   Search,
+  ShieldAlert,
   ShieldCheck,
   Terminal,
   Trophy,
@@ -15,6 +22,7 @@ import {
 import {
   computeCompetitionPercentile,
   computePrizeCutoffGap,
+  type CompetitionStandingRow,
 } from "@pfaas/platform-core";
 import {
   AlertDialog,
@@ -27,6 +35,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -35,6 +44,14 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import {
@@ -68,11 +85,19 @@ export function CompetitionDetailPage({ id }: { id?: string }) {
   const store = useTraderStore();
   const { toast } = useToast();
   const [standingsQuery, setStandingsQuery] = useState("");
+  const [showCompPassword, setShowCompPassword] = useState(false);
+  const [inspectedRow, setInspectedRow] = useState<CompetitionStandingRow | null>(null);
+  const [prizeClaimed, setPrizeClaimed] = useState(false);
 
   const comp = useMemo(() => {
     if (!id) return store.competitions[0];
     return store.competitions.find((c) => c.id === id);
   }, [store.competitions, id]);
+
+  const linkedAccount = useMemo(() => {
+    if (!comp?.competitionAccountId) return null;
+    return store.accounts.find((a) => a.id === comp.competitionAccountId) ?? null;
+  }, [store.accounts, comp]);
 
   const allStandings = useMemo(() => {
     if (!comp) return [];
@@ -135,6 +160,84 @@ export function CompetitionDetailPage({ id }: { id?: string }) {
 
   const startEquity = comp.startingEquityUsd ?? 100_000;
   const selfEquity = Math.round(startEquity * (1 + (comp.myReturnPct ?? 0) / 100));
+  const prizeCutoffRank = comp.prizeSpotsPaid ?? 10;
+  const terminalHref = comp.competitionAccountId
+    ? `/web-terminal?accountId=${encodeURIComponent(comp.competitionAccountId)}`
+    : "/web-terminal";
+
+  const kycVerified = store.kyc.status === "verified";
+  const kycStatusLabel =
+    store.kyc.status === "verified"
+      ? "Verified"
+      : store.kyc.status === "in_review"
+        ? "In Review"
+        : store.kyc.status === "action_required"
+          ? "Action Required"
+          : "Not Started";
+
+  const minDaysRequired = comp.minTradingDays ?? 5;
+  const daysCompleted = comp.myTradingDays ?? 0;
+  const daysMet = daysCompleted >= minDaysRequired;
+  const ddIntact =
+    (comp.myDailyDrawdownUsedPct ?? 0) < (comp.maxDailyLossPct ?? 5) &&
+    (comp.myMaxDrawdownUsedPct ?? 0) < (comp.maxDrawdownPct ?? 10) &&
+    linkedAccount?.status !== "breached";
+
+  const finishedInPrizeZone =
+    comp.joined &&
+    comp.status === "completed" &&
+    (comp.myRank ?? 9999) <= prizeCutoffRank;
+
+  const compCredentials = {
+    platform: linkedAccount?.platform ?? "MetaTrader 5",
+    server: linkedAccount?.server ?? "ApexMarkets-Comp01",
+    loginId: linkedAccount?.loginId ?? `9${store.profile.traderId.slice(-5)}01`,
+    masterPassword:
+      linkedAccount?.credentials?.masterPassword ?? `ApX#${store.profile.traderId.slice(-4)}!Cmp`,
+    investorPassword:
+      linkedAccount?.credentials?.investorPassword ?? `Inv#${store.profile.traderId.slice(-4)}!Obs`,
+  };
+
+  const copyCredential = (label: string, value: string) => {
+    if (typeof navigator !== "undefined" && navigator.clipboard) {
+      navigator.clipboard.writeText(value).catch(() => {});
+    }
+    toast({ title: `${label} copied`, description: value });
+  };
+
+  const handleDownloadCertificate = () => {
+    const certHtml = `<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Competition Certificate — ${comp.title}</title>
+<style>body{font-family:Georgia,serif;background:#0f1914;color:#f7f4ee;padding:48px;text-align:center}.card{max-width:720px;margin:0 auto;border:2px solid #8ee0aa;padding:40px;border-radius:16px}h1{color:#8ee0aa;margin-bottom:8px}.meta{font-family:monospace;font-size:13px;color:#cbd5e1;margin-top:24px}</style>
+</head>
+<body><div class="card">
+<p style="letter-spacing:3px;font-size:12px;text-transform:uppercase">Apex Markets Institutional Competitions</p>
+<h1>Certificate of Tournament Achievement</h1>
+<p>Awarded to <strong>${store.profile.fullName}</strong> (${store.profile.traderId})</p>
+<p>For finishing <strong>Rank #${comp.myRank ?? "—"}</strong> of ${comp.entrants.toLocaleString()} traders in <strong>${comp.title}</strong> (${comp.monthLabel}) with a verified return of <strong>+${(comp.myReturnPct ?? 0).toFixed(2)}%</strong>.</p>
+<div class="meta">Account: ${comp.competitionAccountId ?? "CMP-VERIFIED"} · Issued: ${new Date().toISOString().slice(0, 10)}</div>
+</div></body></html>`;
+    const blob = new Blob([certHtml], { type: "text/html" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${comp.id}-certificate.html`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast({
+      title: "Competition certificate downloaded",
+      description: `Saved official finish certificate for ${comp.title} (#${comp.myRank ?? "—"}).`,
+    });
+  };
+
+  const handleClaimPrize = () => {
+    setPrizeClaimed(true);
+    toast({
+      title: "Tournament prize claim queued",
+      description: `Reward for Rank #${comp.myRank ?? "—"} in ${comp.title} routed to your default payout wallet & challenge voucher vault.`,
+    });
+  };
 
   const handleJoin = () => {
     const res = joinCompetition(comp.id);
@@ -202,7 +305,7 @@ export function CompetitionDetailPage({ id }: { id?: string }) {
             {comp.joined ? (
               comp.status === "live" ? (
                 <Button size="sm" asChild className="whitespace-nowrap">
-                  <Link href="/web-terminal">
+                  <Link href={terminalHref}>
                     <Terminal className="mr-1.5 h-3.5 w-3.5" />
                     Trade Arena
                   </Link>
@@ -395,92 +498,141 @@ export function CompetitionDetailPage({ id }: { id?: string }) {
                             </TableRow>
                           </TableHeader>
                           <TableBody>
-                            {filteredStandings.map((row) => (
-                              <TableRow
-                                key={`${row.rank}-${row.handle}`}
-                                className={row.isSelf ? "bg-primary/5 font-semibold" : ""}
-                              >
-                                <TableCell className="font-mono tabular-nums">
-                                  #{row.rank}
-                                </TableCell>
-                                <TableCell>
-                                  <span>{row.handle}</span>
-                                </TableCell>
-                                <TableCell className="font-mono text-xs text-muted-foreground">
-                                  {row.country}
-                                </TableCell>
-                                <TableCell className="text-right font-mono text-xs tabular-nums">
-                                  {row.tradesCount > 0
-                                    ? `${row.winRatePct}% · ${row.profitFactor.toFixed(2)}`
-                                    : "—"}
-                                </TableCell>
-                                <TableCell className="text-right font-mono text-xs tabular-nums">
-                                  {row.maxDrawdownPct.toFixed(2)}%
-                                </TableCell>
-                                <TableCell
-                                  className={`text-right font-mono font-semibold tabular-nums ${
-                                    row.returnPct >= 0
-                                      ? "text-emerald-700 dark:text-emerald-400"
-                                      : "text-destructive"
-                                  }`}
-                                >
-                                  {row.returnPct >= 0 ? "+" : ""}
-                                  {row.returnPct.toFixed(2)}%
-                                </TableCell>
-                                <TableCell className="text-right font-mono tabular-nums">
-                                  {formatUsd(row.equityUsd)}
-                                </TableCell>
-                              </TableRow>
-                            ))}
+                            {filteredStandings.map((row, idx) => {
+                              const nextRow = filteredStandings[idx + 1];
+                              const showCutoffDivider =
+                                !standingsQuery.trim() &&
+                                row.rank <= prizeCutoffRank &&
+                                nextRow !== undefined &&
+                                nextRow.rank > prizeCutoffRank;
+
+                              return (
+                                <Fragment key={`${row.rank}-${row.handle}`}>
+                                  <TableRow
+                                    onClick={() => setInspectedRow(row)}
+                                    className={
+                                      row.isSelf
+                                        ? "cursor-pointer bg-primary/5 font-semibold hover:bg-primary/10"
+                                        : "cursor-pointer hover:bg-muted/40"
+                                    }
+                                  >
+                                    <TableCell className="font-mono tabular-nums">
+                                      <span className="inline-flex items-center gap-1.5">
+                                        #{row.rank}
+                                        {row.rank <= prizeCutoffRank ? (
+                                          <span
+                                            className="h-1.5 w-1.5 rounded-full bg-emerald-500"
+                                            title="Inside Prize Zone"
+                                          />
+                                        ) : null}
+                                      </span>
+                                    </TableCell>
+                                    <TableCell>
+                                      <span>{row.handle}</span>
+                                    </TableCell>
+                                    <TableCell className="font-mono text-xs text-muted-foreground">
+                                      {row.country}
+                                    </TableCell>
+                                    <TableCell className="text-right font-mono text-xs tabular-nums">
+                                      {row.tradesCount > 0
+                                        ? `${row.winRatePct}% · ${row.profitFactor.toFixed(2)}`
+                                        : "—"}
+                                    </TableCell>
+                                    <TableCell className="text-right font-mono text-xs tabular-nums">
+                                      {row.maxDrawdownPct.toFixed(2)}%
+                                    </TableCell>
+                                    <TableCell
+                                      className={`text-right font-mono font-semibold tabular-nums ${
+                                        row.returnPct >= 0
+                                          ? "text-emerald-700 dark:text-emerald-400"
+                                          : "text-destructive"
+                                      }`}
+                                    >
+                                      {row.returnPct >= 0 ? "+" : ""}
+                                      {row.returnPct.toFixed(2)}%
+                                    </TableCell>
+                                    <TableCell className="text-right font-mono tabular-nums">
+                                      {formatUsd(row.equityUsd)}
+                                    </TableCell>
+                                  </TableRow>
+                                  {showCutoffDivider ? (
+                                    <TableRow className="bg-amber-500/10 hover:bg-amber-500/10">
+                                      <TableCell
+                                        colSpan={7}
+                                        className="py-1.5 text-center font-mono text-[11px] font-semibold uppercase tracking-wider text-amber-800 dark:text-amber-300"
+                                      >
+                                        ─── #{prizeCutoffRank} Prize Cutoff Zone · Top {prizeCutoffRank} Paid ───
+                                      </TableCell>
+                                    </TableRow>
+                                  ) : null}
+                                </Fragment>
+                              );
+                            })}
                           </TableBody>
                         </Table>
                       </div>
 
                       {/* Mobile <768px Stacked Cards */}
                       <div className="space-y-2.5 md:hidden">
-                        {filteredStandings.map((row) => (
-                          <div
-                            key={`${row.rank}-${row.handle}`}
-                            className={`space-y-2 rounded-xl border p-3 text-xs ${
-                              row.isSelf
-                                ? "border-primary/40 bg-primary/5"
-                                : "border-border/80 bg-muted/20"
-                            }`}
-                          >
-                            <div className="flex items-center justify-between gap-2">
-                              <div className="flex items-center gap-2">
-                                <span className="font-mono text-sm font-bold text-foreground">
-                                  #{row.rank}
-                                </span>
-                                <span className="font-semibold text-foreground">{row.handle}</span>
-                                <span className="font-mono text-[11px] text-muted-foreground">
-                                  {row.country}
-                                </span>
-                              </div>
-                              <span
-                                className={`font-mono text-sm font-semibold tabular-nums ${
-                                  row.returnPct >= 0
-                                    ? "text-emerald-700 dark:text-emerald-400"
-                                    : "text-destructive"
+                        {filteredStandings.map((row, idx) => {
+                          const nextRow = filteredStandings[idx + 1];
+                          const showCutoffDivider =
+                            !standingsQuery.trim() &&
+                            row.rank <= prizeCutoffRank &&
+                            nextRow !== undefined &&
+                            nextRow.rank > prizeCutoffRank;
+                          return (
+                            <Fragment key={`${row.rank}-${row.handle}`}>
+                              <button
+                                type="button"
+                                onClick={() => setInspectedRow(row)}
+                                className={`w-full space-y-2 rounded-xl border p-3 text-left text-xs transition-colors ${
+                                  row.isSelf
+                                    ? "border-primary/40 bg-primary/5"
+                                    : "border-border/80 bg-muted/20 hover:bg-muted/40"
                                 }`}
                               >
-                                {row.returnPct >= 0 ? "+" : ""}
-                                {row.returnPct.toFixed(2)}%
-                              </span>
-                            </div>
-                            <div className="grid grid-cols-3 gap-2 font-mono text-[11px] text-muted-foreground tabular-nums">
-                              <div>
-                                Equity: <span className="text-foreground">{formatUsd(row.equityUsd)}</span>
-                              </div>
-                              <div>
-                                Max DD: <span className="text-foreground">{row.maxDrawdownPct.toFixed(2)}%</span>
-                              </div>
-                              <div className="text-right">
-                                {row.tradesCount > 0 ? `${row.winRatePct}% · PF ${row.profitFactor.toFixed(2)}` : "—"}
-                              </div>
-                            </div>
-                          </div>
-                        ))}
+                                <div className="flex items-center justify-between gap-2">
+                                  <div className="flex items-center gap-2">
+                                    <span className="font-mono text-sm font-bold text-foreground">
+                                      #{row.rank}
+                                    </span>
+                                    <span className="font-semibold text-foreground">{row.handle}</span>
+                                    <span className="font-mono text-[11px] text-muted-foreground">
+                                      {row.country}
+                                    </span>
+                                  </div>
+                                  <span
+                                    className={`font-mono text-sm font-semibold tabular-nums ${
+                                      row.returnPct >= 0
+                                        ? "text-emerald-700 dark:text-emerald-400"
+                                        : "text-destructive"
+                                    }`}
+                                  >
+                                    {row.returnPct >= 0 ? "+" : ""}
+                                    {row.returnPct.toFixed(2)}%
+                                  </span>
+                                </div>
+                                <div className="grid grid-cols-3 gap-2 font-mono text-[11px] text-muted-foreground tabular-nums">
+                                  <div>
+                                    Equity: <span className="text-foreground">{formatUsd(row.equityUsd)}</span>
+                                  </div>
+                                  <div>
+                                    Max DD: <span className="text-foreground">{row.maxDrawdownPct.toFixed(2)}%</span>
+                                  </div>
+                                  <div className="text-right">
+                                    {row.tradesCount > 0 ? `${row.winRatePct}% · PF ${row.profitFactor.toFixed(2)}` : "—"}
+                                  </div>
+                                </div>
+                              </button>
+                              {showCutoffDivider ? (
+                                <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 py-1.5 text-center font-mono text-[11px] font-semibold uppercase tracking-wider text-amber-800 dark:text-amber-300">
+                                  #{prizeCutoffRank} — Prize Cutoff
+                                </div>
+                              ) : null}
+                            </Fragment>
+                          );
+                        })}
                       </div>
                     </>
                   )}
@@ -534,6 +686,84 @@ export function CompetitionDetailPage({ id }: { id?: string }) {
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-6">
+                  {/* Live Qualification Checklist Gate */}
+                  <div className="rounded-xl border border-border/80 bg-muted/20 p-4 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <div className="text-xs font-semibold uppercase tracking-wide text-foreground">
+                          Live Prize Qualification Checklist Gate
+                        </div>
+                        <div className="text-xs text-muted-foreground">
+                          All four automated settlement checks must pass before tournament prize release.
+                        </div>
+                      </div>
+                      <Badge
+                        variant={daysMet && kycVerified && ddIntact ? "secondary" : "outline"}
+                        className={
+                          daysMet && kycVerified && ddIntact
+                            ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
+                            : "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400"
+                        }
+                      >
+                        {daysMet && kycVerified && ddIntact ? "All Gates Cleared" : "In Progress"}
+                      </Badge>
+                    </div>
+                    <div className="grid gap-2.5 sm:grid-cols-2">
+                      {[
+                        {
+                          label: "Minimum Trading Days",
+                          detail: `${daysCompleted} / ${minDaysRequired} qualifying UTC days`,
+                          passed: daysMet,
+                        },
+                        {
+                          label: "Zero News Violations",
+                          detail: "0 Tier-1 blackout breaches recorded",
+                          passed: true,
+                        },
+                        {
+                          label: "Drawdown Integrity",
+                          detail: ddIntact
+                            ? `Daily ${(comp.myDailyDrawdownUsedPct ?? 0).toFixed(1)}% · Max ${(comp.myMaxDrawdownUsedPct ?? 0).toFixed(1)}%`
+                            : "Drawdown floor exceeded",
+                          passed: ddIntact,
+                        },
+                        {
+                          label: "KYC Identity Status",
+                          detail: kycVerified
+                            ? `Verified (${store.kyc.provider ?? "Sumsub"})`
+                            : `${kycStatusLabel} — required before cash settlement`,
+                          passed: kycVerified,
+                          href: !kycVerified ? "/verification" : undefined,
+                        },
+                      ].map((gate) => (
+                        <div
+                          key={gate.label}
+                          className="flex items-start justify-between gap-2 rounded-lg border border-border/70 bg-card px-3 py-2.5 text-xs"
+                        >
+                          <div className="flex items-start gap-2">
+                            {gate.passed ? (
+                              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                            ) : (
+                              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                            )}
+                            <div>
+                              <div className="font-semibold text-foreground">{gate.label}</div>
+                              <div className="text-[11px] text-muted-foreground">{gate.detail}</div>
+                            </div>
+                          </div>
+                          {gate.href ? (
+                            <Link
+                              href={gate.href}
+                              className="shrink-0 font-medium text-primary hover:underline"
+                            >
+                              Verify
+                            </Link>
+                          ) : null}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
                   <div className="divide-y divide-border/70 border-y border-border/70">
                     {[
                       {
@@ -687,11 +917,37 @@ export function CompetitionDetailPage({ id }: { id?: string }) {
                   <div className="space-y-2 pt-1">
                     {comp.status === "live" ? (
                       <Button className="w-full" asChild>
-                        <Link href="/web-terminal">
+                        <Link href={terminalHref}>
                           <Terminal className="mr-1.5 h-4 w-4" />
                           Launch Web Terminal
                         </Link>
                       </Button>
+                    ) : null}
+
+                    {comp.status === "completed" ? (
+                      <div className="space-y-2">
+                        {finishedInPrizeZone ? (
+                          <Button
+                            className="w-full"
+                            disabled={prizeClaimed}
+                            onClick={handleClaimPrize}
+                          >
+                            <Award className="mr-1.5 h-4 w-4" />
+                            {prizeClaimed
+                              ? "Prize Claim Submitted"
+                              : `Claim Rank #${comp.myRank} Prize`}
+                          </Button>
+                        ) : null}
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="w-full"
+                          onClick={handleDownloadCertificate}
+                        >
+                          <Download className="mr-1.5 h-3.5 w-3.5" />
+                          Download Competition Certificate
+                        </Button>
+                      </div>
                     ) : null}
 
                     {comp.status !== "completed" ? (
@@ -733,10 +989,20 @@ export function CompetitionDetailPage({ id }: { id?: string }) {
                     </div>
                     <div className="flex items-center justify-between py-2.5">
                       <span className="text-muted-foreground">KYC Eligibility</span>
-                      <span className="inline-flex items-center gap-1 font-medium text-foreground">
-                        <ShieldCheck className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-400" />
-                        Verified
-                      </span>
+                      {kycVerified ? (
+                        <span className="inline-flex items-center gap-1 font-medium text-emerald-700 dark:text-emerald-400">
+                          <ShieldCheck className="h-3.5 w-3.5" />
+                          Verified
+                        </span>
+                      ) : (
+                        <Link
+                          href="/verification"
+                          className="inline-flex items-center gap-1 font-medium text-amber-700 hover:underline dark:text-amber-400"
+                        >
+                          <ShieldAlert className="h-3.5 w-3.5" />
+                          {kycStatusLabel}
+                        </Link>
+                      )}
                     </div>
                   </div>
 
@@ -753,6 +1019,80 @@ export function CompetitionDetailPage({ id }: { id?: string }) {
               )}
             </CardContent>
           </Card>
+
+          {/* Competition Credentials Card (Right Rail) */}
+          {comp.joined ? (
+            <Card>
+              <CardHeader className="pb-2.5">
+                <CardTitle className="flex items-center gap-2 text-sm">
+                  <KeyRound className="h-4 w-4 text-primary" />
+                  Competition Credentials
+                </CardTitle>
+                <CardDescription className="text-xs">
+                  Dedicated isolated {compCredentials.platform} server login for {comp.competitionAccountId ?? "this bracket"}.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-2.5 text-xs">
+                {[
+                  { label: "Platform", value: compCredentials.platform },
+                  { label: "Server", value: compCredentials.server },
+                  { label: "Login ID", value: compCredentials.loginId },
+                ].map((item) => (
+                  <div
+                    key={item.label}
+                    className="flex items-center justify-between gap-2 border-b border-border/50 pb-2"
+                  >
+                    <span className="text-muted-foreground">{item.label}</span>
+                    <div className="flex items-center gap-1">
+                      <code className="font-mono font-semibold text-foreground">{item.value}</code>
+                      <button
+                        type="button"
+                        onClick={() => copyCredential(item.label, item.value)}
+                        className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+                        aria-label={`Copy ${item.label}`}
+                      >
+                        <Copy className="h-3 w-3" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+                <div className="flex items-center justify-between gap-2 pb-1">
+                  <span className="text-muted-foreground">Master Password</span>
+                  <div className="flex items-center gap-1">
+                    <code className="font-mono font-semibold text-foreground">
+                      {showCompPassword ? compCredentials.masterPassword : "••••••••••••"}
+                    </code>
+                    <button
+                      type="button"
+                      onClick={() => setShowCompPassword((v) => !v)}
+                      className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+                      aria-label="Reveal competition password"
+                    >
+                      {showCompPassword ? (
+                        <EyeOff className="h-3 w-3" />
+                      ) : (
+                        <Eye className="h-3 w-3" />
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => copyCredential("Master Password", compCredentials.masterPassword)}
+                      className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+                      aria-label="Copy competition password"
+                    >
+                      <Copy className="h-3 w-3" />
+                    </button>
+                  </div>
+                </div>
+                <Button variant="outline" size="sm" asChild className="w-full">
+                  <Link href={terminalHref}>
+                    <Terminal className="mr-1.5 h-3.5 w-3.5" />
+                    Open in Web Terminal
+                  </Link>
+                </Button>
+              </CardContent>
+            </Card>
+          ) : null}
 
           <Card>
             <CardHeader className="pb-2">
@@ -772,6 +1112,88 @@ export function CompetitionDetailPage({ id }: { id?: string }) {
           </Card>
         </div>
       </div>
+
+      {/* Trader Stats Inspection Modal */}
+      <Dialog
+        open={inspectedRow !== null}
+        onOpenChange={(open) => {
+          if (!open) setInspectedRow(null);
+        }}
+      >
+        <DialogContent className="sm:max-w-md">
+          {inspectedRow ? (
+            <>
+              <DialogHeader>
+                <DialogTitle className="flex items-center justify-between gap-2">
+                  <span>{inspectedRow.handle}</span>
+                  <Badge variant="outline" className="font-mono">
+                    Rank #{inspectedRow.rank}
+                  </Badge>
+                </DialogTitle>
+                <DialogDescription>
+                  {comp.title} · Region {inspectedRow.country} ·{" "}
+                  {inspectedRow.rank <= prizeCutoffRank
+                    ? "Currently in Paid Prize Zone"
+                    : `Outside Top ${prizeCutoffRank} Cutoff`}
+                </DialogDescription>
+              </DialogHeader>
+
+              <div className="grid grid-cols-2 gap-3 py-2 text-xs">
+                <div className="rounded-lg border bg-muted/20 p-3">
+                  <div className="text-muted-foreground">Verified Return</div>
+                  <div
+                    className={`mt-1 font-mono text-lg font-bold tabular-nums ${
+                      inspectedRow.returnPct >= 0
+                        ? "text-emerald-700 dark:text-emerald-400"
+                        : "text-destructive"
+                    }`}
+                  >
+                    {inspectedRow.returnPct >= 0 ? "+" : ""}
+                    {inspectedRow.returnPct.toFixed(2)}%
+                  </div>
+                </div>
+                <div className="rounded-lg border bg-muted/20 p-3">
+                  <div className="text-muted-foreground">Live Equity</div>
+                  <div className="mt-1 font-mono text-lg font-bold tabular-nums text-foreground">
+                    {formatUsd(inspectedRow.equityUsd)}
+                  </div>
+                </div>
+                <div className="rounded-lg border bg-muted/20 p-3">
+                  <div className="text-muted-foreground">Win Rate / PF</div>
+                  <div className="mt-1 font-mono font-semibold tabular-nums text-foreground">
+                    {inspectedRow.tradesCount > 0
+                      ? `${inspectedRow.winRatePct}% · PF ${inspectedRow.profitFactor.toFixed(2)}`
+                      : "—"}
+                  </div>
+                </div>
+                <div className="rounded-lg border bg-muted/20 p-3">
+                  <div className="text-muted-foreground">Max Drawdown Used</div>
+                  <div className="mt-1 font-mono font-semibold tabular-nums text-foreground">
+                    {inspectedRow.maxDrawdownPct.toFixed(2)}% / {comp.maxDrawdownPct ?? 10}%
+                  </div>
+                </div>
+              </div>
+
+              {comp.joined && !inspectedRow.isSelf ? (
+                <div className="rounded-lg border border-border/80 bg-muted/30 px-3.5 py-2.5 text-xs text-muted-foreground">
+                  Gap vs your standing (#{comp.myRank ?? "—"}):{" "}
+                  <strong className="font-mono text-foreground">
+                    {(inspectedRow.returnPct - (comp.myReturnPct ?? 0)) >= 0 ? "+" : ""}
+                    {(inspectedRow.returnPct - (comp.myReturnPct ?? 0)).toFixed(2)}%
+                  </strong>{" "}
+                  return differential.
+                </div>
+              ) : null}
+
+              <DialogFooter>
+                <Button variant="outline" size="sm" onClick={() => setInspectedRow(null)}>
+                  Close
+                </Button>
+              </DialogFooter>
+            </>
+          ) : null}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

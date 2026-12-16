@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import {
   ARENA_CHALLENGERS_DIRECTORY,
   BATTLE_DURATION_CATALOG,
@@ -23,13 +24,18 @@ import {
 import {
   AlertTriangle,
   CheckCircle2,
+  ChevronDown,
   Flag,
   Lock,
   Play,
+  RotateCcw,
   Scale,
+  ShieldAlert,
   ShieldCheck,
   Swords,
+  Terminal,
   Trophy,
+  Wallet,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -76,6 +82,46 @@ function stakeLabel(mode: BattleStakeMode): string {
   }
 }
 
+const RESTRICTED_CASH_DUEL_COUNTRIES = new Set([
+  "north korea",
+  "iran",
+  "syria",
+  "cuba",
+  "belarus",
+]);
+
+function checkCashDuelEligibility(params: {
+  isCashDuel: boolean;
+  entryFeeUsd: number;
+  escrowBalanceUsd: number;
+  kycStatus: "verified" | "in_review" | "action_required" | "not_started";
+  country: string;
+}): { ok: boolean; reason?: string; needsKyc?: boolean } {
+  if (!params.isCashDuel || params.entryFeeUsd <= 0) {
+    return { ok: true };
+  }
+  if (params.kycStatus !== "verified") {
+    return {
+      ok: false,
+      needsKyc: true,
+      reason: "Verified KYC identity is required before locking funds into a Cash Escrow duel.",
+    };
+  }
+  if (RESTRICTED_CASH_DUEL_COUNTRIES.has(params.country.trim().toLowerCase())) {
+    return {
+      ok: false,
+      reason: `Cash escrow duels are restricted in your registered jurisdiction (${params.country}). Switch to Ranked ELO mode.`,
+    };
+  }
+  if (params.entryFeeUsd > params.escrowBalanceUsd) {
+    return {
+      ok: false,
+      reason: `Insufficient Arena escrow balance (${formatUsd(params.escrowBalanceUsd)} available vs ${formatUsd(params.entryFeeUsd)} stake required).`,
+    };
+  }
+  return { ok: true };
+}
+
 /* ------------------------------------------------------------------ */
 /* 1. Issue / Create Battle Challenge Dialog                          */
 /* ------------------------------------------------------------------ */
@@ -86,6 +132,11 @@ function CreateBattleForm({
   activeAccount,
   traderId,
   traderName,
+  traderHandle,
+  traderElo,
+  kycStatus,
+  country,
+  escrowBalanceUsd,
   policy,
   tenantConfig,
   preselectedTargetId,
@@ -95,6 +146,11 @@ function CreateBattleForm({
   activeAccount: TraderAccount;
   traderId: string;
   traderName: string;
+  traderHandle: string;
+  traderElo: number;
+  kycStatus: "verified" | "in_review" | "action_required" | "not_started";
+  country: string;
+  escrowBalanceUsd: number;
   policy: EffectiveArenaPolicy;
   tenantConfig: TenantBattleArenaConfig;
   preselectedTargetId?: string;
@@ -139,7 +195,23 @@ function CreateBattleForm({
     platformRevSharePct: tenantConfig.platformRevSharePct,
   });
 
+  const cashEligibility = checkCashDuelEligibility({
+    isCashDuel: stakeMode === "cash_escrow",
+    entryFeeUsd,
+    escrowBalanceUsd,
+    kycStatus,
+    country,
+  });
+
   const handleSubmit = () => {
+    if (!cashEligibility.ok) {
+      toast({
+        title: "Cash duel eligibility blocked",
+        description: cashEligibility.reason,
+        variant: "destructive",
+      });
+      return;
+    }
     const dur =
       BATTLE_DURATION_CATALOG.find((d) => d.id === durationId) ??
       BATTLE_DURATION_CATALOG[1];
@@ -163,8 +235,8 @@ function CreateBattleForm({
       challenger: {
         traderId,
         traderName,
-        handle: "@arivera_fx",
-        eloRating: 1742,
+        handle: traderHandle,
+        eloRating: traderElo,
         accountId: chosenAccount.id,
         challengeTierLabel: chosenAccount.programName,
         accountSizeUsd: chosenAccount.startingBalance,
@@ -384,17 +456,48 @@ function CreateBattleForm({
           />
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-muted/30 px-3.5 py-2.5 text-xs">
-          <div className="flex items-center gap-2 text-muted-foreground">
-            <Scale className="h-4 w-4 text-primary" />
-            <span>
-              Gross Pool <strong className="font-mono text-foreground">{formatUsd(escrowPreview.grossPoolUsd)}</strong>
-              {stakeMode === "cash_escrow" && ` · ${policy.effectiveRakePct}% Arena rake`}
-            </span>
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-muted/30 px-3.5 py-2.5 text-xs">
+            <div className="flex items-center gap-2 text-muted-foreground">
+              <Scale className="h-4 w-4 text-primary" />
+              <span>
+                Gross Pool <strong className="font-mono text-foreground">{formatUsd(escrowPreview.grossPoolUsd)}</strong>
+                {stakeMode === "cash_escrow" && ` · ${policy.effectiveRakePct}% Arena rake`}
+              </span>
+            </div>
+            <div className="font-mono font-semibold text-emerald-700 dark:text-emerald-400">
+              Winner Payout: {stakeMode === "bragging_elo" ? "+28 Arena ELO" : formatUsd(escrowPreview.winnerPayoutUsd)}
+            </div>
           </div>
-          <div className="font-mono font-semibold text-emerald-700 dark:text-emerald-400">
-            Winner Payout: {stakeMode === "bragging_elo" ? "+28 Arena ELO" : formatUsd(escrowPreview.winnerPayoutUsd)}
-          </div>
+
+          {stakeMode === "cash_escrow" ? (
+            <div
+              className={cn(
+                "flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3.5 py-2.5 text-xs",
+                cashEligibility.ok
+                  ? "border-emerald-500/30 bg-emerald-500/5 text-foreground"
+                  : "border-destructive/40 bg-destructive/5 text-destructive",
+              )}
+            >
+              <div className="flex items-start gap-2">
+                {cashEligibility.ok ? (
+                  <Wallet className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                ) : (
+                  <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                )}
+                <span>
+                  {cashEligibility.ok
+                    ? `Escrow Balance: ${formatUsd(escrowBalanceUsd)} available · KYC Verified (${country})`
+                    : cashEligibility.reason}
+                </span>
+              </div>
+              {cashEligibility.needsKyc ? (
+                <Link href="/verification" className="font-semibold underline">
+                  Complete KYC
+                </Link>
+              ) : null}
+            </div>
+          ) : null}
         </div>
       </div>
 
@@ -402,7 +505,9 @@ function CreateBattleForm({
         <Button variant="outline" onClick={onClose}>
           Cancel
         </Button>
-        <Button onClick={handleSubmit}>Post Battle Challenge</Button>
+        <Button disabled={!cashEligibility.ok} onClick={handleSubmit}>
+          Post Battle Challenge
+        </Button>
       </DialogFooter>
     </>
   );
@@ -415,6 +520,11 @@ export function CreateBattleDialog(props: {
   activeAccount: TraderAccount;
   traderId: string;
   traderName: string;
+  traderHandle: string;
+  traderElo: number;
+  kycStatus: "verified" | "in_review" | "action_required" | "not_started";
+  country: string;
+  escrowBalanceUsd: number;
   policy: EffectiveArenaPolicy;
   tenantConfig: TenantBattleArenaConfig;
   preselectedTargetId?: string;
@@ -429,6 +539,11 @@ export function CreateBattleDialog(props: {
             activeAccount={props.activeAccount}
             traderId={props.traderId}
             traderName={props.traderName}
+            traderHandle={props.traderHandle}
+            traderElo={props.traderElo}
+            kycStatus={props.kycStatus}
+            country={props.country}
+            escrowBalanceUsd={props.escrowBalanceUsd}
             policy={props.policy}
             tenantConfig={props.tenantConfig}
             preselectedTargetId={props.preselectedTargetId}
@@ -451,6 +566,11 @@ function AcceptBattleBody({
   activeAccount,
   traderId,
   traderName,
+  traderHandle,
+  traderElo,
+  kycStatus,
+  country,
+  escrowBalanceUsd,
   policy,
 }: {
   match: BattleMatch;
@@ -459,6 +579,11 @@ function AcceptBattleBody({
   activeAccount: TraderAccount;
   traderId: string;
   traderName: string;
+  traderHandle: string;
+  traderElo: number;
+  kycStatus: "verified" | "in_review" | "action_required" | "not_started";
+  country: string;
+  escrowBalanceUsd: number;
   policy: EffectiveArenaPolicy;
 }) {
   const { toast } = useToast();
@@ -504,14 +629,30 @@ function AcceptBattleBody({
     [match, accounts, policy, traderId],
   );
 
+  const cashEligibility = checkCashDuelEligibility({
+    isCashDuel: match.entryFeeUsd > 0,
+    entryFeeUsd: match.entryFeeUsd,
+    escrowBalanceUsd,
+    kycStatus,
+    country,
+  });
+
   const handleAccept = () => {
+    if (!cashEligibility.ok) {
+      toast({
+        title: "Cannot accept cash duel",
+        description: cashEligibility.reason,
+        variant: "destructive",
+      });
+      return;
+    }
     const res = acceptBattleChallenge({
       battleId: match.id,
       joiner: {
         traderId,
         traderName,
-        handle: "@arivera_fx",
-        eloRating: 1742,
+        handle: traderHandle,
+        eloRating: traderElo,
         accountId: selectedAccount.id,
         challengeTierLabel: selectedAccount.programName,
         accountSizeUsd: selectedAccount.startingBalance,
@@ -626,13 +767,46 @@ function AcceptBattleBody({
             )}
           </div>
         </div>
+        {match.entryFeeUsd > 0 ? (
+          <div
+            className={cn(
+              "flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3",
+              cashEligibility.ok
+                ? "border-emerald-500/30 bg-emerald-500/5"
+                : "border-destructive/35 bg-destructive/5 text-destructive",
+            )}
+          >
+            <div className="flex items-start gap-2">
+              {cashEligibility.ok ? (
+                <Wallet className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+              ) : (
+                <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
+              )}
+              <div>
+                <div className="font-semibold">
+                  {cashEligibility.ok ? "Escrow & KYC Verified" : "Cash Stake Guard Triggered"}
+                </div>
+                <p className="mt-0.5 text-muted-foreground">
+                  {cashEligibility.ok
+                    ? `${formatUsd(escrowBalanceUsd)} available in Arena wallet (${formatUsd(match.entryFeeUsd)} will be locked in escrow · ${country}).`
+                    : cashEligibility.reason}
+                </p>
+              </div>
+            </div>
+            {cashEligibility.needsKyc ? (
+              <Link href="/verification" className="font-semibold underline">
+                Verify KYC
+              </Link>
+            ) : null}
+          </div>
+        ) : null}
       </div>
 
       <DialogFooter>
         <Button variant="outline" onClick={onClose}>
           Cancel
         </Button>
-        <Button disabled={!validation.ok} onClick={handleAccept}>
+        <Button disabled={!validation.ok || !cashEligibility.ok} onClick={handleAccept}>
           Lock Stake &amp; Start Duel
         </Button>
       </DialogFooter>
@@ -647,6 +821,11 @@ export function AcceptBattleDialog({
   activeAccount,
   traderId,
   traderName,
+  traderHandle,
+  traderElo,
+  kycStatus,
+  country,
+  escrowBalanceUsd,
   policy,
 }: {
   match: BattleMatch | null;
@@ -655,6 +834,11 @@ export function AcceptBattleDialog({
   activeAccount: TraderAccount;
   traderId: string;
   traderName: string;
+  traderHandle: string;
+  traderElo: number;
+  kycStatus: "verified" | "in_review" | "action_required" | "not_started";
+  country: string;
+  escrowBalanceUsd: number;
   policy: EffectiveArenaPolicy;
 }) {
   return (
@@ -668,6 +852,11 @@ export function AcceptBattleDialog({
             activeAccount={activeAccount}
             traderId={traderId}
             traderName={traderName}
+            traderHandle={traderHandle}
+            traderElo={traderElo}
+            kycStatus={kycStatus}
+            country={country}
+            escrowBalanceUsd={escrowBalanceUsd}
             policy={policy}
             onClose={() => onOpenChange(false)}
           />
@@ -681,18 +870,123 @@ export function AcceptBattleDialog({
 /* 3. Head-to-Head Match Inspector Dialog                             */
 /* ------------------------------------------------------------------ */
 
+function buildH2hReturnSeries(finalReturnPct: number, seedOffset: number): number[] {
+  const steps = 8;
+  return Array.from({ length: steps }, (_, idx) => {
+    if (idx === 0) return 0;
+    if (idx === steps - 1) return Number(finalReturnPct.toFixed(2));
+    const t = idx / (steps - 1);
+    const wave = Math.sin((idx + seedOffset) * 1.15) * Math.max(0.35, Math.abs(finalReturnPct) * 0.16);
+    return Number((finalReturnPct * t + wave).toFixed(2));
+  });
+}
+
+function HeadToHeadReturnChart({
+  challengerName,
+  challengerReturnPct,
+  opponentName,
+  opponentReturnPct,
+}: {
+  challengerName: string;
+  challengerReturnPct: number;
+  opponentName: string;
+  opponentReturnPct: number;
+}) {
+  const seriesA = buildH2hReturnSeries(challengerReturnPct, 1);
+  const seriesB = buildH2hReturnSeries(opponentReturnPct, 3);
+  const allVals = [...seriesA, ...seriesB, 0];
+  const minVal = Math.min(...allVals) - 0.5;
+  const maxVal = Math.max(...allVals) + 0.5;
+  const span = Math.max(1, maxVal - minVal);
+
+  const width = 460;
+  const height = 132;
+  const padX = 16;
+  const padY = 14;
+
+  const toCoords = (vals: number[]) =>
+    vals
+      .map((v, idx) => {
+        const x = padX + (idx / (vals.length - 1)) * (width - padX * 2);
+        const y = padY + (1 - (v - minVal) / span) * (height - padY * 2);
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+      })
+      .join(" ");
+
+  const zeroY = padY + (1 - (0 - minVal) / span) * (height - padY * 2);
+
+  return (
+    <div className="rounded-xl border bg-muted/20 p-3.5 space-y-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+        <span className="font-semibold text-foreground">Head-to-Head Return % Trajectory</span>
+        <div className="flex items-center gap-3 font-mono">
+          <span className="inline-flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400">
+            <span className="h-2 w-2 rounded-full bg-emerald-500" />
+            {challengerName} ({challengerReturnPct >= 0 ? "+" : ""}
+            {challengerReturnPct.toFixed(2)}%)
+          </span>
+          <span className="inline-flex items-center gap-1.5 text-sky-700 dark:text-sky-400">
+            <span className="h-2 w-2 rounded-full bg-sky-500" />
+            {opponentName} ({opponentReturnPct >= 0 ? "+" : ""}
+            {opponentReturnPct.toFixed(2)}%)
+          </span>
+        </div>
+      </div>
+      <svg
+        viewBox={`0 0 ${width} ${height}`}
+        className="h-32 w-full overflow-visible"
+        role="img"
+        aria-label="Head-to-head overlaid return percentage chart"
+      >
+        <line
+          x1={padX}
+          y1={zeroY}
+          x2={width - padX}
+          y2={zeroY}
+          stroke="currentColor"
+          strokeOpacity={0.2}
+          strokeDasharray="4 4"
+        />
+        <polyline
+          fill="none"
+          stroke="#10b981"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          points={toCoords(seriesA)}
+        />
+        <polyline
+          fill="none"
+          stroke="#0ea5e9"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          points={toCoords(seriesB)}
+        />
+      </svg>
+    </div>
+  );
+}
+
 function BattleInspectorBody({
   match,
   normalizationWeights,
+  activeAccountId,
+  traderId,
+  onRematch,
   onClose,
 }: {
   match: BattleMatch;
   normalizationWeights?: { returnWeight: number; drawdownPenalty: number; winRateBonus: number };
+  activeAccountId: string;
+  traderId: string;
+  onRematch?: (opponentTraderId: string) => void;
   onClose: () => void;
 }) {
   const { toast } = useToast();
   const [flagMode, setFlagMode] = useState(false);
   const [flagReason, setFlagReason] = useState("");
+  const [sandboxOpen, setSandboxOpen] = useState(false);
 
   const challenger = match.challenger;
   const opponent = match.opponent;
@@ -770,18 +1064,27 @@ function BattleInspectorBody({
 
       <div className="space-y-4 py-1 text-xs">
         {opponent && (
-          <div className="space-y-2 rounded-xl border bg-muted/20 p-3.5">
-            <div className="flex items-center justify-between font-semibold">
-              <span className="text-foreground">
-                {challenger.traderName} · {challenger.normalizedScore.toFixed(1)} pts
-              </span>
-              <span className="text-muted-foreground">Normalized Score Lead</span>
-              <span className="text-foreground">
-                {opponent.normalizedScore.toFixed(1)} pts · {opponent.traderName}
-              </span>
+          <>
+            <div className="space-y-2 rounded-xl border bg-muted/20 p-3.5">
+              <div className="flex items-center justify-between font-semibold">
+                <span className="text-foreground">
+                  {challenger.traderName} · {challenger.normalizedScore.toFixed(1)} pts
+                </span>
+                <span className="text-muted-foreground">Normalized Score Lead</span>
+                <span className="text-foreground">
+                  {opponent.normalizedScore.toFixed(1)} pts · {opponent.traderName}
+                </span>
+              </div>
+              <Progress value={challengerShare} className="h-2" />
             </div>
-            <Progress value={challengerShare} className="h-2" />
-          </div>
+
+            <HeadToHeadReturnChart
+              challengerName={challenger.traderName}
+              challengerReturnPct={challenger.returnPct}
+              opponentName={opponent.traderName}
+              opponentReturnPct={opponent.returnPct}
+            />
+          </>
         )}
 
         <div className="grid gap-3 sm:grid-cols-2">
@@ -937,6 +1240,32 @@ function BattleInspectorBody({
             </div>
           </div>
         )}
+        {match.status === "live" ? (
+          <div className="rounded-lg border border-dashed border-border/80 bg-muted/15 px-3 py-2">
+            <button
+              type="button"
+              onClick={() => setSandboxOpen((v) => !v)}
+              className="flex w-full items-center justify-between text-[11px] font-medium text-muted-foreground hover:text-foreground"
+            >
+              <span>Sandbox Controls (Demo Simulation)</span>
+              <ChevronDown
+                className={cn("h-3.5 w-3.5 transition-transform", sandboxOpen && "rotate-180")}
+              />
+            </button>
+            {sandboxOpen ? (
+              <div className="mt-2.5 flex flex-wrap items-center gap-2 border-t border-border/60 pt-2.5">
+                <Button variant="outline" size="sm" className="h-7 text-xs" onClick={handleTick}>
+                  <Play className="mr-1.5 h-3 w-3" />
+                  Simulate Session Tick
+                </Button>
+                <Button variant="secondary" size="sm" className="h-7 text-xs" onClick={handleSettle}>
+                  <Trophy className="mr-1.5 h-3 w-3" />
+                  Force Settle Now
+                </Button>
+              </div>
+            ) : null}
+          </div>
+        ) : null}
       </div>
 
       <DialogFooter className="flex-wrap gap-2">
@@ -946,16 +1275,38 @@ function BattleInspectorBody({
               <Flag className="mr-1.5 h-3.5 w-3.5" />
               Report / Flag
             </Button>
-            <Button variant="outline" size="sm" onClick={handleTick}>
-              <Play className="mr-1.5 h-3.5 w-3.5" />
-              Simulate Session Tick
-            </Button>
-            <Button size="sm" onClick={handleSettle}>
-              <Trophy className="mr-1.5 h-3.5 w-3.5" />
-              Close &amp; Settle Duel
+            <Button size="sm" asChild>
+              <Link
+                href={`/web-terminal?accountId=${encodeURIComponent(
+                  challenger.traderId === traderId
+                    ? challenger.accountId
+                    : opponent?.traderId === traderId
+                      ? opponent.accountId
+                      : activeAccountId,
+                )}`}
+              >
+                <Terminal className="mr-1.5 h-3.5 w-3.5" />
+                Open Terminal to Trade Duel
+              </Link>
             </Button>
           </>
         )}
+        {opponent && onRematch && (match.status === "settled" || match.status === "voided") ? (
+          <Button
+            size="sm"
+            onClick={() => {
+              const targetId =
+                challenger.traderId === traderId
+                  ? opponent.traderId
+                  : challenger.traderId;
+              onClose();
+              onRematch(targetId);
+            }}
+          >
+            <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
+            Rematch {challenger.traderId === traderId ? opponent.traderName.split(" ")[0] : challenger.traderName.split(" ")[0]}
+          </Button>
+        ) : null}
         <Button variant="outline" size="sm" onClick={onClose}>
           Close
         </Button>
@@ -967,10 +1318,16 @@ function BattleInspectorBody({
 export function BattleInspectorDialog({
   match,
   normalizationWeights,
+  activeAccountId,
+  traderId,
+  onRematch,
   onOpenChange,
 }: {
   match: BattleMatch | null;
   normalizationWeights?: { returnWeight: number; drawdownPenalty: number; winRateBonus: number };
+  activeAccountId: string;
+  traderId: string;
+  onRematch?: (opponentTraderId: string) => void;
   onOpenChange: (next: boolean) => void;
 }) {
   return (
@@ -981,6 +1338,9 @@ export function BattleInspectorDialog({
             key={match.id}
             match={match}
             normalizationWeights={normalizationWeights}
+            activeAccountId={activeAccountId}
+            traderId={traderId}
+            onRematch={onRematch}
             onClose={() => onOpenChange(false)}
           />
         )}

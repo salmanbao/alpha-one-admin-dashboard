@@ -32,7 +32,7 @@ export function MarketingPreferencesPage() {
     <div className="space-y-6">
       <PageHeader
         title="Marketing & Communication Preferences"
-        description="Control promotional digests, educational updates, and delivery channels unified with your alert preferences."
+        description="Control promotional digests, macro briefings, and delivery channels unified with your notification settings."
         actions={
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" size="sm" asChild>
@@ -64,13 +64,13 @@ export function MarketingPreferencesPage() {
             },
             {
               key: "highImpactNews" as const,
-              label: "Weekly Macro & Economic Calendar Briefings",
-              desc: "High-impact USD/EUR/GBP event reminders and market structure recaps",
+              label: "High-Impact Economic News Blackout Alerts",
+              desc: "Tier-1 USD/EUR/GBP event reminders and weekly macro recaps",
             },
             {
               key: "emailChannel" as const,
-              label: "Email Delivery Channel",
-              desc: `Deliver updates to ${store.profile.email}`,
+              label: "Email Notifications",
+              desc: `Deliver subscribed digests and advisories to ${store.profile.email}`,
             },
             {
               key: "pushChannel" as const,
@@ -86,6 +86,7 @@ export function MarketingPreferencesPage() {
               <Switch
                 checked={Boolean(prefs[item.key])}
                 onCheckedChange={(v) => togglePref(item.key, v, item.label)}
+                aria-label={item.label}
               />
             </div>
           ))}

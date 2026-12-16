@@ -4,10 +4,13 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import {
   AlertTriangle,
+  ArrowUpRight,
   Award,
   BookOpen,
+  Brain,
   Clock,
   Download,
+  Flame,
   ListChecks,
   Search,
   Sparkles,
@@ -17,8 +20,7 @@ import {
 import {
   summarizeTradePerformance,
   summarizeTradingPatterns,
-} from "@pfaas/platform-core";
-import { BarSeries } from "@pfaas/ui/platform-charts";
+} from "@pfaas/platform-core/trader-math";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -42,6 +44,145 @@ import { getActiveAccount, useTraderStore } from "@/lib/trader-store";
 
 type ScopeMode = "active" | "portfolio";
 type EdgeFilter = "all" | "positive" | "negative";
+
+function PolarityBarChart({
+  items,
+  height = 220,
+}: {
+  items: Array<{ label: string; value: number; sub?: string }>;
+  height?: number;
+}) {
+  const [hoverIdx, setHoverIdx] = useState<number | null>(null);
+  if (items.length === 0) {
+    return (
+      <div className="flex h-[200px] items-center justify-center text-xs text-muted-foreground">
+        No data available.
+      </div>
+    );
+  }
+
+  const width = 560;
+  const padL = 56;
+  const padR = 14;
+  const padT = 18;
+  const padB = 46;
+  const plotW = width - padL - padR;
+  const plotH = height - padT - padB;
+
+  const maxAbs = Math.max(100, ...items.map((i) => Math.abs(i.value)));
+  const maxY = Math.max(0, ...items.map((i) => i.value), maxAbs * 0.2);
+  const minY = Math.min(0, ...items.map((i) => i.value), -maxAbs * 0.15);
+  const range = Math.max(1, maxY - minY);
+
+  const yOf = (v: number) => padT + ((maxY - v) / range) * plotH;
+  const zeroY = yOf(0);
+  const stepW = plotW / items.length;
+  const barW = Math.min(44, Math.max(12, stepW * 0.62));
+  const hovered = hoverIdx !== null ? items[hoverIdx] : null;
+
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center justify-between text-xs min-h-[18px]">
+        <div className="flex items-center gap-3 text-[11px] text-muted-foreground">
+          <span className="inline-flex items-center gap-1">
+            <span className="h-2.5 w-2.5 rounded-xs bg-emerald-500" />
+            Positive Edge
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <span className="h-2.5 w-2.5 rounded-xs bg-destructive" />
+            Negative Leak
+          </span>
+        </div>
+        {hovered ? (
+          <span className="font-mono font-semibold text-foreground">
+            {hovered.label}:{" "}
+            <span
+              className={
+                hovered.value >= 0
+                  ? "text-emerald-600 dark:text-emerald-400"
+                  : "text-destructive"
+              }
+            >
+              {formatUsd(hovered.value, true)}
+            </span>
+            {hovered.sub ? ` (${hovered.sub})` : ""}
+          </span>
+        ) : null}
+      </div>
+
+      <svg
+        viewBox={`0 0 ${width} ${height}`}
+        className="w-full overflow-visible"
+        style={{ height }}
+        role="img"
+        aria-label="Positive versus negative net P&L bar chart"
+        onMouseLeave={() => setHoverIdx(null)}
+      >
+        {[maxY, 0, minY].map((tick, idx) => {
+          const y = yOf(tick);
+          return (
+            <g key={idx}>
+              <line
+                x1={padL}
+                x2={width - padR}
+                y1={y}
+                y2={y}
+                stroke={tick === 0 ? "var(--foreground)" : "var(--border)"}
+                strokeOpacity={tick === 0 ? 0.35 : 0.8}
+                strokeDasharray={tick === 0 ? undefined : "3 3"}
+              />
+              <text
+                x={padL - 8}
+                y={y + 3.5}
+                textAnchor="end"
+                className="fill-muted-foreground text-[10px] font-mono"
+              >
+                {tick === 0 ? "$0" : `${tick > 0 ? "+" : "-"}$${Math.round(Math.abs(tick)).toLocaleString()}`}
+              </text>
+            </g>
+          );
+        })}
+
+        {items.map((item, idx) => {
+          const cx = padL + idx * stepW + stepW / 2;
+          const x = cx - barW / 2;
+          const valY = yOf(item.value);
+          const barTop = item.value >= 0 ? valY : zeroY;
+          const barH = Math.max(2, Math.abs(valY - zeroY));
+          const isPositive = item.value >= 0;
+          const isHover = hoverIdx === idx;
+          const shortLbl = item.label.length > 11 ? `${item.label.slice(0, 10)}…` : item.label;
+
+          return (
+            <g
+              key={`${item.label}-${idx}`}
+              onMouseEnter={() => setHoverIdx(idx)}
+              className="cursor-pointer"
+            >
+              <rect
+                x={x}
+                y={barTop}
+                width={barW}
+                height={barH}
+                rx={3}
+                fill={isPositive ? "#10b981" : "#ef4444"}
+                fillOpacity={isHover ? 1 : 0.82}
+              />
+              <text
+                x={cx}
+                y={height - 18}
+                textAnchor="middle"
+                className="fill-muted-foreground text-[10px]"
+              >
+                {shortLbl}
+              </text>
+            </g>
+          );
+        })}
+      </svg>
+    </div>
+  );
+}
 
 export function TradingPatternsPage() {
   const store = useTraderStore();
@@ -91,6 +232,92 @@ export function TradingPatternsPage() {
     });
   }, [edgeFilter, patterns.bySetup, query]);
 
+  // Emotion & Mistake-Tag Dollar Leak Attribution
+  const behavioralAttribution = useMemo(() => {
+    const byEmotion = new Map<
+      string,
+      { emotion: string; count: number; wins: number; netPnl: number; totalR: number }
+    >();
+    const byMistake = new Map<string, { tag: string; count: number; netPnl: number }>();
+
+    for (const j of scopedJournal) {
+      const curr = byEmotion.get(j.emotion) ?? {
+        emotion: j.emotion,
+        count: 0,
+        wins: 0,
+        netPnl: 0,
+        totalR: 0,
+      };
+      curr.count += 1;
+      if (j.pnlUsd > 0) curr.wins += 1;
+      curr.netPnl += j.pnlUsd;
+      curr.totalR += j.rResult;
+      byEmotion.set(j.emotion, curr);
+
+      for (const tag of j.mistakeTags ?? []) {
+        const clean = tag.trim();
+        if (!clean) continue;
+        const m = byMistake.get(clean) ?? { tag: clean, count: 0, netPnl: 0 };
+        m.count += 1;
+        m.netPnl += j.pnlUsd;
+        byMistake.set(clean, m);
+      }
+    }
+
+    return {
+      emotions: Array.from(byEmotion.values()).sort((a, b) => a.netPnl - b.netPnl),
+      mistakes: Array.from(byMistake.values()).sort((a, b) => a.netPnl - b.netPnl),
+    };
+  }, [scopedJournal]);
+
+  // Trade Sequence / Revenge-Trading Tilt Detector
+  const sequenceTilt = useMemo(() => {
+    const sorted = [...scopedTrades].sort((a, b) => a.closedAt.localeCompare(b.closedAt));
+    const dayCounts = new Map<string, number>();
+
+    const buckets = {
+      first: { label: "Trade #1 of Day", count: 0, wins: 0, netPnl: 0 },
+      second: { label: "Trade #2 of Day", count: 0, wins: 0, netPnl: 0 },
+      thirdPlus: { label: "Trade #3+ of Day", count: 0, wins: 0, netPnl: 0 },
+    };
+
+    const postWin = { count: 0, wins: 0, netPnl: 0 };
+    const postLoss = { count: 0, wins: 0, netPnl: 0 };
+    let prevPnl: number | null = null;
+
+    for (const tr of sorted) {
+      const day = tr.closedAt.slice(0, 10);
+      const seq = (dayCounts.get(day) ?? 0) + 1;
+      dayCounts.set(day, seq);
+
+      const target = seq === 1 ? buckets.first : seq === 2 ? buckets.second : buckets.thirdPlus;
+      target.count += 1;
+      if (tr.netPnl > 0) target.wins += 1;
+      target.netPnl += tr.netPnl;
+
+      if (prevPnl !== null) {
+        const post = prevPnl >= 0 ? postWin : postLoss;
+        post.count += 1;
+        if (tr.netPnl > 0) post.wins += 1;
+        post.netPnl += tr.netPnl;
+      }
+      prevPnl = tr.netPnl;
+    }
+
+    const postLossAvg = postLoss.count > 0 ? postLoss.netPnl / postLoss.count : 0;
+    const postWinAvg = postWin.count > 0 ? postWin.netPnl / postWin.count : 0;
+    const tiltDetected = postLoss.count >= 2 && postLossAvg < 0;
+
+    return {
+      buckets: [buckets.first, buckets.second, buckets.thirdPlus],
+      postWin,
+      postLoss,
+      postWinAvg,
+      postLossAvg,
+      tiltDetected,
+    };
+  }, [scopedTrades]);
+
   const exportCsv = () => {
     const header =
       "SetupTag,Trades,Wins,Losses,WinRatePct,ProfitFactor,AvgR,AvgHoldMins,ExpectancyUsd,NetPnlUsd,Rating\n";
@@ -107,7 +334,7 @@ export function TradingPatternsPage() {
           s.avgDurationMins,
           s.expectancyUsd,
           s.netPnlUsd,
-          s.edgeRating,
+          s.trades < 5 ? "Low Sample" : s.edgeRating,
         ].join(","),
       )
       .join("\n");
@@ -124,10 +351,15 @@ export function TradingPatternsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Trading Patterns & Edge Attribution"
-        description="Isolate repeatable setup expectancy, optimal holding durations, session timing edge, and rule-adherence behavioral leaks."
+        description="Isolate repeatable setup expectancy, hold-time sweet spots, emotion leaks, and revenge-trading tilt."
         actions={
           <div className="flex flex-wrap gap-2">
-            <Button variant="outline" size="sm" onClick={exportCsv} disabled={patterns.bySetup.length === 0}>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={exportCsv}
+              disabled={patterns.bySetup.length === 0}
+            >
               <Download className="mr-1.5 h-4 w-4" />
               Export Patterns CSV
             </Button>
@@ -228,7 +460,7 @@ export function TradingPatternsPage() {
               value={patterns.topSetup ? patterns.topSetup.setupTag : "—"}
               hint={
                 patterns.topSetup
-                  ? `${formatUsd(patterns.topSetup.netPnlUsd, true)} · ${patterns.topSetup.winRatePct}% WR · ${patterns.topSetup.avgRMultiple}R`
+                  ? `${formatUsd(patterns.topSetup.netPnlUsd, true)} · ${patterns.topSetup.winRatePct}% WR · n=${patterns.topSetup.trades}`
                   : "No setup tags found"
               }
               tone="positive"
@@ -277,19 +509,18 @@ export function TradingPatternsPage() {
             <Card>
               <CardHeader>
                 <CardTitle className="text-base">Net P&amp;L by Playbook Setup</CardTitle>
-                <CardDescription>Realized dollar attribution grouped by execution tag</CardDescription>
+                <CardDescription>
+                  Green = positive expectancy edge · Red = capital leak
+                </CardDescription>
               </CardHeader>
               <CardContent>
-                <BarSeries
-                  data={patterns.bySetup.map((s) => ({
-                    setup: s.setupTag.length > 13 ? `${s.setupTag.slice(0, 12)}…` : s.setupTag,
-                    netPnlUsd: s.netPnlUsd,
+                <PolarityBarChart
+                  items={patterns.bySetup.map((s) => ({
+                    label: s.setupTag,
+                    value: s.netPnlUsd,
+                    sub: `${s.trades}t · ${s.winRatePct}% WR`,
                   }))}
-                  xKey="setup"
-                  yKey="netPnlUsd"
-                  color="#4a7c59"
-                  height={240}
-                  formatValue={(v) => `$${Number(v).toLocaleString()}`}
+                  height={230}
                 />
               </CardContent>
             </Card>
@@ -297,21 +528,20 @@ export function TradingPatternsPage() {
             <Card>
               <CardHeader>
                 <CardTitle className="text-base">Holding Duration &amp; Day-of-Week Edge</CardTitle>
-                <CardDescription>Compare trade duration sweet spots against weekday consistency</CardDescription>
+                <CardDescription>
+                  Compare trade duration sweet spots against balanced weekday consistency
+                </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
-                <BarSeries
-                  data={patterns.byHoldWindow.map((w) => ({
-                    window: w.windowLabel,
-                    netPnlUsd: w.netPnlUsd,
+                <PolarityBarChart
+                  items={patterns.byHoldWindow.map((w) => ({
+                    label: w.windowLabel,
+                    value: w.netPnlUsd,
+                    sub: `${w.trades}t`,
                   }))}
-                  xKey="window"
-                  yKey="netPnlUsd"
-                  color="#705c30"
                   height={165}
-                  formatValue={(v) => `$${Number(v).toLocaleString()}`}
                 />
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
                   {patterns.byWeekday.map((day) => (
                     <div
                       key={day.weekday}
@@ -343,7 +573,7 @@ export function TradingPatternsPage() {
                         ?.weekday ?? "—"}
                     </div>
                     <div className="text-[10px] text-muted-foreground">
-                      {patterns.totalTrades} closed trades
+                      {patterns.totalTrades} trades
                     </div>
                   </div>
                 </div>
@@ -351,16 +581,18 @@ export function TradingPatternsPage() {
             </Card>
           </div>
 
+          {/* Setup Attribution Matrix with Low-Sample Warning & Drill-Down */}
           <Card>
             <CardHeader>
               <CardTitle className="text-base">
                 Setup Attribution Matrix ({filteredSetups.length})
               </CardTitle>
               <CardDescription>
-                Profit factor, expectancy per trade, average hold time, and behavioral edge classification
+                Click any setup to inspect its closed trades. Setups with n &lt; 5 trades are flagged
+                as Low Sample before promoting to Core Edge.
               </CardDescription>
             </CardHeader>
-            <CardContent>
+            <CardContent className="overflow-x-auto">
               {filteredSetups.length === 0 ? (
                 <p className="py-6 text-center text-sm text-muted-foreground">
                   No setup patterns match your current filter criteria.
@@ -382,64 +614,246 @@ export function TradingPatternsPage() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {filteredSetups.map((row) => (
-                      <TableRow key={row.setupTag}>
-                        <TableCell className="font-medium">{row.setupTag}</TableCell>
-                        <TableCell className="font-mono text-xs text-muted-foreground">
-                          {row.symbols.join(", ")}
-                        </TableCell>
-                        <TableCell className="font-mono text-xs tabular-nums">
-                          {row.trades} ({row.wins}W/{row.losses}L)
-                        </TableCell>
-                        <TableCell className="font-mono tabular-nums">{row.winRatePct}%</TableCell>
-                        <TableCell className="font-mono tabular-nums">
-                          {row.profitFactor.toFixed(2)}
-                        </TableCell>
-                        <TableCell
-                          className={`font-mono tabular-nums ${
-                            row.avgRMultiple >= 0
-                              ? "text-emerald-700 dark:text-emerald-400"
-                              : "text-destructive"
-                          }`}
-                        >
-                          {row.avgRMultiple >= 0 ? "+" : ""}
-                          {row.avgRMultiple.toFixed(2)}R
-                        </TableCell>
-                        <TableCell className="font-mono text-xs tabular-nums text-muted-foreground">
-                          {row.avgDurationMins}m
-                        </TableCell>
-                        <TableCell className="font-mono tabular-nums">
-                          {formatUsd(row.expectancyUsd, true)}
-                        </TableCell>
-                        <TableCell
-                          className={`text-right font-mono font-semibold tabular-nums ${
-                            row.netPnlUsd >= 0
-                              ? "text-emerald-700 dark:text-emerald-400"
-                              : "text-destructive"
-                          }`}
-                        >
-                          {formatUsd(row.netPnlUsd, true)}
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <Badge
-                            variant={
-                              row.edgeRating === "Core Edge"
-                                ? "default"
-                                : row.edgeRating === "Leak"
-                                  ? "destructive"
-                                  : "secondary"
-                            }
+                    {filteredSetups.map((row) => {
+                      const isLowSample = row.trades < 5;
+                      const displayRating = isLowSample
+                        ? row.netPnlUsd < 0
+                          ? "Leak (Low n)"
+                          : "Low Sample (n<5)"
+                        : row.edgeRating;
+                      return (
+                        <TableRow key={row.setupTag}>
+                          <TableCell className="font-medium">
+                            <Link
+                              href={`/trade-history?setup=${encodeURIComponent(row.setupTag)}`}
+                              className="inline-flex items-center gap-1 text-primary hover:underline"
+                            >
+                              {row.setupTag}
+                              <ArrowUpRight className="h-3 w-3" />
+                            </Link>
+                          </TableCell>
+                          <TableCell className="font-mono text-xs text-muted-foreground">
+                            {row.symbols.join(", ")}
+                          </TableCell>
+                          <TableCell className="font-mono text-xs tabular-nums">
+                            {row.trades} ({row.wins}W/{row.losses}L)
+                          </TableCell>
+                          <TableCell className="font-mono tabular-nums">{row.winRatePct}%</TableCell>
+                          <TableCell className="font-mono tabular-nums">
+                            {row.profitFactor.toFixed(2)}
+                          </TableCell>
+                          <TableCell
+                            className={`font-mono tabular-nums ${
+                              row.avgRMultiple >= 0
+                                ? "text-emerald-700 dark:text-emerald-400"
+                                : "text-destructive"
+                            }`}
                           >
-                            {row.edgeRating}
-                          </Badge>
-                        </TableCell>
-                      </TableRow>
-                    ))}
+                            {row.avgRMultiple >= 0 ? "+" : ""}
+                            {row.avgRMultiple.toFixed(2)}R
+                          </TableCell>
+                          <TableCell className="font-mono text-xs tabular-nums text-muted-foreground">
+                            {row.avgDurationMins}m
+                          </TableCell>
+                          <TableCell className="font-mono tabular-nums">
+                            {formatUsd(row.expectancyUsd, true)}
+                          </TableCell>
+                          <TableCell
+                            className={`text-right font-mono font-semibold tabular-nums ${
+                              row.netPnlUsd >= 0
+                                ? "text-emerald-700 dark:text-emerald-400"
+                                : "text-destructive"
+                            }`}
+                          >
+                            {formatUsd(row.netPnlUsd, true)}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <Badge
+                              variant={
+                                isLowSample
+                                  ? row.netPnlUsd < 0
+                                    ? "destructive"
+                                    : "outline"
+                                  : row.edgeRating === "Core Edge"
+                                    ? "default"
+                                    : row.edgeRating === "Leak"
+                                      ? "destructive"
+                                      : "secondary"
+                              }
+                            >
+                              {displayRating}
+                            </Badge>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
                   </TableBody>
                 </Table>
               )}
             </CardContent>
           </Card>
+
+          {/* Emotion & Mistake-Tag Dollar Leak + Trade Sequence Tilt Detector */}
+          <div className="grid gap-6 lg:grid-cols-2">
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <Brain className="h-4 w-4 text-primary" />
+                  Emotion &amp; Mistake-Tag Dollar Leak Attribution
+                </CardTitle>
+                <CardDescription>
+                  Quantifies how emotional state and tagged execution mistakes impact realized P&amp;L
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4 text-xs">
+                {behavioralAttribution.emotions.length === 0 ? (
+                  <p className="text-muted-foreground">
+                    Log journal entries with emotion &amp; mistake tags to unlock psychology attribution.
+                  </p>
+                ) : (
+                  <div className="space-y-2">
+                    <div className="font-semibold text-foreground">By Emotional State</div>
+                    {behavioralAttribution.emotions.map((e) => (
+                      <div
+                        key={e.emotion}
+                        className="flex items-center justify-between rounded-lg border p-2.5"
+                      >
+                        <div>
+                          <div className="font-medium text-foreground">{e.emotion}</div>
+                          <div className="text-[11px] text-muted-foreground">
+                            {e.count} logged · {Math.round((e.wins / Math.max(1, e.count)) * 100)}% WR ·{" "}
+                            {(e.totalR / Math.max(1, e.count)).toFixed(2)}R avg
+                          </div>
+                        </div>
+                        <span
+                          className={`font-mono font-semibold tabular-nums ${
+                            e.netPnl >= 0
+                              ? "text-emerald-700 dark:text-emerald-400"
+                              : "text-destructive"
+                          }`}
+                        >
+                          {formatUsd(e.netPnl, true)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {behavioralAttribution.mistakes.length > 0 ? (
+                  <div className="space-y-2 border-t pt-3">
+                    <div className="font-semibold text-foreground">Costliest Mistake Tags</div>
+                    <div className="flex flex-wrap gap-2">
+                      {behavioralAttribution.mistakes.map((m) => (
+                        <div
+                          key={m.tag}
+                          className="inline-flex items-center gap-2 rounded-md border border-destructive/30 bg-destructive/[0.06] px-2.5 py-1"
+                        >
+                          <span className="font-medium text-foreground">{m.tag}</span>
+                          <span className="text-muted-foreground">({m.count}x)</span>
+                          <span className="font-mono font-semibold text-destructive">
+                            {formatUsd(m.netPnl, true)}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <div className="flex items-center justify-between gap-2">
+                  <CardTitle className="flex items-center gap-2 text-base">
+                    <Flame className="h-4 w-4 text-amber-600" />
+                    Trade Sequence &amp; Revenge-Trading Tilt Detector
+                  </CardTitle>
+                  <Badge variant={sequenceTilt.tiltDetected ? "destructive" : "secondary"}>
+                    {sequenceTilt.tiltDetected ? "Tilt Leak Flagged" : "Disciplined Cadence"}
+                  </Badge>
+                </div>
+                <CardDescription>
+                  Compares intraday trade sequence (#1 vs #2 vs #3+) and post-loss expectancy
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4 text-xs">
+                <div className="grid grid-cols-3 gap-2.5">
+                  {sequenceTilt.buckets.map((b) => (
+                    <div key={b.label} className="rounded-lg border p-2.5">
+                      <div className="text-[11px] text-muted-foreground">{b.label}</div>
+                      <div
+                        className={`mt-1 font-mono text-sm font-semibold tabular-nums ${
+                          b.count === 0
+                            ? "text-muted-foreground"
+                            : b.netPnl >= 0
+                              ? "text-emerald-700 dark:text-emerald-400"
+                              : "text-destructive"
+                        }`}
+                      >
+                        {b.count === 0 ? "—" : formatUsd(b.netPnl, true)}
+                      </div>
+                      <div className="text-[10px] text-muted-foreground">
+                        {b.count}t · {b.count > 0 ? Math.round((b.wins / b.count) * 100) : 0}% WR
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="grid grid-cols-2 gap-3 border-t pt-3">
+                  <div className="rounded-lg border bg-muted/25 p-3">
+                    <div className="text-[11px] text-muted-foreground">
+                      Next Trade After a WIN ({sequenceTilt.postWin.count}t)
+                    </div>
+                    <div
+                      className={`mt-1 font-mono text-sm font-semibold ${
+                        sequenceTilt.postWinAvg >= 0
+                          ? "text-emerald-700 dark:text-emerald-400"
+                          : "text-destructive"
+                      }`}
+                    >
+                      {formatUsd(sequenceTilt.postWinAvg, true)}/trade
+                    </div>
+                    <div className="text-[11px] text-muted-foreground">
+                      Win rate:{" "}
+                      {sequenceTilt.postWin.count > 0
+                        ? Math.round((sequenceTilt.postWin.wins / sequenceTilt.postWin.count) * 100)
+                        : 0}
+                      %
+                    </div>
+                  </div>
+                  <div
+                    className={`rounded-lg border p-3 ${
+                      sequenceTilt.tiltDetected
+                        ? "border-destructive/40 bg-destructive/[0.06]"
+                        : "bg-muted/25"
+                    }`}
+                  >
+                    <div className="text-[11px] text-muted-foreground">
+                      Next Trade After a LOSS ({sequenceTilt.postLoss.count}t)
+                    </div>
+                    <div
+                      className={`mt-1 font-mono text-sm font-semibold ${
+                        sequenceTilt.postLossAvg >= 0
+                          ? "text-emerald-700 dark:text-emerald-400"
+                          : "text-destructive"
+                      }`}
+                    >
+                      {formatUsd(sequenceTilt.postLossAvg, true)}/trade
+                    </div>
+                    <div className="text-[11px] text-muted-foreground">
+                      Win rate:{" "}
+                      {sequenceTilt.postLoss.count > 0
+                        ? Math.round(
+                            (sequenceTilt.postLoss.wins / sequenceTilt.postLoss.count) * 100,
+                          )
+                        : 0}
+                      %
+                    </div>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
 
           <div className="grid gap-6 lg:grid-cols-2">
             <Card>
@@ -448,13 +862,16 @@ export function TradingPatternsPage() {
                   <TrendingUp className="h-4 w-4 text-emerald-700 dark:text-emerald-400" />
                   Repeatable Edge Guardrails
                 </CardTitle>
-                <CardDescription>Where to concentrate risk budget across upcoming sessions</CardDescription>
+                <CardDescription>
+                  Where to concentrate risk budget across upcoming sessions
+                </CardDescription>
               </CardHeader>
               <CardContent className="space-y-3 text-sm">
                 {patterns.topSetup ? (
                   <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3">
                     <div className="font-medium text-foreground">
                       Primary Scale Candidate: {patterns.topSetup.setupTag}
+                      {patterns.topSetup.trades < 5 ? " (Low Sample — Validate to n≥5)" : ""}
                     </div>
                     <p className="mt-1 text-xs text-muted-foreground">
                       Generated {formatUsd(patterns.topSetup.netPnlUsd, true)} across{" "}
@@ -485,7 +902,9 @@ export function TradingPatternsPage() {
                   )}
                   Behavioral Leak &amp; Drawdown Audit
                 </CardTitle>
-                <CardDescription>Negative-expectancy setups and off-plan emotional drag</CardDescription>
+                <CardDescription>
+                  Negative-expectancy setups and off-plan emotional drag
+                </CardDescription>
               </CardHeader>
               <CardContent className="space-y-3 text-sm">
                 {patterns.weakestSetup ? (
@@ -495,13 +914,15 @@ export function TradingPatternsPage() {
                     </div>
                     <p className="mt-1 text-xs text-muted-foreground">
                       Realized {formatUsd(patterns.weakestSetup.netPnlUsd, true)} on{" "}
-                      {patterns.weakestSetup.symbols.join(", ")} ({patterns.weakestSetup.avgRMultiple}R avg).
-                      Tag these executions in your journal before allocating further daily risk.
+                      {patterns.weakestSetup.symbols.join(", ")} (
+                      {patterns.weakestSetup.avgRMultiple}R avg). Tag these executions in your
+                      journal before allocating further daily risk.
                     </p>
                   </div>
                 ) : (
                   <div className="rounded-lg border border-border bg-muted/40 p-3 text-xs text-muted-foreground">
-                    No negative-expectancy setup tags detected in the current scope. Keep adhering to your stop-loss and session blackout guardrails.
+                    No negative-expectancy setup tags detected in the current scope. Keep adhering to
+                    your stop-loss and session blackout guardrails.
                   </div>
                 )}
                 <div className="flex flex-wrap gap-2 pt-1">

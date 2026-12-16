@@ -1,14 +1,20 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import {
+  AlertTriangle,
   ArrowRight,
   ArrowUpRight,
   BarChart3,
   CheckCircle2,
+  Clock,
+  Copy,
+  Eye,
+  EyeOff,
   Search,
+  ShieldAlert,
   SlidersHorizontal,
   Swords,
   Terminal,
@@ -21,6 +27,7 @@ import {
   type CompetitionSortBy,
   type CompetitionStatus,
 } from "@pfaas/platform-core";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -29,6 +36,14 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import {
@@ -49,11 +64,73 @@ import {
   joinCompetition,
   useTraderStore,
   type CompetitionItem,
+  type TradingPlatformType,
 } from "@/lib/trader-store";
 import {
   competitionStatusClass,
   competitionStatusLabel,
 } from "../components/competition-shared";
+
+const PLATFORM_OPTIONS: Array<{
+  id: TradingPlatformType;
+  server: string;
+  tagline: string;
+  latency: string;
+}> = [
+  {
+    id: "MetaTrader 5",
+    server: "ApexMarkets-Comp01",
+    tagline: "Raw ECN bridge · Full EA & indicator support",
+    latency: "LD4 12ms",
+  },
+  {
+    id: "cTrader",
+    server: "Apex-cTrader-Comp01",
+    tagline: "Level II Depth of Market · Native cBots",
+    latency: "LD4 11ms",
+  },
+  {
+    id: "TradeLocker",
+    server: "Apex-TL-Comp01",
+    tagline: "TradingView-powered web & mobile execution",
+    latency: "NY4 16ms",
+  },
+];
+
+function computeUtcSettlementCountdown(nowMs: number, daysHint = 6): string {
+  const now = new Date(nowMs);
+  const target = new Date(
+    Date.UTC(
+      now.getUTCFullYear(),
+      now.getUTCMonth(),
+      now.getUTCDate() + daysHint,
+      22,
+      0,
+      0,
+    ),
+  );
+  const diffMs = Math.max(0, target.getTime() - nowMs);
+  const totalMins = Math.floor(diffMs / 60_000);
+  const days = Math.floor(totalMins / (60 * 24));
+  const hours = Math.floor((totalMins % (60 * 24)) / 60);
+  const mins = totalMins % 60;
+  return `${String(days).padStart(2, "0")}d ${String(hours).padStart(2, "0")}h ${String(mins).padStart(2, "0")}m`;
+}
+
+function derivePrizeSplitLabel(comp: CompetitionItem): string {
+  const hasCash = comp.prizes.some((p) => (p.cashUsd ?? 0) > 0);
+  const hasGrant = comp.prizes.some((p) => Boolean(p.accountGrant));
+  if (hasCash && hasGrant) return "Cash + Funded Grants";
+  if (hasCash) return "Cash Pool";
+  return "Challenge Vouchers";
+}
+
+function deriveMaxLotCap(comp: CompetitionItem): string {
+  const eq = comp.startingEquityUsd ?? 100_000;
+  if (eq >= 100_000) return "Max 5.0 Lots";
+  if (eq >= 50_000) return "Max 3.0 Lots";
+  return "Max 2.0 Lots";
+}
 
 export function CompetitionsPage() {
   const store = useTraderStore();
@@ -63,6 +140,38 @@ export function CompetitionsPage() {
   const [joinedOnly, setJoinedOnly] = useState(false);
   const [query, setQuery] = useState("");
   const [sortBy, setSortBy] = useState<CompetitionSortBy>("recommended");
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+
+  // Platform Selection & Instant Credentials Modal state
+  const [enrollTarget, setEnrollTarget] = useState<CompetitionItem | null>(null);
+  const [selectedPlatform, setSelectedPlatform] = useState<TradingPlatformType>("MetaTrader 5");
+  const [provisionedCreds, setProvisionedCreds] = useState<{
+    accountId: string;
+    platform: TradingPlatformType;
+    server: string;
+    loginId: string;
+    masterPassword: string;
+    investorPassword: string;
+    compId: string;
+    compTitle: string;
+  } | null>(null);
+  const [showModalPwd, setShowModalPwd] = useState(false);
+
+  useEffect(() => {
+    const id = window.setInterval(() => setNowMs(Date.now()), 30_000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  const isCompetitionBreached = (comp: CompetitionItem): boolean => {
+    if (!comp.joined) return false;
+    const linked = comp.competitionAccountId
+      ? store.accounts.find((a) => a.id === comp.competitionAccountId)
+      : undefined;
+    if (linked && linked.status === "breached") return true;
+    if ((comp.myMaxDrawdownUsedPct ?? 0) >= (comp.maxDrawdownPct ?? 10)) return true;
+    if ((comp.myDailyDrawdownUsedPct ?? 0) >= (comp.maxDailyLossPct ?? 5)) return true;
+    return false;
+  };
 
   const counts = useMemo(() => {
     return {
@@ -109,6 +218,8 @@ export function CompetitionsPage() {
     store.competitions.find((c) => c.status === "live") ??
     store.competitions[0];
 
+  const spotlightBreached = spotlightComp ? isCompetitionBreached(spotlightComp) : false;
+
   const spotlightPercentile = spotlightComp?.joined
     ? computeCompetitionPercentile(spotlightComp.myRank, spotlightComp.entrants)
     : null;
@@ -123,8 +234,18 @@ export function CompetitionsPage() {
         )
       : null;
 
-  const handleJoin = (comp: CompetitionItem) => {
-    const res = joinCompetition(comp.id);
+  const liveCountdownLabel = computeUtcSettlementCountdown(nowMs, 6);
+
+  const openEnrollModal = (comp: CompetitionItem) => {
+    setEnrollTarget(comp);
+    setSelectedPlatform("MetaTrader 5");
+    setProvisionedCreds(null);
+    setShowModalPwd(false);
+  };
+
+  const confirmJoinWithPlatform = () => {
+    if (!enrollTarget) return;
+    const res = joinCompetition(enrollTarget.id);
     if (!res.ok) {
       toast({
         title: "Cannot register",
@@ -133,10 +254,31 @@ export function CompetitionsPage() {
       });
       return;
     }
-    toast({
-      title: `Entered ${comp.title}`,
-      description: `Demo account ${res.competitionAccountId} provisioned with ${formatUsd(comp.startingEquityUsd ?? 100_000)}.`,
+    const platMeta =
+      PLATFORM_OPTIONS.find((p) => p.id === selectedPlatform) ?? PLATFORM_OPTIONS[0];
+    const loginSuffix = res.competitionAccountId.replace(/[^0-9]/g, "").slice(-5) || "40821";
+    const generatedLogin = `9${loginSuffix.padStart(7, "4")}`;
+    setProvisionedCreds({
+      accountId: res.competitionAccountId,
+      platform: selectedPlatform,
+      server: platMeta.server,
+      loginId: generatedLogin,
+      masterPassword: `Cmp#${loginSuffix.slice(-4)}!Trd`,
+      investorPassword: `Obs#${loginSuffix.slice(-4)}!Ro`,
+      compId: enrollTarget.id,
+      compTitle: enrollTarget.title,
     });
+    toast({
+      title: `Entered ${enrollTarget.title}`,
+      description: `${selectedPlatform} demo account ${res.competitionAccountId} provisioned with ${formatUsd(enrollTarget.startingEquityUsd ?? 100_000)}.`,
+    });
+  };
+
+  const copyField = (label: string, value: string) => {
+    if (typeof navigator !== "undefined" && navigator.clipboard) {
+      navigator.clipboard.writeText(value).catch(() => {});
+    }
+    toast({ title: `${label} copied`, description: value });
   };
 
   const resetFilters = () => {
@@ -145,6 +287,9 @@ export function CompetitionsPage() {
     setQuery("");
     setSortBy("recommended");
   };
+
+  const terminalHrefFor = (accountId?: string) =>
+    accountId ? `/web-terminal?accountId=${encodeURIComponent(accountId)}` : "/web-terminal";
 
   return (
     <div className="space-y-6">
@@ -228,11 +373,19 @@ export function CompetitionsPage() {
                   </span>
                   <span aria-hidden="true">·</span>
                   <span>{spotlightComp.monthLabel}</span>
-                  {spotlightComp.daysRemainingLabel ? (
+                  {spotlightComp.status !== "completed" ? (
                     <>
                       <span aria-hidden="true">·</span>
-                      <span className="tabular-nums">{spotlightComp.daysRemainingLabel}</span>
+                      <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/30 bg-emerald-500/15 px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-[#96dfb0]">
+                        <Clock className="h-3 w-3" />
+                        Settles in {liveCountdownLabel} (22:00 UTC)
+                      </span>
                     </>
+                  ) : null}
+                  {spotlightBreached ? (
+                    <Badge variant="destructive" className="text-[10px]">
+                      Disqualified · Drawdown Breached
+                    </Badge>
                   ) : null}
                 </div>
 
@@ -385,21 +538,32 @@ export function CompetitionsPage() {
                     </Link>
                   </Button>
                   {spotlightComp.joined ? (
-                    <Button
-                      variant="outline"
-                      asChild
-                      className="whitespace-nowrap border-white/25 bg-white/10 text-white hover:bg-white/20 hover:text-white"
-                    >
-                      <Link href="/web-terminal">
-                        <Terminal className="mr-1.5 h-4 w-4" />
-                        Open Terminal
-                      </Link>
-                    </Button>
+                    spotlightBreached ? (
+                      <Button
+                        variant="outline"
+                        disabled
+                        className="whitespace-nowrap border-destructive/40 bg-destructive/15 text-red-200"
+                      >
+                        <ShieldAlert className="mr-1.5 h-4 w-4" />
+                        Entry Disqualified
+                      </Button>
+                    ) : (
+                      <Button
+                        variant="outline"
+                        asChild
+                        className="whitespace-nowrap border-white/25 bg-white/10 text-white hover:bg-white/20 hover:text-white"
+                      >
+                        <Link href={terminalHrefFor(spotlightComp.competitionAccountId)}>
+                          <Terminal className="mr-1.5 h-4 w-4" />
+                          Open Terminal
+                        </Link>
+                      </Button>
+                    )
                   ) : (
                     <Button
                       variant="outline"
                       className="whitespace-nowrap border-white/25 bg-white/10 text-white hover:bg-white/20 hover:text-white"
-                      onClick={() => handleJoin(spotlightComp)}
+                      onClick={() => openEnrollModal(spotlightComp)}
                     >
                       Enter Free
                     </Button>
@@ -514,17 +678,26 @@ export function CompetitionsPage() {
         />
       ) : (
         <div className="grid gap-5 md:grid-cols-2">
-          {filteredCompetitions.map((comp) => {
+          {filteredCompetitions.map((comp, idx) => {
             const pct = comp.joined
               ? computeCompetitionPercentile(comp.myRank, comp.entrants)
               : null;
+            const compBreached = isCompetitionBreached(comp);
+            const cardCountdown =
+              comp.status === "live"
+                ? computeUtcSettlementCountdown(nowMs, 6 + idx * 3)
+                : comp.status === "upcoming"
+                  ? computeUtcSettlementCountdown(nowMs, 14 + idx * 5)
+                  : null;
 
             const headerToneClass =
-              comp.status === "live"
-                ? "bg-gradient-to-br from-emerald-500/[0.08] via-card to-card"
-                : comp.status === "upcoming"
-                  ? "bg-gradient-to-br from-amber-500/[0.08] via-card to-card"
-                  : "bg-gradient-to-br from-muted/55 via-card to-card";
+              compBreached
+                ? "bg-gradient-to-br from-destructive/[0.08] via-card to-card"
+                : comp.status === "live"
+                  ? "bg-gradient-to-br from-emerald-500/[0.08] via-card to-card"
+                  : comp.status === "upcoming"
+                    ? "bg-gradient-to-br from-amber-500/[0.08] via-card to-card"
+                    : "bg-gradient-to-br from-muted/55 via-card to-card";
 
             return (
               <Card
@@ -534,15 +707,28 @@ export function CompetitionsPage() {
                 <CardHeader className={`space-y-2.5 border-b border-border/65 px-6 pt-5 pb-4 [.border-b]:pb-4 ${headerToneClass}`}>
                   <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className={competitionStatusClass(comp.status)}>
-                        {competitionStatusLabel(comp.status)}
-                      </span>
+                      {compBreached ? (
+                        <span className="inline-flex items-center gap-1 font-semibold text-destructive">
+                          <ShieldAlert className="h-3.5 w-3.5" />
+                          Breached / Disqualified
+                        </span>
+                      ) : (
+                        <span className={competitionStatusClass(comp.status)}>
+                          {competitionStatusLabel(comp.status)}
+                        </span>
+                      )}
                       <span aria-hidden="true">·</span>
                       <span className="font-mono tabular-nums">
                         {comp.monthLabel}
                       </span>
                     </div>
-                    {comp.daysRemainingLabel ? (
+                    {cardCountdown ? (
+                      <span className="inline-flex items-center gap-1 font-mono text-[11px] font-medium tabular-nums text-foreground/80">
+                        <Clock className="h-3 w-3 text-muted-foreground" />
+                        {comp.status === "upcoming" ? "Starts " : ""}
+                        {cardCountdown}
+                      </span>
+                    ) : comp.daysRemainingLabel ? (
                       <span className="font-mono text-[11px] font-medium tabular-nums text-foreground/75">
                         {comp.daysRemainingLabel}
                       </span>
@@ -605,6 +791,24 @@ export function CompetitionsPage() {
                       </div>
                     </div>
 
+                    {/* Bracket Rule Badges */}
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Badge variant="secondary" className="text-[10px] font-medium">
+                        {deriveMaxLotCap(comp)}
+                      </Badge>
+                      <Badge variant="outline" className="text-[10px] font-medium">
+                        ≤30% Consistency
+                      </Badge>
+                      <Badge variant="outline" className="border-emerald-500/30 bg-emerald-500/5 text-[10px] font-medium text-emerald-700 dark:text-emerald-400">
+                        {derivePrizeSplitLabel(comp)}
+                      </Badge>
+                      {!comp.newsTradingAllowed ? (
+                        <Badge variant="outline" className="border-amber-500/30 bg-amber-500/5 text-[10px] font-medium text-amber-700 dark:text-amber-400">
+                          News Blackout ±2m
+                        </Badge>
+                      ) : null}
+                    </div>
+
                     <div className="space-y-2 text-xs">
                       <div className="flex items-center justify-between gap-3">
                         <span className="inline-flex shrink-0 items-center gap-1.5 text-muted-foreground">
@@ -627,18 +831,28 @@ export function CompetitionsPage() {
 
                     {comp.joined ? (
                       <div className="space-y-2 border-t border-border/60 pt-3 text-xs">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-700 dark:text-emerald-400">
-                            <CheckCircle2 className="h-3.5 w-3.5" />
-                            {comp.status === "completed" ? "Completed Entry" : "Entered"} · Rank{" "}
-                            <span className="font-mono tabular-nums">#{comp.myRank}</span>
-                          </span>
-                          <span className="font-mono font-medium text-foreground/80 tabular-nums">
-                            {comp.status === "upcoming"
-                              ? `${comp.competitionAccountId ?? "Pre-registered"}`
-                              : `+${(comp.myReturnPct ?? 0).toFixed(2)}%${pct ? ` · Top ${pct.topPct}%` : ""}`}
-                          </span>
-                        </div>
+                        {compBreached ? (
+                          <div className="flex items-center justify-between gap-2 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-destructive">
+                            <span className="inline-flex items-center gap-1.5 font-semibold">
+                              <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                              Disqualified — Drawdown Ceiling Exceeded
+                            </span>
+                            <span className="font-mono text-[11px]">Locked</span>
+                          </div>
+                        ) : (
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-700 dark:text-emerald-400">
+                              <CheckCircle2 className="h-3.5 w-3.5" />
+                              {comp.status === "completed" ? "Completed Entry" : "Entered"} · Rank{" "}
+                              <span className="font-mono tabular-nums">#{comp.myRank}</span>
+                            </span>
+                            <span className="font-mono font-medium text-foreground/80 tabular-nums">
+                              {comp.status === "upcoming"
+                                ? `${comp.competitionAccountId ?? "Pre-registered"}`
+                                : `+${(comp.myReturnPct ?? 0).toFixed(2)}%${pct ? ` · Top ${pct.topPct}%` : ""}`}
+                            </span>
+                          </div>
+                        )}
                         {comp.status === "live" && comp.myMaxDrawdownUsedPct !== undefined ? (
                           <div className="flex items-center gap-2.5 text-[11px] text-muted-foreground">
                             <span className="shrink-0">Drawdown buffer</span>
@@ -678,7 +892,7 @@ export function CompetitionsPage() {
                         <Button
                           size="sm"
                           className="flex-1 whitespace-nowrap"
-                          onClick={() => handleJoin(comp)}
+                          onClick={() => openEnrollModal(comp)}
                         >
                           Enter Free
                         </Button>
@@ -693,10 +907,10 @@ export function CompetitionsPage() {
                           </Link>
                         </Button>
                       </>
-                    ) : comp.joined && comp.status === "live" ? (
+                    ) : comp.joined && comp.status === "live" && !compBreached ? (
                       <>
                         <Button size="sm" asChild className="flex-1 whitespace-nowrap">
-                          <Link href="/web-terminal">
+                          <Link href={terminalHrefFor(comp.competitionAccountId)}>
                             <Terminal className="mr-1.5 h-3.5 w-3.5" />
                             Trade Arena
                           </Link>
@@ -766,6 +980,149 @@ export function CompetitionsPage() {
           </div>
         </CardContent>
       </Card>
+
+      {/* Platform Selection & Instant Credentials Modal */}
+      <Dialog
+        open={enrollTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) {
+            setEnrollTarget(null);
+            setProvisionedCreds(null);
+          }
+        }}
+      >
+        <DialogContent className="sm:max-w-lg">
+          {enrollTarget && !provisionedCreds ? (
+            <>
+              <DialogHeader>
+                <DialogTitle>Select Tournament Trading Platform</DialogTitle>
+                <DialogDescription>
+                  Choose your execution platform for{" "}
+                  <strong className="text-foreground">{enrollTarget.title}</strong> (
+                  {formatUsd(enrollTarget.startingEquityUsd ?? 100_000)} demo capital · $0 entry).
+                </DialogDescription>
+              </DialogHeader>
+
+              <div className="space-y-2.5 py-2">
+                {PLATFORM_OPTIONS.map((plat) => {
+                  const active = selectedPlatform === plat.id;
+                  return (
+                    <button
+                      key={plat.id}
+                      type="button"
+                      onClick={() => setSelectedPlatform(plat.id)}
+                      className={`w-full rounded-xl border p-3.5 text-left transition-colors ${
+                        active
+                          ? "border-primary bg-primary/5"
+                          : "border-border hover:bg-muted/40"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-sm font-semibold text-foreground">{plat.id}</span>
+                        <Badge variant="outline" className="font-mono text-[10px]">
+                          {plat.latency}
+                        </Badge>
+                      </div>
+                      <p className="mt-1 text-xs text-muted-foreground">{plat.tagline}</p>
+                      <div className="mt-1.5 font-mono text-[11px] text-muted-foreground">
+                        Server: {plat.server}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <DialogFooter className="gap-2">
+                <Button variant="outline" onClick={() => setEnrollTarget(null)}>
+                  Cancel
+                </Button>
+                <Button onClick={confirmJoinWithPlatform}>
+                  Confirm &amp; Provision Account
+                </Button>
+              </DialogFooter>
+            </>
+          ) : provisionedCreds ? (
+            <>
+              <DialogHeader>
+                <DialogTitle className="flex items-center gap-2 text-emerald-700 dark:text-emerald-400">
+                  <CheckCircle2 className="h-5 w-5" />
+                  Tournament Credentials Ready
+                </DialogTitle>
+                <DialogDescription>
+                  Your {provisionedCreds.platform} account for{" "}
+                  <strong className="text-foreground">{provisionedCreds.compTitle}</strong> is
+                  provisioned and isolated from your funded accounts.
+                </DialogDescription>
+              </DialogHeader>
+
+              <div className="space-y-2.5 rounded-xl border bg-muted/25 p-4 text-xs">
+                {[
+                  { label: "Tournament Account ID", value: provisionedCreds.accountId },
+                  { label: "Platform", value: provisionedCreds.platform },
+                  { label: "Broker Server", value: provisionedCreds.server },
+                  { label: "Login ID", value: provisionedCreds.loginId },
+                ].map((row) => (
+                  <div
+                    key={row.label}
+                    className="flex items-center justify-between gap-2 border-b border-border/50 pb-2 last:border-b-0 last:pb-0"
+                  >
+                    <span className="text-muted-foreground">{row.label}</span>
+                    <div className="flex items-center gap-1.5">
+                      <code className="font-mono font-semibold text-foreground">{row.value}</code>
+                      <button
+                        type="button"
+                        onClick={() => copyField(row.label, row.value)}
+                        className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+                        aria-label={`Copy ${row.label}`}
+                      >
+                        <Copy className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+                <div className="flex items-center justify-between gap-2 border-t border-border/50 pt-2">
+                  <span className="text-muted-foreground">Master Password</span>
+                  <div className="flex items-center gap-1.5">
+                    <code className="font-mono font-semibold text-foreground">
+                      {showModalPwd ? provisionedCreds.masterPassword : "••••••••••••"}
+                    </code>
+                    <button
+                      type="button"
+                      onClick={() => setShowModalPwd((v) => !v)}
+                      className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+                      aria-label="Toggle master password"
+                    >
+                      {showModalPwd ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => copyField("Master Password", provisionedCreds.masterPassword)}
+                      className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+                      aria-label="Copy Master Password"
+                    >
+                      <Copy className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <DialogFooter className="gap-2 sm:justify-between">
+                <Button variant="outline" asChild>
+                  <Link href={`/competitions/${provisionedCreds.compId}`}>
+                    View Standings
+                  </Link>
+                </Button>
+                <Button asChild>
+                  <Link href={terminalHrefFor(provisionedCreds.accountId)}>
+                    <Terminal className="mr-1.5 h-4 w-4" />
+                    Launch Web Terminal
+                  </Link>
+                </Button>
+              </DialogFooter>
+            </>
+          ) : null}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

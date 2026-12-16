@@ -1,14 +1,17 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import {
+  ArrowRight,
   Award,
   BookOpen,
   CheckCircle2,
   Clock,
   GraduationCap,
+  Lock,
   Sparkles,
+  Target,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -29,7 +32,12 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { useToast } from "@/hooks/use-toast";
-import { toggleLearningLesson, useTraderStore } from "@/lib/trader-store";
+import {
+  getActiveAccount,
+  issueAcademyCertificate,
+  toggleLearningLesson,
+  useTraderStore,
+} from "@/lib/trader-store";
 import { KpiMetricCard, PageHeader } from "@/components/trader/shared";
 
 interface LearningLesson {
@@ -66,14 +74,16 @@ const LESSONS: LearningLesson[] = [
       },
     ],
     quiz: {
-      question: "If your $100,000 account starts the day at $102,000 equity with a 5% daily loss rule, where is the hard daily breach floor?",
+      question:
+        "If your $100,000 account starts the day at $102,000 equity with a 5% daily loss rule, where is the hard daily breach floor?",
       options: [
         "$95,000 (5% below initial starting balance)",
         "$96,900 (5% below $102,000 daily start equity)",
         "$97,000 ($5,000 fixed below daily start)",
       ],
       correctIndex: 1,
-      explanation: "5% of $102,000 is $5,100, placing the daily equity breach floor at $96,900.",
+      explanation:
+        "5% of $102,000 is $5,100, placing the daily equity breach floor at $96,900.",
     },
   },
   {
@@ -129,7 +139,8 @@ const LESSONS: LearningLesson[] = [
         "Never—market depth is guaranteed fixed during NFP",
       ],
       correctIndex: 0,
-      explanation: "Funded Live accounts restrict new executions ±5 minutes around Tier-1 red-folder news events.",
+      explanation:
+        "Funded Live accounts restrict new executions ±5 minutes around Tier-1 red-folder news events.",
     },
   },
   {
@@ -157,7 +168,8 @@ const LESSONS: LearningLesson[] = [
         "Requesting an emergency leverage override",
       ],
       correctIndex: 1,
-      explanation: "Consistent +10% return milestones paired with 2 completed payouts unlock each +25% scaling tier.",
+      explanation:
+        "Consistent +10% return milestones paired with 2 completed payouts unlock each +25% scaling tier.",
     },
   },
   {
@@ -185,13 +197,15 @@ const LESSONS: LearningLesson[] = [
         "To increase trading commissions",
       ],
       correctIndex: 0,
-      explanation: "Tracking MFE/MAE and mistake tags reveals whether losses stem from stop placement or discipline leaks.",
+      explanation:
+        "Tracking MFE/MAE and mistake tags reveals whether losses stem from stop placement or discipline leaks.",
     },
   },
 ];
 
 export function LearningCenterPage() {
   const store = useTraderStore();
+  const activeAccount = getActiveAccount(store);
   const { toast } = useToast();
   const [catFilter, setCatFilter] = useState<string>("ALL");
   const [activeLesson, setActiveLesson] = useState<LearningLesson | null>(null);
@@ -202,6 +216,53 @@ export function LearningCenterPage() {
     store.learningCompletedIds.includes(l.id),
   ).length;
   const pct = Math.round((completedCount / LESSONS.length) * 100);
+  const allModulesPassed = completedCount === LESSONS.length;
+  const existingCert = store.documents.find((d) => d.refCode.startsWith("ACAD-CERT-"));
+
+  // Personalized Recommended Module based on live active account telemetry
+  const recommendation = useMemo(() => {
+    const hasBreached = store.accounts.some((a) => a.status === "breached");
+    const ddUsedPct =
+      ((activeAccount.startingBalance - activeAccount.equity) /
+        Math.max(1, activeAccount.startingBalance)) *
+      100;
+
+    if (
+      (hasBreached || ddUsedPct >= 2.5) &&
+      !store.learningCompletedIds.includes("lesson-dd-basics")
+    ) {
+      return {
+        lesson: LESSONS[0],
+        reason: hasBreached
+          ? "Recommended based on a recent drawdown breach on your workspace — master 22:00 UTC daily equity floor math."
+          : `Active account ${activeAccount.id} is in ${ddUsedPct.toFixed(1)}% drawdown — review daily floor sizing guardrails.`,
+      };
+    }
+    if (
+      activeAccount.phase === "funded" &&
+      !store.learningCompletedIds.includes("lesson-scaling-ladder")
+    ) {
+      return {
+        lesson: LESSONS[3],
+        reason: `You manage a Funded Live account (${activeAccount.id}) — learn how +10% return & 2 payouts unlock +25% capital scaling.`,
+      };
+    }
+    if (
+      activeAccount.phase === "funded" &&
+      !store.learningCompletedIds.includes("lesson-news-blackout")
+    ) {
+      return {
+        lesson: LESSONS[2],
+        reason: `Active Funded Live account (${activeAccount.id}) enforces ±5m Tier-1 news blackouts — review execution protections.`,
+      };
+    }
+    const nextIncomplete =
+      LESSONS.find((l) => !store.learningCompletedIds.includes(l.id)) ?? LESSONS[0];
+    return {
+      lesson: nextIncomplete,
+      reason: "Next priority module to earn +150 loyalty points and unlock your official Prop Desk Certification.",
+    };
+  }, [store.accounts, store.learningCompletedIds, activeAccount]);
 
   const visibleLessons = LESSONS.filter((l) =>
     catFilter === "ALL" ? true : l.category === catFilter,
@@ -213,93 +274,198 @@ export function LearningCenterPage() {
     setQuizSubmitted(false);
   };
 
-  const handleToggleComplete = (lesson: LearningLesson) => {
-    const nowComplete = toggleLearningLesson(lesson.id);
-    toast({
-      title: nowComplete ? `Lesson Completed (+150 pts)` : "Marked Incomplete",
-      description: lesson.title,
-    });
-  };
-
   const handleCheckQuiz = () => {
     if (!activeLesson || selectedOption === null) return;
     setQuizSubmitted(true);
-    if (
-      selectedOption === activeLesson.quiz.correctIndex &&
-      !store.learningCompletedIds.includes(activeLesson.id)
-    ) {
+    const passed = selectedOption === activeLesson.quiz.correctIndex;
+    if (!passed) {
+      toast({
+        title: "Quiz answer incorrect",
+        description: "Review the explanation and select the correct answer to earn +150 pts.",
+        variant: "destructive",
+      });
+      return;
+    }
+    if (!store.learningCompletedIds.includes(activeLesson.id)) {
+      const alreadyAwarded = (store.learningAwardedIds ?? []).includes(activeLesson.id);
       toggleLearningLesson(activeLesson.id);
       toast({
-        title: "Quiz Passed! Lesson Completed (+150 Loyalty Pts)",
+        title: alreadyAwarded
+          ? "Quiz Passed! Lesson Completed"
+          : "Quiz Passed! Lesson Completed (+150 Loyalty Pts)",
         description: activeLesson.title,
       });
+    } else {
+      toast({
+        title: "Quiz verified",
+        description: "You already completed and received points for this module.",
+      });
     }
+  };
+
+  const handleClaimCertification = () => {
+    if (!allModulesPassed) return;
+    const cert = issueAcademyCertificate();
+    toast({
+      title: "Prop Desk Certification Issued!",
+      description: `Certificate ${cert.refCode} archived in your Certificates & Document Vault.`,
+    });
   };
 
   return (
     <div className="space-y-6">
       <PageHeader
         title="Apex Markets Learning Center"
-        description="Structured prop-trading curriculum covering drawdown math, news guardrails, scaling plans, and execution psychology."
+        description="Structured prop-trading curriculum covering drawdown math, news guardrails, scaling plans, and execution psychology. Pass each module quiz to earn +150 pts."
         actions={
-          <Button variant="outline" size="sm" asChild>
-            <Link href="/help-center">Help Center &amp; FAQs</Link>
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            {existingCert ? (
+              <Button size="sm" variant="outline" asChild>
+                <Link href="/certificates">
+                  <Award className="mr-1.5 h-3.5 w-3.5 text-emerald-600" />
+                  View Certification
+                </Link>
+              </Button>
+            ) : (
+              <Button
+                size="sm"
+                disabled={!allModulesPassed}
+                onClick={handleClaimCertification}
+              >
+                <Award className="mr-1.5 h-3.5 w-3.5" />
+                {allModulesPassed
+                  ? "Claim Prop Desk Certification"
+                  : `Pass ${LESSONS.length - completedCount} More Quiz${LESSONS.length - completedCount === 1 ? "" : "zes"}`}
+              </Button>
+            )}
+            <Button variant="outline" size="sm" asChild>
+              <Link href="/help-center">Help Center &amp; FAQs</Link>
+            </Button>
+          </div>
         }
       />
 
+      {/* Personalized Recommended Module Banner */}
+      <Card className="border-primary/35 bg-gradient-to-r from-primary/[0.07] via-card to-card">
+        <CardContent className="flex flex-col gap-4 py-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <Badge variant="secondary" className="text-[10px] font-semibold text-primary">
+                <Target className="mr-1 h-3 w-3" />
+                Recommended For Your Desk ({activeAccount.id})
+              </Badge>
+              <span className="font-mono text-muted-foreground">
+                {recommendation.lesson.category} · {recommendation.lesson.durationMin}m
+              </span>
+            </div>
+            <div className="text-base font-semibold text-foreground">
+              {recommendation.lesson.title}
+            </div>
+            <p className="text-xs text-muted-foreground">{recommendation.reason}</p>
+          </div>
+          <Button
+            size="sm"
+            className="shrink-0 whitespace-nowrap"
+            onClick={() => openLesson(recommendation.lesson)}
+          >
+            <BookOpen className="mr-1.5 h-3.5 w-3.5" />
+            Start Module &amp; Quiz
+            <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
+          </Button>
+        </CardContent>
+      </Card>
+
       <div className="grid gap-4 sm:grid-cols-3">
         <KpiMetricCard
-          label="Curriculum Progress"
+          label="Curriculum Quizzes Passed"
           value={`${completedCount} / ${LESSONS.length}`}
-          hint={`${pct}% completed`}
+          hint={`${pct}% completed (quiz required for credit)`}
           tone="positive"
           icon={<GraduationCap className="h-4 w-4" />}
         />
         <KpiMetricCard
-          label="Loyalty Points Earned"
+          label="Loyalty Points Balance"
           value={`${store.loyaltyPoints.toLocaleString()} pts`}
-          hint="+150 pts per completed lesson"
+          hint="+150 pts awarded once per passed quiz"
           icon={<Sparkles className="h-4 w-4" />}
         />
         <KpiMetricCard
-          label="Readiness Standing"
-          value={pct >= 80 ? "Desk Certified" : "In Progress"}
-          hint="Complete all 5 modules for certification"
+          label="Certification Status"
+          value={
+            existingCert
+              ? "Certified"
+              : allModulesPassed
+                ? "Ready to Claim"
+                : "In Progress"
+          }
+          hint={
+            existingCert
+              ? `Ref ${existingCert.refCode} in Vault`
+              : `Complete all ${LESSONS.length} quizzes to claim`
+          }
+          tone={existingCert || allModulesPassed ? "positive" : "default"}
           icon={<Award className="h-4 w-4" />}
         />
       </div>
 
+      {/* Progress & Certification Action Bar */}
       <Card>
         <CardContent className="space-y-3 py-4">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
             <span className="font-medium text-foreground">Overall Curriculum Completion</span>
-            <span className="font-mono font-semibold text-primary">{pct}%</span>
+            <span className="font-mono font-semibold text-primary">
+              {completedCount} / {LESSONS.length} quizzes passed ({pct}%)
+            </span>
           </div>
           <Progress value={pct} className="h-2" />
-          <div className="flex flex-wrap gap-1.5 pt-1">
-            {["ALL", "Risk & Drawdown", "Execution & News", "Payouts & Scaling", "Psychology"].map(
-              (cat) => (
-                <Button
-                  key={cat}
-                  type="button"
-                  size="sm"
-                  variant={catFilter === cat ? "default" : "outline"}
-                  onClick={() => setCatFilter(cat)}
-                >
-                  {cat === "ALL" ? "All Modules" : cat}
-                </Button>
-              ),
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+            <div className="flex flex-wrap gap-1.5">
+              {["ALL", "Risk & Drawdown", "Execution & News", "Payouts & Scaling", "Psychology"].map(
+                (cat) => (
+                  <Button
+                    key={cat}
+                    type="button"
+                    size="sm"
+                    variant={catFilter === cat ? "default" : "outline"}
+                    onClick={() => setCatFilter(cat)}
+                  >
+                    {cat === "ALL" ? "All Modules" : cat}
+                  </Button>
+                ),
+              )}
+            </div>
+
+            {existingCert ? (
+              <Button size="sm" variant="secondary" asChild>
+                <Link href="/certificates">
+                  <CheckCircle2 className="mr-1.5 h-3.5 w-3.5 text-emerald-600" />
+                  Certificate Issued ({existingCert.refCode})
+                </Link>
+              </Button>
+            ) : allModulesPassed ? (
+              <Button size="sm" onClick={handleClaimCertification}>
+                <Award className="mr-1.5 h-3.5 w-3.5" />
+                Claim Prop Desk Certification
+              </Button>
+            ) : (
+              <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+                <Lock className="h-3.5 w-3.5" />
+                Pass all {LESSONS.length} quizzes to unlock certification
+              </span>
             )}
           </div>
         </CardContent>
       </Card>
 
+      {/* Curriculum Cards (No Direct Mark-Done Bypass — Quiz Required) */}
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         {visibleLessons.map((lesson) => {
           const done = store.learningCompletedIds.includes(lesson.id);
           return (
-            <Card key={lesson.id} className={done ? "border-emerald-500/35" : ""}>
+            <Card
+              key={lesson.id}
+              className={`flex flex-col justify-between ${done ? "border-emerald-500/35" : ""}`}
+            >
               <CardHeader className="pb-2">
                 <div className="flex items-center justify-between gap-2">
                   <Badge variant="outline" className="text-[10px]">
@@ -317,23 +483,23 @@ export function LearningCenterPage() {
                 {done ? (
                   <span className="inline-flex items-center gap-1 font-semibold text-emerald-700 dark:text-emerald-400">
                     <CheckCircle2 className="h-3.5 w-3.5" />
-                    Completed (+150 pts)
+                    Quiz Passed · +150 pts credited
                   </span>
                 ) : (
-                  <span className="text-muted-foreground">Includes quick knowledge quiz</span>
+                  <span className="text-muted-foreground">
+                    Pass end-of-lesson quiz to earn <strong className="text-foreground">+150 pts</strong>
+                  </span>
                 )}
               </CardContent>
-              <CardFooter className="flex gap-2">
-                <Button size="sm" className="flex-1" onClick={() => openLesson(lesson)}>
-                  <BookOpen className="mr-1.5 h-3.5 w-3.5" />
-                  Read Lesson
-                </Button>
+              <CardFooter>
                 <Button
                   size="sm"
-                  variant="outline"
-                  onClick={() => handleToggleComplete(lesson)}
+                  variant={done ? "outline" : "default"}
+                  className="w-full"
+                  onClick={() => openLesson(lesson)}
                 >
-                  {done ? "Undo" : "Mark Done"}
+                  <BookOpen className="mr-1.5 h-3.5 w-3.5" />
+                  {done ? "Review Module & Quiz" : "Read Lesson & Take Quiz"}
                 </Button>
               </CardFooter>
             </Card>
@@ -341,7 +507,7 @@ export function LearningCenterPage() {
         })}
       </div>
 
-      {/* Slide-Over Lesson Reader Sheet with Quiz Checkpoint */}
+      {/* Slide-Over Lesson Reader Sheet with Mandatory Quiz Checkpoint */}
       <Sheet open={Boolean(activeLesson)} onOpenChange={(open) => !open && setActiveLesson(null)}>
         <SheetContent side="right" className="flex w-full flex-col overflow-y-auto sm:max-w-lg">
           {activeLesson ? (
@@ -368,8 +534,13 @@ export function LearningCenterPage() {
                 ))}
 
                 <div className="space-y-3 rounded-xl border border-primary/30 bg-primary/5 p-4">
-                  <div className="text-xs font-semibold uppercase tracking-wide text-primary">
-                    Quick Knowledge Checkpoint
+                  <div className="flex items-center justify-between gap-2 text-xs font-semibold uppercase tracking-wide text-primary">
+                    <span>Mandatory Knowledge Quiz (+150 pts)</span>
+                    {store.learningCompletedIds.includes(activeLesson.id) ? (
+                      <Badge variant="secondary" className="text-[10px] text-emerald-700 dark:text-emerald-400">
+                        Passed
+                      </Badge>
+                    ) : null}
                   </div>
                   <p className="text-sm font-medium text-foreground">
                     {activeLesson.quiz.question}
@@ -406,7 +577,7 @@ export function LearningCenterPage() {
                       <strong className="text-foreground">
                         {selectedOption === activeLesson.quiz.correctIndex
                           ? "Correct! "
-                          : "Review: "}
+                          : "Try again: "}
                       </strong>
                       {activeLesson.quiz.explanation}
                     </div>
@@ -417,7 +588,7 @@ export function LearningCenterPage() {
                     disabled={selectedOption === null}
                     onClick={handleCheckQuiz}
                   >
-                    Check Answer &amp; Complete Lesson
+                    Submit Quiz Answer &amp; Claim +150 pts
                   </Button>
                 </div>
               </div>

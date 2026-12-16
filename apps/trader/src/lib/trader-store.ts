@@ -105,6 +105,16 @@ export interface TraderAccount {
   biWeeklyPayouts?: boolean;
   leverage: number;
   startingBalance: number;
+  baseCapitalUsd?: number;
+  scalingLevel?: number;
+  scalingHistory?: Array<{
+    id: string;
+    at: string;
+    fromUsd: number;
+    toUsd: number;
+    newSplitPct: number;
+    tierLabel: string;
+  }>;
   balance: number;
   equity: number;
   dailyStartEquity: number;
@@ -223,7 +233,16 @@ export interface TradingPlanRule {
 
 export interface WithdrawalMethodItem {
   id: string;
-  type: "bank_wire" | "usdc_trc20" | "usdt_trc20" | "rise" | "wise" | "bitcoin";
+  type:
+    | "bank_wire"
+    | "usdc_trc20"
+    | "usdt_trc20"
+    | "usdc_erc20"
+    | "usdt_sol"
+    | "usdc_poly"
+    | "rise"
+    | "wise"
+    | "bitcoin";
   label: string;
   destinationMasked: string;
   currency: string;
@@ -231,6 +250,11 @@ export interface WithdrawalMethodItem {
   settlementSla: string;
   isDefault: boolean;
   verified: boolean;
+  network?: string;
+  bankName?: string;
+  swiftBic?: string;
+  beneficiaryName?: string;
+  cooldownEndsAt?: string;
 }
 
 export interface PayoutRecord {
@@ -239,6 +263,9 @@ export interface PayoutRecord {
   grossProfitUsd: number;
   traderSharePct: number;
   netPayoutUsd: number;
+  feeRefundUsd?: number;
+  processingFeeUsd?: number;
+  safetyBufferKeptUsd?: number;
   methodLabel: string;
   status: "requested" | "under_review" | "approved" | "processing" | "paid" | "rejected";
   requestedAt: string;
@@ -460,6 +487,13 @@ export interface TraderProfileState {
   passwordUpdatedAt?: string;
   twoFactorEnabled: boolean;
   darkMode: boolean;
+  publicLeaderboardOptIn?: boolean;
+  publicHandle?: string;
+  billingAddress?: string;
+  withdrawalWhitelistLock?: boolean;
+  personalDailyLossLimitPct?: number;
+  personalDailyProfitTargetPct?: number;
+  autoFlattenOnPersonalLimit?: boolean;
   notifPrefs: {
     drawdownAlerts: boolean;
     payoutUpdates: boolean;
@@ -508,6 +542,24 @@ export interface AffiliateCouponItem {
 
 export type TraderDemoPersona = "phase1" | "funded" | "breached" | "affiliate";
 
+export interface LoyaltyLedgerItem {
+  id: string;
+  at: string;
+  delta: number;
+  reason: string;
+  refCode?: string;
+}
+
+export interface RewardRedemptionItem {
+  id: string;
+  rewardId: string;
+  title: string;
+  costPoints: number;
+  code: string;
+  redeemedAt: string;
+  status: "unused" | "applied";
+}
+
 export interface TraderStoreState {
   profile: TraderProfileState;
   activeAccountId: string;
@@ -540,8 +592,12 @@ export interface TraderStoreState {
   lastLifecycleAlert: LifecycleAlertItem | null;
   recoveryCodes: string[];
   learningCompletedIds: string[];
+  learningAwardedIds?: string[];
   loyaltyPoints: number;
+  loyaltyLedger?: LoyaltyLedgerItem[];
   redeemedRewardIds: string[];
+  rewardRedemptions?: RewardRedemptionItem[];
+  acknowledgedAnnouncementIds?: string[];
   competitions: CompetitionItem[];
   documents: TraderDocumentItem[];
   priceAlerts: PriceAlertItem[];
@@ -765,6 +821,29 @@ export const ECONOMIC_CALENDAR_EVENTS: EconomicCalendarItem[] = [
     forecast: "14.5",
     previous: "13.1",
     propFirmRuleNote: "No restriction.",
+  },
+  {
+    id: "ec-7",
+    title: "BoJ Monetary Policy Statement",
+    currency: "JPY",
+    impact: "high",
+    minutesUntil: 640,
+    timeLabel: "Tomorrow · 03:00 UTC",
+    forecast: "0.25%",
+    previous: "0.25%",
+    propFirmRuleNote: "±5 min blackout on JPY crosses for Funded accounts.",
+  },
+  {
+    id: "ec-8",
+    title: "BoC Overnight Rate Decision",
+    currency: "CAD",
+    impact: "high",
+    minutesUntil: 280,
+    timeLabel: "Today · 14:45 UTC",
+    forecast: "3.25%",
+    previous: "3.75%",
+    actual: "3.25%",
+    propFirmRuleNote: "±5 min execution restriction on CAD pairs for Funded phase.",
   },
 ];
 
@@ -4086,8 +4165,21 @@ export function addWithdrawalMethod(input: {
   label: string;
   destinationMasked: string;
   currency: string;
+  network?: string;
+  bankName?: string;
+  swiftBic?: string;
+  beneficiaryName?: string;
+  verified?: boolean;
 }): WithdrawalMethodItem {
   const s = readState();
+  const isCrypto =
+    input.type === "usdc_trc20" ||
+    input.type === "usdt_trc20" ||
+    input.type === "usdc_erc20" ||
+    input.type === "usdt_sol" ||
+    input.type === "usdc_poly" ||
+    input.type === "bitcoin";
+  const cooldownDate = new Date(Date.now() + 24 * 3600 * 1000).toISOString();
   const item: WithdrawalMethodItem = {
     id: `WM-${Date.now().toString().slice(-4)}`,
     type: input.type,
@@ -4095,14 +4187,18 @@ export function addWithdrawalMethod(input: {
     destinationMasked: input.destinationMasked,
     currency: input.currency,
     minUsd: input.type === "bank_wire" ? 500 : 100,
-    settlementSla:
-      input.type === "usdc_trc20" || input.type === "usdt_trc20"
-        ? "1–3 hours"
-        : input.type === "rise" || input.type === "wise"
-          ? "Same business day"
-          : "1–2 business days",
+    settlementSla: isCrypto
+      ? "1–3 hours"
+      : input.type === "rise" || input.type === "wise"
+        ? "Same business day"
+        : "1–2 business days",
     isDefault: s.withdrawalMethods.length === 0,
-    verified: true,
+    verified: input.verified ?? true,
+    network: input.network,
+    bankName: input.bankName,
+    swiftBic: input.swiftBic,
+    beneficiaryName: input.beneficiaryName ?? s.profile.fullName,
+    cooldownEndsAt: s.profile.withdrawalWhitelistLock ? cooldownDate : undefined,
   };
   emitLifecycle({
     actor: "trader",
@@ -4153,6 +4249,7 @@ export function requestTraderPayout(input: {
   accountId: string;
   grossAmountUsd: number;
   methodId: string;
+  includeFeeRefund?: boolean;
 }): { ok: true; payout: PayoutRecord } | { ok: false; message: string } {
   const s = readState();
   const acc = s.accounts.find((a) => a.id === input.accountId);
@@ -4186,8 +4283,26 @@ export function requestTraderPayout(input: {
       message: `Requested profit exceeds withdrawable balance ($${availableProfit.toLocaleString()}).`,
     };
   }
-  const netPayoutUsd = Number(
+  const processingFeeUsd = method.type === "bank_wire" ? 25 : 0;
+  const feeRefundUsd =
+    input.includeFeeRefund && acc.completedPayouts === 0
+      ? acc.startingBalance >= 200_000
+        ? 999
+        : acc.startingBalance >= 100_000
+          ? 529
+          : acc.startingBalance >= 50_000
+            ? 319
+            : 199
+      : 0;
+  const traderProfitShareUsd = Number(
     ((input.grossAmountUsd * acc.profitSplitPct) / 100).toFixed(2),
+  );
+  const netPayoutUsd = Math.max(
+    0,
+    Number((traderProfitShareUsd + feeRefundUsd - processingFeeUsd).toFixed(2)),
+  );
+  const safetyBufferKeptUsd = Number(
+    Math.max(0, availableProfit - input.grossAmountUsd).toFixed(2),
   );
   const payout: PayoutRecord = {
     id: `PAY-${Math.floor(4500 + Math.random() * 5000)}`,
@@ -4195,6 +4310,9 @@ export function requestTraderPayout(input: {
     grossProfitUsd: input.grossAmountUsd,
     traderSharePct: acc.profitSplitPct,
     netPayoutUsd,
+    feeRefundUsd: feeRefundUsd > 0 ? feeRefundUsd : undefined,
+    processingFeeUsd: processingFeeUsd > 0 ? processingFeeUsd : undefined,
+    safetyBufferKeptUsd,
     methodLabel: method.label,
     status: "requested",
     requestedAt: new Date().toISOString(),
@@ -4233,8 +4351,6 @@ export function requestTraderPayout(input: {
             ...a,
             balance: Number((a.balance - input.grossAmountUsd).toFixed(2)),
             equity: Number((a.equity - input.grossAmountUsd).toFixed(2)),
-            totalWithdrawnUsd: Number((a.totalWithdrawnUsd + netPayoutUsd).toFixed(2)),
-            completedPayouts: a.completedPayouts + 1,
           }
         : a,
     ),
@@ -4243,7 +4359,7 @@ export function requestTraderPayout(input: {
         id: `NTF-${Date.now()}`,
         category: "payout",
         title: `Payout Request ${payout.id} Submitted ($${netPayoutUsd.toLocaleString()})`,
-        body: `Routed to ${method.label}. Risk team automated check queued.`,
+        body: `Routed to ${method.label}. Risk desk automated audit queued.`,
         at: "Just now",
         read: false,
         href: `/payout-detail?id=${payout.id}`,
@@ -4274,8 +4390,23 @@ export function advancePayoutStatus(payoutId: string): PayoutRecord | null {
     settledAt,
   };
 
+  // Only credit completedPayouts & totalWithdrawnUsd when settled as paid
+  const nextAccounts =
+    nextStatus === "paid"
+      ? s.accounts.map((a) =>
+          a.id === target.accountId
+            ? {
+                ...a,
+                completedPayouts: a.completedPayouts + 1,
+                totalWithdrawnUsd: Number((a.totalWithdrawnUsd + target.netPayoutUsd).toFixed(2)),
+              }
+            : a,
+        )
+      : s.accounts;
+
   writeState({
     ...s,
+    accounts: nextAccounts,
     payouts: s.payouts.map((p) => (p.id === payoutId ? updated : p)),
     notifications: [
       {
@@ -4465,6 +4596,8 @@ export function promoteEvaluationAccount(
   return { ok: true, nextPhase, certificateId: certId };
 }
 
+const MAX_FIRM_ALLOCATION_USD = 400_000;
+
 export function claimScalingUpgrade(
   accountId: string,
 ): { ok: true; newCapitalUsd: number; splitPct: number } | { ok: false; message: string } {
@@ -4473,24 +4606,49 @@ export function claimScalingUpgrade(
   if (!acc || acc.phase !== "funded") {
     return { ok: false, message: "Scaling upgrades apply to active Funded accounts." };
   }
+  const openPos = s.positions.filter((p) => p.accountId === acc.id);
+  if (openPos.length > 0) {
+    return {
+      ok: false,
+      message: `Close all ${openPos.length} open position(s) on ${acc.id} before applying a scaling upgrade.`,
+    };
+  }
+  const baseCap = acc.baseCapitalUsd ?? acc.startingBalance;
+  const currentLevel = acc.scalingLevel ?? 0;
   const cumRetPct =
-    ((acc.equity - acc.startingBalance + acc.totalWithdrawnUsd) / acc.startingBalance) * 100;
+    ((acc.equity - acc.startingBalance + acc.totalWithdrawnUsd) / baseCap) * 100;
   const milestone = resolveScalingMilestone({
-    baseCapitalUsd: acc.startingBalance,
+    baseCapitalUsd: baseCap,
     cumulativeReturnPct: Math.max(0, cumRetPct),
     completedPayouts: acc.completedPayouts,
   });
 
-  if (milestone.currentTier.level === 0) {
+  if (milestone.currentTier.level <= currentLevel) {
     return {
       ok: false,
-      message: `Complete +${milestone.returnGapPct}% more cumulative profit and ${milestone.payoutsGap} payout(s) to unlock ${milestone.nextTier?.name ?? "next tier"}.`,
+      message: milestone.nextTier
+        ? `Complete +${milestone.returnGapPct}% more cumulative profit and ${milestone.payoutsGap} more payout(s) to unlock ${milestone.nextTier.name}.`
+        : "This account is already at the highest eligible scaling tier.",
     };
   }
 
-  const newCap = milestone.currentCapitalUsd;
-  const splitPct = milestone.currentTier.profitSplitPct;
+  const newCap = Math.min(MAX_FIRM_ALLOCATION_USD, milestone.currentCapitalUsd);
+  if (newCap <= acc.startingBalance && milestone.currentTier.profitSplitPct <= acc.profitSplitPct) {
+    return {
+      ok: false,
+      message: `Account has reached the $${MAX_FIRM_ALLOCATION_USD.toLocaleString()} single-account allocation cap.`,
+    };
+  }
+  const splitPct = Math.max(acc.profitSplitPct, milestone.currentTier.profitSplitPct);
   const delta = Math.max(0, newCap - acc.startingBalance);
+  const historyEntry = {
+    id: `SCL-${Date.now().toString(36).slice(-5).toUpperCase()}`,
+    at: new Date().toISOString().slice(0, 10),
+    fromUsd: acc.startingBalance,
+    toUsd: newCap,
+    newSplitPct: splitPct,
+    tierLabel: milestone.currentTier.name,
+  };
 
   writeState({
     ...s,
@@ -4498,6 +4656,9 @@ export function claimScalingUpgrade(
       a.id === acc.id
         ? {
             ...a,
+            baseCapitalUsd: baseCap,
+            scalingLevel: milestone.currentTier.level,
+            scalingHistory: [historyEntry, ...(a.scalingHistory ?? [])],
             startingBalance: newCap,
             balance: Number((a.balance + delta).toFixed(2)),
             equity: Number((a.equity + delta).toFixed(2)),
@@ -4508,6 +4669,18 @@ export function claimScalingUpgrade(
           }
         : a,
     ),
+    notifications: [
+      {
+        id: `NTF-SCL-${Date.now().toString(36)}`,
+        category: "account",
+        title: `Scaling Applied: ${acc.id} → $${newCap.toLocaleString()} (${splitPct}% Split)`,
+        body: `Upgraded to ${milestone.currentTier.name}. Daily and max drawdown limits adjusted proportionally.`,
+        at: "Just now",
+        read: false,
+        href: "/scaling-tracker",
+      },
+      ...s.notifications,
+    ],
   });
   return { ok: true, newCapitalUsd: newCap, splitPct };
 }
@@ -5714,24 +5887,84 @@ export function regenerateRecoveryCodes(): string[] {
   return codes;
 }
 
+export function toggleAnnouncementAcknowledged(announcementId: string): boolean {
+  const s = readState();
+  const current = s.acknowledgedAnnouncementIds ?? [];
+  const exists = current.includes(announcementId);
+  const next = exists
+    ? current.filter((id) => id !== announcementId)
+    : [...current, announcementId];
+  writeState({ ...s, acknowledgedAnnouncementIds: next });
+  return !exists;
+}
+
 export function toggleLearningLesson(lessonId: string): boolean {
   const s = readState();
   const exists = s.learningCompletedIds.includes(lessonId);
+  const awarded = s.learningAwardedIds ?? [...s.learningCompletedIds];
+  const alreadyAwarded = awarded.includes(lessonId);
   const next = exists
     ? s.learningCompletedIds.filter((id) => id !== lessonId)
     : [...s.learningCompletedIds, lessonId];
+  const grantPts = !exists && !alreadyAwarded;
+  const nextLedger: LoyaltyLedgerItem[] = grantPts
+    ? [
+        {
+          id: `LP-${Date.now().toString(36).slice(-5).toUpperCase()}`,
+          at: new Date().toISOString().slice(0, 10),
+          delta: 150,
+          reason: `Completed Academy module (${lessonId})`,
+        },
+        ...(s.loyaltyLedger ?? []),
+      ]
+    : s.loyaltyLedger ?? [];
   writeState({
     ...s,
     learningCompletedIds: next,
-    loyaltyPoints: exists ? s.loyaltyPoints : s.loyaltyPoints + 150,
+    learningAwardedIds: grantPts ? [...awarded, lessonId] : awarded,
+    loyaltyPoints: grantPts ? s.loyaltyPoints + 150 : s.loyaltyPoints,
+    loyaltyLedger: nextLedger,
   });
   return !exists;
+}
+
+export function issueAcademyCertificate(): TraderDocumentItem {
+  const s = readState();
+  const existing = s.documents.find((d) => d.refCode.startsWith("ACAD-CERT-"));
+  if (existing) return existing;
+  const today = new Date().toISOString().slice(0, 10);
+  const cert: TraderDocumentItem = {
+    id: `DOC-ACAD-${Date.now().toString().slice(-4)}`,
+    kind: "certificate",
+    title: "Prop Desk Risk & Execution Certification",
+    subtitle: `Awarded to ${s.profile.fullName} upon passing all Trading Academy curriculum quizzes`,
+    issuedAt: today,
+    refCode: `ACAD-CERT-${today.replace(/-/g, "")}`,
+  };
+  writeState({
+    ...s,
+    documents: [cert, ...s.documents],
+    notifications: [
+      {
+        id: `NTF-ACAD-${Date.now().toString(36)}`,
+        category: "account",
+        title: "Academy Certification Issued!",
+        body: "Your Prop Desk Risk & Execution Certificate is now archived in Certificates.",
+        at: "Just now",
+        read: false,
+        href: "/certificates",
+      },
+      ...s.notifications,
+    ],
+  });
+  return cert;
 }
 
 export function redeemLoyaltyReward(
   rewardId: string,
   costPoints: number,
   promoCode?: string,
+  rewardTitle?: string,
 ): { ok: true; code?: string } | { ok: false; message: string } {
   const s = readState();
   if (s.loyaltyPoints < costPoints) {
@@ -5740,31 +5973,50 @@ export function redeemLoyaltyReward(
       message: `Requires ${costPoints.toLocaleString()} pts (you have ${s.loyaltyPoints.toLocaleString()} pts).`,
     };
   }
-  if (promoCode) {
-    upsertSharedPromoCoupon({
-      code: promoCode,
-      discountPct: costPoints >= 2000 ? 20 : 10,
-      source: "prop-admin",
-      description: `Loyalty reward redemption (${rewardId})`,
-      active: true,
-    });
-  }
+  const uniqueCode =
+    promoCode ??
+    `APEX-${rewardId.slice(0, 4).toUpperCase()}-${Math.floor(1000 + Math.random() * 9000)}`;
+  upsertSharedPromoCoupon({
+    code: uniqueCode,
+    discountPct: costPoints >= 2000 ? 25 : costPoints >= 1200 ? 15 : 10,
+    source: "prop-admin",
+    description: rewardTitle ?? `Personal loyalty reward (${rewardId})`,
+    active: true,
+  });
+  const redemption: RewardRedemptionItem = {
+    id: `RDM-${Date.now().toString(36).slice(-5).toUpperCase()}`,
+    rewardId,
+    title: rewardTitle ?? rewardId,
+    costPoints,
+    code: uniqueCode,
+    redeemedAt: new Date().toISOString().slice(0, 10),
+    status: "unused",
+  };
+  const ledgerEntry: LoyaltyLedgerItem = {
+    id: `LP-${Date.now().toString(36).slice(-5).toUpperCase()}`,
+    at: new Date().toISOString().slice(0, 10),
+    delta: -costPoints,
+    reason: `Redeemed ${rewardTitle ?? rewardId}`,
+    refCode: uniqueCode,
+  };
   writeState({
     ...s,
     loyaltyPoints: s.loyaltyPoints - costPoints,
+    loyaltyLedger: [ledgerEntry, ...(s.loyaltyLedger ?? [])],
     redeemedRewardIds: [rewardId, ...s.redeemedRewardIds],
+    rewardRedemptions: [redemption, ...(s.rewardRedemptions ?? [])],
     notifications: [
       {
         id: `NTF-RWD-${Date.now().toString(36)}`,
         category: "account",
-        title: `Loyalty Reward Unlocked${promoCode ? `: ${promoCode}` : ""}`,
-        body: `Redeemed ${costPoints.toLocaleString()} loyalty points.`,
+        title: `Loyalty Reward Unlocked: ${uniqueCode}`,
+        body: `Redeemed ${costPoints.toLocaleString()} pts for ${rewardTitle ?? rewardId}.`,
         at: "Just now",
         read: false,
-        href: promoCode ? `/checkout?promo=${promoCode}` : "/promos",
+        href: `/checkout?promo=${uniqueCode}`,
       },
       ...s.notifications,
     ],
   });
-  return { ok: true, code: promoCode };
+  return { ok: true, code: uniqueCode };
 }

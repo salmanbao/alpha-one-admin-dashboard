@@ -1,11 +1,14 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
   AlertTriangle,
+  Bell,
+  BellRing,
   BookOpen,
+  Brain,
   Calculator,
   Calendar,
   CalendarClock,
@@ -14,15 +17,20 @@ import {
   ChevronRight,
   Download,
   ExternalLink,
+  Flame,
   Gauge,
   Image as ImageIcon,
   ListChecks,
+  Lock,
   Pencil,
   Play,
   Plus,
+  Printer,
   RotateCcw,
   Search,
   ShieldAlert,
+  ShieldCheck,
+  Sparkles,
   Trash2,
 } from "lucide-react";
 import {
@@ -33,9 +41,21 @@ import {
   computePositionMetrics,
   evaluateConsistencyRule,
   evaluateNewsBlackout,
+  getSymbolDecimals,
+  getSymbolPipStep,
   summarizeTradePerformance,
-} from "@pfaas/platform-core";
-import { AreaSeries, BarSeries } from "@pfaas/ui/platform-charts";
+} from "@pfaas/platform-core/trader-math";
+import { BarSeries } from "@pfaas/ui/platform-charts";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -51,7 +71,15 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Slider } from "@/components/ui/slider";
+import { Switch } from "@/components/ui/switch";
 import {
   Table,
   TableBody,
@@ -64,18 +92,23 @@ import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import {
   ECONOMIC_CALENDAR_EVENTS,
+  MARKET_WATCH_QUOTES,
   addJournalEntry,
   addTradingPlanRule,
   deleteJournalEntry,
   deleteTradingPlanRule,
   getActiveAccount,
+  movePositionToBreakeven,
+  partialClosePosition,
   toggleTradingPlanRule,
   updateJournalEntry,
+  updateProfileSettings,
   useTraderStore,
+  type EconomicCalendarItem,
   type JournalEntry,
   type TradingPlanRule,
 } from "@/lib/trader-store";
-import { resolveLatestTradeMonth } from "@/lib/trader-flow-helpers";
+import { classifyMarketAsset, resolveLatestTradeMonth } from "@/lib/trader-flow-helpers";
 import {
   AccountContextBar,
   KpiMetricCard,
@@ -83,6 +116,61 @@ import {
   formatUsd,
   useUtcRolloverCountdown,
 } from "@/components/trader/shared";
+
+function symbolMatchesCurrency(symbol: string, currency: string): boolean {
+  const s = symbol.toUpperCase();
+  const c = currency.toUpperCase();
+  if (s.includes(c)) return true;
+  if (
+    c === "USD" &&
+    (s === "NAS100" ||
+      s === "US30" ||
+      s === "SPX500" ||
+      s.startsWith("XAU") ||
+      s.startsWith("XAG") ||
+      s.startsWith("BTC") ||
+      s.startsWith("ETH"))
+  ) {
+    return true;
+  }
+  return false;
+}
+
+function affectedInstrumentsForCurrency(currency: string): string[] {
+  switch (currency.toUpperCase()) {
+    case "USD":
+      return ["EURUSD", "XAUUSD", "NAS100", "US30", "USDJPY"];
+    case "EUR":
+      return ["EURUSD"];
+    case "GBP":
+      return ["GBPUSD"];
+    case "JPY":
+      return ["USDJPY"];
+    case "CAD":
+      return ["USDCAD", "US30"];
+    default:
+      return ["EURUSD"];
+  }
+}
+
+function computeExecutionGrade(entry: JournalEntry): { grade: string; tone: string } {
+  const mistakes = entry.mistakeTags?.length ?? 0;
+  let score = entry.followedPlan ? 85 : 55;
+  score -= mistakes * 12;
+  if (entry.emotion === "Calm & Disciplined") score += 12;
+  if (entry.emotion === "FOMO" || entry.emotion === "Frustrated") score -= 10;
+  if (entry.rResult >= 2) score += 5;
+
+  if (score >= 95) return { grade: "A+", tone: "text-emerald-700 dark:text-emerald-400 border-emerald-500/40 bg-emerald-500/10" };
+  if (score >= 85) return { grade: "A", tone: "text-emerald-700 dark:text-emerald-400 border-emerald-500/30 bg-emerald-500/5" };
+  if (score >= 72) return { grade: "B", tone: "text-sky-700 dark:text-sky-400 border-sky-500/30 bg-sky-500/5" };
+  if (score >= 60) return { grade: "C", tone: "text-amber-700 dark:text-amber-400 border-amber-500/30 bg-amber-500/5" };
+  return { grade: "D", tone: "text-destructive border-destructive/40 bg-destructive/10" };
+}
+
+/* ========================================================================== */
+/* 1. RISK CALCULATOR PAGE                                                    */
+/* ========================================================================== */
 
 export function RiskCalculatorPage() {
   const store = useTraderStore();
@@ -111,15 +199,75 @@ export function RiskCalculatorPage() {
       : "0.75";
 
   const [symbol, setSymbol] = useState(initialSymbol);
+  const [side, setSide] = useState<"BUY" | "SELL">("BUY");
+  const [inputMode, setInputMode] = useState<"pips" | "prices">("pips");
+  const [riskMode, setRiskMode] = useState<"pct" | "usd">("pct");
   const [riskPct, setRiskPct] = useState(initialRiskPct);
+  const [fixedRiskUsd, setFixedRiskUsd] = useState(
+    String(Math.round((active.equity * (Number(initialRiskPct) || 0.75)) / 100)),
+  );
   const [stopLossPips, setStopLossPips] = useState("22");
+  const [targetRr, setTargetRr] = useState("2.0");
 
   const quote = store.quotes.find((q) => q.symbol === symbol) ?? store.quotes[0];
+  const pipStep = getSymbolPipStep(symbol);
+  const dec = getSymbolDecimals(symbol);
+
+  const defaultEntry = side === "BUY" ? quote.ask : quote.bid;
+  const [entryPriceInput, setEntryPriceInput] = useState(defaultEntry.toFixed(dec));
+  const [slPriceInput, setSlPriceInput] = useState(
+    (side === "BUY" ? defaultEntry - 22 * pipStep : defaultEntry + 22 * pipStep).toFixed(dec),
+  );
+  const [tpPriceInput, setTpPriceInput] = useState(
+    (side === "BUY" ? defaultEntry + 44 * pipStep : defaultEntry - 44 * pipStep).toFixed(dec),
+  );
+
+  const syncPriceInputsForSymbol = (nextSymbol: string, nextSide: "BUY" | "SELL") => {
+    const q = store.quotes.find((item) => item.symbol === nextSymbol) ?? store.quotes[0];
+    const p = getSymbolPipStep(nextSymbol);
+    const d = getSymbolDecimals(nextSymbol);
+    const ent = nextSide === "BUY" ? q.ask : q.bid;
+    const pips = Math.max(5, Number(stopLossPips) || 22);
+    setEntryPriceInput(ent.toFixed(d));
+    setSlPriceInput((nextSide === "BUY" ? ent - pips * p : ent + pips * p).toFixed(d));
+    setTpPriceInput((nextSide === "BUY" ? ent + pips * 2 * p : ent - pips * 2 * p).toFixed(d));
+  };
+
+  const effectiveSlPips =
+    inputMode === "pips"
+      ? Math.max(1, Number(stopLossPips) || 10)
+      : Math.max(
+          1,
+          Number(
+            (
+              Math.abs((Number(entryPriceInput) || defaultEntry) - (Number(slPriceInput) || defaultEntry)) /
+              pipStep
+            ).toFixed(1),
+          ),
+        );
+
+  const effectiveTpPips =
+    inputMode === "pips"
+      ? effectiveSlPips * Math.max(0.5, Number(targetRr) || 2)
+      : Math.max(
+          1,
+          Number(
+            (
+              Math.abs((Number(tpPriceInput) || defaultEntry) - (Number(entryPriceInput) || defaultEntry)) /
+              pipStep
+            ).toFixed(1),
+          ),
+        );
+
+  const effectiveRiskPct =
+    riskMode === "pct"
+      ? Math.max(0.05, Number(riskPct) || 0.5)
+      : Number((((Math.max(10, Number(fixedRiskUsd) || 250)) / Math.max(1, active.equity)) * 100).toFixed(3));
 
   const calc = calculatePositionRisk({
-    accountBalance: active.balance,
-    riskPct: Number(riskPct) || 0.5,
-    stopLossPips: Number(stopLossPips) || 10,
+    accountBalance: active.equity,
+    riskPct: effectiveRiskPct,
+    stopLossPips: effectiveSlPips,
     pipValuePerLot: quote.pipValuePerLot,
     contractSizeUsd: quote.contractSizeUsd,
     leverage: active.leverage,
@@ -127,13 +275,80 @@ export function RiskCalculatorPage() {
     maxDrawdownRemainingUsd: headroom.maxBufferUsd,
   });
 
+  // Stacked open risk on active account
+  const existingOpenSlRiskUsd = store.positions
+    .filter((p) => p.accountId === active.id && p.stopLoss > 0)
+    .reduce((sum, p) => {
+      const q = store.quotes.find((i) => i.symbol === p.symbol) ?? quote;
+      const m = computePositionMetrics({
+        symbol: p.symbol,
+        side: p.side,
+        lots: p.lots,
+        entryPrice: p.openPrice,
+        currentPrice: p.currentPrice,
+        stopLoss: p.stopLoss,
+        takeProfit: p.takeProfit,
+        pipValuePerLot: q.pipValuePerLot,
+        contractSizeUsd: q.contractSizeUsd,
+        leverage: active.leverage,
+      });
+      return sum + m.riskUsd;
+    }, 0);
+
+  const stackedRiskUsd = Number((existingOpenSlRiskUsd + calc.riskAmountUsd).toFixed(2));
+  const stackedPctDaily =
+    headroom.dailyBufferUsd > 0
+      ? Number(((stackedRiskUsd / headroom.dailyBufferUsd) * 100).toFixed(1))
+      : 100;
+  const stackedBreachesDaily = stackedRiskUsd >= headroom.dailyBufferUsd;
+
+  // Spread & Commission Net R:R + Breakeven Win Rate
+  const spreadCostUsd = Number((quote.spreadPips * quote.pipValuePerLot * calc.recommendedLots).toFixed(2));
+  const commissionCostUsd = Number((7 * calc.recommendedLots).toFixed(2));
+  const totalCostUsd = Number((spreadCostUsd + commissionCostUsd).toFixed(2));
+  const grossRr = effectiveSlPips > 0 ? effectiveTpPips / effectiveSlPips : 2;
+  const grossRewardUsd = calc.riskAmountUsd * grossRr;
+  const netRewardUsd = Math.max(0, grossRewardUsd - totalCostUsd);
+  const netRiskUsd = calc.riskAmountUsd + totalCostUsd;
+  const netRr = netRiskUsd > 0 ? Number((netRewardUsd / netRiskUsd).toFixed(2)) : 0;
+  const breakevenWinRatePct = netRr > 0 ? Number(((1 / (1 + netRr)) * 100).toFixed(1)) : 50;
+
+  // News Blackout check for selected symbol
+  const symbolNewsHit = ECONOMIC_CALENDAR_EVENTS.find(
+    (ev) => ev.impact === "high" && ev.minutesUntil <= 15 && symbolMatchesCurrency(symbol, ev.currency),
+  );
+
   return (
     <div className="space-y-6">
       <PageHeader
         title="Position Size & Drawdown Risk Calculator"
-        description="Compute exact lot sizing from your live account balance, stop-loss distance, and daily drawdown headroom."
+        description="Compute exact lot sizing by pips or price levels, verify stacked open risk, net R:R after fees, and live news blackouts."
       />
       <AccountContextBar />
+
+      {symbolNewsHit ? (
+        <div
+          className={`flex flex-wrap items-center justify-between gap-2 rounded-lg border px-4 py-2.5 text-xs ${
+            active.phase === "funded"
+              ? "border-destructive/40 bg-destructive/[0.06] text-destructive"
+              : "border-amber-500/40 bg-amber-500/[0.08] text-amber-800 dark:text-amber-300"
+          }`}
+        >
+          <div className="flex items-center gap-2">
+            <AlertTriangle className="h-4 w-4 shrink-0" />
+            <span>
+              <strong>
+                {active.phase === "funded" ? "Funded Blackout Alert" : "News Caution"} on {symbol}:
+              </strong>{" "}
+              {symbolNewsHit.currency} {symbolNewsHit.title} releases in{" "}
+              <strong className="font-mono">{symbolNewsHit.minutesUntil} min</strong> (±5 min window).
+            </span>
+          </div>
+          <Link href="/economic-calendar" className="font-medium underline">
+            View Calendar
+          </Link>
+        </div>
+      ) : null}
 
       <div className="grid gap-6 lg:grid-cols-3">
         <Card>
@@ -143,72 +358,236 @@ export function RiskCalculatorPage() {
               Trade Risk Parameters
             </CardTitle>
             <CardDescription>
-              Uses {active.id} balance ({formatUsd(active.balance)}) at 1:{active.leverage} leverage
+              Uses {active.id} live equity ({formatUsd(active.equity)}) at 1:{active.leverage}
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="min-w-0 space-y-1.5">
-              <Label>Instrument</Label>
-              <Select value={symbol} onValueChange={setSymbol}>
-                <SelectTrigger className="w-full truncate">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {store.quotes.map((q) => (
-                    <SelectItem key={q.symbol} value={q.symbol}>
-                      {q.symbol} (${q.pipValuePerLot}/pip per lot)
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="rc-risk-pct">Risk per Trade (%)</Label>
-              <Input
-                id="rc-risk-pct"
-                type="number"
-                step="0.05"
-                min="0.1"
-                max="10"
-                value={riskPct}
-                onChange={(e) => setRiskPct(e.target.value)}
-              />
-              <div className="flex flex-wrap gap-1.5 pt-1">
-                {["0.25", "0.50", "0.75", "1.00", "1.50"].map((preset) => (
+            <div className="grid grid-cols-2 gap-2">
+              <div className="min-w-0 space-y-1">
+                <Label>Instrument</Label>
+                <Select
+                  value={symbol}
+                  onValueChange={(nextSym) => {
+                    setSymbol(nextSym);
+                    syncPriceInputsForSymbol(nextSym, side);
+                  }}
+                >
+                  <SelectTrigger className="w-full truncate">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {store.quotes.map((q) => (
+                      <SelectItem key={q.symbol} value={q.symbol}>
+                        {q.symbol} (${q.pipValuePerLot}/pip)
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1">
+                <Label>Direction</Label>
+                <div className="grid grid-cols-2 gap-1 rounded-md border p-0.5">
                   <Button
-                    key={preset}
                     type="button"
                     size="sm"
-                    variant={Number(riskPct) === Number(preset) ? "default" : "outline"}
-                    className="h-7 px-2 font-mono text-xs"
-                    onClick={() => setRiskPct(preset)}
+                    variant={side === "BUY" ? "default" : "ghost"}
+                    className="h-8 text-xs"
+                    onClick={() => {
+                      setSide("BUY");
+                      syncPriceInputsForSymbol(symbol, "BUY");
+                    }}
                   >
-                    {preset}%
+                    BUY
                   </Button>
-                ))}
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={side === "SELL" ? "destructive" : "ghost"}
+                    className="h-8 text-xs"
+                    onClick={() => {
+                      setSide("SELL");
+                      syncPriceInputsForSymbol(symbol, "SELL");
+                    }}
+                  >
+                    SELL
+                  </Button>
+                </div>
               </div>
             </div>
+
+            {/* % Equity vs Fixed $ toggle */}
             <div className="space-y-1.5">
-              <Label htmlFor="rc-sl-pips">Stop Loss Distance (Pips / Points)</Label>
-              <Input
-                id="rc-sl-pips"
-                type="number"
-                step="1"
-                min="1"
-                value={stopLossPips}
-                onChange={(e) => setStopLossPips(e.target.value)}
-              />
+              <div className="flex items-center justify-between">
+                <Label htmlFor="rc-risk-input">
+                  {riskMode === "pct" ? "Risk per Trade (% Equity)" : "Fixed Dollar Risk ($)"}
+                </Label>
+                <div className="inline-flex rounded border p-0.5 text-[11px]">
+                  <button
+                    type="button"
+                    onClick={() => setRiskMode("pct")}
+                    className={`rounded px-2 py-0.5 ${riskMode === "pct" ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}
+                  >
+                    % Eq
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setRiskMode("usd")}
+                    className={`rounded px-2 py-0.5 ${riskMode === "usd" ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}
+                  >
+                    Fixed $
+                  </button>
+                </div>
+              </div>
+              {riskMode === "pct" ? (
+                <>
+                  <Input
+                    id="rc-risk-input"
+                    type="number"
+                    step="0.05"
+                    min="0.1"
+                    max="10"
+                    value={riskPct}
+                    onChange={(e) => setRiskPct(e.target.value)}
+                  />
+                  <div className="flex flex-wrap gap-1 pt-1">
+                    {["0.25", "0.50", "0.75", "1.00", "1.50"].map((preset) => (
+                      <Button
+                        key={preset}
+                        type="button"
+                        size="sm"
+                        variant={Number(riskPct) === Number(preset) ? "default" : "outline"}
+                        className="h-7 px-2 font-mono text-xs"
+                        onClick={() => setRiskPct(preset)}
+                      >
+                        {preset}%
+                      </Button>
+                    ))}
+                  </div>
+                </>
+              ) : (
+                <Input
+                  id="rc-risk-input"
+                  type="number"
+                  step="50"
+                  min="10"
+                  value={fixedRiskUsd}
+                  onChange={(e) => setFixedRiskUsd(e.target.value)}
+                />
+              )}
             </div>
-            <div className="rounded-lg bg-muted/50 p-3 text-xs text-muted-foreground">
-              Remaining Daily Buffer:{" "}
-              <strong className="font-mono tabular-nums text-foreground">
-                {formatUsd(headroom.dailyBufferUsd)}
-              </strong>
-              <br />
-              Remaining Max Buffer:{" "}
-              <strong className="font-mono tabular-nums text-foreground">
-                {formatUsd(headroom.maxBufferUsd)}
-              </strong>
+
+            {/* By Pips vs By Price Levels toggle */}
+            <div className="space-y-2 border-t pt-3">
+              <div className="flex items-center justify-between">
+                <Label className="text-xs">Stop / Target Mode</Label>
+                <div className="inline-flex rounded border p-0.5 text-[11px]">
+                  <button
+                    type="button"
+                    onClick={() => setInputMode("pips")}
+                    className={`rounded px-2 py-0.5 ${inputMode === "pips" ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}
+                  >
+                    By Pips
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setInputMode("prices")}
+                    className={`rounded px-2 py-0.5 ${inputMode === "prices" ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}
+                  >
+                    By Price Levels
+                  </button>
+                </div>
+              </div>
+
+              {inputMode === "pips" ? (
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="space-y-1">
+                    <Label htmlFor="rc-sl-pips" className="text-xs">
+                      SL Distance (Pips)
+                    </Label>
+                    <Input
+                      id="rc-sl-pips"
+                      type="number"
+                      step="1"
+                      min="1"
+                      value={stopLossPips}
+                      onChange={(e) => setStopLossPips(e.target.value)}
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="rc-rr" className="text-xs">
+                      Target R:R
+                    </Label>
+                    <Input
+                      id="rc-rr"
+                      type="number"
+                      step="0.25"
+                      min="0.5"
+                      value={targetRr}
+                      onChange={(e) => setTargetRr(e.target.value)}
+                    />
+                  </div>
+                </div>
+              ) : (
+                <div className="grid grid-cols-3 gap-2">
+                  <div className="space-y-1">
+                    <Label htmlFor="rc-ent" className="text-[11px]">
+                      Entry
+                    </Label>
+                    <Input
+                      id="rc-ent"
+                      type="number"
+                      step="any"
+                      value={entryPriceInput}
+                      onChange={(e) => setEntryPriceInput(e.target.value)}
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="rc-slp" className="text-[11px]">
+                      Stop Loss
+                    </Label>
+                    <Input
+                      id="rc-slp"
+                      type="number"
+                      step="any"
+                      value={slPriceInput}
+                      onChange={(e) => setSlPriceInput(e.target.value)}
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="rc-tpp" className="text-[11px]">
+                      Take Profit
+                    </Label>
+                    <Input
+                      id="rc-tpp"
+                      type="number"
+                      step="any"
+                      value={tpPriceInput}
+                      onChange={(e) => setTpPriceInput(e.target.value)}
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="rounded-lg bg-muted/50 p-3 text-xs text-muted-foreground space-y-1">
+              <div className="flex justify-between">
+                <span>Derived SL / TP:</span>
+                <strong className="font-mono text-foreground">
+                  {effectiveSlPips}p / {effectiveTpPips.toFixed(1)}p
+                </strong>
+              </div>
+              <div className="flex justify-between">
+                <span>Daily Buffer Left:</span>
+                <strong className="font-mono text-foreground">
+                  {formatUsd(headroom.dailyBufferUsd)}
+                </strong>
+              </div>
+              <div className="flex justify-between">
+                <span>Existing Open SL Risk:</span>
+                <strong className="font-mono text-foreground">
+                  {formatUsd(existingOpenSlRiskUsd)}
+                </strong>
+              </div>
             </div>
           </CardContent>
         </Card>
@@ -216,27 +595,43 @@ export function RiskCalculatorPage() {
         <Card className="lg:col-span-2">
           <CardHeader className="flex flex-row items-center justify-between gap-2">
             <div>
-              <CardTitle className="text-base">Recommended Sizing & R:R Ladder</CardTitle>
-              <CardDescription>Auto-checked against daily & maximum loss breach thresholds</CardDescription>
+              <CardTitle className="text-base">
+                Recommended Sizing, Net R:R &amp; Stacked Risk Guard
+              </CardTitle>
+              <CardDescription>
+                {side} {symbol} · Spread {quote.spreadPips}p + $7/lot round-trip commission modeled
+              </CardDescription>
             </div>
             <Badge
               variant={
-                calc.riskLevel === "breach-risk"
+                stackedBreachesDaily || calc.riskLevel === "breach-risk"
                   ? "destructive"
                   : calc.riskLevel === "elevated"
                     ? "secondary"
                     : "default"
               }
             >
-              {calc.riskLevel === "safe"
-                ? "Within Prop Guardrails"
-                : calc.riskLevel === "elevated"
-                  ? "Elevated Sizing"
-                  : "Breach Risk"}
+              {stackedBreachesDaily
+                ? "Stacked Breach Risk"
+                : calc.riskLevel === "safe"
+                  ? "Within Prop Guardrails"
+                  : calc.riskLevel === "elevated"
+                    ? "Elevated Sizing"
+                    : "Breach Risk"}
             </Badge>
           </CardHeader>
           <CardContent className="space-y-5">
-            {calc.warningText ? (
+            {stackedBreachesDaily ? (
+              <div className="flex items-start gap-2.5 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive">
+                <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>
+                  <strong>Stacked Exposure Warning:</strong> Adding {formatUsd(calc.riskAmountUsd)} to
+                  your existing {formatUsd(existingOpenSlRiskUsd)} open SL risk equals{" "}
+                  <strong>{formatUsd(stackedRiskUsd)}</strong> ({stackedPctDaily}% of daily buffer) —
+                  simultaneous stop-outs would breach your daily floor!
+                </span>
+              </div>
+            ) : calc.warningText ? (
               <div className="flex items-start gap-2.5 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-900 dark:text-amber-200">
                 <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
                 <span>{calc.warningText}</span>
@@ -254,55 +649,59 @@ export function RiskCalculatorPage() {
                 </div>
               </div>
               <div className="rounded-xl border border-border p-4">
-                <div className="text-xs text-muted-foreground">Dollar Risk (1R)</div>
-                <div className="mt-1 font-serif text-2xl font-semibold tabular-nums">
-                  {formatUsd(calc.riskAmountUsd)}
+                <div className="text-xs text-muted-foreground">Stacked Open + New Risk</div>
+                <div
+                  className={`mt-1 font-serif text-2xl font-semibold tabular-nums ${
+                    stackedBreachesDaily ? "text-destructive" : "text-foreground"
+                  }`}
+                >
+                  {formatUsd(stackedRiskUsd)}
                 </div>
                 <div className="mt-1 text-xs text-muted-foreground">
-                  {calc.pctOfDailyRemaining}% of today&apos;s limit
+                  {stackedPctDaily}% of daily buffer (New: {formatUsd(calc.riskAmountUsd)})
                 </div>
               </div>
               <div className="rounded-xl border border-border p-4">
-                <div className="text-xs text-muted-foreground">Est. Margin Required</div>
-                <div className="mt-1 font-serif text-2xl font-semibold tabular-nums">
-                  {formatUsd(calc.estimatedMarginUsd)}
+                <div className="text-xs text-muted-foreground">Net R:R &amp; Breakeven WR</div>
+                <div className="mt-1 font-serif text-2xl font-semibold tabular-nums text-emerald-700 dark:text-emerald-400">
+                  1 : {netRr}
                 </div>
                 <div className="mt-1 text-xs text-muted-foreground">
-                  At 1:{active.leverage} leverage
+                  Need {breakevenWinRatePct}% WR · Fees {formatUsd(totalCostUsd)}
                 </div>
               </div>
             </div>
 
             <div className="grid gap-3 sm:grid-cols-3">
               <div className="rounded-lg border border-border bg-muted/30 p-3">
-                <div className="text-xs text-muted-foreground">1:1 Reward (1R)</div>
+                <div className="text-xs text-muted-foreground">Net 1R Profit (after fees)</div>
                 <div className="font-mono text-base font-semibold tabular-nums text-emerald-700 dark:text-emerald-400">
-                  {formatUsd(calc.tp1ProfitUsd, true)}
+                  {formatUsd(Math.max(0, calc.tp1ProfitUsd - totalCostUsd), true)}
                 </div>
               </div>
               <div className="rounded-lg border border-border bg-muted/30 p-3">
-                <div className="text-xs text-muted-foreground">1:2 Reward (2R)</div>
+                <div className="text-xs text-muted-foreground">Net 2R Profit (after fees)</div>
                 <div className="font-mono text-base font-semibold tabular-nums text-emerald-700 dark:text-emerald-400">
-                  {formatUsd(calc.tp2ProfitUsd, true)}
+                  {formatUsd(Math.max(0, calc.tp2ProfitUsd - totalCostUsd), true)}
                 </div>
               </div>
               <div className="rounded-lg border border-border bg-muted/30 p-3">
-                <div className="text-xs text-muted-foreground">1:3 Reward (3R)</div>
-                <div className="font-mono text-base font-semibold tabular-nums text-emerald-700 dark:text-emerald-400">
-                  {formatUsd(calc.tp3ProfitUsd, true)}
+                <div className="text-xs text-muted-foreground">Est. Margin Required</div>
+                <div className="font-mono text-base font-semibold tabular-nums text-foreground">
+                  {formatUsd(calc.estimatedMarginUsd)}
                 </div>
               </div>
             </div>
 
             <div className="flex flex-wrap justify-between gap-2">
               <Button variant="outline" asChild>
-                <Link href="/simulator">Stress Test Strategy</Link>
+                <Link href="/simulator">Monte Carlo Simulator</Link>
               </Button>
               <Button asChild>
                 <Link
-                  href={`/web-terminal?symbol=${encodeURIComponent(symbol)}&lots=${calc.recommendedLots.toFixed(2)}&slPips=${Math.max(1, Math.round(Number(stopLossPips) || 20))}`}
+                  href={`/web-terminal?symbol=${encodeURIComponent(symbol)}&side=${side}&lots=${calc.recommendedLots.toFixed(2)}&slPips=${Math.max(1, Math.round(effectiveSlPips))}`}
                 >
-                  Send {calc.recommendedLots.toFixed(2)} Lots to Web Terminal
+                  Stage {side} {calc.recommendedLots.toFixed(2)} Lots in Terminal
                 </Link>
               </Button>
             </div>
@@ -313,8 +712,13 @@ export function RiskCalculatorPage() {
   );
 }
 
+/* ========================================================================== */
+/* 2. RISK DASHBOARD PAGE                                                     */
+/* ========================================================================== */
+
 export function RiskDashboardPage() {
   const store = useTraderStore();
+  const { toast } = useToast();
   const active = getActiveAccount(store);
   const dd = computeDrawdownHeadroom({
     startingBalance: active.startingBalance,
@@ -328,13 +732,27 @@ export function RiskDashboardPage() {
     highWaterMarkEquity: active.highWaterMarkEquity,
   });
 
+  const [pdllPct, setPdllPct] = useState(
+    String(store.profile.personalDailyLossLimitPct ?? 2.5),
+  );
+  const [pdptPct, setPdptPct] = useState(
+    String(store.profile.personalDailyProfitTargetPct ?? 3.0),
+  );
+  const [autoFlatten, setAutoFlatten] = useState(
+    Boolean(store.profile.autoFlattenOnPersonalLimit ?? true),
+  );
+  const [whatIfLossUsd, setWhatIfLossUsd] = useState<number>(1000);
+
   const positions = store.positions.filter((p) => p.accountId === active.id);
   const trades = store.closedTrades.filter((t) => t.accountId === active.id);
   const consistency = evaluateConsistencyRule(trades, 45);
   const rolloverRemaining = useUtcRolloverCountdown();
 
   const positionRisks = positions.map((p) => {
-    const q = store.quotes.find((item) => item.symbol === p.symbol) ?? store.quotes[0];
+    const q =
+      store.quotes.find((item) => item.symbol === p.symbol) ??
+      MARKET_WATCH_QUOTES.find((item) => item.symbol === p.symbol) ??
+      store.quotes[0];
     const metrics = computePositionMetrics({
       symbol: p.symbol,
       side: p.side,
@@ -349,25 +767,99 @@ export function RiskDashboardPage() {
       commissionUsd: p.commissionUsd,
       swapUsd: p.swapUsd,
     });
-    return { pos: p, metrics };
+    const newsHit = ECONOMIC_CALENDAR_EVENTS.find(
+      (ev) => ev.impact === "high" && ev.minutesUntil <= 15 && symbolMatchesCurrency(p.symbol, ev.currency),
+    );
+    return { pos: p, metrics, hasSl: p.stopLoss > 0, newsHit };
   });
 
+  const unprotectedPositions = positionRisks.filter((r) => !r.hasSl);
+  const newsExposedPositions = positionRisks.filter((r) => Boolean(r.newsHit));
+
   const totalOpenSlRiskUsd = Number(
-    positionRisks.reduce((s, r) => s + r.metrics.riskUsd, 0).toFixed(2),
+    positionRisks.reduce((s, r) => s + (r.hasSl ? r.metrics.riskUsd : 0), 0).toFixed(2),
   );
   const totalMarginUsd = Number(
     positionRisks.reduce((s, r) => s + r.metrics.marginRequiredUsd, 0).toFixed(2),
   );
-  const worstCaseEquityAfterStops = Number(
-    (active.balance - totalOpenSlRiskUsd).toFixed(2),
-  );
-  const worstCaseDailySafe = worstCaseEquityAfterStops > dd.dailyFloorEquity;
+  const marginLevelPct =
+    totalMarginUsd > 0 ? Math.round((active.equity / totalMarginUsd) * 100) : null;
+
+  const worstCaseEquityAfterStops = Number((active.balance - totalOpenSlRiskUsd).toFixed(2));
+  const worstCaseDailySafe =
+    unprotectedPositions.length === 0 && worstCaseEquityAfterStops > dd.dailyFloorEquity;
+
+  // Correlated Exposure Buckets
+  const correlatedExposure = (() => {
+    let usdNetLots = 0;
+    let metalsNetLots = 0;
+    let indicesNetLots = 0;
+    let cryptoNetLots = 0;
+
+    for (const { pos } of positionRisks) {
+      const dir = pos.side === "BUY" ? 1 : -1;
+      const cls = classifyMarketAsset(pos.symbol);
+      if (cls === "Metals") {
+        metalsNetLots += dir * pos.lots;
+        usdNetLots -= dir * pos.lots;
+      } else if (cls === "Indices") {
+        indicesNetLots += dir * pos.lots;
+      } else if (cls === "Crypto") {
+        cryptoNetLots += dir * pos.lots;
+      } else {
+        if (pos.symbol.startsWith("USD")) usdNetLots += dir * pos.lots;
+        else if (pos.symbol.endsWith("USD")) usdNetLots -= dir * pos.lots;
+      }
+    }
+    return [
+      { bucket: "Net USD Exposure", lots: Number(usdNetLots.toFixed(2)) },
+      { bucket: "Metals (XAU/XAG)", lots: Number(metalsNetLots.toFixed(2)) },
+      { bucket: "US Equity Indices", lots: Number(indicesNetLots.toFixed(2)) },
+      { bucket: "Crypto Beta", lots: Number(cryptoNetLots.toFixed(2)) },
+    ];
+  })();
+
+  // Day-by-Day Consistency Breakdown + Max Safe Profit Today
+  const dailyBreakdown = (() => {
+    const map = new Map<string, number>();
+    for (const t of trades) {
+      const d = t.closedAt.slice(0, 10);
+      map.set(d, (map.get(d) ?? 0) + t.netPnl);
+    }
+    const entries = Array.from(map.entries())
+      .map(([day, pnl]) => ({ day, pnl: Number(pnl.toFixed(2)) }))
+      .sort((a, b) => b.day.localeCompare(a.day));
+    const totalPos = Math.max(0, consistency.totalPositiveProfitUsd);
+    // Max profit today such that today / (totalPos + today) <= 0.45  => today <= (0.45 / 0.55) * totalPos
+    const maxSafeProfitToday =
+      totalPos > 0 ? Number(((0.45 / 0.55) * totalPos).toFixed(2)) : Number((active.startingBalance * 0.02).toFixed(2));
+    return { entries: entries.slice(0, 7), maxSafeProfitToday };
+  })();
+
+  // What-if simulator math
+  const simEquity = active.equity - whatIfLossUsd;
+  const simDailyBreach = simEquity <= dd.dailyFloorEquity;
+  const simMaxBreach = simEquity <= dd.maxFloorEquity;
+
+  const handleSavePersonalLimits = () => {
+    const nextPdll = Math.max(0.5, Math.min(active.maxDailyLossPct, Number(pdllPct) || 2.5));
+    const nextPdpt = Math.max(0.5, Math.min(15, Number(pdptPct) || 3));
+    updateProfileSettings({
+      personalDailyLossLimitPct: nextPdll,
+      personalDailyProfitTargetPct: nextPdpt,
+      autoFlattenOnPersonalLimit: autoFlatten,
+    });
+    toast({
+      title: "Personal risk guardrails saved",
+      description: `PDLL ${nextPdll}% · Daily Profit Lock +${nextPdpt}% · Auto-Flatten ${autoFlatten ? "ON" : "OFF"}.`,
+    });
+  };
 
   return (
     <div className="space-y-6">
       <PageHeader
         title="Risk & Exposure Monitor"
-        description="Real-time drawdown utilization, exact symbol-calibrated stop-out exposure, consistency score, and server rollover reset."
+        description="Real-time drawdown protection, personal daily loss locks, correlated beta exposure, what-if stress testing, and consistency audit."
         actions={
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" size="sm" asChild>
@@ -381,246 +873,387 @@ export function RiskDashboardPage() {
       />
       <AccountContextBar />
 
+      {unprotectedPositions.length > 0 ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/50 bg-destructive/10 px-4 py-3 text-xs text-destructive">
+          <div className="flex items-center gap-2 font-semibold">
+            <ShieldAlert className="h-4 w-4 shrink-0" />
+            UNPROTECTED — NO SL: {unprotectedPositions.length} open position(s) (
+            {unprotectedPositions.map((u) => u.pos.symbol).join(", ")}) have uncapped stop-out risk!
+          </div>
+          <Button variant="destructive" size="sm" asChild>
+            <Link href="/trading-positions">Attach Stop Loss Now</Link>
+          </Button>
+        </div>
+      ) : null}
+
+      {newsExposedPositions.length > 0 ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-900 dark:text-amber-200">
+          <div className="flex items-center gap-2">
+            <Flame className="h-4 w-4 shrink-0" />
+            <span>
+              <strong>Imminent News Blackout Exposure:</strong> {newsExposedPositions.length} open
+              position(s) exposed to Tier-1 macro release within 15 min.
+            </span>
+          </div>
+          <Link href="/economic-calendar" className="font-medium underline">
+            Inspect Calendar
+          </Link>
+        </div>
+      ) : null}
+
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <KpiMetricCard
           label="Daily Drawdown Used"
           value={`${dd.dailyUsedPct}%`}
-          hint={`Floor ${formatUsd(dd.dailyFloorEquity)}`}
-          tone={dd.overallStatus === "critical" ? "danger" : "positive"}
+          hint={`Floor ${formatUsd(dd.dailyFloorEquity)} · Reset ${rolloverRemaining}`}
+          tone={dd.dailyUsedPct >= 75 ? "danger" : dd.dailyUsedPct >= 45 ? "warning" : "positive"}
           icon={<Gauge className="h-4 w-4" />}
         />
         <KpiMetricCard
           label="Worst-Case All-Stops Risk"
-          value={formatUsd(totalOpenSlRiskUsd)}
+          value={
+            unprotectedPositions.length > 0 ? "UNCAPPED" : formatUsd(totalOpenSlRiskUsd)
+          }
           hint={
-            worstCaseDailySafe
-              ? `Survives daily floor (${formatUsd(worstCaseEquityAfterStops)})`
-              : `Exceeds daily limit by ${formatUsd(dd.dailyFloorEquity - worstCaseEquityAfterStops)}`
+            unprotectedPositions.length > 0
+              ? `${unprotectedPositions.length} trade(s) missing SL!`
+              : worstCaseDailySafe
+                ? `Survives daily floor (${formatUsd(worstCaseEquityAfterStops)})`
+                : `Exceeds daily limit by ${formatUsd(dd.dailyFloorEquity - worstCaseEquityAfterStops)}`
           }
           tone={worstCaseDailySafe ? "positive" : "danger"}
           icon={<ShieldAlert className="h-4 w-4" />}
         />
         <KpiMetricCard
-          label="Consistency Rule (Max 45%)"
+          label="Consistency Rule (≤ 45%)"
           value={`${consistency.bestDaySharePct}%`}
-          hint={
-            consistency.bestDayDate
-              ? `Best day ${consistency.bestDayDate} (${formatUsd(consistency.bestDayPnlUsd)})`
-              : "No profitable days logged yet"
-          }
+          hint={`Max safe profit today: ${formatUsd(dailyBreakdown.maxSafeProfitToday)}`}
           tone={consistency.passesRule ? "positive" : "warning"}
         />
         <KpiMetricCard
-          label="Rollover Reset (22:00 UTC)"
-          value={rolloverRemaining}
-          hint={`Margin in use ${formatUsd(totalMarginUsd)}`}
+          label="Margin Level %"
+          value={marginLevelPct !== null ? `${marginLevelPct.toLocaleString()}%` : "Flat (∞)"}
+          hint={`Used ${formatUsd(totalMarginUsd)} · Free ${formatUsd(Math.max(0, active.equity - totalMarginUsd))}`}
+          tone={marginLevelPct !== null && marginLevelPct < 300 ? "warning" : "default"}
         />
       </div>
 
+      {/* Personal Daily Loss Limit (PDLL) & Daily Profit Lock + What-If Breach Simulator */}
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Drawdown Buffers</CardTitle>
-            <CardDescription>Hard stop-out triggers immediately on equity touch</CardDescription>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <Lock className="h-4 w-4 text-primary" />
+              Personal Daily Loss Limit (PDLL) &amp; Profit Lock
+            </CardTitle>
+            <CardDescription>
+              TopstepX-style personal soft-circuit breaker tighter than your {active.maxDailyLossPct}% firm limit
+            </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="space-y-1.5">
-              <div className="flex justify-between text-xs">
-                <span>Daily Loss Allowance Used</span>
-                <span className="font-mono font-semibold tabular-nums">
-                  {formatUsd(dd.dailyBufferUsd)} remaining ({dd.dailyUsedPct}% used)
-                </span>
+          <CardContent className="space-y-4 text-xs">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1">
+                <Label htmlFor="pdll-pct" className="text-xs">
+                  Personal Daily Loss Limit (%)
+                </Label>
+                <Input
+                  id="pdll-pct"
+                  type="number"
+                  step="0.25"
+                  min="0.5"
+                  max={active.maxDailyLossPct}
+                  value={pdllPct}
+                  onChange={(e) => setPdllPct(e.target.value)}
+                />
+                <div className="text-[11px] text-muted-foreground">
+                  Soft lock at -{formatUsd((active.dailyStartEquity * (Number(pdllPct) || 2.5)) / 100)}
+                </div>
               </div>
-              <Progress value={dd.dailyUsedPct} className="h-2.5" />
-            </div>
-            <div className="space-y-1.5">
-              <div className="flex justify-between text-xs">
-                <span>Overall Drawdown Allowance Used</span>
-                <span className="font-mono font-semibold tabular-nums">
-                  {formatUsd(dd.maxBufferUsd)} remaining ({dd.maxUsedPct}% used)
-                </span>
+              <div className="space-y-1">
+                <Label htmlFor="pdpt-pct" className="text-xs">
+                  Daily Profit Target Lock (%)
+                </Label>
+                <Input
+                  id="pdpt-pct"
+                  type="number"
+                  step="0.25"
+                  min="0.5"
+                  max="15"
+                  value={pdptPct}
+                  onChange={(e) => setPdptPct(e.target.value)}
+                />
+                <div className="text-[11px] text-muted-foreground">
+                  Lock session at +{formatUsd((active.dailyStartEquity * (Number(pdptPct) || 3)) / 100)}
+                </div>
               </div>
-              <Progress value={dd.maxUsedPct} className="h-2.5" />
             </div>
-            <div className="rounded-lg border border-border bg-muted/40 p-3 text-xs">
-              <div className="flex items-center justify-between font-medium">
-                <span>All-Stops-Hit Survival Check</span>
-                <span
-                  className={
-                    worstCaseDailySafe
-                      ? "font-semibold text-emerald-700 dark:text-emerald-400"
-                      : "font-semibold text-destructive"
-                  }
-                >
-                  {worstCaseDailySafe ? "Protected" : "Over-Exposed"}
-                </span>
+            <div className="flex items-center justify-between rounded-lg border p-3">
+              <div>
+                <div className="font-medium text-foreground">Auto-Flatten on Personal Limit</div>
+                <div className="text-[11px] text-muted-foreground">
+                  Closes positions and locks terminal until 22:00 UTC rollover
+                </div>
               </div>
-              <p className="mt-1 text-muted-foreground">
-                If all {positions.length} active positions hit stop loss simultaneously, equity lands at{" "}
-                <span className="font-mono font-semibold text-foreground">
-                  {formatUsd(worstCaseEquityAfterStops)}
-                </span>{" "}
-                vs daily floor{" "}
-                <span className="font-mono font-semibold text-foreground">
-                  {formatUsd(dd.dailyFloorEquity)}
-                </span>
-                .
-              </p>
+              <Switch
+                checked={autoFlatten}
+                onCheckedChange={setAutoFlatten}
+                aria-label="Toggle auto flatten on personal limit"
+              />
             </div>
+            <Button size="sm" onClick={handleSavePersonalLimits}>
+              Save Personal Risk Guardrails
+            </Button>
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Consistency & Concentration Guard</CardTitle>
+            <CardTitle className="text-base">Interactive Drawdown Breach What-If Simulator</CardTitle>
             <CardDescription>
-              Single-day share capped at {consistency.maxAllowedSharePct}% of total positive profit
+              Slide a hypothetical adverse loss to inspect exact breach trigger distance
             </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="space-y-1.5">
-              <div className="flex justify-between text-xs">
-                <span>Best-Day Share of Cumulative Realized Profit</span>
-                <span className="font-mono font-semibold tabular-nums">
-                  {consistency.bestDaySharePct}% / {consistency.maxAllowedSharePct}%
+          <CardContent className="space-y-4 text-xs">
+            <div className="space-y-2">
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Simulated Additional Intraday Loss</span>
+                <span className="font-mono font-semibold text-destructive">
+                  -{formatUsd(whatIfLossUsd)}
                 </span>
               </div>
-              <Progress value={Math.min(100, consistency.bestDaySharePct)} className="h-2.5" />
+              <Slider
+                min={0}
+                max={Math.max(2000, Math.round(dd.maxBufferUsd * 1.15))}
+                step={100}
+                value={[whatIfLossUsd]}
+                onValueChange={(vals) => setWhatIfLossUsd(vals[0] ?? 0)}
+              />
             </div>
-            <div className="grid grid-cols-2 gap-3 text-xs">
-              <div className="rounded-lg border border-border/80 p-3">
-                <div className="text-muted-foreground">Best Single Day</div>
-                <div className="mt-1 font-mono text-sm font-semibold tabular-nums">
-                  {formatUsd(consistency.bestDayPnlUsd)}
-                </div>
-                <div className="text-[11px] text-muted-foreground">
-                  {consistency.bestDayDate ?? "—"}
-                </div>
+            <div className="grid grid-cols-3 gap-2">
+              <div className="rounded-lg border p-2.5">
+                <div className="text-[11px] text-muted-foreground">Resulting Equity</div>
+                <div className="mt-0.5 font-mono text-sm font-semibold">{formatUsd(simEquity)}</div>
               </div>
-              <div className="rounded-lg border border-border/80 p-3">
-                <div className="text-muted-foreground">Compliance Standing</div>
+              <div className="rounded-lg border p-2.5">
+                <div className="text-[11px] text-muted-foreground">Daily Floor</div>
                 <div
-                  className={`mt-1 text-sm font-semibold ${
-                    consistency.passesRule
-                      ? "text-emerald-700 dark:text-emerald-400"
-                      : "text-amber-700 dark:text-amber-400"
+                  className={`mt-0.5 font-mono text-sm font-semibold ${
+                    simDailyBreach ? "text-destructive" : "text-emerald-700 dark:text-emerald-400"
                   }`}
                 >
-                  {consistency.passesRule ? "Compliant" : "Needs Smoothing"}
-                </div>
-                <div className="text-[11px] text-muted-foreground">
-                  {consistency.passesRule
-                    ? "Cleared for payout cycle"
-                    : `Need +${formatUsd(consistency.additionalProfitNeededUsd)} balanced gain`}
+                  {simDailyBreach ? "BREACHED" : "Safe"}
                 </div>
               </div>
+              <div className="rounded-lg border p-2.5">
+                <div className="text-[11px] text-muted-foreground">Max DD Floor</div>
+                <div
+                  className={`mt-0.5 font-mono text-sm font-semibold ${
+                    simMaxBreach ? "text-destructive" : "text-emerald-700 dark:text-emerald-400"
+                  }`}
+                >
+                  {simMaxBreach ? "BREACHED" : "Safe"}
+                </div>
+              </div>
+            </div>
+            <div className="rounded-lg border bg-muted/30 p-2.5 text-muted-foreground">
+              {simDailyBreach || simMaxBreach ? (
+                <span className="font-medium text-destructive">
+                  Hard breach triggered: {simDailyBreach ? "Daily Loss Limit" : "Max Overall Drawdown"}{" "}
+                  hit first at {formatUsd(Math.max(dd.dailyFloorEquity, dd.maxFloorEquity))}.
+                </span>
+              ) : (
+                <span>
+                  Account survives with{" "}
+                  <strong className="font-mono text-foreground">
+                    {formatUsd(simEquity - dd.dailyFloorEquity)}
+                  </strong>{" "}
+                  daily headroom remaining.
+                </span>
+              )}
             </div>
           </CardContent>
         </Card>
       </div>
 
+      {/* Correlated Exposure + Consistency Day-by-Day */}
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Correlated Exposure Breakdown</CardTitle>
+            <CardDescription>Net directional lot exposure across macro beta buckets</CardDescription>
+          </CardHeader>
+          <CardContent className="grid grid-cols-2 gap-3 text-xs">
+            {correlatedExposure.map((item) => (
+              <div key={item.bucket} className="rounded-lg border p-3">
+                <div className="text-muted-foreground">{item.bucket}</div>
+                <div
+                  className={`mt-1 font-mono text-base font-semibold tabular-nums ${
+                    item.lots > 0
+                      ? "text-emerald-700 dark:text-emerald-400"
+                      : item.lots < 0
+                        ? "text-destructive"
+                        : "text-muted-foreground"
+                  }`}
+                >
+                  {item.lots > 0 ? `+${item.lots}L Long` : item.lots < 0 ? `${item.lots}L Short` : "0.00L Flat"}
+                </div>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Consistency Day-by-Day Breakdown</CardTitle>
+            <CardDescription>
+              Best day {consistency.bestDaySharePct}% / 45% cap · Max safe profit today:{" "}
+              <strong className="font-mono text-foreground">
+                {formatUsd(dailyBreakdown.maxSafeProfitToday)}
+              </strong>
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-2 text-xs">
+            {dailyBreakdown.entries.length === 0 ? (
+              <p className="text-muted-foreground">No closed trading days recorded yet.</p>
+            ) : (
+              dailyBreakdown.entries.map((d) => {
+                const share =
+                  consistency.totalPositiveProfitUsd > 0 && d.pnl > 0
+                    ? Number(((d.pnl / consistency.totalPositiveProfitUsd) * 100).toFixed(1))
+                    : 0;
+                const exceeds = share > 45;
+                return (
+                  <div key={d.day} className="space-y-1">
+                    <div className="flex justify-between font-mono">
+                      <span>{d.day}</span>
+                      <span
+                        className={
+                          d.pnl >= 0 ? "text-emerald-700 dark:text-emerald-400" : "text-destructive"
+                        }
+                      >
+                        {formatUsd(d.pnl, true)} ({share}%)
+                      </span>
+                    </div>
+                    <Progress value={Math.min(100, share)} className={`h-1.5 ${exceeds ? "bg-destructive/20" : ""}`} />
+                  </div>
+                );
+              })
+            )}
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Open Exposure Table with Actionable BE / Close / Terminal Controls */}
       <Card>
         <CardHeader>
           <CardTitle className="text-base">Open Exposure by Position ({positionRisks.length})</CardTitle>
-          <CardDescription>Exact symbol-adjusted SL dollar exposure and margin allocation</CardDescription>
+          <CardDescription>
+            Exact SL risk with immediate risk-reduction actions (BE / Close / Terminal)
+          </CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="overflow-x-auto">
           {positionRisks.length === 0 ? (
             <p className="py-6 text-center text-sm text-muted-foreground">
               Account {active.id} is currently 100% flat with zero open market exposure.
             </p>
           ) : (
-            <>
-              <div className="hidden md:block">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Symbol</TableHead>
-                      <TableHead>Side</TableHead>
-                      <TableHead>Lots</TableHead>
-                      <TableHead>SL Distance</TableHead>
-                      <TableHead>Stop-Out Risk</TableHead>
-                      <TableHead>Margin Used</TableHead>
-                      <TableHead className="text-right">Floating P&amp;L</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {positionRisks.map(({ pos, metrics }) => (
-                      <TableRow key={pos.id}>
-                        <TableCell className="font-mono font-semibold">{pos.symbol}</TableCell>
-                        <TableCell>
-                          <span
-                            className={`text-xs font-semibold ${
-                              pos.side === "BUY"
-                                ? "text-emerald-700 dark:text-emerald-400"
-                                : "text-destructive"
-                            }`}
-                          >
-                            {pos.side}
-                          </span>
-                        </TableCell>
-                        <TableCell className="font-mono tabular-nums">{pos.lots.toFixed(2)}</TableCell>
-                        <TableCell className="font-mono text-xs tabular-nums">
-                          {pos.stopLoss > 0 ? `${metrics.slPips} pips` : "No SL"}
-                        </TableCell>
-                        <TableCell className="font-mono text-xs tabular-nums">
-                          {pos.stopLoss > 0 ? formatUsd(metrics.riskUsd) : "Uncapped"}
-                        </TableCell>
-                        <TableCell className="font-mono text-xs tabular-nums">
-                          {formatUsd(metrics.marginRequiredUsd)}
-                        </TableCell>
-                        <TableCell
-                          className={`text-right font-mono font-semibold tabular-nums ${
-                            pos.unrealizedPnl >= 0
-                              ? "text-emerald-700 dark:text-emerald-400"
-                              : "text-destructive"
-                          }`}
-                        >
-                          {formatUsd(pos.unrealizedPnl, true)}
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
-              <div className="space-y-3 md:hidden">
-                {positionRisks.map(({ pos, metrics }) => (
-                  <div
-                    key={pos.id}
-                    className="space-y-2 rounded-xl border border-border/80 bg-muted/20 p-3.5 text-xs"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <span className="font-mono text-sm font-semibold">{pos.symbol}</span>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Symbol</TableHead>
+                  <TableHead>Side / Lots</TableHead>
+                  <TableHead>SL Distance</TableHead>
+                  <TableHead>Stop-Out Risk</TableHead>
+                  <TableHead>Margin Used</TableHead>
+                  <TableHead className="text-right">Floating P&amp;L</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {positionRisks.map(({ pos, metrics, hasSl }) => {
+                  const canBe = pos.unrealizedPnl > 0 && pos.stopLoss !== pos.openPrice;
+                  return (
+                    <TableRow key={pos.id} className={!hasSl ? "bg-destructive/[0.04]" : undefined}>
+                      <TableCell className="font-mono font-semibold">{pos.symbol}</TableCell>
+                      <TableCell className="text-xs font-semibold">
                         <span
-                          className={`font-semibold ${
+                          className={
                             pos.side === "BUY"
                               ? "text-emerald-700 dark:text-emerald-400"
                               : "text-destructive"
-                          }`}
+                          }
                         >
-                          {pos.side} {pos.lots.toFixed(2)}L
-                        </span>
-                      </div>
-                      <span
-                        className={`font-mono text-sm font-semibold tabular-nums ${
+                          {pos.side}
+                        </span>{" "}
+                        <span className="font-mono">{pos.lots.toFixed(2)}L</span>
+                      </TableCell>
+                      <TableCell className="font-mono text-xs tabular-nums">
+                        {hasSl ? (
+                          `${metrics.slPips} pips`
+                        ) : (
+                          <Badge variant="destructive" className="text-[10px]">
+                            UNPROTECTED — NO SL
+                          </Badge>
+                        )}
+                      </TableCell>
+                      <TableCell className="font-mono text-xs tabular-nums">
+                        {hasSl ? (
+                          formatUsd(metrics.riskUsd)
+                        ) : (
+                          <span className="font-semibold text-destructive">UNCAPPED</span>
+                        )}
+                      </TableCell>
+                      <TableCell className="font-mono text-xs tabular-nums">
+                        {formatUsd(metrics.marginRequiredUsd)}
+                      </TableCell>
+                      <TableCell
+                        className={`text-right font-mono font-semibold tabular-nums ${
                           pos.unrealizedPnl >= 0
                             ? "text-emerald-700 dark:text-emerald-400"
                             : "text-destructive"
                         }`}
                       >
                         {formatUsd(pos.unrealizedPnl, true)}
-                      </span>
-                    </div>
-                    <div className="grid grid-cols-3 gap-2 font-mono text-[11px] text-muted-foreground tabular-nums">
-                      <div>SL: {pos.stopLoss > 0 ? `${metrics.slPips}p` : "None"}</div>
-                      <div>Risk: {pos.stopLoss > 0 ? formatUsd(metrics.riskUsd) : "Uncapped"}</div>
-                      <div className="text-right">Margin: {formatUsd(metrics.marginRequiredUsd)}</div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </>
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <div className="flex justify-end gap-1">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="h-7 px-2 text-xs"
+                            disabled={!canBe}
+                            title={canBe ? "Move SL to breakeven" : "Must be in profit for BE"}
+                            onClick={() => {
+                              const moved = movePositionToBreakeven(pos.id);
+                              if (moved) toast({ title: `SL moved to BE (${moved.openPrice})` });
+                            }}
+                          >
+                            BE
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="h-7 px-2 text-xs"
+                            onClick={() => {
+                              const closed = partialClosePosition(pos.id, 1);
+                              toast({
+                                title: `Closed ${pos.symbol}`,
+                                description: closed ? formatUsd(closed.netPnl, true) : undefined,
+                              });
+                            }}
+                          >
+                            Close
+                          </Button>
+                          <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" asChild>
+                            <Link href={`/web-terminal?symbol=${pos.symbol}`}>Terminal</Link>
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
           )}
         </CardContent>
       </Card>
@@ -628,25 +1261,288 @@ export function RiskDashboardPage() {
   );
 }
 
+/* ========================================================================== */
+/* 3. PERFORMANCE ANALYTICS PAGE                                              */
+/* ========================================================================== */
+
+function AnalyticsEquityBalanceSvg({
+  data,
+  maxFloor,
+  profitTargetEquity,
+}: {
+  data: Array<{ day: string; equity: number; balance: number }>;
+  maxFloor: number;
+  profitTargetEquity?: number;
+}) {
+  if (data.length === 0) {
+    return <div className="py-12 text-center text-xs text-muted-foreground">No equity data.</div>;
+  }
+  const width = 560;
+  const height = 225;
+  const padL = 62;
+  const padR = 14;
+  const padT = 16;
+  const padB = 26;
+  const plotW = width - padL - padR;
+  const plotH = height - padT - padB;
+
+  const vals = [
+    ...data.flatMap((d) => [d.equity, d.balance]),
+    maxFloor,
+    ...(profitTargetEquity ? [profitTargetEquity] : []),
+  ];
+  const minY = Math.min(...vals) - 250;
+  const maxY = Math.max(...vals) + 250;
+  const span = Math.max(400, maxY - minY);
+
+  const xOf = (i: number) =>
+    data.length === 1 ? padL + plotW / 2 : padL + (i / (data.length - 1)) * plotW;
+  const yOf = (v: number) => padT + ((maxY - v) / span) * plotH;
+
+  const eqPath = data.map((d, i) => `${i === 0 ? "M" : "L"}${xOf(i)},${yOf(d.equity)}`).join(" ");
+  const balPath = data.map((d, i) => `${i === 0 ? "M" : "L"}${xOf(i)},${yOf(d.balance)}`).join(" ");
+
+  return (
+    <svg viewBox={`0 0 ${width} ${height}`} className="h-[225px] w-full overflow-visible">
+      {[maxY, (maxY + minY) / 2, minY].map((t, idx) => (
+        <g key={idx}>
+          <line x1={padL} x2={width - padR} y1={yOf(t)} y2={yOf(t)} stroke="var(--border)" strokeDasharray="2 3" />
+          <text x={padL - 8} y={yOf(t) + 3} textAnchor="end" className="fill-muted-foreground text-[10px] font-mono">
+            ${Math.round(t).toLocaleString()}
+          </text>
+        </g>
+      ))}
+      <line x1={padL} x2={width - padR} y1={yOf(maxFloor)} y2={yOf(maxFloor)} stroke="#ef4444" strokeDasharray="4 4" strokeWidth="1.25" />
+      {profitTargetEquity ? (
+        <line x1={padL} x2={width - padR} y1={yOf(profitTargetEquity)} y2={yOf(profitTargetEquity)} stroke="#10b981" strokeDasharray="4 4" strokeWidth="1.25" />
+      ) : null}
+      <path d={balPath} fill="none" stroke="#0ea5e9" strokeWidth="1.6" strokeDasharray="5 3" />
+      <path d={eqPath} fill="none" stroke="#10b981" strokeWidth="2.2" />
+      {data.map((pt, i) => (
+        <text
+          key={`${pt.day}-${i}`}
+          x={xOf(i)}
+          y={height - 6}
+          textAnchor="middle"
+          className="fill-muted-foreground text-[10px]"
+        >
+          {data.length <= 7 || i === 0 || i === data.length - 1 || i % 2 === 0 ? pt.day : ""}
+        </text>
+      ))}
+    </svg>
+  );
+}
+
+function SymbolPolarityBarSvg({ items }: { items: Array<{ symbol: string; netPnl: number }> }) {
+  if (items.length === 0) {
+    return <div className="py-12 text-center text-xs text-muted-foreground">No instruments yet.</div>;
+  }
+  const width = 520;
+  const height = 220;
+  const padL = 56;
+  const padR = 12;
+  const padT = 16;
+  const padB = 34;
+  const plotW = width - padL - padR;
+  const plotH = height - padT - padB;
+  const maxV = Math.max(100, ...items.map((i) => i.netPnl));
+  const minV = Math.min(0, ...items.map((i) => i.netPnl));
+  const span = Math.max(100, maxV - minV);
+  const yOf = (v: number) => padT + ((maxV - v) / span) * plotH;
+  const zeroY = yOf(0);
+  const step = plotW / items.length;
+  const bw = Math.min(42, Math.max(14, step * 0.6));
+
+  return (
+    <svg viewBox={`0 0 ${width} ${height}`} className="h-[220px] w-full overflow-visible">
+      <line x1={padL} x2={width - padR} y1={zeroY} y2={zeroY} stroke="var(--foreground)" strokeOpacity="0.35" />
+      <text x={padL - 6} y={zeroY + 3} textAnchor="end" className="fill-muted-foreground text-[10px] font-mono">
+        $0
+      </text>
+      {items.map((item, idx) => {
+        const cx = padL + idx * step + step / 2;
+        const valY = yOf(item.netPnl);
+        const top = item.netPnl >= 0 ? valY : zeroY;
+        const h = Math.max(2, Math.abs(valY - zeroY));
+        return (
+          <g key={item.symbol}>
+            <rect
+              x={cx - bw / 2}
+              y={top}
+              width={bw}
+              height={h}
+              rx={3}
+              fill={item.netPnl >= 0 ? "#10b981" : "#ef4444"}
+            />
+            <text x={cx} y={height - 10} textAnchor="middle" className="fill-muted-foreground text-[10px] font-mono">
+              {item.symbol}
+            </text>
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
+
 export function PerformanceAnalyticsPage() {
   const store = useTraderStore();
   const active = getActiveAccount(store);
-  const trades = store.closedTrades.filter((t) => t.accountId === active.id);
+  const [symbolFilter, setSymbolFilter] = useState("ALL");
+  const [sessionFilter, setSessionFilter] = useState("ALL");
+
+  const accountTrades = store.closedTrades.filter((t) => t.accountId === active.id);
+  const allSymbols = Array.from(new Set(accountTrades.map((t) => t.symbol)));
+  const allSessions = Array.from(
+    new Set(
+      accountTrades
+        .map((t) => t.session)
+        .filter((s): s is NonNullable<typeof s> => Boolean(s)),
+    ),
+  );
+
+  const trades = accountTrades.filter((t) => {
+    if (symbolFilter !== "ALL" && t.symbol !== symbolFilter) return false;
+    if (sessionFilter !== "ALL" && (t.session ?? "") !== sessionFilter) return false;
+    return true;
+  });
+
   const perf = summarizeTradePerformance(trades);
   const consistency = evaluateConsistencyRule(trades, 45);
   const ddSeries = buildEquityDrawdownSeries(active.equitySeries);
   const maxHistoricalDdPct = ddSeries.reduce((m, pt) => Math.max(m, pt.drawdownPct), 0);
+  const headroom = computeDrawdownHeadroom({
+    startingBalance: active.startingBalance,
+    balance: active.balance,
+    equity: active.equity,
+    dailyStartEquity: active.dailyStartEquity,
+    maxDailyLossPct: active.maxDailyLossPct,
+    maxDrawdownPct: active.maxDrawdownPct,
+    profitTargetPct: active.profitTargetPct,
+    trailingDrawdown: active.trailingDrawdown,
+    highWaterMarkEquity: active.highWaterMarkEquity,
+  });
 
-  const exportCsv = () => {
-    const header = "Symbol,Trades,Wins,WinRatePct,NetPnL\n";
-    const rows = perf.bySymbol
-      .map((s) => [s.symbol, s.trades, s.wins, s.winRatePct, s.netPnl].join(","))
+  // Institutional Quant Metrics (Sharpe, Sortino, Recovery Factor, Payoff Ratio, Z-Score, Fees Drag)
+  const quantMetrics = (() => {
+    const returns = trades.map((t) => t.netPnl / Math.max(1, active.startingBalance));
+    const n = returns.length;
+    const mean = n > 0 ? returns.reduce((s, r) => s + r, 0) / n : 0;
+    const variance =
+      n > 1 ? returns.reduce((s, r) => s + (r - mean) ** 2, 0) / (n - 1) : 0;
+    const std = Math.sqrt(variance);
+    const downReturns = returns.filter((r) => r < 0);
+    const downVar =
+      downReturns.length > 0
+        ? downReturns.reduce((s, r) => s + r * r, 0) / downReturns.length
+        : 0;
+    const downStd = Math.sqrt(downVar);
+
+    const sharpe = std > 0 ? Number(((mean / std) * Math.sqrt(252)).toFixed(2)) : 0;
+    const sortino = downStd > 0 ? Number(((mean / downStd) * Math.sqrt(252)).toFixed(2)) : 0;
+    const maxDdUsd = (maxHistoricalDdPct / 100) * active.startingBalance;
+    const recoveryFactor =
+      maxDdUsd > 0 ? Number((perf.netPnlUsd / maxDdUsd).toFixed(2)) : perf.netPnlUsd > 0 ? 9.9 : 0;
+    const payoffRatio =
+      Math.abs(perf.avgLossUsd) > 0
+        ? Number((perf.avgWinUsd / Math.abs(perf.avgLossUsd)).toFixed(2))
+        : 0;
+    const feesDragUsd = Number(
+      trades.reduce((s, t) => s + Math.abs(t.commissionUsd) + Math.abs(t.swapUsd), 0).toFixed(2),
+    );
+
+    // Wald-Wolfowitz Z-Score for streak dependency
+    let zScore = 0;
+    if (perf.wins > 0 && perf.losses > 0 && n >= 4) {
+      let runs = 1;
+      for (let i = 1; i < n; i += 1) {
+        if ((trades[i].netPnl >= 0) !== (trades[i - 1].netPnl >= 0)) runs += 1;
+      }
+      const p = 2 * perf.wins * perf.losses;
+      const denom = Math.sqrt((p * (p - n)) / (n * n * (n - 1)));
+      if (denom > 0) zScore = Number(((n * (runs - 0.5) - p) / denom).toFixed(2));
+    }
+
+    return { sharpe, sortino, recoveryFactor, payoffRatio, zScore, feesDragUsd };
+  })();
+
+  // R-Multiple Distribution Histogram
+  const rHistogram = (() => {
+    const buckets = [
+      { label: "≤ -1R", count: 0, positive: false },
+      { label: "-1..0R", count: 0, positive: false },
+      { label: "0..1R", count: 0, positive: true },
+      { label: "1..2R", count: 0, positive: true },
+      { label: "2..3R", count: 0, positive: true },
+      { label: "> 3R", count: 0, positive: true },
+    ];
+    for (const t of trades) {
+      const r = t.rMultiple ?? 0;
+      if (r <= -1) buckets[0].count += 1;
+      else if (r < 0) buckets[1].count += 1;
+      else if (r < 1) buckets[2].count += 1;
+      else if (r < 2) buckets[3].count += 1;
+      else if (r < 3) buckets[4].count += 1;
+      else buckets[5].count += 1;
+    }
+    return buckets;
+  })();
+
+  // Weekday x Session Heatmap
+  const weekdaySessionHeatmap = (() => {
+    const days = ["Mon", "Tue", "Wed", "Thu", "Fri"] as const;
+    const sessions = ["Asian", "London", "New York"] as const;
+    const grid = new Map<string, { pnl: number; count: number }>();
+
+    for (const t of trades) {
+      const dt = new Date(t.closedAt);
+      if (Number.isNaN(dt.getTime())) continue;
+      const dow = dt.getUTCDay();
+      const dayLbl = days[dow - 1];
+      if (!dayLbl) continue;
+      const rawSess = (t.session ?? "New York").toLowerCase();
+      const sessLbl = rawSess.includes("asia") || rawSess.includes("tokyo")
+        ? "Asian"
+        : rawSess.includes("london")
+          ? "London"
+          : "New York";
+      const key = `${dayLbl}:${sessLbl}`;
+      const curr = grid.get(key) ?? { pnl: 0, count: 0 };
+      curr.pnl += t.netPnl;
+      curr.count += 1;
+      grid.set(key, curr);
+    }
+    return { days, sessions, grid };
+  })();
+
+  const exportFullCsv = () => {
+    const header =
+      "TradeID,Symbol,Side,Lots,Entry,Exit,Pips,Commission,Swap,NetPnL,RMultiple,DurationMins,Session,Setup,ClosedAt\n";
+    const rows = trades
+      .map((t) =>
+        [
+          t.id,
+          t.symbol,
+          t.side,
+          t.lots,
+          t.entryPrice,
+          t.exitPrice,
+          t.pips,
+          t.commissionUsd,
+          t.swapUsd,
+          t.netPnl,
+          t.rMultiple ?? "",
+          t.durationMins ?? "",
+          t.session ?? "",
+          `"${t.setupTag.replaceAll('"', '""')}"`,
+          t.closedAt,
+        ].join(","),
+      )
       .join("\n");
     const blob = new Blob([header + rows], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = `${active.id}-performance-breakdown.csv`;
+    link.download = `${active.id}-full-analytics-trades.csv`;
     link.click();
     URL.revokeObjectURL(url);
   };
@@ -655,56 +1551,88 @@ export function PerformanceAnalyticsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Performance Analytics"
-        description="Statistical edge, HWM drawdown telemetry, Long vs Short attribution, session breakdown, and consistency score."
+        description="Institutional edge telemetry: Equity vs Balance, Sharpe/Sortino, R-distribution, Weekday × Session heatmap, and full trade CSV."
         actions={
-          <Button variant="outline" size="sm" onClick={exportCsv}>
-            <Download className="mr-1.5 h-4 w-4" />
-            Export Summary CSV
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Select value={symbolFilter} onValueChange={setSymbolFilter}>
+              <SelectTrigger className="w-32 h-8 text-xs" aria-label="Filter analytics by symbol">
+                <SelectValue placeholder="Symbol" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">All Symbols</SelectItem>
+                {allSymbols.map((s) => (
+                  <SelectItem key={s} value={s}>
+                    {s}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Select value={sessionFilter} onValueChange={setSessionFilter}>
+              <SelectTrigger className="w-36 h-8 text-xs" aria-label="Filter analytics by session">
+                <SelectValue placeholder="Session" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">All Sessions</SelectItem>
+                {allSessions.map((s) => (
+                  <SelectItem key={s} value={s}>
+                    {s}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Button variant="outline" size="sm" onClick={exportFullCsv}>
+              <Download className="mr-1.5 h-4 w-4" />
+              Export Full Trade CSV
+            </Button>
+          </div>
         }
       />
       <AccountContextBar />
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <KpiMetricCard
-          label="Win Rate"
+          label="Win Rate & Streaks"
           value={`${perf.winRatePct}%`}
-          hint={`${perf.wins}W / ${perf.losses}L (${perf.totalTrades} trades)`}
-          tone="positive"
+          hint={`${perf.wins}W/${perf.losses}L · Max ${perf.maxConsecutiveWins}W / ${perf.maxConsecutiveLosses}L`}
+          tone={perf.winRatePct >= 50 ? "positive" : "default"}
         />
         <KpiMetricCard
-          label="Profit Factor"
-          value={perf.profitFactor.toFixed(2)}
-          hint={`Avg Win ${formatUsd(perf.avgWinUsd)} · Avg Loss ${formatUsd(perf.avgLossUsd)}`}
+          label="Profit Factor / Payoff"
+          value={`${perf.profitFactor.toFixed(2)} · ${quantMetrics.payoffRatio}:1`}
+          hint={`Best ${formatUsd(perf.largestWinUsd, true)} · Worst ${formatUsd(perf.largestLossUsd, true)}`}
+          tone={perf.profitFactor >= 1.5 ? "positive" : "default"}
         />
         <KpiMetricCard
-          label="Expectancy / Trade"
+          label="Sharpe / Sortino"
+          value={`${quantMetrics.sharpe} / ${quantMetrics.sortino}`}
+          hint={`Recovery ${quantMetrics.recoveryFactor}x · Z-Score ${quantMetrics.zScore}`}
+          tone={quantMetrics.sharpe >= 1 ? "positive" : "default"}
+        />
+        <KpiMetricCard
+          label="Expectancy & Fee Drag"
           value={formatUsd(perf.expectancyUsd, true)}
-          hint={`Avg R-Multiple: ${perf.avgRMultiple}R`}
+          hint={`Avg ${perf.avgRMultiple}R · Hold ${perf.avgDurationMins}m · Fees ${formatUsd(quantMetrics.feesDragUsd)}`}
           tone={perf.expectancyUsd >= 0 ? "positive" : "danger"}
-        />
-        <KpiMetricCard
-          label="Peak Drawdown & Streak"
-          value={`-${maxHistoricalDdPct.toFixed(2)}%`}
-          hint={`Max win streak: ${perf.maxConsecutiveWins} · Avg hold ${perf.avgDurationMins}m`}
-          tone={maxHistoricalDdPct <= 2 ? "positive" : "default"}
         />
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Equity Trajectory</CardTitle>
-            <CardDescription>Mark-to-market equity growth vs high-water mark</CardDescription>
+            <CardTitle className="text-base">Equity vs Balance + Guardrail Floors</CardTitle>
+            <CardDescription>
+              Solid green = Equity · Dashed blue = Balance · Dashed red = Max DD Floor
+            </CardDescription>
           </CardHeader>
           <CardContent>
-            <AreaSeries
+            <AnalyticsEquityBalanceSvg
               data={active.equitySeries}
-              xKey="day"
-              yKey="equity"
-              color="#4a7c59"
-              height={230}
-              formatValue={(v) => `$${Number(v).toLocaleString()}`}
+              maxFloor={headroom.maxFloorEquity}
+              profitTargetEquity={
+                active.profitTargetPct > 0
+                  ? active.startingBalance * (1 + active.profitTargetPct / 100)
+                  : undefined
+              }
             />
           </CardContent>
         </Card>
@@ -712,7 +1640,9 @@ export function PerformanceAnalyticsPage() {
         <Card>
           <CardHeader>
             <CardTitle className="text-base">Drawdown % Under High-Water Mark</CardTitle>
-            <CardDescription>Peak-to-trough equity excursion by reporting period</CardDescription>
+            <CardDescription>
+              Peak historical drawdown: -{maxHistoricalDdPct.toFixed(2)}%
+            </CardDescription>
           </CardHeader>
           <CardContent>
             <BarSeries
@@ -720,7 +1650,7 @@ export function PerformanceAnalyticsPage() {
               xKey="day"
               yKey="drawdownPct"
               color="#b45309"
-              height={230}
+              height={225}
               formatValue={(v) => `${Number(v).toFixed(2)}%`}
             />
           </CardContent>
@@ -730,24 +1660,90 @@ export function PerformanceAnalyticsPage() {
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Net P&amp;L by Instrument</CardTitle>
-            <CardDescription>Realized dollar attribution across symbols</CardDescription>
+            <CardTitle className="text-base">Net P&amp;L by Instrument (Polarity Colored)</CardTitle>
+            <CardDescription>Green = profitable instrument · Red = net drag</CardDescription>
           </CardHeader>
           <CardContent>
-            <BarSeries
-              data={perf.bySymbol.map((s) => ({ symbol: s.symbol, netPnl: s.netPnl }))}
-              xKey="symbol"
-              yKey="netPnl"
-              color="#705c30"
-              height={220}
-              formatValue={(v) => `$${Number(v).toLocaleString()}`}
-            />
+            <SymbolPolarityBarSvg items={perf.bySymbol} />
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Session & Directional Attribution</CardTitle>
+            <CardTitle className="text-base">R-Multiple Distribution Histogram</CardTitle>
+            <CardDescription>
+              Payoff skew across {trades.length} closed executions
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {rHistogram.map((b) => {
+              const maxCount = Math.max(1, ...rHistogram.map((x) => x.count));
+              const widthPct = Math.round((b.count / maxCount) * 100);
+              return (
+                <div key={b.label} className="flex items-center gap-3 text-xs">
+                  <span className="w-16 font-mono text-muted-foreground">{b.label}</span>
+                  <div className="flex-1 h-4 rounded bg-muted overflow-hidden">
+                    <div
+                      className={`h-full rounded ${b.positive ? "bg-emerald-500/80" : "bg-destructive/80"}`}
+                      style={{ width: `${widthPct}%` }}
+                    />
+                  </div>
+                  <span className="w-8 text-right font-mono font-semibold">{b.count}</span>
+                </div>
+              );
+            })}
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Weekday x Session Heatmap + Directional Attribution */}
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Weekday × Session Performance Heatmap</CardTitle>
+            <CardDescription>Realized P&amp;L across Mon–Fri and global liquidity sessions</CardDescription>
+          </CardHeader>
+          <CardContent className="overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Day</TableHead>
+                  {weekdaySessionHeatmap.sessions.map((s) => (
+                    <TableHead key={s} className="text-center">
+                      {s}
+                    </TableHead>
+                  ))}
+                </TableRow>
+              </TableHeader>
+              <TableBody className="text-xs font-mono">
+                {weekdaySessionHeatmap.days.map((d) => (
+                  <TableRow key={d}>
+                    <TableCell className="font-sans font-semibold">{d}</TableCell>
+                    {weekdaySessionHeatmap.sessions.map((s) => {
+                      const cell = weekdaySessionHeatmap.grid.get(`${d}:${s}`);
+                      const tone = !cell
+                        ? "bg-muted/20 text-muted-foreground"
+                        : cell.pnl > 0
+                          ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 font-semibold"
+                          : "bg-destructive/15 text-destructive font-semibold";
+                      return (
+                        <TableCell key={s} className="p-1.5 text-center">
+                          <div className={`rounded-md px-2 py-1.5 ${tone}`}>
+                            {cell ? `${formatUsd(cell.pnl, true)} (${cell.count})` : "—"}
+                          </div>
+                        </TableCell>
+                      );
+                    })}
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Session &amp; Directional Attribution</CardTitle>
             <CardDescription>
               Best-day share: {consistency.bestDaySharePct}% (
               {consistency.passesRule ? "Within 45% consistency cap" : "Exceeds 45% cap"})
@@ -760,7 +1756,11 @@ export function PerformanceAnalyticsPage() {
                 <div className="mt-1 font-serif text-lg font-semibold tabular-nums">
                   {perf.longWinRatePct}% WR
                 </div>
-                <div className="font-mono text-xs tabular-nums text-emerald-700 dark:text-emerald-400">
+                <div
+                  className={`font-mono text-xs tabular-nums ${
+                    perf.longPnlUsd >= 0 ? "text-emerald-700 dark:text-emerald-400" : "text-destructive"
+                  }`}
+                >
                   {formatUsd(perf.longPnlUsd, true)}
                 </div>
               </div>
@@ -769,12 +1769,15 @@ export function PerformanceAnalyticsPage() {
                 <div className="mt-1 font-serif text-lg font-semibold tabular-nums">
                   {perf.shortWinRatePct}% WR
                 </div>
-                <div className="font-mono text-xs tabular-nums text-muted-foreground">
+                <div
+                  className={`font-mono text-xs tabular-nums ${
+                    perf.shortPnlUsd >= 0 ? "text-emerald-700 dark:text-emerald-400" : "text-destructive"
+                  }`}
+                >
                   {formatUsd(perf.shortPnlUsd, true)}
                 </div>
               </div>
             </div>
-
             <Table>
               <TableHeader>
                 <TableRow>
@@ -790,7 +1793,11 @@ export function PerformanceAnalyticsPage() {
                     <TableCell className="font-medium">{s.session}</TableCell>
                     <TableCell className="font-mono tabular-nums">{s.trades}</TableCell>
                     <TableCell className="font-mono tabular-nums">{s.winRatePct}%</TableCell>
-                    <TableCell className="text-right font-mono font-semibold tabular-nums">
+                    <TableCell
+                      className={`text-right font-mono font-semibold tabular-nums ${
+                        s.netPnl >= 0 ? "text-emerald-700 dark:text-emerald-400" : "text-destructive"
+                      }`}
+                    >
                       {formatUsd(s.netPnl, true)}
                     </TableCell>
                   </TableRow>
@@ -804,44 +1811,93 @@ export function PerformanceAnalyticsPage() {
   );
 }
 
+/* ========================================================================== */
+/* 4. TRADING CALENDAR PAGE                                                   */
+/* ========================================================================== */
+
+const WEEKDAY_SHORT = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;
+
 export function TradingCalendarPage() {
   const store = useTraderStore();
   const active = getActiveAccount(store);
   const trades = store.closedTrades.filter((t) => t.accountId === active.id);
   const latest = useMemo(() => resolveLatestTradeMonth(trades), [trades]);
+  const consistency = useMemo(() => evaluateConsistencyRule(trades, 45), [trades]);
 
-  const [cursor, setCursor] = useState<{ year: number; month: number }>({
-    year: latest.year,
-    month: latest.month,
-  });
-  const [selectedDayKey, setSelectedDayKey] = useState<string | null>(latest.latestDayKey);
-  const [trackedAccountId, setTrackedAccountId] = useState(active.id);
+  // Derived cleanly without synchronous setState during render!
+  const [cursorState, setCursorState] = useState<{
+    accountId: string;
+    year: number;
+    month: number;
+  } | null>(null);
+  const [selectedDayState, setSelectedDayState] = useState<{
+    accountId: string;
+    dayKey: string | null;
+  } | null>(null);
+  const [metricMode, setMetricMode] = useState<"usd" | "pct" | "r">("usd");
 
-  if (trackedAccountId !== active.id) {
-    setTrackedAccountId(active.id);
-    setCursor({ year: latest.year, month: latest.month });
-    setSelectedDayKey(latest.latestDayKey);
-  }
+  const cursor =
+    cursorState && cursorState.accountId === active.id
+      ? { year: cursorState.year, month: cursorState.month }
+      : { year: latest.year, month: latest.month };
+
+  const selectedDayKey =
+    selectedDayState && selectedDayState.accountId === active.id
+      ? selectedDayState.dayKey
+      : latest.latestDayKey;
 
   const grid = useMemo(
     () => buildMonthlyCalendarGrid(cursor.year, cursor.month, trades),
     [cursor.month, cursor.year, trades],
   );
 
+  // Per-day R-multiple & journaled lookup
+  const dayStats = useMemo(() => {
+    const rByDay = new Map<string, number>();
+    for (const t of trades) {
+      const d = t.closedAt.slice(0, 10);
+      rByDay.set(d, Number(((rByDay.get(d) ?? 0) + (t.rMultiple ?? 0)).toFixed(2)));
+    }
+    const journaledDays = new Set<string>();
+    for (const j of store.journal) {
+      if (j.accountId === active.id) journaledDays.add(j.createdAt.slice(0, 10));
+    }
+    return { rByDay, journaledDays };
+  }, [active.id, store.journal, trades]);
+
   const shiftMonth = (delta: number) => {
     const d = new Date(Date.UTC(cursor.year, cursor.month + delta, 1));
-    setCursor({ year: d.getUTCFullYear(), month: d.getUTCMonth() });
-    setSelectedDayKey(null);
+    setCursorState({ accountId: active.id, year: d.getUTCFullYear(), month: d.getUTCMonth() });
+    setSelectedDayState({ accountId: active.id, dayKey: null });
   };
 
   const jumpToLatest = () => {
-    setCursor({ year: latest.year, month: latest.month });
-    setSelectedDayKey(latest.latestDayKey);
+    setCursorState({ accountId: active.id, year: latest.year, month: latest.month });
+    setSelectedDayState({ accountId: active.id, dayKey: latest.latestDayKey });
   };
 
   const selectedDayTrades = selectedDayKey
     ? trades.filter((t) => t.closedAt.slice(0, 10) === selectedDayKey)
     : [];
+
+  const dayAudit = useMemo(() => {
+    const net = selectedDayTrades.reduce((s, t) => s + t.netPnl, 0);
+    const wins = selectedDayTrades.filter((t) => t.netPnl >= 0).length;
+    const avgR =
+      selectedDayTrades.length > 0
+        ? selectedDayTrades.reduce((s, t) => s + (t.rMultiple ?? 0), 0) / selectedDayTrades.length
+        : 0;
+    const fees = selectedDayTrades.reduce(
+      (s, t) => s + Math.abs(t.commissionUsd) + Math.abs(t.swapUsd),
+      0,
+    );
+    return {
+      net,
+      winRate: selectedDayTrades.length > 0 ? Math.round((wins / selectedDayTrades.length) * 100) : 0,
+      avgR: Number(avgR.toFixed(2)),
+      fees: Number(fees.toFixed(2)),
+    };
+  }, [selectedDayTrades]);
 
   const isOnLatestMonth = cursor.year === latest.year && cursor.month === latest.month;
 
@@ -849,41 +1905,49 @@ export function TradingCalendarPage() {
     <div className="space-y-6">
       <PageHeader
         title="P&L Trading Calendar"
-        description="Monday–Sunday daily realized heatmap with weekly rollup totals and clickable day trade audit."
+        description="Monday–Sunday heatmap with $, Return %, and R-Multiple views, consistency highlights, and day trade audit."
         actions={
-          <div className="flex items-center gap-1.5">
-            <Button
-              variant="outline"
-              size="sm"
-              aria-label="Previous month"
-              onClick={() => shiftMonth(-1)}
-            >
+          <div className="flex flex-wrap items-center gap-1.5">
+            <div className="inline-flex rounded-md border bg-muted/40 p-0.5 text-xs">
+              {(
+                [
+                  { id: "usd", label: "$ P&L" },
+                  { id: "pct", label: "% Ret" },
+                  { id: "r", label: "R-Mult" },
+                ] as const
+              ).map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => setMetricMode(m.id)}
+                  className={`rounded px-2 py-1 font-medium ${
+                    metricMode === m.id
+                      ? "bg-primary text-primary-foreground"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
+            <Button variant="outline" size="sm" aria-label="Previous month" onClick={() => shiftMonth(-1)}>
               <ChevronLeft className="h-4 w-4" />
             </Button>
             <span className="min-w-28 text-center font-mono text-xs font-semibold text-foreground">
               {grid.monthLabel}
             </span>
-            <Button
-              variant="outline"
-              size="sm"
-              aria-label="Next month"
-              onClick={() => shiftMonth(1)}
-            >
+            <Button variant="outline" size="sm" aria-label="Next month" onClick={() => shiftMonth(1)}>
               <ChevronRight className="h-4 w-4" />
             </Button>
-            <Button
-              variant={isOnLatestMonth ? "secondary" : "default"}
-              size="sm"
-              onClick={jumpToLatest}
-            >
-              Latest Session
+            <Button variant={isOnLatestMonth ? "secondary" : "default"} size="sm" onClick={jumpToLatest}>
+              Latest
             </Button>
           </div>
         }
       />
       <AccountContextBar />
 
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <KpiMetricCard
           label={`${grid.monthLabel} Net P&L`}
           value={formatUsd(grid.monthlyPnl, true)}
@@ -901,13 +1965,20 @@ export function TradingCalendarPage() {
           tone="positive"
         />
         <KpiMetricCard
-          label="Active Day Audit"
-          value={selectedDayKey ?? "Select a Day"}
+          label="Min Trading Days"
+          value={`${active.tradingDaysCompleted} / ${active.minTradingDays}`}
           hint={
-            selectedDayTrades.length > 0
-              ? `${selectedDayTrades.length} closed trade(s) on selected date`
-              : "Click any traded calendar cell below"
+            active.tradingDaysCompleted >= active.minTradingDays
+              ? "Program cadence requirement met"
+              : `${active.minTradingDays - active.tradingDaysCompleted} day(s) left`
           }
+          tone={active.tradingDaysCompleted >= active.minTradingDays ? "positive" : "warning"}
+        />
+        <KpiMetricCard
+          label="Consistency Best Day"
+          value={`${consistency.bestDaySharePct}%`}
+          hint={consistency.bestDayDate ?? "No positive day yet"}
+          tone={consistency.passesRule ? "positive" : "warning"}
         />
       </div>
 
@@ -920,20 +1991,16 @@ export function TradingCalendarPage() {
         </CardHeader>
         <CardContent className="space-y-3">
           <div className="hidden grid-cols-8 gap-2 text-center text-xs font-medium text-muted-foreground md:grid">
-            <div>Mon</div>
-            <div>Tue</div>
-            <div>Wed</div>
-            <div>Thu</div>
-            <div>Fri</div>
-            <div>Sat</div>
-            <div>Sun</div>
+            {WEEKDAY_SHORT.map((d) => (
+              <div key={d}>{d}</div>
+            ))}
             <div className="text-foreground">Week Total</div>
           </div>
 
           <div className="space-y-2">
             {grid.weeks.map((week) => (
               <div key={week.weekIndex} className="grid grid-cols-2 gap-2 sm:grid-cols-4 md:grid-cols-8">
-                {week.cells.map((cell) => {
+                {week.cells.map((cell, cellIdx) => {
                   if (cell.dayNum === null) {
                     return (
                       <div
@@ -944,11 +2011,22 @@ export function TradingCalendarPage() {
                   }
                   const hasTrades = cell.tradesCount > 0;
                   const isSelected = selectedDayKey === cell.dateKey;
+                  const isBestDay = consistency.bestDayDate === cell.dateKey;
+                  const isJournaled = dayStats.journaledDays.has(cell.dateKey);
+                  const dayR = dayStats.rByDay.get(cell.dateKey) ?? 0;
+                  const dayPct = Number(((cell.pnl / active.startingBalance) * 100).toFixed(2));
+                  const metricText =
+                    metricMode === "usd"
+                      ? formatUsd(cell.pnl, true)
+                      : metricMode === "pct"
+                        ? `${dayPct >= 0 ? "+" : ""}${dayPct}%`
+                        : `${dayR >= 0 ? "+" : ""}${dayR}R`;
+
                   return (
                     <button
                       key={cell.dateKey}
                       type="button"
-                      onClick={() => setSelectedDayKey(cell.dateKey)}
+                      onClick={() => setSelectedDayState({ accountId: active.id, dayKey: cell.dateKey })}
                       className={`min-h-20 rounded-xl border p-2.5 text-left text-xs transition ${
                         isSelected ? "ring-2 ring-primary" : ""
                       } ${
@@ -960,24 +2038,39 @@ export function TradingCalendarPage() {
                       }`}
                     >
                       <div className="flex items-center justify-between text-muted-foreground">
-                        <span className="font-mono">{cell.dayNum}</span>
-                        {hasTrades ? (
-                          <span className="font-mono text-[11px]">{cell.tradesCount}t</span>
-                        ) : null}
+                        <span className="font-mono">
+                          <span className="mr-1 font-sans text-[10px] md:hidden">
+                            {WEEKDAY_SHORT[cellIdx]}
+                          </span>
+                          {cell.dayNum}
+                        </span>
+                        <div className="flex items-center gap-1">
+                          {isJournaled ? (
+                            <span title="Journaled day" className="h-2 w-2 rounded-full bg-primary" />
+                          ) : null}
+                          {hasTrades ? (
+                            <span className="font-mono text-[10px]">{cell.tradesCount}t</span>
+                          ) : null}
+                        </div>
                       </div>
                       {hasTrades ? (
                         <div
-                          className={`mt-2 font-mono text-sm font-semibold tabular-nums ${
+                          className={`mt-1.5 font-mono text-sm font-semibold tabular-nums ${
                             cell.pnl >= 0
                               ? "text-emerald-700 dark:text-emerald-300"
                               : "text-destructive"
                           }`}
                         >
-                          {formatUsd(cell.pnl, true)}
+                          {metricText}
                         </div>
                       ) : (
-                        <div className="mt-2 text-[11px] text-muted-foreground/60">—</div>
+                        <div className="mt-1.5 text-[11px] text-muted-foreground/60">—</div>
                       )}
+                      {isBestDay ? (
+                        <div className="mt-1 text-[10px] font-semibold text-amber-700 dark:text-amber-400">
+                          ★ Best ({consistency.bestDaySharePct}%)
+                        </div>
+                      ) : null}
                     </button>
                   );
                 })}
@@ -1012,58 +2105,91 @@ export function TradingCalendarPage() {
               Session Breakdown · {selectedDayKey} ({selectedDayTrades.length} trades)
             </CardTitle>
           </CardHeader>
-          <CardContent>
+          <CardContent className="space-y-4">
+            {/* Day Audit Summary Strip */}
+            <div className="grid gap-3 rounded-lg border bg-muted/30 p-3 text-xs sm:grid-cols-4">
+              <div>
+                <div className="text-muted-foreground">Day Net P&amp;L</div>
+                <div
+                  className={`font-mono font-semibold ${
+                    dayAudit.net >= 0 ? "text-emerald-700 dark:text-emerald-400" : "text-destructive"
+                  }`}
+                >
+                  {formatUsd(dayAudit.net, true)}
+                </div>
+              </div>
+              <div>
+                <div className="text-muted-foreground">Session Win Rate</div>
+                <div className="font-mono font-semibold">{dayAudit.winRate}%</div>
+              </div>
+              <div>
+                <div className="text-muted-foreground">Avg R / Fees</div>
+                <div className="font-mono font-semibold">
+                  {dayAudit.avgR >= 0 ? "+" : ""}
+                  {dayAudit.avgR}R · {formatUsd(dayAudit.fees)}
+                </div>
+              </div>
+              <div>
+                <div className="text-muted-foreground">Journal Coverage</div>
+                <div className="font-semibold">
+                  {dayStats.journaledDays.has(selectedDayKey) ? "Logged" : "Not Journaled"}
+                </div>
+              </div>
+            </div>
+
             {selectedDayTrades.length === 0 ? (
               <p className="text-sm text-muted-foreground">
                 No closed executions recorded on {selectedDayKey} for {active.id}.
               </p>
             ) : (
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Ticket</TableHead>
-                    <TableHead>Symbol</TableHead>
-                    <TableHead>Side</TableHead>
-                    <TableHead>Setup</TableHead>
-                    <TableHead>R-Multiple</TableHead>
-                    <TableHead className="text-right">Net P&amp;L</TableHead>
-                    <TableHead className="text-right">Action</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {selectedDayTrades.map((t) => (
-                    <TableRow key={t.id}>
-                      <TableCell className="font-mono text-xs">{t.id}</TableCell>
-                      <TableCell className="font-mono font-semibold">{t.symbol}</TableCell>
-                      <TableCell className="text-xs">{t.side}</TableCell>
-                      <TableCell className="text-xs text-muted-foreground">{t.setupTag}</TableCell>
-                      <TableCell className="font-mono text-xs tabular-nums">
-                        {(t.rMultiple ?? 0) >= 0 ? "+" : ""}
-                        {(t.rMultiple ?? 0).toFixed(2)}R
-                      </TableCell>
-                      <TableCell
-                        className={`text-right font-mono font-semibold tabular-nums ${
-                          t.netPnl >= 0
-                            ? "text-emerald-700 dark:text-emerald-400"
-                            : "text-destructive"
-                        }`}
-                      >
-                        {formatUsd(t.netPnl, true)}
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <div className="flex justify-end gap-1">
-                          <Button variant="ghost" size="sm" asChild>
-                            <Link href={`/trade-detail?id=${t.id}`}>Detail</Link>
-                          </Button>
-                          <Button variant="outline" size="sm" asChild>
-                            <Link href={`/trading-journal?tradeId=${t.id}`}>Journal</Link>
-                          </Button>
-                        </div>
-                      </TableCell>
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Ticket</TableHead>
+                      <TableHead>Symbol</TableHead>
+                      <TableHead>Side</TableHead>
+                      <TableHead>Setup</TableHead>
+                      <TableHead>R-Multiple</TableHead>
+                      <TableHead className="text-right">Net P&amp;L</TableHead>
+                      <TableHead className="text-right">Action</TableHead>
                     </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+                  </TableHeader>
+                  <TableBody>
+                    {selectedDayTrades.map((t) => (
+                      <TableRow key={t.id}>
+                        <TableCell className="font-mono text-xs">{t.id}</TableCell>
+                        <TableCell className="font-mono font-semibold">{t.symbol}</TableCell>
+                        <TableCell className="text-xs">{t.side}</TableCell>
+                        <TableCell className="text-xs text-muted-foreground">{t.setupTag}</TableCell>
+                        <TableCell className="font-mono text-xs tabular-nums">
+                          {(t.rMultiple ?? 0) >= 0 ? "+" : ""}
+                          {(t.rMultiple ?? 0).toFixed(2)}R
+                        </TableCell>
+                        <TableCell
+                          className={`text-right font-mono font-semibold tabular-nums ${
+                            t.netPnl >= 0
+                              ? "text-emerald-700 dark:text-emerald-400"
+                              : "text-destructive"
+                          }`}
+                        >
+                          {formatUsd(t.netPnl, true)}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <div className="flex justify-end gap-1">
+                            <Button variant="ghost" size="sm" asChild>
+                              <Link href={`/trade-detail?id=${t.id}`}>Detail</Link>
+                            </Button>
+                            <Button variant="outline" size="sm" asChild>
+                              <Link href={`/trading-journal?tradeId=${t.id}`}>Journal</Link>
+                            </Button>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
             )}
           </CardContent>
         </Card>
@@ -1072,13 +2198,52 @@ export function TradingCalendarPage() {
   );
 }
 
+/* ========================================================================== */
+/* 5. ECONOMIC CALENDAR PAGE                                                  */
+/* ========================================================================== */
+
+function formatCountdownSeconds(totalSec: number): string {
+  if (totalSec <= 0) return "RELEASING";
+  const hrs = Math.floor(totalSec / 3600);
+  const mins = Math.floor((totalSec % 3600) / 60);
+  const secs = totalSec % 60;
+  if (hrs > 0) return `${hrs}h ${String(mins).padStart(2, "0")}m`;
+  return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+}
+
 export function EconomicCalendarPage() {
+  const store = useTraderStore();
+  const { toast } = useToast();
+  const active = getActiveAccount(store);
   const [impactFilter, setImpactFilter] = useState<"ALL" | "high" | "medium" | "low">("ALL");
   const [currencyFilter, setCurrencyFilter] = useState("ALL");
   const [query, setQuery] = useState("");
-  const newsGuard = evaluateNewsBlackout(ECONOMIC_CALENDAR_EVENTS, 5);
+  const [elapsedSec, setElapsedSec] = useState(0);
+  const [reminders, setReminders] = useState<string[]>([]);
 
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      setElapsedSec((prev) => prev + 1);
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  const newsGuard = evaluateNewsBlackout(ECONOMIC_CALENDAR_EVENTS, 5);
   const highImpactCount = ECONOMIC_CALENDAR_EVENTS.filter((e) => e.impact === "high").length;
+
+  const activePositions = store.positions.filter((p) => p.accountId === active.id);
+  const activePending = store.pendingOrders.filter(
+    (o) => o.accountId === active.id && o.status === "working",
+  );
+  const imminentEvents = ECONOMIC_CALENDAR_EVENTS.filter(
+    (e) => e.impact === "high" && e.minutesUntil <= 15,
+  );
+  const exposedPositions = activePositions.filter((pos) =>
+    imminentEvents.some((ev) => symbolMatchesCurrency(pos.symbol, ev.currency)),
+  );
+  const exposedPending = activePending.filter((ord) =>
+    imminentEvents.some((ev) => symbolMatchesCurrency(ord.symbol, ev.currency)),
+  );
 
   const events = ECONOMIC_CALENDAR_EVENTS.filter((e) => {
     if (impactFilter !== "ALL" && e.impact !== impactFilter) return false;
@@ -1092,11 +2257,24 @@ export function EconomicCalendarPage() {
 
   const hasFilters = impactFilter !== "ALL" || currencyFilter !== "ALL" || query.trim() !== "";
 
+  const toggleReminder = (ev: EconomicCalendarItem) => {
+    setReminders((prev) => {
+      const exists = prev.includes(ev.id);
+      toast({
+        title: exists ? `Reminder removed: ${ev.title}` : `Reminder armed: ${ev.title}`,
+        description: exists
+          ? "Alert muted for this release."
+          : `You will be notified 5 minutes before ${ev.currency} ${ev.title}.`,
+      });
+      return exists ? prev.filter((id) => id !== ev.id) : [...prev, ev.id];
+    });
+  };
+
   return (
     <div className="space-y-6">
       <PageHeader
         title="Economic Calendar & News Windows"
-        description="Tier-1 macroeconomic releases with automated prop-firm blackout window detection."
+        description="Tier-1 macroeconomic releases with unified ±5 min funded blackout guard, exposed position alerts, and live countdowns."
         actions={
           <Button variant="outline" size="sm" asChild>
             <Link href="/web-terminal">Open Web Terminal</Link>
@@ -1104,45 +2282,62 @@ export function EconomicCalendarPage() {
         }
       />
 
+      <AccountContextBar />
+
+      {/* Exposed Open Positions / Pending Orders Alert */}
+      {exposedPositions.length > 0 || exposedPending.length > 0 ? (
+        <Card className="border-destructive/40 bg-destructive/[0.06]">
+          <CardContent className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-2.5 text-xs">
+              <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />
+              <div>
+                <div className="font-semibold text-destructive">
+                  Exposed Account Instruments Detected ({exposedPositions.length} open ·{" "}
+                  {exposedPending.length} pending)
+                </div>
+                <p className="text-muted-foreground">
+                  Active tickets affected by imminent Tier-1 news:{" "}
+                  {[...exposedPositions.map((p) => `${p.symbol} (${p.id})`), ...exposedPending.map((o) => `${o.symbol} (${o.id})`)].join(", ")}
+                </p>
+              </div>
+            </div>
+            <Button variant="destructive" size="sm" asChild className="shrink-0">
+              <Link href="/trading-positions">Manage Exposed Positions</Link>
+            </Button>
+          </CardContent>
+        </Card>
+      ) : null}
+
       <div className="grid gap-4 sm:grid-cols-3">
         <KpiMetricCard
           label="Scheduled Releases"
           value={String(ECONOMIC_CALENDAR_EVENTS.length)}
-          hint={`${events.length} matching current filters`}
+          hint={`${events.length} matching filters · ${reminders.length} reminder(s) set`}
           icon={<CalendarClock className="h-4 w-4" />}
         />
         <KpiMetricCard
           label="Tier-1 High-Impact"
           value={String(highImpactCount)}
-          hint="±2 min execution restriction window"
+          hint="±5 min execution restriction on Funded accounts"
           tone="warning"
           icon={<AlertTriangle className="h-4 w-4" />}
         />
         <KpiMetricCard
-          label="Blackout Guard"
-          value={newsGuard.restrictedActive ? "Active Window" : "Clear to Trade"}
+          label="Blackout Guard (±5 min)"
+          value={
+            newsGuard.restrictedActive && newsGuard.activeEvent
+              ? formatCountdownSeconds(Math.max(0, newsGuard.activeEvent.minutesUntil * 60 - elapsedSec))
+              : "Clear to Trade"
+          }
           hint={
             newsGuard.restrictedActive && newsGuard.activeEvent
               ? `${newsGuard.activeEvent.currency} ${newsGuard.activeEvent.title}`
-              : "No immediate Tier-1 restriction"
+              : "No active ±5 min Tier-1 blackout"
           }
           tone={newsGuard.restrictedActive ? "danger" : "positive"}
           icon={<ShieldAlert className="h-4 w-4" />}
         />
       </div>
-
-      {newsGuard.restrictedActive && newsGuard.activeEvent ? (
-        <Card className="border-amber-500/40 bg-amber-500/10">
-          <CardContent className="flex items-center gap-3 py-4 text-sm">
-            <AlertTriangle className="h-5 w-5 shrink-0 text-amber-600" />
-            <div>
-              <strong>Active News Blackout Window:</strong> {newsGuard.activeEvent.title} (
-              {newsGuard.activeEvent.currency}) in {newsGuard.activeEvent.minutesUntil} minutes.{" "}
-              {ECONOMIC_CALENDAR_EVENTS.find((e) => e.id === newsGuard.activeEvent?.id)?.propFirmRuleNote ?? ""}
-            </div>
-          </CardContent>
-        </Card>
-      ) : null}
 
       <Card>
         <CardContent className="flex flex-wrap items-center gap-3 py-4">
@@ -1189,6 +2384,8 @@ export function EconomicCalendarPage() {
               <SelectItem value="USD">USD</SelectItem>
               <SelectItem value="EUR">EUR</SelectItem>
               <SelectItem value="GBP">GBP</SelectItem>
+              <SelectItem value="JPY">JPY</SelectItem>
+              <SelectItem value="CAD">CAD</SelectItem>
             </SelectContent>
           </Select>
 
@@ -1217,45 +2414,40 @@ export function EconomicCalendarPage() {
             Scheduled Macro Events ({events.length})
           </CardTitle>
         </CardHeader>
-        <CardContent>
+        <CardContent className="overflow-x-auto">
           {events.length === 0 ? (
-            <div className="flex flex-col items-center justify-center gap-3 py-10 text-center">
-              <p className="text-sm text-muted-foreground">
-                No scheduled macroeconomic releases match your current filters.
-              </p>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  setImpactFilter("ALL");
-                  setCurrencyFilter("ALL");
-                  setQuery("");
-                }}
-              >
-                <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
-                Reset Filters
-              </Button>
+            <div className="py-10 text-center text-sm text-muted-foreground">
+              No scheduled releases match your filters.
             </div>
           ) : (
-            <>
-              <div className="hidden md:block">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Time</TableHead>
-                      <TableHead>Currency</TableHead>
-                      <TableHead>Impact</TableHead>
-                      <TableHead>Event</TableHead>
-                      <TableHead>Forecast / Prev</TableHead>
-                      <TableHead>Rule Note</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {events.map((ev) => (
-                      <TableRow key={ev.id}>
-                        <TableCell className="whitespace-nowrap font-mono text-xs">{ev.timeLabel}</TableCell>
-                        <TableCell className="font-mono font-semibold">{ev.currency}</TableCell>
-                        <TableCell>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Time / T-Minus</TableHead>
+                  <TableHead>CCY / Impact</TableHead>
+                  <TableHead>Event &amp; Affected Pairs</TableHead>
+                  <TableHead className="text-right">Actual</TableHead>
+                  <TableHead className="text-right">Forecast / Prev</TableHead>
+                  <TableHead>Rule Note</TableHead>
+                  <TableHead className="text-right">Alert</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {events.map((ev) => {
+                  const remainSec = Math.max(0, ev.minutesUntil * 60 - elapsedSec);
+                  const armed = reminders.includes(ev.id);
+                  const instruments = affectedInstrumentsForCurrency(ev.currency);
+                  return (
+                    <TableRow key={ev.id}>
+                      <TableCell className="whitespace-nowrap font-mono text-xs">
+                        <div>{ev.timeLabel}</div>
+                        <div className="text-[11px] font-semibold text-primary">
+                          T-{formatCountdownSeconds(remainSec)}
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-mono font-semibold">{ev.currency}</span>
                           <Badge
                             variant={
                               ev.impact === "high"
@@ -1264,66 +2456,66 @@ export function EconomicCalendarPage() {
                                   ? "secondary"
                                   : "outline"
                             }
+                            className="text-[10px]"
                           >
                             {ev.impact.toUpperCase()}
                           </Badge>
-                        </TableCell>
-                        <TableCell className="font-medium">{ev.title}</TableCell>
-                        <TableCell className="whitespace-nowrap font-mono text-xs">
-                          {ev.forecast} / {ev.previous}
-                        </TableCell>
-                        <TableCell className="text-xs text-muted-foreground">{ev.propFirmRuleNote}</TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
-
-              {/* Mobile <768px Stacked Cards */}
-              <div className="space-y-3 md:hidden">
-                {events.map((ev) => (
-                  <div
-                    key={ev.id}
-                    className="space-y-2 rounded-xl border border-border/80 bg-muted/20 p-3.5 text-xs"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <span className="font-mono text-sm font-semibold">{ev.currency}</span>
-                        <Badge
-                          variant={
-                            ev.impact === "high"
-                              ? "destructive"
-                              : ev.impact === "medium"
-                                ? "secondary"
-                                : "outline"
-                          }
-                          className="text-[10px]"
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <div className="font-medium text-foreground">{ev.title}</div>
+                        <div className="mt-1 flex flex-wrap gap-1">
+                          {instruments.map((sym) => (
+                            <Badge key={sym} variant="outline" className="px-1.5 py-0 font-mono text-[10px]">
+                              {sym}
+                            </Badge>
+                          ))}
+                        </div>
+                      </TableCell>
+                      <TableCell className="text-right font-mono text-xs font-semibold">
+                        {ev.actual ? (
+                          <Badge
+                            variant={ev.actual === ev.forecast ? "secondary" : "default"}
+                            className="font-mono text-[11px]"
+                          >
+                            {ev.actual}
+                          </Badge>
+                        ) : (
+                          <span className="text-muted-foreground">Pending</span>
+                        )}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap text-right font-mono text-xs">
+                        {ev.forecast} / {ev.previous}
+                      </TableCell>
+                      <TableCell className="max-w-xs text-xs text-muted-foreground">
+                        {ev.propFirmRuleNote}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <Button
+                          variant={armed ? "default" : "ghost"}
+                          size="icon"
+                          className="h-8 w-8"
+                          aria-label={`Toggle reminder for ${ev.title}`}
+                          onClick={() => toggleReminder(ev)}
                         >
-                          {ev.impact.toUpperCase()}
-                        </Badge>
-                      </div>
-                      <span className="font-mono text-[11px] text-muted-foreground">
-                        {ev.timeLabel}
-                      </span>
-                    </div>
-                    <div className="text-sm font-semibold text-foreground">{ev.title}</div>
-                    <div className="flex items-center justify-between font-mono text-[11px] text-muted-foreground">
-                      <span>Forecast: <strong className="text-foreground">{ev.forecast}</strong></span>
-                      <span>Prev: <strong className="text-foreground">{ev.previous}</strong></span>
-                    </div>
-                    <p className="border-t border-border/60 pt-2 text-[11px] text-muted-foreground">
-                      {ev.propFirmRuleNote}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            </>
+                          {armed ? <BellRing className="h-4 w-4" /> : <Bell className="h-4 w-4" />}
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
           )}
         </CardContent>
       </Card>
     </div>
   );
 }
+
+/* ========================================================================== */
+/* 6. TRADING JOURNAL PAGE                                                    */
+/* ========================================================================== */
 
 const MISTAKE_TAG_OPTIONS = [
   "Early Exit",
@@ -1338,6 +2530,7 @@ function JournalComposeCard({
   activeAccountId,
   prefillTrade,
   symbols,
+  onSaved,
 }: {
   activeAccountId: string;
   prefillTrade?: {
@@ -1353,6 +2546,7 @@ function JournalComposeCard({
     pips: number;
   };
   symbols: string[];
+  onSaved?: () => void;
 }) {
   const { toast } = useToast();
   const [linkedTradeId, setLinkedTradeId] = useState(prefillTrade?.id ?? "");
@@ -1421,6 +2615,7 @@ function JournalComposeCard({
     setLesson("");
     setMistakeTags([]);
     setScreenshotDataUrl(undefined);
+    onSaved?.();
     toast({ title: "Journal entry saved" });
   };
 
@@ -1595,24 +2790,39 @@ export function TradingJournalPage() {
   const tradeIdParam = searchParams.get("tradeId") ?? "";
   const { toast } = useToast();
 
+  const [queuePrefillId, setQueuePrefillId] = useState<string>(tradeIdParam);
   const prefillTrade = useMemo(
-    () => (tradeIdParam ? store.closedTrades.find((t) => t.id === tradeIdParam) : undefined),
-    [store.closedTrades, tradeIdParam],
+    () => (queuePrefillId ? store.closedTrades.find((t) => t.id === queuePrefillId) : undefined),
+    [queuePrefillId, store.closedTrades],
   );
 
   const [searchQuery, setSearchQuery] = useState("");
   const [adherenceFilter, setAdherenceFilter] = useState<"ALL" | "followed" | "deviation">("ALL");
-  const [accountScope, setAccountScope] = useState<"active" | "all">("all");
+  const [accountScope, setAccountScope] = useState<"active" | "all">("active");
 
+  // Full Edit Modal state
   const [editingEntry, setEditingEntry] = useState<JournalEntry | null>(null);
   const [editTitle, setEditTitle] = useState("");
+  const [editSetup, setEditSetup] = useState("");
+  const [editEmotion, setEditEmotion] = useState<JournalEntry["emotion"]>("Calm & Disciplined");
+  const [editMistakeTags, setEditMistakeTags] = useState<string[]>([]);
+  const [editR, setEditR] = useState("0");
+  const [editPnl, setEditPnl] = useState("0");
   const [editNotes, setEditNotes] = useState("");
   const [editLesson, setEditLesson] = useState("");
   const [editFollowedPlan, setEditFollowedPlan] = useState(true);
 
+  const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
+  const [lightboxImage, setLightboxImage] = useState<{ src: string; title: string } | null>(null);
+
   const openEditModal = (entry: JournalEntry) => {
     setEditingEntry(entry);
     setEditTitle(entry.title);
+    setEditSetup(entry.setup);
+    setEditEmotion(entry.emotion);
+    setEditMistakeTags(entry.mistakeTags ?? []);
+    setEditR(String(entry.rResult));
+    setEditPnl(String(entry.pnlUsd));
     setEditNotes(entry.notes);
     setEditLesson(entry.lesson);
     setEditFollowedPlan(entry.followedPlan);
@@ -1622,6 +2832,11 @@ export function TradingJournalPage() {
     if (!editingEntry || !editTitle.trim()) return;
     updateJournalEntry(editingEntry.id, {
       title: editTitle.trim(),
+      setup: editSetup.trim() || editingEntry.setup,
+      emotion: editEmotion,
+      mistakeTags: editMistakeTags.length > 0 ? editMistakeTags : undefined,
+      rResult: Number(editR) || 0,
+      pnlUsd: Number(editPnl) || 0,
       notes: editNotes.trim(),
       lesson: editLesson.trim(),
       followedPlan: editFollowedPlan,
@@ -1647,36 +2862,152 @@ export function TradingJournalPage() {
     return true;
   });
 
-  const adherencePct = store.journal.length
-    ? Math.round((store.journal.filter((j) => j.followedPlan).length / store.journal.length) * 100)
+  // KPIs accurately computed from scopedJournal!
+  const adherencePct = scopedJournal.length
+    ? Math.round((scopedJournal.filter((j) => j.followedPlan).length / scopedJournal.length) * 100)
     : 100;
+  const avgScopedR =
+    scopedJournal.length > 0
+      ? (scopedJournal.reduce((s, j) => s + j.rResult, 0) / scopedJournal.length).toFixed(2)
+      : "0.00";
+
+  // Unjournaled Closed Trades Queue
+  const journaledTradeIds = useMemo(
+    () => new Set(store.journal.map((j) => j.tradeId).filter(Boolean)),
+    [store.journal],
+  );
+  const unjournaledQueue = useMemo(
+    () =>
+      store.closedTrades
+        .filter((t) => t.accountId === active.id && !journaledTradeIds.has(t.id))
+        .slice(0, 5),
+    [active.id, journaledTradeIds, store.closedTrades],
+  );
+
+  // Mistake-Cost Attribution & Emotion Expectancy
+  const psychAnalytics = useMemo(() => {
+    const mistakeMap = new Map<string, { count: number; pnl: number }>();
+    const emotionMap = new Map<string, { count: number; pnl: number; totalR: number }>();
+    for (const j of scopedJournal) {
+      const em = emotionMap.get(j.emotion) ?? { count: 0, pnl: 0, totalR: 0 };
+      em.count += 1;
+      em.pnl += j.pnlUsd;
+      em.totalR += j.rResult;
+      emotionMap.set(j.emotion, em);
+      for (const m of j.mistakeTags ?? []) {
+        const cur = mistakeMap.get(m) ?? { count: 0, pnl: 0 };
+        cur.count += 1;
+        cur.pnl += j.pnlUsd;
+        mistakeMap.set(m, cur);
+      }
+    }
+    return {
+      emotions: Array.from(emotionMap.entries()).map(([k, v]) => ({ emotion: k, ...v })),
+      mistakes: Array.from(mistakeMap.entries()).map(([k, v]) => ({ tag: k, ...v })),
+    };
+  }, [scopedJournal]);
 
   return (
     <div className="space-y-6">
       <PageHeader
         title="Trading Journal & Execution Review"
-        description="Document trade rationale, emotional discipline, plan adherence, and post-session lessons."
+        description="Document rationale, grade execution discipline (A+–D), clear unjournaled trades, and quantify emotion & mistake cost."
       />
+      <AccountContextBar />
 
       <div className="grid gap-4 sm:grid-cols-3">
         <KpiMetricCard
-          label="Journal Entries"
-          value={String(store.journal.length)}
-          hint="Persisted across sessions"
+          label="Scoped Journal Entries"
+          value={String(scopedJournal.length)}
+          hint={accountScope === "active" ? `On ${active.id}` : "Across all accounts"}
           icon={<BookOpen className="h-4 w-4" />}
         />
         <KpiMetricCard
-          label="Plan Adherence"
+          label="Scoped Plan Adherence"
           value={`${adherencePct}%`}
           hint="Trades following checklist rules"
-          tone="positive"
+          tone={adherencePct >= 80 ? "positive" : "warning"}
           icon={<CheckCircle2 className="h-4 w-4" />}
         />
         <KpiMetricCard
           label="Avg Journaled R"
-          value={`${(store.journal.reduce((s, j) => s + j.rResult, 0) / Math.max(1, store.journal.length)).toFixed(2)}R`}
-          hint="Across logged setups"
+          value={`${Number(avgScopedR) >= 0 ? "+" : ""}${avgScopedR}R`}
+          hint={`${unjournaledQueue.length} unjournaled trade(s) in queue`}
         />
+      </div>
+
+      {/* Unjournaled Closed Trades Queue + Mistake & Emotion Analytics */}
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Card>
+          <CardHeader className="pb-3">
+            <CardTitle className="text-base">
+              Unjournaled Closed Trades Queue ({unjournaledQueue.length})
+            </CardTitle>
+            <CardDescription>1-click prefill to review recent executions on {active.id}</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-2 text-xs">
+            {unjournaledQueue.length === 0 ? (
+              <p className="text-muted-foreground">
+                All recent closed trades on {active.id} have been reviewed!
+              </p>
+            ) : (
+              unjournaledQueue.map((t) => (
+                <div
+                  key={t.id}
+                  className="flex items-center justify-between gap-2 rounded-lg border p-2.5"
+                >
+                  <div>
+                    <div className="font-mono font-semibold text-foreground">
+                      {t.id} · {t.symbol} {t.side} ({t.setupTag})
+                    </div>
+                    <div className="text-[11px] text-muted-foreground">
+                      {t.closedAt.slice(0, 10)} · {formatUsd(t.netPnl, true)} ({t.rMultiple ?? 0}R)
+                    </div>
+                  </div>
+                  <Button size="sm" variant="outline" onClick={() => setQueuePrefillId(t.id)}>
+                    Review Trade
+                  </Button>
+                </div>
+              ))
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="pb-3">
+            <CardTitle className="flex items-center gap-2 text-base">
+              <Brain className="h-4 w-4 text-primary" />
+              Mistake-Cost &amp; Emotion Expectancy
+            </CardTitle>
+            <CardDescription>Scoped attribution across {scopedJournal.length} review(s)</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3 text-xs">
+            <div className="flex flex-wrap gap-2">
+              {psychAnalytics.emotions.map((e) => (
+                <div key={e.emotion} className="rounded-lg border bg-muted/30 px-2.5 py-1.5">
+                  <div className="font-semibold text-foreground">{e.emotion}</div>
+                  <div className="font-mono text-[11px] text-muted-foreground">
+                    {e.count}x · {(e.totalR / Math.max(1, e.count)).toFixed(2)}R ·{" "}
+                    <span className={e.pnl >= 0 ? "text-emerald-700 dark:text-emerald-400" : "text-destructive"}>
+                      {formatUsd(e.pnl, true)}
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+            {psychAnalytics.mistakes.length > 0 ? (
+              <div className="flex flex-wrap gap-1.5 border-t pt-2">
+                {psychAnalytics.mistakes.map((m) => (
+                  <Badge key={m.tag} variant="destructive" className="font-mono text-[10px]">
+                    {m.tag} ({m.count}x · {formatUsd(m.pnl, true)})
+                  </Badge>
+                ))}
+              </div>
+            ) : (
+              <p className="text-muted-foreground">No mistake tags logged in current scope.</p>
+            )}
+          </CardContent>
+        </Card>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-3">
@@ -1685,6 +3016,7 @@ export function TradingJournalPage() {
           activeAccountId={active.id}
           prefillTrade={prefillTrade}
           symbols={store.quotes.map((q) => q.symbol)}
+          onSaved={() => setQueuePrefillId("")}
         />
 
         <div className="space-y-4 lg:col-span-2">
@@ -1727,7 +3059,7 @@ export function TradingJournalPage() {
                 {(
                   [
                     { key: "ALL", label: "All" },
-                    { key: "followed", label: "Followed Plan" },
+                    { key: "followed", label: "Followed" },
                     { key: "deviation", label: "Deviations" },
                   ] as const
                 ).map((item) => (
@@ -1752,124 +3084,172 @@ export function TradingJournalPage() {
               </CardContent>
             </Card>
           ) : (
-            filteredJournal.map((entry) => (
-              <Card key={entry.id}>
-                <CardHeader className="flex flex-row items-start justify-between gap-2 pb-2">
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <CardTitle className="text-base">{entry.title}</CardTitle>
-                      <span className="font-mono text-xs font-semibold text-primary">
-                        {entry.symbol}
-                      </span>
-                      <span
-                        className={`text-xs font-semibold ${
-                          entry.followedPlan
-                            ? "text-emerald-700 dark:text-emerald-400"
-                            : "text-destructive"
-                        }`}
-                      >
-                        {entry.followedPlan ? "Plan Followed" : "Rule Deviation"}
-                      </span>
-                    </div>
-                    <CardDescription>
-                      {entry.createdAt} · {entry.setup} · {entry.emotion}
-                      {entry.tradeId ? ` · Trade ${entry.tradeId}` : ""}
-                    </CardDescription>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <div className="text-right">
-                      <div
-                        className={`font-mono text-sm font-semibold tabular-nums ${
-                          entry.pnlUsd >= 0
-                            ? "text-emerald-700 dark:text-emerald-400"
-                            : "text-destructive"
-                        }`}
-                      >
-                        {formatUsd(entry.pnlUsd, true)}
+            filteredJournal.map((entry) => {
+              const grade = computeExecutionGrade(entry);
+              return (
+                <Card key={entry.id}>
+                  <CardHeader className="flex flex-row items-start justify-between gap-2 pb-2">
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span
+                          className={`inline-flex h-6 min-w-6 items-center justify-center rounded border px-1.5 font-mono text-xs font-bold ${grade.tone}`}
+                          title="Execution Discipline Grade"
+                        >
+                          {grade.grade}
+                        </span>
+                        <CardTitle className="text-base">{entry.title}</CardTitle>
+                        <span className="font-mono text-xs font-semibold text-primary">
+                          {entry.symbol}
+                        </span>
+                        <span
+                          className={`text-xs font-semibold ${
+                            entry.followedPlan
+                              ? "text-emerald-700 dark:text-emerald-400"
+                              : "text-destructive"
+                          }`}
+                        >
+                          {entry.followedPlan ? "Plan Followed" : "Rule Deviation"}
+                        </span>
                       </div>
-                      <div className="font-mono text-xs tabular-nums text-muted-foreground">
-                        {entry.rResult >= 0 ? "+" : ""}
-                        {entry.rResult}R
+                      <CardDescription>
+                        {entry.createdAt} · {entry.setup} · {entry.emotion}
+                        {entry.tradeId ? ` · Trade ${entry.tradeId}` : ""}
+                      </CardDescription>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <div className="text-right">
+                        <div
+                          className={`font-mono text-sm font-semibold tabular-nums ${
+                            entry.pnlUsd >= 0
+                              ? "text-emerald-700 dark:text-emerald-400"
+                              : "text-destructive"
+                          }`}
+                        >
+                          {formatUsd(entry.pnlUsd, true)}
+                        </div>
+                        <div className="font-mono text-xs tabular-nums text-muted-foreground">
+                          {entry.rResult >= 0 ? "+" : ""}
+                          {entry.rResult}R
+                        </div>
                       </div>
-                    </div>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      aria-label="Edit journal entry"
-                      onClick={() => openEditModal(entry)}
-                    >
-                      <Pencil className="h-4 w-4 text-muted-foreground" />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      aria-label="Delete journal entry"
-                      onClick={() => deleteJournalEntry(entry.id)}
-                    >
-                      <Trash2 className="h-4 w-4 text-muted-foreground" />
-                    </Button>
-                  </div>
-                </CardHeader>
-                <CardContent className="space-y-2.5 text-sm">
-                  {entry.mistakeTags && entry.mistakeTags.length > 0 ? (
-                    <div className="flex flex-wrap gap-1.5">
-                      {entry.mistakeTags.map((tag) => (
-                        <Badge key={tag} variant="destructive" className="text-[10px]">
-                          {tag}
-                        </Badge>
-                      ))}
-                    </div>
-                  ) : null}
-                  <p className="text-muted-foreground">{entry.notes}</p>
-                  {entry.screenshotDataUrl ? (
-                    <img
-                      src={entry.screenshotDataUrl}
-                      alt={`Chart snapshot for ${entry.title}`}
-                      className="max-h-48 w-full rounded-lg border border-border object-cover"
-                    />
-                  ) : null}
-                  <div className="rounded-lg bg-muted/40 px-3 py-2 text-xs">
-                    <strong>Lesson:</strong> {entry.lesson}
-                  </div>
-                  {entry.tradeId ? (
-                    <div className="flex flex-wrap items-center gap-2 pt-1">
-                      <Button variant="outline" size="sm" className="h-7 text-xs" asChild>
-                        <Link href={`/trade-detail?id=${entry.tradeId}`}>
-                          <ExternalLink className="mr-1 h-3 w-3" />
-                          Trade Detail ({entry.tradeId})
-                        </Link>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label="Edit journal entry"
+                        onClick={() => openEditModal(entry)}
+                      >
+                        <Pencil className="h-4 w-4 text-muted-foreground" />
                       </Button>
-                      <Button variant="outline" size="sm" className="h-7 text-xs" asChild>
-                        <Link href={`/trade-replay?id=${entry.tradeId}`}>
-                          <Play className="mr-1 h-3 w-3" />
-                          Replay 20-Bar OHLC
-                        </Link>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label="Delete journal entry"
+                        onClick={() => setDeleteTargetId(entry.id)}
+                      >
+                        <Trash2 className="h-4 w-4 text-muted-foreground" />
                       </Button>
                     </div>
-                  ) : null}
-                </CardContent>
-              </Card>
-            ))
+                  </CardHeader>
+                  <CardContent className="space-y-2.5 text-sm">
+                    {entry.mistakeTags && entry.mistakeTags.length > 0 ? (
+                      <div className="flex flex-wrap gap-1.5">
+                        {entry.mistakeTags.map((tag) => (
+                          <Badge key={tag} variant="destructive" className="text-[10px]">
+                            {tag}
+                          </Badge>
+                        ))}
+                      </div>
+                    ) : null}
+                    <p className="text-muted-foreground">{entry.notes}</p>
+                    {entry.screenshotDataUrl ? (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setLightboxImage({ src: entry.screenshotDataUrl!, title: entry.title })
+                        }
+                        className="block w-full overflow-hidden rounded-lg border border-border"
+                      >
+                        <img
+                          src={entry.screenshotDataUrl}
+                          alt={`Chart snapshot for ${entry.title}`}
+                          className="max-h-48 w-full object-cover transition hover:opacity-90"
+                        />
+                      </button>
+                    ) : null}
+                    <div className="rounded-lg bg-muted/40 px-3 py-2 text-xs">
+                      <strong>Lesson:</strong> {entry.lesson}
+                    </div>
+                    {entry.tradeId ? (
+                      <div className="flex flex-wrap items-center gap-2 pt-1">
+                        <Button variant="outline" size="sm" className="h-7 text-xs" asChild>
+                          <Link href={`/trade-detail?id=${entry.tradeId}`}>
+                            <ExternalLink className="mr-1 h-3 w-3" />
+                            Trade Detail ({entry.tradeId})
+                          </Link>
+                        </Button>
+                        <Button variant="outline" size="sm" className="h-7 text-xs" asChild>
+                          <Link href={`/trade-replay?id=${entry.tradeId}`}>
+                            <Play className="mr-1 h-3 w-3" />
+                            Replay 20-Bar OHLC
+                          </Link>
+                        </Button>
+                      </div>
+                    ) : null}
+                  </CardContent>
+                </Card>
+              );
+            })
           )}
         </div>
       </div>
 
+      {/* Full Edit Modal */}
       <Dialog open={editingEntry !== null} onOpenChange={(open) => !open && setEditingEntry(null)}>
-        <DialogContent>
+        <DialogContent className="max-w-lg">
           <DialogHeader>
             <DialogTitle>Edit Journal Review</DialogTitle>
             <DialogDescription>
-              Update notes, headline, or rule compliance for {editingEntry?.symbol}.
+              Update setup, mindset, mistake tags, R-result, P&amp;L, and notes for {editingEntry?.symbol}.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3 py-2">
             <div className="space-y-1">
               <Label htmlFor="edit-jrn-title">Headline</Label>
-              <Input
-                id="edit-jrn-title"
-                value={editTitle}
-                onChange={(e) => setEditTitle(e.target.value)}
-              />
+              <Input id="edit-jrn-title" value={editTitle} onChange={(e) => setEditTitle(e.target.value)} />
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div className="space-y-1">
+                <Label htmlFor="edit-jrn-setup">Setup</Label>
+                <Input id="edit-jrn-setup" value={editSetup} onChange={(e) => setEditSetup(e.target.value)} />
+              </div>
+              <div className="space-y-1">
+                <Label>Mindset</Label>
+                <Select
+                  value={editEmotion}
+                  onValueChange={(v) => setEditEmotion(v as JournalEntry["emotion"])}
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="Calm & Disciplined">Calm &amp; Disciplined</SelectItem>
+                    <SelectItem value="FOMO">FOMO</SelectItem>
+                    <SelectItem value="Hesitant">Hesitant</SelectItem>
+                    <SelectItem value="Overconfident">Overconfident</SelectItem>
+                    <SelectItem value="Frustrated">Frustrated</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div className="space-y-1">
+                <Label htmlFor="edit-jrn-r">R-Result</Label>
+                <Input id="edit-jrn-r" type="number" step="0.1" value={editR} onChange={(e) => setEditR(e.target.value)} />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="edit-jrn-pnl">Net P&amp;L ($)</Label>
+                <Input id="edit-jrn-pnl" type="number" step="10" value={editPnl} onChange={(e) => setEditPnl(e.target.value)} />
+              </div>
             </div>
             <div className="flex items-center gap-2">
               <Checkbox
@@ -1882,21 +3262,38 @@ export function TradingJournalPage() {
               </Label>
             </div>
             <div className="space-y-1">
+              <Label className="text-xs">Mistake Tags</Label>
+              <div className="flex flex-wrap gap-1.5">
+                {MISTAKE_TAG_OPTIONS.map((tag) => {
+                  const sel = editMistakeTags.includes(tag);
+                  return (
+                    <button
+                      key={tag}
+                      type="button"
+                      onClick={() =>
+                        setEditMistakeTags((prev) =>
+                          prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag],
+                        )
+                      }
+                      className={`rounded-md border px-2 py-0.5 text-[11px] font-medium ${
+                        sel
+                          ? "border-destructive bg-destructive/15 text-destructive"
+                          : "border-border text-muted-foreground"
+                      }`}
+                    >
+                      {tag}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+            <div className="space-y-1">
               <Label htmlFor="edit-jrn-notes">Execution Notes</Label>
-              <Textarea
-                id="edit-jrn-notes"
-                rows={3}
-                value={editNotes}
-                onChange={(e) => setEditNotes(e.target.value)}
-              />
+              <Textarea id="edit-jrn-notes" rows={3} value={editNotes} onChange={(e) => setEditNotes(e.target.value)} />
             </div>
             <div className="space-y-1">
               <Label htmlFor="edit-jrn-lesson">Key Lesson</Label>
-              <Input
-                id="edit-jrn-lesson"
-                value={editLesson}
-                onChange={(e) => setEditLesson(e.target.value)}
-              />
+              <Input id="edit-jrn-lesson" value={editLesson} onChange={(e) => setEditLesson(e.target.value)} />
             </div>
           </div>
           <DialogFooter>
@@ -1907,18 +3304,104 @@ export function TradingJournalPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Delete Confirmation AlertDialog */}
+      <AlertDialog
+        open={deleteTargetId !== null}
+        onOpenChange={(open) => !open && setDeleteTargetId(null)}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete journal review?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This permanently removes this review and its mistake/emotion analytics from your journal.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                if (deleteTargetId) {
+                  deleteJournalEntry(deleteTargetId);
+                  toast({ title: "Journal entry deleted" });
+                }
+                setDeleteTargetId(null);
+              }}
+            >
+              Delete Entry
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Screenshot Lightbox Dialog */}
+      <Dialog open={lightboxImage !== null} onOpenChange={(open) => !open && setLightboxImage(null)}>
+        <DialogContent className="max-w-3xl">
+          <DialogHeader>
+            <DialogTitle>{lightboxImage?.title}</DialogTitle>
+          </DialogHeader>
+          {lightboxImage ? (
+            <img
+              src={lightboxImage.src}
+              alt={lightboxImage.title}
+              className="max-h-[70vh] w-full rounded-lg object-contain"
+            />
+          ) : null}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
 
+/* ========================================================================== */
+/* 7. TRADING PLAN BUILDER PAGE                                               */
+/* ========================================================================== */
+
+const PLAYBOOK_TEMPLATES: Record<
+  string,
+  { name: string; rules: Array<{ category: TradingPlanRule["category"]; text: string }> }
+> = {
+  ftmo_conservative: {
+    name: "FTMO 2-Step Conservative",
+    rules: [
+      { category: "Risk Guardrail", text: "Cap risk per trade at 0.50% equity; stop trading after -1.5% daily loss." },
+      { category: "Entry Criteria", text: "Only enter on HTF structure alignment with ≥ 1:2.0 R:R." },
+      { category: "Session & News", text: "Stay flat ±15 min around USD CPI, NFP, and FOMC prints." },
+    ],
+  },
+  funded_preservation: {
+    name: "Funded Payout Preservation",
+    rules: [
+      { category: "Risk Guardrail", text: "Never risk more than 0.40% per setup once payout buffer is > +3%." },
+      { category: "Psychology", text: "Stop trading immediately after hitting +1.5% daily profit lock to protect consistency ≤ 45%." },
+      { category: "Session & News", text: "Verify zero active ±5 min funded blackout events before clicking buy/sell." },
+    ],
+  },
+  ny_momentum: {
+    name: "NY Session Momentum",
+    rules: [
+      { category: "Entry Criteria", text: "Trade NAS100 / XAUUSD only between 13:30–16:00 UTC post-cash open sweep." },
+      { category: "Risk Guardrail", text: "Move SL to breakeven at +1.2R and trim 50% at +2.0R." },
+      { category: "Psychology", text: "Maximum 3 executions per NY session — zero revenge entries after a full stop." },
+    ],
+  },
+};
+
 export function TradingPlanBuilderPage() {
   const store = useTraderStore();
   const { toast } = useToast();
+  const active = getActiveAccount(store);
   const [category, setCategory] = useState<TradingPlanRule["category"]>("Entry Criteria");
   const [filterCat, setFilterCat] = useState<"ALL" | TradingPlanRule["category"]>("ALL");
   const [ruleText, setRuleText] = useState("");
+  const [checkedTodayIds, setCheckedTodayIds] = useState<string[]>([]);
 
   const activeRules = store.tradingPlan.filter((r) => r.active);
+  const checkedActiveCount = activeRules.filter((r) => checkedTodayIds.includes(r.id)).length;
+  const readinessPct =
+    activeRules.length > 0 ? Math.round((checkedActiveCount / activeRules.length) * 100) : 100;
+  const readyToTrade = activeRules.length > 0 && checkedActiveCount === activeRules.length;
+
   const avgAdherence =
     store.tradingPlan.length > 0
       ? Math.round(
@@ -1939,48 +3422,172 @@ export function TradingPlanBuilderPage() {
     toast({ title: "Rule added to your trading plan" });
   };
 
+  const applyTemplate = (templateKey: string) => {
+    const tpl = PLAYBOOK_TEMPLATES[templateKey];
+    if (!tpl) return;
+    const existingTexts = new Set(store.tradingPlan.map((r) => r.text.toLowerCase()));
+    let added = 0;
+    for (const item of tpl.rules) {
+      if (!existingTexts.has(item.text.toLowerCase())) {
+        addTradingPlanRule(item.category, item.text);
+        added += 1;
+      }
+    }
+    toast({
+      title: `Applied "${tpl.name}" template`,
+      description: added > 0 ? `Added ${added} new rule(s) to your playbook.` : "All template rules are already in your plan.",
+    });
+  };
+
+  const handleExportPrintable = () => {
+    const lines = [
+      `# Trading Plan & Risk Guardrails — ${active.id} (${active.label})`,
+      `Firm Daily DD: ${active.maxDailyLossPct}% | Firm Max DD: ${active.maxDrawdownPct}% | Personal PDLL: ${store.profile.personalDailyLossLimitPct ?? 2.5}% | Daily Profit Lock: +${store.profile.personalDailyProfitTargetPct ?? 3}%`,
+      "",
+      "## Active Rules",
+      ...activeRules.map((r, i) => `${i + 1}. [${r.category}] ${r.text} (Adherence ${r.adherencePct}%)`),
+    ].join("\n");
+    const blob = new Blob([lines], { type: "text/markdown;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `${active.id}-trading-plan.md`;
+    link.click();
+    URL.revokeObjectURL(url);
+    toast({ title: "Exported printable Trading Plan (.md)" });
+  };
+
   return (
     <div className="space-y-6">
       <PageHeader
         title="Trading Plan & Pre-Session Checklist"
-        description="Codify your entry criteria, daily risk caps, and psychological rules."
+        description="Complete your daily pre-session readiness checklist, manage rule library toggles, and sync quantitative risk caps."
         actions={
-          <Button variant="outline" size="sm" asChild>
-            <Link href="/trading-journal">Open Trade Journal</Link>
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" size="sm" onClick={handleExportPrintable}>
+              <Printer className="mr-1.5 h-4 w-4" />
+              Export Plan
+            </Button>
+            <Button variant="outline" size="sm" asChild>
+              <Link href="/trading-journal">Open Trade Journal</Link>
+            </Button>
+          </div>
         }
       />
 
-      <div className="grid gap-4 sm:grid-cols-3">
+      <AccountContextBar />
+
+      {/* Quantitative Risk Guardrails Summary (Synced with PDLL) */}
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <KpiMetricCard
-          label="Active Pre-Trade Rules"
-          value={String(activeRules.length)}
-          hint={`of ${store.tradingPlan.length} total checklist rules`}
+          label="Daily Readiness"
+          value={`${checkedActiveCount}/${activeRules.length}`}
+          hint={readyToTrade ? "Cleared — Ready to Trade!" : `${readinessPct}% checked off today`}
+          tone={readyToTrade ? "positive" : "warning"}
+          icon={<ShieldCheck className="h-4 w-4" />}
+        />
+        <KpiMetricCard
+          label="Personal Daily Loss Cap"
+          value={`${store.profile.personalDailyLossLimitPct ?? 2.5}%`}
+          hint={`Firm hard cap ${active.maxDailyLossPct}% · Auto-flatten ${store.profile.autoFlattenOnPersonalLimit ? "ON" : "OFF"}`}
+        />
+        <KpiMetricCard
+          label="Daily Profit Lock"
+          value={`+${store.profile.personalDailyProfitTargetPct ?? 3.0}%`}
+          hint="Protects 45% consistency score"
           tone="positive"
-          icon={<ListChecks className="h-4 w-4" />}
         />
         <KpiMetricCard
-          label="Average Plan Adherence"
+          label="Historical Adherence"
           value={`${avgAdherence}%`}
-          hint="Weighted across recent journaled sessions"
+          hint={`${activeRules.length} active / ${store.tradingPlan.length - activeRules.length} paused`}
           tone={avgAdherence >= 85 ? "positive" : "warning"}
-          icon={<CheckCircle2 className="h-4 w-4" />}
-        />
-        <KpiMetricCard
-          label="Paused Rules"
-          value={String(store.tradingPlan.length - activeRules.length)}
-          hint="Unchecked rules skipped in pre-session review"
         />
       </div>
 
+      {/* Daily Pre-Session Readiness Checklist (Separate from Active/Paused toggle!) */}
+      <Card className={readyToTrade ? "border-emerald-500/40 bg-emerald-500/[0.04]" : undefined}>
+        <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <Sparkles className="h-4 w-4 text-primary" />
+              Today&apos;s Pre-Session Readiness Checklist
+            </CardTitle>
+            <CardDescription>
+              Check off every active rule before placing your first execution today
+            </CardDescription>
+          </div>
+          <div className="flex items-center gap-2">
+            <Badge variant={readyToTrade ? "default" : "secondary"}>
+              {readyToTrade ? "READY TO TRADE" : `${readinessPct}% Complete`}
+            </Badge>
+            {checkedActiveCount > 0 ? (
+              <Button variant="ghost" size="sm" onClick={() => setCheckedTodayIds([])}>
+                Reset Today
+              </Button>
+            ) : null}
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <Progress value={readinessPct} className="h-2" />
+          <div className="grid gap-2 md:grid-cols-2">
+            {activeRules.map((rule) => {
+              const done = checkedTodayIds.includes(rule.id);
+              return (
+                <label
+                  key={rule.id}
+                  className={`flex cursor-pointer items-start gap-2.5 rounded-lg border p-2.5 text-xs transition ${
+                    done ? "border-emerald-500/40 bg-emerald-500/10" : "border-border hover:bg-muted/30"
+                  }`}
+                >
+                  <Checkbox
+                    checked={done}
+                    onCheckedChange={() =>
+                      setCheckedTodayIds((prev) =>
+                        prev.includes(rule.id)
+                          ? prev.filter((id) => id !== rule.id)
+                          : [...prev, rule.id],
+                      )
+                    }
+                  />
+                  <div>
+                    <div className={`font-medium ${done ? "line-through text-muted-foreground" : "text-foreground"}`}>
+                      {rule.text}
+                    </div>
+                    <div className="text-[10px] text-muted-foreground">{rule.category}</div>
+                  </div>
+                </label>
+              );
+            })}
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* 1-Click Prop Playbook Templates */}
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-base">1-Click Prop Playbook Templates</CardTitle>
+          <CardDescription>Append institutional prop-firm guardrails directly to your rule library</CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-wrap gap-2">
+          {Object.entries(PLAYBOOK_TEMPLATES).map(([key, tpl]) => (
+            <Button key={key} variant="outline" size="sm" onClick={() => applyTemplate(key)}>
+              <Plus className="mr-1.5 h-3.5 w-3.5" />
+              {tpl.name}
+            </Button>
+          ))}
+        </CardContent>
+      </Card>
+
+      {/* Rule Library (Active / Paused Management) */}
       <Card>
         <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <CardTitle className="flex items-center gap-2 text-base">
               <ListChecks className="h-4 w-4 text-primary" />
-              Checklist Rules ({visibleRules.length})
+              Playbook Rule Library ({visibleRules.length})
             </CardTitle>
-            <CardDescription>Toggle rules active/paused or remove outdated criteria</CardDescription>
+            <CardDescription>Enable/pause rules in your permanent playbook or add custom criteria</CardDescription>
           </div>
           <div className="inline-flex flex-wrap items-center gap-1 rounded-lg border border-border bg-muted/40 p-1">
             {(["ALL", "Entry Criteria", "Risk Guardrail", "Session & News", "Psychology"] as const).map(
@@ -2012,28 +3619,32 @@ export function TradingPlanBuilderPage() {
                 key={rule.id}
                 className="flex items-center justify-between gap-4 rounded-xl border border-border p-3"
               >
-                <div className="flex items-center gap-3">
-                  <Checkbox
-                    checked={rule.active}
-                    onCheckedChange={() => toggleTradingPlanRule(rule.id)}
-                  />
-                  <div>
-                    <div className={`text-sm font-medium ${!rule.active ? "line-through text-muted-foreground" : ""}`}>
-                      {rule.text}
-                    </div>
-                    <div className="text-xs text-muted-foreground">
-                      {rule.category} · <span className="font-mono tabular-nums">{rule.adherencePct}%</span> adherence
-                    </div>
+                <div className="min-w-0">
+                  <div
+                    className={`text-sm font-medium ${!rule.active ? "line-through text-muted-foreground" : ""}`}
+                  >
+                    {rule.text}
+                  </div>
+                  <div className="text-xs text-muted-foreground">
+                    {rule.category} ·{" "}
+                    <span className="font-mono tabular-nums">{rule.adherencePct}%</span> adherence
                   </div>
                 </div>
-                <div className="flex items-center gap-2">
-                  <span
-                    className={`text-xs font-semibold ${
-                      rule.active ? "text-emerald-700 dark:text-emerald-400" : "text-muted-foreground"
-                    }`}
-                  >
-                    {rule.active ? "Active" : "Paused"}
-                  </span>
+                <div className="flex items-center gap-3 shrink-0">
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={`text-xs font-semibold ${
+                        rule.active ? "text-emerald-700 dark:text-emerald-400" : "text-muted-foreground"
+                      }`}
+                    >
+                      {rule.active ? "Active" : "Paused"}
+                    </span>
+                    <Switch
+                      checked={rule.active}
+                      onCheckedChange={() => toggleTradingPlanRule(rule.id)}
+                      aria-label={`Toggle active state for ${rule.text}`}
+                    />
+                  </div>
                   <Button
                     type="button"
                     variant="ghost"

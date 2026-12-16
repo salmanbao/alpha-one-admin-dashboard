@@ -136,6 +136,15 @@ export function ProfilePage() {
     store.profile.preferredLanguage ?? "English (US)",
   );
   const [bio, setBio] = useState(store.profile.bio ?? "");
+  const [billingAddress, setBillingAddress] = useState(
+    store.profile.billingAddress ?? "548 Market St, Suite 41200, San Francisco, CA 94104",
+  );
+  const [publicHandle, setPublicHandle] = useState(
+    store.profile.publicHandle ?? store.profile.fullName,
+  );
+  const [publicOptIn, setPublicOptIn] = useState(
+    store.profile.publicLeaderboardOptIn ?? true,
+  );
 
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -150,6 +159,9 @@ export function ProfilePage() {
     preferredCurrency: store.profile.preferredCurrency ?? "USD",
     preferredLanguage: store.profile.preferredLanguage ?? "English (US)",
     bio: store.profile.bio ?? "",
+    billingAddress: store.profile.billingAddress ?? "548 Market St, Suite 41200, San Francisco, CA 94104",
+    publicHandle: store.profile.publicHandle ?? store.profile.fullName,
+    publicLeaderboardOptIn: store.profile.publicLeaderboardOptIn ?? true,
   });
 
   // Resync controlled inputs if workspace is reset or updated externally.
@@ -164,7 +176,20 @@ export function ProfilePage() {
     setPreferredCurrency(store.profile.preferredCurrency ?? "USD");
     setPreferredLanguage(store.profile.preferredLanguage ?? "English (US)");
     setBio(store.profile.bio ?? "");
+    setBillingAddress(
+      store.profile.billingAddress ?? "548 Market St, Suite 41200, San Francisco, CA 94104",
+    );
+    setPublicHandle(store.profile.publicHandle ?? store.profile.fullName);
+    setPublicOptIn(store.profile.publicLeaderboardOptIn ?? true);
   }
+
+  const kycLocked = store.kyc.status === "verified";
+  const recordSlug =
+    (store.profile.publicHandle || store.profile.fullName)
+      .toLowerCase()
+      .replace(/^@/, "")
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "") || "trader";
 
   const initials = deriveInitials(store.profile.fullName);
   const kycBadge = kycBadgeMeta(store.kyc.status);
@@ -221,32 +246,42 @@ export function ProfilePage() {
       return;
     }
     const nextRtl = preferredLanguage.includes("العربية");
+    const effectiveFullName = kycLocked ? store.profile.fullName : checked.fullName;
+    const effectiveCountry = kycLocked
+      ? store.profile.country
+      : country.trim() || store.profile.country;
     updateProfileSettings({
-      fullName: checked.fullName,
+      fullName: effectiveFullName,
       email: checked.email ?? store.profile.email,
       phone: checked.phone ?? "",
-      country: country.trim() || store.profile.country,
+      country: effectiveCountry,
       timezone,
       preferredCurrency,
       preferredLanguage,
       rtlEnabled: nextRtl,
       bio: bio.trim(),
+      billingAddress: billingAddress.trim(),
+      publicHandle: publicHandle.trim() || effectiveFullName,
+      publicLeaderboardOptIn: publicOptIn,
     });
     setLastSyncedSig(
       JSON.stringify({
-        fullName: checked.fullName,
+        fullName: effectiveFullName,
         email: checked.email ?? store.profile.email,
         phone: checked.phone ?? "",
-        country: country.trim() || store.profile.country,
+        country: effectiveCountry,
         timezone,
         preferredCurrency,
         preferredLanguage,
         bio: bio.trim(),
+        billingAddress: billingAddress.trim(),
+        publicHandle: publicHandle.trim() || effectiveFullName,
+        publicLeaderboardOptIn: publicOptIn,
       }),
     );
     toast({
       title: "Profile saved",
-      description: "Personal details and regional preferences updated.",
+      description: "Personal details, billing address, and privacy preferences updated.",
     });
   };
 
@@ -298,7 +333,7 @@ export function ProfilePage() {
         actions={
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" size="sm" asChild>
-              <Link href="/trader-record/alex-rivera">
+              <Link href={`/trader-record/${recordSlug}`}>
                 <ExternalLink className="mr-1.5 h-3.5 w-3.5" />
                 Public Track Record
               </Link>
@@ -366,6 +401,17 @@ export function ProfilePage() {
                     variant={store.profile.twoFactorEnabled ? "secondary" : "outline"}
                   >
                     {store.profile.twoFactorEnabled ? "2FA Active" : "2FA Off"}
+                  </Badge>
+                  <Badge
+                    variant={store.taxResidency.status === "signed" ? "secondary" : "outline"}
+                    className={
+                      store.taxResidency.status === "signed"
+                        ? "text-emerald-700 dark:text-emerald-400"
+                        : "text-amber-700 dark:text-amber-400"
+                    }
+                  >
+                    {store.taxResidency.formType}{" "}
+                    {store.taxResidency.status === "signed" ? "Signed" : "Pending"}
                   </Badge>
                 </div>
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
@@ -469,12 +515,29 @@ export function ProfilePage() {
                 <form onSubmit={handleSaveProfile} className="space-y-4">
                   <div className="grid gap-4 sm:grid-cols-2">
                     <div className="space-y-1.5">
-                      <Label htmlFor="prof-name">Full Legal Name</Label>
+                      <div className="flex items-center justify-between gap-2">
+                        <Label htmlFor="prof-name">Full Legal Name</Label>
+                        {kycLocked ? (
+                          <Badge variant="secondary" className="text-[10px] text-emerald-700 dark:text-emerald-400">
+                            <Lock className="mr-1 h-2.5 w-2.5" />
+                            KYC Verified
+                          </Badge>
+                        ) : null}
+                      </div>
                       <Input
                         id="prof-name"
                         value={fullName}
+                        disabled={kycLocked}
                         onChange={(e) => setFullName(e.target.value)}
                       />
+                      {kycLocked ? (
+                        <p className="text-[11px] text-muted-foreground">
+                          Locked to verified government ID.{" "}
+                          <Link href="/support" className="font-medium text-primary hover:underline">
+                            Open support ticket for legal name change
+                          </Link>
+                        </p>
+                      ) : null}
                     </div>
                     <div className="space-y-1.5">
                       <Label htmlFor="prof-email">Email Address</Label>
@@ -497,11 +560,55 @@ export function ProfilePage() {
                       />
                     </div>
                     <div className="space-y-1.5">
-                      <Label htmlFor="prof-country">Country / Jurisdiction</Label>
+                      <div className="flex items-center justify-between gap-2">
+                        <Label htmlFor="prof-country">Country / Jurisdiction</Label>
+                        {kycLocked ? (
+                          <Badge variant="secondary" className="text-[10px] text-emerald-700 dark:text-emerald-400">
+                            <Lock className="mr-1 h-2.5 w-2.5" />
+                            KYC Verified
+                          </Badge>
+                        ) : null}
+                      </div>
                       <Input
                         id="prof-country"
                         value={country}
+                        disabled={kycLocked}
                         onChange={(e) => setCountry(e.target.value)}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label htmlFor="prof-billing">Billing &amp; Invoice Address</Label>
+                    <Input
+                      id="prof-billing"
+                      value={billingAddress}
+                      onChange={(e) => setBillingAddress(e.target.value)}
+                      placeholder="Street, City, State/Province, Postal Code"
+                    />
+                  </div>
+
+                  <div className="grid gap-4 rounded-xl border border-border/80 bg-muted/20 p-3.5 sm:grid-cols-2">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="prof-handle">Public Leaderboard &amp; Track Record Handle</Label>
+                      <Input
+                        id="prof-handle"
+                        value={publicHandle}
+                        onChange={(e) => setPublicHandle(e.target.value)}
+                        placeholder="e.g. AlexRiveraFX"
+                      />
+                    </div>
+                    <div className="flex items-center justify-between gap-3 pt-1 sm:pt-5">
+                      <div className="text-xs">
+                        <div className="font-medium text-foreground">Show on Public Leaderboard</div>
+                        <div className="text-[11px] text-muted-foreground">
+                          Turn off to mask your name in global standings
+                        </div>
+                      </div>
+                      <Switch
+                        checked={publicOptIn}
+                        onCheckedChange={setPublicOptIn}
+                        aria-label="Toggle public leaderboard visibility"
                       />
                     </div>
                   </div>
@@ -612,10 +719,26 @@ export function ProfilePage() {
                     <span className="text-muted-foreground">Jurisdiction</span>
                     <span className="font-medium">{store.kyc.country}</span>
                   </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-muted-foreground">Tax Residency ({store.taxResidency.formType})</span>
+                    <Badge
+                      variant={store.taxResidency.status === "signed" ? "secondary" : "outline"}
+                      className="text-[10px]"
+                    >
+                      {store.taxResidency.status === "signed"
+                        ? `Signed · TIN ••••${store.taxResidency.tinLast4}`
+                        : "Signature Pending"}
+                    </Badge>
+                  </div>
                   <Separator />
-                  <Button variant="outline" size="sm" className="w-full" asChild>
-                    <Link href="/verification">Manage KYC Verification</Link>
-                  </Button>
+                  <div className="grid grid-cols-2 gap-2">
+                    <Button variant="outline" size="sm" asChild>
+                      <Link href="/verification">Manage KYC</Link>
+                    </Button>
+                    <Button variant="outline" size="sm" asChild>
+                      <Link href="/tax-residency">Tax Form</Link>
+                    </Button>
+                  </div>
                 </CardContent>
               </Card>
 

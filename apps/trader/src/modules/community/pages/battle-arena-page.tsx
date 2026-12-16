@@ -7,6 +7,7 @@ import {
   AlertTriangle,
   ArrowUpRight,
   CheckCircle2,
+  ChevronDown,
   Eye,
   Lock,
   Play,
@@ -15,6 +16,7 @@ import {
   ShieldCheck,
   Sparkles,
   Swords,
+  Terminal,
   Trophy,
   Zap,
 } from "lucide-react";
@@ -80,6 +82,17 @@ export function BattleArenaPage() {
 
   const traderId = store.profile.traderId;
   const traderName = store.profile.fullName;
+  const traderHandle = useMemo(() => {
+    if (store.profile.publicHandle?.trim()) {
+      const h = store.profile.publicHandle.trim();
+      return h.startsWith("@") ? h : `@${h}`;
+    }
+    const slug = store.profile.fullName
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "_")
+      .replace(/^_|_$/g, "");
+    return `@${slug || "trader"}`;
+  }, [store.profile.publicHandle, store.profile.fullName]);
 
   const [filter, setFilter] = useState<LobbyFilter>("all");
   const [query, setQuery] = useState("");
@@ -87,6 +100,7 @@ export function BattleArenaPage() {
   const [directTargetId, setDirectTargetId] = useState<string | undefined>(undefined);
   const [acceptTarget, setAcceptTarget] = useState<BattleMatch | null>(null);
   const [inspectTarget, setInspectTarget] = useState<BattleMatch | null>(null);
+  const [sandboxOpen, setSandboxOpen] = useState(false);
 
   const activeShowdown = useMemo(() => {
     const myLive = matches.find(
@@ -122,15 +136,23 @@ export function BattleArenaPage() {
       .filter((m) => m.winnerTraderId === traderId)
       .reduce((acc, m) => acc + m.winnerPayoutUsd, 0);
 
+    const baseElo = 1500 + store.accounts.filter((a) => a.phase === "funded").length * 140 + Math.min(120, Math.round(store.loyaltyPoints / 25));
+
     return {
       openCount,
       liveCount,
       wins,
       losses,
       wonUsd,
-      elo: 1742 + wins * 18 - losses * 12,
+      elo: baseElo + wins * 18 - losses * 12,
     };
-  }, [matches, traderId]);
+  }, [matches, traderId, store.accounts, store.loyaltyPoints]);
+
+  // Available Arena escrow wallet balance (earned bounties + available partner commission + base reserve)
+  const escrowBalanceUsd = useMemo(
+    () => Math.round(500 + metrics.wonUsd + store.referralStats.availableCommissionUsd),
+    [metrics.wonUsd, store.referralStats.availableCommissionUsd],
+  );
 
   const lobbyMatches = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -291,20 +313,28 @@ export function BattleArenaPage() {
               </div>
 
               <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-                {activeShowdown.status === "live" && (
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    className="bg-white/10 text-white hover:bg-white/20 border-white/15"
-                    onClick={handleHeroTick}
-                  >
-                    <Play className="mr-1.5 h-3.5 w-3.5" />
-                    Simulate Session Tick
-                  </Button>
-                )}
                 <Button
                   size="sm"
+                  asChild
                   className="bg-emerald-500 text-emerald-950 hover:bg-emerald-400 font-semibold"
+                >
+                  <Link
+                    href={`/web-terminal?accountId=${encodeURIComponent(
+                      activeShowdown.challenger.traderId === traderId
+                        ? activeShowdown.challenger.accountId
+                        : activeShowdown.opponent?.traderId === traderId
+                          ? activeShowdown.opponent.accountId
+                          : activeAccount.id,
+                    )}`}
+                  >
+                    <Terminal className="mr-1.5 h-3.5 w-3.5" />
+                    Open Terminal to Trade Duel
+                  </Link>
+                </Button>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  className="bg-white/10 text-white hover:bg-white/20 border-white/15"
                   onClick={() => setInspectTarget(activeShowdown)}
                 >
                   <Eye className="mr-1.5 h-3.5 w-3.5" />
@@ -312,6 +342,32 @@ export function BattleArenaPage() {
                 </Button>
               </div>
             </div>
+
+            {activeShowdown.status === "live" ? (
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setSandboxOpen((v) => !v)}
+                  className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-200/70 hover:text-emerald-100"
+                >
+                  <span>Sandbox Controls</span>
+                  <ChevronDown
+                    className={cn("h-3 w-3 transition-transform", sandboxOpen && "rotate-180")}
+                  />
+                </button>
+                {sandboxOpen ? (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    className="h-6 bg-white/10 px-2.5 text-[11px] text-white hover:bg-white/20 border-white/15"
+                    onClick={handleHeroTick}
+                  >
+                    <Play className="mr-1 h-3 w-3" />
+                    Simulate Session Tick
+                  </Button>
+                ) : null}
+              </div>
+            ) : null}
 
             {/* Side-by-Side VS Meter */}
             <div className="mt-6 grid gap-4 border-t border-white/15 pt-5 md:grid-cols-11 md:items-center">
@@ -390,13 +446,13 @@ export function BattleArenaPage() {
         <KpiMetricCard
           label="Arena Record & ELO"
           value={`${metrics.wins}W – ${metrics.losses}L`}
-          hint={`${metrics.elo} ELO rating`}
+          hint={`${metrics.elo} ELO · ${traderHandle}`}
           icon={<Zap className="h-4 w-4" />}
         />
         <KpiMetricCard
-          label="Escrow & Bounties Won"
-          value={formatUsd(metrics.wonUsd)}
-          hint="Net payouts credited to wallet"
+          label="Escrow Wallet Balance"
+          value={formatUsd(escrowBalanceUsd)}
+          hint={`${formatUsd(metrics.wonUsd)} net bounties won`}
           tone="positive"
           icon={<Trophy className="h-4 w-4" />}
         />
@@ -815,6 +871,11 @@ export function BattleArenaPage() {
         activeAccount={activeAccount}
         traderId={traderId}
         traderName={traderName}
+        traderHandle={traderHandle}
+        traderElo={metrics.elo}
+        kycStatus={store.kyc.status}
+        country={store.profile.country}
+        escrowBalanceUsd={escrowBalanceUsd}
         policy={policy}
         tenantConfig={tenantConfig}
         preselectedTargetId={directTargetId}
@@ -827,12 +888,20 @@ export function BattleArenaPage() {
         activeAccount={activeAccount}
         traderId={traderId}
         traderName={traderName}
+        traderHandle={traderHandle}
+        traderElo={metrics.elo}
+        kycStatus={store.kyc.status}
+        country={store.profile.country}
+        escrowBalanceUsd={escrowBalanceUsd}
         policy={policy}
       />
 
       <BattleInspectorDialog
         match={syncedInspectTarget}
         normalizationWeights={globalPolicy.normalizationWeights}
+        activeAccountId={activeAccount.id}
+        traderId={traderId}
+        onRematch={(opponentId) => openIssueModal(opponentId)}
         onOpenChange={(open) => !open && setInspectTarget(null)}
       />
     </div>
