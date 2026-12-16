@@ -32,6 +32,9 @@ export interface DunningRecord {
   lastReminderAt: string;
   nextAction: "none" | "remind" | "suspend" | "finalNotice";
   suspensionDueAt?: string;
+  dunningPaused?: boolean;
+  pauseReason?: string;
+  pausedAt?: string;
 }
 
 /**
@@ -295,4 +298,89 @@ export function reinstateTenant(id: string): { title: string; description: strin
     title: "Tenant reinstated",
     description: `Tenant ${record.tenantName} reinstated after suspension.`,
   };
+}
+
+export function pauseDunningForInvoice(input: {
+  invoiceId: string;
+  invoiceNumber: string;
+  tenantId: string;
+  tenantName: string;
+  amount: number;
+  reason: string;
+  actor: string;
+}): { title: string; description: string } {
+  const records = readRaw();
+  const now = new Date().toISOString();
+  const idx = records.findIndex(
+    (r) => r.invoiceId === input.invoiceId || r.invoiceNumber === input.invoiceNumber,
+  );
+  const next = [...records];
+  if (idx >= 0) {
+    next[idx] = {
+      ...next[idx],
+      dunningPaused: true,
+      pauseReason: input.reason,
+      pausedAt: now,
+      nextAction: "none",
+    };
+  } else {
+    next.unshift({
+      id: `dun-hold-${Date.now().toString(36)}`,
+      tenantId: input.tenantId,
+      tenantName: input.tenantName,
+      invoiceId: input.invoiceId,
+      invoiceNumber: input.invoiceNumber,
+      amount: input.amount,
+      status: "pastDue",
+      daysOverdue: 0,
+      lastReminderAt: now,
+      nextAction: "none",
+      dunningPaused: true,
+      pauseReason: input.reason,
+      pausedAt: now,
+    });
+  }
+  writeRaw(next);
+  recordAudit({
+    actor: input.actor,
+    action: "dunning.auto_suspension_paused",
+    target: input.tenantId,
+    severity: "info",
+    detail: `Automated dunning suspension paused for invoice ${input.invoiceNumber}: ${input.reason}`,
+  });
+  return {
+    title: "Dunning suspension paused",
+    description: `Automated suspension paused for ${input.invoiceNumber} pending dispute review.`,
+  };
+}
+
+export function settleDunningForInvoice(
+  invoiceId: string,
+  invoiceNumber: string,
+  actor: string,
+): void {
+  const records = readRaw();
+  const idx = records.findIndex(
+    (r) => r.invoiceId === invoiceId || r.invoiceNumber === invoiceNumber,
+  );
+  if (idx < 0) return;
+  const next = [...records];
+  next[idx] = {
+    ...next[idx],
+    status: "normal",
+    daysOverdue: 0,
+    nextAction: "none",
+    suspensionDueAt: undefined,
+    dunningPaused: false,
+    pauseReason: undefined,
+    pausedAt: undefined,
+  };
+  writeRaw(next);
+  recordAudit({
+    actor,
+    action: "dunning.settled_via_dispute",
+    target: next[idx].tenantId,
+    severity: "info",
+    detail: `Dunning cleared for invoice ${invoiceNumber} after dispute settlement.`,
+  });
 }

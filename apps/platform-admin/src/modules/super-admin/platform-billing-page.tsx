@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DataTable, type Column } from "@/components/platform/data-table";
 import { DestructiveActionDialog } from "@/components/platform/destructive-action-dialog";
+import { DunningDisputeDrawer } from "@/components/platform/dunning-dispute-drawer";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -23,7 +24,7 @@ import { useDunningRecords, escalateDunning, sendReminder, suspendTenant, reinst
 import { usePlatform } from "@/lib/platform/platform-context";
 import { recordAudit } from "@/lib/platform/console-store";
 import { toast } from "@/hooks/use-toast";
-import { Download, AlertCircle, CreditCard, AlertTriangle, FileText, Ban, Play, Layers, TrendingUp, Send, DollarSign, Clock } from "lucide-react";
+import { Download, AlertCircle, CreditCard, AlertTriangle, FileText, Ban, Play, Layers, TrendingUp, Send, DollarSign, Clock, Scale } from "lucide-react";
 
 type PendingDunningConfirm =
   | { type: "remind"; dunningId?: string; tenantId: string; tenantName: string; invoiceNumber: string }
@@ -39,6 +40,7 @@ export function PlatformBillingPage() {
 
   const [pendingConfirm, setPendingConfirm] = useState<PendingDunningConfirm | null>(null);
   const [suspendTarget, setSuspendTarget] = useState<DunningRecord | null>(null);
+  const [disputeInvoiceId, setDisputeInvoiceId] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<BillingStatusFilter>("all");
 
   // Build billing records from the real invoice store (P0-1).
@@ -231,6 +233,19 @@ export function PlatformBillingPage() {
               <FileText className="h-3 w-3 mr-0.5" /> View
             </Button>
           )}
+          {r.invoiceId && (
+            <Button
+              size="sm"
+              variant="ghost"
+              className="h-6 px-2 text-xs"
+              onClick={(e) => {
+                e.stopPropagation();
+                setDisputeInvoiceId(r.invoiceId!);
+              }}
+            >
+              <Scale className="h-3 w-3 mr-0.5" /> Dispute
+            </Button>
+          )}
           <Button
             size="sm"
             variant="ghost"
@@ -316,6 +331,16 @@ export function PlatformBillingPage() {
                         <div className="flex items-center gap-3">
                           <span className="font-bold tabular-nums">{formatCurrency(r.amount, r.currency)}</span>
                           <span className="text-rose-600 dark:text-rose-400 font-semibold tabular-nums">{r.overdueDays}d overdue</span>
+                          {r.invoiceId && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="h-6 px-2 text-xs"
+                              onClick={() => setDisputeInvoiceId(r.invoiceId!)}
+                            >
+                              <Scale className="h-3 w-3 mr-1" /> Dispute / SLA
+                            </Button>
+                          )}
                           {dunningActions(dunningRecord)}
                         </div>
                       </div>
@@ -437,6 +462,14 @@ export function PlatformBillingPage() {
           const res = suspendTenant(suspendTarget.id, reason);
           toast({ title: res.title, description: res.description });
           setSuspendTarget(null);
+        }}
+      />
+
+      <DunningDisputeDrawer
+        invoiceId={disputeInvoiceId}
+        open={disputeInvoiceId !== null}
+        onOpenChange={(open) => {
+          if (!open) setDisputeInvoiceId(null);
         }}
       />
     </Page>

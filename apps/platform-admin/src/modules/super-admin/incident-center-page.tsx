@@ -13,6 +13,8 @@ import { useMemo, useState, useSyncExternalStore } from "react";
 import {
   deleteGlobalIncidentBanner,
   getGlobalIncidentsVersion,
+  getPropAdminBaseUrl,
+  getTraderPortalBaseUrl,
   publishGlobalIncidentBanner,
   readGlobalIncidentBanners,
   resolveGlobalIncidentBanner,
@@ -52,6 +54,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
+import { Switch } from "@/components/ui/switch";
 import { StatusBadge } from "@/components/platform/status";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -60,6 +63,8 @@ import {
   BookOpen,
   CheckCircle2,
   Clock,
+  ExternalLink,
+  Eye,
   Megaphone,
   MessageSquare,
   Plus,
@@ -198,6 +203,7 @@ export function IncidentCenterPage() {
   const [bannerTarget, setBannerTarget] = useState<GlobalBannerTarget>("all");
   const [bannerEta, setBannerEta] = useState("");
   const [bannerMessage, setBannerMessage] = useState("");
+  const [showCrossAppPreview, setShowCrossAppPreview] = useState(true);
 
   const globalBannersVersion = useSyncExternalStore(
     subscribeGlobalIncidents,
@@ -893,6 +899,119 @@ export function IncidentCenterPage() {
                 <Radio className="h-3.5 w-3.5" />
                 Publish Global Banner Live
               </Button>
+
+              {/* Cross-App Incident Banner Sync Preview */}
+              <div className="rounded-lg border bg-muted/20 p-3 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <Label
+                    htmlFor="cross-app-banner-preview"
+                    className="flex items-center gap-1.5 text-xs font-medium cursor-pointer"
+                  >
+                    <Eye className="h-3.5 w-3.5 text-primary" />
+                    Preview Live Banner in Tenant &amp; Trader Apps
+                  </Label>
+                  <Switch
+                    id="cross-app-banner-preview"
+                    checked={showCrossAppPreview}
+                    onCheckedChange={setShowCrossAppPreview}
+                  />
+                </div>
+
+                {showCrossAppPreview && (() => {
+                  const activeFallback = globalBanners.find((b) => b.active);
+                  const previewTitle =
+                    bannerTitle.trim() || activeFallback?.title || "Elevated LP Feed Latency on LD4";
+                  const previewMsg =
+                    bannerMessage.trim() ||
+                    activeFallback?.message ||
+                    "Type an advisory message or select a preset above to preview how the live status bar renders in Prop Admin and Trader Portal.";
+                  const previewSev: GlobalBannerSeverity =
+                    bannerTitle.trim() ? bannerSeverity : activeFallback?.severity ?? bannerSeverity;
+                  const previewCat: GlobalBannerCategory =
+                    bannerTitle.trim() ? bannerCategory : activeFallback?.category ?? bannerCategory;
+                  const previewTarget: GlobalBannerTarget =
+                    bannerTitle.trim() ? bannerTarget : activeFallback?.target ?? bannerTarget;
+                  const previewEta = bannerTitle.trim() ? bannerEta.trim() : activeFallback?.eta;
+                  const barTone =
+                    previewSev === "critical"
+                      ? "border-rose-500/50 bg-rose-600 text-white"
+                      : previewSev === "warning"
+                        ? "border-amber-500/50 bg-amber-500/15 text-amber-950 dark:text-amber-100"
+                        : "border-sky-500/40 bg-sky-500/10 text-sky-950 dark:text-sky-100";
+                  const showProp = previewTarget === "all" || previewTarget === "prop-admin";
+                  const showTrader = previewTarget === "all" || previewTarget === "trader";
+
+                  return (
+                    <div className="space-y-2 pt-1">
+                      {showProp && (
+                        <div className="space-y-1">
+                          <div className="flex items-center justify-between text-[10px] text-muted-foreground">
+                            <span className="font-semibold uppercase tracking-wide">
+                              Prop Firm Operator (`prop-admin`) Header
+                            </span>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="ghost"
+                              className="h-5 px-1.5 text-[10px] gap-1"
+                              onClick={() => window.open(getPropAdminBaseUrl(), "_blank", "noopener")}
+                            >
+                              Open App <ExternalLink className="h-2.5 w-2.5" />
+                            </Button>
+                          </div>
+                          <div className={cn("rounded-md border px-2.5 py-2 text-[11px]", barTone)}>
+                            <div className="flex flex-wrap items-center gap-1.5 font-semibold">
+                              <span className="rounded bg-black/15 px-1.5 py-0.5 text-[9px] uppercase">
+                                {BANNER_CATEGORY_LABELS[previewCat]}
+                              </span>
+                              <span>{previewTitle}</span>
+                              {previewEta && (
+                                <span className="ml-auto text-[10px] opacity-85">ETA: {previewEta}</span>
+                              )}
+                            </div>
+                            <p className="mt-1 text-[10px] opacity-90 line-clamp-2">{previewMsg}</p>
+                          </div>
+                        </div>
+                      )}
+
+                      {showTrader && (
+                        <div className="space-y-1">
+                          <div className="flex items-center justify-between text-[10px] text-muted-foreground">
+                            <span className="font-semibold uppercase tracking-wide">
+                              Trader Portal &amp; Terminal (`trader`) Header
+                            </span>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="ghost"
+                              className="h-5 px-1.5 text-[10px] gap-1"
+                              onClick={() =>
+                                window.open(`${getTraderPortalBaseUrl()}/web-terminal`, "_blank", "noopener")
+                              }
+                            >
+                              Open Terminal <ExternalLink className="h-2.5 w-2.5" />
+                            </Button>
+                          </div>
+                          <div className={cn("rounded-md border px-2.5 py-2 text-[11px]", barTone)}>
+                            <div className="flex flex-wrap items-center gap-1.5 font-semibold">
+                              <span className="rounded bg-black/15 px-1.5 py-0.5 text-[9px] uppercase">
+                                {BANNER_CATEGORY_LABELS[previewCat]}
+                              </span>
+                              <span>{previewTitle}</span>
+                              {previewSev === "info" ? (
+                                <span className="ml-auto text-[9px] opacity-80">Dismissible</span>
+                              ) : (
+                                <span className="ml-auto text-[9px] opacity-80">Pinned until resolved</span>
+                              )}
+                            </div>
+                            <p className="mt-1 text-[10px] opacity-90 line-clamp-2">{previewMsg}</p>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
+              </div>
             </div>
 
             <Separator />

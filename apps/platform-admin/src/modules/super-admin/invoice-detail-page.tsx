@@ -35,6 +35,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { DataTable, type Column } from "@/components/platform/data-table";
 import { StatusBadge, formatCurrency } from "@/components/platform/status";
+import { DunningDisputeDrawer } from "@/components/platform/dunning-dispute-drawer";
 import {
   useInvoices,
   recordPayment,
@@ -49,7 +50,7 @@ import { useTenants } from "@/lib/platform/tenant-store";
 import { toast } from "@/hooks/use-toast";
 import { recordAudit } from "@/lib/platform/console-store";
 import { usePlatform } from "@/lib/platform/platform-context";
-import { ArrowLeft, FileText, Clock, X, Plus, Trash2, Pencil } from "lucide-react";
+import { ArrowLeft, FileText, Clock, X, Plus, Trash2, Pencil, Scale } from "lucide-react";
 
 interface InvoiceLineForm {
   description: string;
@@ -84,6 +85,7 @@ export function InvoiceDetailPage({
   const [paymentAmount, setPaymentAmount] = useState(0);
   const [cancelConfirmOpen, setCancelConfirmOpen] = useState(false);
   const [removingLine, setRemovingLine] = useState<InvoiceLine | null>(null);
+  const [disputeDrawerOpen, setDisputeDrawerOpen] = useState(false);
 
   const tenants = useTenants();
   const tenant = useMemo(() => {
@@ -207,6 +209,9 @@ export function InvoiceDetailPage({
             </Button>
             <Button size="sm" variant="outline" onClick={openEditMeta}>
               <Pencil className="mr-1 h-3 w-3" /> Edit
+            </Button>
+            <Button size="sm" variant="outline" onClick={() => setDisputeDrawerOpen(true)}>
+              <Scale className="mr-1 h-3 w-3" /> Dispute &amp; Dunning
             </Button>
             {invoice.status !== "cancelled" && (
               <Button size="sm" variant="destructive" onClick={() => setCancelConfirmOpen(true)}>
@@ -566,6 +571,12 @@ export function InvoiceDetailPage({
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
+
+        <DunningDisputeDrawer
+          invoiceId={invoice.id}
+          open={disputeDrawerOpen}
+          onOpenChange={setDisputeDrawerOpen}
+        />
       </PageContent>
     </Page>
   );

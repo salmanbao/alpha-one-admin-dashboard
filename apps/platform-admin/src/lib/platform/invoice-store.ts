@@ -22,6 +22,27 @@ export interface InvoiceLine {
   amount: number;
 }
 
+export type InvoiceDisputeCategory =
+  | "overage"
+  | "sla-outage"
+  | "duplicate-charge"
+  | "proration"
+  | "other";
+
+export interface InvoiceDisputeRecord {
+  id: string;
+  category: InvoiceDisputeCategory;
+  summary: string;
+  openedAt: string;
+  openedBy: string;
+  dunningPaused: boolean;
+  slaCreditApplied: number;
+  status: "open" | "resolved";
+  resolvedAt?: string;
+  resolvedBy?: string;
+  resolutionNote?: string;
+}
+
 export interface Invoice {
   id: string;
   tenantId: string;
@@ -37,6 +58,7 @@ export interface Invoice {
   total: number;
   discount?: number;
   notes?: string;
+  dispute?: InvoiceDisputeRecord;
 }
 
 /** One row of the platform-level invoice ledger. */
@@ -452,6 +474,164 @@ export function removeInvoiceLine(
   return {
     title: "Line removed",
     description: `Removed "${removed.description}" from invoice ${existing.invoiceNumber}.`,
+    invoice: next[idx],
+  };
+}
+
+/** Log a tenant billing dispute on an invoice and flag status as disputed. */
+export function logInvoiceDispute(
+  id: string,
+  input: {
+    category: InvoiceDisputeCategory;
+    summary: string;
+    actor: string;
+    pauseDunning?: boolean;
+  },
+): { title: string; description: string; invoice?: Invoice } {
+  const invoices = readRaw();
+  const idx = invoices.findIndex((i) => i.id === id);
+  if (idx < 0) {
+    return { title: "Invoice not found", description: "Unable to log dispute." };
+  }
+  const existing = invoices[idx];
+  const now = new Date().toISOString();
+  const dispute: InvoiceDisputeRecord = {
+    id: existing.dispute?.id ?? `DSP-${Date.now().toString(36).toUpperCase().slice(-5)}`,
+    category: input.category,
+    summary: input.summary.trim(),
+    openedAt: existing.dispute?.openedAt ?? now,
+    openedBy: input.actor,
+    dunningPaused: input.pauseDunning ?? existing.dispute?.dunningPaused ?? false,
+    slaCreditApplied: existing.dispute?.slaCreditApplied ?? 0,
+    status: "open",
+  };
+  const next = [...invoices];
+  next[idx] = {
+    ...existing,
+    status: "disputed",
+    dispute,
+    notes: existing.notes
+      ? `${existing.notes}\nDispute ${dispute.id}: ${dispute.summary}`
+      : `Dispute ${dispute.id}: ${dispute.summary}`,
+  };
+  writeRaw(next);
+  recordAudit({
+    actor: input.actor,
+    action: "billing.invoice_dispute_logged",
+    target: existing.tenantId,
+    severity: "warning",
+    detail: `Logged billing dispute ${dispute.id} (${input.category}) on ${existing.invoiceNumber}: ${dispute.summary}`,
+  });
+  return {
+    title: `Dispute ${dispute.id} logged`,
+    description: `Invoice ${existing.invoiceNumber} marked disputed and queued for resolution.`,
+    invoice: next[idx],
+  };
+}
+
+/** Apply a partial SLA credit line item to an invoice and recalculate totals. */
+export function applyInvoiceSlaCredit(
+  id: string,
+  input: {
+    amount: number;
+    reason: string;
+    actor: string;
+  },
+): { title: string; description: string; invoice?: Invoice } {
+  const invoices = readRaw();
+  const idx = invoices.findIndex((i) => i.id === id);
+  if (idx < 0) {
+    return { title: "Invoice not found", description: "Unable to issue SLA credit." };
+  }
+  const existing = invoices[idx];
+  const credit = Math.max(1, Math.min(Math.round(input.amount), Math.max(1, existing.subtotal)));
+  const creditLine: InvoiceLine = {
+    id: `l-sla-${Date.now().toString(36)}`,
+    description: `SLA Credit — ${input.reason.trim()}`,
+    quantity: 1,
+    unitPrice: -credit,
+    amount: -credit,
+  };
+  const nextLines = [...existing.lines, creditLine];
+  const nextSubtotal = Math.max(0, nextLines.reduce((sum, l) => sum + l.amount, 0));
+  const nextTax = Math.round(nextSubtotal * 0.18);
+  const nextTotal = Math.round(nextSubtotal * 1.18);
+  const nextDispute: InvoiceDisputeRecord | undefined = existing.dispute
+    ? {
+        ...existing.dispute,
+        slaCreditApplied: (existing.dispute.slaCreditApplied ?? 0) + credit,
+      }
+    : undefined;
+  const next = [...invoices];
+  next[idx] = {
+    ...existing,
+    lines: nextLines,
+    subtotal: nextSubtotal,
+    tax: nextTax,
+    total: nextTotal,
+    discount: (existing.discount ?? 0) + credit,
+    dispute: nextDispute,
+  };
+  writeRaw(next);
+  recordAudit({
+    actor: input.actor,
+    action: "billing.sla_credit_issued",
+    target: existing.tenantId,
+    severity: "info",
+    detail: `Issued $${credit} SLA credit on invoice ${existing.invoiceNumber}: ${input.reason.trim()}. New total: $${nextTotal}.`,
+  });
+  return {
+    title: `SLA credit applied (-$${credit})`,
+    description: `Invoice ${existing.invoiceNumber} updated to $${nextTotal.toLocaleString()}.`,
+    invoice: next[idx],
+  };
+}
+
+/** Resolve an open dispute and mark the invoice settled (paid). */
+export function settleDisputedInvoice(
+  id: string,
+  input: {
+    resolutionNote: string;
+    actor: string;
+  },
+): { title: string; description: string; invoice?: Invoice } {
+  const invoices = readRaw();
+  const idx = invoices.findIndex((i) => i.id === id);
+  if (idx < 0) {
+    return { title: "Invoice not found", description: "Unable to settle invoice." };
+  }
+  const existing = invoices[idx];
+  const now = new Date().toISOString();
+  const nextDispute: InvoiceDisputeRecord | undefined = existing.dispute
+    ? {
+        ...existing.dispute,
+        dunningPaused: false,
+        status: "resolved",
+        resolvedAt: now,
+        resolvedBy: input.actor,
+        resolutionNote: input.resolutionNote.trim(),
+      }
+    : undefined;
+  const next = [...invoices];
+  next[idx] = {
+    ...existing,
+    status: "paid",
+    dispute: nextDispute,
+    notes: existing.notes
+      ? `${existing.notes}\nSettled (${now.slice(0, 10)}): ${input.resolutionNote.trim()}`
+      : `Settled (${now.slice(0, 10)}): ${input.resolutionNote.trim()}`,
+  };
+  writeRaw(next);
+  recordAudit({
+    actor: input.actor,
+    action: "billing.invoice_dispute_settled",
+    target: existing.tenantId,
+    severity: "info",
+    detail: `Settled invoice ${existing.invoiceNumber} ($${existing.total}) after dispute resolution: ${input.resolutionNote.trim()}`,
+  });
+  return {
+    title: "Invoice settled",
+    description: `Invoice ${existing.invoiceNumber} marked paid and billing dispute closed.`,
     invoice: next[idx],
   };
 }
