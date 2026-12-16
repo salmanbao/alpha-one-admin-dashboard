@@ -1,1 +1,988 @@
-export { WebTerminalPage } from "./execution-pages";
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { AlertTriangle, Award, ShieldAlert } from "lucide-react";
+import {
+  computeDrawdownHeadroom,
+  computePositionMetrics,
+  evaluateNewsBlackout,
+  getSymbolDecimals,
+  getSymbolPipStep,
+} from "@pfaas/platform-core";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { useToast } from "@/hooks/use-toast";
+import { formatUsd } from "@/components/trader/shared";
+import { parseTerminalQueryParams } from "@/lib/trader-flow-helpers";
+import {
+  ECONOMIC_CALENDAR_EVENTS,
+  addPriceAlert,
+  cancelAllPendingOrders,
+  cancelPendingOrder,
+  closeLosingPositions,
+  closeProfitablePositions,
+  dismissLifecycleAlert,
+  doubleUpPosition,
+  fillPendingOrderNow,
+  flattenAllPositions,
+  getActiveAccount,
+  movePositionToBreakeven,
+  partialClosePosition,
+  partialClosePositionPercent,
+  placeSimulatedOrder,
+  promoteEvaluationAccount,
+  removePriceAlert,
+  reversePosition,
+  setPositionTrailingStop,
+  simulateMarketTick,
+  togglePriceAlert,
+  updatePendingOrder,
+  updatePositionLevels,
+  useTraderStore,
+} from "@/lib/trader-store";
+import { TerminalBlotterDock } from "../components/terminal-blotter-dock";
+import { TerminalOrderPanel } from "../components/terminal-order-panel";
+import { TerminalProChart } from "../components/terminal-pro-chart";
+import { TerminalTelemetryBar } from "../components/terminal-telemetry-bar";
+import {
+  DEFAULT_TERMINAL_PREFS,
+  loadTerminalPrefs,
+  playTerminalSound,
+  saveTerminalPrefs,
+  type FeedSpeedMs,
+  type TerminalTimeframe,
+  type TerminalWorkspacePrefs,
+} from "../components/terminal-types";
+import { TerminalWatchlistPanel } from "../components/terminal-watchlist-panel";
+
+function defaultLevelsForSymbol(
+  symbol: string,
+  side: "BUY" | "SELL",
+  bid: number,
+  ask: number,
+  customRiskPips?: number | null,
+) {
+  const pip = getSymbolPipStep(symbol);
+  const decimals = getSymbolDecimals(symbol);
+  const entry = side === "BUY" ? ask : bid;
+  const riskPips =
+    customRiskPips && customRiskPips >= 1
+      ? customRiskPips
+      : symbol === "XAUUSD"
+        ? 90
+        : symbol === "NAS100" || symbol === "US30" || symbol === "SPX500"
+          ? 45
+          : symbol === "BTCUSD"
+            ? 450
+            : symbol === "ETHUSD"
+              ? 35
+              : 28;
+  const rewardPips = riskPips * 2;
+  const sl = side === "BUY" ? entry - riskPips * pip : entry + riskPips * pip;
+  const tp = side === "BUY" ? entry + rewardPips * pip : entry - rewardPips * pip;
+  return {
+    sl: String(Number(sl.toFixed(decimals))),
+    tp: String(Number(tp.toFixed(decimals))),
+  };
+}
+
+export function WebTerminalPage() {
+  const store = useTraderStore();
+  const router = useRouter();
+  const params = useSearchParams();
+  const { toast } = useToast();
+  const active = getActiveAccount(store);
+
+  const parsedQuery = parseTerminalQueryParams(
+    params,
+    store.quotes.map((q) => q.symbol),
+  );
+  const initialQuote =
+    store.quotes.find((q) => q.symbol === parsedQuery.symbol) ?? store.quotes[0];
+  const initialLevels = defaultLevelsForSymbol(
+    initialQuote.symbol,
+    parsedQuery.side,
+    initialQuote.bid,
+    initialQuote.ask,
+    parsedQuery.slPips,
+  );
+
+  // Persisted workspace preferences
+  const [prefs, setPrefs] = useState<TerminalWorkspacePrefs>(() => loadTerminalPrefs());
+  const [focusMode, setFocusMode] = useState(false);
+
+  const updatePrefs = useCallback(
+    (updater: (prev: TerminalWorkspacePrefs) => TerminalWorkspacePrefs) => {
+      setPrefs((prev) => {
+        const next = updater(prev);
+        saveTerminalPrefs(next);
+        return next;
+      });
+    },
+    [],
+  );
+
+  // Ticket & Chart State
+  const [symbol, setSymbol] = useState(initialQuote.symbol);
+  const [side, setSide] = useState<"BUY" | "SELL">(parsedQuery.side);
+  const [orderKind, setOrderKind] = useState<"MARKET" | "LIMIT" | "STOP">("MARKET");
+  const [timeframe, setTimeframe] = useState<TerminalTimeframe>("15m");
+  const [lots, setLots] = useState(parsedQuery.lots ?? "1.00");
+  const [limitPrice, setLimitPrice] = useState("");
+  const [stopLoss, setStopLoss] = useState(initialLevels.sl);
+  const [takeProfit, setTakeProfit] = useState(initialLevels.tp);
+  const [trailingStopPips, setTrailingStopPips] = useState("");
+  const [timeInForce, setTimeInForce] = useState<"GTC" | "DAY" | "IOC">("GTC");
+  const [orderComment, setOrderComment] = useState("");
+  const [prefillBannerDismissed, setPrefillBannerDismissed] = useState(false);
+  const [pendingWarningOrder, setPendingWarningOrder] = useState<{
+    payload: Parameters<typeof placeSimulatedOrder>[0];
+    warnings: string[];
+    label: string;
+  } | null>(null);
+
+  const hasCalcPrefill = Boolean(parsedQuery.lots || parsedQuery.slPips);
+  const quote = store.quotes.find((q) => q.symbol === symbol) ?? store.quotes[0];
+
+  const openPositions = useMemo(
+    () => store.positions.filter((p) => p.accountId === active.id),
+    [active.id, store.positions],
+  );
+  const pendingOrders = useMemo(
+    () => store.pendingOrders.filter((o) => o.accountId === active.id),
+    [active.id, store.pendingOrders],
+  );
+  const closedTrades = useMemo(
+    () => store.closedTrades.filter((t) => t.accountId === active.id),
+    [active.id, store.closedTrades],
+  );
+  const accountLogs = useMemo(
+    () => store.executionLog.filter((l) => l.accountId === active.id || l.category === "system"),
+    [active.id, store.executionLog],
+  );
+
+  // Tick processing helper (used by both auto-stream and manual stress-test controls)
+  const runTick = useCallback(
+    (bias: "favorable" | "adverse" | "random") => {
+      const res = simulateMarketTick(bias);
+      if (res.filledOrders.length > 0) {
+        playTerminalSound("fill", prefs.soundEnabled);
+        toast({
+          title: `Working order filled (${res.filledOrders.join(", ")})`,
+          description: "Converted to live open position on execution blotter.",
+        });
+      }
+      if (res.autoClosedTrades.length > 0) {
+        playTerminalSound("fill", prefs.soundEnabled);
+        const first = res.autoClosedTrades[0];
+        toast({
+          title: `${first.setupTag}: ${first.symbol}`,
+          description: `Closed at ${first.exitPrice} (${formatUsd(first.netPnl, true)}).`,
+        });
+      }
+      if (res.triggeredAlerts.length > 0) {
+        playTerminalSound("alert", prefs.soundEnabled);
+        const firstAlr = res.triggeredAlerts[0];
+        toast({
+          title: `Price Alert Triggered: ${firstAlr.symbol}`,
+          description: `${firstAlr.symbol} crossed ${firstAlr.condition} ${firstAlr.targetPrice}${
+            firstAlr.note ? ` · ${firstAlr.note}` : ""
+          }`,
+        });
+      }
+    },
+    [prefs.soundEnabled, toast],
+  );
+
+  // Live quote stream interval
+  useEffect(() => {
+    if (prefs.feedSpeedMs <= 0) return;
+    const id = window.setInterval(() => {
+      runTick("random");
+    }, prefs.feedSpeedMs);
+    return () => window.clearInterval(id);
+  }, [prefs.feedSpeedMs, runTick]);
+
+  // Derived Telemetry: Floating PnL, Used Margin, Free Margin, Margin Level, Drawdown Headroom
+  const floatingPnl = useMemo(
+    () => openPositions.reduce((sum, p) => sum + p.unrealizedPnl, 0),
+    [openPositions],
+  );
+  const usedMargin = useMemo(
+    () =>
+      openPositions.reduce((sum, p) => {
+        const pq = store.quotes.find((item) => item.symbol === p.symbol) ?? quote;
+        const pm = computePositionMetrics({
+          symbol: p.symbol,
+          side: p.side,
+          lots: p.lots,
+          entryPrice: p.openPrice,
+          currentPrice: p.currentPrice,
+          stopLoss: p.stopLoss,
+          takeProfit: p.takeProfit,
+          pipValuePerLot: pq.pipValuePerLot,
+          contractSizeUsd: pq.contractSizeUsd,
+          leverage: active.leverage,
+        });
+        return sum + pm.marginRequiredUsd;
+      }, 0),
+    [active.leverage, openPositions, quote, store.quotes],
+  );
+  const freeMargin = Math.max(0, Number((active.equity - usedMargin).toFixed(2)));
+  const marginLevelPct = usedMargin > 0 ? Number(((active.equity / usedMargin) * 100).toFixed(1)) : null;
+
+  const entryPrice =
+    (orderKind === "LIMIT" || orderKind === "STOP") && Number(limitPrice) > 0
+      ? Number(limitPrice)
+      : side === "BUY"
+        ? quote.ask
+        : quote.bid;
+
+  const previewMetrics = computePositionMetrics({
+    symbol: quote.symbol,
+    side,
+    lots: Math.max(0.01, Number(lots) || 0.1),
+    entryPrice,
+    currentPrice: entryPrice,
+    stopLoss: Number(stopLoss) || 0,
+    takeProfit: Number(takeProfit) || 0,
+    pipValuePerLot: quote.pipValuePerLot,
+    contractSizeUsd: quote.contractSizeUsd,
+    leverage: active.leverage,
+  });
+
+  const dd = computeDrawdownHeadroom({
+    startingBalance: active.startingBalance,
+    balance: active.balance,
+    equity: active.equity,
+    dailyStartEquity: active.dailyStartEquity,
+    maxDailyLossPct: active.maxDailyLossPct,
+    maxDrawdownPct: active.maxDrawdownPct,
+    profitTargetPct: active.profitTargetPct,
+    trailingDrawdown: active.trailingDrawdown,
+    highWaterMarkEquity: active.highWaterMarkEquity,
+  });
+
+  const newsGuard = evaluateNewsBlackout(ECONOMIC_CALENDAR_EVENTS, 5);
+
+  const switchSymbolOrSide = useCallback(
+    (nextSymbol: string, nextSide: "BUY" | "SELL") => {
+      const q = store.quotes.find((item) => item.symbol === nextSymbol) ?? quote;
+      const lv = defaultLevelsForSymbol(nextSymbol, nextSide, q.bid, q.ask);
+      setSymbol(nextSymbol);
+      setSide(nextSide);
+      setStopLoss(lv.sl);
+      setTakeProfit(lv.tp);
+      if (orderKind !== "MARKET") {
+        const dec = getSymbolDecimals(nextSymbol);
+        const pip = getSymbolPipStep(nextSymbol);
+        const offset =
+          nextSide === "BUY"
+            ? orderKind === "LIMIT"
+              ? -12
+              : 12
+            : orderKind === "LIMIT"
+              ? 12
+              : -12;
+        setLimitPrice(
+          String(Number(((nextSide === "BUY" ? q.ask : q.bid) + offset * pip).toFixed(dec))),
+        );
+      }
+    },
+    [orderKind, quote, store.quotes],
+  );
+
+  const handleChangeOrderKind = (nextKind: "MARKET" | "LIMIT" | "STOP") => {
+    setOrderKind(nextKind);
+    if (nextKind !== "MARKET") {
+      const dec = getSymbolDecimals(symbol);
+      const pip = getSymbolPipStep(symbol);
+      const delta =
+        side === "BUY"
+          ? nextKind === "LIMIT"
+            ? -12
+            : 12
+          : nextKind === "LIMIT"
+            ? 12
+            : -12;
+      setLimitPrice(
+        String(Number(((side === "BUY" ? quote.ask : quote.bid) + delta * pip).toFixed(dec))),
+      );
+    }
+  };
+
+  const applyDollarRiskSizing = (usdAmount: number) => {
+    if (!Number.isFinite(usdAmount) || usdAmount <= 0) return;
+    const slPipsSafe = Math.max(5, previewMetrics.slPips || 25);
+    const computed = Math.max(
+      0.01,
+      Math.min(50, Number((usdAmount / (slPipsSafe * quote.pipValuePerLot)).toFixed(2))),
+    );
+    setLots(computed.toFixed(2));
+  };
+
+  const handleChartDragLevel = (line: "entry" | "sl" | "tp", nextPrice: number) => {
+    if (line === "sl") {
+      setStopLoss(String(nextPrice));
+    } else if (line === "tp") {
+      setTakeProfit(String(nextPrice));
+    } else {
+      if (orderKind === "MARKET") {
+        const refPrice = side === "BUY" ? quote.ask : quote.bid;
+        const nextKind: "LIMIT" | "STOP" =
+          side === "BUY"
+            ? nextPrice < refPrice
+              ? "LIMIT"
+              : "STOP"
+            : nextPrice > refPrice
+              ? "LIMIT"
+              : "STOP";
+        setOrderKind(nextKind);
+      }
+      setLimitPrice(String(nextPrice));
+    }
+  };
+
+  const executeOrderPayload = useCallback(
+    (payload: Parameters<typeof placeSimulatedOrder>[0], label: string) => {
+      const res = placeSimulatedOrder(payload);
+      if (!res.ok) {
+        if (res.code === "WARNING" && res.warnings && res.warnings.length > 0) {
+          playTerminalSound("alert", prefs.soundEnabled);
+          setPendingWarningOrder({ payload, warnings: res.warnings, label });
+          return;
+        }
+        playTerminalSound("error", prefs.soundEnabled);
+        toast({ title: "Order rejected", description: res.message, variant: "destructive" });
+        return;
+      }
+      playTerminalSound("fill", prefs.soundEnabled);
+      toast({
+        title: `${label} routed`,
+        description: `Ticket ${res.id} confirmed on ${active.id}.`,
+      });
+    },
+    [active.id, prefs.soundEnabled, toast],
+  );
+
+  const handleOneClickExecute = useCallback(
+    (execSide: "BUY" | "SELL", targetSymbol?: string) => {
+      const sym = targetSymbol ?? symbol;
+      const targetQ = store.quotes.find((item) => item.symbol === sym) ?? quote;
+      const lv =
+        sym === symbol && execSide === side
+          ? { sl: Number(stopLoss) || 0, tp: Number(takeProfit) || 0 }
+          : (() => {
+              const auto = defaultLevelsForSymbol(sym, execSide, targetQ.bid, targetQ.ask);
+              return { sl: Number(auto.sl), tp: Number(auto.tp) };
+            })();
+      executeOrderPayload(
+        {
+          accountId: active.id,
+          symbol: sym,
+          side: execSide,
+          lots: Math.max(0.01, Number(lots) || 0.1),
+          orderKind: "MARKET",
+          stopLoss: lv.sl,
+          takeProfit: lv.tp,
+          trailingStopPips: Number(trailingStopPips) || undefined,
+          timeInForce,
+          comment: orderComment || undefined,
+        },
+        `1-Click ${execSide} ${sym}`,
+      );
+    },
+    [
+      active.id,
+      executeOrderPayload,
+      lots,
+      orderComment,
+      quote,
+      side,
+      stopLoss,
+      store.quotes,
+      symbol,
+      takeProfit,
+      timeInForce,
+      trailingStopPips,
+    ],
+  );
+
+  const handleSubmitOrder = (e: React.FormEvent) => {
+    e.preventDefault();
+    executeOrderPayload(
+      {
+        accountId: active.id,
+        symbol,
+        side,
+        lots: Math.max(0.01, Number(lots) || 0.1),
+        orderKind,
+        limitPrice: limitPrice ? Number(limitPrice) : side === "BUY" ? quote.ask : quote.bid,
+        stopLoss: Number(stopLoss) || 0,
+        takeProfit: Number(takeProfit) || 0,
+        trailingStopPips: Number(trailingStopPips) || undefined,
+        timeInForce,
+        comment: orderComment || undefined,
+      },
+      `${orderKind} ${side} ${symbol}`,
+    );
+  };
+
+  const handlePlaceDomOrder = (
+    execSide: "BUY" | "SELL",
+    kind: "LIMIT" | "STOP",
+    price: number,
+  ) => {
+    const pip = getSymbolPipStep(symbol);
+    const dec = getSymbolDecimals(symbol);
+    const slDist = (previewMetrics.slPips || 25) * pip;
+    const tpDist = (previewMetrics.tpPips || 50) * pip;
+    const sl = Number((execSide === "BUY" ? price - slDist : price + slDist).toFixed(dec));
+    const tp = Number((execSide === "BUY" ? price + tpDist : price - tpDist).toFixed(dec));
+    executeOrderPayload(
+      {
+        accountId: active.id,
+        symbol,
+        side: execSide,
+        lots: Math.max(0.01, Number(lots) || 0.1),
+        orderKind: kind,
+        limitPrice: price,
+        stopLoss: sl,
+        takeProfit: tp,
+        timeInForce,
+        comment: "DOM Ladder",
+      },
+      `DOM ${execSide} ${kind} ${symbol} @ ${price.toFixed(dec)}`,
+    );
+  };
+
+  // Pro Keyboard Hotkeys (Shift+B, Shift+S, Space)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      if (e.shiftKey && (e.key === "B" || e.key === "b")) {
+        e.preventDefault();
+        handleOneClickExecute("BUY");
+      } else if (e.shiftKey && (e.key === "S" || e.key === "s")) {
+        e.preventDefault();
+        handleOneClickExecute("SELL");
+      } else if (e.code === "Space" && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        e.preventDefault();
+        updatePrefs((prev) => ({
+          ...prev,
+          feedSpeedMs: prev.feedSpeedMs > 0 ? 0 : DEFAULT_TERMINAL_PREFS.feedSpeedMs,
+        }));
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [handleOneClickExecute, updatePrefs]);
+
+  return (
+    <div
+      className={
+        focusMode
+          ? "fixed inset-0 z-50 flex flex-col gap-2 overflow-y-auto bg-background p-2.5"
+          : "flex flex-col gap-2.5"
+      }
+    >
+      {/* Top Institutional Telemetry & Prop-Firm Risk Strip */}
+      <TerminalTelemetryBar
+        account={active}
+        dd={dd}
+        floatingPnl={floatingPnl}
+        usedMargin={usedMargin}
+        freeMargin={freeMargin}
+        marginLevelPct={marginLevelPct}
+        feedSpeedMs={prefs.feedSpeedMs}
+        soundEnabled={prefs.soundEnabled}
+        focusMode={focusMode}
+        showWatchlist={prefs.showWatchlist}
+        showOrderDesk={prefs.showOrderDesk}
+        showBlotter={prefs.showBlotter}
+        onChangeFeedSpeed={(ms: FeedSpeedMs) =>
+          updatePrefs((p) => ({ ...p, feedSpeedMs: ms }))
+        }
+        onStepTick={(bias) => {
+          runTick(bias);
+          toast({ title: `Applied ${bias} market tick` });
+        }}
+        onToggleSound={() =>
+          updatePrefs((p) => ({ ...p, soundEnabled: !p.soundEnabled }))
+        }
+        onToggleFocusMode={() => setFocusMode((v) => !v)}
+        onTogglePanel={(panel) =>
+          updatePrefs((p) => ({
+            ...p,
+            showWatchlist: panel === "watchlist" ? !p.showWatchlist : p.showWatchlist,
+            showOrderDesk: panel === "orderDesk" ? !p.showOrderDesk : p.showOrderDesk,
+            showBlotter: panel === "blotter" ? !p.showBlotter : p.showBlotter,
+          }))
+        }
+      />
+
+      {/* Active Funded News Guardrail Alert Strip */}
+      {active.phase === "funded" && newsGuard.restrictedActive && newsGuard.activeEvent ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-500/45 bg-amber-500/10 px-3 py-1.5 text-[11px]">
+          <div className="flex items-center gap-2">
+            <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
+            <span>
+              <strong>Funded ±5m News Blackout:</strong> {newsGuard.activeEvent.title} (
+              {newsGuard.activeEvent.currency}) in {newsGuard.activeEvent.minutesUntil}m. Avoid new{" "}
+              {newsGuard.activeEvent.currency}-correlated entries inside restricted window.
+            </span>
+          </div>
+          <Link href="/economic-calendar" className="font-semibold text-primary hover:underline">
+            Calendar →
+          </Link>
+        </div>
+      ) : null}
+
+      {/* Risk Calculator Prefill Notice */}
+      {hasCalcPrefill && !prefillBannerDismissed ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-500/35 bg-emerald-500/[0.07] px-3 py-1.5 text-[11px]">
+          <span>
+            <strong className="text-foreground">Risk Calculator Ticket Loaded:</strong> {symbol} ·{" "}
+            {parsedQuery.lots ?? lots} lots
+            {parsedQuery.slPips ? ` · ${parsedQuery.slPips}-pip SL (2R TP preset)` : ""}.
+          </span>
+          <button
+            type="button"
+            onClick={() => setPrefillBannerDismissed(true)}
+            className="font-medium text-muted-foreground hover:text-foreground"
+          >
+            Dismiss
+          </button>
+        </div>
+      ) : null}
+
+      {/* Main 3-Column Trading Workstation Cockpit */}
+      <div className="grid grid-cols-1 gap-2.5 lg:grid-cols-12">
+        {/* Left Dock: Watchlist / Contract Specs / News */}
+        {prefs.showWatchlist ? (
+          <div className="order-3 h-[420px] lg:order-1 lg:col-span-3 lg:h-[540px] xl:col-span-2">
+            <TerminalWatchlistPanel
+              quotes={store.quotes}
+              activeSymbol={symbol}
+              leverage={active.leverage}
+              openPositions={openPositions}
+              favorites={prefs.favorites}
+              onToggleFavorite={(sym) =>
+                updatePrefs((p) => ({
+                  ...p,
+                  favorites: p.favorites.includes(sym)
+                    ? p.favorites.filter((s) => s !== sym)
+                    : [...p.favorites, sym],
+                }))
+              }
+              onSelectSymbol={(sym) => switchSymbolOrSide(sym, side)}
+              onQuickTrade={(sym, execSide) => {
+                switchSymbolOrSide(sym, execSide);
+                if (prefs.oneClickEnabled) {
+                  handleOneClickExecute(execSide, sym);
+                }
+              }}
+            />
+          </div>
+        ) : null}
+
+        {/* Center Stage: Pro Interactive Candlestick Chart */}
+        <div
+          className={`order-1 lg:order-2 lg:h-[540px] ${
+            prefs.showWatchlist && prefs.showOrderDesk
+              ? "lg:col-span-6 xl:col-span-7"
+              : prefs.showWatchlist || prefs.showOrderDesk
+                ? "lg:col-span-9 xl:col-span-10"
+                : "lg:col-span-12"
+          }`}
+        >
+          <TerminalProChart
+            quote={quote}
+            side={side}
+            lots={lots}
+            orderKind={orderKind}
+            entryOverride={
+              orderKind !== "MARKET" && Number(limitPrice) > 0 ? Number(limitPrice) : undefined
+            }
+            stopLoss={Number(stopLoss) || 0}
+            takeProfit={Number(takeProfit) || 0}
+            timeframe={timeframe}
+            openPositions={openPositions}
+            pendingOrders={pendingOrders}
+            priceAlerts={store.priceAlerts}
+            accountDisabled={active.status === "breached" || active.status === "locked"}
+            showQuickTrade={prefs.showChartQuickTrade}
+            onToggleQuickTrade={() =>
+              updatePrefs((p) => ({ ...p, showChartQuickTrade: !p.showChartQuickTrade }))
+            }
+            onTimeframeChange={setTimeframe}
+            onDragTicketLevel={handleChartDragLevel}
+            onModifyPositionLevels={(posId, nextSl, nextTp) => {
+              updatePositionLevels(posId, nextSl, nextTp);
+            }}
+            onQuickClosePosition={(posId) => {
+              const closed = partialClosePosition(posId, 1);
+              playTerminalSound("fill", prefs.soundEnabled);
+              toast({
+                title: `Closed ${closed?.symbol ?? posId}`,
+                description: closed ? `Settled for ${formatUsd(closed.netPnl, true)}` : undefined,
+              });
+            }}
+            onModifyPendingTrigger={(orderId, nextTrigger) => {
+              updatePendingOrder(orderId, { triggerPrice: nextTrigger });
+            }}
+            onCreateAlertAtPrice={(sym, condition, price) => {
+              addPriceAlert({
+                symbol: sym,
+                condition,
+                targetPrice: price,
+                note: "Chart level alert",
+              });
+              playTerminalSound("alert", prefs.soundEnabled);
+              toast({
+                title: `Price Alert Armed · ${sym}`,
+                description: `Triggers when ${sym} crosses ${condition} ${price}.`,
+              });
+            }}
+            onRemoveAlert={(alertId) => {
+              removePriceAlert(alertId);
+              toast({ title: "Price alert removed" });
+            }}
+            onQuickExecute={(execSide) => handleOneClickExecute(execSide)}
+            onLotsChange={setLots}
+          />
+        </div>
+
+        {/* Right Dock: Smart Order Desk & L2 DOM Ladder */}
+        {prefs.showOrderDesk ? (
+          <div className="order-2 lg:order-3 lg:col-span-3 lg:h-[540px] xl:col-span-3">
+            <TerminalOrderPanel
+              account={active}
+              quote={quote}
+              side={side}
+              orderKind={orderKind}
+              lots={lots}
+              limitPrice={limitPrice}
+              stopLoss={stopLoss}
+              takeProfit={takeProfit}
+              trailingStopPips={trailingStopPips}
+              timeInForce={timeInForce}
+              orderComment={orderComment}
+              oneClickEnabled={prefs.oneClickEnabled}
+              previewMetrics={previewMetrics}
+              dd={dd}
+              usedMargin={usedMargin}
+              freeMargin={freeMargin}
+              onToggleOneClick={() =>
+                updatePrefs((p) => ({ ...p, oneClickEnabled: !p.oneClickEnabled }))
+              }
+              onChangeSide={(nextSide) => switchSymbolOrSide(symbol, nextSide)}
+              onChangeOrderKind={handleChangeOrderKind}
+              onChangeLots={setLots}
+              onChangeLimitPrice={setLimitPrice}
+              onChangeStopLoss={setStopLoss}
+              onChangeTakeProfit={setTakeProfit}
+              onChangeTrailingStopPips={setTrailingStopPips}
+              onChangeTimeInForce={setTimeInForce}
+              onChangeOrderComment={setOrderComment}
+              onApplyDollarRisk={applyDollarRiskSizing}
+              onOneClickExecute={(execSide) => handleOneClickExecute(execSide)}
+              onSubmitOrder={handleSubmitOrder}
+              onPlaceDomOrder={handlePlaceDomOrder}
+            />
+          </div>
+        ) : null}
+      </div>
+
+      {/* Bottom Dock: 5-Tab Execution Blotter (Positions / Orders / History / Alerts / Execution Log) */}
+      {prefs.showBlotter ? (
+        <TerminalBlotterDock
+          accountId={active.id}
+          accountBalance={active.balance}
+          quotes={store.quotes}
+          activeSymbol={symbol}
+          openPositions={openPositions}
+          pendingOrders={pendingOrders}
+          closedTrades={closedTrades}
+          priceAlerts={store.priceAlerts}
+          executionLog={accountLogs}
+          onSelectSymbol={(sym) => switchSymbolOrSide(sym, side)}
+          onMoveBreakeven={(posId) => {
+            const moved = movePositionToBreakeven(posId);
+            if (moved) {
+              toast({ title: `Moved ${moved.symbol} SL to breakeven (${moved.openPrice})` });
+            }
+          }}
+          onSaveLevels={(posId, sl, tp) => {
+            updatePositionLevels(posId, sl, tp);
+            toast({ title: `Updated stops on ${posId}`, description: `SL ${sl} · TP ${tp}` });
+          }}
+          onSetTrailingStop={(posId, pips) => {
+            setPositionTrailingStop(posId, pips);
+          }}
+          onPartialClosePercent={(posId, pct) => {
+            const closed = partialClosePositionPercent(posId, pct);
+            playTerminalSound("fill", prefs.soundEnabled);
+            toast({
+              title: `Scaled out ${pct}% of ${closed?.symbol ?? posId}`,
+              description: closed ? `Realized ${formatUsd(closed.netPnl, true)}` : undefined,
+            });
+          }}
+          onReversePosition={(posId) => {
+            const res = reversePosition(posId);
+            if (res.ok) {
+              playTerminalSound("fill", prefs.soundEnabled);
+              toast({ title: "Position reversed", description: `New opposite ticket ${res.id} opened.` });
+            } else {
+              toast({ title: "Reverse failed", description: res.message, variant: "destructive" });
+            }
+          }}
+          onDoubleUpPosition={(posId) => {
+            const res = doubleUpPosition(posId);
+            if (res.ok) {
+              playTerminalSound("fill", prefs.soundEnabled);
+              toast({ title: "Position scaled in (+100%)", description: `Added matching ticket ${res.id}.` });
+            } else {
+              toast({ title: "Scale-in rejected", description: res.message, variant: "destructive" });
+            }
+          }}
+          onFullClose={(posId) => {
+            const closed = partialClosePosition(posId, 1);
+            playTerminalSound("fill", prefs.soundEnabled);
+            toast({
+              title: `Closed ${closed?.symbol ?? posId}`,
+              description: closed ? `Settled for ${formatUsd(closed.netPnl, true)}` : undefined,
+            });
+          }}
+          onFlattenAll={() => {
+            const count = flattenAllPositions(active.id);
+            playTerminalSound("fill", prefs.soundEnabled);
+            toast({ title: `Flattened ${count} open position(s) on ${active.id}` });
+          }}
+          onCloseProfitable={() => {
+            const count = closeProfitablePositions(active.id);
+            playTerminalSound("fill", prefs.soundEnabled);
+            toast({ title: `Closed ${count} profitable position(s)` });
+          }}
+          onCloseLosing={() => {
+            const count = closeLosingPositions(active.id);
+            playTerminalSound("fill", prefs.soundEnabled);
+            toast({ title: `Closed ${count} losing position(s)` });
+          }}
+          onModifyPending={(orderId, patch) => {
+            updatePendingOrder(orderId, patch);
+            toast({ title: `Updated pending order ${orderId}` });
+          }}
+          onFillPending={(orderId) => {
+            const pos = fillPendingOrderNow(orderId);
+            playTerminalSound("fill", prefs.soundEnabled);
+            toast({
+              title: pos ? `Filled ${pos.symbol} @ ${pos.openPrice}` : "Order not found",
+            });
+          }}
+          onCancelPending={(orderId) => {
+            cancelPendingOrder(orderId);
+            toast({ title: `Cancelled pending order ${orderId}` });
+          }}
+          onCancelAllPending={() => {
+            const count = cancelAllPendingOrders(active.id);
+            toast({ title: `Cancelled ${count} pending order(s)` });
+          }}
+          onAddAlert={(input) => {
+            const created = addPriceAlert(input);
+            playTerminalSound("alert", prefs.soundEnabled);
+            toast({
+              title: `Alert ${created.id} armed`,
+              description: `${created.symbol} ${created.condition} ${created.targetPrice}`,
+            });
+          }}
+          onToggleAlert={(alertId) => togglePriceAlert(alertId)}
+          onRemoveAlert={(alertId) => {
+            removePriceAlert(alertId);
+            toast({ title: "Price alert removed" });
+          }}
+        />
+      ) : null}
+
+      {/* Pre-Trade News Blackout / Daily-Buffer Warning Confirmation Dialog */}
+      <Dialog
+        open={Boolean(pendingWarningOrder)}
+        onOpenChange={(open) => !open && setPendingWarningOrder(null)}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-amber-600 dark:text-amber-400">
+              <AlertTriangle className="h-5 w-5" />
+              Pre-Trade Risk Guardrail Warning
+            </DialogTitle>
+            <DialogDescription>
+              Review the active compliance / drawdown guardrail triggered by{" "}
+              {pendingWarningOrder?.label}.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2 py-2 text-xs">
+            {pendingWarningOrder?.warnings.map((w, idx) => (
+              <div
+                key={idx}
+                className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-amber-950 dark:text-amber-100"
+              >
+                {w}
+              </div>
+            ))}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setPendingWarningOrder(null)}>
+              Cancel Order
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={() => {
+                if (!pendingWarningOrder) return;
+                const res = placeSimulatedOrder({
+                  ...pendingWarningOrder.payload,
+                  overrideWarnings: true,
+                });
+                const lbl = pendingWarningOrder.label;
+                setPendingWarningOrder(null);
+                if (!res.ok) {
+                  playTerminalSound("error", prefs.soundEnabled);
+                  toast({
+                    title: "Order rejected",
+                    description: res.message,
+                    variant: "destructive",
+                  });
+                  return;
+                }
+                playTerminalSound("fill", prefs.soundEnabled);
+                toast({
+                  title: `${lbl} executed (override logged)`,
+                  description: `Ticket ${res.id} routed on ${active.id}.`,
+                });
+              }}
+            >
+              Acknowledge &amp; Execute Anyway
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Live Breach Triggered Modal */}
+      <Dialog
+        open={store.lastLifecycleAlert?.type === "breach"}
+        onOpenChange={(open) => !open && dismissLifecycleAlert()}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-destructive">
+              <ShieldAlert className="h-5 w-5" />
+              Drawdown Breach Triggered · {store.lastLifecycleAlert?.accountId}
+            </DialogTitle>
+            <DialogDescription>{store.lastLifecycleAlert?.reason}</DialogDescription>
+          </DialogHeader>
+          <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-xs text-muted-foreground">
+            All open positions on{" "}
+            <strong className="text-foreground">{store.lastLifecycleAlert?.accountId}</strong> were
+            auto-flattened and a full UTC forensic audit report has been logged.
+          </div>
+          <DialogFooter className="flex-wrap gap-2">
+            <Button
+              variant="outline"
+              onClick={() => {
+                dismissLifecycleAlert();
+                router.push("/account-breach");
+              }}
+            >
+              Inspect Breach Forensics
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => {
+                dismissLifecycleAlert();
+                router.push("/outage-claim");
+              }}
+            >
+              File Breach Appeal
+            </Button>
+            <Button
+              onClick={() => {
+                const targetId = store.lastLifecycleAlert?.accountId ?? active.id;
+                dismissLifecycleAlert();
+                router.push(
+                  `/checkout?mode=reset&accountId=${encodeURIComponent(targetId)}&promo=RESET20`,
+                );
+              }}
+            >
+              Discounted Reset Checkout
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Phase Passed Celebration Modal */}
+      <Dialog
+        open={store.lastLifecycleAlert?.type === "phase-passed"}
+        onOpenChange={(open) => !open && dismissLifecycleAlert()}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-emerald-700 dark:text-emerald-400">
+              <Award className="h-5 w-5" />
+              Evaluation Target Passed! · {store.lastLifecycleAlert?.accountId}
+            </DialogTitle>
+            <DialogDescription>{store.lastLifecycleAlert?.reason}</DialogDescription>
+          </DialogHeader>
+          <div className="rounded-lg border border-emerald-500/35 bg-emerald-500/10 p-3 text-xs text-emerald-950 dark:text-emerald-100">
+            Congratulations! Your evaluation metrics are verified. Promote your account now to
+            unlock <strong>{store.lastLifecycleAlert?.nextStage ?? "the next stage"}</strong> and
+            issue your official certificate.
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => dismissLifecycleAlert()}>
+              Stay in Terminal
+            </Button>
+            <Button
+              onClick={() => {
+                const accId = store.lastLifecycleAlert?.accountId ?? active.id;
+                const promoted = promoteEvaluationAccount(accId, { simulatePass: true });
+                dismissLifecycleAlert();
+                if (promoted.ok) {
+                  toast({
+                    title: `${accId} Promoted to ${promoted.nextPhase === "funded" ? "Funded Live" : "Phase 2"}!`,
+                    description: "Official certificate issued and archived in Documents Vault.",
+                  });
+                  router.push("/evaluation-passed");
+                } else {
+                  toast({
+                    title: "Promotion check",
+                    description: promoted.message,
+                    variant: "destructive",
+                  });
+                }
+              }}
+            >
+              Promote to {store.lastLifecycleAlert?.nextStage ?? "Next Phase"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

@@ -135,6 +135,9 @@ export interface OpenPosition {
   currentPrice: number;
   stopLoss: number;
   takeProfit: number;
+  trailingStopPips?: number;
+  peakPrice?: number;
+  comment?: string;
   swapUsd: number;
   commissionUsd: number;
   unrealizedPnl: number;
@@ -150,8 +153,32 @@ export interface PendingOrder {
   triggerPrice: number;
   stopLoss: number;
   takeProfit: number;
+  timeInForce?: "GTC" | "DAY" | "IOC";
+  comment?: string;
   createdAt: string;
   status: "working" | "filled" | "cancelled";
+}
+
+export interface PriceAlertItem {
+  id: string;
+  symbol: string;
+  condition: "above" | "below";
+  targetPrice: number;
+  note?: string;
+  active: boolean;
+  triggeredAt?: string;
+  createdAt: string;
+}
+
+export interface ExecutionLogItem {
+  id: string;
+  at: string;
+  accountId: string;
+  category: "fill" | "order" | "modify" | "alert" | "risk" | "system";
+  symbol?: string;
+  message: string;
+  latencyMs?: number;
+  slippagePips?: number;
 }
 
 export interface ClosedTrade extends TraderTradeRecord {
@@ -517,6 +544,8 @@ export interface TraderStoreState {
   redeemedRewardIds: string[];
   competitions: CompetitionItem[];
   documents: TraderDocumentItem[];
+  priceAlerts: PriceAlertItem[];
+  executionLog: ExecutionLogItem[];
 }
 
 export const CHALLENGE_CATALOG: ChallengeCatalogItem[] = [
@@ -662,8 +691,12 @@ export const MARKET_WATCH_QUOTES = [
   { symbol: "XAUUSD", bid: 2648.40, ask: 2648.72, spreadPips: 3.2, changePct: 0.86, pipValuePerLot: 10, contractSizeUsd: 100_000, session: "Global Metals", swapLong: -18.5, swapShort: 7.4, sessionOpen: true, sessionWindow: "23/5 Metals Open" },
   { symbol: "NAS100", bid: 20942.5, ask: 20944.0, spreadPips: 1.5, changePct: 1.12, pipValuePerLot: 1, contractSizeUsd: 20_000, session: "New York", swapLong: -9.2, swapShort: 3.6, sessionOpen: true, sessionWindow: "NY Cash Open" },
   { symbol: "US30", bid: 44125.0, ask: 44127.2, spreadPips: 2.2, changePct: 0.45, pipValuePerLot: 1, contractSizeUsd: 44_000, session: "New York", swapLong: -11.4, swapShort: 4.1, sessionOpen: true, sessionWindow: "NY Cash Open" },
+  { symbol: "SPX500", bid: 6048.4, ask: 6049.0, spreadPips: 0.6, changePct: 0.62, pipValuePerLot: 1, contractSizeUsd: 60_500, session: "New York", swapLong: -7.8, swapShort: 2.9, sessionOpen: true, sessionWindow: "NY Cash Open" },
   { symbol: "USDJPY", bid: 153.482, ask: 153.494, spreadPips: 1.2, changePct: -0.34, pipValuePerLot: 6.52, contractSizeUsd: 100_000, session: "Asian / NY", swapLong: 8.6, swapShort: -14.2, sessionOpen: false, sessionWindow: "Tokyo Closed · NY Active" },
+  { symbol: "AUDUSD", bid: 0.65184, ask: 0.65193, spreadPips: 0.9, changePct: 0.31, pipValuePerLot: 10, contractSizeUsd: 100_000, session: "Sydney / NY", swapLong: -2.9, swapShort: 0.8, sessionOpen: true, sessionWindow: "24/5 FX Open" },
+  { symbol: "XAGUSD", bid: 31.425, ask: 31.448, spreadPips: 2.3, changePct: 1.04, pipValuePerLot: 5, contractSizeUsd: 50_000, session: "Global Metals", swapLong: -8.2, swapShort: 2.4, sessionOpen: true, sessionWindow: "23/5 Metals Open" },
   { symbol: "BTCUSD", bid: 96420.0, ask: 96452.0, spreadPips: 32.0, changePct: 2.15, pipValuePerLot: 1, contractSizeUsd: 96_400, session: "24/7 Crypto", swapLong: -24.0, swapShort: -12.0, sessionOpen: true, sessionWindow: "24/7 Live" },
+  { symbol: "ETHUSD", bid: 3642.5, ask: 3644.8, spreadPips: 2.3, changePct: 1.78, pipValuePerLot: 1, contractSizeUsd: 36_400, session: "24/7 Crypto", swapLong: -16.0, swapShort: -8.5, sessionOpen: true, sessionWindow: "24/7 Live" },
 ] as const;
 
 export const ECONOMIC_CALENDAR_EVENTS: EconomicCalendarItem[] = [
@@ -1880,6 +1913,55 @@ const INITIAL_STATE: TraderStoreState = {
       refCode: "AGR-90210-V2",
     },
   ],
+  priceAlerts: [
+    {
+      id: "ALR-101",
+      symbol: "XAUUSD",
+      condition: "above",
+      targetPrice: 2662.0,
+      note: "NY resistance breakout zone",
+      active: true,
+      createdAt: "2026-12-16T08:15:00Z",
+    },
+    {
+      id: "ALR-102",
+      symbol: "EURUSD",
+      condition: "below",
+      targetPrice: 1.0815,
+      note: "London session demand sweep",
+      active: true,
+      createdAt: "2026-12-16T09:00:00Z",
+    },
+  ],
+  executionLog: [
+    {
+      id: "LOG-1001",
+      at: "2026-12-16T09:12:04.218Z",
+      accountId: "ACC-90210",
+      category: "system",
+      message: "Connected to ApexMarkets-Live04 (NY4 Equinix LP Bridge · Raw Spreads)",
+      latencyMs: 12,
+    },
+    {
+      id: "LOG-1002",
+      at: "2026-12-16T09:28:11.402Z",
+      accountId: "ACC-90210",
+      category: "fill",
+      symbol: "XAUUSD",
+      message: "MARKET BUY 1.50L XAUUSD filled @ 2641.20 (SL 2628.00 / TP 2670.00)",
+      latencyMs: 14,
+      slippagePips: 0.1,
+    },
+    {
+      id: "LOG-1003",
+      at: "2026-12-16T09:44:39.880Z",
+      accountId: "ACC-90210",
+      category: "order",
+      symbol: "EURUSD",
+      message: "BUY LIMIT 2.00L EURUSD placed @ 1.08180 (GTC)",
+      latencyMs: 11,
+    },
+  ],
 };
 
 const STORAGE_KEY = "pfaas:trader:portal:v1";
@@ -1957,18 +2039,31 @@ function readState(): TraderStoreState {
         },
         quotes:
           Array.isArray(parsed.quotes) && parsed.quotes.length > 0
-            ? parsed.quotes.map((q) => {
-                const seed = MARKET_WATCH_QUOTES.find((m) => m.symbol === q.symbol) ?? MARKET_WATCH_QUOTES[0];
-                return {
-                  ...seed,
-                  ...q,
-                  swapLong: typeof q.swapLong === "number" ? q.swapLong : seed.swapLong,
-                  swapShort: typeof q.swapShort === "number" ? q.swapShort : seed.swapShort,
-                  sessionOpen: typeof q.sessionOpen === "boolean" ? q.sessionOpen : seed.sessionOpen,
-                  sessionWindow: q.sessionWindow ?? seed.sessionWindow,
-                };
-              })
+            ? [
+                ...parsed.quotes.map((q) => {
+                  const seed =
+                    MARKET_WATCH_QUOTES.find((m) => m.symbol === q.symbol) ??
+                    MARKET_WATCH_QUOTES[0];
+                  return {
+                    ...seed,
+                    ...q,
+                    swapLong: typeof q.swapLong === "number" ? q.swapLong : seed.swapLong,
+                    swapShort: typeof q.swapShort === "number" ? q.swapShort : seed.swapShort,
+                    sessionOpen: typeof q.sessionOpen === "boolean" ? q.sessionOpen : seed.sessionOpen,
+                    sessionWindow: q.sessionWindow ?? seed.sessionWindow,
+                  };
+                }),
+                ...MARKET_WATCH_QUOTES.filter(
+                  (seed) => !parsed.quotes?.some((q) => q.symbol === seed.symbol),
+                ).map((seed) => ({ ...seed })),
+              ]
             : INITIAL_STATE.quotes,
+        priceAlerts: Array.isArray(parsed.priceAlerts)
+          ? parsed.priceAlerts
+          : INITIAL_STATE.priceAlerts,
+        executionLog: Array.isArray(parsed.executionLog)
+          ? parsed.executionLog
+          : INITIAL_STATE.executionLog,
         signedAgreementIds: Array.isArray(parsed.signedAgreementIds)
           ? parsed.signedAgreementIds
           : INITIAL_STATE.signedAgreementIds,
@@ -2573,6 +2668,23 @@ export type SimulatedOrderResult =
       warnings?: string[];
     };
 
+function createExecutionLogEntry(input: Omit<ExecutionLogItem, "id" | "at">): ExecutionLogItem {
+  return {
+    id: `LOG-${Date.now().toString(36).slice(-5).toUpperCase()}-${Math.floor(10 + Math.random() * 89)}`,
+    at: new Date().toISOString(),
+    ...input,
+  };
+}
+
+export function appendExecutionLog(input: Omit<ExecutionLogItem, "id" | "at">): void {
+  const s = readState();
+  const entry = createExecutionLogEntry(input);
+  writeState({
+    ...s,
+    executionLog: [entry, ...s.executionLog].slice(0, 80),
+  });
+}
+
 export function placeSimulatedOrder(input: {
   accountId: string;
   symbol: string;
@@ -2582,6 +2694,9 @@ export function placeSimulatedOrder(input: {
   limitPrice?: number;
   stopLoss: number;
   takeProfit: number;
+  trailingStopPips?: number;
+  timeInForce?: "GTC" | "DAY" | "IOC";
+  comment?: string;
   overrideWarnings?: boolean;
 }): SimulatedOrderResult {
   const s = readState();
@@ -2758,15 +2873,32 @@ export function placeSimulatedOrder(input: {
       triggerPrice: input.limitPrice,
       stopLoss: input.stopLoss,
       takeProfit: input.takeProfit,
+      timeInForce: input.timeInForce ?? "GTC",
+      comment: input.comment?.trim() || undefined,
       createdAt: new Date().toISOString(),
       status: "working",
     };
-    writeState({ ...s, pendingOrders: [nextOrder, ...s.pendingOrders] });
+    const logEntry = createExecutionLogEntry({
+      accountId: acc.id,
+      category: "order",
+      symbol: quote.symbol,
+      message: `${orderType} ${input.lots.toFixed(2)}L ${quote.symbol} working @ ${input.limitPrice} (${nextOrder.timeInForce})`,
+      latencyMs: 9 + Math.floor(Math.random() * 10),
+    });
+    writeState({
+      ...s,
+      pendingOrders: [nextOrder, ...s.pendingOrders],
+      executionLog: [logEntry, ...s.executionLog].slice(0, 80),
+    });
     return { ok: true, id };
   }
 
   const id = `POS-${Math.floor(1000 + Math.random() * 9000)}`;
   const comm = Number((-7 * input.lots).toFixed(2));
+  const trailingPips =
+    input.trailingStopPips && input.trailingStopPips > 0
+      ? Number(input.trailingStopPips.toFixed(1))
+      : undefined;
   const nextPos: OpenPosition = {
     id,
     accountId: acc.id,
@@ -2777,6 +2909,9 @@ export function placeSimulatedOrder(input: {
     currentPrice: price,
     stopLoss: input.stopLoss,
     takeProfit: input.takeProfit,
+    trailingStopPips: trailingPips,
+    peakPrice: price,
+    comment: input.comment?.trim() || undefined,
     swapUsd: 0,
     commissionUsd: comm,
     unrealizedPnl: comm,
@@ -2790,9 +2925,21 @@ export function placeSimulatedOrder(input: {
     payload: { accountId: acc.id, symbol: quote.symbol, side: input.side, lots: input.lots },
   });
 
+  const fillLog = createExecutionLogEntry({
+    accountId: acc.id,
+    category: "fill",
+    symbol: quote.symbol,
+    message: `MARKET ${input.side} ${input.lots.toFixed(2)}L ${quote.symbol} filled @ ${price}${
+      trailingPips ? ` · Trail ${trailingPips}p` : ""
+    }${input.comment?.trim() ? ` · "${input.comment.trim()}"` : ""}`,
+    latencyMs: 10 + Math.floor(Math.random() * 13),
+    slippagePips: Number((Math.random() * 0.2).toFixed(1)),
+  });
+
   writeState({
     ...s,
     positions: [nextPos, ...s.positions],
+    executionLog: [fillLog, ...s.executionLog].slice(0, 80),
   });
   return { ok: true, id };
 }
@@ -3152,12 +3299,222 @@ export function updatePositionStops(
   takeProfit: number,
 ): void {
   const s = readState();
+  const target = s.positions.find((p) => p.id === positionId);
+  if (!target) return;
+  const nextSl = Number(stopLoss) || 0;
+  const nextTp = Number(takeProfit) || 0;
+  const logEntry = createExecutionLogEntry({
+    accountId: target.accountId,
+    category: "modify",
+    symbol: target.symbol,
+    message: `Modified ${target.id} (${target.symbol}) SL ${nextSl || "None"} / TP ${nextTp || "None"}`,
+    latencyMs: 8 + Math.floor(Math.random() * 8),
+  });
   writeState({
     ...s,
     positions: s.positions.map((p) =>
-      p.id === positionId
-        ? { ...p, stopLoss: Number(stopLoss) || 0, takeProfit: Number(takeProfit) || 0 }
-        : p,
+      p.id === positionId ? { ...p, stopLoss: nextSl, takeProfit: nextTp } : p,
+    ),
+    executionLog: [logEntry, ...s.executionLog].slice(0, 80),
+  });
+}
+
+export function setPositionTrailingStop(
+  positionId: string,
+  trailingStopPips: number,
+): OpenPosition | null {
+  const s = readState();
+  const target = s.positions.find((p) => p.id === positionId);
+  if (!target) return null;
+  const cleanPips = trailingStopPips > 0 ? Number(trailingStopPips.toFixed(1)) : undefined;
+  const updated: OpenPosition = {
+    ...target,
+    trailingStopPips: cleanPips,
+    peakPrice: target.currentPrice,
+  };
+  const logEntry = createExecutionLogEntry({
+    accountId: target.accountId,
+    category: "modify",
+    symbol: target.symbol,
+    message: cleanPips
+      ? `Enabled ${cleanPips}p Trailing Stop on ${target.id} (${target.symbol})`
+      : `Disabled Trailing Stop on ${target.id} (${target.symbol})`,
+    latencyMs: 9,
+  });
+  writeState({
+    ...s,
+    positions: s.positions.map((p) => (p.id === positionId ? updated : p)),
+    executionLog: [logEntry, ...s.executionLog].slice(0, 80),
+  });
+  return updated;
+}
+
+export function updatePendingOrder(
+  orderId: string,
+  patch: { triggerPrice?: number; stopLoss?: number; takeProfit?: number; lots?: number },
+): PendingOrder | null {
+  const s = readState();
+  const target = s.pendingOrders.find((o) => o.id === orderId);
+  if (!target) return null;
+  const updated: PendingOrder = {
+    ...target,
+    triggerPrice:
+      typeof patch.triggerPrice === "number" && patch.triggerPrice > 0
+        ? patch.triggerPrice
+        : target.triggerPrice,
+    stopLoss:
+      typeof patch.stopLoss === "number" && patch.stopLoss >= 0 ? patch.stopLoss : target.stopLoss,
+    takeProfit:
+      typeof patch.takeProfit === "number" && patch.takeProfit >= 0
+        ? patch.takeProfit
+        : target.takeProfit,
+    lots: typeof patch.lots === "number" && patch.lots >= 0.01 ? patch.lots : target.lots,
+  };
+  const logEntry = createExecutionLogEntry({
+    accountId: target.accountId,
+    category: "modify",
+    symbol: target.symbol,
+    message: `Modified pending ${target.id} (${target.orderType} ${target.symbol}) trigger @ ${updated.triggerPrice}`,
+    latencyMs: 9,
+  });
+  writeState({
+    ...s,
+    pendingOrders: s.pendingOrders.map((o) => (o.id === orderId ? updated : o)),
+    executionLog: [logEntry, ...s.executionLog].slice(0, 80),
+  });
+  return updated;
+}
+
+export function cancelAllPendingOrders(accountId: string): number {
+  const s = readState();
+  const count = s.pendingOrders.filter((o) => o.accountId === accountId).length;
+  if (count === 0) return 0;
+  const logEntry = createExecutionLogEntry({
+    accountId,
+    category: "order",
+    message: `Cancelled all ${count} working pending order(s) on ${accountId}`,
+    latencyMs: 11,
+  });
+  writeState({
+    ...s,
+    pendingOrders: s.pendingOrders.filter((o) => o.accountId !== accountId),
+    executionLog: [logEntry, ...s.executionLog].slice(0, 80),
+  });
+  return count;
+}
+
+export function reversePosition(positionId: string): SimulatedOrderResult {
+  const s = readState();
+  const pos = s.positions.find((p) => p.id === positionId);
+  if (!pos) return { ok: false, message: "Position not found." };
+  const quote = s.quotes.find((q) => q.symbol === pos.symbol) ?? MARKET_WATCH_QUOTES[0];
+  const nextSide: "BUY" | "SELL" = pos.side === "BUY" ? "SELL" : "BUY";
+  const dec = getSymbolDecimals(pos.symbol);
+  const pip = getSymbolPipStep(pos.symbol);
+  const nextEntry = nextSide === "BUY" ? quote.ask : quote.bid;
+  const slDist =
+    pos.stopLoss > 0 ? Math.max(pip * 8, Math.abs(pos.openPrice - pos.stopLoss)) : pip * 25;
+  const tpDist =
+    pos.takeProfit > 0 ? Math.max(pip * 12, Math.abs(pos.takeProfit - pos.openPrice)) : slDist * 2;
+  const nextSl = Number(
+    (nextSide === "BUY" ? nextEntry - slDist : nextEntry + slDist).toFixed(dec),
+  );
+  const nextTp = Number(
+    (nextSide === "BUY" ? nextEntry + tpDist : nextEntry - tpDist).toFixed(dec),
+  );
+
+  partialClosePosition(pos.id, 1);
+  return placeSimulatedOrder({
+    accountId: pos.accountId,
+    symbol: pos.symbol,
+    side: nextSide,
+    lots: pos.lots,
+    orderKind: "MARKET",
+    stopLoss: nextSl,
+    takeProfit: nextTp,
+    comment: `Reversed from ${pos.id}`,
+    overrideWarnings: true,
+  });
+}
+
+export function doubleUpPosition(positionId: string): SimulatedOrderResult {
+  const s = readState();
+  const pos = s.positions.find((p) => p.id === positionId);
+  if (!pos) return { ok: false, message: "Position not found." };
+  return placeSimulatedOrder({
+    accountId: pos.accountId,
+    symbol: pos.symbol,
+    side: pos.side,
+    lots: pos.lots,
+    orderKind: "MARKET",
+    stopLoss: pos.stopLoss,
+    takeProfit: pos.takeProfit,
+    comment: `Scale-in on ${pos.id}`,
+  });
+}
+
+export function closeProfitablePositions(accountId: string): number {
+  const s = readState();
+  const ids = s.positions
+    .filter((p) => p.accountId === accountId && p.unrealizedPnl > 0)
+    .map((p) => p.id);
+  ids.forEach((id) => partialClosePosition(id, 1));
+  return ids.length;
+}
+
+export function closeLosingPositions(accountId: string): number {
+  const s = readState();
+  const ids = s.positions
+    .filter((p) => p.accountId === accountId && p.unrealizedPnl < 0)
+    .map((p) => p.id);
+  ids.forEach((id) => partialClosePosition(id, 1));
+  return ids.length;
+}
+
+export function addPriceAlert(input: {
+  symbol: string;
+  condition: "above" | "below";
+  targetPrice: number;
+  note?: string;
+}): PriceAlertItem {
+  const s = readState();
+  const created: PriceAlertItem = {
+    id: `ALR-${Math.floor(100 + Math.random() * 900)}`,
+    symbol: input.symbol,
+    condition: input.condition,
+    targetPrice: input.targetPrice,
+    note: input.note?.trim() || undefined,
+    active: true,
+    createdAt: new Date().toISOString(),
+  };
+  const logEntry = createExecutionLogEntry({
+    accountId: s.activeAccountId,
+    category: "alert",
+    symbol: input.symbol,
+    message: `Alert armed: ${input.symbol} ${input.condition.toUpperCase()} ${input.targetPrice}`,
+  });
+  writeState({
+    ...s,
+    priceAlerts: [created, ...s.priceAlerts],
+    executionLog: [logEntry, ...s.executionLog].slice(0, 80),
+  });
+  return created;
+}
+
+export function removePriceAlert(alertId: string): void {
+  const s = readState();
+  writeState({
+    ...s,
+    priceAlerts: s.priceAlerts.filter((a) => a.id !== alertId),
+  });
+}
+
+export function togglePriceAlert(alertId: string): void {
+  const s = readState();
+  writeState({
+    ...s,
+    priceAlerts: s.priceAlerts.map((a) =>
+      a.id === alertId ? { ...a, active: !a.active, triggeredAt: !a.active ? undefined : a.triggeredAt } : a,
     ),
   });
 }
@@ -3329,7 +3686,11 @@ export function fillPendingOrderNow(orderId: string): OpenPosition | null {
 
 export function simulateMarketTick(
   bias: "favorable" | "adverse" | "random" = "random",
-): { filledOrders: string[]; autoClosedTrades: ClosedTrade[] } {
+): {
+  filledOrders: string[];
+  autoClosedTrades: ClosedTrade[];
+  triggeredAlerts: PriceAlertItem[];
+} {
   const s = readState();
   const nowIso = new Date().toISOString();
 
@@ -3449,11 +3810,12 @@ export function simulateMarketTick(
     ];
   }
 
-  // 2. Re-mark open positions & auto-execute SL / TP hits
+  // 2. Re-mark open positions, ratchet trailing stops & auto-execute SL / TP hits
   const survivingPositions: OpenPosition[] = [];
   const autoClosedTrades: ClosedTrade[] = [];
   const balanceAdjustments = new Map<string, number>();
   const touchedAccountIds = new Set<string>();
+  const tickLogs: ExecutionLogItem[] = [];
 
   for (const p of workingPositions) {
     const q = nextQuotes.find((item) => item.symbol === p.symbol);
@@ -3463,21 +3825,47 @@ export function simulateMarketTick(
     }
     const acc = s.accounts.find((a) => a.id === p.accountId);
     const mark = p.side === "BUY" ? q.bid : q.ask;
+    const pipStep = getSymbolPipStep(p.symbol);
+    const dec = getSymbolDecimals(p.symbol);
+
+    // Live Trailing Stop ratcheting
+    let effectiveSl = p.stopLoss;
+    let peakPrice = p.peakPrice ?? p.openPrice;
+    if (p.trailingStopPips && p.trailingStopPips > 0) {
+      const trailDist = p.trailingStopPips * pipStep;
+      if (p.side === "BUY") {
+        peakPrice = Math.max(peakPrice, mark);
+        const candidateSl = Number((peakPrice - trailDist).toFixed(dec));
+        if (candidateSl > effectiveSl) {
+          effectiveSl = candidateSl;
+        }
+      } else {
+        peakPrice = Math.min(peakPrice, mark);
+        const candidateSl = Number((peakPrice + trailDist).toFixed(dec));
+        if (effectiveSl === 0 || candidateSl < effectiveSl) {
+          effectiveSl = candidateSl;
+        }
+      }
+    }
 
     const hitSl =
-      p.stopLoss > 0 &&
-      ((p.side === "BUY" && mark <= p.stopLoss) ||
-        (p.side === "SELL" && mark >= p.stopLoss));
+      effectiveSl > 0 &&
+      ((p.side === "BUY" && mark <= effectiveSl) ||
+        (p.side === "SELL" && mark >= effectiveSl));
     const hitTp =
       p.takeProfit > 0 &&
       ((p.side === "BUY" && mark >= p.takeProfit) ||
         (p.side === "SELL" && mark <= p.takeProfit));
 
     if (hitSl || hitTp) {
-      const execPrice = hitSl ? p.stopLoss : p.takeProfit;
-      const tag = hitSl ? "Stop Loss Triggered" : "Take Profit Hit";
+      const execPrice = hitSl ? effectiveSl : p.takeProfit;
+      const tag = hitSl
+        ? p.trailingStopPips && effectiveSl !== p.stopLoss
+          ? "Trailing Stop Triggered"
+          : "Stop Loss Triggered"
+        : "Take Profit Hit";
       const closed = buildClosedTradeFromPosition(
-        p,
+        { ...p, stopLoss: effectiveSl },
         q,
         p.lots,
         1,
@@ -3490,6 +3878,16 @@ export function simulateMarketTick(
       balanceAdjustments.set(
         p.accountId,
         (balanceAdjustments.get(p.accountId) ?? 0) + closed.netPnl,
+      );
+      tickLogs.push(
+        createExecutionLogEntry({
+          accountId: p.accountId,
+          category: "fill",
+          symbol: p.symbol,
+          message: `${tag}: ${p.side} ${p.lots}L ${p.symbol} closed @ ${execPrice} (${closed.netPnl >= 0 ? "+" : ""}$${closed.netPnl.toFixed(2)})`,
+          latencyMs: 11,
+          slippagePips: 0.0,
+        }),
       );
       emitLifecycle({
         actor: "system",
@@ -3525,7 +3923,7 @@ export function simulateMarketTick(
       lots: p.lots,
       entryPrice: p.openPrice,
       currentPrice: mark,
-      stopLoss: p.stopLoss,
+      stopLoss: effectiveSl,
       takeProfit: p.takeProfit,
       pipValuePerLot: q.pipValuePerLot,
       contractSizeUsd: q.contractSizeUsd,
@@ -3535,10 +3933,47 @@ export function simulateMarketTick(
     });
     survivingPositions.push({
       ...p,
+      stopLoss: effectiveSl,
+      peakPrice,
       currentPrice: mark,
       unrealizedPnl: metrics.unrealizedPnlUsd,
     });
   }
+
+  // 2b. Evaluate live price alerts
+  const triggeredAlerts: PriceAlertItem[] = [];
+  const nextPriceAlerts = s.priceAlerts.map((alr) => {
+    if (!alr.active) return alr;
+    const q = nextQuotes.find((item) => item.symbol === alr.symbol);
+    if (!q) return alr;
+    const crossed =
+      (alr.condition === "above" && q.ask >= alr.targetPrice) ||
+      (alr.condition === "below" && q.bid <= alr.targetPrice);
+    if (!crossed) return alr;
+    const fired: PriceAlertItem = { ...alr, active: false, triggeredAt: nowIso };
+    triggeredAlerts.push(fired);
+    tickLogs.push(
+      createExecutionLogEntry({
+        accountId: s.activeAccountId,
+        category: "alert",
+        symbol: alr.symbol,
+        message: `Price Alert triggered: ${alr.symbol} crossed ${alr.condition} ${alr.targetPrice}${alr.note ? ` (${alr.note})` : ""}`,
+      }),
+    );
+    nextNotifications = [
+      {
+        id: `NTF-ALR-${Date.now().toString(36)}-${alr.id}`,
+        category: "news",
+        title: `Price Alert: ${alr.symbol} ${alr.condition.toUpperCase()} ${alr.targetPrice}`,
+        body: alr.note ?? `${alr.symbol} reached your target level at ${alr.condition === "above" ? q.ask : q.bid}.`,
+        at: "Just now",
+        read: false,
+        href: `/web-terminal?symbol=${alr.symbol}`,
+      },
+      ...nextNotifications,
+    ];
+    return fired;
+  });
 
   const accountsWithRealized = s.accounts.map((a) => {
     const delta = balanceAdjustments.get(a.id);
@@ -3568,9 +4003,12 @@ export function simulateMarketTick(
     accounts: lifecycleResult.accounts,
     notifications: lifecycleResult.notifications,
     lastLifecycleAlert: lifecycleResult.lastLifecycleAlert,
+    priceAlerts: nextPriceAlerts,
+    executionLog:
+      tickLogs.length > 0 ? [...tickLogs, ...s.executionLog].slice(0, 80) : s.executionLog,
   });
 
-  return { filledOrders, autoClosedTrades };
+  return { filledOrders, autoClosedTrades, triggeredAlerts };
 }
 
 export function cancelPendingOrder(orderId: string): void {

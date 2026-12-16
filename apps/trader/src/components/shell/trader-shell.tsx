@@ -1324,31 +1324,45 @@ export function TraderShell({ children }: { children: React.ReactNode }) {
           id="main-content"
           onClickCapture={handleReadOnlyClickCapture}
           onSubmitCapture={handleReadOnlySubmitCapture}
-          className="min-w-0 flex-1 px-4 py-5 md:px-6 md:py-6"
+          className={
+            pathname === "/web-terminal" || pathname === "/order-ticket"
+              ? "min-w-0 flex-1 px-2 py-2 md:px-3 md:py-2.5"
+              : "min-w-0 flex-1 px-4 py-5 md:px-6 md:py-6"
+          }
         >
-          <div className="mx-auto w-full min-w-0 max-w-7xl">{children}</div>
+          <div
+            className={
+              pathname === "/web-terminal" || pathname === "/order-ticket"
+                ? "w-full min-w-0"
+                : "mx-auto w-full min-w-0 max-w-7xl"
+            }
+          >
+            {children}
+          </div>
         </main>
 
-        <footer className="border-t border-border/70 bg-muted/30 px-4 py-3 text-xs text-muted-foreground md:px-6">
-          <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-2 sm:flex-row">
-            <span>
-              {store.profile.tenantName} · Trader Portal · Logged in as{" "}
-              <strong className="font-medium text-foreground">{store.profile.fullName}</strong> (
-              {store.profile.traderId})
-            </span>
-            <div className="flex items-center gap-4">
-              <Link href="/rules" className="hover:text-foreground">
-                Trading Rules
-              </Link>
-              <Link href="/terms" className="hover:text-foreground">
-                Terms & Disclosures
-              </Link>
-              <Link href="/support" className="hover:text-foreground">
-                Support Desk
-              </Link>
+        {pathname === "/web-terminal" || pathname === "/order-ticket" ? null : (
+          <footer className="border-t border-border/70 bg-muted/30 px-4 py-3 text-xs text-muted-foreground md:px-6">
+            <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-2 sm:flex-row">
+              <span>
+                {store.profile.tenantName} · Trader Portal · Logged in as{" "}
+                <strong className="font-medium text-foreground">{store.profile.fullName}</strong> (
+                {store.profile.traderId})
+              </span>
+              <div className="flex items-center gap-4">
+                <Link href="/rules" className="hover:text-foreground">
+                  Trading Rules
+                </Link>
+                <Link href="/terms" className="hover:text-foreground">
+                  Terms & Disclosures
+                </Link>
+                <Link href="/support" className="hover:text-foreground">
+                  Support Desk
+                </Link>
+              </div>
             </div>
-          </div>
-        </footer>
+          </footer>
+        )}
       </div>
 
       <Dialog open={cmdOpen} onOpenChange={setCmdOpen}>
