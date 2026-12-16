@@ -407,6 +407,13 @@ export const viewRegistry: Record<string, ViewComponent> = {
       })),
     { loading: ViewSkeleton },
   ),
+  "migration-oversight": dynamic(
+    () =>
+      import("@/modules/super-admin/migration-oversight-page").then((m) => ({
+        default: m.MigrationOversightPage,
+      })),
+    { loading: ViewSkeleton },
+  ),
   "tenant-lifecycle": dynamic(
     () =>
       import("@/modules/super-admin/tenant-lifecycle-page").then((m) => ({

@@ -7,6 +7,7 @@
  */
 
 import { RESTRICTED_COUNTRIES } from "./prop-benchmarks";
+import { resetTenantMigrations } from "./tenant-migrations";
 
 /* -------------------------------------------------------------------------- */
 /* Helpers                                                                    */
@@ -640,6 +641,7 @@ export function decideSharedTraderAppeal(
 
 export function resetAllCrossAppSharedStores(): void {
   resetPlatformGovernance();
+  resetTenantMigrations();
   if (typeof window !== "undefined") {
     try {
       window.localStorage.removeItem(SHARED_PROMOS_STORAGE_KEY);

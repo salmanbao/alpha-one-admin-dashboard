@@ -16,6 +16,7 @@ import type {
 } from "./types";
 import { getSessionAudit } from "@/lib/audit";
 import { profitMarginPct, payoutRatioPct, avgOrderValue } from "@/lib/metrics";
+import { listMigratedTraderProfiles } from "@pfaas/platform-core";
 // R2-W3-01 demo transport: trader-app submissions arrive as lifecycle
 // events and are merged into the two queue readers below.
 import { crossAppKycRecords, crossAppPayouts } from "./cross-app-intake";
@@ -1356,7 +1357,30 @@ export function getTenant(id: string): TenantContext | undefined {
 }
 
 export function getTenantTraders(tenantId: string): Trader[] {
-  return traders.filter((t) => t.tenantId === tenantId);
+  const tenantTraders = traders.filter((t) => t.tenantId === tenantId);
+  const existingEmails = new Set(tenantTraders.map((trader) => trader.email.toLowerCase()));
+  const migrated = listMigratedTraderProfiles(tenantId)
+    .filter((profile) => !existingEmails.has(profile.email.toLowerCase()))
+    .map(
+      (profile): Trader => ({
+        id: profile.id,
+        tenantId: profile.tenantId,
+        name: profile.fullName,
+        email: profile.email,
+        country: profile.country,
+        status: profile.status,
+        joinedAt: profile.joinedAt,
+        challengePhase: profile.challengePhase,
+        // Historical metrics are retained in the migration workspace and
+        // trader claim receipt, not presented as live platform performance.
+        accountBalance: 0,
+        equity: 0,
+        totalPnl: 0,
+        winRate: 0,
+        trades: 0,
+      }),
+    );
+  return [...migrated, ...tenantTraders];
 }
 export function getTenantAccounts(tenantId: string): TradingAccount[] {
   return tradingAccounts.filter((a) => a.tenantId === tenantId);

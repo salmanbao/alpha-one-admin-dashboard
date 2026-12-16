@@ -5,7 +5,7 @@
  * Registered into the platform module registry at app boot.
  */
 
-import { CandlestickChart, LineChart, Users, CreditCard, Activity, Archive, ShoppingCart, Server, RefreshCw, ClipboardCheck } from "lucide-react";
+import { CandlestickChart, LineChart, Users, CreditCard, Activity, Archive, ShoppingCart, Server, RefreshCw, ClipboardCheck, History } from "lucide-react";
 import type { FrontendModule, NavigationItem, RouteDefinition, WidgetDefinition } from "@/lib/platform/types";
 // Eager-load the evaluation store at boot so the sidebar "Evaluation
 // Queue" count badge (PRD §4.6.2 pending_evaluations) is seeded before
@@ -40,6 +40,7 @@ const navigation: NavigationItem[] = [
       { id: "trading.bulk-operations", label: "Bulk Operations", href: "bulk-account-operations", icon: Users, permission: "account.write", group: "Operations" },
       { id: "trading.server-catalog", label: "Server Catalog", href: "server-catalog", icon: Server, permission: "account.read", group: "Operations" },
       { id: "trading.bridge-sync-log", label: "Bridge Sync Log", href: "bridge-sync-log", icon: RefreshCw, permission: "account.read", group: "Operations" },
+      { id: "trading.migration-center", label: "Migration Center", href: "tenant-migration-center", icon: History, permission: "account.write", group: "Operations" },
     ],
   },
 ];
@@ -69,6 +70,7 @@ const routes: RouteDefinition[] = [
   { path: "bulk-account-operations", viewId: "bulk-account-operations", label: "Bulk Account Operations", permission: "account.write", module: "trading" },
   { path: "server-catalog", viewId: "server-catalog", label: "Trading Server Catalog", permission: "account.read", module: "trading" },
   { path: "bridge-sync-log", viewId: "bridge-sync-log", label: "Bridge Sync Log", permission: "account.read", module: "trading" },
+  { path: "tenant-migration-center", viewId: "tenant-migration-center", label: "Migration Center", permission: "account.write", module: "trading" },
   // R9 W5 UC-T9 — route-only (NAV_CHILDREN_MAX is at cap): reached from
   // the Pending Tasks card, not the sidebar.
   { path: "account-pauses", viewId: "account-pauses", label: "Account Pause Requests", permission: "account.write", module: "trading" },

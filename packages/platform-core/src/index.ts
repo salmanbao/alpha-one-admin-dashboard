@@ -403,6 +403,30 @@ export {
   type SharedTraderAppeal,
 } from "./cross-app-governance";
 
+export {
+  TENANT_MIGRATIONS_STORAGE_KEY,
+  TENANT_MIGRATIONS_EVENT,
+  createTenantMigration,
+  updateTenantMigration,
+  readTenantMigrations,
+  subscribeTenantMigrations,
+  useTenantMigrations,
+  listMigratedTraderProfiles,
+  findMigratedTraderInvite,
+  claimMigratedTraderInvite,
+  resetTenantMigrations,
+  type MigrationStatus,
+  type MigrationField,
+  type MigrationScope,
+  type MigrationRow,
+  type MigrationAuditEntry,
+  type MigrationDryRun,
+  type MigrationReconciliation,
+  type TenantMigration,
+  type LegacyAccountSnapshot,
+  type MigratedTraderProfile,
+} from "./tenant-migrations";
+
 
 
 

@@ -20,6 +20,7 @@ import {
   formatCompactCurrencyValue,
   formatSignedCurrencyValue,
   getTraderPortalBaseUrl,
+  useTenantMigrations,
 } from "@pfaas/platform-core";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { DemoDataStamp } from "@/components/platform/demo-data";
@@ -478,6 +479,7 @@ const TRADER_EXPORT_COLUMNS: ExportColumn<Trader>[] = [
 
 export function TradersStitchPage() {
   const { runtime, tenant, user } = usePlatform();
+  useTenantMigrations();
   // Row click → trader profile opens as an overlay sheet over the
   // directory (inspect-and-act without losing scroll/filters).
   const { openPanel } = useDetailOverlay();

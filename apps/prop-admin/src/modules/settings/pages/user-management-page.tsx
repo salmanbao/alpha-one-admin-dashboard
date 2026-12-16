@@ -15,6 +15,7 @@
  */
 
 import { useMemo, useState } from "react";
+import { useTenantMigrations } from "@pfaas/platform-core";
 import { usePlatform } from "@/lib/platform/platform-context";
 import {
   getTenantAccounts,
@@ -97,6 +98,7 @@ interface UserRow {
 const REVENUE_PER_TRADER = 260;
 
 export function UserManagementPage() {
+  useTenantMigrations();
   const { runtime, navigate } = usePlatform();
   useUserManagementVersion(); // re-render on user-management store writes
   const tid = runtime.tenant?.id ?? "platform";
