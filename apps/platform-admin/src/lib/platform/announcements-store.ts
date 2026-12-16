@@ -14,6 +14,7 @@
  */
 
 import { useEffect, useState } from "react";
+import { updatePlatformGovernance, type SharedPlatformAnnouncement } from "@pfaas/platform-core";
 import { recordAudit } from "@/lib/platform/console-store";
 
 export interface Announcement {
@@ -63,6 +64,25 @@ export function listAnnouncements(): Announcement[] {
   return announcements;
 }
 
+function syncAnnouncementsToGovernance(list: Announcement[], actor: string): void {
+  const shared: SharedPlatformAnnouncement[] = list
+    .filter((a) => a.status === "visible")
+    .map((a) => ({
+      id: a.id,
+      title: a.title,
+      body: a.message,
+      severity: a.severity,
+      audience: "all",
+      publishedAt: new Date().toISOString(),
+      publishedBy: actor,
+      active: true,
+    }));
+  updatePlatformGovernance((g) => ({
+    ...g,
+    announcements: shared,
+  }));
+}
+
 /** Publish a new announcement (persists + audits). */
 export function publishAnnouncement(
   input: { title: string; message: string; scope: string; severity?: Announcement["severity"] },
@@ -80,6 +100,7 @@ export function publishAnnouncement(
   };
   announcements = [ann, ...announcements];
   persist(announcements);
+  syncAnnouncementsToGovernance(announcements, actor);
   recordAudit({
     actor,
     action: "announcement.publish",
@@ -99,6 +120,7 @@ export function expireAnnouncement(id: string, actor = "operator"): Announcement
     a.id === id ? { ...a, status: "expired" as const, end: "just now" } : a,
   );
   persist(announcements);
+  syncAnnouncementsToGovernance(announcements, actor);
   recordAudit({
     actor,
     action: "announcement.expire",

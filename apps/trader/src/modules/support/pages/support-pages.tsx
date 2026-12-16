@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
@@ -9,11 +9,19 @@ import {
   CheckCircle2,
   HelpCircle,
   LifeBuoy,
+  Link2,
+  Paperclip,
   Plus,
   RotateCcw,
   Search,
   Send,
+  Sparkles,
+  XCircle,
 } from "lucide-react";
+import {
+  getSharedSupportTicketsVersion,
+  subscribeSharedSupportTickets,
+} from "@pfaas/platform-core";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -23,8 +31,13 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import {
+  bookRiskConsultation,
+  cancelRiskConsultation,
   createSupportTicket,
   replyToSupportTicket,
+  rescheduleRiskConsultation,
+  simulateSupportSpecialistReply,
+  syncIncomingCrossAppVerdicts,
   updateSupportTicketStatus,
   useTraderStore,
   type SupportTicketItem,
@@ -39,11 +52,22 @@ export function SupportPage() {
   const [subject, setSubject] = useState("");
   const [category, setCategory] = useState<SupportTicketItem["category"]>("Payouts");
   const [priority, setPriority] = useState<SupportTicketItem["priority"]>("normal");
+  const [linkedRef, setLinkedRef] = useState(`account:${store.activeAccountId}`);
+  const [attachmentName, setAttachmentName] = useState("");
   const [body, setBody] = useState("");
+
+  const sharedVer = useSyncExternalStore(
+    subscribeSharedSupportTickets,
+    getSharedSupportTicketsVersion,
+    () => 0,
+  );
+  useEffect(() => {
+    if (sharedVer >= 0) syncIncomingCrossAppVerdicts();
+  }, [sharedVer]);
 
   const filtered = store.tickets.filter((t) => {
     if (statusFilter !== "ALL" && t.status !== statusFilter) return false;
-    if (query.trim() && !`${t.id} ${t.subject} ${t.category}`.toLowerCase().includes(query.trim().toLowerCase())) {
+    if (query.trim() && !`${t.id} ${t.subject} ${t.category} ${t.linkedEntityId ?? ""}`.toLowerCase().includes(query.trim().toLowerCase())) {
       return false;
     }
     return true;
@@ -55,16 +79,30 @@ export function SupportPage() {
       toast({ title: "Enter a subject and description", variant: "destructive" });
       return;
     }
+    const [rawType, rawId] = linkedRef.split(":");
+    const linkedEntityType =
+      rawType === "account" || rawType === "payout" || rawType === "trade"
+        ? rawType
+        : undefined;
+    const linkedEntityId = rawId && rawId !== "none" ? rawId : undefined;
+
     const created = createSupportTicket({
       subject,
       category,
       priority,
-      accountId: store.activeAccountId,
+      accountId: linkedEntityType === "account" ? linkedEntityId : store.activeAccountId,
+      linkedEntityType,
+      linkedEntityId,
+      attachmentName: attachmentName || undefined,
       body,
     });
     setSubject("");
     setBody("");
-    toast({ title: `Ticket ${created.id} submitted` });
+    setAttachmentName("");
+    toast({
+      title: `Ticket ${created.id} submitted`,
+      description: "Synced live to Prop Admin Support Desk.",
+    });
   };
 
   return (
@@ -153,8 +191,20 @@ export function SupportPage() {
                 <CardHeader className="flex flex-row items-start justify-between gap-2 pb-2">
                   <div>
                     <CardTitle className="text-base">{t.subject}</CardTitle>
-                    <CardDescription>
-                      {t.id} · {t.category} · Updated {t.updatedAt}
+                    <CardDescription className="flex flex-wrap items-center gap-1.5">
+                      <span>{t.id} · {t.category} · Updated {t.updatedAt}</span>
+                      {t.linkedEntityId ? (
+                        <Badge variant="outline" className="font-mono text-[10px]">
+                          <Link2 className="mr-1 h-2.5 w-2.5" />
+                          {(t.linkedEntityType ?? "account").toUpperCase()}: {t.linkedEntityId}
+                        </Badge>
+                      ) : null}
+                      {t.attachmentName ? (
+                        <Badge variant="secondary" className="font-mono text-[10px]">
+                          <Paperclip className="mr-1 h-2.5 w-2.5" />
+                          {t.attachmentName}
+                        </Badge>
+                      ) : null}
                     </CardDescription>
                   </div>
                   <div className="flex items-center gap-2">
@@ -226,6 +276,71 @@ export function SupportPage() {
                 </div>
               </div>
               <div className="space-y-1">
+                <Label>Related Account / Payout / Trade</Label>
+                <Select value={linkedRef} onValueChange={setLinkedRef}>
+                  <SelectTrigger className="w-full truncate">
+                    <SelectValue placeholder="Link an entity..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none:none">General Inquiry (No linked record)</SelectItem>
+                    {store.accounts.map((a) => (
+                      <SelectItem key={`acc-${a.id}`} value={`account:${a.id}`}>
+                        Account · {a.id} ({a.label})
+                      </SelectItem>
+                    ))}
+                    {store.payouts.slice(0, 4).map((p) => (
+                      <SelectItem key={`pay-${p.id}`} value={`payout:${p.id}`}>
+                        Payout · {p.id} (${p.netPayoutUsd.toLocaleString()})
+                      </SelectItem>
+                    ))}
+                    {store.closedTrades.slice(0, 5).map((tr) => (
+                      <SelectItem key={`trd-${tr.id}`} value={`trade:${tr.id}`}>
+                        Trade · {tr.id} ({tr.symbol} {tr.side})
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="tkt-attach">Screenshot / Log Attachment (Optional)</Label>
+                <div className="flex items-center gap-2">
+                  <Input
+                    id="tkt-attach"
+                    type="file"
+                    accept="image/*,.pdf,.csv,.txt"
+                    className="text-xs"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      setAttachmentName(f ? f.name : "");
+                    }}
+                  />
+                  {!attachmentName ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="shrink-0 text-xs"
+                      onClick={() => setAttachmentName("mt5-execution-screenshot.png")}
+                    >
+                      <Paperclip className="mr-1 h-3 w-3" />
+                      Sample
+                    </Button>
+                  ) : null}
+                </div>
+                {attachmentName ? (
+                  <div className="flex items-center justify-between rounded bg-muted/40 px-2 py-1 text-[11px]">
+                    <span className="truncate font-mono">{attachmentName}</span>
+                    <button
+                      type="button"
+                      onClick={() => setAttachmentName("")}
+                      className="text-muted-foreground hover:text-foreground"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                ) : null}
+              </div>
+              <div className="space-y-1">
                 <Label htmlFor="tkt-body">Details</Label>
                 <Textarea
                   id="tkt-body"
@@ -251,6 +366,15 @@ export function TicketDetailPage() {
   const store = useTraderStore();
   const params = useSearchParams();
   const { toast } = useToast();
+  const sharedVer = useSyncExternalStore(
+    subscribeSharedSupportTickets,
+    getSharedSupportTicketsVersion,
+    () => 0,
+  );
+  useEffect(() => {
+    if (sharedVer >= 0) syncIncomingCrossAppVerdicts();
+  }, [sharedVer]);
+
   const ticket =
     store.tickets.find((t) => t.id === params.get("id")) ?? store.tickets[0];
   const [reply, setReply] = useState("");
@@ -282,6 +406,20 @@ export function TicketDetailPage() {
               </Link>
             </Button>
             <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                simulateSupportSpecialistReply(ticket.id);
+                toast({
+                  title: "Specialist reply received",
+                  description: "Synced live from Prop Support Desk.",
+                });
+              }}
+            >
+              <Sparkles className="mr-1.5 h-3.5 w-3.5" />
+              Simulate Specialist Reply
+            </Button>
+            <Button
               variant={ticket.status === "resolved" ? "outline" : "default"}
               size="sm"
               onClick={() => {
@@ -299,6 +437,23 @@ export function TicketDetailPage() {
         }
       />
 
+      {ticket.linkedEntityId || ticket.attachmentName ? (
+        <div className="flex flex-wrap items-center gap-2">
+          {ticket.linkedEntityId ? (
+            <Badge variant="outline" className="font-mono text-xs">
+              <Link2 className="mr-1 h-3 w-3 text-primary" />
+              Linked {(ticket.linkedEntityType ?? "account").toUpperCase()}: {ticket.linkedEntityId}
+            </Badge>
+          ) : null}
+          {ticket.attachmentName ? (
+            <Badge variant="secondary" className="font-mono text-xs">
+              <Paperclip className="mr-1 h-3 w-3" />
+              {ticket.attachmentName}
+            </Badge>
+          ) : null}
+        </div>
+      ) : null}
+
       <div className="space-y-3 max-w-3xl">
         {ticket.messages.map((m) => (
           <Card key={m.id} className={m.sender === "agent" ? "border-primary/30 bg-primary/5" : ""}>
@@ -308,7 +463,15 @@ export function TicketDetailPage() {
                 <span className="text-muted-foreground">{m.at}</span>
               </div>
             </CardHeader>
-            <CardContent className="text-sm">{m.body}</CardContent>
+            <CardContent className="space-y-2 text-sm">
+              <p>{m.body}</p>
+              {m.attachmentName ? (
+                <Badge variant="outline" className="font-mono text-[10px]">
+                  <Paperclip className="mr-1 h-2.5 w-2.5" />
+                  {m.attachmentName}
+                </Badge>
+              ) : null}
+            </CardContent>
           </Card>
         ))}
 
@@ -483,21 +646,35 @@ export function HelpCenterPage() {
 }
 
 export function RiskConsultationPage() {
+  const store = useTraderStore();
   const { toast } = useToast();
   const [slot, setSlot] = useState("Tomorrow · 14:00 UTC");
   const [topic, setTopic] = useState("Drawdown Recovery & Lot Sizing Audit");
-  const [booked, setBooked] = useState<{ slot: string; topic: string; refId: string } | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
 
-  const handleConfirm = () => {
+  const handleConfirm = (e: React.FormEvent) => {
+    e.preventDefault();
     if (!slot.trim() || !topic.trim()) {
       toast({ title: "Enter a preferred slot and focus area", variant: "destructive" });
       return;
     }
-    const refId = `RSK-${Math.floor(1000 + Math.random() * 9000)}`;
-    setBooked({ slot: slot.trim(), topic: topic.trim(), refId });
+    if (editingId) {
+      rescheduleRiskConsultation(editingId, slot, topic);
+      toast({
+        title: `Consultation ${editingId} rescheduled`,
+        description: `Updated slot: ${slot.trim()}.`,
+      });
+      setEditingId(null);
+      return;
+    }
+    const booked = bookRiskConsultation({
+      accountId: store.activeAccountId,
+      slot,
+      topic,
+    });
     toast({
-      title: "Risk consultation booked",
-      description: `Calendar invite sent for ${slot.trim()} (Ref ${refId}).`,
+      title: `Risk consultation ${booked.id} booked`,
+      description: `Calendar invite persisted for ${booked.slot}.`,
     });
   };
 
@@ -505,61 +682,118 @@ export function RiskConsultationPage() {
     <div className="space-y-6">
       <PageHeader
         title="1-on-1 Risk Desk Consultation"
-        description="Schedule a session with our institutional risk analysts to audit expectancy and drawdown control."
+        description="Schedule, reschedule, or manage sessions with institutional risk analysts to audit expectancy and drawdown control."
+        actions={
+          <Button variant="outline" size="sm" asChild>
+            <Link href="/risk-dashboard">Return to Risk Monitor</Link>
+          </Button>
+        }
       />
-      {booked ? (
-        <Card className="max-w-xl border-emerald-500/40 bg-emerald-500/5">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base text-emerald-700 dark:text-emerald-400">
-              <CheckCircle2 className="h-5 w-5" />
-              Consultation Confirmed · {booked.refId}
-            </CardTitle>
-            <CardDescription>
-              An institutional risk analyst invite has been dispatched to your registered email.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4 text-sm">
-            <div className="grid gap-3 rounded-lg border border-border bg-background/70 p-4 sm:grid-cols-2">
-              <div>
-                <div className="text-xs text-muted-foreground">Scheduled Slot</div>
-                <div className="font-mono font-semibold">{booked.slot}</div>
-              </div>
-              <div>
-                <div className="text-xs text-muted-foreground">Audit Focus</div>
-                <div className="font-medium">{booked.topic}</div>
-              </div>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <Button variant="outline" size="sm" onClick={() => setBooked(null)}>
-                Reschedule Session
-              </Button>
-              <Button size="sm" asChild>
-                <Link href="/risk-dashboard">Return to Risk Monitor</Link>
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-      ) : (
-        <Card className="max-w-xl">
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Card className="h-fit">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
               <CalendarCheck className="h-4 w-4 text-primary" />
-              Book Analyst Review
+              {editingId ? `Reschedule Session ${editingId}` : "Book Analyst Review"}
             </CardTitle>
+            <CardDescription>
+              Sessions persist across reloads and attach live telemetry from {store.activeAccountId}.
+            </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="risk-slot">Preferred Time Slot</Label>
-              <Input id="risk-slot" value={slot} onChange={(e) => setSlot(e.target.value)} />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="risk-topic">Focus Area</Label>
-              <Input id="risk-topic" value={topic} onChange={(e) => setTopic(e.target.value)} />
-            </div>
-            <Button onClick={handleConfirm}>Confirm Session</Button>
+          <CardContent>
+            <form onSubmit={handleConfirm} className="space-y-4">
+              <div className="space-y-1.5">
+                <Label htmlFor="risk-slot">Preferred Time Slot</Label>
+                <Input id="risk-slot" value={slot} onChange={(e) => setSlot(e.target.value)} />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="risk-topic">Focus Area</Label>
+                <Input id="risk-topic" value={topic} onChange={(e) => setTopic(e.target.value)} />
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Button type="submit">
+                  {editingId ? "Save Rescheduled Slot" : "Confirm Session"}
+                </Button>
+                {editingId ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    onClick={() => setEditingId(null)}
+                  >
+                    Cancel Edit
+                  </Button>
+                ) : null}
+              </div>
+            </form>
           </CardContent>
         </Card>
-      )}
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">
+              Scheduled &amp; Past Consultations ({store.consultations.length})
+            </CardTitle>
+            <CardDescription>
+              Manage upcoming analyst calls or cancel unused slots.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {store.consultations.length === 0 ? (
+              <p className="rounded-lg border border-dashed border-border p-6 text-center text-xs text-muted-foreground">
+                No risk consultations booked yet.
+              </p>
+            ) : (
+              store.consultations.map((c) => (
+                <div
+                  key={c.id}
+                  className="space-y-2 rounded-xl border border-border/80 bg-muted/20 p-3.5 text-xs"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono font-semibold text-foreground">
+                      {c.id} · {c.accountId}
+                    </span>
+                    <Badge variant={c.status === "scheduled" ? "default" : "secondary"}>
+                      {c.status === "scheduled" ? "Scheduled" : "Cancelled"}
+                    </Badge>
+                  </div>
+                  <div className="font-medium text-foreground">{c.topic}</div>
+                  <div className="font-mono text-[11px] text-muted-foreground">{c.slot}</div>
+                  {c.status === "scheduled" ? (
+                    <div className="flex gap-2 pt-1">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        className="h-7 text-xs"
+                        onClick={() => {
+                          setEditingId(c.id);
+                          setSlot(c.slot);
+                          setTopic(c.topic);
+                        }}
+                      >
+                        Reschedule
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        className="h-7 text-xs text-destructive hover:text-destructive"
+                        onClick={() => {
+                          cancelRiskConsultation(c.id);
+                          toast({ title: `Cancelled consultation ${c.id}` });
+                        }}
+                      >
+                        <XCircle className="mr-1 h-3.5 w-3.5" />
+                        Cancel
+                      </Button>
+                    </div>
+                  ) : null}
+                </div>
+              ))
+            )}
+          </CardContent>
+        </Card>
+      </div>
     </div>
   );
 }

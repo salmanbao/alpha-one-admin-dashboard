@@ -65,8 +65,9 @@ export function getTraderPortalBaseUrl(): string {
   if (typeof window !== "undefined") {
     const { protocol, hostname, port } = window.location;
     if (hostname === "localhost" || hostname === "127.0.0.1") {
-      // If prop-admin runs on 3000, trader typically runs on 3002 (or 3000 when solo)
-      return `${protocol}//${hostname}:${port === "3000" ? "3002" : "3000"}`;
+      // prop-admin runs on :3000, platform-admin runs on :3001, trader runs on :3002
+      const targetPort = port === "3000" || port === "3001" ? "3002" : port || "3002";
+      return `${protocol}//${hostname}:${targetPort}`;
     }
   }
   return "http://localhost:3002";

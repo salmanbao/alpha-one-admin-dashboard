@@ -2,13 +2,14 @@
 
 import { useEffect, useState } from "react";
 import type { KycRecord } from "@/lib/platform/mock-data";
-import { kycRecords as seedKyc } from "@/lib/platform/mock-data";
+import { kycRecords as seedKyc, traders as seedTraders } from "@/lib/platform/mock-data";
 import { setNavBadge } from "@/lib/platform/nav-badges";
 import { recordAudit } from "@/lib/audit";
 import { loadDemoState, saveDemoState } from "@/lib/platform/demo-persistence";
 import { demoKycSchema } from "@/lib/platform/validation";
 import { emitLifecycle } from "@pfaas/lifecycle";
 import { findCrossAppKyc } from "@/lib/platform/cross-app-intake";
+import { checkBlacklistMatch, type BlacklistMatchResult } from "@/lib/kyc-blacklist-store";
 
 /**
  * Session-scoped KYC decision store.
@@ -47,17 +48,64 @@ function syncBadge() {
   setNavBadge("kyc", n);
 }
 
+export type KycDecisionResult =
+  | { ok: true }
+  | { ok: false; reason: string; source: "tenant-blacklist" | "global-sanctions" };
+
+/** Check whether a KYC applicant matches tenant blacklist or global sanctions. */
+export function kycBlacklistMatch(
+  recordOrId: string | Pick<KycRecord, "id" | "traderId" | "country">,
+): BlacklistMatchResult {
+  const r =
+    typeof recordOrId === "string"
+      ? seedKyc.find((x) => x.id === recordOrId) ?? findCrossAppKyc(recordOrId)
+      : recordOrId;
+  if (!r) return { matched: false };
+  const trader = seedTraders.find((t) => t.id === r.traderId);
+  return checkBlacklistMatch({
+    email: trader?.email,
+    country: r.country || trader?.country,
+    documentId: r.id,
+  });
+}
+
 export function applyKycDecision(
   recordId: string,
   decision: KycDecision,
-  opts?: { reason?: string },
-) {
-  decisions.set(recordId, { status: decision, at: new Date().toISOString() });
-  // Audit chokepoint (lib/audit.ts) — see payout-store.applyPayoutDecision.
-  // Fixture record, or a cross-app intake row (R2-W3-01) — the audit entry
-  // must name the real applicant for either source.
+  opts?: { reason?: string; complianceOverrideReason?: string },
+): KycDecisionResult {
   const r = seedKyc.find((x) => x.id === recordId) ?? findCrossAppKyc(recordId);
   const who = r ? r.traderName : recordId;
+
+  if (decision === "approved") {
+    const match = kycBlacklistMatch(recordId);
+    if (match.matched && !opts?.complianceOverrideReason?.trim()) {
+      const reason = `Sanctions / Blacklist Match: ${match.reason ?? "Blocked identity or jurisdiction"}`;
+      recordAudit({
+        action: "KYC approval blocked by Sanctions / Blacklist",
+        entity: "kyc",
+        entityId: recordId,
+        summary: `${who} — ${reason}`,
+        severity: "warning",
+      });
+      return {
+        ok: false,
+        reason,
+        source: match.source ?? "tenant-blacklist",
+      };
+    }
+    if (match.matched && opts?.complianceOverrideReason?.trim()) {
+      recordAudit({
+        action: "KYC Sanctions / Blacklist compliance override",
+        entity: "kyc",
+        entityId: recordId,
+        summary: `${who} — override granted: ${opts.complianceOverrideReason.trim()} (match: ${match.reason})`,
+        severity: "warning",
+      });
+    }
+  }
+
+  decisions.set(recordId, { status: decision, at: new Date().toISOString() });
   recordAudit({
     action:
       decision === "approved"
@@ -67,7 +115,11 @@ export function applyKycDecision(
           : "Requested KYC info",
     entity: "kyc",
     entityId: recordId,
-    summary: opts?.reason ? `${who} — ${opts.reason}` : `${who} — ${decision}`,
+    summary: opts?.complianceOverrideReason
+      ? `${who} — Compliance override: ${opts.complianceOverrideReason}`
+      : opts?.reason
+        ? `${who} — ${opts.reason}`
+        : `${who} — ${decision}`,
     severity: decision === "rejected" ? "warning" : "info",
   });
   // R2-W3-01 publish point: one typed event per verdict; the trader app's
@@ -77,9 +129,13 @@ export function applyKycDecision(
     name: `kyc.${decision}`,
     actor: "prop-admin",
     key: `${recordId}:${decision}`,
-    payload: { trader: who, reason: opts?.reason ?? null },
+    payload: {
+      trader: who,
+      reason: opts?.complianceOverrideReason ?? opts?.reason ?? null,
+    },
   });
   emit();
+  return { ok: true };
 }
 
 export function getKycDecision(recordId: string) {

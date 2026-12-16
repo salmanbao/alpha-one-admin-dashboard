@@ -23,7 +23,13 @@
  * No Math.random — deterministic patterns (LCG seed + Math.sin).
  */
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
+import {
+  getSharedPromosVersion,
+  listSharedPromoCoupons,
+  subscribeSharedPromos,
+  upsertSharedPromoCoupon,
+} from "@pfaas/platform-core";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { useDetailOverlay } from "@/components/platform/detail-overlay";
 import { openViewInNewTab } from "@/lib/platform/view-links";
@@ -401,20 +407,65 @@ export function AffiliateCouponsPage() {
   const [typeFilter, setTypeFilter] = useState<string>("all");
   const [creating, setCreating] = useState(false);
   const [disableTarget, setDisableTarget] = useState<Coupon | null>(null);
+  const sharedPromosVersion = useSyncExternalStore(
+    subscribeSharedPromos,
+    getSharedPromosVersion,
+    () => 0,
+  );
+
+  const allCoupons = useMemo<Coupon[]>(() => {
+    void sharedPromosVersion;
+    const shared = listSharedPromoCoupons();
+    const byCode = new Map<string, Coupon>(COUPONS.map((c) => [c.code.toUpperCase(), c]));
+    for (const sp of shared) {
+      const code = sp.code.toUpperCase();
+      const existing = byCode.get(code);
+      if (existing) {
+        byCode.set(code, {
+          ...existing,
+          used: Math.max(existing.used, sp.redemptions),
+          status: sp.active ? (existing.status === "disabled" ? "active" : existing.status) : "disabled",
+        });
+      } else {
+        byCode.set(code, {
+          id: `SH-${code}`,
+          code,
+          description: sp.description,
+          discountType: "Percentage",
+          discountValue: sp.discountPct,
+          minPurchase: 0,
+          used: sp.redemptions,
+          limit: sp.maxRedemptions ?? 500,
+          validFrom: sp.createdAt.slice(0, 10),
+          expires: "2026-12-31",
+          status: sp.active ? "active" : "disabled",
+          applicablePlans: ["Starter", "Growth", "Scale"],
+          affiliateId: sp.affiliateCode ? "AFF-001" : "any",
+          affiliateName: sp.affiliateCode ?? (sp.source === "affiliate" ? "Partner Promo" : "Firm Promo"),
+          redemptions30d: sp.redemptions,
+          discountGiven30d: sp.redemptions * sp.discountPct * 3,
+          revenueAttributed30d: sp.redemptions * 299,
+          conversionRate: 11.2,
+          topAffiliate: sp.affiliateCode ?? "Firm Direct",
+        });
+      }
+    }
+    return [...byCode.values()];
+  }, [sharedPromosVersion]);
 
   const filtered = useMemo(() => {
-    return COUPONS.filter((c) => {
+    return allCoupons.filter((c) => {
       if (statusFilter !== "all" && c.status !== statusFilter) return false;
       if (typeFilter !== "all" && c.discountType !== typeFilter) return false;
       return true;
     });
-  }, [statusFilter, typeFilter]);
+  }, [allCoupons, statusFilter, typeFilter]);
 
   // KPI roll-ups (30-day window for the active coupons)
-  const activeCount = COUPONS.filter((c) => c.status === "active").length;
-  const totalRedemptions = COUPONS.reduce((s, c) => s + c.redemptions30d, 0);
-  const totalDiscountGiven = COUPONS.reduce((s, c) => s + c.discountGiven30d, 0);
-  const totalRevenue = COUPONS.reduce((s, c) => s + c.revenueAttributed30d, 0);
+  const activeCount = allCoupons.filter((c) => c.status === "active").length;
+  const totalRedemptions = allCoupons.reduce((s, c) => s + c.redemptions30d, 0);
+  const totalDiscountGiven = allCoupons.reduce((s, c) => s + c.discountGiven30d, 0);
+  const totalRevenue = allCoupons.reduce((s, c) => s + c.revenueAttributed30d, 0);
   const topPerformer = TOP_PERF[0]?.code ?? "—";
 
   const handleExport = () => {
@@ -885,21 +936,51 @@ function CouponSheet({
   };
 
   const handleSave = () => {
-    if (!codeValue.trim()) {
+    const cleanCode = codeValue.trim().toUpperCase();
+    if (!cleanCode) {
       toast({ title: "Code required", description: "Generate or type a coupon code first.", variant: "destructive" });
       return;
     }
+    const pct =
+      discountType === "Percentage"
+        ? Math.min(80, Math.max(1, Number(discountValue) || 10))
+        : Math.min(50, Math.max(5, Math.round(((Number(discountValue) || 10) / 500) * 100)));
+    upsertSharedPromoCoupon({
+      code: cleanCode,
+      discountPct: pct,
+      source: affiliate === "any" ? "prop-admin" : "affiliate",
+      description:
+        description.trim() ||
+        `${formatDiscountValue(discountType, Number(discountValue) || 0, currency)} off challenge checkout`,
+      affiliateCode: affiliate === "any" ? undefined : cleanCode,
+      active,
+      maxRedemptions: unlimited ? undefined : Math.max(1, Number(limit) || 100),
+    });
     toast({
-      title: "Coupon created",
-      description: `${codeValue} — ${discountType} ${formatDiscountValue(discountType, Number(discountValue) || 0, currency)}${plans.length ? ` · ${plans.length} plan${plans.length === 1 ? "" : "s"}` : ""}.`,
+      title: "Coupon created & synced to Trader Checkout",
+      description: `${cleanCode} — ${discountType} ${formatDiscountValue(discountType, Number(discountValue) || 0, currency)}${plans.length ? ` · ${plans.length} plan${plans.length === 1 ? "" : "s"}` : ""}.`,
     });
     onClose();
   };
 
   const handleDuplicate = () => {
+    const dupCode = `${codeValue.trim().toUpperCase()}-COPY`;
+    const pct =
+      discountType === "Percentage"
+        ? Math.min(80, Math.max(1, Number(discountValue) || 10))
+        : 10;
+    upsertSharedPromoCoupon({
+      code: dupCode,
+      discountPct: pct,
+      source: affiliate === "any" ? "prop-admin" : "affiliate",
+      description: description.trim() || `Duplicated from ${codeValue}`,
+      affiliateCode: affiliate === "any" ? undefined : dupCode,
+      active: false,
+      maxRedemptions: unlimited ? undefined : Math.max(1, Number(limit) || 100),
+    });
     toast({
       title: "Coupon duplicated",
-      description: `${codeValue}-COPY draft created in the Coupons table.`,
+      description: `${dupCode} saved to the Coupons catalog (inactive draft).`,
     });
   };
 

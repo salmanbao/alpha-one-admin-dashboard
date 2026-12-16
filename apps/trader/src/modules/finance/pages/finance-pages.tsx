@@ -1,14 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
   ArrowUpRight,
   Award,
+  Ban,
   CheckCircle2,
   Copy,
   Download,
+  ExternalLink,
   FileSpreadsheet,
   FileText,
   Image as ImageIcon,
@@ -23,11 +25,13 @@ import {
 import {
   CERT_CANVAS_HEIGHT,
   CERT_CANVAS_WIDTH,
+  PROP_CERT_ISSUED_STORAGE_KEY,
   buildCertificateSvg,
   buildVerificationUrl,
   computeCertFingerprint,
   createSeedGlobalTemplates,
   type CertType,
+  type IssuedCertificateRecord,
 } from "@pfaas/platform-core";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -41,6 +45,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   Table,
   TableBody,
@@ -53,6 +59,7 @@ import { useToast } from "@/hooks/use-toast";
 import {
   getActiveAccount,
   signFundedAgreement,
+  submitTaxResidencyForm,
   useTraderStore,
   type TraderDocumentItem,
   type TraderStoreState,
@@ -247,39 +254,145 @@ function CertificateShareVerifyDialog({
   );
 }
 
+let cachedPropCertRaw: string | null | undefined = undefined;
+let cachedPropCertList: IssuedCertificateRecord[] = [];
+
+function readIssuedPropCertificates(): IssuedCertificateRecord[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = window.localStorage.getItem(PROP_CERT_ISSUED_STORAGE_KEY);
+    if (raw === cachedPropCertRaw) return cachedPropCertList;
+    cachedPropCertRaw = raw;
+    if (!raw) {
+      cachedPropCertList = [];
+      return cachedPropCertList;
+    }
+    const parsed = JSON.parse(raw);
+    cachedPropCertList = Array.isArray(parsed)
+      ? (parsed as IssuedCertificateRecord[])
+      : [];
+    return cachedPropCertList;
+  } catch {
+    return [];
+  }
+}
+
+function subscribePropCertificates(cb: () => void): () => void {
+  if (typeof window === "undefined") return () => {};
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === PROP_CERT_ISSUED_STORAGE_KEY || e.key === null) {
+      cachedPropCertRaw = undefined;
+      cb();
+    }
+  };
+  window.addEventListener("storage", onStorage);
+  return () => window.removeEventListener("storage", onStorage);
+}
+
+const EMPTY_ISSUED_CERTS: IssuedCertificateRecord[] = [];
+
 export function CertificatesPage() {
   const store = useTraderStore();
   const { toast } = useToast();
   const [shareDoc, setShareDoc] = useState<TraderDocumentItem | null>(null);
-  const certs = store.documents.filter((d) => d.kind === "certificate");
+  const propIssued = useSyncExternalStore(
+    subscribePropCertificates,
+    readIssuedPropCertificates,
+    () => EMPTY_ISSUED_CERTS,
+  );
+
+  const localCerts = store.documents
+    .filter((d) => d.kind === "certificate")
+    .map((d) => {
+      const match = propIssued.find(
+        (r) => r.verificationCode === d.refCode || r.id === d.id,
+      );
+      return {
+        doc: d,
+        revoked: match?.status === "revoked",
+        revokedReason: match?.revokedReason,
+      };
+    });
+
+  const extraPropCerts = propIssued
+    .filter(
+      (r) =>
+        !localCerts.some(
+          (item) =>
+            item.doc.refCode === r.verificationCode || item.doc.id === r.id,
+        ),
+    )
+    .map((r) => ({
+      doc: {
+        id: r.id,
+        kind: "certificate" as const,
+        title: `${r.templateName} — ${r.metricDisplay}`,
+        subtitle: `Issued by Prop Firm Operations (${r.challengeName})`,
+        accountId: store.activeAccountId,
+        issuedAt: r.issuedAt.slice(0, 10),
+        amountLabel: r.metricDisplay,
+        refCode: r.verificationCode,
+      },
+      revoked: r.status === "revoked",
+      revokedReason: r.revokedReason,
+    }));
+
+  const certs = [...extraPropCerts, ...localCerts];
 
   return (
     <div className="space-y-6">
       <PageHeader
         title="Funded & Payout Certificates"
         description="Official signed milestone certificates downloadable as vector SVG, high-resolution PNG, or verifiable QR links."
+        actions={
+          <Button variant="outline" size="sm" asChild>
+            <Link href="/trader-record/alex-rivera">
+              <ExternalLink className="mr-1.5 h-3.5 w-3.5" />
+              Public Track Record
+            </Link>
+          </Button>
+        }
       />
       <div className="grid gap-5 md:grid-cols-2">
-        {certs.map((c) => {
+        {certs.map(({ doc: c, revoked, revokedReason }) => {
           const { svgMarkup } = buildTraderCertArtifacts(c, store);
           const previewDataUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgMarkup)}`;
           return (
-            <Card key={c.id} className="overflow-hidden border-primary/30 bg-gradient-to-br from-card to-primary/5">
+            <Card
+              key={c.id}
+              className={`overflow-hidden ${
+                revoked
+                  ? "border-destructive/50 bg-destructive/5 opacity-85"
+                  : "border-primary/30 bg-gradient-to-br from-card to-primary/5"
+              }`}
+            >
               <div className="border-b border-border/60 bg-muted/30 p-3">
                 <img
                   src={previewDataUrl}
                   alt={c.title}
-                  className="aspect-[1120/792] w-full rounded-lg border border-border/70 object-cover shadow-xs"
+                  className={`aspect-[1120/792] w-full rounded-lg border border-border/70 object-cover shadow-xs ${
+                    revoked ? "grayscale" : ""
+                  }`}
                 />
               </div>
               <CardHeader className="pb-3">
                 <div className="flex items-center justify-between gap-2">
-                  <Award className="h-5 w-5 text-primary" />
+                  <div className="flex items-center gap-2">
+                    <Award className={`h-5 w-5 ${revoked ? "text-destructive" : "text-primary"}`} />
+                    {revoked ? (
+                      <Badge variant="destructive" className="text-[10px] uppercase">
+                        <Ban className="mr-1 h-3 w-3" />
+                        Revoked
+                      </Badge>
+                    ) : null}
+                  </div>
                   <span className="font-mono text-xs font-medium text-muted-foreground">{c.refCode}</span>
                 </div>
                 <CardTitle className="mt-1.5 text-base">{c.title}</CardTitle>
                 <CardDescription>
-                  {c.subtitle} · Issued {c.issuedAt}
+                  {revoked
+                    ? revokedReason || "This certificate was revoked by Prop Firm Compliance."
+                    : `${c.subtitle} · Issued ${c.issuedAt}`}
                 </CardDescription>
               </CardHeader>
               <CardContent className="flex flex-wrap items-center gap-2 pt-0">
@@ -287,6 +400,7 @@ export function CertificatesPage() {
                   type="button"
                   size="sm"
                   variant="outline"
+                  disabled={revoked}
                   onClick={() => {
                     downloadCertificateSvg(c, svgMarkup);
                     toast({ title: `Downloaded ${c.refCode}.svg` });
@@ -299,6 +413,7 @@ export function CertificatesPage() {
                   type="button"
                   size="sm"
                   variant="outline"
+                  disabled={revoked}
                   onClick={() =>
                     downloadCertificatePng(c, svgMarkup, (ok) =>
                       toast({
@@ -315,6 +430,7 @@ export function CertificatesPage() {
                   type="button"
                   size="sm"
                   variant="outline"
+                  disabled={revoked}
                   onClick={() => setShareDoc(c)}
                 >
                   <Share2 className="mr-1.5 h-3.5 w-3.5" />
@@ -483,118 +599,161 @@ export function AccountStatementPage() {
               </Button>
             </div>
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow className="border-b border-border/70 bg-muted/35 hover:bg-muted/35">
-                  <TableHead className="pl-6 text-[11px] font-semibold tracking-tight text-muted-foreground">
-                    Ticket &amp; Date
-                  </TableHead>
-                  <TableHead className="text-[11px] font-semibold tracking-tight text-muted-foreground">
-                    Instrument
-                  </TableHead>
-                  <TableHead className="text-[11px] font-semibold tracking-tight text-muted-foreground">
-                    Entry → Exit
-                  </TableHead>
-                  <TableHead className="text-[11px] font-semibold tracking-tight text-muted-foreground">
-                    Comm / Swap
-                  </TableHead>
-                  <TableHead className="text-[11px] font-semibold tracking-tight text-muted-foreground">
-                    R-Mult
-                  </TableHead>
-                  <TableHead className="text-right text-[11px] font-semibold tracking-tight text-muted-foreground">
-                    Net P&amp;L
-                  </TableHead>
-                  <TableHead className="pr-6 text-right text-[11px] font-semibold tracking-tight text-muted-foreground">
-                    Detail
-                  </TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filteredTrades.map((t) => {
-                  const barPct = Math.max(8, Math.min(100, Math.round((Math.abs(t.netPnl) / maxAbsPnl) * 100)));
-                  return (
-                    <TableRow key={t.id} className="transition-colors hover:bg-muted/35">
-                      <TableCell className="pl-6 py-3.5 align-middle">
-                        <div className="font-mono text-xs font-semibold text-foreground">{t.id}</div>
-                        <div className="font-mono text-[11px] text-muted-foreground">
-                          {t.closedAt.slice(0, 10)} · {t.setupTag}
-                        </div>
-                      </TableCell>
-                      <TableCell className="py-3.5 align-middle">
-                        <div className="flex items-center gap-2">
-                          <span className="font-mono text-sm font-semibold text-foreground">{t.symbol}</span>
-                          <span
-                            className={`font-mono text-[11px] font-semibold ${
-                              t.side === "BUY"
-                                ? "text-emerald-700 dark:text-emerald-400"
-                                : "text-destructive"
-                            }`}
-                          >
-                            {t.side}
-                          </span>
-                        </div>
-                        <div className="font-mono text-[11px] text-muted-foreground tabular-nums">
-                          {t.lots.toFixed(2)} lots
-                        </div>
-                      </TableCell>
-                      <TableCell className="py-3.5 align-middle font-mono text-xs text-muted-foreground tabular-nums">
-                        {t.entryPrice} → {t.exitPrice}
-                      </TableCell>
-                      <TableCell className="py-3.5 align-middle font-mono text-xs text-muted-foreground tabular-nums">
-                        {formatUsd(t.commissionUsd)} / {formatUsd(t.swapUsd)}
-                      </TableCell>
-                      <TableCell className="py-3.5 align-middle font-mono text-xs font-semibold tabular-nums">
-                        {typeof t.rMultiple === "number" ? (
-                          <span
-                            className={
-                              t.rMultiple >= 0
-                                ? "text-emerald-700 dark:text-emerald-400"
-                                : "text-destructive"
-                            }
-                          >
-                            {t.rMultiple >= 0 ? "+" : ""}
-                            {t.rMultiple.toFixed(2)}R
-                          </span>
-                        ) : (
-                          "—"
-                        )}
-                      </TableCell>
-                      <TableCell className="py-3.5 text-right align-middle">
-                        <div className="flex items-center justify-end gap-2.5">
-                          <div className="hidden h-1.5 w-14 overflow-hidden rounded-full bg-muted sm:block">
-                            <div
-                              className={`h-full rounded-full ${
-                                t.netPnl >= 0
-                                  ? "bg-emerald-600 dark:bg-emerald-400"
-                                  : "bg-destructive"
-                              }`}
-                              style={{ width: `${barPct}%` }}
-                            />
-                          </div>
-                          <span
-                            className={`font-mono text-sm font-semibold tabular-nums ${
-                              t.netPnl >= 0
-                                ? "text-emerald-700 dark:text-emerald-400"
-                                : "text-destructive"
-                            }`}
-                          >
-                            {formatUsd(t.netPnl, true)}
-                          </span>
-                        </div>
-                      </TableCell>
-                      <TableCell className="pr-6 py-3.5 text-right align-middle">
-                        <Button variant="ghost" size="sm" asChild>
-                          <Link href={`/trade-detail?id=${t.id}`} className="whitespace-nowrap">
-                            Inspect
-                            <ArrowUpRight className="ml-1 h-3.5 w-3.5" />
-                          </Link>
-                        </Button>
-                      </TableCell>
+            <>
+              <div className="hidden md:block">
+                <Table>
+                  <TableHeader>
+                    <TableRow className="border-b border-border/70 bg-muted/35 hover:bg-muted/35">
+                      <TableHead className="pl-6 text-[11px] font-semibold tracking-tight text-muted-foreground">
+                        Ticket &amp; Date
+                      </TableHead>
+                      <TableHead className="text-[11px] font-semibold tracking-tight text-muted-foreground">
+                        Instrument
+                      </TableHead>
+                      <TableHead className="text-[11px] font-semibold tracking-tight text-muted-foreground">
+                        Entry → Exit
+                      </TableHead>
+                      <TableHead className="text-[11px] font-semibold tracking-tight text-muted-foreground">
+                        Comm / Swap
+                      </TableHead>
+                      <TableHead className="text-[11px] font-semibold tracking-tight text-muted-foreground">
+                        R-Mult
+                      </TableHead>
+                      <TableHead className="text-right text-[11px] font-semibold tracking-tight text-muted-foreground">
+                        Net P&amp;L
+                      </TableHead>
+                      <TableHead className="pr-6 text-right text-[11px] font-semibold tracking-tight text-muted-foreground">
+                        Detail
+                      </TableHead>
                     </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
+                  </TableHeader>
+                  <TableBody>
+                    {filteredTrades.map((t) => {
+                      const barPct = Math.max(8, Math.min(100, Math.round((Math.abs(t.netPnl) / maxAbsPnl) * 100)));
+                      return (
+                        <TableRow key={t.id} className="transition-colors hover:bg-muted/35">
+                          <TableCell className="pl-6 py-3.5 align-middle">
+                            <div className="font-mono text-xs font-semibold text-foreground">{t.id}</div>
+                            <div className="font-mono text-[11px] text-muted-foreground">
+                              {t.closedAt.slice(0, 10)} · {t.setupTag}
+                            </div>
+                          </TableCell>
+                          <TableCell className="py-3.5 align-middle">
+                            <div className="flex items-center gap-2">
+                              <span className="font-mono text-sm font-semibold text-foreground">{t.symbol}</span>
+                              <span
+                                className={`font-mono text-[11px] font-semibold ${
+                                  t.side === "BUY"
+                                    ? "text-emerald-700 dark:text-emerald-400"
+                                    : "text-destructive"
+                                }`}
+                              >
+                                {t.side}
+                              </span>
+                            </div>
+                            <div className="font-mono text-[11px] text-muted-foreground tabular-nums">
+                              {t.lots.toFixed(2)} lots
+                            </div>
+                          </TableCell>
+                          <TableCell className="py-3.5 align-middle font-mono text-xs text-muted-foreground tabular-nums">
+                            {t.entryPrice} → {t.exitPrice}
+                          </TableCell>
+                          <TableCell className="py-3.5 align-middle font-mono text-xs text-muted-foreground tabular-nums">
+                            {formatUsd(t.commissionUsd)} / {formatUsd(t.swapUsd)}
+                          </TableCell>
+                          <TableCell className="py-3.5 align-middle font-mono text-xs font-semibold tabular-nums">
+                            {typeof t.rMultiple === "number" ? (
+                              <span
+                                className={
+                                  t.rMultiple >= 0
+                                    ? "text-emerald-700 dark:text-emerald-400"
+                                    : "text-destructive"
+                                }
+                              >
+                                {t.rMultiple >= 0 ? "+" : ""}
+                                {t.rMultiple.toFixed(2)}R
+                              </span>
+                            ) : (
+                              "—"
+                            )}
+                          </TableCell>
+                          <TableCell className="py-3.5 text-right align-middle">
+                            <div className="flex items-center justify-end gap-2.5">
+                              <div className="hidden h-1.5 w-14 overflow-hidden rounded-full bg-muted sm:block">
+                                <div
+                                  className={`h-full rounded-full ${
+                                    t.netPnl >= 0
+                                      ? "bg-emerald-600 dark:bg-emerald-400"
+                                      : "bg-destructive"
+                                  }`}
+                                  style={{ width: `${barPct}%` }}
+                                />
+                              </div>
+                              <span
+                                className={`font-mono text-sm font-semibold tabular-nums ${
+                                  t.netPnl >= 0
+                                    ? "text-emerald-700 dark:text-emerald-400"
+                                    : "text-destructive"
+                                }`}
+                              >
+                                {formatUsd(t.netPnl, true)}
+                              </span>
+                            </div>
+                          </TableCell>
+                          <TableCell className="pr-6 py-3.5 text-right align-middle">
+                            <Button variant="ghost" size="sm" asChild>
+                              <Link href={`/trade-detail?id=${t.id}`} className="whitespace-nowrap">
+                                Inspect
+                                <ArrowUpRight className="ml-1 h-3.5 w-3.5" />
+                              </Link>
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              </div>
+              <div className="space-y-3 p-4 md:hidden">
+                {filteredTrades.map((t) => (
+                  <div
+                    key={t.id}
+                    className="space-y-2 rounded-xl border border-border/80 bg-muted/20 p-3.5 text-xs"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <span className="font-mono text-sm font-semibold">{t.symbol}</span>{" "}
+                        <span
+                          className={`font-mono font-semibold ${
+                            t.side === "BUY" ? "text-emerald-700 dark:text-emerald-400" : "text-destructive"
+                          }`}
+                        >
+                          {t.side} {t.lots.toFixed(2)}L
+                        </span>
+                      </div>
+                      <span
+                        className={`font-mono text-sm font-semibold tabular-nums ${
+                          t.netPnl >= 0 ? "text-emerald-700 dark:text-emerald-400" : "text-destructive"
+                        }`}
+                      >
+                        {formatUsd(t.netPnl, true)}
+                      </span>
+                    </div>
+                    <div className="font-mono text-[11px] text-muted-foreground tabular-nums">
+                      {t.id} · {t.closedAt.slice(0, 10)} · {t.entryPrice} → {t.exitPrice}
+                    </div>
+                    <div className="flex items-center justify-between border-t border-border/60 pt-2">
+                      <span className="font-mono text-[11px] text-muted-foreground">
+                        Comm {formatUsd(t.commissionUsd)} · Swap {formatUsd(t.swapUsd)}
+                      </span>
+                      <Button variant="outline" size="sm" className="h-7 px-2 text-xs" asChild>
+                        <Link href={`/trade-detail?id=${t.id}`}>Inspect</Link>
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </>
           )}
         </CardContent>
 
@@ -693,39 +852,66 @@ export function DocumentsPage() {
               </Button>
             </div>
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Type</TableHead>
-                  <TableHead>Document</TableHead>
-                  <TableHead>Reference</TableHead>
-                  <TableHead>Issued</TableHead>
-                  <TableHead className="text-right">Action</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
+            <>
+              <div className="hidden md:block">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Type</TableHead>
+                      <TableHead>Document</TableHead>
+                      <TableHead>Reference</TableHead>
+                      <TableHead>Issued</TableHead>
+                      <TableHead className="text-right">Action</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {filteredDocs.map((d) => (
+                      <TableRow key={d.id}>
+                        <TableCell>
+                          <span className="font-mono text-xs uppercase text-muted-foreground">
+                            {d.kind}
+                          </span>
+                        </TableCell>
+                        <TableCell>
+                          <div className="font-medium text-sm">{d.title}</div>
+                          <div className="text-xs text-muted-foreground">{d.subtitle}</div>
+                        </TableCell>
+                        <TableCell className="font-mono text-xs">{d.refCode}</TableCell>
+                        <TableCell className="font-mono text-xs">{d.issuedAt}</TableCell>
+                        <TableCell className="text-right">
+                          <Button variant="outline" size="sm" asChild>
+                            <Link href={`/document-viewer?id=${d.id}`}>Open</Link>
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+              <div className="space-y-3 md:hidden">
                 {filteredDocs.map((d) => (
-                  <TableRow key={d.id}>
-                    <TableCell>
-                      <span className="font-mono text-xs uppercase text-muted-foreground">
+                  <div
+                    key={d.id}
+                    className="space-y-2 rounded-xl border border-border/80 bg-muted/20 p-3.5 text-xs"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <Badge variant="outline" className="font-mono text-[10px] uppercase">
                         {d.kind}
-                      </span>
-                    </TableCell>
-                    <TableCell>
-                      <div className="font-medium text-sm">{d.title}</div>
-                      <div className="text-xs text-muted-foreground">{d.subtitle}</div>
-                    </TableCell>
-                    <TableCell className="font-mono text-xs">{d.refCode}</TableCell>
-                    <TableCell className="font-mono text-xs">{d.issuedAt}</TableCell>
-                    <TableCell className="text-right">
-                      <Button variant="outline" size="sm" asChild>
+                      </Badge>
+                      <span className="font-mono text-[11px] text-muted-foreground">{d.issuedAt}</span>
+                    </div>
+                    <div className="text-sm font-semibold text-foreground">{d.title}</div>
+                    <p className="text-muted-foreground">{d.subtitle}</p>
+                    <div className="flex items-center justify-between border-t border-border/60 pt-2">
+                      <span className="font-mono text-[11px] text-muted-foreground">{d.refCode}</span>
+                      <Button variant="outline" size="sm" className="h-7 px-2.5 text-xs" asChild>
                         <Link href={`/document-viewer?id=${d.id}`}>Open</Link>
                       </Button>
-                    </TableCell>
-                  </TableRow>
+                    </div>
+                  </div>
                 ))}
-              </TableBody>
-            </Table>
+              </div>
+            </>
           )}
         </CardContent>
       </Card>
@@ -924,13 +1110,148 @@ export function DocumentViewerPage() {
 
 export function TaxDocumentsPage() {
   const store = useTraderStore();
+  const { toast } = useToast();
   const taxDocs = store.documents.filter((d) => d.kind === "tax");
+  const [formType, setFormType] = useState<"W-8BEN" | "W-9">(store.taxResidency.formType);
+  const [legalName, setLegalName] = useState(store.taxResidency.legalName || store.profile.fullName);
+  const [country, setCountry] = useState(store.taxResidency.country || store.profile.country);
+  const [tinLast4, setTinLast4] = useState(store.taxResidency.tinLast4 || "4821");
+
+  const handleSignTaxForm = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (legalName.trim().length < 2 || tinLast4.trim().length < 4) {
+      toast({
+        title: "Incomplete tax residency fields",
+        description: "Enter your full legal name and the last 4 digits of your TIN / SSN.",
+        variant: "destructive",
+      });
+      return;
+    }
+    submitTaxResidencyForm({
+      formType,
+      legalName,
+      country,
+      tinLast4,
+    });
+    toast({
+      title: `${formType} Tax Residency E-Signed`,
+      description: `Certificate archived in Documents Vault for ${legalName.trim()}.`,
+    });
+  };
+
+  const handleExportAnnualTaxCsv = () => {
+    const header = "PayoutID,AccountID,GrossProfitUSD,TraderSharePct,NetPayoutUSD,Method,Status,RequestedAt,SettledAt\n";
+    const rows = store.payouts
+      .map((p) =>
+        [
+          p.id,
+          p.accountId,
+          p.grossProfitUsd.toFixed(2),
+          p.traderSharePct,
+          p.netPayoutUsd.toFixed(2),
+          `"${p.methodLabel}"`,
+          p.status,
+          p.requestedAt,
+          p.settledAt ?? "",
+        ].join(","),
+      )
+      .join("\n");
+    const blob = new Blob([header + rows], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `apex-markets-annual-tax-summary-${new Date().getFullYear()}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast({ title: "Annual Tax CSV exported" });
+  };
+
   return (
     <div className="space-y-6">
       <PageHeader
         title="Tax Documents & 1099-NEC Summary"
-        description="Download annual independent contractor profit-split statements for tax filing."
+        description="Complete W-8BEN / W-9 tax residency certification and download annual independent contractor profit-split statements."
+        actions={
+          <Button size="sm" variant="outline" onClick={handleExportAnnualTaxCsv}>
+            <Download className="mr-1.5 h-4 w-4" />
+            Export Annual Tax CSV
+          </Button>
+        }
       />
+
+      <Card>
+        <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <PenLine className="h-4 w-4 text-primary" />
+              W-8BEN / W-9 Tax Residency E-Sign
+            </CardTitle>
+            <CardDescription>
+              Required once per calendar year for compliant independent contractor profit-split reporting.
+            </CardDescription>
+          </div>
+          <Badge variant={store.taxResidency.status === "signed" ? "default" : "secondary"}>
+            {store.taxResidency.status === "signed"
+              ? `${store.taxResidency.formType} Signed (${store.taxResidency.signedAt?.slice(0, 10) ?? "On File"})`
+              : "Signature Pending"}
+          </Badge>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={handleSignTaxForm} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="space-y-1.5">
+              <Label>Tax Form Type</Label>
+              <Select
+                value={formType}
+                onValueChange={(v) => setFormType(v as "W-8BEN" | "W-9")}
+              >
+                <SelectTrigger className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="W-9">Form W-9 (US Person)</SelectItem>
+                  <SelectItem value="W-8BEN">Form W-8BEN (Non-US Beneficial Owner)</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="tax-legal-name">Legal Name (E-Signature)</Label>
+              <Input
+                id="tax-legal-name"
+                value={legalName}
+                onChange={(e) => setLegalName(e.target.value)}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="tax-country">Tax Residency Country</Label>
+              <Input
+                id="tax-country"
+                value={country}
+                onChange={(e) => setCountry(e.target.value)}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="tax-tin">TIN / SSN (Last 4 Digits)</Label>
+              <Input
+                id="tax-tin"
+                maxLength={4}
+                value={tinLast4}
+                onChange={(e) => setTinLast4(e.target.value.replace(/\D/g, ""))}
+                className="font-mono"
+              />
+            </div>
+            <div className="flex items-center justify-between gap-3 sm:col-span-2 lg:col-span-4">
+              <p className="text-xs text-muted-foreground">
+                By e-signing, you certify under penalties of perjury that the residency and TIN details above are accurate.
+              </p>
+              <Button type="submit" size="sm">
+                <CheckCircle2 className="mr-1.5 h-3.5 w-3.5" />
+                E-Sign {formType}
+              </Button>
+            </div>
+          </form>
+        </CardContent>
+      </Card>
+
       <div className="grid gap-4 md:grid-cols-2">
         {taxDocs.map((d) => (
           <Card key={d.id}>

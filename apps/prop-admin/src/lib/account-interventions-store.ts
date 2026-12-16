@@ -8,6 +8,8 @@
  */
 
 import { useSyncExternalStore } from "react";
+import { emitLifecycle } from "@pfaas/lifecycle";
+import { syncAccountInterventionState } from "@/modules/trading/account-state-store";
 
 export type AccountInterventionType =
   | "manual_pass"
@@ -54,7 +56,7 @@ interface InterventionsSnapshot {
   history: AccountInterventionRecord[];
 }
 
-const STORAGE_KEY = "pfaas:prop-admin:account-interventions:v1";
+const STORAGE_KEY = "pfaas:demo:account-interventions";
 const REASON_REQUIRED: Set<AccountInterventionType> = new Set([
   "manual_pass",
   "manual_fail",
@@ -82,7 +84,9 @@ function hydrate(): void {
   if (hydrated || typeof window === "undefined") return;
   hydrated = true;
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const raw =
+      window.localStorage.getItem(STORAGE_KEY) ??
+      window.localStorage.getItem("pfaas:prop-admin:account-interventions:v1");
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<InterventionsSnapshot>;
       if (parsed && typeof parsed === "object") {
@@ -231,6 +235,83 @@ export function applyAccountIntervention(input: {
   };
   persist();
   notify();
+
+  // Sync status into account-state-store & emit typed @pfaas/lifecycle events
+  const eventKey = `${input.accountId}:${input.type}:${record.id}`;
+  switch (input.type) {
+    case "manual_pass":
+      syncAccountInterventionState(input.accountId, { status: "passed" });
+      emitLifecycle({
+        entity: { kind: "account", id: input.accountId },
+        name: "account.manual-pass",
+        actor: "prop-admin",
+        key: eventKey,
+        payload: { login: input.login, phase: next.phaseOverride, reason: record.reason, operator: input.actor },
+      });
+      break;
+    case "manual_fail":
+      syncAccountInterventionState(input.accountId, { status: "failed", failedAt: now, failedReason: record.reason });
+      emitLifecycle({
+        entity: { kind: "account", id: input.accountId },
+        name: "account.failed",
+        actor: "prop-admin",
+        key: eventKey,
+        payload: { login: input.login, reason: record.reason, operator: input.actor },
+      });
+      break;
+    case "reset":
+      syncAccountInterventionState(input.accountId, { status: "active", blockedAt: undefined, failedAt: undefined, failedReason: undefined });
+      emitLifecycle({
+        entity: { kind: "account", id: input.accountId },
+        name: "account.reset",
+        actor: "prop-admin",
+        key: eventKey,
+        payload: { login: input.login, phase: next.phaseOverride, reason: record.reason, operator: input.actor },
+      });
+      break;
+    case "extend_days":
+      syncAccountInterventionState(input.accountId, { extendedAt: now, deadlineDays: next.extendedDays });
+      emitLifecycle({
+        entity: { kind: "account", id: input.accountId },
+        name: "account.extended",
+        actor: "prop-admin",
+        key: eventKey,
+        payload: { login: input.login, days: Math.round(input.extendDays ?? 0), reason: record.reason, operator: input.actor },
+      });
+      break;
+    case "balance_adjust":
+      emitLifecycle({
+        entity: { kind: "account", id: input.accountId },
+        name: "account.balance-adjusted",
+        actor: "prop-admin",
+        key: eventKey,
+        payload: { login: input.login, deltaUsd: input.deltaUsd ?? 0, reason: record.reason, operator: input.actor },
+      });
+      break;
+    case "disable":
+      syncAccountInterventionState(input.accountId, { status: "blocked", blockedAt: now });
+      emitLifecycle({
+        entity: { kind: "account", id: input.accountId },
+        name: "account.blocked",
+        actor: "prop-admin",
+        key: eventKey,
+        payload: { login: input.login, reason: record.reason, operator: input.actor },
+      });
+      break;
+    case "enable":
+      syncAccountInterventionState(input.accountId, { status: "active", blockedAt: undefined });
+      emitLifecycle({
+        entity: { kind: "account", id: input.accountId },
+        name: "account.re-enabled",
+        actor: "prop-admin",
+        key: eventKey,
+        payload: { login: input.login, reason: record.reason, operator: input.actor },
+      });
+      break;
+    default:
+      break;
+  }
+
   return { ok: true, record };
 }
 

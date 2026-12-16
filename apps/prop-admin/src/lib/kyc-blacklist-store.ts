@@ -6,7 +6,10 @@
  */
 
 import { useSyncExternalStore } from "react";
-import { RESTRICTED_COUNTRIES } from "@pfaas/platform-core";
+import {
+  checkGlobalSanctionsMatch,
+  RESTRICTED_COUNTRIES,
+} from "@pfaas/platform-core";
 
 export type BlacklistEntryType =
   | "email"
@@ -28,7 +31,7 @@ interface KycBlacklistState {
   blockedCountries: string[];
 }
 
-const STORAGE_KEY = "pfaas:prop-admin:kyc-blacklist:v1";
+const STORAGE_KEY = "pfaas:demo:kyc-blacklist";
 
 const SEED_STATE: KycBlacklistState = {
   entries: [
@@ -77,7 +80,9 @@ function hydrate(): void {
   if (hydrated || typeof window === "undefined") return;
   hydrated = true;
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const raw =
+      window.localStorage.getItem(STORAGE_KEY) ??
+      window.localStorage.getItem("pfaas:prop-admin:kyc-blacklist:v1");
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<KycBlacklistState>;
       if (parsed && Array.isArray(parsed.entries)) {
@@ -164,6 +169,130 @@ export function removeBlockedCountry(country: string): void {
   };
   persist();
   notify();
+}
+
+export interface BlacklistMatchResult {
+  matched: boolean;
+  source?: "tenant-blacklist" | "global-sanctions";
+  matchType?: "email" | "ip" | "country" | "document" | "device";
+  reason?: string;
+}
+
+/**
+ * Checks BOTH tenant-scoped KYC blacklist entries & blocked jurisdictions AND
+ * Super-Admin global sanctions (`checkGlobalSanctionsMatch` in `@pfaas/platform-core`).
+ */
+export function checkBlacklistMatch(input: {
+  email?: string;
+  ip?: string;
+  country?: string;
+  documentId?: string;
+  deviceFingerprint?: string;
+}): BlacklistMatchResult {
+  hydrate();
+
+  const email = input.email?.trim().toLowerCase();
+  const ip = input.ip?.trim();
+  const docId = input.documentId?.trim().toLowerCase();
+  const device = input.deviceFingerprint?.trim().toLowerCase();
+  const country = input.country?.trim();
+
+  if (email) {
+    const hit = cache.entries.find(
+      (e) => e.type === "email" && e.value.trim().toLowerCase() === email,
+    );
+    if (hit) {
+      return {
+        matched: true,
+        source: "tenant-blacklist",
+        matchType: "email",
+        reason: `Tenant blacklist match (email): ${hit.reason}`,
+      };
+    }
+  }
+  if (ip) {
+    const hit = cache.entries.find(
+      (e) => e.type === "ip_address" && e.value.trim() === ip,
+    );
+    if (hit) {
+      return {
+        matched: true,
+        source: "tenant-blacklist",
+        matchType: "ip",
+        reason: `Tenant blacklist match (IP ${ip}): ${hit.reason}`,
+      };
+    }
+  }
+  if (docId) {
+    const hit = cache.entries.find(
+      (e) => e.type === "document_hash" && e.value.trim().toLowerCase() === docId,
+    );
+    if (hit) {
+      return {
+        matched: true,
+        source: "tenant-blacklist",
+        matchType: "document",
+        reason: `Tenant blacklist match (document): ${hit.reason}`,
+      };
+    }
+  }
+  if (device) {
+    const hit = cache.entries.find(
+      (e) => e.type === "device_fingerprint" && e.value.trim().toLowerCase() === device,
+    );
+    if (hit) {
+      return {
+        matched: true,
+        source: "tenant-blacklist",
+        matchType: "device",
+        reason: `Tenant blacklist match (device): ${hit.reason}`,
+      };
+    }
+  }
+  if (country) {
+    const lowerCountry = country.toLowerCase();
+    const matchedRestricted = RESTRICTED_COUNTRIES.find(
+      (c) => c.code.toLowerCase() === lowerCountry || c.name.toLowerCase() === lowerCountry,
+    );
+    const blockedHit = cache.blockedCountries.find(
+      (c) =>
+        c.toLowerCase() === lowerCountry ||
+        (matchedRestricted && c.toLowerCase() === matchedRestricted.name.toLowerCase()),
+    );
+    if (blockedHit) {
+      return {
+        matched: true,
+        source: "tenant-blacklist",
+        matchType: "country",
+        reason: `Restricted jurisdiction (${blockedHit}) is blocked by firm compliance policy.`,
+      };
+    }
+  }
+
+  const globalCountryCode = country
+    ? RESTRICTED_COUNTRIES.find(
+        (c) =>
+          c.code.toLowerCase() === country.toLowerCase() ||
+          c.name.toLowerCase() === country.toLowerCase(),
+      )?.code ?? (country.length === 2 ? country.toUpperCase() : undefined)
+    : undefined;
+
+  const globalHit = checkGlobalSanctionsMatch({
+    email: input.email,
+    ip: input.ip,
+    countryCode: globalCountryCode,
+    documentId: input.documentId,
+  });
+  if (globalHit.blocked) {
+    return {
+      matched: true,
+      source: "global-sanctions",
+      matchType: globalCountryCode ? "country" : "email",
+      reason: globalHit.reason ?? "Blocked under platform-wide global sanctions.",
+    };
+  }
+
+  return { matched: false };
 }
 
 export function useKycBlacklistVersion(): number {

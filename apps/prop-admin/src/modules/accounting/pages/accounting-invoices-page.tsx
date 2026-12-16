@@ -13,6 +13,9 @@
  */
 
 import { useMemo, useState } from "react";
+import { z } from "zod";
+import { loadDemoState, saveDemoState } from "@/lib/platform/demo-persistence";
+import { recordAudit } from "@/lib/audit";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { useDetailOverlay } from "@/components/platform/detail-overlay";
 import { openViewInNewTab } from "@/lib/platform/view-links";
@@ -279,8 +282,13 @@ export function invoiceStatusTone(s: InvoiceStatus) {
  * the issued/due dates always reflect "today" — the same data the list
  * would show when the operator clicked the row.
  */
+const INVOICES_SLOT = "accounting-invoices";
+const invoicesSchema = z.array(z.any()) as unknown as z.ZodType<Invoice[]>;
+
 export function getInvoice(id: string): Invoice | undefined {
-  return buildInvoices().find((i) => i.id === id);
+  const persisted = loadDemoState<Invoice[]>(INVOICES_SLOT, invoicesSchema, []);
+  const list = persisted.length > 0 ? persisted : buildInvoices();
+  return list.find((i) => i.id === id);
 }
 
 export function fmtDate(iso: string): string {
@@ -334,9 +342,18 @@ export function AccountingInvoicesPage() {
   const [draftNotes, setDraftNotes] = useState("");
   const [cancelTarget, setCancelTarget] = useState<Invoice | null>(null);
 
-  // Build invoices once per mount — dates are anchored to today so the
-  // "Last 30/60/90 days" filter always matches real rows.
-  const invoices = useMemo(() => buildInvoices(), []);
+  const [invoices, setInvoices] = useState<Invoice[]>(() => {
+    const saved = loadDemoState<Invoice[]>(INVOICES_SLOT, invoicesSchema, []);
+    return saved.length > 0 ? saved : buildInvoices();
+  });
+
+  const commitInvoices = (updater: (prev: Invoice[]) => Invoice[]) => {
+    setInvoices((prev) => {
+      const next = updater(prev);
+      saveDemoState(INVOICES_SLOT, next);
+      return next;
+    });
+  };
 
   // ----- Derived KPIs (deterministic — pure reduce over the array) -----
   const kpis = useMemo(() => {
@@ -360,7 +377,7 @@ export function AccountingInvoicesPage() {
       return Math.round(total / paid.length);
     })();
     return { outstanding, paidThisMonth, overdueCount: overdue.length, avgDaysToPay };
-  }, []);
+  }, [invoices]);
 
   // ----- Filtered rows (status + date range + DataTable's own search) -----
   const filtered = useMemo(() => {
@@ -374,19 +391,42 @@ export function AccountingInvoicesPage() {
       }
       return true;
     });
-  }, [statusFilter, dateRange]);
+  }, [invoices, statusFilter, dateRange]);
 
-  // ----- Row actions -----
+  // ----- Row actions (persisted & audited) -----
   function handleSend(invoice: Invoice) {
+    commitInvoices((prev) => {
+      const exists = prev.some((i) => i.id === invoice.id);
+      return exists
+        ? prev.map((i) => (i.id === invoice.id ? { ...i, status: "sent" as const } : i))
+        : [{ ...invoice, status: "sent" as const }, ...prev];
+    });
+    recordAudit({
+      action: "Sent invoice",
+      entity: "invoice",
+      entityId: invoice.id,
+      summary: `Sent ${invoice.id} (${formatCurrency(invoice.total, currency)}) to ${invoice.email}.`,
+      module: "accounting",
+    });
     toast({
       title: "Invoice sent",
-      description: `${invoice.id} emailed to ${invoice.email} (demo).`,
+      description: `${invoice.id} emailed to ${invoice.email} and marked Sent.`,
     });
   }
   function handleMarkPaid(invoice: Invoice) {
+    commitInvoices((prev) =>
+      prev.map((i) => (i.id === invoice.id ? { ...i, status: "paid" as const } : i)),
+    );
+    recordAudit({
+      action: "Marked invoice paid",
+      entity: "invoice",
+      entityId: invoice.id,
+      summary: `Marked ${invoice.id} (${formatCurrency(invoice.total, currency)}) paid.`,
+      module: "accounting",
+    });
     toast({
       title: "Marked as paid",
-      description: `${invoice.id} — ${formatCurrency(invoice.total, currency)} received (demo).`,
+      description: `${invoice.id} — ${formatCurrency(invoice.total, currency)} recorded as Paid.`,
     });
   }
   function handleDownloadPdf(invoice: Invoice) {
@@ -415,6 +455,21 @@ export function AccountingInvoicesPage() {
   }
   function confirmCancel(reason: string) {
     if (!cancelTarget) return;
+    commitInvoices((prev) =>
+      prev.map((i) =>
+        i.id === cancelTarget.id
+          ? { ...i, status: "cancelled" as const, notes: `Voided: ${reason}` }
+          : i,
+      ),
+    );
+    recordAudit({
+      action: "Voided invoice",
+      entity: "invoice",
+      entityId: cancelTarget.id,
+      summary: `Voided ${cancelTarget.id}: ${reason}`,
+      severity: "warning",
+      module: "accounting",
+    });
     toast({
       title: "Invoice cancelled",
       description: `${cancelTarget.id} has been voided — ${reason}`,
@@ -423,7 +478,7 @@ export function AccountingInvoicesPage() {
     setCancelTarget(null);
   }
 
-  // ----- Create draft (demo) -----
+  // ----- Create draft (persisted) -----
   function handleSaveDraft() {
     if (!draftTrader.trim()) {
       toast({
@@ -433,9 +488,33 @@ export function AccountingInvoicesPage() {
       });
       return;
     }
+    const created: Invoice = {
+      id: `INV-${new Date().getFullYear()}-${String(invoices.length + 101).padStart(3, "0")}`,
+      trader: draftTrader.trim(),
+      email: draftEmail.trim() || "trader@example.com",
+      issueDate: draftIssue,
+      dueDate: draftDue,
+      amount: 1200,
+      tax: 120,
+      total: 1320,
+      status: "draft",
+      lineItems: [
+        { desc: "2-Step Challenge", qty: 1, unit: 1000, tax: 100 },
+        { desc: "Addon: Reset Token", qty: 2, unit: 100, tax: 20 },
+      ],
+      notes: draftNotes.trim() || undefined,
+    };
+    commitInvoices((prev) => [created, ...prev]);
+    recordAudit({
+      action: "Created invoice draft",
+      entity: "invoice",
+      entityId: created.id,
+      summary: `Created draft invoice ${created.id} for ${created.trader} (${formatCurrency(created.total, currency)}).`,
+      module: "accounting",
+    });
     toast({
       title: "Draft saved",
-      description: `New invoice draft for ${draftTrader} saved (demo).`,
+      description: `${created.id} for ${created.trader} persisted to ledger.`,
     });
     setCreating(false);
     setDraftTrader("");

@@ -45,6 +45,8 @@ import {
   subscribePropCerts,
 } from "@/lib/certificates-store";
 import { Page, PageContent, PageHeader } from "@/components/platform/page";
+import { Checkbox } from "@/components/ui/checkbox";
+import { getTenantPayouts, getTenantTraders } from "@/lib/platform/mock-data";
 import { toast } from "@/hooks/use-toast";
 import {
   ArrowLeft,
@@ -89,6 +91,11 @@ export function CertificatesIssuedPage() {
   const [revokeTarget, setRevokeTarget] = useState<IssuedCertificateRecord | null>(null);
   const [revokeReason, setRevokeReason] = useState("");
   const [revokeError, setRevokeError] = useState("");
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [bulkIssueOpen, setBulkIssueOpen] = useState(false);
+  const [bulkCohort, setBulkCohort] = useState<"passed" | "paid">("passed");
+  const [bulkRevokeOpen, setBulkRevokeOpen] = useState(false);
+  const [bulkRevokeReason, setBulkRevokeReason] = useState("");
 
   // Issue form state
   const [templateId, setTemplateId] = useState(() => state.templates[0]?.id ?? "");
@@ -236,6 +243,91 @@ export function CertificatesIssuedPage() {
     });
   };
 
+  const toggleSelect = (id: string) => {
+    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  };
+
+  const handleBulkIssueCohort = () => {
+    const tpl =
+      state.templates.find((t) => t.certType === (bulkCohort === "paid" ? "payout" : "funded")) ??
+      state.templates[0];
+    if (!tpl) return;
+    const traders = getTenantTraders(firmId);
+    const paidPayouts = getTenantPayouts(firmId).filter((p) => p.status === "paid" || p.status === "approved");
+    const cohort =
+      bulkCohort === "paid"
+        ? paidPayouts.slice(0, 5).map((p) => ({
+            traderName: p.traderName,
+            traderEmail: traders.find((t) => t.id === p.traderId)?.email ?? `${p.traderName.toLowerCase().replace(/\s+/g, ".")}@traders.io`,
+            accountId: p.accountId ?? `ALP-${p.reference}`,
+            accountSize: "$100,000",
+            payoutAmount: `$${p.amount.toLocaleString()}`,
+            metricDisplay: `$${p.amount.toLocaleString()} Verified Payout`,
+          }))
+        : traders.filter((t) => t.status === "active").slice(0, 5).map((t) => ({
+            traderName: t.name,
+            traderEmail: t.email,
+            accountId: `ALP-${t.id.toUpperCase()}`,
+            accountSize: "$100,000",
+            payoutAmount: "$0.00",
+            metricDisplay: "Evaluation Passed · Funded Trader",
+          }));
+
+    let minted = 0;
+    for (const member of cohort) {
+      const res = issuePropCertificate({
+        tenantId: firmId,
+        tenantName: firmName,
+        templateId: tpl.id,
+        traderName: member.traderName,
+        traderEmail: member.traderEmail,
+        accountId: member.accountId,
+        accountSize: member.accountSize,
+        challengeName: bulkCohort === "paid" ? "Funded Payout Milestone" : "2-Step Evaluation Passed",
+        payoutAmount: member.payoutAmount,
+        profitSplit: "85%",
+        metricDisplay: member.metricDisplay,
+        actor: actorName,
+      });
+      if (res.ok) minted += 1;
+    }
+    recordAudit({
+      action: "Bulk issued trader certificates",
+      entity: "certificate",
+      entityId: `cohort-${bulkCohort}`,
+      summary: `Bulk issued ${minted} ${bulkCohort} cohort certificates using template "${tpl.name}".`,
+    });
+    setBulkIssueOpen(false);
+    toast({
+      title: `Bulk Issued ${minted} Certificates`,
+      description: `Minted verifiable credentials for the ${bulkCohort === "paid" ? "Paid Payout" : "Passed Evaluation"} cohort.`,
+    });
+  };
+
+  const handleBulkRevoke = () => {
+    if (bulkRevokeReason.trim().length < 5) return;
+    let count = 0;
+    for (const id of selectedIds) {
+      const res = revokePropCertificate(id, bulkRevokeReason.trim(), actorName);
+      if (res.ok) count += 1;
+    }
+    recordAudit({
+      action: "Bulk revoked trader certificates",
+      entity: "certificate",
+      entityId: `bulk-${count}`,
+      summary: `Bulk revoked ${count} certificate(s): ${bulkRevokeReason.trim()}`,
+      severity: "warning",
+    });
+    setSelectedIds([]);
+    setBulkRevokeReason("");
+    setBulkRevokeOpen(false);
+    toast({
+      title: `Revoked ${count} Certificate${count === 1 ? "" : "s"}`,
+      description: "Verification links for all selected certificates are now invalidated.",
+      variant: "destructive",
+    });
+  };
+
   return (
     <Page>
       <PageHeader
@@ -258,6 +350,10 @@ export function CertificatesIssuedPage() {
             <Button variant="outline" size="sm" onClick={handleExportCsv}>
               <Download className="mr-1.5 h-4 w-4" />
               Export CSV
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => setBulkIssueOpen(true)}>
+              <Award className="mr-1.5 h-4 w-4" />
+              Bulk Issue Cohort
             </Button>
             <Button size="sm" onClick={() => setIssueOpen(true)}>
               <Award className="mr-1.5 h-4 w-4" />
@@ -329,11 +425,37 @@ export function CertificatesIssuedPage() {
           </Select>
         </div>
 
+        {/* Bulk selection action bar */}
+        {selectedIds.length > 0 ? (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-rose-500/30 bg-rose-500/5 px-3 py-2 text-xs">
+            <span className="font-medium">
+              {selectedIds.length} certificate{selectedIds.length === 1 ? "" : "s"} selected
+            </span>
+            <div className="flex items-center gap-2">
+              <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setSelectedIds([])}>
+                Clear
+              </Button>
+              <Button size="sm" variant="destructive" className="h-7 text-xs" onClick={() => setBulkRevokeOpen(true)}>
+                <XCircle className="mr-1 h-3.5 w-3.5" /> Bulk Revoke ({selectedIds.length})
+              </Button>
+            </div>
+          </div>
+        ) : null}
+
         {/* Registry Table */}
         <div className="overflow-x-auto rounded-lg border border-border bg-card">
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-border bg-muted/40 text-left text-xs text-muted-foreground">
+                <th className="w-10 px-3 py-3">
+                  <Checkbox
+                    checked={filtered.length > 0 && selectedIds.length === filtered.length}
+                    onCheckedChange={(v) =>
+                      setSelectedIds(v ? filtered.map((c) => c.id) : [])
+                    }
+                    aria-label="Select all certificates"
+                  />
+                </th>
                 <th className="px-4 py-3 font-medium">Code / ID</th>
                 <th className="px-4 py-3 font-medium">Trader</th>
                 <th className="px-4 py-3 font-medium">Credential &amp; Metric</th>
@@ -345,13 +467,20 @@ export function CertificatesIssuedPage() {
             <tbody className="divide-y divide-border">
               {filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-4 py-10 text-center text-muted-foreground">
+                  <td colSpan={7} className="px-4 py-10 text-center text-muted-foreground">
                     No issued certificates match your search filters.
                   </td>
                 </tr>
               ) : (
                 filtered.map((cert) => (
                   <tr key={cert.id} className="hover:bg-muted/30 transition-colors">
+                    <td className="px-3 py-3 align-top">
+                      <Checkbox
+                        checked={selectedIds.includes(cert.id)}
+                        onCheckedChange={() => toggleSelect(cert.id)}
+                        aria-label={`Select ${cert.verificationCode}`}
+                      />
+                    </td>
                     <td className="px-4 py-3 align-top">
                       <p className="font-mono text-xs font-semibold">{cert.verificationCode}</p>
                       <p className="font-mono text-[11px] text-muted-foreground">{cert.id}</p>
@@ -802,6 +931,77 @@ export function CertificatesIssuedPage() {
             </Button>
             <Button variant="destructive" onClick={handleConfirmRevoke}>
               Confirm Revocation
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Bulk Issue Cohort Dialog */}
+      <Dialog open={bulkIssueOpen} onOpenChange={setBulkIssueOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Bulk Issue Certificates (Cohort)</DialogTitle>
+            <DialogDescription>
+              Mint verifiable credentials in one batch for eligible traders and emit lifecycle receipts.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div className="space-y-1.5">
+              <Label>Target Cohort</Label>
+              <Select
+                value={bulkCohort}
+                onValueChange={(v) => setBulkCohort(v as "passed" | "paid")}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="passed">Passed Evaluation Cohort (Active Funded Traders)</SelectItem>
+                  <SelectItem value="paid">Paid Payout Cohort (Recent Approved/Paid Withdrawals)</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setBulkIssueOpen(false)}>
+              Cancel
+            </Button>
+            <Button onClick={handleBulkIssueCohort}>
+              <Award className="mr-1.5 h-4 w-4" /> Mint Cohort Batch
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Bulk Revoke Dialog */}
+      <Dialog open={bulkRevokeOpen} onOpenChange={setBulkRevokeOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Bulk Revoke {selectedIds.length} Certificate(s)</DialogTitle>
+            <DialogDescription>
+              All selected verification codes will immediately return REVOKED on public QR lookups.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2">
+            <Label htmlFor="bulk-revoke-reason">Revocation Reason (min 5 chars)</Label>
+            <Textarea
+              id="bulk-revoke-reason"
+              rows={3}
+              value={bulkRevokeReason}
+              onChange={(e) => setBulkRevokeReason(e.target.value)}
+              placeholder="e.g. Retroactive audit invalidated collusion cluster payouts..."
+            />
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setBulkRevokeOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              disabled={bulkRevokeReason.trim().length < 5}
+              onClick={handleBulkRevoke}
+            >
+              Confirm Bulk Revoke
             </Button>
           </DialogFooter>
         </DialogContent>

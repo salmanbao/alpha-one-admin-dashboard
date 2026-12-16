@@ -15,7 +15,14 @@ import { makeTermResolver, plural, resolveTermsInString } from "@/lib/platform/t
 import { getTenantPayouts, getTraderPayouts, getTraderForUser, getTenantTraders, getTenantBreaches, type Payout } from "@/lib/platform/mock-data";
 import { buildPayoutRisk, worstPayoutRisk } from "@/lib/platform/payout-risk";
 import { exportToCsv } from "@/lib/platform/export-utils";
-import { applyPayoutDecision, effectivePayoutStatus, payoutAmlBlock, payoutEscalated, usePayoutVersion } from "@/modules/payouts/payout-store";
+import {
+  applyPayoutDecision,
+  effectivePayoutStatus,
+  payoutAmlBlock,
+  payoutBlacklistBlock,
+  payoutEscalated,
+  usePayoutVersion,
+} from "@/modules/payouts/payout-store";
 import { payoutFraudBlock, usePayoutFraudFlags } from "@/lib/payout-fraud-store";
 import { useLifecycleLog } from "@pfaas/lifecycle";
 import {
@@ -202,9 +209,15 @@ function PayoutsTable({
         // R7 I4 — surface the automation stamp so an operator can see
         // which rule decided (or escalated) this row.
         const auto = payoutAutomationStamp(p.reference);
+        const bl = payoutBlacklistBlock(p.reference);
         return (
           <div className="flex flex-wrap items-center gap-1">
             <ExplainableStateBadge status={p.status} entityType="payout" />
+            {bl.matched ? (
+              <Badge variant="destructive" className="px-1.5 py-0 text-[10px]" title={bl.reason}>
+                Blacklist / Sanctions Match
+              </Badge>
+            ) : null}
             {payoutEscalated(p.reference) ? (
               <Badge variant="outline" className="border-amber-500/40 text-[10px] text-amber-700 dark:text-amber-400">
                 Escalated{auto?.ruleName ? ` · ${auto.ruleName}` : ""}
@@ -248,31 +261,36 @@ function PayoutsTable({
       key: "actions",
       header: "Actions",
       cell: (p) => {
-        // R3-F02 — active AML hold freezes approve/process on this payout;
-        // the store enforces it either way, but the button must say why.
         const aml = payoutAmlBlock(p.reference);
-        // R9 W2 UC-O5 — a blocked fraud flag does the same, with the
-        // flag id + signals in the reason (clearing restores the button).
         const fraud = payoutFraudBlock(p.reference);
-        const heldTitle = fraud
-          ? `${fraud.reason} — approval blocked until cleared (payout-fraud-queue)`
-          : aml
-            ? `AML hold ${aml.caseId} — approval blocked until released (compliance.aml.approve)`
-            : decideTitle;
+        const bl = payoutBlacklistBlock(p.reference);
+        const heldTitle = bl.matched
+          ? `Sanctions / Blacklist Match — ${bl.reason}`
+          : fraud
+            ? `${fraud.reason} — approval blocked until cleared (payout-fraud-queue)`
+            : aml
+              ? `AML hold ${aml.caseId} — approval blocked until released (compliance.aml.approve)`
+              : decideTitle;
         return p.status === "pending" ? (
           <div className="flex gap-1" onClick={(e) => e.stopPropagation()}>
             <Button
               size="sm"
               variant="default"
-              disabled={!canDecide || !!aml || !!fraud}
+              disabled={!canDecide || !!aml || !!fraud || bl.matched}
               title={heldTitle}
               onClick={() => {
                 // Mutate the shared decision store — the row leaves the
                 // pending queue everywhere (table, cards, widget).
-                const result = applyPayoutDecision(p.reference, "approved");
+                const result = applyPayoutDecision(p.reference, "approved", {
+                  providerTransactionId: `tx-${p.reference}-${Date.now().toString(36)}`,
+                });
                 if (!result.ok) {
                   toast({
-                    title: fraud ? "Approval blocked by fraud hold" : "Approval blocked by AML hold",
+                    title: bl.matched
+                      ? "Sanctions / Blacklist Match"
+                      : fraud
+                        ? "Approval blocked by fraud hold"
+                        : "Approval blocked by AML hold",
                     description: `${result.caseId} — ${result.reason}`,
                     variant: "destructive",
                   });

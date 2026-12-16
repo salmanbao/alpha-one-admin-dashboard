@@ -403,7 +403,7 @@ export function PlatformAuditPage() {
          * external Select for tenant scoping and let DataTable handle
          * the actor/action/entity free-text.
          */}
-        <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
+        <div className="flex flex-wrap items-center gap-2 md:justify-between">
           <Select value={tenantFilter} onValueChange={setTenantFilter}>
             <SelectTrigger className="h-9 w-full md:w-[220px] text-sm">
               <SelectValue placeholder="All tenants" />

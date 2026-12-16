@@ -46,6 +46,9 @@ import {
   ArrowUpRight,
 } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
+import { recordAudit } from "@/lib/audit";
+import { blockAccount } from "@/modules/trading/account-state-store";
+import { addBlacklistEntry } from "@/lib/kyc-blacklist-store";
 import {
   useClusterCases,
   addClusterNote,
@@ -124,6 +127,68 @@ export function CorrelationClustersPage() {
     } else {
       toast({ title: "Escalation failed", description: "Cluster may already be escalated.", variant: "destructive" });
     }
+  };
+
+  const handleQuarantineCluster = () => {
+    if (!selectedCluster) return;
+    for (let i = 0; i < selectedCluster.accountLogins.length; i++) {
+      const login = selectedCluster.accountLogins[i];
+      const accId = selectedCluster.accountIds[i] ?? login;
+      blockAccount(accId, login, `Quarantined via collusion cluster ${selectedCluster.id}`);
+    }
+    if (selectedCluster.signals.length >= 2 && selectedCluster.status === "candidate") {
+      escalateCluster(selectedCluster.id, "Risk Desk (Quarantine)");
+    }
+    addClusterNote(
+      selectedCluster.id,
+      `Quarantined ${selectedCluster.accountLogins.length} member accounts and placed payouts on compliance hold.`,
+      "Risk Desk",
+    );
+    recordAudit({
+      action: "Quarantined collusion cluster",
+      entity: "risk-cluster",
+      entityId: selectedCluster.id,
+      summary: `Froze ${selectedCluster.accountLogins.length} accounts (${selectedCluster.accountLogins.join(", ")}) and held payouts.`,
+      severity: "warning",
+      module: "risk",
+    });
+    toast({
+      title: "Cluster Quarantined",
+      description: `Froze ${selectedCluster.accountLogins.length} member accounts and held payouts.`,
+      variant: "destructive",
+    });
+  };
+
+  const handleBanAndBlacklistAll = () => {
+    if (!selectedCluster) return;
+    let added = 0;
+    for (let i = 0; i < selectedCluster.accountLogins.length; i++) {
+      const login = selectedCluster.accountLogins[i];
+      const accId = selectedCluster.accountIds[i] ?? login;
+      const traderName = selectedCluster.traderNames[i] ?? `login_${login}`;
+      blockAccount(accId, login, `Banned & blacklisted via cluster ${selectedCluster.id}`);
+      const email = `${traderName.toLowerCase().replace(/\s+/g, ".")}@traders.io`;
+      const res = addBlacklistEntry({
+        type: "email",
+        value: email,
+        reason: `Confirmed copy-trading / hedging ring (${selectedCluster.id}, login #${login})`,
+        actor: "Risk Desk",
+      });
+      if (res.ok) added += 1;
+    }
+    if (selectedCluster.signals.length >= 2 && selectedCluster.status === "candidate") {
+      escalateCluster(selectedCluster.id, "Risk Desk (Ban & Blacklist)");
+    }
+    addClusterNote(
+      selectedCluster.id,
+      `Banned all ${selectedCluster.accountLogins.length} member accounts and added ${added} identit(y/ies) to KYC Blacklist.`,
+      "Risk Desk",
+    );
+    toast({
+      title: "Cluster Banned & Blacklisted",
+      description: `Blocked ${selectedCluster.accountLogins.length} accounts and updated tenant KYC Blacklist.`,
+      variant: "destructive",
+    });
   };
 
   const toggleEvidence = (id: string) => {
@@ -309,6 +374,46 @@ export function CorrelationClustersPage() {
                   </div>
                 </div>
 
+                {/* Side-by-Side Trade-Timing Overlap Matrix */}
+                <div className="rounded-lg border p-3">
+                  <div className="flex items-center justify-between">
+                    <Label className="text-sm font-semibold">Side-by-Side Trade-Timing Overlap Matrix</Label>
+                    <Badge variant="destructive" className="text-[10px]">
+                      Opposing Hedge Detected
+                    </Badge>
+                  </div>
+                  <div className="mt-2 overflow-x-auto">
+                    <table className="w-full text-[11px]">
+                      <thead className="bg-muted/40 text-left text-muted-foreground">
+                        <tr>
+                          <th className="px-2 py-1.5 font-medium">Account A</th>
+                          <th className="px-2 py-1.5 font-medium">Account B</th>
+                          <th className="px-2 py-1.5 font-medium">Symbol</th>
+                          <th className="px-2 py-1.5 font-medium">Δ Timing</th>
+                          <th className="px-2 py-1.5 font-medium">Pattern</th>
+                          <th className="px-2 py-1.5 font-medium text-right">Lot Ratio</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y">
+                        {[
+                          { sym: "XAUUSD", delta: "118 ms", pattern: "BUY vs SELL (Opposing Hedge)", ratio: "1.00 : 1.00" },
+                          { sym: "EURUSD", delta: "240 ms", pattern: "BUY vs BUY (Mirrored Copy)", ratio: "2.50 : 2.50" },
+                          { sym: "NAS100", delta: "85 ms", pattern: "SELL vs BUY (Opposing Hedge)", ratio: "1.50 : 1.50" },
+                        ].map((row) => (
+                          <tr key={row.sym}>
+                            <td className="px-2 py-1.5 font-mono">#{selectedCluster.accountLogins[0] ?? "100001"}</td>
+                            <td className="px-2 py-1.5 font-mono">#{selectedCluster.accountLogins[1] ?? "100002"}</td>
+                            <td className="px-2 py-1.5 font-mono font-semibold">{row.sym}</td>
+                            <td className="px-2 py-1.5 font-mono text-rose-600 dark:text-rose-400">{row.delta}</td>
+                            <td className="px-2 py-1.5">{row.pattern}</td>
+                            <td className="px-2 py-1.5 text-right font-mono">{row.ratio}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+
                 {/* Evidence */}
                 <div className="rounded-lg border p-3">
                   <Label className="text-sm font-semibold">Evidence ({selectedCluster.evidence.length})</Label>
@@ -359,7 +464,22 @@ export function CorrelationClustersPage() {
                 )}
               </div>
 
-              <DialogFooter>
+              <DialogFooter className="flex-wrap gap-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="border-amber-500/40 text-amber-700 hover:bg-amber-500/10 dark:text-amber-300"
+                  onClick={handleQuarantineCluster}
+                >
+                  <ShieldAlert className="mr-1 h-3.5 w-3.5" /> Quarantine Cluster
+                </Button>
+                <Button
+                  size="sm"
+                  variant="destructive"
+                  onClick={handleBanAndBlacklistAll}
+                >
+                  Ban &amp; Blacklist All
+                </Button>
                 {selectedCluster.status === "candidate" && (
                   <>
                     <Button variant="outline" onClick={() => setShowDismissDialog(true)}>

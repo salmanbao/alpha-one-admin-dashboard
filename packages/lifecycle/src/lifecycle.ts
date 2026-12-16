@@ -68,7 +68,14 @@ export type LifecycleEntityKind =
   | "flag"
   // R10 F1 — operator (staff) security events: password/role/session
   // transitions recorded by prop-admin operator-security-store.
-  | "user";
+  | "user"
+  // Cross-dashboard extensions (comms, support, promo, affiliate, certificate)
+  | "comms"
+  | "feature-flag"
+  | "support"
+  | "affiliate"
+  | "coupon"
+  | "certificate";
 
 export interface EntityRef {
   kind: LifecycleEntityKind;
@@ -246,6 +253,18 @@ export const LIFECYCLE_EVENT_NAMES = [
   "challenge.refund-applied",
   // A4 add-on purchases (payload carries the entitlement type)
   "addon.purchased",
+  // Cross-dashboard loop closures (Sprint 1–4)
+  "support.ticket-created",
+  "support.reply-sent",
+  "support.resolved",
+  "coupon.redeemed",
+  "affiliate.withdrawal-decided",
+  "affiliate.tier-updated",
+  "certificate.issued",
+  "certificate.revoked",
+  "account.reset",
+  "account.manual-pass",
+  "account.balance-adjusted",
 ] as const;
 
 export type LifecycleEventName = (typeof LIFECYCLE_EVENT_NAMES)[number];
@@ -543,6 +562,17 @@ const STAGE_LABEL: Record<LifecycleEventName, string> = {
   "challenge.fee-credit-applied": "Fee credit applied",
   "challenge.refund-applied": "Refund applied",
   "addon.purchased": "Add-on purchased",
+  "support.ticket-created": "Support ticket opened",
+  "support.reply-sent": "Support reply sent",
+  "support.resolved": "Support ticket resolved",
+  "coupon.redeemed": "Promo coupon redeemed",
+  "affiliate.withdrawal-decided": "Affiliate withdrawal decided",
+  "affiliate.tier-updated": "Affiliate tier updated",
+  "certificate.issued": "Certificate issued",
+  "certificate.revoked": "Certificate revoked",
+  "account.reset": "Account reset",
+  "account.manual-pass": "Account manually passed",
+  "account.balance-adjusted": "Account balance adjusted",
 };
 
 /**

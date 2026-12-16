@@ -18,7 +18,9 @@
  * Terra palette only. No Math.random — fixed fixtures, integer hashing.
  */
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { z } from "zod";
+import { loadDemoState, saveDemoState } from "@/lib/platform/demo-persistence";
 import { formatCurrencyValue } from "@pfaas/platform-core";
 import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
 import { DataTable, type Column } from "@/components/platform/data-table";
@@ -214,9 +216,26 @@ function couponStatusTone(status: CouponStatus): "default" | "success" | "warnin
 /* Page                                                                */
 /* ------------------------------------------------------------------ */
 
+const VIP_SLOT = "vip-campaigns";
+const vipSchema = z.object({
+  campaigns: z.array(z.any()),
+  coupons: z.array(z.any()),
+}) as unknown as z.ZodType<{ campaigns: VipCampaign[]; coupons: ExclusiveCoupon[] }>;
+
 export function MarketingVipCampaignsPage() {
-  const [campaigns, setCampaigns] = useState<VipCampaign[]>(VIP_CAMPAIGNS);
-  const [coupons, setCoupons] = useState<ExclusiveCoupon[]>(EXCLUSIVE_COUPONS);
+  const persisted = useMemo(
+    () =>
+      loadDemoState(VIP_SLOT, vipSchema, {
+        campaigns: VIP_CAMPAIGNS,
+        coupons: EXCLUSIVE_COUPONS,
+      }),
+    [],
+  );
+  const [campaigns, setCampaigns] = useState<VipCampaign[]>(() => persisted.campaigns);
+  const [coupons, setCoupons] = useState<ExclusiveCoupon[]>(() => persisted.coupons);
+  useEffect(() => {
+    saveDemoState(VIP_SLOT, { campaigns, coupons });
+  }, [campaigns, coupons]);
   const [sheetOpen, setSheetOpen] = useState(false);
 
   // Create form

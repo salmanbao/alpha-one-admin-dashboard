@@ -1,6 +1,11 @@
-import { TraderView } from "@/lib/platform/view-router";
+import { Suspense } from "react";
+import { PageSkeleton } from "@/components/shell/page-skeleton";
+import { OutageClaimPage } from "@/modules/appeals/pages/outage-claim-page";
 
-/** R9 W1 UC-T7 — Outage Claim (gated to trader.self via TraderView). */
 export default function OutageClaimRoute() {
-  return <TraderView viewId="outage-claim" />;
+  return (
+    <Suspense fallback={<PageSkeleton />}>
+      <OutageClaimPage />
+    </Suspense>
+  );
 }

@@ -30,6 +30,7 @@
  */
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { readPlatformGovernance } from "@pfaas/platform-core";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { moduleRegistry } from "@/lib/platform/module-registry";
 import type { TenantContext } from "@/lib/platform/types";
@@ -530,9 +531,34 @@ function ConfirmAction({
 /* Component                                                          */
 /* ------------------------------------------------------------------ */
 
+function buildInitialWizardState(): WizardState {
+  const gov = readPlatformGovernance();
+  let currency = INITIAL_STATE.currency;
+  let timezone = INITIAL_STATE.timezone;
+  if (typeof window !== "undefined") {
+    try {
+      const raw = window.localStorage.getItem("pfaas:platform-admin:global-defaults");
+      if (raw) {
+        const parsed = JSON.parse(raw) as Record<string, { value?: string }>;
+        if (parsed.d2?.value) currency = parsed.d2.value;
+        if (parsed.d3?.value) timezone = parsed.d3.value;
+      }
+    } catch {
+      /* ignore */
+    }
+  }
+  return {
+    ...INITIAL_STATE,
+    plan: gov.globalDefaults.defaultPlan ?? INITIAL_STATE.plan,
+    currency,
+    timezone,
+  };
+}
+
 export function CreateTenantPage() {
   const { navigate, registerTenant, pushNotification, user, router } = usePlatform();
-  const [state, setState] = useState<WizardState>(INITIAL_STATE);
+  const baseDefaults = useMemo(() => buildInitialWizardState(), []);
+  const [state, setState] = useState<WizardState>(baseDefaults);
   const [step, setStep] = useState(0);
   // Audit B #10 — which template (if any) seeded the current state. Purely
   // a UI marker: manual edits keep the chip highlighted until another
@@ -560,8 +586,8 @@ export function CreateTenantPage() {
   const auditLoggedRef = useRef(false);
 
   const isDirty = useMemo(
-    () => JSON.stringify(state) !== JSON.stringify(INITIAL_STATE),
-    [state],
+    () => JSON.stringify(state) !== JSON.stringify(baseDefaults),
+    [state, baseDefaults],
   );
 
   // UC-P3 — open a time-to-value run so stage entries stamp; an

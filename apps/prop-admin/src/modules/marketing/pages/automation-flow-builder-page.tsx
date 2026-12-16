@@ -51,6 +51,8 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { toast } from "@/hooks/use-toast";
+import { emitLifecycle } from "@pfaas/lifecycle";
+import { upsertSharedPromoCoupon } from "@pfaas/platform-core";
 import { usePlatform } from "@/lib/platform/platform-context";
 import {
   Activity,
@@ -194,9 +196,44 @@ export function AutomationFlowBuilderPage() {
           description="Lifecycle automation: triggers → conditions → actions. Build once, run forever."
           icon={Activity}
           actions={
-            <Button size="sm" onClick={() => setNewFlowOpen(true)}>
-              <Plus className="mr-1 h-4 w-4" /> New flow
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  const code = "FLOWBACK15";
+                  upsertSharedPromoCoupon({
+                    code,
+                    discountPct: 15,
+                    source: "winback",
+                    description: "15% Automation Flow Win-Back Batch offer — live in Trader Checkout",
+                    active: true,
+                    maxRedemptions: 200,
+                  });
+                  emitLifecycle({
+                    entity: { kind: "comms", id: `flow-winback-${Date.now().toString(36)}` },
+                    name: "comms.message-sent",
+                    actor: "prop-admin",
+                    key: `flow-winback:${code}:${Date.now()}`,
+                    payload: {
+                      channel: "email",
+                      subject: `15% Dormant Trader Win-Back (${code})`,
+                      body: `Your win-back automation batch dispatched promo code ${code} (15% off) to eligible dormant traders.`,
+                      couponCode: code,
+                    },
+                  });
+                  toast({
+                    title: "Win-Back Batch Executed",
+                    description: `Registered ${code} (15% off) in Trader Checkout & dispatched lifecycle campaign message.`,
+                  });
+                }}
+              >
+                <Send className="mr-1 h-3.5 w-3.5" /> Execute Win-Back Batch
+              </Button>
+              <Button size="sm" onClick={() => setNewFlowOpen(true)}>
+                <Plus className="mr-1 h-4 w-4" /> New flow
+              </Button>
+            </div>
           }
         />
         <PageContent>

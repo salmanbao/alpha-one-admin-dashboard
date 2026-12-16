@@ -5,7 +5,7 @@
  * spend, channel performance and ROI. Depends on Trading.
  */
 
-import { Megaphone, LayoutList, TrendingUp, Target, BarChart3, Mail, CreditCard, Crown, Plug, CalendarDays, Workflow, LayoutTemplate, Layers, ShieldCheck, ArrowLeftRight, Activity, GitBranch, Server, MessageSquareText, Globe2, HeartPulse, AlertOctagon, CheckCircle, FileText, Shield, ScrollText, FileEdit, ClipboardList, AppWindow, Image, Archive, Siren, Link2, Languages, DollarSign } from "lucide-react";
+import { Megaphone, LayoutList, TrendingUp, Target, BarChart3, Mail, CreditCard, Crown, Plug, CalendarDays, Workflow, LayoutTemplate, Layers, ShieldCheck, Activity, GitBranch, Server, HeartPulse, CheckCircle, Shield, FileEdit, Image } from "lucide-react";
 import type { FrontendModule, NavigationItem, RouteDefinition, WidgetDefinition } from "@/lib/platform/types";
 import {
   MarketingOverviewWidget,
@@ -48,61 +48,37 @@ const navigation: NavigationItem[] = [
       // ───────── Campaigns ─────────
       { id: "marketing.overview", label: "Overview", href: "marketing", icon: Megaphone, permission: "marketing.read", group: "Campaigns" },
       { id: "marketing.campaigns", label: "Campaigns", href: "marketing-campaigns", icon: LayoutList, permission: "marketing.read", group: "Campaigns" },
-      // M4.4 — Campaign Calendar
       { id: "marketing.calendar", label: "Calendar", href: "marketing-calendar", icon: CalendarDays, permission: "marketing.read", group: "Campaigns" },
       { id: "marketing.email-campaigns", label: "Email Campaigns", href: "marketing-email-campaigns", icon: Mail, permission: "marketing.read", group: "Campaigns" },
       { id: "marketing.vip-campaigns", label: "VIP Campaigns", href: "marketing-vip-campaigns", icon: Crown, permission: "marketing.read", group: "Campaigns" },
       { id: "marketing.ad-spend", label: "Ad Spend", href: "marketing-ad-spend", icon: Megaphone, permission: "marketing.read", group: "Campaigns" },
-      // R3-05 — Ad Budget Approvals (four-eyes queue; request via marketing.ads.manage)
-      { id: "marketing.budget-approvals", label: "Budget Approvals", href: "ad-budget-approvals", icon: DollarSign, permission: ["marketing.ads.manage", "marketing.read"], group: "Campaigns" },
-      // R3-03 — Campaign Localization Manager (read via marketing.read)
-      { id: "marketing.locales", label: "Localization", href: "locales-manager", icon: Languages, permission: ["marketing.locales.manage", "marketing.read"], group: "Campaigns" },
+      { id: "marketing.approvals", label: "Campaign Approvals", href: "campaign-approvals", icon: CheckCircle, permission: ["marketing.configure", "settings.manage"], group: "Campaigns" },
 
-      // ───────── Channel Infrastructure (N1-N3, Wave 1) ─────────
+      // ───────── Channel Infrastructure ─────────
       { id: "marketing.channel-providers", label: "Channel Providers & Senders", href: "channel-providers", icon: Server, permission: ["marketing.configure", "settings.manage"], group: "Channels" },
-      { id: "marketing.whatsapp-templates", label: "WhatsApp Template Manager", href: "whatsapp-templates", icon: MessageSquareText, permission: ["marketing.configure", "settings.manage"], group: "Channels" },
-      { id: "marketing.sending-domains", label: "Sending Domains & Auth", href: "sending-domains", icon: Globe2, permission: ["marketing.configure", "settings.manage"], group: "Channels" },
-
-      // R4-01 — Send Queue & Gateway Health (P0)
       { id: "marketing.send-queue", label: "Send Queue & Gateway Health", href: "send-queue", icon: Activity, permission: "marketing.gateway.operate", group: "Channels" },
 
-      // ───────── Landing & Forms (R2-01, R2-02) ─────────
+      // ───────── Acquisition & Creative ─────────
       { id: "marketing.landing-pages", label: "Landing Pages", href: "landing-pages", icon: FileEdit, permission: ["marketing.pages.manage", "marketing.configure", "settings.manage"], group: "Acquisition" },
-      { id: "marketing.forms", label: "Forms & Lead Capture", href: "forms", icon: ClipboardList, permission: ["marketing.forms.manage", "marketing.configure", "settings.manage"], group: "Acquisition" },
       { id: "marketing.lead-inbox", label: "Lead Inbox & Assignment", href: "lead-inbox", icon: Activity, permission: "marketing.leads.operate", group: "Acquisition" },
-      { id: "marketing.onsite", label: "On-Site Studio", href: "onsite-campaigns", icon: AppWindow, permission: ["marketing.onsite.manage", "marketing.configure", "settings.manage"], group: "Acquisition" },
       { id: "marketing.assets", label: "Asset Library", href: "asset-library", icon: Image, permission: ["marketing.assets.manage", "marketing.configure", "settings.manage"], group: "Creative" },
-      { id: "marketing.surveys", label: "Surveys & NPS", href: "surveys", icon: ClipboardList, permission: ["marketing.surveys.manage", "marketing.configure", "settings.manage"], group: "Acquisition" },
 
-      // ───────── Automation (M4 — Campaign Studio) ─────────
+      // ───────── Automation ─────────
       { id: "marketing.automation-flows", label: "Flows", href: "automation-flows", icon: Workflow, permission: ["marketing.automation.manage", "settings.manage"], group: "Automation" },
       { id: "marketing.automation-templates", label: "Template Library", href: "marketing-templates", icon: LayoutTemplate, permission: "marketing.read", group: "Automation" },
 
-      // ───────── Analytics & Operations (M5 + Wave 2) ─────────
+      // ───────── Analytics & Operations ─────────
       { id: "marketing.performance", label: "Performance", href: "marketing-performance", icon: TrendingUp, permission: "marketing.read", group: "Analytics" },
       { id: "marketing.dashboard", label: "Dashboard", href: "marketing-dashboard", icon: BarChart3, permission: "marketing.read", group: "Analytics" },
       { id: "marketing.events-manager", label: "Events Manager", href: "events-manager", icon: Activity, permission: ["marketing.ads.manage", "settings.manage"], group: "Analytics" },
       { id: "marketing.attribution", label: "Attribution", href: "attribution-settings", icon: GitBranch, permission: ["marketing.ads.manage", "settings.manage"], group: "Analytics" },
       { id: "marketing.deliverability", label: "Deliverability", href: "deliverability", icon: HeartPulse, permission: ["marketing.read", "settings.manage"], group: "Analytics" },
-      { id: "marketing.bounces", label: "Bounce & Complaint Queue", href: "bounce-queue", icon: AlertOctagon, permission: ["marketing.configure", "settings.manage"], group: "Analytics" },
-      { id: "marketing.approvals", label: "Campaign Approvals", href: "campaign-approvals", icon: CheckCircle, permission: ["marketing.configure", "settings.manage"], group: "Campaigns" },
-      { id: "marketing.campaign-report", label: "Campaign Reports", href: "campaign-report", icon: FileText, permission: "marketing.read", group: "Analytics" },
-      { id: "marketing.consent-receipts", label: "Consent Receipts & DSR", href: "consent-receipts", icon: Shield, permission: ["marketing.configure", "settings.manage"], group: "Analytics" },
-      { id: "marketing.audit-log", label: "Marketing Audit Log", href: "marketing-audit-log", icon: ScrollText, permission: "marketing.read", group: "Analytics" },
-
-      { id: "marketing.deliverability-incidents", label: "Deliverability Incidents", href: "deliverability-incidents", icon: Siren, permission: ["marketing.read", "marketing.configure", "settings.manage"], group: "Analytics" },
-      { id: "marketing.message-archive", label: "Message Archive", href: "message-archive", icon: Archive, permission: ["compliance.archive.read", "marketing.configure", "settings.manage"], group: "Analytics" },
-      { id: "marketing.link-tracking", label: "Link Tracking (UTM)", href: "link-tracking", icon: Link2, permission: ["marketing.links.manage", "marketing.configure", "settings.manage"], group: "Analytics" },
-      // R4-03 — Compliance Workspace & Calendar (compliance.workspace.read)
       { id: "compliance.workspace", label: "Compliance Workspace", href: "compliance-workspace", icon: Shield, permission: "compliance.workspace.read", group: "Analytics" },
 
-      // ───────── Audiences & Creative (M3 + M11) ─────────
+      // ───────── Audiences & Integrations ─────────
       { id: "marketing.segments", label: "Segments", href: "segments", icon: Layers, permission: ["marketing.segments.manage", "settings.manage"], group: "Audiences & Creative" },
       { id: "marketing.consent-center", label: "Consent & Suppression", href: "consent-center", icon: ShieldCheck, permission: ["marketing.segments.manage", "settings.manage"], group: "Audiences & Creative" },
-      { id: "marketing.contact-sync", label: "Contact Sync", href: "contact-sync", icon: ArrowLeftRight, permission: ["marketing.segments.manage", "settings.manage"], group: "Audiences & Creative" },
       { id: "marketing.ad-accounts", label: "Ad Accounts", href: "marketing-ad-accounts", icon: CreditCard, permission: ["marketing.ads.manage", "settings.manage"], group: "Audiences & Creative" },
-
-      // ───────── Integrations (M1 — Connector Registry) ─────────
       { id: "marketing.integrations", label: "Integrations", href: "marketing-integrations", icon: Plug, permission: ["marketing.connect", "settings.manage"], group: "Integrations" },
     ],
   },

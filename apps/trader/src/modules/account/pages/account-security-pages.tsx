@@ -13,6 +13,7 @@ import {
   KeyRound,
   Monitor,
   Plus,
+  RefreshCw,
   RotateCcw,
   Search,
   ShieldCheck,
@@ -53,6 +54,7 @@ import {
   resetTraderDemoStore,
   revokeApiToken,
   revokeSession,
+  rotateAccountPassword,
   updateNotificationPrefs,
   updateProfileSettings,
   useTraderStore,
@@ -62,6 +64,7 @@ import {
   type NotificationFilter,
 } from "@/lib/trader-flow-helpers";
 import { AccountContextBar, PageHeader } from "@/components/trader/shared";
+import { QrCodeSvg } from "@/components/trader/qr-code-svg";
 
 export function AccountSettingsPage() {
   const store = useTraderStore();
@@ -287,9 +290,12 @@ export function ProfileSecurityPage() {
             </CardTitle>
             <CardDescription>Authenticator app protection on payouts and login</CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="flex flex-wrap gap-2">
             <Button variant="outline" size="sm" asChild>
               <Link href="/2fa-setup">Manage 2FA</Link>
+            </Button>
+            <Button variant="ghost" size="sm" asChild>
+              <Link href="/recovery-codes">Recovery Codes</Link>
             </Button>
           </CardContent>
         </Card>
@@ -323,13 +329,27 @@ export function ProfileSecurityPage() {
 export function TwoFactorSetupPage() {
   const store = useTraderStore();
   const { toast } = useToast();
-  const [code, setCode] = useState("482910");
+  const [code, setCode] = useState("");
+  const otpUri = `otpauth://totp/ApexMarkets:${encodeURIComponent(store.profile.email)}?secret=JBSWY3DPEHPK3PXP&issuer=ApexMarkets`;
 
-  const toggle2FA = () => {
+  const toggle2FA = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!/^\d{6}$/.test(code.trim())) {
+      toast({
+        title: "Invalid 6-digit TOTP code",
+        description: "Enter a valid 6-digit numeric authenticator code (e.g. 482910) to confirm.",
+        variant: "destructive",
+      });
+      return;
+    }
     const next = !store.profile.twoFactorEnabled;
     updateProfileSettings({ twoFactorEnabled: next });
+    setCode("");
     toast({
       title: next ? "Two-Factor Authentication Enabled" : "Two-Factor Authentication Disabled",
+      description: next
+        ? "Save your recovery backup codes offline before leaving."
+        : "TOTP requirement removed from your workspace.",
     });
   };
 
@@ -338,6 +358,14 @@ export function TwoFactorSetupPage() {
       <PageHeader
         title="Two-Factor Authentication (2FA)"
         description="Protect payout requests, withdrawal address edits, and login sessions with TOTP."
+        actions={
+          <Button variant="outline" size="sm" asChild>
+            <Link href="/recovery-codes">
+              <KeyRound className="mr-1.5 h-3.5 w-3.5" />
+              Recovery Codes
+            </Link>
+          </Button>
+        }
       />
       <Card className="max-w-xl">
         <CardHeader>
@@ -350,23 +378,48 @@ export function TwoFactorSetupPage() {
               {store.profile.twoFactorEnabled ? "Active" : "Inactive"}
             </Badge>
           </CardTitle>
+          <CardDescription>
+            Scan the QR code below with Google Authenticator, Authy, or 1Password.
+          </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="rounded-lg border border-border bg-muted/40 p-3 font-mono text-xs">
-            Secret Key: JBSW Y3DP EHPK 3PXP (Apex Markets TOTP)
+          <div className="flex flex-col items-center gap-4 rounded-xl border border-border bg-muted/25 p-4 sm:flex-row">
+            <div className="shrink-0 overflow-hidden rounded-lg border border-border bg-white p-2">
+              <QrCodeSvg value={otpUri} size={120} label="Apex Markets 2FA TOTP QR Code" />
+            </div>
+            <div className="space-y-2 text-xs">
+              <div className="font-semibold text-foreground">Manual Setup Key</div>
+              <div className="rounded-md border border-border bg-background px-2.5 py-1.5 font-mono text-xs font-semibold">
+                JBSW Y3DP EHPK 3PXP
+              </div>
+              <p className="text-muted-foreground">
+                Account: <span className="font-mono">{store.profile.email}</span>
+              </p>
+            </div>
           </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="totp-code">6-Digit Verification Code</Label>
-            <Input
-              id="totp-code"
-              value={code}
-              onChange={(e) => setCode(e.target.value)}
-              maxLength={6}
-            />
-          </div>
-          <Button onClick={toggle2FA}>
-            {store.profile.twoFactorEnabled ? "Rotate / Disable 2FA" : "Verify & Enable 2FA"}
-          </Button>
+
+          <form onSubmit={toggle2FA} className="space-y-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="totp-code">6-Digit Verification Code</Label>
+              <Input
+                id="totp-code"
+                inputMode="numeric"
+                placeholder="Enter 6-digit code (e.g. 482910)"
+                value={code}
+                onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                maxLength={6}
+                className="font-mono"
+              />
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button type="submit">
+                {store.profile.twoFactorEnabled ? "Verify & Disable 2FA" : "Verify & Enable 2FA"}
+              </Button>
+              <Button variant="outline" asChild>
+                <Link href="/recovery-codes">View Recovery Backup Codes</Link>
+              </Button>
+            </div>
+          </form>
         </CardContent>
       </Card>
     </div>
@@ -574,6 +627,8 @@ export function TradingCredentialsPage() {
   const [showPasswords, setShowPasswords] = useState(false);
   const acc =
     store.accounts.find((a) => a.id === params.get("id")) ?? getActiveAccount(store);
+  const masterPwd = acc.credentials?.masterPassword ?? `ApX#${acc.loginId.slice(-4)}!Trd`;
+  const investorPwd = acc.credentials?.investorPassword ?? `Inv#${acc.loginId.slice(-4)}!Obs`;
 
   const copyText = (label: string, val: string, isSecret = false) => {
     if (typeof navigator !== "undefined" && navigator.clipboard) {
@@ -582,6 +637,16 @@ export function TradingCredentialsPage() {
     toast({
       title: `${label} copied`,
       description: isSecret ? "Copied securely to clipboard." : val,
+    });
+  };
+
+  const handleRotate = (kind: "master" | "investor") => {
+    const next = rotateAccountPassword(acc.id, kind);
+    if (!next) return;
+    setShowPasswords(true);
+    toast({
+      title: `${kind === "master" ? "Master" : "Investor"} password rotated`,
+      description: `Synced to ${acc.platform} bridge (${acc.server}) and logged on lifecycle bus.`,
     });
   };
 
@@ -620,14 +685,14 @@ export function TradingCredentialsPage() {
         </CardHeader>
         <CardContent className="space-y-3 text-sm">
           {[
-            { label: "Broker Server", val: acc.server, isSecret: false },
-            { label: "Account Login ID", val: acc.loginId, isSecret: false },
-            { label: "Trader Password", val: "ApX#9241!Trd", isSecret: true },
-            { label: "Investor (Read-Only) Password", val: "Inv#4409!Obs", isSecret: true },
+            { label: "Broker Server", val: acc.server, isSecret: false, rotateKind: null },
+            { label: "Account Login ID", val: acc.loginId, isSecret: false, rotateKind: null },
+            { label: "Master (Trading) Password", val: masterPwd, isSecret: true, rotateKind: "master" as const },
+            { label: "Investor (Read-Only) Password", val: investorPwd, isSecret: true, rotateKind: "investor" as const },
           ].map((row) => (
             <div
               key={row.label}
-              className="flex items-center justify-between rounded-lg border border-border bg-muted/30 px-4 py-2.5"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-muted/30 px-4 py-2.5"
             >
               <div>
                 <div className="text-xs text-muted-foreground">{row.label}</div>
@@ -635,14 +700,27 @@ export function TradingCredentialsPage() {
                   {row.isSecret && !showPasswords ? "••••••••••••" : row.val}
                 </div>
               </div>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => copyText(row.label, row.val, row.isSecret)}
-              >
-                <Copy className="mr-1.5 h-3.5 w-3.5" />
-                Copy
-              </Button>
+              <div className="flex items-center gap-1.5">
+                {row.rotateKind ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => handleRotate(row.rotateKind!)}
+                  >
+                    <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
+                    Rotate {row.rotateKind === "master" ? "Master" : "Investor"}
+                  </Button>
+                ) : null}
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => copyText(row.label, row.val, row.isSecret)}
+                >
+                  <Copy className="mr-1.5 h-3.5 w-3.5" />
+                  Copy
+                </Button>
+              </div>
             </div>
           ))}
         </CardContent>

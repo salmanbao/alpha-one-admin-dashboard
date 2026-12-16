@@ -45,6 +45,9 @@ import {
 } from "@/components/ui/sheet";
 import { toast } from "@/hooks/use-toast";
 import { recordAudit } from "@/lib/platform/console-store";
+import { useTenants } from "@/lib/platform/tenant-store";
+import { hashStr } from "@/lib/platform/mock-data";
+import type { TenantContext } from "@/lib/platform/types";
 import { Receipt, Download, TriangleAlert, FileSpreadsheet, Pencil } from "lucide-react";
 
 /* ------------------------------------------------------------------ */
@@ -122,12 +125,41 @@ interface TenantUsage {
   margin: number;
 }
 
-const SEED: TenantUsage[] = [
-  { id: "r1", tenant: "ApexFunded", tier: "scale", sends: { email: 482_000, sms: 12_400, whatsapp: 8_200 }, baseline: { email: 300_000, sms: 11_000, whatsapp: 7_400 }, providerCost: 412.4, margin: 28 },
-  { id: "r2", tenant: "TradeMax", tier: "growth", sends: { email: 210_000, sms: 4_400, whatsapp: 0 }, baseline: { email: 205_000, sms: 4_600, whatsapp: 0 }, providerCost: 148.2, margin: 30 },
-  { id: "r3", tenant: "FundedHub", tier: "growth", sends: { email: 98_000, sms: 18_200, whatsapp: 3_100 }, baseline: { email: 96_000, sms: 6_000, whatsapp: 2_800 }, providerCost: 221.7, margin: 25 },
-  { id: "r4", tenant: "MomentumFX", tier: "starter", sends: { email: 41_000, sms: 1_100, whatsapp: 180 }, baseline: { email: 44_000, sms: 1_250, whatsapp: 210 }, providerCost: 38.9, margin: 33 },
-];
+const SEED_BY_TENANT: Record<string, Omit<TenantUsage, "id" | "tenant" | "tier">> = {
+  "tenant-alpha": { sends: { email: 482_000, sms: 12_400, whatsapp: 8_200 }, baseline: { email: 300_000, sms: 11_000, whatsapp: 7_400 }, providerCost: 412.4, margin: 28 },
+  "tenant-beta": { sends: { email: 210_000, sms: 4_400, whatsapp: 1_200 }, baseline: { email: 205_000, sms: 4_600, whatsapp: 1_100 }, providerCost: 148.2, margin: 30 },
+  "tenant-gamma": { sends: { email: 98_000, sms: 18_200, whatsapp: 3_100 }, baseline: { email: 96_000, sms: 6_000, whatsapp: 2_800 }, providerCost: 221.7, margin: 25 },
+};
+
+function buildTenantSendUsage(tenant: TenantContext): TenantUsage {
+  const known = SEED_BY_TENANT[tenant.id];
+  if (known) {
+    return {
+      id: tenant.id,
+      tenant: tenant.name,
+      tier: tenant.plan,
+      ...known,
+    };
+  }
+  const h = hashStr(tenant.id);
+  const scale = tenant.plan === "enterprise" ? 4 : tenant.plan === "scale" ? 2.2 : tenant.plan === "growth" ? 1.2 : 0.5;
+  const email = Math.round((35_000 + (h % 80_000)) * scale);
+  const sms = Math.round((900 + (h % 3_200)) * scale);
+  const whatsapp = Math.round((200 + (h % 900)) * scale);
+  return {
+    id: tenant.id,
+    tenant: tenant.name,
+    tier: tenant.plan,
+    sends: { email, sms, whatsapp },
+    baseline: {
+      email: Math.round(email * 0.94),
+      sms: Math.round(sms * 0.96),
+      whatsapp: Math.round(whatsapp * 0.95),
+    },
+    providerCost: Math.round((email * 0.00045 + sms * 0.011 + whatsapp * 0.014) * 10) / 10,
+    margin: 28 + (h % 7),
+  };
+}
 
 const CHANNELS: Channel[] = ["email", "sms", "whatsapp"];
 const CHANNEL_LABEL: Record<Channel, string> = { email: "Email", sms: "SMS", whatsapp: "WhatsApp" };
@@ -202,7 +234,33 @@ const usd = (n: number) => `$${n.toFixed(2)}`;
 /* ------------------------------------------------------------------ */
 
 export function SendBillingPage() {
-  const [rows, setRows] = useState<TenantUsage[]>(SEED);
+  const liveTenants = useTenants();
+  const [rowOverrides, setRowOverrides] = useState<Record<string, Partial<TenantUsage>>>({});
+  const rows = useMemo<TenantUsage[]>(
+    () =>
+      liveTenants
+        .filter((t) => t.id !== "platform")
+        .map((t) => {
+          const base = buildTenantSendUsage(t);
+          const ov = rowOverrides[t.id];
+          if (!ov) return base;
+          return {
+            ...base,
+            ...ov,
+            sends: ov.sends ?? base.sends,
+            baseline: ov.baseline ?? base.baseline,
+          };
+        }),
+    [liveTenants, rowOverrides],
+  );
+  const setRows = (updater: (prev: TenantUsage[]) => TenantUsage[]) => {
+    const nextList = updater(rows);
+    const nextMap: Record<string, Partial<TenantUsage>> = {};
+    for (const r of nextList) {
+      nextMap[r.id] = { sends: r.sends, baseline: r.baseline, providerCost: r.providerCost, margin: r.margin };
+    }
+    setRowOverrides(nextMap);
+  };
   const [tiers, setTiers] = useState<Tier[]>(() => loadTiers());
   const [editingTier, setEditingTier] = useState<Tier | null>(null);
   const [selectedTenant, setSelectedTenant] = useState<TenantUsage | null>(null);

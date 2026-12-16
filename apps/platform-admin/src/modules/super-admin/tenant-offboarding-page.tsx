@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useEffect, useRef } from "react";
+import { useMemo, useState, useEffect } from "react";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { useTenants, updateTenant } from "@/lib/platform/tenant-store";
 import type { TenantContext } from "@/lib/platform/types";
@@ -45,15 +45,11 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { Label } from "@/components/ui/label";
-import {
-  useConsoleStore,
-  recordAudit,
-  markApprovalExecuted,
-} from "@/lib/platform/console-store";
+import { recordAudit } from "@/lib/platform/console-store";
 import { useSavedViews } from "@/lib/platform/saved-views";
 import { daysUntilPurge } from "@/lib/platform/retention";
 import { usageFor } from "@/lib/platform/usage-facts";
-import { TenantOffboardingWizard, type OffboardingFlowPayload } from "./TenantOffboardingWizard";
+import { TenantOffboardingWizard } from "./TenantOffboardingWizard";
 import {
   Bookmark,
   ChevronDown,
@@ -95,19 +91,53 @@ interface PendingAction {
   action: "purge" | "export" | "restore";
 }
 
+const OFFBOARDING_STORAGE_KEY = "pfaas:platform-admin:tenant-offboarding";
+
+interface PersistedOffboardingState {
+  retentionOverrides: Record<string, string>;
+  purgedTenantIds: string[];
+  exportedAtByTenant: Record<string, string>;
+}
+
+function readPersistedOffboarding(): PersistedOffboardingState {
+  if (typeof window === "undefined") {
+    return { retentionOverrides: {}, purgedTenantIds: [], exportedAtByTenant: {} };
+  }
+  try {
+    const raw = window.localStorage.getItem(OFFBOARDING_STORAGE_KEY);
+    if (!raw) return { retentionOverrides: {}, purgedTenantIds: [], exportedAtByTenant: {} };
+    const parsed = JSON.parse(raw) as Partial<PersistedOffboardingState>;
+    return {
+      retentionOverrides:
+        parsed.retentionOverrides && typeof parsed.retentionOverrides === "object"
+          ? parsed.retentionOverrides
+          : {},
+      purgedTenantIds: Array.isArray(parsed.purgedTenantIds) ? parsed.purgedTenantIds : [],
+      exportedAtByTenant:
+        parsed.exportedAtByTenant && typeof parsed.exportedAtByTenant === "object"
+          ? parsed.exportedAtByTenant
+          : {},
+    };
+  } catch {
+    return { retentionOverrides: {}, purgedTenantIds: [], exportedAtByTenant: {} };
+  }
+}
+
 export function TenantOffboardingPage() {
   const { user, router, navigate } = usePlatform();
   const tenants = useTenants();
   const { views, saveView, deleteView } = useSavedViews("tenant-offboarding", user?.id ?? "anon");
-  const consoleStore = useConsoleStore();
-  const { approvals } = consoleStore;
 
   const [pending, setPending] = useState<PendingAction | null>(null);
   const [saveViewOpen, setSaveViewOpen] = useState(false);
   const [statusFilter, setStatusFilter] = useState<string>(router.params.status ?? "all");
   const [purgeFilter, setPurgeFilter] = useState<string>(router.params.purge ?? "all");
-  const [retentionOverrides, setRetentionOverrides] = useState<Record<string, string>>({});
-  const [purgedTenantIds, setPurgedTenantIds] = useState<Set<string>>(new Set());
+  const [retentionOverrides, setRetentionOverrides] = useState<Record<string, string>>(
+    () => readPersistedOffboarding().retentionOverrides,
+  );
+  const [purgedTenantIds, setPurgedTenantIds] = useState<Set<string>>(
+    () => new Set(readPersistedOffboarding().purgedTenantIds),
+  );
 
   const [wizardOpen, setWizardOpen] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -124,47 +154,23 @@ export function TenantOffboardingPage() {
     { keepPreviousData: true },
   );
 
-  const [exportedAtByTenant, setExportedAtByTenant] = useState<Record<string, string>>({});
+  const [exportedAtByTenant, setExportedAtByTenant] = useState<Record<string, string>>(
+    () => readPersistedOffboarding().exportedAtByTenant,
+  );
 
-  // Apply approved two-operator offboarding requests from Approval Center
-  const appliedOffboards = useRef<Set<string>>(new Set());
   useEffect(() => {
-    for (const a of approvals) {
-      if (!a.actionKey.startsWith("tenant.offboard.")) continue;
-      if (a.status !== "approved" && a.status !== "executed") continue;
-      if (appliedOffboards.current.has(a.id)) continue;
-      const targetTenant = tenantRoster.find((t) => t.id === a.tenantId);
-      if (!targetTenant) continue;
-      appliedOffboards.current.add(a.id);
-
-      const payload = a.payload as Partial<OffboardingFlowPayload> | undefined;
-      const scheduledFor =
-        payload?.scheduledFor ?? new Date(Date.now() + 30 * 86_400_000).toISOString();
-
-      updateTenant(targetTenant.id, {
-        status: "offboarding",
-        purgeScheduledFor: payload?.retention === "purge" ? scheduledFor : undefined,
-        statusHistory: [
-          ...(targetTenant.statusHistory ?? []),
-          {
-            status: "offboarding",
-            at: new Date().toISOString(),
-            by: a.approver?.name ?? user.name,
-            reason: payload?.reason ?? "Approved offboarding workflow",
-          },
-        ],
-      });
-      recordAudit({
-        actor: a.approver?.name ?? user.name,
-        action: "tenant.offboarding_approved",
-        target: targetTenant.id,
-        tenantId: targetTenant.id,
-        severity: "critical",
-        detail: `Offboarding applied for ${targetTenant.name} (${payload?.retention ?? "preserve"})`,
-      });
-      markApprovalExecuted(a.id);
+    if (typeof window === "undefined") return;
+    try {
+      const payload: PersistedOffboardingState = {
+        retentionOverrides,
+        purgedTenantIds: [...purgedTenantIds],
+        exportedAtByTenant,
+      };
+      window.localStorage.setItem(OFFBOARDING_STORAGE_KEY, JSON.stringify(payload));
+    } catch {
+      /* ignore quota errors */
     }
-  }, [approvals, tenantRoster, user.name]);
+  }, [retentionOverrides, purgedTenantIds, exportedAtByTenant]);
 
   const allOffboardingRows = useMemo((): OffboardingTenantRow[] => {
     return tenantRoster.map((t) => {

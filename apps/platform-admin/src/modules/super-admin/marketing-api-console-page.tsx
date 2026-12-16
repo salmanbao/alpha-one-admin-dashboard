@@ -1,6 +1,7 @@
 "use client";
 /** R2-12 — Marketing API Gateway Console (P2). Products/keys/scopes/tiers + 30d usage, playground, breaking-change feed. */
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useTenants } from "@/lib/platform/tenant-store";
 import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
 import { DataTable, type Column } from "@/components/platform/data-table";
 import { StatusBadge } from "@/components/platform/status";
@@ -43,11 +44,23 @@ type Scope = "segments:read"|"segments:write"|"campaigns:read"|"campaigns:write"
 interface ApiKey { id:string; tenant:string; name:string; scopes:Scope[]; tier:"sandbox"|"standard"|"premium"; created:string; lastUsed:string; usage30d:number[]; breaches:number; version:number }
 const ALL_SCOPES: Scope[] = ["segments:read","segments:write","campaigns:read","campaigns:write","events:relay","consent:read","consent:write"];
 const now=()=>new Date().toISOString();
+const STORAGE_KEY = "pfaas:platform-admin:marketing-api-keys";
 const SEED: ApiKey[] = [
-  {id:"k1",tenant:"ApexFunded",name:"connector-prod",scopes:["segments:read","segments:write","events:relay"],tier:"standard",created:now(),lastUsed:now(),usage30d:Array.from({length:30},(_,i)=>Math.round(400+Math.sin(i/3)*180+(i>24?600:0))),breaches:2,version:3},
-  {id:"k2",tenant:"TradeMax",name:"webhook2-consumer",scopes:["campaigns:read","consent:read"],tier:"premium",created:now(),lastUsed:now(),usage30d:Array.from({length:30},(_,i)=>Math.round(900+Math.cos(i/4)*200)),breaches:0,version:1},
-  {id:"k3",tenant:"SandboxCo",name:"sandbox-test",scopes:["segments:write","consent:write"],tier:"sandbox",created:now(),lastUsed:now(),usage30d:Array.from({length:30},(_,i)=>Math.round(20+i*2)),breaches:0,version:1},
+  {id:"k1",tenant:"Alpha Capital",name:"connector-prod",scopes:["segments:read","segments:write","events:relay"],tier:"standard",created:now(),lastUsed:now(),usage30d:Array.from({length:30},(_,i)=>Math.round(400+Math.sin(i/3)*180+(i>24?600:0))),breaches:2,version:3},
+  {id:"k2",tenant:"Beta Trading",name:"webhook2-consumer",scopes:["campaigns:read","consent:read"],tier:"premium",created:now(),lastUsed:now(),usage30d:Array.from({length:30},(_,i)=>Math.round(900+Math.cos(i/4)*200)),breaches:0,version:1},
+  {id:"k3",tenant:"Gamma Futures",name:"sandbox-test",scopes:["segments:write","consent:write"],tier:"sandbox",created:now(),lastUsed:now(),usage30d:Array.from({length:30},(_,i)=>Math.round(20+i*2)),breaches:0,version:1},
 ];
+function loadKeys(): ApiKey[] {
+  if (typeof window === "undefined") return SEED;
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return SEED;
+    const parsed = JSON.parse(raw) as ApiKey[];
+    return Array.isArray(parsed) && parsed.length > 0 ? parsed : SEED;
+  } catch {
+    return SEED;
+  }
+}
 const PRODUCTS = [
   {name:"Segments API",scopes:"segments:read, segments:write",desc:"Create segments, enroll contacts"},
   {name:"Campaigns API",scopes:"campaigns:read, campaigns:write",desc:"Create/schedule campaigns"},
@@ -60,22 +73,36 @@ const CHANGES = [
 ];
 export function MarketingApiConsolePage(){
   const { pushNotification } = usePlatform();
+  const liveTenants = useTenants();
+  const tenantNames = useMemo(
+    () => liveTenants.filter((t) => t.id !== "platform").map((t) => t.name),
+    [liveTenants],
+  );
   useApiConsoleVersion();
   const runs = listRuns();
   const breaches = listBreaches();
-  const [keys,setKeys]=useState(SEED);
-  const [sel,setSel]=useState<string>(SEED[0].id);
+  const [keys, setKeys] = useState<ApiKey[]>(loadKeys);
+  const [sel, setSel] = useState<string>(() => loadKeys()[0]?.id ?? "");
   const key = keys.find(k=>k.id===sel) ?? keys[0] ?? null;
   const [scope,setScope]=useState<Scope>("segments:read");
-  const [playTenant,setPlayTenant]=useState("SandboxCo");
+  const [playTenant,setPlayTenant]=useState(() => tenantNames[0] ?? "Alpha Capital");
   const [body,setBody]=useState('{\n  "name": "High-intent EU",\n  "filter": { "country": ["DE","FR"] }\n}');
   const [resp,setResp]=useState("");
   const [revokeTarget, setRevokeTarget] = useState<ApiKey | null>(null);
   const [newKeyOpen, setNewKeyOpen] = useState(false);
-  const [newTenant, setNewTenant] = useState("SandboxCo");
+  const [newTenant, setNewTenant] = useState(() => tenantNames[0] ?? "Alpha Capital");
   const [newName, setNewName] = useState("");
   const [newTier, setNewTier] = useState<"sandbox" | "standard" | "premium">("sandbox");
   const [newScopes, setNewScopes] = useState<Scope[]>(["segments:read", "segments:write"]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(keys));
+    } catch {
+      /* ignore quota */
+    }
+  }, [keys]);
   const breachTotal = keys.reduce((s,k)=>s+k.breaches,0);
 
   const toggleRowScope = (row: ApiKey) => {
@@ -187,7 +214,7 @@ export function MarketingApiConsolePage(){
             </div>
           </TabsContent>
           <TabsContent value="playground" className="mt-3 space-y-3">
-            <Card><CardContent className="p-3 space-y-2 text-xs"><div className="flex flex-wrap items-center gap-2"><Select value={playTenant} onValueChange={setPlayTenant}><SelectTrigger className="w-48 h-8" aria-label="Sandbox tenant"><SelectValue/></SelectTrigger><SelectContent>{["SandboxCo","ApexFunded","TradeMax"].map(t=><SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent></Select><span className="text-muted-foreground">{key ? `Key: ${key.name} (${key.tier})` : "No key selected"} · POST https://api.alpha.one/v2/marketing/segments</span></div><div className="space-y-1"><Label htmlFor="mk-api-body" className="text-xs">Request JSON payload</Label><Textarea id="mk-api-body" rows={7} className="font-mono text-xs" value={body} onChange={e=>setBody(e.target.value)}/></div><div className="flex gap-2"><Button size="sm" onClick={run} disabled={!key}><Play className="mr-1 h-3 w-3"/>Run request</Button><span className="text-muted-foreground self-center">Ready-made requests against sandbox tenants (AC-1).</span></div>{resp&&<pre className="rounded bg-muted p-2 text-[11px] whitespace-pre-wrap">{resp}</pre>}</CardContent></Card>
+            <Card><CardContent className="p-3 space-y-2 text-xs"><div className="flex flex-wrap items-center gap-2"><Select value={playTenant} onValueChange={setPlayTenant}><SelectTrigger className="w-48 h-8" aria-label="Sandbox tenant"><SelectValue/></SelectTrigger><SelectContent>{tenantNames.map(t=><SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent></Select><span className="text-muted-foreground">{key ? `Key: ${key.name} (${key.tier})` : "No key selected"} · POST https://api.alpha.one/v2/marketing/segments</span></div><div className="space-y-1"><Label htmlFor="mk-api-body" className="text-xs">Request JSON payload</Label><Textarea id="mk-api-body" rows={7} className="font-mono text-xs" value={body} onChange={e=>setBody(e.target.value)}/></div><div className="flex gap-2"><Button size="sm" onClick={run} disabled={!key}><Play className="mr-1 h-3 w-3"/>Run request</Button><span className="text-muted-foreground self-center">Ready-made requests against sandbox tenants (AC-1).</span></div>{resp&&<pre className="rounded bg-muted p-2 text-[11px] whitespace-pre-wrap">{resp}</pre>}</CardContent></Card>
           </TabsContent>
           <TabsContent value="runs" className="mt-3 space-y-3">
             <Card><CardContent className="p-3 space-y-2 text-xs">
@@ -265,7 +292,7 @@ export function MarketingApiConsolePage(){
                 <Select value={newTenant} onValueChange={setNewTenant}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
-                    {["SandboxCo", "ApexFunded", "TradeMax", "Beta Trading"].map((t) => (
+                    {tenantNames.map((t) => (
                       <SelectItem key={t} value={t}>{t}</SelectItem>
                     ))}
                   </SelectContent>

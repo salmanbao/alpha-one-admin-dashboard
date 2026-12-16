@@ -518,13 +518,35 @@ function PublishDialog({
 /* Page                                                                */
 /* ------------------------------------------------------------------ */
 
+const TEMPLATE_LIB_STORAGE_KEY = "pfaas:platform-admin:template-library";
+
+interface PersistedTemplateLib {
+  templates?: SharedTemplate[];
+  importedIds?: string[];
+}
+
+function readPersistedTemplateLib(): PersistedTemplateLib | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(TEMPLATE_LIB_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as PersistedTemplateLib;
+    return parsed && typeof parsed === "object" ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
 export function TemplateLibraryAdminPage() {
   const { data: loaded, loading, error, retry } = useAsyncMock(
     () => mockAsync(() => seedTemplates, { delayMs: 400 }),
     [],
   );
 
-  const [templates, setTemplates] = useState<SharedTemplate[]>([]);
+  const [templates, setTemplates] = useState<SharedTemplate[]>(() => {
+    const saved = readPersistedTemplateLib();
+    return Array.isArray(saved?.templates) && saved.templates.length > 0 ? saved.templates : [];
+  });
   const [statusFilter, setStatusFilter] = useState("all");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [publishId, setPublishId] = useState<string | null>(null);
@@ -532,11 +554,28 @@ export function TemplateLibraryAdminPage() {
   const [adoptionId, setAdoptionId] = useState<string | null>(null);
   const [importOpen, setImportOpen] = useState(false);
   const [newOpen, setNewOpen] = useState(false);
-  const [importedIds, setImportedIds] = useState<string[]>([]);
+  const [importedIds, setImportedIds] = useState<string[]>(() => {
+    const saved = readPersistedTemplateLib();
+    return Array.isArray(saved?.importedIds) ? saved.importedIds : [];
+  });
 
   useEffect(() => {
-    if (loaded) setTemplates(loaded);
+    if (loaded) {
+      setTemplates((prev) => (prev.length > 0 ? prev : loaded));
+    }
   }, [loaded]);
+
+  useEffect(() => {
+    if (typeof window === "undefined" || templates.length === 0) return;
+    try {
+      window.localStorage.setItem(
+        TEMPLATE_LIB_STORAGE_KEY,
+        JSON.stringify({ templates, importedIds }),
+      );
+    } catch {
+      /* ignore quota */
+    }
+  }, [templates, importedIds]);
 
   const rows = useMemo(
     () => (statusFilter === "all" ? templates : templates.filter((t) => t.status === statusFilter)),

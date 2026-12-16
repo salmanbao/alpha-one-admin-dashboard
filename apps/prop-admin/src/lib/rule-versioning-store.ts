@@ -7,6 +7,7 @@
  */
 
 import { useSyncExternalStore } from "react";
+import { emitLifecycle } from "@pfaas/lifecycle";
 import {
   diffChallengeRuleSpecs,
   type ChallengeRuleSpec,
@@ -26,7 +27,7 @@ export interface ChallengeRuleVersion {
   spec: ChallengeRuleSpec;
 }
 
-const STORAGE_KEY = "pfaas:prop-admin:rule-versions:v1";
+const STORAGE_KEY = "pfaas:demo:rule-versions";
 
 const SEED_VERSIONS: ChallengeRuleVersion[] = [
   {
@@ -129,7 +130,9 @@ function hydrate(): void {
   if (hydrated || typeof window === "undefined") return;
   hydrated = true;
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const raw =
+      window.localStorage.getItem(STORAGE_KEY) ??
+      window.localStorage.getItem("pfaas:prop-admin:rule-versions:v1");
     if (raw) {
       const parsed = JSON.parse(raw) as ChallengeRuleVersion[];
       if (Array.isArray(parsed) && parsed.length > 0) {
@@ -205,6 +208,22 @@ export function publishNewRuleVersion(input: {
   versionsCache = [created, ...versionsCache];
   persist();
   notify();
+  emitLifecycle({
+    entity: { kind: "rules", id: created.id },
+    name: "rules.version-published",
+    actor: "prop-admin",
+    key: `rules-version:${created.id}`,
+    payload: {
+      version: created.version,
+      programId: created.programId,
+      programName: created.programName,
+      changeNote: created.changeNote,
+      actor: created.createdBy,
+      dailyLossPct: created.spec.dailyLossPct,
+      maxDrawdownPct: created.spec.maxDrawdownPct,
+      consistencyMaxDayPct: created.spec.consistencyMaxDayPct,
+    },
+  });
   return { ok: true, version: created };
 }
 

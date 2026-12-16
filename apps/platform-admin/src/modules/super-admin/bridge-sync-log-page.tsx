@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useAsyncMock, mockAsync } from "@/lib/platform/async-mock";
 import { PageAsyncBoundary } from "@/components/platform/guards";
 import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
@@ -49,6 +49,20 @@ const initialEntries: BridgeSyncEntry[] = [
   { id: "BSL-008", bridge: "Trade Copy", direction: "sync", status: "success", source: "Signal Provider", target: "Subscriber Accounts", records: 45, startedAt: "15m ago", completedAt: "15m 20s ago", latency: "20s", hash: "0xc4a1...d8e2" },
 ];
 
+const STORAGE_KEY = "pfaas:platform-admin:bridge-sync-log";
+
+function loadOverrides(): Record<string, Partial<BridgeSyncEntry>> {
+  if (typeof window === "undefined") return {};
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as Record<string, Partial<BridgeSyncEntry>>;
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
 export function BridgeSyncLogPage() {
   const {
     data: baseEntries = [],
@@ -58,8 +72,17 @@ export function BridgeSyncLogPage() {
   } = useAsyncMock(() => mockAsync(() => initialEntries, { delayMs: 320 }), []);
   const [search, setSearch] = useState("");
   const [bridgeFilter, setBridgeFilter] = useState("all");
-  const [statusOverrides, setStatusOverrides] = useState<Record<string, Partial<BridgeSyncEntry>>>({});
+  const [statusOverrides, setStatusOverrides] = useState<Record<string, Partial<BridgeSyncEntry>>>(loadOverrides);
   const [selectedEntry, setSelectedEntry] = useState<BridgeSyncEntry | null>(null);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(statusOverrides));
+    } catch {
+      /* ignore quota */
+    }
+  }, [statusOverrides]);
 
   const entries = useMemo(() => {
     return baseEntries.map((e) => (statusOverrides[e.id] ? { ...e, ...statusOverrides[e.id] } : e));
@@ -107,6 +130,30 @@ export function BridgeSyncLogPage() {
       title: "Retry initiated",
       description: `${targets.length} bridge sync${targets.length === 1 ? "" : "s"} transitioned to in_progress.`,
     });
+
+    // Auto-complete retried syncs after 1.5s
+    const targetIds = targets.map((t) => t.id);
+    window.setTimeout(() => {
+      setStatusOverrides((prev) => {
+        const updated = { ...prev };
+        for (const id of targetIds) {
+          updated[id] = {
+            ...updated[id],
+            direction: "retry",
+            status: "success",
+            completedAt: "Just now",
+            latency: "1.5s",
+            records: Math.max(updated[id]?.records ?? 0, 64),
+            error: undefined,
+          };
+        }
+        return updated;
+      });
+      toast({
+        title: "Bridge sync completed",
+        description: `${targetIds.length} retried sync${targetIds.length === 1 ? "" : "s"} reconciled successfully.`,
+      });
+    }, 1500);
   };
 
   const columns: Column<BridgeSyncEntry>[] = [

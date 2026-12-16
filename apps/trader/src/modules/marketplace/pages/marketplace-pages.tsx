@@ -26,10 +26,16 @@ import {
 } from "lucide-react";
 import {
   calculateCheckoutBreakdown,
+  checkGlobalSanctionsMatch,
   computeDrawdownHeadroom,
+  findSharedPromoCoupon,
   getActiveTraderCheckoutMethods,
   getCheckoutMethodsVersion,
+  getSharedChallengeTemplatesVersion,
+  getSharedPromosVersion,
   subscribeCheckoutMethods,
+  subscribeSharedChallengeTemplates,
+  subscribeSharedPromos,
 } from "@pfaas/platform-core";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -52,6 +58,8 @@ import { useToast } from "@/hooks/use-toast";
 import {
   CHALLENGE_CATALOG,
   completeChallengePurchase,
+  completeResetCheckout,
+  getMergedChallengeCatalog,
   setActiveAccountId,
   useTraderStore,
   type TradingPlatformType,
@@ -66,7 +74,13 @@ import { QrCodeSvg } from "@/components/trader/qr-code-svg";
 
 export function MarketplacePage() {
   const [modelFilter, setModelFilter] = useState<string>("ALL");
-  const filtered = CHALLENGE_CATALOG.filter((c) =>
+  const tplVersion = useSyncExternalStore(
+    subscribeSharedChallengeTemplates,
+    getSharedChallengeTemplatesVersion,
+    () => 0,
+  );
+  const catalog = tplVersion >= 0 ? getMergedChallengeCatalog() : CHALLENGE_CATALOG;
+  const filtered = catalog.filter((c) =>
     modelFilter === "ALL" ? true : c.model === modelFilter,
   );
 
@@ -180,10 +194,16 @@ export function MarketplacePage() {
 
 export function ChallengeDetailPage() {
   const params = useSearchParams();
+  const tplVersion = useSyncExternalStore(
+    subscribeSharedChallengeTemplates,
+    getSharedChallengeTemplatesVersion,
+    () => 0,
+  );
+  const catalog = tplVersion >= 0 ? getMergedChallengeCatalog() : CHALLENGE_CATALOG;
   const plan =
-    CHALLENGE_CATALOG.find((c) => c.id === params.get("id")) ??
-    CHALLENGE_CATALOG.find((c) => c.popular) ??
-    CHALLENGE_CATALOG[0];
+    catalog.find((c) => c.id === params.get("id")) ??
+    catalog.find((c) => c.popular) ??
+    catalog[0];
 
   return (
     <div className="space-y-6">
@@ -297,7 +317,13 @@ export function ChallengeDetailPage() {
 
 export function ChallengeComparisonPage() {
   const [modelFilter, setModelFilter] = useState<string>("ALL");
-  const rows = CHALLENGE_CATALOG.filter((p) =>
+  const tplVersion = useSyncExternalStore(
+    subscribeSharedChallengeTemplates,
+    getSharedChallengeTemplatesVersion,
+    () => 0,
+  );
+  const catalog = tplVersion >= 0 ? getMergedChallengeCatalog() : CHALLENGE_CATALOG;
+  const rows = catalog.filter((p) =>
     modelFilter === "ALL" ? true : p.model === modelFilter,
   );
 
@@ -393,16 +419,45 @@ export function CheckoutPage() {
     getCheckoutMethodsVersion,
     () => 0,
   );
+  const tplVersion = useSyncExternalStore(
+    subscribeSharedChallengeTemplates,
+    getSharedChallengeTemplatesVersion,
+    () => 0,
+  );
+  const promosVersion = useSyncExternalStore(
+    subscribeSharedPromos,
+    getSharedPromosVersion,
+    () => 0,
+  );
+
+  const catalog = tplVersion >= 0 ? getMergedChallengeCatalog() : CHALLENGE_CATALOG;
+  const isResetMode = params.get("mode") === "reset";
+  const resetAccountId = params.get("accountId") ?? "";
+  const resetAccount = isResetMode
+    ? store.accounts.find((a) => a.id === resetAccountId) ??
+      store.accounts.find((a) => a.status === "breached") ??
+      null
+    : null;
 
   const defaultPopularPlan =
-    CHALLENGE_CATALOG.find((c) => c.popular) ?? CHALLENGE_CATALOG[0];
+    catalog.find((c) => c.popular) ?? catalog[0];
+  const matchedResetPlan = resetAccount
+    ? catalog.find((c) => c.accountSizeUsd === resetAccount.startingBalance) ?? defaultPopularPlan
+    : defaultPopularPlan;
+
   const [planId, setPlanId] = useState(
-    CHALLENGE_CATALOG.some((c) => c.id === params.get("plan"))
-      ? (params.get("plan") as string)
-      : defaultPopularPlan.id,
+    isResetMode && resetAccount
+      ? matchedResetPlan.id
+      : catalog.some((c) => c.id === params.get("plan"))
+        ? (params.get("plan") as string)
+        : defaultPopularPlan.id,
   );
-  const [platform, setPlatform] = useState<TradingPlatformType>("MetaTrader 5");
-  const [coupon, setCoupon] = useState(params.get("promo") ?? "");
+  const [platform, setPlatform] = useState<TradingPlatformType>(
+    resetAccount?.platform ?? "MetaTrader 5",
+  );
+  const [coupon, setCoupon] = useState(
+    params.get("promo") ?? (isResetMode ? "RESET20" : ""),
+  );
   const [affiliateCode, setAffiliateCode] = useState(params.get("ref") ?? "");
   const [currency, setCurrency] = useState("USD");
   const [addonSplit90, setAddonSplit90] = useState(false);
@@ -426,39 +481,56 @@ export function CheckoutPage() {
   const [wireConfirmed, setWireConfirmed] = useState(false);
   const [ewalletEmail, setEwalletEmail] = useState(store.profile.email);
 
-  const plan = CHALLENGE_CATALOG.find((c) => c.id === planId) ?? defaultPopularPlan;
+  const plan = catalog.find((c) => c.id === planId) ?? defaultPopularPlan;
+  const baseProgramPriceUsd =
+    isResetMode && resetAccount
+      ? Number((plan.priceUsd * 0.85).toFixed(2))
+      : plan.priceUsd;
+
   const basePricing = calculateCheckoutBreakdown(
-    plan.priceUsd,
-    {
-      split90: addonSplit90,
-      noTimeLimit: addonNoMinDays,
-      resetProtection: addonResetProtection,
-    },
+    baseProgramPriceUsd,
+    isResetMode
+      ? { split90: false, noTimeLimit: false, resetProtection: false }
+      : {
+          split90: addonSplit90,
+          noTimeLimit: addonNoMinDays,
+          resetProtection: addonResetProtection,
+        },
     coupon,
     affiliateCode,
   );
 
-  // Support Bi-weekly Payouts (+10%) add-on + affiliate custom coupons
-  const biWeeklyAddonUsd = addonBiWeekly ? Number((plan.priceUsd * 0.1).toFixed(2)) : 0;
+  // Support Bi-weekly Payouts (+10%) add-on + shared platform-core coupons + affiliate custom coupons
+  const biWeeklyAddonUsd =
+    !isResetMode && addonBiWeekly ? Number((plan.priceUsd * 0.1).toFixed(2)) : 0;
   const totalAddonsUsd = Number((basePricing.addonsUsd + biWeeklyAddonUsd).toFixed(2));
-  const preDiscountUsd = Number((plan.priceUsd + totalAddonsUsd).toFixed(2));
+  const preDiscountUsd = Number((baseProgramPriceUsd + totalAddonsUsd).toFixed(2));
+  const sharedCoupon =
+    promosVersion >= 0 ? findSharedPromoCoupon(coupon) : undefined;
   const matchedAffiliateCoupon = store.affiliateCoupons.find(
     (c) => c.active && c.code.toUpperCase() === coupon.trim().toUpperCase(),
   );
-  const effectiveDiscountPct =
-    basePricing.discountPct > 0
+  const effectiveDiscountPct = sharedCoupon
+    ? sharedCoupon.discountPct
+    : basePricing.discountPct > 0
       ? basePricing.discountPct
       : matchedAffiliateCoupon
         ? matchedAffiliateCoupon.discountPct
         : 0;
-  const effectiveCouponCode =
-    basePricing.discountPct > 0
+  const effectiveCouponCode = sharedCoupon
+    ? sharedCoupon.code
+    : basePricing.discountPct > 0
       ? basePricing.couponCode
       : matchedAffiliateCoupon
         ? matchedAffiliateCoupon.code
         : null;
   const effectiveDiscountUsd = Number(((preDiscountUsd * effectiveDiscountPct) / 100).toFixed(2));
   const effectiveSubtotalUsd = Number(Math.max(0, preDiscountUsd - effectiveDiscountUsd).toFixed(2));
+
+  const sanctionsCheck = checkGlobalSanctionsMatch({
+    countryCode: store.profile.country,
+    email: store.profile.email,
+  });
 
   const methods = getActiveTraderCheckoutMethods(store.profile.tenantId, {
     currency,
@@ -518,6 +590,14 @@ export function CheckoutPage() {
 
   const handleCheckout = (e: React.FormEvent) => {
     e.preventDefault();
+    if (sanctionsCheck.blocked) {
+      toast({
+        title: "Checkout blocked by Platform Sanctions",
+        description: sanctionsCheck.reason,
+        variant: "destructive",
+      });
+      return;
+    }
     if (!chosenMethod) {
       toast({
         title: "No checkout method available",
@@ -555,13 +635,34 @@ export function CheckoutPage() {
       });
       return;
     }
+    const paymentLabel =
+      paymentKind === "crypto"
+        ? `${chosenMethod.displayLabel} · ${cryptoNetwork}`
+        : chosenMethod.displayLabel;
+
+    if (isResetMode && resetAccount) {
+      const resetRes = completeResetCheckout({
+        accountId: resetAccount.id,
+        paymentMethodLabel: paymentLabel,
+        amountPaidUsd: finalTotal,
+        discountCode: effectiveCouponCode ?? undefined,
+      });
+      if (!resetRes) {
+        toast({ title: "Could not locate breached account", variant: "destructive" });
+        return;
+      }
+      toast({
+        title: `Reset Order ${resetRes.purchase.orderNumber} completed`,
+        description: `Account ${resetRes.account.id} restored to $${resetRes.account.startingBalance.toLocaleString()} Phase 1.`,
+      });
+      router.push(`/purchase-completed?order=${resetRes.purchase.orderNumber}`);
+      return;
+    }
+
     const result = completeChallengePurchase({
       challengeId: plan.id,
       platform,
-      paymentMethodLabel:
-        paymentKind === "crypto"
-          ? `${chosenMethod.displayLabel} · ${cryptoNetwork}`
-          : chosenMethod.displayLabel,
+      paymentMethodLabel: paymentLabel,
       amountPaidUsd: finalTotal,
       discountCode: effectiveCouponCode ?? undefined,
       affiliateCode: basePricing.affiliateCode ?? undefined,
@@ -582,25 +683,55 @@ export function CheckoutPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Challenge Checkout"
-        description="Configure your trading platform and complete payment using rails enabled by your prop firm."
+        title={isResetMode && resetAccount ? `Discounted Account Reset · ${resetAccount.id}` : "Challenge Checkout"}
+        description={
+          isResetMode && resetAccount
+            ? `Restore ${resetAccount.programName} (${resetAccount.id}) to starting balance with your reset discount.`
+            : "Configure your trading platform and complete payment using rails enabled by your prop firm."
+        }
       />
+
+      {sanctionsCheck.blocked ? (
+        <div className="flex items-start gap-2.5 rounded-xl border border-destructive/40 bg-destructive/10 p-4 text-xs text-destructive">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+          <div>
+            <div className="font-semibold">Sanctions Compliance Hold</div>
+            <p className="mt-0.5">{sanctionsCheck.reason}</p>
+          </div>
+        </div>
+      ) : null}
+
+      {isResetMode && resetAccount ? (
+        <Card className="border-primary/40 bg-primary/5">
+          <CardHeader className="pb-2">
+            <CardTitle className="flex items-center gap-2 text-base">
+              <RotateCcw className="h-4 w-4 text-primary" />
+              Discounted Account Reset — {resetAccount.id} ({resetAccount.programName})
+            </CardTitle>
+            <CardDescription>
+              Restores balance &amp; equity to {formatUsd(resetAccount.startingBalance)}, clears breach status, and retains your {resetAccount.platform} login (#{resetAccount.loginId}).
+            </CardDescription>
+          </CardHeader>
+        </Card>
+      ) : null}
 
       <form onSubmit={handleCheckout} className="grid gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">1. Challenge &amp; Trading Platform</CardTitle>
+              <CardTitle className="text-base">
+                {isResetMode && resetAccount ? "1. Reset Configuration" : "1. Challenge & Trading Platform"}
+              </CardTitle>
             </CardHeader>
             <CardContent className="grid gap-4 sm:grid-cols-3">
               <div className="min-w-0 space-y-1.5">
                 <Label>Program Tier</Label>
-                <Select value={plan.id} onValueChange={setPlanId}>
+                <Select value={plan.id} onValueChange={setPlanId} disabled={Boolean(isResetMode && resetAccount)}>
                   <SelectTrigger className="w-full truncate">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {CHALLENGE_CATALOG.map((c) => (
+                    {catalog.map((c) => (
                       <SelectItem key={c.id} value={c.id}>
                         {c.name} (${c.priceUsd})
                       </SelectItem>
@@ -1044,8 +1175,10 @@ export function CheckoutPage() {
             </div>
             <div className="space-y-2 border-t pt-3 text-sm">
               <div className="flex justify-between">
-                <span className="text-muted-foreground">Program Fee</span>
-                <span className="font-mono tabular-nums">${plan.priceUsd.toFixed(2)}</span>
+                <span className="text-muted-foreground">
+                  {isResetMode && resetAccount ? "Discounted Reset Base Fee" : "Program Fee"}
+                </span>
+                <span className="font-mono tabular-nums">${baseProgramPriceUsd.toFixed(2)}</span>
               </div>
               {totalAddonsUsd > 0 ? (
                 <div className="flex justify-between text-muted-foreground">
@@ -1073,10 +1206,12 @@ export function CheckoutPage() {
             <Button
               type="submit"
               className="w-full"
-              disabled={!chosenMethod || kycCheckoutGate || !eSignValid || !paymentStepValid}
+              disabled={sanctionsCheck.blocked || !chosenMethod || kycCheckoutGate || !eSignValid || !paymentStepValid}
             >
               <ShieldCheck className="mr-1.5 h-4 w-4" />
-              Complete Purchase (${finalTotal.toFixed(2)})
+              {isResetMode && resetAccount
+                ? `Complete Account Reset ($${finalTotal.toFixed(2)})`
+                : `Complete Purchase ($${finalTotal.toFixed(2)})`}
             </Button>
           </CardContent>
         </Card>

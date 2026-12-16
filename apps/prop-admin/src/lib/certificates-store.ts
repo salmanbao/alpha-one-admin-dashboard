@@ -1,3 +1,4 @@
+import { emitLifecycle } from "@pfaas/lifecycle";
 import {
   BUILTIN_CERT_FONTS,
   computeCertFingerprint,
@@ -544,6 +545,22 @@ export function issuePropCertificate(
   };
 
   writeState({ ...state, issued: [cert, ...state.issued] });
+  emitLifecycle({
+    entity: { kind: "certificate", id: cert.id },
+    name: "certificate.issued",
+    actor: "prop-admin",
+    key: `cert-issued:${cert.id}`,
+    payload: {
+      certificateId: cert.id,
+      verificationCode: cert.verificationCode,
+      certType: cert.certType,
+      traderName: cert.traderName,
+      traderEmail: cert.traderEmail,
+      accountId: cert.accountId,
+      metricDisplay: cert.metricDisplay,
+      issuedBy: cert.issuedBy,
+    },
+  });
   return { ok: true, certificate: cert };
 }
 
@@ -610,6 +627,20 @@ export function revokePropCertificate(
   writeState({
     ...state,
     issued: state.issued.map((c) => (c.id === id ? updated : c)),
+  });
+  emitLifecycle({
+    entity: { kind: "certificate", id: updated.id },
+    name: "certificate.revoked",
+    actor: "prop-admin",
+    key: `cert-revoked:${updated.id}:${updated.revokedAt}`,
+    payload: {
+      certificateId: updated.id,
+      verificationCode: updated.verificationCode,
+      traderName: updated.traderName,
+      traderEmail: updated.traderEmail,
+      reason: updated.revokedReason,
+      revokedBy: actor,
+    },
   });
   return { ok: true, certificate: updated };
 }

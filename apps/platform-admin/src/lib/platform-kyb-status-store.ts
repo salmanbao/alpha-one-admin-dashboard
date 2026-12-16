@@ -39,6 +39,8 @@ export interface TenantKybCase {
   uboOwnershipPct?: number;
   contactEmail?: string;
   documents?: KybDocumentUpload[];
+  /** Tenant ID registered in tenant-store upon KYB approval. */
+  provisionedTenantId?: string;
 }
 
 export type RolloutStage = "canary" | "staged" | "ga" | "rolled_back";
@@ -110,13 +112,7 @@ export interface PlatformKybStatusState {
 
 const STORAGE_KEY = "pfaas:platform-admin:kyb-rollout-status:v1";
 
-export const PLATFORM_TENANT_OPTIONS = [
-  { id: "tnt-apex", name: "Apex Funded Markets" },
-  { id: "tnt-nordic", name: "Nordic Capital Prop" },
-  { id: "tnt-gulf", name: "Gulf Horizon Trading" },
-  { id: "tnt-atlas", name: "Atlas Quant Desk" },
-  { id: "tnt-meridian", name: "Meridian Futures Group" },
-] as const;
+// Tenant options are sourced live from `@/lib/platform/tenant-store` (`useTenants` / `readTenants`).
 
 export function createSeedPlatformKybStatusState(): PlatformKybStatusState {
   return {
@@ -688,6 +684,12 @@ export function decideTenantKyb(
     reason: string;
     actor: string;
     now?: string;
+    /** Document IDs explicitly marked rejected when requesting updated docs. */
+    rejectedDocIds?: string[];
+    /** Rejection note attached to each rejected document. */
+    docRejectionReason?: string;
+    /** Provisioned tenant ID stored when KYB is approved. */
+    provisionedTenantId?: string;
   },
 ): PlatformKybStatusState {
   const reason = validateReason(input.reason);
@@ -696,24 +698,47 @@ export function decideTenantKyb(
   if (!target) {
     throw new Error(`KYB case ${input.caseId} not found.`);
   }
-  const nextCases = state.kybCases.map((c) =>
-    c.id === input.caseId
-      ? {
-          ...c,
-          status: input.decision,
-          uboVerified: input.decision === "approved" ? true : c.uboVerified,
-          paymentUnderwritingStatus:
-            input.decision === "approved"
-              ? ("approved" as const)
-              : input.decision === "docs_requested"
-                ? ("pending_docs" as const)
-                : c.paymentUnderwritingStatus,
-          updatedAt: now,
-          updatedBy: input.actor,
-          lastDecisionNote: reason,
-        }
-      : c,
-  );
+  const rejectedSet = new Set(input.rejectedDocIds ?? []);
+  const docReason = (input.docRejectionReason ?? "").trim() || reason;
+
+  const nextCases = state.kybCases.map((c) => {
+    if (c.id !== input.caseId) return c;
+    let nextDocs = c.documents;
+    if (Array.isArray(c.documents) && c.documents.length > 0) {
+      if (input.decision === "docs_requested" && rejectedSet.size > 0) {
+        nextDocs = c.documents.map((doc) =>
+          rejectedSet.has(doc.id)
+            ? { ...doc, status: "rejected" as const, rejectionReason: docReason }
+            : doc,
+        );
+      } else if (input.decision === "approved") {
+        nextDocs = c.documents.map((doc) => {
+          const { rejectionReason: _removed, ...rest } = doc;
+          void _removed;
+          return { ...rest, status: "verified" as const };
+        });
+      }
+    }
+    return {
+      ...c,
+      status: input.decision,
+      uboVerified: input.decision === "approved" ? true : c.uboVerified,
+      paymentUnderwritingStatus:
+        input.decision === "approved"
+          ? ("approved" as const)
+          : input.decision === "docs_requested"
+            ? ("pending_docs" as const)
+            : c.paymentUnderwritingStatus,
+      documents: nextDocs,
+      provisionedTenantId:
+        input.decision === "approved"
+          ? (input.provisionedTenantId ?? c.provisionedTenantId ?? c.tenantId)
+          : c.provisionedTenantId,
+      updatedAt: now,
+      updatedBy: input.actor,
+      lastDecisionNote: reason,
+    };
+  });
   const entry: GovernanceAuditEntry = {
     id: `AUD-${Date.now()}`,
     domain: "kyb",

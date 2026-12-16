@@ -2,11 +2,12 @@
 
 import { useEffect, useState } from "react";
 import type { Payout } from "@/lib/platform/mock-data";
-import { payouts as seedPayouts } from "@/lib/platform/mock-data";
+import { payouts as seedPayouts, traders as seedTraders } from "@/lib/platform/mock-data";
 import { setNavBadge } from "@/lib/platform/nav-badges";
 import { recordAudit } from "@/lib/audit";
 import { getAmlCase, getAmlHoldCaseForTrader, useAmlVersion } from "@/modules/risk/aml-store";
 import { payoutFraudBlock, useFraudVersion } from "@/lib/payout-fraud-store";
+import { checkBlacklistMatch, type BlacklistMatchResult } from "@/lib/kyc-blacklist-store";
 import { loadDemoState, saveDemoState } from "@/lib/platform/demo-persistence";
 import { demoPayoutsSchema } from "@/lib/platform/validation";
 import { emitLifecycle } from "@pfaas/lifecycle";
@@ -65,6 +66,18 @@ export function payoutAmlBlock(reference: string): PayoutAmlBlock | null {
 export type PayoutDecisionResult =
   | { ok: true; cached?: boolean; }
   | { ok: false; reason: string; caseId: string; cached?: boolean; };
+
+/** Active Sanctions / Blacklist match blocking a payout, or null when clear. */
+export function payoutBlacklistBlock(reference: string): BlacklistMatchResult & { traderId?: string } {
+  const p = seedPayouts.find((x) => x.reference === reference) ?? findCrossAppPayout(reference);
+  if (!p) return { matched: false };
+  const trader = seedTraders.find((t) => t.id === p.traderId);
+  const res = checkBlacklistMatch({
+    email: trader?.email,
+    country: trader?.country,
+  });
+  return { ...res, traderId: p.traderId };
+}
 
 /** Pending payouts a case's hold currently freezes (AML case detail shows these). */
 export function payoutsHeldByCase(caseId: string): Payout[] {
@@ -131,7 +144,7 @@ export function applyPayoutDecision(
   // R7 — Idempotency key: every decision can carry a `clientIdempotencyKey` to
   // make the write-idempotent; repeated calls with the same key return the
   // existing decision without re-auditing or re-emitting.
-  opts?: { reason?: string; automated?: boolean; ruleId?: string; providerTransactionId?: string; operatorName?: string; clientIdempotencyKey?: string },
+  opts?: { reason?: string; complianceOverrideReason?: string; automated?: boolean; ruleId?: string; providerTransactionId?: string; operatorName?: string; clientIdempotencyKey?: string },
 ): PayoutDecisionResult {
   // Fixture payout, or a cross-app intake row (R2-W3-01) — the audit entry
   // must name the real trader/amount for either source.
@@ -143,6 +156,27 @@ export function applyPayoutDecision(
   // that would move money (approve / process / pay), whichever surface it
   // originates from — single row, review panel, queue widget or batch.
   if (decision === "approved" || decision === "processing" || decision === "paid") {
+    const bl = payoutBlacklistBlock(reference);
+    if (bl.matched && !opts?.complianceOverrideReason?.trim()) {
+      const reason = `Sanctions / Blacklist Match: ${bl.reason ?? "Blocked identity or jurisdiction"}`;
+      recordAudit({
+        action: "Payout decision blocked by Sanctions / Blacklist",
+        entity: "payout",
+        entityId: reference,
+        summary: `${who} — ${amount} (${decision}) blocked: ${reason}`,
+        severity: "warning",
+      });
+      return { ok: false, reason, caseId: "SANCTIONS-MATCH" };
+    }
+    if (bl.matched && opts?.complianceOverrideReason?.trim()) {
+      recordAudit({
+        action: "Payout Sanctions / Blacklist compliance override",
+        entity: "payout",
+        entityId: reference,
+        summary: `${who} — ${amount} override: ${opts.complianceOverrideReason.trim()}`,
+        severity: "warning",
+      });
+    }
     const block = payoutAmlBlock(reference);
     if (block) {
       const reason = `${block.caseId} — ${block.typology} (${block.risk} risk)`;

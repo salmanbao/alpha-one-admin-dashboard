@@ -46,7 +46,14 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const profileRef = useRef<HTMLDivElement>(null);
   const [profileOpen, setProfileOpen] = useState(false);
-  const [dark, setDark] = useState(false);
+  const [dark, setDark] = useState(() => {
+    if (typeof window === "undefined") return false;
+    try {
+      return localStorage.getItem(THEME_KEY) === "dark";
+    } catch {
+      return false;
+    }
+  });
 
   useEffect(() => {
     function onClick(e: MouseEvent) {
@@ -58,15 +65,10 @@ export function AppShell({ children }: { children: ReactNode }) {
     return () => document.removeEventListener("mousedown", onClick);
   }, []);
 
-  // Restore stored theme preference after mount (html has suppressHydrationWarning)
+  // Sync theme class with document root
   useEffect(() => {
-    const stored = localStorage.getItem(THEME_KEY);
-    const isDark = stored === "dark";
-    setDark(isDark);
-    if (isDark) {
-      document.documentElement.classList.add("dark");
-    }
-  }, []);
+    document.documentElement.classList.toggle("dark", dark);
+  }, [dark]);
 
   const toggleDark = () => {
     const next = !dark;

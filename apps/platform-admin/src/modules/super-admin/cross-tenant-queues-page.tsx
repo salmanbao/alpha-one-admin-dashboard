@@ -22,11 +22,21 @@ import { DataTable, type Column } from "@/components/platform/data-table";
 import { Badge } from "@/components/ui/badge";
 import { StatusBadge } from "@/components/platform/status";
 import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
+import { exportToCsv } from "@/lib/platform/export-utils";
+import { recordAudit } from "@/lib/platform/console-store";
+import { toast } from "@/hooks/use-toast";
+import {
   getTenantKyc,
   getTenantPayouts,
   getTenantBreaches,
   getTenantTickets,
-  getTenantTraders,
 } from "@/lib/platform/mock-data";
 import type { TenantContext } from "@/lib/platform/types";
 import {
@@ -36,6 +46,9 @@ import {
   Wallet,
   AlertTriangle,
   ArrowUpRight,
+  Download,
+  Headphones,
+  Siren,
 } from "lucide-react";
 import { computeOldestQueueAgeHours, formatAgeHours } from "@/lib/platform/dashboard-flow-helpers";
 import { cn } from "@/lib/utils";
@@ -59,8 +72,9 @@ interface QueueRow {
 }
 
 export function CrossTenantQueuesPage() {
-  const { navigate, router } = usePlatform();
+  const { user, navigate, router } = usePlatform();
   const tenants = useTenants();
+  const [selectedQueueRow, setSelectedQueueRow] = useState<QueueRow | null>(null);
 
   // Deep-link params — hub queue buttons + attention items pass
   // `?queue=<kyc|payouts|risk|support>` and optional `?tenant=<id>`.
@@ -302,16 +316,58 @@ export function CrossTenantQueuesPage() {
     };
   }, [queueFilter]);
 
+  const handleExportCsv = () => {
+    exportToCsv(
+      rows,
+      [
+        { key: "tenant", header: "Tenant", value: (r) => r.tenant.name },
+        { key: "plan", header: "Plan", value: (r) => r.tenant.plan },
+        { key: "kyc", header: "KYC Pending", value: (r) => r.kyc },
+        { key: "risk", header: "Risk Open", value: (r) => r.risk },
+        { key: "payouts", header: "Payouts Pending", value: (r) => r.payouts },
+        { key: "support", header: "Support Open", value: (r) => r.support },
+        { key: "total", header: "Total Backlog", value: (r) => r.total },
+        { key: "oldestHours", header: "Oldest Age (h)", value: (r) => r.oldestAge ?? 0 },
+        { key: "sla", header: "SLA Status", value: (r) => (r.slaBreached ? "Breached" : "OK") },
+      ],
+      `cross-tenant-queues-${new Date().toISOString().slice(0, 10)}.csv`,
+    );
+    toast({
+      title: "Queue report exported",
+      description: `Exported ${rows.length} tenant queue snapshots to CSV.`,
+    });
+  };
+
+  const handleEscalateTenantQueue = (row: QueueRow) => {
+    recordAudit({
+      actor: user.name,
+      action: "queues.sla_escalated",
+      target: row.tenant.id,
+      tenantId: row.tenant.id,
+      severity: row.slaBreached ? "critical" : "warning",
+      detail: `Escalated queue backlog for ${row.tenant.name} (KYC=${row.kyc}, Risk=${row.risk}, Payouts=${row.payouts}, Support=${row.support}; oldest=${row.oldestAge != null ? formatAgeHours(row.oldestAge) : "n/a"}).`,
+    });
+    toast({
+      title: "Queue backlog escalated",
+      description: `Escalated ${row.tenant.name}'s ${row.total} open items to Platform Ops on-call.`,
+    });
+  };
+
   return (
     <Page>
       <PageHeader
         title="Cross-Tenant Queue Overview"
-        description="Monitor KYC, risk, payout and support queues across all tenants. Click any tenant row or payout count to triage."
+        description="Monitor KYC, risk, payout and support queues across all tenants. Click any tenant row to inspect aging breakdown or escalate."
         icon={Inbox}
         actions={
-          <Button size="sm" variant="outline" onClick={() => navigate("payout-operations")}>
-            Payout Operations <ArrowUpRight className="ml-1 h-3.5 w-3.5" />
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button size="sm" variant="outline" onClick={handleExportCsv} disabled={rows.length === 0}>
+              <Download className="mr-1.5 h-3.5 w-3.5" /> Export CSV
+            </Button>
+            <Button size="sm" variant="outline" onClick={() => navigate("payout-operations")}>
+              Payout Operations <ArrowUpRight className="ml-1 h-3.5 w-3.5" />
+            </Button>
+          </div>
         }
       />
       <PageContent>
@@ -412,9 +468,7 @@ export function CrossTenantQueuesPage() {
               pageSize={10}
               searchableText={(r) => `${r.tenant.name} ${r.tenant.plan}`}
               searchPlaceholder="Search tenants by name or plan…"
-              onRowClick={(row) =>
-                navigate("tenant-detail", { id: row.tenant.id })
-              }
+              onRowClick={(row) => setSelectedQueueRow(row)}
             />
           </CardContent>
         </Card>
@@ -492,6 +546,102 @@ export function CrossTenantQueuesPage() {
           </ul>
         </div>
       </PageContent>
+
+      {/* Queue Aging Drill-Down Sheet */}
+      <Sheet open={Boolean(selectedQueueRow)} onOpenChange={(o) => !o && setSelectedQueueRow(null)}>
+        <SheetContent className="sm:max-w-md overflow-y-auto">
+          {selectedQueueRow ? (
+            <>
+              <SheetHeader>
+                <SheetTitle>{selectedQueueRow.tenant.name} — Queue Aging</SheetTitle>
+                <SheetDescription className="capitalize">
+                  {selectedQueueRow.tenant.plan} plan · {selectedQueueRow.total} pending item(s) ·{" "}
+                  {selectedQueueRow.slaBreached ? "SLA Breached" : "Within SLA"}
+                </SheetDescription>
+              </SheetHeader>
+              <div className="mt-5 space-y-4">
+                <div className="grid grid-cols-2 gap-2.5 text-xs">
+                  <div className="rounded-md border p-3">
+                    <p className="text-muted-foreground">KYC Pending</p>
+                    <p className="mt-1 font-mono text-base font-semibold tabular-nums">{selectedQueueRow.kyc}</p>
+                  </div>
+                  <div className="rounded-md border p-3">
+                    <p className="text-muted-foreground">Risk Breaches</p>
+                    <p className="mt-1 font-mono text-base font-semibold tabular-nums">{selectedQueueRow.risk}</p>
+                  </div>
+                  <div className="rounded-md border p-3">
+                    <p className="text-muted-foreground">Payouts Pending</p>
+                    <p className="mt-1 font-mono text-base font-semibold tabular-nums">{selectedQueueRow.payouts}</p>
+                  </div>
+                  <div className="rounded-md border p-3">
+                    <p className="text-muted-foreground">Support Tickets</p>
+                    <p className="mt-1 font-mono text-base font-semibold tabular-nums">{selectedQueueRow.support}</p>
+                  </div>
+                </div>
+
+                <div className="rounded-md border bg-muted/30 p-3 text-xs space-y-1">
+                  <div className="flex items-center justify-between">
+                    <span className="text-muted-foreground">Oldest Item Age</span>
+                    <span className="font-mono font-semibold">
+                      {selectedQueueRow.oldestAge != null ? formatAgeHours(selectedQueueRow.oldestAge) : "—"}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-muted-foreground">SLA Baseline</span>
+                    <span className="font-mono">24h payout / triage SLA</span>
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <Button
+                    size="sm"
+                    variant="destructive"
+                    className="w-full justify-start"
+                    onClick={() => handleEscalateTenantQueue(selectedQueueRow)}
+                  >
+                    <Siren className="mr-2 h-4 w-4" /> Escalate Queue Backlog to On-Call
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="w-full justify-start"
+                    onClick={() => {
+                      const id = selectedQueueRow.tenant.id;
+                      setSelectedQueueRow(null);
+                      navigate("payout-operations", { tenant: id });
+                    }}
+                  >
+                    <Wallet className="mr-2 h-4 w-4" /> Jump to Payout Operations
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="w-full justify-start"
+                    onClick={() => {
+                      setSelectedQueueRow(null);
+                      navigate("support-assist");
+                    }}
+                  >
+                    <Headphones className="mr-2 h-4 w-4" /> Open Support Assist
+                  </Button>
+                </div>
+              </div>
+              <SheetFooter className="mt-6">
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    const id = selectedQueueRow.tenant.id;
+                    setSelectedQueueRow(null);
+                    navigate("tenant-detail", { id });
+                  }}
+                >
+                  Open Tenant Detail <ArrowUpRight className="ml-1 h-3.5 w-3.5" />
+                </Button>
+              </SheetFooter>
+            </>
+          ) : null}
+        </SheetContent>
+      </Sheet>
     </Page>
   );
 }

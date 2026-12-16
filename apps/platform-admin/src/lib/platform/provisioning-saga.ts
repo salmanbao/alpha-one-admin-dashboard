@@ -302,8 +302,28 @@ function runNext(jobId: string) {
 
   const next = job.steps.find((s) => s.state === "pending");
   if (!next) {
-    // All steps done → completed.
+    // All steps done → completed, and advance the tenant to "onboarding" directly
+    // inside the store timer so navigating away never leaves a tenant stuck in "provisioning".
     updateJob(jobId, (j) => ({ ...j, state: "completed", completedAt: Date.now() }));
+    updateTenant(job.tenantId, {
+      status: "onboarding",
+      statusHistory: [
+        {
+          status: "onboarding",
+          at: new Date().toISOString(),
+          by: "provisioning-saga",
+          reason: `Provisioning saga ${job.id} completed all steps`,
+        },
+      ],
+    });
+    recordAudit({
+      actor: "Provisioning Saga",
+      action: "tenant.provisioning_completed",
+      target: job.tenantId,
+      tenantId: job.tenantId,
+      severity: "info",
+      detail: `Provisioning job ${job.id} completed for ${job.tenantName}; tenant transitioned to onboarding.`,
+    });
     return;
   }
 
@@ -347,6 +367,7 @@ function runNext(jobId: string) {
             : s,
         ),
       }));
+      updateTenant(current.tenantId, { status: "provisioning_failed" });
       return;
     }
 

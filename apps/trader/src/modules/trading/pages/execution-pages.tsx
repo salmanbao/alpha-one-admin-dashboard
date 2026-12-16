@@ -2,11 +2,12 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   Activity,
   AlertTriangle,
   ArrowDownUp,
+  Award,
   BookOpen,
   CandlestickChart,
   Download,
@@ -17,6 +18,7 @@ import {
   RefreshCw,
   RotateCcw,
   Search,
+  ShieldAlert,
   SlidersHorizontal,
   Zap,
 } from "lucide-react";
@@ -52,6 +54,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Slider } from "@/components/ui/slider";
 import {
   Table,
   TableBody,
@@ -63,8 +66,10 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import {
   ECONOMIC_CALENDAR_EVENTS,
+  addJournalEntry,
   cancelPendingOrder,
   closeAllAccountPositions,
+  dismissLifecycleAlert,
   fillPendingOrderNow,
   flattenAllPositions,
   getActiveAccount,
@@ -72,6 +77,7 @@ import {
   partialClosePosition,
   partialClosePositionPercent,
   placeSimulatedOrder,
+  promoteEvaluationAccount,
   simulateMarketTick,
   updatePositionLevels,
   updatePositionStops,
@@ -982,74 +988,135 @@ export function TradeHistoryPage({ titleOverride }: { titleOverride?: string }) 
 
       <Card>
         <CardContent className="pt-4">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Ticket</TableHead>
-                <TableHead>Symbol</TableHead>
-                <TableHead>Side</TableHead>
-                <TableHead>Lots</TableHead>
-                <TableHead>Entry → Exit</TableHead>
-                <TableHead>Setup</TableHead>
-                <TableHead className="text-right">R-Mult</TableHead>
-                <TableHead className="text-right">Net P&L</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {filtered.map((t) => (
-                <TableRow key={t.id}>
-                  <TableCell className="font-mono text-xs">{t.id}</TableCell>
-                  <TableCell className="font-mono font-semibold">{t.symbol}</TableCell>
-                  <TableCell className="text-xs font-semibold">
-                    <span className={t.side === "BUY" ? "text-emerald-700 dark:text-emerald-400" : "text-destructive"}>
-                      {t.side}
-                    </span>
-                  </TableCell>
-                  <TableCell className="font-mono tabular-nums">{t.lots.toFixed(2)}</TableCell>
-                  <TableCell className="font-mono text-xs tabular-nums">
-                    {t.entryPrice} → {t.exitPrice}
-                  </TableCell>
-                  <TableCell className="text-xs text-muted-foreground">{t.setupTag}</TableCell>
-                  <TableCell className="text-right font-mono text-xs tabular-nums">
-                    {typeof t.rMultiple === "number"
-                      ? `${t.rMultiple >= 0 ? "+" : ""}${t.rMultiple.toFixed(2)}R`
-                      : "—"}
-                  </TableCell>
-                  <TableCell
-                    className={`text-right font-mono font-semibold tabular-nums ${
-                      t.netPnl >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-destructive"
-                    }`}
-                  >
-                    {formatUsd(t.netPnl, true)}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <div className="flex justify-end gap-1.5">
-                      <Button variant="ghost" size="sm" asChild>
-                        <Link href={`/trading-journal?tradeId=${t.id}`}>
-                          <BookOpen className="mr-1 h-3 w-3" />
-                          Journal
-                        </Link>
-                      </Button>
-                      <Button variant="ghost" size="sm" asChild>
-                        <Link href={`/trade-detail?id=${t.id}`}>
-                          Detail
-                          <ExternalLink className="ml-1 h-3 w-3" />
-                        </Link>
-                      </Button>
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))}
-              {filtered.length === 0 ? (
+          <div className="hidden md:block">
+            <Table>
+              <TableHeader>
                 <TableRow>
-                  <TableCell colSpan={9} className="py-8 text-center text-sm text-muted-foreground">
-                    No closed trades match your active filters.
-                  </TableCell>
+                  <TableHead>Ticket</TableHead>
+                  <TableHead>Symbol</TableHead>
+                  <TableHead>Side</TableHead>
+                  <TableHead>Lots</TableHead>
+                  <TableHead>Entry → Exit</TableHead>
+                  <TableHead>Setup</TableHead>
+                  <TableHead className="text-right">R-Mult</TableHead>
+                  <TableHead className="text-right">Net P&L</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
-              ) : null}
-            </TableBody>
-          </Table>
+              </TableHeader>
+              <TableBody>
+                {filtered.map((t) => (
+                  <TableRow key={t.id}>
+                    <TableCell className="font-mono text-xs">{t.id}</TableCell>
+                    <TableCell className="font-mono font-semibold">{t.symbol}</TableCell>
+                    <TableCell className="text-xs font-semibold">
+                      <span className={t.side === "BUY" ? "text-emerald-700 dark:text-emerald-400" : "text-destructive"}>
+                        {t.side}
+                      </span>
+                    </TableCell>
+                    <TableCell className="font-mono tabular-nums">{t.lots.toFixed(2)}</TableCell>
+                    <TableCell className="font-mono text-xs tabular-nums">
+                      {t.entryPrice} → {t.exitPrice}
+                    </TableCell>
+                    <TableCell className="text-xs text-muted-foreground">{t.setupTag}</TableCell>
+                    <TableCell className="text-right font-mono text-xs tabular-nums">
+                      {typeof t.rMultiple === "number"
+                        ? `${t.rMultiple >= 0 ? "+" : ""}${t.rMultiple.toFixed(2)}R`
+                        : "—"}
+                    </TableCell>
+                    <TableCell
+                      className={`text-right font-mono font-semibold tabular-nums ${
+                        t.netPnl >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-destructive"
+                      }`}
+                    >
+                      {formatUsd(t.netPnl, true)}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <div className="flex justify-end gap-1.5">
+                        <Button variant="ghost" size="sm" asChild>
+                          <Link href={`/trading-journal?tradeId=${t.id}`}>
+                            <BookOpen className="mr-1 h-3 w-3" />
+                            Journal
+                          </Link>
+                        </Button>
+                        <Button variant="ghost" size="sm" asChild>
+                          <Link href={`/trade-detail?id=${t.id}`}>
+                            Detail
+                            <ExternalLink className="ml-1 h-3 w-3" />
+                          </Link>
+                        </Button>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))}
+                {filtered.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={9} className="py-8 text-center text-sm text-muted-foreground">
+                      No closed trades match your active filters.
+                    </TableCell>
+                  </TableRow>
+                ) : null}
+              </TableBody>
+            </Table>
+          </div>
+
+          <div className="space-y-3 md:hidden">
+            {filtered.length === 0 ? (
+              <p className="py-8 text-center text-sm text-muted-foreground">
+                No closed trades match your active filters.
+              </p>
+            ) : (
+              filtered.map((t) => (
+                <div
+                  key={t.id}
+                  className="space-y-2 rounded-xl border border-border/80 bg-muted/20 p-3.5 text-xs"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono text-sm font-semibold">{t.symbol}</span>
+                      <span
+                        className={`font-semibold ${
+                          t.side === "BUY" ? "text-emerald-700 dark:text-emerald-400" : "text-destructive"
+                        }`}
+                      >
+                        {t.side} · {t.lots.toFixed(2)}L
+                      </span>
+                    </div>
+                    <span
+                      className={`font-mono text-sm font-semibold tabular-nums ${
+                        t.netPnl >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-destructive"
+                      }`}
+                    >
+                      {formatUsd(t.netPnl, true)}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-1.5 font-mono text-[11px] text-muted-foreground tabular-nums">
+                    <div>
+                      Ticket: <span className="text-foreground">{t.id}</span>
+                    </div>
+                    <div className="text-right">
+                      {typeof t.rMultiple === "number"
+                        ? `${t.rMultiple >= 0 ? "+" : ""}${t.rMultiple.toFixed(2)}R`
+                        : "—"}
+                    </div>
+                    <div className="col-span-2">
+                      {t.entryPrice} → {t.exitPrice} · {t.setupTag}
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-end gap-1.5 border-t border-border/60 pt-2">
+                    <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" asChild>
+                      <Link href={`/trading-journal?tradeId=${t.id}`}>Journal</Link>
+                    </Button>
+                    <Button variant="outline" size="sm" className="h-7 px-2 text-xs" asChild>
+                      <Link href={`/trade-replay?id=${t.id}`}>Replay</Link>
+                    </Button>
+                    <Button variant="outline" size="sm" className="h-7 px-2 text-xs" asChild>
+                      <Link href={`/trade-detail?id=${t.id}`}>Detail</Link>
+                    </Button>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
         </CardContent>
       </Card>
     </div>
@@ -1146,85 +1213,381 @@ export function TradeDetailPage() {
 export function TradeReplayPage() {
   const store = useTraderStore();
   const params = useSearchParams();
+  const { toast } = useToast();
   const id = params.get("id");
   const trade = store.closedTrades.find((t) => t.id === id) ?? store.closedTrades[0];
-  const [step, setStep] = useState(2);
+  const [barIndex, setBarIndex] = useState(4);
+  const [playing, setPlaying] = useState(false);
+  const [speed, setSpeed] = useState<1 | 2 | 4>(1);
+  const [quickJournalSaved, setQuickJournalSaved] = useState(false);
 
-  if (!trade) {
+  const TOTAL_BARS = 20;
+  const ENTRY_BAR = 3;
+  const EXIT_BAR = 17;
+
+  const replayBars = useMemo(() => {
+    if (!trade) return [];
+    const dec = getSymbolDecimals(trade.symbol);
+    const pip = getSymbolPipStep(trade.symbol);
+    const seed = trade.id.split("").reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
+    const move = trade.exitPrice - trade.entryPrice;
+    const absMove = Math.max(pip * 8, Math.abs(move));
+    const dir = trade.side === "BUY" ? 1 : -1;
+    const bars: Array<{ bar: number; o: number; h: number; l: number; c: number; label: string }> = [];
+
+    let prev = Number((trade.entryPrice - dir * absMove * 0.28).toFixed(dec));
+    for (let i = 0; i < TOTAL_BARS; i += 1) {
+      let close = prev;
+      if (i < ENTRY_BAR) {
+        const t = (i + 1) / ENTRY_BAR;
+        const jitter = Math.sin((i + seed) * 1.4) * absMove * 0.09;
+        close = trade.entryPrice - dir * absMove * 0.28 * (1 - t) + jitter;
+      } else if (i === ENTRY_BAR) {
+        close = trade.entryPrice;
+      } else if (i < EXIT_BAR) {
+        const progress = (i - ENTRY_BAR) / (EXIT_BAR - ENTRY_BAR);
+        const pull = Math.sin(progress * Math.PI * 2.1 + (seed % 5)) * absMove * 0.22;
+        close = trade.entryPrice + move * progress + pull;
+      } else if (i === EXIT_BAR) {
+        close = trade.exitPrice;
+      } else {
+        const post = (i - EXIT_BAR) * 0.08 * move;
+        close = trade.exitPrice + post + Math.cos(i + seed) * absMove * 0.05;
+      }
+
+      const o = Number(prev.toFixed(dec));
+      const c = Number(close.toFixed(dec));
+      const wickScale = absMove * (0.07 + (Math.abs(Math.sin(i * 1.9 + seed)) * 0.06));
+      const h = Number((Math.max(o, c) + wickScale).toFixed(dec));
+      const l = Number((Math.min(o, c) - wickScale).toFixed(dec));
+      const label =
+        i === ENTRY_BAR
+          ? "ENTRY FILL"
+          : i === EXIT_BAR
+            ? "TARGET EXIT"
+            : `Bar ${i + 1}`;
+      bars.push({ bar: i + 1, o, h, l, c, label });
+      prev = c;
+    }
+    return bars;
+  }, [trade]);
+
+  useEffect(() => {
+    if (!playing) return;
+    const intervalMs = Math.round(900 / speed);
+    const timer = window.setInterval(() => {
+      setBarIndex((curr) => {
+        if (curr >= TOTAL_BARS - 1) {
+          setPlaying(false);
+          return TOTAL_BARS - 1;
+        }
+        return curr + 1;
+      });
+    }, intervalMs);
+    return () => window.clearInterval(timer);
+  }, [playing, speed]);
+
+  if (!trade || replayBars.length === 0) {
     return <PageHeader title="Trade Replay" description="No trades available to replay." />;
   }
 
-  const midPrice = Number(((trade.entryPrice + trade.exitPrice) / 2).toFixed(getSymbolDecimals(trade.symbol)));
-  const timeline = [
-    { label: "Pre-Trade Setup Identified", price: trade.entryPrice, note: `Setup: ${trade.setupTag}. Stop loss anchored at ${trade.stopLoss}.` },
-    { label: "Order Filled at Market", price: trade.entryPrice, note: `Executed ${trade.side} ${trade.lots} lots during ${trade.session ?? "New York"} session.` },
-    { label: "Mid-Trade Excursion & Risk Check", price: midPrice, note: "Unrealized excursion aligned with higher timeframe bias; daily risk cap intact." },
-    { label: "Target Exit Settled", price: trade.exitPrice, note: `Closed at ${trade.exitPrice} for ${formatUsd(trade.netPnl, true)} (${trade.rMultiple ?? 1}R).` },
+  const dec = getSymbolDecimals(trade.symbol);
+  const pip = getSymbolPipStep(trade.symbol);
+  const quote = store.quotes.find((q) => q.symbol === trade.symbol) ?? store.quotes[0];
+  const visibleBars = replayBars.slice(0, barIndex + 1);
+  const currentBar = visibleBars[visibleBars.length - 1];
+
+  const isOpenAtBar = barIndex >= ENTRY_BAR && barIndex <= EXIT_BAR;
+  const markPrice =
+    barIndex < ENTRY_BAR
+      ? trade.entryPrice
+      : barIndex >= EXIT_BAR
+        ? trade.exitPrice
+        : currentBar.c;
+
+  const liveMetrics = computePositionMetrics({
+    symbol: trade.symbol,
+    side: trade.side,
+    lots: trade.lots,
+    entryPrice: trade.entryPrice,
+    currentPrice: markPrice,
+    stopLoss: trade.stopLoss,
+    takeProfit: trade.takeProfit,
+    pipValuePerLot: quote?.pipValuePerLot ?? 10,
+    contractSizeUsd: quote?.contractSizeUsd ?? 100_000,
+    commissionUsd: trade.commissionUsd,
+    swapUsd: trade.swapUsd,
+  });
+
+  const livePnl =
+    barIndex < ENTRY_BAR
+      ? 0
+      : barIndex >= EXIT_BAR
+        ? trade.netPnl
+        : liveMetrics.unrealizedPnlUsd;
+  const liveR =
+    barIndex < ENTRY_BAR
+      ? 0
+      : barIndex >= EXIT_BAR
+        ? (trade.rMultiple ?? 0)
+        : liveMetrics.riskUsd > 0
+          ? Number((livePnl / liveMetrics.riskUsd).toFixed(2))
+          : 0;
+
+  // Compute MFE & MAE from bars between entry and current/exit
+  const excursionSlice = replayBars.slice(ENTRY_BAR, Math.min(EXIT_BAR + 1, barIndex + 1));
+  const mfePips = excursionSlice.reduce((best, b) => {
+    const fav = trade.side === "BUY" ? (b.h - trade.entryPrice) / pip : (trade.entryPrice - b.l) / pip;
+    return Math.max(best, fav);
+  }, 0);
+  const maePips = excursionSlice.reduce((worst, b) => {
+    const adv = trade.side === "BUY" ? (trade.entryPrice - b.l) / pip : (b.h - trade.entryPrice) / pip;
+    return Math.max(worst, adv);
+  }, 0);
+
+  const allPrices = [
+    ...replayBars.flatMap((b) => [b.h, b.l]),
+    trade.entryPrice,
+    trade.exitPrice,
+    ...(trade.stopLoss > 0 ? [trade.stopLoss] : []),
+    ...(trade.takeProfit > 0 ? [trade.takeProfit] : []),
   ];
+  const minP = Math.min(...allPrices) - pip * 3;
+  const maxP = Math.max(...allPrices) + pip * 3;
+  const span = Math.max(pip * 6, maxP - minP);
+  const yOf = (val: number) => 206 - ((val - minP) / span) * 184;
+  const xOf = (idx: number) => 66 + idx * 25;
+
+  const handleQuickJournal = () => {
+    addJournalEntry({
+      accountId: trade.accountId,
+      tradeId: trade.id,
+      title: `Replay Review: ${trade.side} ${trade.symbol} (${trade.setupTag})`,
+      symbol: trade.symbol,
+      setup: trade.setupTag,
+      emotion: trade.netPnl >= 0 ? "Calm & Disciplined" : "Frustrated",
+      followedPlan: trade.netPnl >= 0,
+      rResult: trade.rMultiple ?? liveR,
+      pnlUsd: trade.netPnl,
+      notes: `Replayed 20-bar OHLC sequence from ${trade.entryPrice} to ${trade.exitPrice}. MFE +${mfePips.toFixed(1)}p / MAE -${maePips.toFixed(1)}p.`,
+      lesson:
+        trade.netPnl >= 0
+          ? "Maintained execution discipline through mid-trade excursion to target."
+          : "Review stop placement relative to session MAE before entry.",
+    });
+    setQuickJournalSaved(true);
+    toast({
+      title: `Saved replay note for ${trade.id}`,
+      description: "Entry persisted to Trading Journal with MFE/MAE stats.",
+    });
+  };
 
   return (
     <div className="space-y-6">
       <PageHeader
-        title={`Trade Replay — ${trade.id}`}
-        description={`Step-by-step candle playback for ${trade.symbol} (${trade.side} ${trade.lots}L)`}
+        title={`20-Bar Trade Replay — ${trade.id}`}
+        description={`Animated OHLC playback for ${trade.symbol} (${trade.side} ${trade.lots}L · ${trade.setupTag})`}
         actions={
-          <Button variant="outline" size="sm" asChild>
-            <Link href={`/trading-journal?tradeId=${trade.id}`}>Journal This Trade</Link>
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              size="sm"
+              variant={quickJournalSaved ? "secondary" : "default"}
+              onClick={handleQuickJournal}
+              disabled={quickJournalSaved}
+            >
+              <BookOpen className="mr-1.5 h-3.5 w-3.5" />
+              {quickJournalSaved ? "Logged to Journal" : "Quick-Journal Replay"}
+            </Button>
+            <Button variant="outline" size="sm" asChild>
+              <Link href={`/trading-journal?tradeId=${trade.id}`}>Full Journal Form</Link>
+            </Button>
+          </div>
         }
       />
 
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <KpiMetricCard
+          label={barIndex >= EXIT_BAR ? "Realized P&L" : isOpenAtBar ? "Floating P&L" : "Pre-Entry"}
+          value={formatUsd(livePnl, true)}
+          hint={`Bar ${barIndex + 1} / ${TOTAL_BARS} · ${currentBar.label}`}
+          tone={livePnl >= 0 ? "positive" : "danger"}
+        />
+        <KpiMetricCard
+          label="Live R-Multiple"
+          value={`${liveR >= 0 ? "+" : ""}${liveR.toFixed(2)}R`}
+          hint={`Mark ${currentBar.c.toFixed(dec)}`}
+          tone={liveR >= 0 ? "positive" : "danger"}
+        />
+        <KpiMetricCard
+          label="MFE (Max Favorable)"
+          value={`+${mfePips.toFixed(1)} pips`}
+          hint="Peak favorable excursion"
+          tone="positive"
+        />
+        <KpiMetricCard
+          label="MAE (Max Adverse)"
+          value={`-${maePips.toFixed(1)} pips`}
+          hint="Maximum drawdown against entry"
+          tone={maePips > 20 ? "warning" : "default"}
+        />
+      </div>
+
       <Card>
-        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
+        <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <CardTitle className="text-base">{timeline[step].label}</CardTitle>
-            <CardDescription className="font-mono text-xs">
-              Replay Price: {timeline[step].price} · SL {trade.stopLoss} · TP {trade.takeProfit}
+            <CardTitle className="flex flex-wrap items-center gap-2 text-base">
+              <span>{trade.symbol} OHLC Playback</span>
+              <Badge variant={barIndex >= EXIT_BAR ? "default" : isOpenAtBar ? "secondary" : "outline"}>
+                {barIndex < ENTRY_BAR
+                  ? "Pre-Entry Context"
+                  : barIndex < EXIT_BAR
+                    ? "Position Active"
+                    : "Exit Settled"}
+              </Badge>
+            </CardTitle>
+            <CardDescription className="font-mono text-xs tabular-nums">
+              Entry {trade.entryPrice.toFixed(dec)} · Exit {trade.exitPrice.toFixed(dec)} · SL{" "}
+              {trade.stopLoss.toFixed(dec)} · TP {trade.takeProfit.toFixed(dec)}
             </CardDescription>
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex rounded-md border border-border bg-muted/40 p-0.5 text-xs">
+              {([1, 2, 4] as const).map((spd) => (
+                <button
+                  key={spd}
+                  type="button"
+                  onClick={() => setSpeed(spd)}
+                  className={`rounded px-2 py-1 font-mono font-semibold transition ${
+                    speed === spd
+                      ? "bg-primary text-primary-foreground"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  {spd}x
+                </button>
+              ))}
+            </div>
             <Button
-              variant="outline"
               size="sm"
-              disabled={step === 0}
-              onClick={() => setStep((s) => Math.max(0, s - 1))}
+              variant="outline"
+              onClick={() => {
+                setPlaying(false);
+                setBarIndex(0);
+              }}
             >
-              Prev Candle
+              <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
+              Reset
             </Button>
             <Button
               size="sm"
-              disabled={step === timeline.length - 1}
-              onClick={() => setStep((s) => Math.min(timeline.length - 1, s + 1))}
+              onClick={() => {
+                if (barIndex >= TOTAL_BARS - 1) setBarIndex(0);
+                setPlaying((p) => !p);
+              }}
             >
-              Next Candle
+              {playing ? (
+                <>
+                  <Pause className="mr-1.5 h-3.5 w-3.5" />
+                  Pause
+                </>
+              ) : (
+                <>
+                  <Play className="mr-1.5 h-3.5 w-3.5" />
+                  Play
+                </>
+              )}
             </Button>
           </div>
         </CardHeader>
         <CardContent className="space-y-4">
-          <MiniPriceActionSvg
-            symbol={trade.symbol}
-            bid={timeline[step].price}
-            ask={timeline[step].price}
-            side={trade.side}
-            stopLoss={trade.stopLoss}
-            takeProfit={trade.takeProfit}
-          />
-          <div className="rounded-xl border border-border bg-muted/40 p-4 text-sm">
-            {timeline[step].note}
+          <div className="rounded-xl border border-border/80 bg-muted/25 p-3">
+            <svg
+              viewBox="0 0 640 228"
+              className="h-56 w-full overflow-visible"
+              role="img"
+              aria-label={`20-bar animated OHLC replay chart for ${trade.symbol}`}
+            >
+              {[maxP, (maxP + minP) / 2, minP].map((lvl, idx) => (
+                <g key={idx}>
+                  <line
+                    x1="56"
+                    x2="564"
+                    y1={yOf(lvl)}
+                    y2={yOf(lvl)}
+                    stroke="currentColor"
+                    strokeOpacity="0.08"
+                  />
+                  <text
+                    x="570"
+                    y={yOf(lvl) + 3}
+                    fill="currentColor"
+                    fillOpacity="0.55"
+                    fontSize="9"
+                    fontFamily="monospace"
+                  >
+                    {lvl.toFixed(dec)}
+                  </text>
+                </g>
+              ))}
+
+              {/* TP, Entry, SL Reference Lines */}
+              {trade.takeProfit > 0 ? (
+                <g>
+                  <line x1="56" x2="564" y1={yOf(trade.takeProfit)} y2={yOf(trade.takeProfit)} stroke="#16a34a" strokeWidth="1.25" strokeDasharray="5 4" />
+                  <text x="6" y={yOf(trade.takeProfit) + 3} fill="#16a34a" fontSize="9" fontWeight="700" fontFamily="monospace">TP</text>
+                </g>
+              ) : null}
+              <g>
+                <line x1="56" x2="564" y1={yOf(trade.entryPrice)} y2={yOf(trade.entryPrice)} stroke="#705c30" strokeWidth="1.25" strokeDasharray="3 3" />
+                <text x="6" y={yOf(trade.entryPrice) + 3} fill="#705c30" fontSize="9" fontWeight="700" fontFamily="monospace">ENTRY</text>
+              </g>
+              {trade.stopLoss > 0 ? (
+                <g>
+                  <line x1="56" x2="564" y1={yOf(trade.stopLoss)} y2={yOf(trade.stopLoss)} stroke="#dc2626" strokeWidth="1.25" strokeDasharray="5 4" />
+                  <text x="6" y={yOf(trade.stopLoss) + 3} fill="#dc2626" fontSize="9" fontWeight="700" fontFamily="monospace">SL</text>
+                </g>
+              ) : null}
+
+              {/* Rendered OHLC Candles up to current replay bar */}
+              {visibleBars.map((b, idx) => {
+                const x = xOf(idx);
+                const up = b.c >= b.o;
+                const top = Math.min(yOf(b.o), yOf(b.c));
+                const bodyH = Math.max(2.5, Math.abs(yOf(b.c) - yOf(b.o)));
+                const color = up ? "#4a7c59" : "#b54848";
+                return (
+                  <g key={b.bar}>
+                    <line x1={x} x2={x} y1={yOf(b.h)} y2={yOf(b.l)} stroke={color} strokeWidth="1.4" />
+                    <rect x={x - 6} y={top} width="12" height={bodyH} rx="1.5" fill={color} />
+                    {idx === ENTRY_BAR ? (
+                      <circle cx={x} cy={yOf(trade.entryPrice)} r="4" fill="#0284c7" stroke="#ffffff" strokeWidth="1.5" />
+                    ) : null}
+                    {idx === EXIT_BAR ? (
+                      <circle cx={x} cy={yOf(trade.exitPrice)} r="4" fill={trade.netPnl >= 0 ? "#16a34a" : "#dc2626"} stroke="#ffffff" strokeWidth="1.5" />
+                    ) : null}
+                  </g>
+                );
+              })}
+            </svg>
           </div>
-          <div className="grid gap-2 sm:grid-cols-4">
-            {timeline.map((t, i) => (
-              <button
-                key={t.label}
-                type="button"
-                onClick={() => setStep(i)}
-                className={`rounded-lg border px-3 py-2 text-left text-xs transition ${
-                  i === step ? "border-primary bg-primary/10 font-semibold" : "border-border hover:bg-muted"
-                }`}
-              >
-                Step {i + 1}: {t.label}
-              </button>
-            ))}
+
+          <div className="space-y-2">
+            <div className="flex items-center justify-between text-xs text-muted-foreground">
+              <span>Scrub Playback Timeline</span>
+              <span className="font-mono font-semibold text-foreground">
+                Bar {barIndex + 1} of {TOTAL_BARS} · O {currentBar.o.toFixed(dec)} · H {currentBar.h.toFixed(dec)} · L {currentBar.l.toFixed(dec)} · C {currentBar.c.toFixed(dec)}
+              </span>
+            </div>
+            <Slider
+              min={0}
+              max={TOTAL_BARS - 1}
+              step={1}
+              value={[barIndex]}
+              onValueChange={(vals) => {
+                setPlaying(false);
+                setBarIndex(vals[0] ?? 0);
+              }}
+            />
           </div>
         </CardContent>
       </Card>
@@ -1415,6 +1778,7 @@ export function MarketWatchPage() {
 
 export function WebTerminalPage() {
   const store = useTraderStore();
+  const router = useRouter();
   const params = useSearchParams();
   const { toast } = useToast();
   const active = getActiveAccount(store);
@@ -1445,15 +1809,33 @@ export function WebTerminalPage() {
   const [stopLoss, setStopLoss] = useState(initialLevels.sl);
   const [takeProfit, setTakeProfit] = useState(initialLevels.tp);
   const [prefillBannerDismissed, setPrefillBannerDismissed] = useState(false);
+  const [pendingWarningOrder, setPendingWarningOrder] = useState<{
+    payload: Parameters<typeof placeSimulatedOrder>[0];
+    warnings: string[];
+    label: string;
+  } | null>(null);
   const hasCalcPrefill = Boolean(parsedQuery.lots || parsedQuery.slPips);
 
   useEffect(() => {
     if (!liveFeed) return;
     const id = window.setInterval(() => {
-      simulateMarketTick("random");
+      const tickRes = simulateMarketTick("random");
+      if (tickRes.filledOrders.length > 0) {
+        toast({
+          title: `Working order filled (${tickRes.filledOrders.join(", ")})`,
+          description: "Converted to live open position on execution blotter.",
+        });
+      }
+      if (tickRes.autoClosedTrades.length > 0) {
+        const first = tickRes.autoClosedTrades[0];
+        toast({
+          title: `${first.setupTag}: ${first.symbol}`,
+          description: `Closed at ${first.exitPrice} (${formatUsd(first.netPnl, true)}).`,
+        });
+      }
     }, 2000);
     return () => window.clearInterval(id);
-  }, [liveFeed]);
+  }, [liveFeed, toast]);
 
   const quote =
     store.quotes.find((q) => q.symbol === symbol) ?? store.quotes[0];
@@ -1542,6 +1924,25 @@ export function WebTerminalPage() {
     }
   };
 
+  const executeOrderPayload = (
+    payload: Parameters<typeof placeSimulatedOrder>[0],
+    label: string,
+  ) => {
+    const res = placeSimulatedOrder(payload);
+    if (!res.ok) {
+      if (res.code === "WARNING" && res.warnings && res.warnings.length > 0) {
+        setPendingWarningOrder({ payload, warnings: res.warnings, label });
+        return;
+      }
+      toast({ title: "Order rejected", description: res.message, variant: "destructive" });
+      return;
+    }
+    toast({
+      title: `${label} filled`,
+      description: `Ticket ${res.id} routed on ${active.id}.`,
+    });
+  };
+
   const handleOneClickExecute = (execSide: "BUY" | "SELL") => {
     const lv =
       execSide === side
@@ -1550,45 +1951,35 @@ export function WebTerminalPage() {
             const auto = defaultLevelsForSymbol(symbol, execSide, quote.bid, quote.ask);
             return { sl: Number(auto.sl), tp: Number(auto.tp) };
           })();
-    const res = placeSimulatedOrder({
-      accountId: active.id,
-      symbol,
-      side: execSide,
-      lots: Math.max(0.01, Number(lots) || 0.1),
-      orderKind: "MARKET",
-      stopLoss: lv.sl,
-      takeProfit: lv.tp,
-    });
-    if (!res.ok) {
-      toast({ title: "1-Click order rejected", description: res.message, variant: "destructive" });
-      return;
-    }
-    toast({
-      title: `1-Click ${execSide} ${symbol} filled`,
-      description: `${lots}L @ ${execSide === "BUY" ? quote.ask : quote.bid} (${res.id})`,
-    });
+    executeOrderPayload(
+      {
+        accountId: active.id,
+        symbol,
+        side: execSide,
+        lots: Math.max(0.01, Number(lots) || 0.1),
+        orderKind: "MARKET",
+        stopLoss: lv.sl,
+        takeProfit: lv.tp,
+      },
+      `1-Click ${execSide} ${symbol}`,
+    );
   };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const res = placeSimulatedOrder({
-      accountId: active.id,
-      symbol,
-      side,
-      lots: Math.max(0.01, Number(lots) || 0.1),
-      orderKind,
-      limitPrice: limitPrice ? Number(limitPrice) : side === "BUY" ? quote.ask : quote.bid,
-      stopLoss: Number(stopLoss) || 0,
-      takeProfit: Number(takeProfit) || 0,
-    });
-    if (!res.ok) {
-      toast({ title: "Order rejected", description: res.message, variant: "destructive" });
-      return;
-    }
-    toast({
-      title: `${orderKind} ${side} ${symbol} submitted`,
-      description: `Ticket ${res.id} routed on ${active.id}.`,
-    });
+    executeOrderPayload(
+      {
+        accountId: active.id,
+        symbol,
+        side,
+        lots: Math.max(0.01, Number(lots) || 0.1),
+        orderKind,
+        limitPrice: limitPrice ? Number(limitPrice) : side === "BUY" ? quote.ask : quote.bid,
+        stopLoss: Number(stopLoss) || 0,
+        takeProfit: Number(takeProfit) || 0,
+      },
+      `${orderKind} ${side} ${symbol}`,
+    );
   };
 
   return (
@@ -1671,8 +2062,8 @@ export function WebTerminalPage() {
         </div>
       ) : null}
 
-      <div className="grid gap-6 lg:grid-cols-3">
-        <div className="space-y-5 lg:col-span-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        <div className="order-1 lg:order-1 lg:col-span-2">
           <InteractiveTerminalChart
             symbol={quote.symbol}
             bid={quote.bid}
@@ -1682,11 +2073,13 @@ export function WebTerminalPage() {
             stopLoss={Number(stopLoss) || 0}
             takeProfit={Number(takeProfit) || 0}
             timeframe={timeframe}
+            openPositions={openPositions}
             onTimeframeChange={setTimeframe}
             onDragLevel={handleChartDragLevel}
           />
+        </div>
 
-          <Card>
+        <Card className="order-4 lg:order-3 lg:col-span-2">
             <CardHeader>
               <CardTitle className="flex flex-wrap items-center justify-between gap-2 text-base">
                 <span className="flex items-center gap-2">
@@ -1804,9 +2197,8 @@ export function WebTerminalPage() {
               </div>
             </CardContent>
           </Card>
-        </div>
 
-        <Card className="h-fit">
+        <Card className="order-2 h-fit lg:order-2 lg:row-span-2">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
               <ArrowDownUp className="h-4 w-4 text-primary" />
@@ -2089,51 +2481,205 @@ export function WebTerminalPage() {
             </form>
           </CardContent>
         </Card>
+
+        <div className="order-3 lg:order-4 lg:col-span-3">
+          <TerminalBlotterCard
+            accountId={active.id}
+            openPositions={openPositions}
+            pendingOrders={pendingOrders}
+            onMoveBreakeven={(posId) => {
+              const moved = movePositionToBreakeven(posId);
+              if (moved) {
+                toast({ title: `Moved ${moved.symbol} SL to breakeven (${moved.openPrice})` });
+              }
+            }}
+            onSaveLevels={(posId, sl, tp) => {
+              updatePositionLevels(posId, sl, tp);
+              toast({ title: `Updated SL/TP on ${posId}`, description: `SL ${sl} · TP ${tp}` });
+            }}
+            onPartialClosePercent={(posId, pct) => {
+              const closed = partialClosePositionPercent(posId, pct);
+              toast({
+                title: `Closed ${pct}% of ${closed?.symbol ?? posId}`,
+                description: closed ? `Realized ${formatUsd(closed.netPnl, true)}` : undefined,
+              });
+            }}
+            onFullClose={(posId) => {
+              const closed = partialClosePosition(posId, 1);
+              toast({
+                title: `Closed ${closed?.symbol ?? posId}`,
+                description: closed ? `Settled for ${formatUsd(closed.netPnl, true)}` : undefined,
+              });
+            }}
+            onFlattenAll={() => {
+              const count = flattenAllPositions(active.id);
+              toast({ title: `Flattened ${count} open position(s) on ${active.id}` });
+            }}
+            onFillPending={(orderId) => {
+              const pos = fillPendingOrderNow(orderId);
+              toast({
+                title: pos ? `Filled ${pos.symbol} @ ${pos.openPrice}` : "Order not found",
+              });
+            }}
+            onCancelPending={(orderId) => {
+              cancelPendingOrder(orderId);
+              toast({ title: `Cancelled pending order ${orderId}` });
+            }}
+          />
+        </div>
       </div>
 
-      <TerminalBlotterCard
-        accountId={active.id}
-        openPositions={openPositions}
-        pendingOrders={pendingOrders}
-        onMoveBreakeven={(posId) => {
-          const moved = movePositionToBreakeven(posId);
-          if (moved) {
-            toast({ title: `Moved ${moved.symbol} SL to breakeven (${moved.openPrice})` });
-          }
-        }}
-        onSaveLevels={(posId, sl, tp) => {
-          updatePositionLevels(posId, sl, tp);
-          toast({ title: `Updated SL/TP on ${posId}`, description: `SL ${sl} · TP ${tp}` });
-        }}
-        onPartialClosePercent={(posId, pct) => {
-          const closed = partialClosePositionPercent(posId, pct);
-          toast({
-            title: `Closed ${pct}% of ${closed?.symbol ?? posId}`,
-            description: closed ? `Realized ${formatUsd(closed.netPnl, true)}` : undefined,
-          });
-        }}
-        onFullClose={(posId) => {
-          const closed = partialClosePosition(posId, 1);
-          toast({
-            title: `Closed ${closed?.symbol ?? posId}`,
-            description: closed ? `Settled for ${formatUsd(closed.netPnl, true)}` : undefined,
-          });
-        }}
-        onFlattenAll={() => {
-          const count = flattenAllPositions(active.id);
-          toast({ title: `Flattened ${count} open position(s) on ${active.id}` });
-        }}
-        onFillPending={(orderId) => {
-          const pos = fillPendingOrderNow(orderId);
-          toast({
-            title: pos ? `Filled ${pos.symbol} @ ${pos.openPrice}` : "Order not found",
-          });
-        }}
-        onCancelPending={(orderId) => {
-          cancelPendingOrder(orderId);
-          toast({ title: `Cancelled pending order ${orderId}` });
-        }}
-      />
+      {/* Pre-Trade News Blackout / Daily-Buffer Warning Confirmation Dialog */}
+      <Dialog
+        open={Boolean(pendingWarningOrder)}
+        onOpenChange={(open) => !open && setPendingWarningOrder(null)}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-amber-600 dark:text-amber-400">
+              <AlertTriangle className="h-5 w-5" />
+              Pre-Trade Risk Guardrail Warning
+            </DialogTitle>
+            <DialogDescription>
+              Review the active compliance / drawdown guardrail triggered by {pendingWarningOrder?.label}.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2 py-2 text-xs">
+            {pendingWarningOrder?.warnings.map((w, idx) => (
+              <div
+                key={idx}
+                className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-amber-950 dark:text-amber-100"
+              >
+                {w}
+              </div>
+            ))}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setPendingWarningOrder(null)}>
+              Cancel Order
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={() => {
+                if (!pendingWarningOrder) return;
+                const res = placeSimulatedOrder({
+                  ...pendingWarningOrder.payload,
+                  overrideWarnings: true,
+                });
+                const lbl = pendingWarningOrder.label;
+                setPendingWarningOrder(null);
+                if (!res.ok) {
+                  toast({ title: "Order rejected", description: res.message, variant: "destructive" });
+                  return;
+                }
+                toast({
+                  title: `${lbl} executed (override logged)`,
+                  description: `Ticket ${res.id} routed on ${active.id}.`,
+                });
+              }}
+            >
+              Acknowledge &amp; Execute Anyway
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Live Breach Triggered Modal */}
+      <Dialog
+        open={store.lastLifecycleAlert?.type === "breach"}
+        onOpenChange={(open) => !open && dismissLifecycleAlert()}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-destructive">
+              <ShieldAlert className="h-5 w-5" />
+              Drawdown Breach Triggered · {store.lastLifecycleAlert?.accountId}
+            </DialogTitle>
+            <DialogDescription>
+              {store.lastLifecycleAlert?.reason}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-xs text-muted-foreground">
+            All open positions on{" "}
+            <strong className="text-foreground">{store.lastLifecycleAlert?.accountId}</strong> were
+            auto-flattened and a full UTC forensic audit report has been logged.
+          </div>
+          <DialogFooter className="flex-wrap gap-2">
+            <Button
+              variant="outline"
+              onClick={() => {
+                dismissLifecycleAlert();
+                router.push("/account-breach");
+              }}
+            >
+              Inspect Breach Forensics
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => {
+                dismissLifecycleAlert();
+                router.push("/outage-claim");
+              }}
+            >
+              File Breach Appeal
+            </Button>
+            <Button
+              onClick={() => {
+                const targetId = store.lastLifecycleAlert?.accountId ?? active.id;
+                dismissLifecycleAlert();
+                router.push(`/checkout?mode=reset&accountId=${encodeURIComponent(targetId)}&promo=RESET20`);
+              }}
+            >
+              Discounted Reset Checkout
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Phase Passed Celebration Modal */}
+      <Dialog
+        open={store.lastLifecycleAlert?.type === "phase-passed"}
+        onOpenChange={(open) => !open && dismissLifecycleAlert()}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-emerald-700 dark:text-emerald-400">
+              <Award className="h-5 w-5" />
+              Evaluation Target Passed! · {store.lastLifecycleAlert?.accountId}
+            </DialogTitle>
+            <DialogDescription>
+              {store.lastLifecycleAlert?.reason}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="rounded-lg border border-emerald-500/35 bg-emerald-500/10 p-3 text-xs text-emerald-950 dark:text-emerald-100">
+            Congratulations! Your evaluation metrics are verified. Promote your account now to unlock{" "}
+            <strong>{store.lastLifecycleAlert?.nextStage ?? "the next stage"}</strong> and issue your official certificate.
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => dismissLifecycleAlert()}>
+              Stay in Terminal
+            </Button>
+            <Button
+              onClick={() => {
+                const accId = store.lastLifecycleAlert?.accountId ?? active.id;
+                const promoted = promoteEvaluationAccount(accId, { simulatePass: true });
+                dismissLifecycleAlert();
+                if (promoted.ok) {
+                  toast({
+                    title: `${accId} Promoted to ${promoted.nextPhase === "funded" ? "Funded Live" : "Phase 2"}!`,
+                    description: "Official certificate issued and archived in Documents Vault.",
+                  });
+                  router.push("/evaluation-passed");
+                } else {
+                  toast({ title: "Promotion check", description: promoted.message, variant: "destructive" });
+                }
+              }}
+            >
+              Promote to {store.lastLifecycleAlert?.nextStage ?? "Next Phase"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

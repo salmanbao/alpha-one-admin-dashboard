@@ -7,10 +7,17 @@
  * Tier 1 — Report generator, schedule builder, export actions.
  */
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useSyncExternalStore } from "react";
 import { useAsyncMock, mockAsync } from "@/lib/platform/async-mock";
 import { PageAsyncBoundary } from "@/components/platform/guards";
 import { usePlatform } from "@/lib/platform/platform-context";
+import {
+  getPlatformGovernanceVersion,
+  readPlatformGovernance,
+  subscribePlatformGovernance,
+  updatePlatformGovernance,
+} from "@pfaas/platform-core";
+import { recordAudit } from "@/lib/platform/console-store";
 import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
 import { StatusBadge } from "@/components/platform/status";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -27,6 +34,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import {
   Select,
   SelectContent,
@@ -63,7 +77,37 @@ import {
   RefreshCw,
   Eye,
   Send,
+  Globe,
+  ShieldBan,
+  Trash2,
 } from "lucide-react";
+
+const SANCTIONABLE_COUNTRIES: Array<{ iso: string; name: string }> = [
+  { iso: "IR", name: "Iran" },
+  { iso: "KP", name: "North Korea" },
+  { iso: "SY", name: "Syria" },
+  { iso: "CU", name: "Cuba" },
+  { iso: "RU", name: "Russia" },
+  { iso: "BY", name: "Belarus" },
+  { iso: "VE", name: "Venezuela" },
+  { iso: "MM", name: "Myanmar" },
+  { iso: "AF", name: "Afghanistan" },
+  { iso: "SD", name: "Sudan" },
+  { iso: "YE", name: "Yemen" },
+  { iso: "LY", name: "Libya" },
+];
+
+function normalizeSanctionedCodes(raw: unknown[]): string[] {
+  return raw
+    .map((entry) => {
+      if (typeof entry === "string") return entry.trim().toUpperCase();
+      if (entry && typeof entry === "object" && "iso" in entry) {
+        return String((entry as { iso?: unknown }).iso ?? "").trim().toUpperCase();
+      }
+      return "";
+    })
+    .filter((c) => c.length === 2);
+}
 
 const typeColors: Record<string, string> = {
   soc2: "#4a7c59",
@@ -81,7 +125,99 @@ const statusTones: Record<string, "success" | "warning" | "info" | "danger"> = {
 };
 
 export function ComplianceReportsPage() {
-  const { navigate } = usePlatform();
+  const { user, navigate } = usePlatform();
+  void navigate;
+  const govVersion = useSyncExternalStore(
+    subscribePlatformGovernance,
+    getPlatformGovernanceVersion,
+    () => 0,
+  );
+  const governance = useMemo(() => {
+    void govVersion;
+    return readPlatformGovernance();
+  }, [govVersion]);
+  const restrictedCountries = useMemo(
+    () => normalizeSanctionedCodes(governance.sanctionedCountries as unknown[]),
+    [governance.sanctionedCountries],
+  );
+  const [sanctionsSheetOpen, setSanctionsSheetOpen] = useState(false);
+  const [newIdentityType, setNewIdentityType] = useState<"email" | "ip" | "document">("email");
+  const [newIdentityValue, setNewIdentityValue] = useState("");
+  const [newIdentityReason, setNewIdentityReason] = useState("");
+
+  const toggleRestrictedCountry = (iso: string) => {
+    const code = iso.toUpperCase();
+    const currentlyBlocked = restrictedCountries.includes(code);
+    const next = currentlyBlocked
+      ? restrictedCountries.filter((c) => c !== code)
+      : [...restrictedCountries, code];
+    updatePlatformGovernance((g) => ({
+      ...g,
+      sanctionedCountries: next,
+    }));
+    recordAudit({
+      actor: user.name,
+      action: currentlyBlocked ? "compliance.country_unblocked" : "compliance.country_blocked",
+      target: code,
+      severity: "warning",
+      detail: `${currentlyBlocked ? "Removed" : "Added"} ISO-2 jurisdiction ${code} ${currentlyBlocked ? "from" : "to"} fleet-wide sanctions blacklist.`,
+    });
+    toast({
+      title: currentlyBlocked ? `Jurisdiction ${code} unblocked` : `Jurisdiction ${code} restricted`,
+      description: "Propagated live to Prop Admin and Trader Portal eligibility checks.",
+    });
+  };
+
+  const addSanctionedIdentity = () => {
+    const val = newIdentityValue.trim();
+    const reason = newIdentityReason.trim() || "Fleet-wide compliance sanctions match";
+    if (!val) return;
+    const entry = {
+      id: `sanc-${Date.now().toString(36)}`,
+      value: val,
+      type: newIdentityType,
+      reason,
+      addedBy: user.name,
+      addedAt: new Date().toISOString(),
+    };
+    updatePlatformGovernance((g) => ({
+      ...g,
+      sanctionedCountries: normalizeSanctionedCodes(g.sanctionedCountries as unknown[]),
+      sanctionedIdentities: [entry, ...g.sanctionedIdentities],
+    }));
+    recordAudit({
+      actor: user.name,
+      action: "compliance.sanction_identity_added",
+      target: val,
+      severity: "critical",
+      detail: `Added fleet-banned ${newIdentityType} "${val}" — ${reason}`,
+    });
+    setNewIdentityValue("");
+    setNewIdentityReason("");
+    toast({
+      title: "Fleet sanctions identity added",
+      description: `${val} (${newIdentityType}) is now blocked across all prop firms and Trader Portal.`,
+    });
+  };
+
+  const removeSanctionedIdentity = (id: string, value: string) => {
+    updatePlatformGovernance((g) => ({
+      ...g,
+      sanctionedCountries: normalizeSanctionedCodes(g.sanctionedCountries as unknown[]),
+      sanctionedIdentities: g.sanctionedIdentities.filter((s) => s.id !== id),
+    }));
+    recordAudit({
+      actor: user.name,
+      action: "compliance.sanction_identity_removed",
+      target: value,
+      severity: "warning",
+      detail: `Removed "${value}" from fleet-wide sanctions blacklist.`,
+    });
+    toast({
+      title: "Sanctions identity removed",
+      description: `${value} removed from the fleet-wide blocklist.`,
+    });
+  };
   // Async seam (frontend-first): hydrate via the mock layer so the
   // loading skeleton + error/retry states are exercised; the persisted
   // compliance store is authoritative once loaded.
@@ -170,6 +306,9 @@ export function ComplianceReportsPage() {
         icon={FileCheck}
         actions={
           <>
+            <Button variant="outline" size="sm" onClick={() => setSanctionsSheetOpen(true)}>
+              <ShieldBan className="mr-1 h-4 w-4" /> Fleet Sanctions ({restrictedCountries.length + governance.sanctionedIdentities.length})
+            </Button>
             <Button variant="outline" size="sm" onClick={() => setShowSchedules(!showSchedules)}>
               <Calendar className="mr-1 h-4 w-4" /> {showSchedules ? "Hide" : "Show"} Schedules
             </Button>
@@ -194,6 +333,47 @@ export function ComplianceReportsPage() {
           <MetricCard label="In Progress" value={stats.generating + stats.scheduled} icon={Clock} tone="warning" />
           <MetricCard label="Active Schedules" value={stats.activeSchedules} icon={Calendar} />
         </div>
+
+        {/* Fleet Sanctions & Restricted Countries Summary Card */}
+        <Card>
+          <CardHeader className="pb-2 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h2 className="text-base font-semibold flex items-center gap-2">
+                <Globe className="h-4 w-4 text-primary" /> Fleet Sanctions &amp; Restricted Jurisdictions
+              </h2>
+              <p className="text-xs text-muted-foreground">
+                Live platform-wide sanctions policy enforced across every Prop Admin desk and Trader Portal checkout/KYC flow.
+              </p>
+            </div>
+            <Button size="sm" variant="outline" onClick={() => setSanctionsSheetOpen(true)}>
+              <ShieldBan className="mr-1.5 h-3.5 w-3.5" /> Manage Blacklist
+            </Button>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-xs font-medium text-muted-foreground mr-1">Restricted Countries:</span>
+              {restrictedCountries.length === 0 ? (
+                <span className="text-xs text-muted-foreground">None restricted</span>
+              ) : (
+                restrictedCountries.map((iso) => (
+                  <Badge key={iso} variant="destructive" className="font-mono text-[10px]">
+                    {iso}
+                  </Badge>
+                ))
+              )}
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-xs font-medium text-muted-foreground mr-1">
+                Fleet-Banned Identities ({governance.sanctionedIdentities.length}):
+              </span>
+              {governance.sanctionedIdentities.slice(0, 5).map((s) => (
+                <Badge key={s.id} variant="outline" className="font-mono text-[10px]">
+                  {s.type}: {s.value}
+                </Badge>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
 
         {/* Type filter */}
         <div className="flex items-center gap-2">
@@ -532,6 +712,136 @@ export function ComplianceReportsPage() {
             </DialogFooter>
           </DialogContent>
         </Dialog>
+
+        {/* Fleet Sanctions & Jurisdiction Blacklist Drawer */}
+        <Sheet open={sanctionsSheetOpen} onOpenChange={setSanctionsSheetOpen}>
+          <SheetContent className="sm:max-w-lg overflow-y-auto">
+            <SheetHeader>
+              <SheetTitle className="flex items-center gap-2">
+                <ShieldBan className="h-4 w-4 text-destructive" /> Fleet Sanctions &amp; Restricted Countries
+              </SheetTitle>
+              <SheetDescription>
+                Changes propagate immediately to Prop Admin KYC/payout checks and Trader Portal registration/checkout via shared governance state.
+              </SheetDescription>
+            </SheetHeader>
+            <div className="mt-5 space-y-6">
+              <div className="space-y-2.5">
+                <Label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  Restricted ISO-2 Jurisdictions ({restrictedCountries.length} blocked)
+                </Label>
+                <div className="grid grid-cols-2 gap-2">
+                  {SANCTIONABLE_COUNTRIES.map((c) => {
+                    const checked = restrictedCountries.includes(c.iso);
+                    return (
+                      <label
+                        key={c.iso}
+                        className="flex items-center justify-between gap-2 rounded-md border px-2.5 py-2 text-xs cursor-pointer hover:bg-muted/40"
+                      >
+                        <span className="flex items-center gap-2">
+                          <Checkbox
+                            checked={checked}
+                            onCheckedChange={() => toggleRestrictedCountry(c.iso)}
+                          />
+                          <span className="font-medium">{c.name}</span>
+                        </span>
+                        <span className="font-mono text-[10px] text-muted-foreground">{c.iso}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <Separator />
+
+              <div className="space-y-3">
+                <Label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  Add Fleet-Banned Identity (Email / IP / Document Hash)
+                </Label>
+                <div className="grid grid-cols-3 gap-2">
+                  <Select
+                    value={newIdentityType}
+                    onValueChange={(v) => setNewIdentityType(v as "email" | "ip" | "document")}
+                  >
+                    <SelectTrigger className="h-9 text-xs">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="email">Email</SelectItem>
+                      <SelectItem value="ip">IP Address</SelectItem>
+                      <SelectItem value="document">Doc Hash / ID</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <Input
+                    className="col-span-2 h-9 text-xs"
+                    value={newIdentityValue}
+                    onChange={(e) => setNewIdentityValue(e.target.value)}
+                    placeholder={
+                      newIdentityType === "email"
+                        ? "trader@blocked.io"
+                        : newIdentityType === "ip"
+                          ? "198.51.100.42"
+                          : "DOC-SHA256-991A"
+                    }
+                  />
+                </div>
+                <div className="flex gap-2">
+                  <Input
+                    className="h-9 text-xs"
+                    value={newIdentityReason}
+                    onChange={(e) => setNewIdentityReason(e.target.value)}
+                    placeholder="Reason (e.g. OFAC SDN match, serial chargeback ring)"
+                  />
+                  <Button
+                    size="sm"
+                    variant="destructive"
+                    className="shrink-0"
+                    disabled={!newIdentityValue.trim()}
+                    onClick={addSanctionedIdentity}
+                  >
+                    <Plus className="mr-1 h-3.5 w-3.5" /> Block
+                  </Button>
+                </div>
+
+                <div className="space-y-2 pt-1">
+                  {governance.sanctionedIdentities.length === 0 ? (
+                    <p className="text-xs text-muted-foreground py-3 text-center">
+                      No fleet-banned identities configured.
+                    </p>
+                  ) : (
+                    governance.sanctionedIdentities.map((entry) => (
+                      <div
+                        key={entry.id}
+                        className="flex items-start justify-between gap-2 rounded-md border p-2.5 text-xs"
+                      >
+                        <div className="space-y-0.5 min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            <Badge variant="destructive" className="text-[9px] uppercase">
+                              {entry.type}
+                            </Badge>
+                            <span className="font-mono font-medium truncate">{entry.value}</span>
+                          </div>
+                          <p className="text-muted-foreground">{entry.reason}</p>
+                          <p className="text-[10px] text-muted-foreground">
+                            Added by {entry.addedBy} · {entry.addedAt.slice(0, 10)}
+                          </p>
+                        </div>
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          className="h-7 w-7 shrink-0 text-muted-foreground hover:text-destructive"
+                          aria-label={`Remove ${entry.value}`}
+                          onClick={() => removeSanctionedIdentity(entry.id, entry.value)}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            </div>
+          </SheetContent>
+        </Sheet>
       </PageContent>
     </Page>
   );

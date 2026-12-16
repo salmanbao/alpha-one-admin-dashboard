@@ -17,6 +17,7 @@
 import { useEffect, useRef, useState, useCallback } from "react";
 import { createPortal } from "react-dom";
 import { usePlatform } from "@/lib/platform/platform-context";
+import { hasPermission } from "@/lib/platform/permission-engine";
 import { resolveDashboardLayout, resolveWidgets, type ResolvedWidget } from "@/lib/platform/dashboard-engine";
 import { moduleRegistry } from "@/lib/platform/module-registry";
 import { ModuleErrorBoundary, WidgetSkeleton, EmptyState } from "@/components/platform/guards";
@@ -67,15 +68,17 @@ type GridStackInstance = {
   update(el: HTMLElement, options: Record<string, unknown>): void;
 };
 
-// Layout storage key per tenant
-const LAYOUT_KEY = (tenantId: string) => `pfaas:gridLayout:${tenantId}`;
+// Layout storage key per tenant (repo-wide `pfaas:demo:` convention)
+const LAYOUT_KEY = (tenantId: string) => `pfaas:demo:grid-layout:${tenantId}`;
 // Dashboard-Manager layout key per tenant+role (takes priority when present)
 const DM_LAYOUT_KEY = (tenantId: string, roleId: string) => `pfaas:dashboardLayout:${tenantId}:${roleId}`;
 
 function loadLayout(tenantId: string): GridStackNode[] | null {
   if (typeof window === "undefined") return null;
   try {
-    const stored = window.localStorage.getItem(LAYOUT_KEY(tenantId));
+    const stored =
+      window.localStorage.getItem(LAYOUT_KEY(tenantId)) ??
+      window.localStorage.getItem(`pfaas:gridLayout:${tenantId}`);
     if (stored) return JSON.parse(stored);
   } catch { /* ignore */ }
   return null;
@@ -110,10 +113,10 @@ export function DashboardGrid() {
     } catch { return false; }
   })();
 
-  // Single-audience: layout drag-editing was the platform super-admin
-  // surface, which prop-admin no longer serves. The grid always renders
-  // read-only (widgets can still be shown/hidden via Customize).
-  const canEdit = false;
+  // Firm Owners / admins with `settings.manage` can toggle Edit Layout
+  // (drag/resize/reset), persisted to `pfaas:demo:grid-layout:${tid}` unless
+  // locked by Platform Admin.
+  const canEdit = !isLayoutLocked && hasPermission(runtime.user, "settings.manage");
 
   // Compute resolved widgets (with hidden filter)
   const layout = resolveDashboardLayout(runtime, hiddenWidgets);

@@ -10,7 +10,9 @@
  * No blue/indigo accents — neutral, emerald, amber, rose tones only.
  */
 
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { z } from "zod";
+import { loadDemoState, saveDemoState } from "@/lib/platform/demo-persistence";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { useDetailOverlay } from "@/components/platform/detail-overlay";
 import { openViewInNewTab } from "@/lib/platform/view-links";
@@ -77,6 +79,15 @@ function positionTone(
   }
 }
 
+const BANNERS_SLOT = "banner-management";
+const bannersStoreSchema = z.object({
+  createdBanners: z.array(z.any()),
+  working: z.record(z.string(), z.any()),
+}) as unknown as z.ZodType<{
+  createdBanners: Banner[];
+  working: Record<string, Banner>;
+}>;
+
 export function BannerManagementPage() {
   const { runtime, navigate } = usePlatform();
   const { openPanel } = useDetailOverlay();
@@ -89,9 +100,17 @@ export function BannerManagementPage() {
   const [selected, setSelected] = useState<{ type: "announcement" | "marketing"; id: string } | null>(
     null,
   );
-  // Stateful banners list so created, toggled, and edited banners reflect in the live table.
-  const [createdBanners, setCreatedBanners] = useState<Banner[]>([]);
-  const [working, setWorking] = useState<Record<string, Banner>>({});
+  const persisted = useMemo(
+    () => loadDemoState(BANNERS_SLOT, bannersStoreSchema, { createdBanners: [], working: {} }),
+    [],
+  );
+  // Stateful banners list persisted under `pfaas:demo:banner-management`.
+  const [createdBanners, setCreatedBanners] = useState<Banner[]>(() => persisted.createdBanners);
+  const [working, setWorking] = useState<Record<string, Banner>>(() => persisted.working);
+
+  useEffect(() => {
+    saveDemoState(BANNERS_SLOT, { createdBanners, working });
+  }, [createdBanners, working]);
   const [composerOpen, setComposerOpen] = useState(false);
   const [newTitle, setNewTitle] = useState("");
   const [newContent, setNewContent] = useState("");

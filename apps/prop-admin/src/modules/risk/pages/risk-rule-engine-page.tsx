@@ -33,7 +33,17 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/hooks/use-toast";
-import { Plus, Pencil, Trash2, ShieldAlert, RotateCcw } from "lucide-react";
+import { Plus, Pencil, Trash2, RotateCcw, BarChart3 } from "lucide-react";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
+import { recordAudit } from "@/lib/audit";
+import { extendAccount } from "@/modules/trading/account-state-store";
+import { applyAccountIntervention } from "@/lib/account-interventions-store";
 import { RuleVersionsPanel } from "@/modules/risk/widgets/rule-versions-panel";
 
 const METRICS: RiskMetric[] = ["daily-loss", "total-drawdown", "consistency", "weekend-hold", "news-trading"];
@@ -158,6 +168,9 @@ export function RiskRuleEnginePage() {
 
         <h2 className="text-lg font-semibold">Risk-signal queue (alerts)</h2>
         <DataTable<RiskAlert> columns={alertCols} data={alerts} rowKey={(a) => a.id} emptyTitle="No alerts raised yet." />
+
+        {/* Consistency-Rule Override Queue & Drawer */}
+        <ConsistencyOverrideSection />
 
         {/* R9 W4 — Enforcement ladder rungs (UC-O7). */}
         <LadderRungPanel />
@@ -320,6 +333,242 @@ function LadderRungPanel() {
           </DialogContent>
         </Dialog>
       )}
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Sprint 3 — Consistency-Rule Override Drawer                         */
+/* ------------------------------------------------------------------ */
+
+interface ConsistencyFlagItem {
+  id: string;
+  accountId: string;
+  login: string;
+  traderName: string;
+  capPct: number;
+  bestDayPct: number;
+  totalProfitUsd: number;
+  excessUsd: number;
+  dailyPnl: Array<{ day: string; pnlUsd: number }>;
+  status: "flagged" | "extended" | "overridden" | "trimmed";
+}
+
+const SEED_CONSISTENCY_FLAGS: ConsistencyFlagItem[] = [
+  {
+    id: "CON-301",
+    accountId: "acc-101",
+    login: "MT5-882049",
+    traderName: "Liam Smith",
+    capPct: 35,
+    bestDayPct: 46.2,
+    totalProfitUsd: 8400,
+    excessUsd: 940,
+    dailyPnl: [
+      { day: "Mon", pnlUsd: 3880 },
+      { day: "Tue", pnlUsd: 1120 },
+      { day: "Wed", pnlUsd: 1450 },
+      { day: "Thu", pnlUsd: 980 },
+      { day: "Fri", pnlUsd: 970 },
+    ],
+    status: "flagged",
+  },
+  {
+    id: "CON-302",
+    accountId: "acc-104",
+    login: "MT5-882118",
+    traderName: "Emma Garcia",
+    capPct: 30,
+    bestDayPct: 38.5,
+    totalProfitUsd: 5200,
+    excessUsd: 442,
+    dailyPnl: [
+      { day: "Mon", pnlUsd: 780 },
+      { day: "Tue", pnlUsd: 2002 },
+      { day: "Wed", pnlUsd: 840 },
+      { day: "Thu", pnlUsd: 790 },
+      { day: "Fri", pnlUsd: 788 },
+    ],
+    status: "flagged",
+  },
+];
+
+function ConsistencyOverrideSection() {
+  const { user } = usePlatform();
+  const actor = user?.name ?? "Risk Manager";
+  const [items, setItems] = useState<ConsistencyFlagItem[]>(SEED_CONSISTENCY_FLAGS);
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const [overrideNote, setOverrideNote] = useState("");
+
+  const active = items.find((i) => i.id === activeId) ?? null;
+
+  const applyDisposition = (
+    item: ConsistencyFlagItem,
+    nextStatus: "extended" | "overridden" | "trimmed",
+  ) => {
+    if (nextStatus === "overridden" && overrideNote.trim().length < 5) {
+      toast({
+        title: "4-Eyes reason required",
+        description: "Enter an audit reason (min 5 chars) for a consistency-rule override.",
+        variant: "destructive",
+      });
+      return;
+    }
+    setItems((prev) => prev.map((x) => (x.id === item.id ? { ...x, status: nextStatus } : x)));
+    if (nextStatus === "extended") {
+      extendAccount(item.accountId, item.login);
+    } else if (nextStatus === "trimmed") {
+      applyAccountIntervention({
+        accountId: item.accountId,
+        login: item.login,
+        currentPhase: "Funded",
+        type: "balance_adjust",
+        deltaUsd: -item.excessUsd,
+        reason: `Trimmed consistency excess ($${item.excessUsd}) above ${item.capPct}% single-day cap`,
+        actor,
+      });
+    } else {
+      recordAudit({
+        action: "4-Eyes Consistency Rule Override",
+        entity: "account",
+        entityId: item.accountId,
+        summary: `${actor} waived ${item.capPct}% consistency cap (best day ${item.bestDayPct}%) for ${item.traderName}: ${overrideNote.trim()}`,
+        severity: "warning",
+        module: "risk",
+      });
+    }
+    toast({
+      title:
+        nextStatus === "extended"
+          ? "Cycle Extended (+7 Days)"
+          : nextStatus === "trimmed"
+            ? `Trimmed $${item.excessUsd.toLocaleString()} Excess Profit`
+            : "4-Eyes Consistency Override Granted",
+      description: `${item.traderName} (${item.login}) updated and audited.`,
+    });
+    setOverrideNote("");
+    setActiveId(null);
+  };
+
+  return (
+    <div className="space-y-3 rounded-lg border bg-card p-4">
+      <div className="flex items-center justify-between">
+        <div>
+          <h2 className="flex items-center gap-1.5 text-base font-semibold">
+            <BarChart3 className="h-4 w-4 text-primary" />
+            Consistency-Rule Override Queue
+          </h2>
+          <p className="text-xs text-muted-foreground">
+            Inspect daily PnL concentration vs cap and resolve with Extend Cycle, 4-Eyes Override, or Trim Excess Profit.
+          </p>
+        </div>
+      </div>
+
+      <div className="space-y-2">
+        {items.map((item) => (
+          <div
+            key={item.id}
+            className="flex flex-wrap items-center justify-between gap-2 rounded-md border bg-background p-3 text-xs"
+          >
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="font-mono font-bold">{item.login}</span>
+                <span className="font-medium">{item.traderName}</span>
+                <Badge
+                  variant={item.status === "flagged" ? "destructive" : "secondary"}
+                  className="text-[10px] capitalize"
+                >
+                  {item.status}
+                </Badge>
+              </div>
+              <p className="mt-0.5 text-muted-foreground">
+                Best Day: <strong className="text-rose-600">{item.bestDayPct}%</strong> (Cap {item.capPct}%) · Total Profit ${item.totalProfitUsd.toLocaleString()} · Excess ${item.excessUsd.toLocaleString()}
+              </p>
+            </div>
+            <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setActiveId(item.id)}>
+              Review &amp; Override
+            </Button>
+          </div>
+        ))}
+      </div>
+
+      <Sheet open={!!active} onOpenChange={(o) => !o && setActiveId(null)}>
+        <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-lg">
+          {active ? (
+            <div className="space-y-4">
+              <SheetHeader>
+                <SheetTitle>Consistency-Rule Override · {active.login}</SheetTitle>
+                <SheetDescription>
+                  {active.traderName} — Best day is {active.bestDayPct}% vs {active.capPct}% consistency cap.
+                </SheetDescription>
+              </SheetHeader>
+
+              {/* Daily PnL Bar Chart vs Cap */}
+              <div className="rounded-lg border bg-muted/20 p-3 space-y-2.5">
+                <p className="text-xs font-semibold">Daily PnL Share vs {active.capPct}% Cap</p>
+                {active.dailyPnl.map((d) => {
+                  const pct = (d.pnlUsd / Math.max(1, active.totalProfitUsd)) * 100;
+                  const over = pct > active.capPct;
+                  return (
+                    <div key={d.day} className="space-y-1">
+                      <div className="flex justify-between text-[11px]">
+                        <span className="font-medium">{d.day}</span>
+                        <span className={over ? "font-mono font-bold text-rose-600" : "font-mono text-muted-foreground"}>
+                          ${d.pnlUsd.toLocaleString()} ({pct.toFixed(1)}%)
+                        </span>
+                      </div>
+                      <div className="relative h-2 w-full overflow-hidden rounded-full bg-muted">
+                        <div
+                          className={`h-full rounded-full ${over ? "bg-rose-500" : "bg-emerald-600"}`}
+                          style={{ width: `${Math.min(100, pct)}%` }}
+                        />
+                        <div
+                          className="absolute top-0 bottom-0 w-0.5 bg-amber-500"
+                          style={{ left: `${active.capPct}%` }}
+                          title={`Cap: ${active.capPct}%`}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium">4-Eyes Compliance Override Note (required for Override)</label>
+                <Textarea
+                  value={overrideNote}
+                  onChange={(e) => setOverrideNote(e.target.value)}
+                  placeholder="e.g. Verified clean swing trade across 3 sessions; approved by Head of Risk..."
+                  rows={3}
+                />
+              </div>
+
+              <div className="flex flex-col gap-2 pt-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => applyDisposition(active, "extended")}
+                >
+                  Extend Cycle (+7 Trading Days to Dilute Best Day)
+                </Button>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => applyDisposition(active, "trimmed")}
+                >
+                  Trim Excess Profit (-${active.excessUsd.toLocaleString()} Balance Adjust)
+                </Button>
+                <Button
+                  size="sm"
+                  onClick={() => applyDisposition(active, "overridden")}
+                >
+                  Grant 4-Eyes Compliance Override
+                </Button>
+              </div>
+            </div>
+          ) : null}
+        </SheetContent>
+      </Sheet>
     </div>
   );
 }

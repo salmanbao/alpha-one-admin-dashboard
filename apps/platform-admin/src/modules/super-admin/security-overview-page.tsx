@@ -63,8 +63,10 @@ interface CredentialRecord {
   tone: "success" | "warning";
 }
 
-const BLOCKED_IPS_KEY = "pfaas.security.blockedIps";
-const ROTATED_CREDS_KEY = "pfaas.security.rotatedCreds";
+const BLOCKED_IPS_KEY = "pfaas:platform-admin:security-blocked-ips";
+const ROTATED_CREDS_KEY = "pfaas:platform-admin:security-rotated-creds";
+const LEGACY_BLOCKED_IPS_KEY = "pfaas.security.blockedIps";
+const LEGACY_ROTATED_CREDS_KEY = "pfaas.security.rotatedCreds";
 
 const INITIAL_CREDENTIALS: CredentialRecord[] = [
   { id: "metaapi", name: "MetaApi key", status: "Current", age: "12 days", tone: "success" },
@@ -105,10 +107,22 @@ export function SecurityOverviewPage() {
 
   useEffect(() => {
     try {
-      const rawIps = localStorage.getItem(BLOCKED_IPS_KEY);
-      if (rawIps) setBlockedIps(JSON.parse(rawIps));
-      const rawCreds = localStorage.getItem(ROTATED_CREDS_KEY);
-      if (rawCreds) setRotatedCreds(JSON.parse(rawCreds));
+      const rawIps =
+        localStorage.getItem(BLOCKED_IPS_KEY) ?? localStorage.getItem(LEGACY_BLOCKED_IPS_KEY);
+      if (rawIps) {
+        setBlockedIps(JSON.parse(rawIps));
+        if (!localStorage.getItem(BLOCKED_IPS_KEY)) {
+          localStorage.setItem(BLOCKED_IPS_KEY, rawIps);
+        }
+      }
+      const rawCreds =
+        localStorage.getItem(ROTATED_CREDS_KEY) ?? localStorage.getItem(LEGACY_ROTATED_CREDS_KEY);
+      if (rawCreds) {
+        setRotatedCreds(JSON.parse(rawCreds));
+        if (!localStorage.getItem(ROTATED_CREDS_KEY)) {
+          localStorage.setItem(ROTATED_CREDS_KEY, rawCreds);
+        }
+      }
     } catch {
       /* ignore malformed storage */
     }

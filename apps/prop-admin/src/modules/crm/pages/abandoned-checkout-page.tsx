@@ -9,6 +9,8 @@
  */
 
 import { useMemo, useState } from "react";
+import { emitLifecycle } from "@pfaas/lifecycle";
+import { upsertSharedPromoCoupon } from "@pfaas/platform-core";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { Page, PageContent, PageHeader, MetricCard } from "@/components/platform/page";
 import { StatusBadge, formatCurrency } from "@/components/platform/status";
@@ -145,12 +147,76 @@ export function AbandonedCheckoutsPage() {
 
   const handleSend = (channel: "email" | "whatsapp") => {
     if (!composerTarget || !messageText.trim()) return;
-    sendCheckoutRecovery(composerTarget.id, channel, messageText, actor, couponCode);
+    const cleanCode = couponCode.trim().toUpperCase();
+    if (cleanCode) {
+      upsertSharedPromoCoupon({
+        code: cleanCode,
+        discountPct: 10,
+        source: "recovery",
+        description: `10% abandoned checkout recovery code for ${composerTarget.challengeTier}`,
+        active: true,
+      });
+    }
+    sendCheckoutRecovery(composerTarget.id, channel, messageText, actor, cleanCode || undefined);
+    emitLifecycle({
+      entity: { kind: "comms", id: `${composerTarget.id}-${Date.now().toString(36)}` },
+      name: "comms.message-sent",
+      actor: "prop-admin",
+      key: `recovery:${composerTarget.id}:${Date.now()}`,
+      payload: {
+        channel,
+        traderName: composerTarget.traderName,
+        subject: `Checkout Recovery · ${composerTarget.challengeTier}`,
+        body: messageText.trim(),
+        couponCode: cleanCode || null,
+      },
+    });
     toast({
       title: channel === "whatsapp" ? "WhatsApp recovery sent" : "Recovery email sent",
-      description: `Delivered to ${composerTarget.traderName} (${channel === "whatsapp" ? composerTarget.phone : composerTarget.email}).`,
+      description: `Delivered to ${composerTarget.traderName}${cleanCode ? ` with live promo ${cleanCode}` : ""}.`,
     });
     setComposerTarget(null);
+  };
+
+  const handleExecuteWinBackBatch = () => {
+    const targets = records.filter((r) => r.status === "not_contacted");
+    if (targets.length === 0) {
+      toast({
+        title: "No uncontacted carts",
+        description: "All pending abandoned checkouts have already received recovery outreach.",
+      });
+      return;
+    }
+    const batchCode = "WINBACK15";
+    upsertSharedPromoCoupon({
+      code: batchCode,
+      discountPct: 15,
+      source: "winback",
+      description: "15% Win-Back Batch recovery offer — valid in Trader Checkout",
+      active: true,
+      maxRedemptions: 250,
+    });
+    for (const r of targets) {
+      const msg = `Hi ${r.traderName.split(" ")[0]}, complete your ${r.challengeTier} checkout with live code ${batchCode} for 15% off today!`;
+      sendCheckoutRecovery(r.id, "email", msg, actor, batchCode);
+      emitLifecycle({
+        entity: { kind: "comms", id: `winback-${r.id}-${Date.now().toString(36)}` },
+        name: "comms.message-sent",
+        actor: "prop-admin",
+        key: `winback:${r.id}:${batchCode}`,
+        payload: {
+          channel: "email",
+          traderName: r.traderName,
+          subject: `15% Win-Back Offer (${batchCode})`,
+          body: msg,
+          couponCode: batchCode,
+        },
+      });
+    }
+    toast({
+      title: "Win-Back Batch Executed",
+      description: `Sent ${batchCode} (15% off) to ${targets.length} uncontacted trader${targets.length === 1 ? "" : "s"} & registered live in Trader Checkout.`,
+    });
   };
 
   const handleRecover = (r: AbandonedCheckoutRecord) => {
@@ -168,6 +234,11 @@ export function AbandonedCheckoutsPage() {
         title="Abandoned Checkout & Pending Payment Queue"
         description="Recover high-intent abandoned challenge carts and expiring crypto/bank invoices via 1-click WhatsApp and Email follow-ups."
         icon={ShoppingBag}
+        actions={
+          <Button size="sm" onClick={handleExecuteWinBackBatch}>
+            <Send className="mr-1.5 h-3.5 w-3.5" /> Execute Win-Back Batch (WINBACK15)
+          </Button>
+        }
       />
       <PageContent className="space-y-4">
         {/* KPI Recovery Summary */}

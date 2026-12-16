@@ -13,6 +13,8 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Dialog,
   DialogContent,
@@ -76,6 +78,85 @@ export type BridgeSyncRun = z.infer<typeof syncRunSchema>;
 type InfraStore = z.infer<typeof infraSchema>;
 
 const SLOT = "bridge-infrastructure";
+const BROKER_GROUPS_SLOT = "broker-groups";
+
+const brokerGroupSchema = z.object({
+  id: z.string(),
+  challenge: z.string(),
+  phase: z.enum(["Phase 1", "Phase 2", "Funded"]),
+  platform: z.enum(["MT5", "cTrader", "TradeLocker", "DXTrade"]),
+  server: z.string(),
+  groupName: z.string(),
+  spreadMarkupPips: z.number(),
+  commissionPerLot: z.number(),
+  leverage: z.string(),
+  swapFree: z.boolean(),
+});
+
+const brokerGroupsSchema = z.array(brokerGroupSchema);
+export type BrokerGroupMapping = z.infer<typeof brokerGroupSchema>;
+
+const DEFAULT_BROKER_GROUPS: BrokerGroupMapping[] = [
+  {
+    id: "bg-1",
+    challenge: "$100K 2-Step Pro",
+    phase: "Phase 1",
+    platform: "MT5",
+    server: "Terra-LD4-01",
+    groupName: "demo\\eval-2step-100k-raw",
+    spreadMarkupPips: 0.2,
+    commissionPerLot: 3.5,
+    leverage: "1:100",
+    swapFree: false,
+  },
+  {
+    id: "bg-2",
+    challenge: "$100K 2-Step Pro",
+    phase: "Funded",
+    platform: "MT5",
+    server: "Terra-LD4-01",
+    groupName: "real\\funded-stp-lmax",
+    spreadMarkupPips: 0.1,
+    commissionPerLot: 3.0,
+    leverage: "1:50",
+    swapFree: false,
+  },
+  {
+    id: "bg-3",
+    challenge: "$50K 1-Step Express",
+    phase: "Phase 1",
+    platform: "cTrader",
+    server: "cTrader-Ashburn-01",
+    groupName: "ct-express-eval-50k",
+    spreadMarkupPips: 0.15,
+    commissionPerLot: 3.0,
+    leverage: "1:50",
+    swapFree: true,
+  },
+  {
+    id: "bg-4",
+    challenge: "$200K Instant Funded",
+    phase: "Funded",
+    platform: "TradeLocker",
+    server: "DX-Cloud-EU",
+    groupName: "tl-instant-200k-swapfree",
+    spreadMarkupPips: 0.25,
+    commissionPerLot: 4.0,
+    leverage: "1:30",
+    swapFree: true,
+  },
+];
+
+export function getBridgeServers(): BridgeServer[] {
+  return loadDemoState(SLOT, infraSchema, DEFAULT_INFRA).servers;
+}
+
+export function addBridgeServerRecord(server: BridgeServer): BridgeServer[] {
+  const current = loadDemoState(SLOT, infraSchema, DEFAULT_INFRA);
+  const next: InfraStore = { ...current, servers: [server, ...current.servers] };
+  saveDemoState(SLOT, next);
+  return next.servers;
+}
 
 const DEFAULT_INFRA: InfraStore = {
   servers: [
@@ -214,6 +295,53 @@ export function ServerCatalogPage() {
   const { runtime, navigate } = usePlatform();
   const operatorName = runtime.user?.name ?? "infra-admin";
   const [store, setStore] = useInfraStore();
+  const [brokerGroups, setBrokerGroups] = useState<BrokerGroupMapping[]>(() =>
+    loadDemoState(BROKER_GROUPS_SLOT, brokerGroupsSchema, DEFAULT_BROKER_GROUPS),
+  );
+  const persistGroups = (next: BrokerGroupMapping[]) => {
+    setBrokerGroups(next);
+    saveDemoState(BROKER_GROUPS_SLOT, next);
+  };
+  const [groupOpen, setGroupOpen] = useState(false);
+  const [bgChallenge, setBgChallenge] = useState("$100K 2-Step Pro");
+  const [bgPhase, setBgPhase] = useState<BrokerGroupMapping["phase"]>("Funded");
+  const [bgPlatform, setBgPlatform] = useState<BrokerGroupMapping["platform"]>("TradeLocker");
+  const [bgServer, setBgServer] = useState(() => store.servers[0]?.name ?? "Terra-LD4-01");
+  const [bgGroupName, setBgGroupName] = useState("");
+  const [bgMarkup, setBgMarkup] = useState("0.2");
+  const [bgComm, setBgComm] = useState("3.5");
+  const [bgLev, setBgLev] = useState("1:100");
+  const [bgSwapFree, setBgSwapFree] = useState(false);
+
+  const handleAddBrokerGroup = () => {
+    if (!bgGroupName.trim()) {
+      toast({ title: "Group name required", description: "Enter a broker group path.", variant: "destructive" });
+      return;
+    }
+    const created: BrokerGroupMapping = {
+      id: `bg-${Date.now().toString(36)}`,
+      challenge: bgChallenge.trim() || "$100K 2-Step Pro",
+      phase: bgPhase,
+      platform: bgPlatform,
+      server: bgServer,
+      groupName: bgGroupName.trim(),
+      spreadMarkupPips: Number(bgMarkup) || 0,
+      commissionPerLot: Number(bgComm) || 0,
+      leverage: bgLev.trim() || "1:100",
+      swapFree: bgSwapFree,
+    };
+    persistGroups([created, ...brokerGroups]);
+    recordAudit({
+      action: "Created broker group mapping",
+      entity: "broker-group",
+      entityId: created.id,
+      summary: `${created.challenge} (${created.phase} · ${created.platform}) → ${created.server} / ${created.groupName}`,
+      module: "trading",
+    });
+    setBgGroupName("");
+    setGroupOpen(false);
+    toast({ title: "Broker group mapped", description: `${created.groupName} saved for ${created.platform}.` });
+  };
 
   const [addOpen, setAddOpen] = useState(false);
   const [diagServer, setDiagServer] = useState<BridgeServer | null>(null);
@@ -416,6 +544,139 @@ export function ServerCatalogPage() {
 
         <DataTable columns={columns} data={store.servers} rowKey={(s) => s.id} emptyTitle="No servers registered" />
 
+        {/* Broker Group & Execution Mapping Tabbed Section */}
+        <Tabs defaultValue="groups" className="mt-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <TabsList>
+              <TabsTrigger value="groups">
+                Broker Group &amp; Execution Mapping ({brokerGroups.length})
+              </TabsTrigger>
+            </TabsList>
+            <Button size="sm" variant="outline" onClick={() => setGroupOpen(true)}>
+              <Plus className="mr-1 h-3.5 w-3.5" /> Add Broker Group Mapping
+            </Button>
+          </div>
+          <TabsContent value="groups">
+            <div className="overflow-x-auto rounded-lg border bg-card">
+              <table className="w-full text-xs">
+                <thead className="border-b bg-muted/40 text-left text-muted-foreground">
+                  <tr>
+                    <th className="px-3 py-2 font-medium">Challenge &amp; Phase</th>
+                    <th className="px-3 py-2 font-medium">Platform</th>
+                    <th className="px-3 py-2 font-medium">Server &amp; Group</th>
+                    <th className="px-3 py-2 font-medium">Spread / Comm</th>
+                    <th className="px-3 py-2 font-medium">Leverage</th>
+                    <th className="px-3 py-2 font-medium">Swap-Free</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y">
+                  {brokerGroups.map((g) => (
+                    <tr key={g.id}>
+                      <td className="px-3 py-2.5">
+                        <p className="font-semibold text-foreground">{g.challenge}</p>
+                        <p className="text-[10px] text-muted-foreground">{g.phase}</p>
+                      </td>
+                      <td className="px-3 py-2.5">
+                        <Badge variant="outline" className="text-[10px]">{g.platform}</Badge>
+                      </td>
+                      <td className="px-3 py-2.5">
+                        <p className="font-mono font-medium">{g.server}</p>
+                        <p className="font-mono text-[10px] text-muted-foreground">{g.groupName}</p>
+                      </td>
+                      <td className="px-3 py-2.5 font-mono">
+                        +{g.spreadMarkupPips} pips · ${g.commissionPerLot}/lot
+                      </td>
+                      <td className="px-3 py-2.5 font-mono">{g.leverage}</td>
+                      <td className="px-3 py-2.5">
+                        <Switch
+                          checked={g.swapFree}
+                          onCheckedChange={(v) => {
+                            persistGroups(brokerGroups.map((row) => (row.id === g.id ? { ...row, swapFree: v } : row)));
+                            toast({ title: "Swap-Free toggled", description: `${g.groupName} swap-free set ${v ? "ON" : "OFF"}.` });
+                          }}
+                        />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </TabsContent>
+        </Tabs>
+
+        {/* Add Broker Group Modal */}
+        <Dialog open={groupOpen} onOpenChange={setGroupOpen}>
+          <DialogContent className="max-w-md">
+            <DialogHeader>
+              <DialogTitle>Map Broker Group &amp; Execution Profile</DialogTitle>
+              <DialogDescription>
+                Bind Challenge × Phase × Platform to a concrete server group, spread markup, commission, and leverage.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-3 py-1">
+              <div className="grid grid-cols-2 gap-2">
+                <div className="space-y-1">
+                  <Label className="text-xs">Challenge</Label>
+                  <Input value={bgChallenge} onChange={(e) => setBgChallenge(e.target.value)} className="h-8 text-xs" />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs">Phase</Label>
+                  <select value={bgPhase} onChange={(e) => setBgPhase(e.target.value as BrokerGroupMapping["phase"])} className="h-8 w-full rounded-md border bg-background px-2 text-xs">
+                    <option value="Phase 1">Phase 1</option>
+                    <option value="Phase 2">Phase 2</option>
+                    <option value="Funded">Funded</option>
+                  </select>
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div className="space-y-1">
+                  <Label className="text-xs">Platform</Label>
+                  <select value={bgPlatform} onChange={(e) => setBgPlatform(e.target.value as BrokerGroupMapping["platform"])} className="h-8 w-full rounded-md border bg-background px-2 text-xs">
+                    <option value="MT5">MT5</option>
+                    <option value="cTrader">cTrader</option>
+                    <option value="TradeLocker">TradeLocker</option>
+                    <option value="DXTrade">DXTrade</option>
+                  </select>
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs">Server</Label>
+                  <select value={bgServer} onChange={(e) => setBgServer(e.target.value)} className="h-8 w-full rounded-md border bg-background px-2 text-xs">
+                    {store.servers.map((s) => (
+                      <option key={s.id} value={s.name}>{s.name}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">Broker Group Path</Label>
+                <Input value={bgGroupName} onChange={(e) => setBgGroupName(e.target.value)} placeholder="real\\funded-100k-raw" className="h-8 font-mono text-xs" />
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                <div className="space-y-1">
+                  <Label className="text-xs">Markup (pips)</Label>
+                  <Input type="number" step="0.05" value={bgMarkup} onChange={(e) => setBgMarkup(e.target.value)} className="h-8 text-xs" />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs">Comm $/lot</Label>
+                  <Input type="number" step="0.5" value={bgComm} onChange={(e) => setBgComm(e.target.value)} className="h-8 text-xs" />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs">Leverage</Label>
+                  <Input value={bgLev} onChange={(e) => setBgLev(e.target.value)} className="h-8 text-xs font-mono" />
+                </div>
+              </div>
+              <label className="flex items-center justify-between rounded border px-2.5 py-1.5 text-xs">
+                <span>Swap-Free (Islamic) Group</span>
+                <Switch checked={bgSwapFree} onCheckedChange={setBgSwapFree} />
+              </label>
+            </div>
+            <DialogFooter>
+              <Button variant="outline" size="sm" onClick={() => setGroupOpen(false)}>Cancel</Button>
+              <Button size="sm" onClick={handleAddBrokerGroup}>Save Group Mapping</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
         {/* Add server modal */}
         <Dialog open={addOpen} onOpenChange={setAddOpen}>
           <DialogContent className="max-w-md">
@@ -547,6 +808,53 @@ export function BridgeSyncLogPage() {
   const { runtime, navigate } = usePlatform();
   const operatorName = runtime.user?.name ?? "infra-admin";
   const [store, setStore] = useInfraStore();
+  const [brokerGroups, setBrokerGroups] = useState<BrokerGroupMapping[]>(() =>
+    loadDemoState(BROKER_GROUPS_SLOT, brokerGroupsSchema, DEFAULT_BROKER_GROUPS),
+  );
+  const persistGroups = (next: BrokerGroupMapping[]) => {
+    setBrokerGroups(next);
+    saveDemoState(BROKER_GROUPS_SLOT, next);
+  };
+  const [groupOpen, setGroupOpen] = useState(false);
+  const [bgChallenge, setBgChallenge] = useState("$100K 2-Step Pro");
+  const [bgPhase, setBgPhase] = useState<BrokerGroupMapping["phase"]>("Funded");
+  const [bgPlatform, setBgPlatform] = useState<BrokerGroupMapping["platform"]>("TradeLocker");
+  const [bgServer, setBgServer] = useState(() => store.servers[0]?.name ?? "Terra-LD4-01");
+  const [bgGroupName, setBgGroupName] = useState("");
+  const [bgMarkup, setBgMarkup] = useState("0.2");
+  const [bgComm, setBgComm] = useState("3.5");
+  const [bgLev, setBgLev] = useState("1:100");
+  const [bgSwapFree, setBgSwapFree] = useState(false);
+
+  const handleAddBrokerGroup = () => {
+    if (!bgGroupName.trim()) {
+      toast({ title: "Group name required", description: "Enter a broker group path.", variant: "destructive" });
+      return;
+    }
+    const created: BrokerGroupMapping = {
+      id: `bg-${Date.now().toString(36)}`,
+      challenge: bgChallenge.trim() || "$100K 2-Step Pro",
+      phase: bgPhase,
+      platform: bgPlatform,
+      server: bgServer,
+      groupName: bgGroupName.trim(),
+      spreadMarkupPips: Number(bgMarkup) || 0,
+      commissionPerLot: Number(bgComm) || 0,
+      leverage: bgLev.trim() || "1:100",
+      swapFree: bgSwapFree,
+    };
+    persistGroups([created, ...brokerGroups]);
+    recordAudit({
+      action: "Created broker group mapping",
+      entity: "broker-group",
+      entityId: created.id,
+      summary: `${created.challenge} (${created.phase} · ${created.platform}) → ${created.server} / ${created.groupName}`,
+      module: "trading",
+    });
+    setBgGroupName("");
+    setGroupOpen(false);
+    toast({ title: "Broker group mapped", description: `${created.groupName} saved for ${created.platform}.` });
+  };
   const [statusFilter, setStatusFilter] = useState<"all" | SyncStatus>("all");
   const [detailRun, setDetailRun] = useState<BridgeSyncRun | null>(null);
 

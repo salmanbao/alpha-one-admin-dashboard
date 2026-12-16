@@ -79,9 +79,9 @@ export function extendChallengeDays(challenge: Challenge, days = 7, actor = "pro
   emitLifecycle({
     entity: { kind: "challenge", id: challenge.id },
     name: "account.extended",
-    actor,
+    actor: "prop-admin",
     key: `${challenge.id}:extended:${state[challenge.id].addedDays}`,
-    payload: { traderName: challenge.traderName, days },
+    payload: { traderName: challenge.traderName, days, operator: actor },
   });
   emit();
 }
@@ -122,9 +122,9 @@ export function forceFailChallenge(
   emitLifecycle({
     entity: { kind: "challenge", id: challenge.id },
     name: "account.failed",
-    actor,
+    actor: "prop-admin",
     key: `${challenge.id}:force-failed:${overrideId}`,
-    payload: { traderName: challenge.traderName, reason: reason.trim(), overrideId },
+    payload: { traderName: challenge.traderName, reason: reason.trim(), overrideId, operator: actor },
   });
   emit();
 }

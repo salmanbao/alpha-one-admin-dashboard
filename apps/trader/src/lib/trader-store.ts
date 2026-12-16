@@ -1,14 +1,36 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { clearLifecycleLog, emitLifecycle } from "@pfaas/lifecycle";
+import {
+  LIFECYCLE_LOG_KEY,
+  clearLifecycleLog,
+  emitLifecycle,
+  readLifecycleLog,
+  type LifecycleEvent,
+} from "@pfaas/lifecycle";
 import {
   clearCrossAppEvents,
+  createSharedSupportTicket,
+  listSharedChallengeTemplates,
+  listSharedSupportTickets,
+  listSharedTraderAppeals,
   publishCrossAppEvent,
+  readPlatformGovernance,
+  redeemSharedPromoCoupon,
+  replySharedSupportTicket,
   resetGlobalIncidentBanners,
+  submitSharedTraderAppeal,
+  subscribeSharedAppeals,
+  subscribeSharedSupportTickets,
+  updateSharedSupportTicketStatus,
+  upsertSharedPromoCoupon,
+  type SharedChallengeTemplate,
+  type SharedTraderAppeal,
 } from "@pfaas/platform-core";
 import {
+  computeDrawdownHeadroom,
   computePositionMetrics,
+  evaluateNewsBlackout,
   evaluatePhasePromotion,
   getSymbolDecimals,
   getSymbolPipStep,
@@ -159,6 +181,8 @@ export interface JournalEntry {
   pnlUsd: number;
   notes: string;
   lesson: string;
+  mistakeTags?: string[];
+  screenshotDataUrl?: string;
   createdAt: string;
 }
 
@@ -288,6 +312,9 @@ export interface SupportTicketItem {
   priority: "low" | "normal" | "high" | "urgent";
   status: "open" | "awaiting_trader" | "resolved";
   accountId?: string;
+  linkedEntityType?: "account" | "payout" | "trade";
+  linkedEntityId?: string;
+  attachmentName?: string;
   updatedAt: string;
   messages: Array<{
     id: string;
@@ -295,7 +322,51 @@ export interface SupportTicketItem {
     senderName: string;
     body: string;
     at: string;
+    attachmentName?: string;
   }>;
+}
+
+export interface TraderAppealItem {
+  id: string;
+  accountId: string;
+  kind: "breach-dispute" | "outage-claim";
+  symbol?: string;
+  affectedTradeIds: string[];
+  reason: string;
+  windowStart?: string;
+  windowEnd?: string;
+  status: "submitted" | "accepted" | "rejected";
+  submittedAt: string;
+  decidedAt?: string;
+  decidedBy?: string;
+  decisionNote?: string;
+}
+
+export interface RiskConsultationItem {
+  id: string;
+  accountId: string;
+  slot: string;
+  topic: string;
+  status: "scheduled" | "cancelled";
+  createdAt: string;
+}
+
+export interface TaxResidencyState {
+  formType: "W-8BEN" | "W-9";
+  legalName: string;
+  country: string;
+  tinLast4: string;
+  signedAt?: string;
+  status: "signed" | "pending";
+}
+
+export interface LifecycleAlertItem {
+  id: string;
+  type: "breach" | "phase-passed";
+  accountId: string;
+  reason: string;
+  nextStage?: string;
+  at: string;
 }
 
 export interface CompetitionItem {
@@ -436,6 +507,14 @@ export interface TraderStoreState {
   apiTokens: ApiTokenItem[];
   notifications: NotificationItem[];
   tickets: SupportTicketItem[];
+  appeals: TraderAppealItem[];
+  consultations: RiskConsultationItem[];
+  taxResidency: TaxResidencyState;
+  lastLifecycleAlert: LifecycleAlertItem | null;
+  recoveryCodes: string[];
+  learningCompletedIds: string[];
+  loyaltyPoints: number;
+  redeemedRewardIds: string[];
   competitions: CompetitionItem[];
   documents: TraderDocumentItem[];
 }
@@ -763,6 +842,10 @@ const INITIAL_STATE: TraderStoreState = {
       platform: "MetaTrader 5",
       server: "ApexMarkets-Live04",
       loginId: "59021088",
+      credentials: {
+        masterPassword: "ApX#9021!Trd",
+        investorPassword: "Inv#9021!Obs",
+      },
       leverage: 100,
       startingBalance: 200_000,
       balance: 214_860,
@@ -800,6 +883,10 @@ const INITIAL_STATE: TraderStoreState = {
       platform: "cTrader",
       server: "Apex-cTrader-Eval02",
       loginId: "88412031",
+      credentials: {
+        masterPassword: "ApX#8841!CTr",
+        investorPassword: "Inv#8841!Obs",
+      },
       leverage: 100,
       startingBalance: 100_000,
       balance: 103_640,
@@ -835,6 +922,10 @@ const INITIAL_STATE: TraderStoreState = {
       platform: "TradeLocker",
       server: "Apex-TL-Demo01",
       loginId: "77105490",
+      credentials: {
+        masterPassword: "ApX#7710!Tlk",
+        investorPassword: "Inv#7710!Obs",
+      },
       leverage: 100,
       startingBalance: 50_000,
       balance: 48_920,
@@ -868,6 +959,10 @@ const INITIAL_STATE: TraderStoreState = {
       platform: "MetaTrader 5",
       server: "ApexMarkets-Eval01",
       loginId: "61020914",
+      credentials: {
+        masterPassword: "ApX#6102!Brc",
+        investorPassword: "Inv#6102!Obs",
+      },
       leverage: 100,
       startingBalance: 25_000,
       balance: 23_690,
@@ -953,6 +1048,10 @@ const INITIAL_STATE: TraderStoreState = {
       platform: "MetaTrader 5",
       server: "ApexMarkets-Comp01",
       loginId: "94082101",
+      credentials: {
+        masterPassword: "ApX#9408!Cmp",
+        investorPassword: "Inv#9408!Obs",
+      },
       leverage: 50,
       startingBalance: 100_000,
       balance: 107_420,
@@ -1543,6 +1642,39 @@ const INITIAL_STATE: TraderStoreState = {
       ],
     },
   ],
+  appeals: [],
+  consultations: [
+    {
+      id: "RSK-4012",
+      accountId: "ACC-90210",
+      slot: "Thu · 15:00 UTC",
+      topic: "Scaling Tier 1 Lot Allocation & Risk Cap Audit",
+      status: "scheduled",
+      createdAt: "2026-12-01",
+    },
+  ],
+  taxResidency: {
+    formType: "W-9",
+    legalName: "Alex Rivera",
+    country: "United States",
+    tinLast4: "4821",
+    signedAt: "2026-10-12T09:15:00Z",
+    status: "signed",
+  },
+  lastLifecycleAlert: null,
+  recoveryCodes: [
+    "APX7-K9M2",
+    "APX4-N6Q8",
+    "APX2-R5T3",
+    "APX9-V8W1",
+    "APX3-X4Y7",
+    "APX6-Z2B5",
+    "APX8-C3D9",
+    "APX5-F7H4",
+  ],
+  learningCompletedIds: ["lesson-dd-basics", "lesson-consistency"],
+  loyaltyPoints: 2_850,
+  redeemedRewardIds: [],
   competitions: [
     {
       id: "cmp-dec-2026",
@@ -1775,10 +1907,42 @@ function readState(): TraderStoreState {
         ...parsed,
         accounts: parsed.accounts.map((acc) => {
           const seedAcc = INITIAL_STATE.accounts.find((seed) => seed.id === acc.id);
-          return seedAcc?.breachForensics && !acc.breachForensics
-            ? { ...acc, breachForensics: seedAcc.breachForensics }
-            : acc;
+          const withForensics =
+            seedAcc?.breachForensics && !acc.breachForensics
+              ? { ...acc, breachForensics: seedAcc.breachForensics }
+              : acc;
+          return withForensics.credentials
+            ? withForensics
+            : {
+                ...withForensics,
+                credentials: seedAcc?.credentials ?? {
+                  masterPassword: `ApX#${acc.loginId.slice(-4)}!Trd`,
+                  investorPassword: `Inv#${acc.loginId.slice(-4)}!Obs`,
+                },
+              };
         }),
+        appeals: Array.isArray(parsed.appeals) ? parsed.appeals : INITIAL_STATE.appeals,
+        consultations: Array.isArray(parsed.consultations)
+          ? parsed.consultations
+          : INITIAL_STATE.consultations,
+        taxResidency: parsed.taxResidency ?? INITIAL_STATE.taxResidency,
+        lastLifecycleAlert:
+          parsed.lastLifecycleAlert !== undefined
+            ? parsed.lastLifecycleAlert
+            : INITIAL_STATE.lastLifecycleAlert,
+        recoveryCodes: Array.isArray(parsed.recoveryCodes) && parsed.recoveryCodes.length > 0
+          ? parsed.recoveryCodes
+          : INITIAL_STATE.recoveryCodes,
+        learningCompletedIds: Array.isArray(parsed.learningCompletedIds)
+          ? parsed.learningCompletedIds
+          : INITIAL_STATE.learningCompletedIds,
+        loyaltyPoints:
+          typeof parsed.loyaltyPoints === "number"
+            ? parsed.loyaltyPoints
+            : INITIAL_STATE.loyaltyPoints,
+        redeemedRewardIds: Array.isArray(parsed.redeemedRewardIds)
+          ? parsed.redeemedRewardIds
+          : INITIAL_STATE.redeemedRewardIds,
         kyc: {
           ...INITIAL_STATE.kyc,
           ...(parsed.kyc ?? {}),
@@ -1858,6 +2022,488 @@ function writeState(next: TraderStoreState): void {
   listeners.forEach((cb) => cb());
 }
 
+const processedLifecycleEventIds = new Set<string>();
+let crossAppBridgeBound = false;
+
+function mapSharedTemplateToCatalogItem(t: SharedChallengeTemplate): ChallengeCatalogItem {
+  return {
+    id: t.id,
+    name: t.name,
+    model: t.type,
+    accountSizeUsd: t.accountSize,
+    priceUsd: t.feeUsd,
+    profitTargetStep1Pct: t.profitTargetPct,
+    profitTargetStep2Pct: t.type === "2-Step Evaluation" ? Math.max(4, Math.round(t.profitTargetPct * 0.625)) : undefined,
+    maxDailyLossPct: t.dailyLossPct,
+    maxDrawdownPct: t.maxDrawdownPct,
+    trailingDrawdown: t.trailingDrawdown,
+    profitSplitPct: t.profitSplitPct,
+    minTradingDays: t.minTradingDays,
+    leverage: t.type === "Instant Funded" ? 30 : t.type === "1-Step Express" ? 50 : 100,
+    payoutCadence: "Bi-weekly (14d)",
+    highlights: [
+      `Published by Prop Firm Ops (${t.publishedAt.slice(0, 10)})`,
+      `${t.profitSplitPct}% trader split · ${t.trailingDrawdown ? "Trailing" : "Static"} DD`,
+      `Min ${t.minTradingDays} trading days`,
+    ],
+  };
+}
+
+export function getMergedChallengeCatalog(): ChallengeCatalogItem[] {
+  const shared = listSharedChallengeTemplates();
+  if (shared.length === 0) return CHALLENGE_CATALOG;
+  const byId = new Map<string, ChallengeCatalogItem>();
+  for (const tpl of shared) {
+    byId.set(tpl.id, mapSharedTemplateToCatalogItem(tpl));
+  }
+  for (const base of CHALLENGE_CATALOG) {
+    if (!byId.has(base.id)) byId.set(base.id, base);
+  }
+  return Array.from(byId.values());
+}
+
+/**
+ * Bidirectional Cross-App Sync:
+ * Projects incoming Prop-Admin lifecycle verdicts, shared appeal decisions,
+ * and shared support replies into TraderStoreState idempotently.
+ */
+export function syncIncomingCrossAppVerdicts(): void {
+  if (typeof window === "undefined") return;
+  const s = readState();
+  let mutated = false;
+  let nextKyc = s.kyc;
+  let nextPayouts = s.payouts;
+  let nextAccounts = s.accounts;
+  let nextAppeals = s.appeals;
+  let nextTickets = s.tickets;
+  let nextNotifications = s.notifications;
+
+  const pushNotif = (notif: Omit<NotificationItem, "id" | "at" | "read">) => {
+    nextNotifications = [
+      {
+        ...notif,
+        id: `NTF-SYNC-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
+        at: "Just now",
+        read: false,
+      },
+      ...nextNotifications,
+    ];
+    mutated = true;
+  };
+
+  // 1. Merge Shared Appeals decisions from Prop Admin
+  const sharedAppeals = listSharedTraderAppeals();
+  if (sharedAppeals.length > 0) {
+    const localMap = new Map(nextAppeals.map((a) => [a.id, a]));
+    let appealsChanged = false;
+    for (const sa of sharedAppeals) {
+      const existing = localMap.get(sa.id);
+      if (!existing) {
+        localMap.set(sa.id, {
+          id: sa.id,
+          accountId: sa.accountId,
+          kind: sa.kind,
+          symbol: sa.symbol,
+          affectedTradeIds: sa.affectedTradeIds,
+          reason: sa.reason,
+          windowStart: sa.windowStart,
+          windowEnd: sa.windowEnd,
+          status: sa.status,
+          submittedAt: sa.submittedAt,
+          decidedAt: sa.decidedAt,
+          decidedBy: sa.decidedBy,
+          decisionNote: sa.decisionNote,
+        });
+        appealsChanged = true;
+      } else if (
+        existing.status !== sa.status ||
+        existing.decisionNote !== sa.decisionNote
+      ) {
+        localMap.set(sa.id, {
+          ...existing,
+          status: sa.status,
+          decidedAt: sa.decidedAt,
+          decidedBy: sa.decidedBy,
+          decisionNote: sa.decisionNote,
+        });
+        appealsChanged = true;
+      }
+    }
+    if (appealsChanged) {
+      nextAppeals = Array.from(localMap.values()).sort((a, b) =>
+        b.submittedAt.localeCompare(a.submittedAt),
+      );
+      mutated = true;
+    }
+  }
+
+  // 2. Merge Shared Support Ticket replies from Prop Admin
+  const sharedTickets = listSharedSupportTickets();
+  if (sharedTickets.length > 0) {
+    let ticketsChanged = false;
+    const updatedTickets = [...nextTickets];
+    for (const st of sharedTickets) {
+      const idx = updatedTickets.findIndex((t) => t.id === st.id);
+      if (idx >= 0) {
+        const localTkt = updatedTickets[idx];
+        const existingIds = new Set(localTkt.messages.map((m) => m.id));
+        const newMsgs = st.messages.filter((m) => !existingIds.has(m.id));
+        const mappedStatus: SupportTicketItem["status"] =
+          st.status === "closed"
+            ? "resolved"
+            : st.status === "pending"
+              ? "awaiting_trader"
+              : "open";
+        if (newMsgs.length > 0 || localTkt.status !== mappedStatus) {
+          updatedTickets[idx] = {
+            ...localTkt,
+            status: mappedStatus,
+            updatedAt: st.updatedAt.slice(0, 10),
+            messages: [
+              ...localTkt.messages,
+              ...newMsgs.map((m) => ({
+                id: m.id,
+                sender: (m.role === "trader" ? "trader" : "agent") as "trader" | "agent",
+                senderName: m.author,
+                body: m.body,
+                at: m.createdAt.slice(0, 16).replace("T", " "),
+                attachmentName: m.attachmentName,
+              })),
+            ],
+          };
+          ticketsChanged = true;
+        }
+      }
+    }
+    if (ticketsChanged) {
+      nextTickets = updatedTickets;
+      mutated = true;
+    }
+  }
+
+  // 3. Project Prop-Admin / System lifecycle events
+  const events: LifecycleEvent[] = readLifecycleLog();
+  for (const ev of events) {
+    if (processedLifecycleEventIds.has(ev.id)) continue;
+    processedLifecycleEventIds.add(ev.id);
+    if (ev.actor === "trader") continue;
+
+    const p = ev.payload ?? {};
+    const targetAccountId =
+      typeof p.accountId === "string"
+        ? p.accountId
+        : ev.entity.kind === "account"
+          ? ev.entity.id
+          : undefined;
+
+    switch (ev.name) {
+      case "kyc.approved": {
+        if (nextKyc.status !== "verified") {
+          nextKyc = {
+            ...nextKyc,
+            status: "verified",
+            reviewedAt: ev.at.slice(0, 10),
+          };
+          pushNotif({
+            category: "account",
+            title: "KYC Verification Approved",
+            body: "Compliance desk verified your identity documents. Payouts are unlocked.",
+            href: "/verification",
+          });
+        }
+        break;
+      }
+      case "kyc.rejected": {
+        if (nextKyc.status !== "action_required") {
+          nextKyc = {
+            ...nextKyc,
+            status: "action_required",
+            reviewedAt: ev.at.slice(0, 10),
+          };
+          pushNotif({
+            category: "account",
+            title: "KYC Action Required",
+            body:
+              typeof p.reason === "string" && p.reason
+                ? p.reason
+                : "Please re-submit clear identity documentation.",
+            href: "/verification",
+          });
+        }
+        break;
+      }
+      case "payout.approved":
+      case "payout.paid":
+      case "payout.rejected": {
+        const payId = ev.entity.id;
+        const targetStatus: PayoutRecord["status"] =
+          ev.name === "payout.paid"
+            ? "paid"
+            : ev.name === "payout.approved"
+              ? "approved"
+              : "rejected";
+        const idx = nextPayouts.findIndex(
+          (pay) => pay.id === payId || pay.txHashOrRef === payId,
+        );
+        if (idx >= 0 && nextPayouts[idx].status !== targetStatus) {
+          const prev = nextPayouts[idx];
+          nextPayouts = nextPayouts.map((pay, i) =>
+            i === idx
+              ? {
+                  ...pay,
+                  status: targetStatus,
+                  settledAt: targetStatus === "paid" ? ev.at : pay.settledAt,
+                  reviewNote:
+                    typeof p.reason === "string" ? p.reason : pay.reviewNote,
+                }
+              : pay,
+          );
+          if (targetStatus === "rejected") {
+            nextAccounts = nextAccounts.map((a) =>
+              a.id === prev.accountId
+                ? {
+                    ...a,
+                    balance: Number((a.balance + prev.grossProfitUsd).toFixed(2)),
+                    equity: Number((a.equity + prev.grossProfitUsd).toFixed(2)),
+                  }
+                : a,
+            );
+          }
+          pushNotif({
+            category: "payout",
+            title: `Payout ${prev.id} ${targetStatus.toUpperCase()}`,
+            body:
+              typeof p.reason === "string" && p.reason
+                ? p.reason
+                : `${prev.methodLabel} · $${prev.netPayoutUsd.toLocaleString()}`,
+            href: `/payout-detail?id=${prev.id}`,
+          });
+        }
+        break;
+      }
+      case "appeal.accepted":
+      case "appeal.rejected": {
+        const verdict = ev.name === "appeal.accepted" ? "accepted" : "rejected";
+        const appealId = ev.entity.id;
+        nextAppeals = nextAppeals.map((a) =>
+          a.id === appealId
+            ? {
+                ...a,
+                status: verdict,
+                decidedAt: ev.at,
+                decidedBy: typeof p.actor === "string" ? p.actor : "Prop Risk Desk",
+                decisionNote:
+                  typeof p.note === "string"
+                    ? p.note
+                    : typeof p.reason === "string"
+                      ? p.reason
+                      : a.decisionNote,
+              }
+            : a,
+        );
+        pushNotif({
+          category: "risk",
+          title: `Appeal ${appealId} ${verdict.toUpperCase()}`,
+          body:
+            typeof p.note === "string"
+              ? p.note
+              : `Your breach/outage claim was ${verdict} by Prop Risk Operations.`,
+          href: "/account-breach",
+        });
+        break;
+      }
+      case "breach.reversed": {
+        if (targetAccountId) {
+          nextAccounts = nextAccounts.map((a) =>
+            a.id === targetAccountId
+              ? {
+                  ...a,
+                  status: "active",
+                  phase: a.phase === "breached" ? "phase_1" : a.phase,
+                  breachReason: undefined,
+                }
+              : a,
+          );
+          pushNotif({
+            category: "account",
+            title: `Breach Reversed on ${targetAccountId}`,
+            body: "Prop Risk Desk reversed the breach and restored trading access.",
+            href: `/account-detail?id=${targetAccountId}`,
+          });
+        }
+        break;
+      }
+      case "account.extended": {
+        pushNotif({
+          category: "account",
+          title: `Evaluation Extended (${targetAccountId ?? s.activeAccountId})`,
+          body: "Prop Operations granted an evaluation period extension.",
+          href: targetAccountId ? `/account-detail?id=${targetAccountId}` : "/my-accounts",
+        });
+        break;
+      }
+      case "account.blocked": {
+        if (targetAccountId) {
+          nextAccounts = nextAccounts.map((a) =>
+            a.id === targetAccountId ? { ...a, status: "locked", phase: "locked" } : a,
+          );
+          pushNotif({
+            category: "risk",
+            title: `Account ${targetAccountId} Locked`,
+            body:
+              typeof p.reason === "string"
+                ? p.reason
+                : "Trading temporarily locked by Prop Compliance.",
+            href: "/account-locked",
+          });
+        }
+        break;
+      }
+      case "account.re-enabled": {
+        if (targetAccountId) {
+          nextAccounts = nextAccounts.map((a) =>
+            a.id === targetAccountId
+              ? {
+                  ...a,
+                  status: "active",
+                  phase: a.phase === "locked" ? "phase_1" : a.phase,
+                }
+              : a,
+          );
+          pushNotif({
+            category: "account",
+            title: `Account ${targetAccountId} Re-Enabled`,
+            body: "Trading access has been restored by Prop Operations.",
+            href: `/account-detail?id=${targetAccountId}`,
+          });
+        }
+        break;
+      }
+      case "account.reset": {
+        if (targetAccountId) {
+          nextAccounts = nextAccounts.map((a) =>
+            a.id === targetAccountId
+              ? {
+                  ...a,
+                  status: "active",
+                  phase: "phase_1",
+                  balance: a.startingBalance,
+                  equity: a.startingBalance,
+                  dailyStartEquity: a.startingBalance,
+                  highWaterMarkEquity: a.startingBalance,
+                  tradingDaysCompleted: 0,
+                  breachReason: undefined,
+                }
+              : a,
+          );
+          pushNotif({
+            category: "account",
+            title: `Account ${targetAccountId} Reset`,
+            body: "Starting balance and drawdown limits have been restored.",
+            href: `/account-detail?id=${targetAccountId}`,
+          });
+        }
+        break;
+      }
+      case "account.manual-pass": {
+        if (targetAccountId) {
+          nextAccounts = nextAccounts.map((a) => {
+            if (a.id !== targetAccountId) return a;
+            const nextPhase: AccountPhase = a.phase === "phase_1" ? "phase_2" : "funded";
+            return {
+              ...a,
+              status: "active",
+              phase: nextPhase,
+              balance: a.startingBalance,
+              equity: a.startingBalance,
+              dailyStartEquity: a.startingBalance,
+              highWaterMarkEquity: a.startingBalance,
+              profitTargetPct: nextPhase === "phase_2" ? 5 : 0,
+              nextPayoutEligibleDate:
+                nextPhase === "funded" ? "Available Now" : "After Phase 2 Pass",
+            };
+          });
+          pushNotif({
+            category: "account",
+            title: `Evaluation Passed (${targetAccountId})`,
+            body: "Prop Operations promoted your evaluation account to the next stage.",
+            href: "/evaluation-passed",
+          });
+        }
+        break;
+      }
+      case "scaling.milestone-reached": {
+        if (targetAccountId) {
+          const boost = typeof p.newCapitalUsd === "number" ? p.newCapitalUsd : undefined;
+          const nextSplit = typeof p.profitSplitPct === "number" ? p.profitSplitPct : undefined;
+          nextAccounts = nextAccounts.map((a) => {
+            if (a.id !== targetAccountId) return a;
+            const newCap = boost ?? Math.round(a.startingBalance * 1.25);
+            const delta = Math.max(0, newCap - a.startingBalance);
+            return {
+              ...a,
+              startingBalance: newCap,
+              balance: Number((a.balance + delta).toFixed(2)),
+              equity: Number((a.equity + delta).toFixed(2)),
+              dailyStartEquity: Number((a.dailyStartEquity + delta).toFixed(2)),
+              profitSplitPct: nextSplit ?? Math.min(90, a.profitSplitPct + 5),
+            };
+          });
+          pushNotif({
+            category: "account",
+            title: `Scaling Milestone Unlocked (${targetAccountId})`,
+            body: "Your funded allocation and profit split tier have been upgraded.",
+            href: "/scaling-tracker",
+          });
+        }
+        break;
+      }
+      case "support.reply-sent": {
+        pushNotif({
+          category: "system",
+          title: `New Support Reply (${ev.entity.id})`,
+          body:
+            typeof p.preview === "string"
+              ? p.preview
+              : "A specialist replied to your support ticket.",
+          href: `/ticket-detail?id=${ev.entity.id}`,
+        });
+        break;
+      }
+      default:
+        break;
+    }
+  }
+
+  if (mutated) {
+    writeState({
+      ...s,
+      kyc: nextKyc,
+      payouts: nextPayouts,
+      accounts: nextAccounts,
+      appeals: nextAppeals,
+      tickets: nextTickets,
+      notifications: nextNotifications,
+    });
+  }
+}
+
+function ensureCrossAppBridge(): void {
+  if (crossAppBridgeBound || typeof window === "undefined") return;
+  crossAppBridgeBound = true;
+  window.addEventListener("storage", (e) => {
+    if (e.key === LIFECYCLE_LOG_KEY || e.key === null) {
+      syncIncomingCrossAppVerdicts();
+    }
+  });
+  subscribeSharedAppeals(() => {
+    syncIncomingCrossAppVerdicts();
+  });
+  subscribeSharedSupportTickets(() => {
+    syncIncomingCrossAppVerdicts();
+  });
+}
+
 function subscribe(cb: () => void): () => void {
   listeners.add(cb);
   if (typeof window === "undefined") {
@@ -1865,6 +2511,7 @@ function subscribe(cb: () => void): () => void {
       listeners.delete(cb);
     };
   }
+  ensureCrossAppBridge();
   const onStorage = (e: StorageEvent) => {
     if (e.key === STORAGE_KEY || e.key === null) {
       cachedRaw = undefined;
@@ -1917,6 +2564,15 @@ export function toggleTraderDarkMode(dark?: boolean): void {
   });
 }
 
+export type SimulatedOrderResult =
+  | { ok: true; id: string }
+  | {
+      ok: false;
+      code?: "HALT" | "LOCKED" | "MARGIN" | "WARNING";
+      message: string;
+      warnings?: string[];
+    };
+
 export function placeSimulatedOrder(input: {
   accountId: string;
   symbol: string;
@@ -1926,17 +2582,162 @@ export function placeSimulatedOrder(input: {
   limitPrice?: number;
   stopLoss: number;
   takeProfit: number;
-}): { ok: true; id: string } | { ok: false; message: string } {
+  overrideWarnings?: boolean;
+}): SimulatedOrderResult {
   const s = readState();
+  const gov = readPlatformGovernance();
+  if (gov.platformHalt || gov.maintenanceMode) {
+    emitLifecycle({
+      actor: "system",
+      entity: { kind: "account", id: input.accountId },
+      name: "trade.blocked",
+      payload: {
+        accountId: input.accountId,
+        symbol: input.symbol,
+        reason: gov.haltReason ?? "Trading halted by Platform Operations.",
+      },
+    });
+    return {
+      ok: false,
+      code: "HALT",
+      message: "Trading halted by Platform Operations.",
+    };
+  }
+
   const acc = s.accounts.find((a) => a.id === input.accountId);
   if (!acc || acc.status === "breached" || acc.status === "locked") {
-    return { ok: false, message: "Selected account cannot accept new orders." };
+    return {
+      ok: false,
+      code: "LOCKED",
+      message: "Selected account cannot accept new orders.",
+    };
   }
+
   const quote =
     s.quotes.find((q) => q.symbol === input.symbol) ??
     s.quotes[0] ??
     MARKET_WATCH_QUOTES[0];
-  const price = input.side === "BUY" ? quote.ask : quote.bid;
+  const price =
+    (input.orderKind === "LIMIT" || input.orderKind === "STOP") && input.limitPrice
+      ? input.limitPrice
+      : input.side === "BUY"
+        ? quote.ask
+        : quote.bid;
+
+  const orderMetrics = computePositionMetrics({
+    symbol: quote.symbol,
+    side: input.side,
+    lots: input.lots,
+    entryPrice: price,
+    currentPrice: price,
+    stopLoss: input.stopLoss,
+    takeProfit: input.takeProfit,
+    pipValuePerLot: quote.pipValuePerLot,
+    contractSizeUsd: quote.contractSizeUsd,
+    leverage: acc.leverage,
+  });
+
+  // Free margin check across existing positions on this account
+  const usedMargin = s.positions
+    .filter((p) => p.accountId === acc.id)
+    .reduce((sum, p) => {
+      const pq = s.quotes.find((item) => item.symbol === p.symbol) ?? quote;
+      const pm = computePositionMetrics({
+        symbol: p.symbol,
+        side: p.side,
+        lots: p.lots,
+        entryPrice: p.openPrice,
+        currentPrice: p.currentPrice,
+        stopLoss: p.stopLoss,
+        takeProfit: p.takeProfit,
+        pipValuePerLot: pq.pipValuePerLot,
+        contractSizeUsd: pq.contractSizeUsd,
+        leverage: acc.leverage,
+      });
+      return sum + pm.marginRequiredUsd;
+    }, 0);
+  const freeMargin = Math.max(0, Number((acc.equity - usedMargin).toFixed(2)));
+  if (orderMetrics.marginRequiredUsd > freeMargin) {
+    const shortfall = Number((orderMetrics.marginRequiredUsd - freeMargin).toFixed(2));
+    emitLifecycle({
+      actor: "system",
+      entity: { kind: "account", id: acc.id },
+      name: "trade.blocked",
+      payload: {
+        accountId: acc.id,
+        symbol: quote.symbol,
+        reason: "Insufficient free margin",
+        requiredMarginUsd: orderMetrics.marginRequiredUsd,
+        freeMarginUsd: freeMargin,
+        shortfallUsd: shortfall,
+      },
+    });
+    return {
+      ok: false,
+      code: "MARGIN",
+      message: `Insufficient free margin: requires $${orderMetrics.marginRequiredUsd.toLocaleString()} vs $${freeMargin.toLocaleString()} available (shortfall $${shortfall.toLocaleString()}).`,
+    };
+  }
+
+  // Soft pre-trade risk guardrails (SL vs daily loss buffer + Funded ±5m Tier-1 news blackout)
+  const dd = computeDrawdownHeadroom({
+    startingBalance: acc.startingBalance,
+    balance: acc.balance,
+    equity: acc.equity,
+    dailyStartEquity: acc.dailyStartEquity,
+    maxDailyLossPct: acc.maxDailyLossPct,
+    maxDrawdownPct: acc.maxDrawdownPct,
+    profitTargetPct: acc.profitTargetPct,
+    trailingDrawdown: acc.trailingDrawdown,
+    highWaterMarkEquity: acc.highWaterMarkEquity,
+  });
+  const newsGuard = evaluateNewsBlackout(ECONOMIC_CALENDAR_EVENTS, 5);
+  const warnings: string[] = [];
+  if (input.stopLoss > 0 && orderMetrics.riskUsd > dd.dailyBufferUsd) {
+    warnings.push(
+      `Stop-loss risk ($${orderMetrics.riskUsd.toLocaleString()}) exceeds remaining daily loss buffer ($${dd.dailyBufferUsd.toLocaleString()}).`,
+    );
+  }
+  const inFundedNewsBlackout =
+    acc.phase === "funded" && newsGuard.restrictedActive && Boolean(newsGuard.activeEvent);
+  if (inFundedNewsBlackout && newsGuard.activeEvent) {
+    warnings.push(
+      `Funded ±5m Tier-1 news blackout active: ${newsGuard.activeEvent.title} (${newsGuard.activeEvent.currency}) in ${newsGuard.activeEvent.minutesUntil}m.`,
+    );
+  }
+
+  if (warnings.length > 0 && !input.overrideWarnings) {
+    emitLifecycle({
+      actor: "system",
+      entity: { kind: "account", id: acc.id },
+      name: "trade.blocked",
+      payload: {
+        accountId: acc.id,
+        symbol: quote.symbol,
+        warnings,
+      },
+    });
+    return {
+      ok: false,
+      code: "WARNING",
+      message: warnings[0],
+      warnings,
+    };
+  }
+
+  if (inFundedNewsBlackout && input.overrideWarnings && newsGuard.activeEvent) {
+    emitLifecycle({
+      actor: "system",
+      entity: { kind: "compliance", id: acc.id },
+      name: "compliance.violation",
+      payload: {
+        accountId: acc.id,
+        ruleCode: "NEWS_WINDOW_VIOLATION",
+        symbol: quote.symbol,
+        event: newsGuard.activeEvent.title,
+      },
+    });
+  }
 
   if ((input.orderKind === "LIMIT" || input.orderKind === "STOP") && input.limitPrice) {
     const id = `ORD-${Math.floor(1000 + Math.random() * 9000)}`;
@@ -1996,6 +2797,355 @@ export function placeSimulatedOrder(input: {
   return { ok: true, id };
 }
 
+function buildLiveBreachForensics(
+  acc: TraderAccount,
+  causingTrade: ClosedTrade | undefined,
+  dd: ReturnType<typeof computeDrawdownHeadroom>,
+  nowIso: string,
+): BreachForensicsReport {
+  const isDailyBreach = dd.dailyBufferUsd <= 0;
+  const ruleCode = isDailyBreach ? "DAILY_LOSS_LIMIT" : "MAX_TOTAL_DRAWDOWN";
+  const floorUsd = isDailyBreach ? dd.dailyFloorEquity : dd.maxFloorEquity;
+  const deltaUsd = Number((acc.equity - floorUsd).toFixed(2));
+  const utcPretty = nowIso.replace("T", " ").slice(0, 19) + " UTC";
+
+  return {
+    ruleCode,
+    ruleName: isDailyBreach
+      ? `Max Daily Drawdown (${acc.maxDailyLossPct}% Equity-Based)`
+      : `Max Overall Drawdown (${acc.maxDrawdownPct}% ${acc.trailingDrawdown ? "Trailing" : "Static"})`,
+    ruleVersion: "v2.4 (Live Risk Engine)",
+    occurredAtUtc: nowIso,
+    thresholdLabel: `Floor $${floorUsd.toLocaleString()} (-${isDailyBreach ? acc.maxDailyLossPct : acc.maxDrawdownPct}%)`,
+    actualValueLabel: `Equity $${acc.equity.toLocaleString()} (${isDailyBreach ? dd.dailyUsedPct : dd.maxUsedPct}% used)`,
+    breachDeltaUsd: deltaUsd,
+    dailyStartEquityUsd: acc.dailyStartEquity,
+    equityAtBreachUsd: acc.equity,
+    balanceBeforeBreachUsd: acc.balance,
+    causingTrade: causingTrade
+      ? {
+          ticketId: causingTrade.id,
+          symbol: causingTrade.symbol,
+          side: causingTrade.side,
+          lots: causingTrade.lots,
+          entryPrice: causingTrade.entryPrice,
+          exitPrice: causingTrade.exitPrice,
+          stopLoss: causingTrade.stopLoss,
+          realizedPnlUsd: causingTrade.netPnl,
+          openedAtUtc: causingTrade.openedAt,
+          closedAtUtc: causingTrade.closedAt,
+          durationSec: Math.max(15, (causingTrade.durationMins ?? 1) * 60),
+          executionNote: `Auto-flattened at ${causingTrade.exitPrice} when account equity breached the $${floorUsd.toLocaleString()} floor.`,
+        }
+      : {
+          ticketId: `LIQ-${acc.id}`,
+          symbol: "MULTI",
+          side: "BUY",
+          lots: 0,
+          entryPrice: 0,
+          exitPrice: 0,
+          stopLoss: 0,
+          realizedPnlUsd: deltaUsd,
+          openedAtUtc: nowIso,
+          closedAtUtc: nowIso,
+          durationSec: 1,
+          executionNote: `Account equity crossed hard drawdown floor ($${floorUsd.toLocaleString()}).`,
+        },
+    timeline: [
+      {
+        timeUtc: `${nowIso.slice(0, 10)} 00:00:00 UTC`,
+        event: `Daily equity snapshot locked at $${acc.dailyStartEquity.toLocaleString()} -> Daily loss floor $${dd.dailyFloorEquity.toLocaleString()}.`,
+        severity: "info",
+      },
+      {
+        timeUtc: utcPretty,
+        event: `Equity reached $${acc.equity.toLocaleString()} (${deltaUsd < 0 ? `$${Math.abs(deltaUsd).toLocaleString()} below` : "at"} ${isDailyBreach ? "daily" : "max"} floor).`,
+        severity: "warning",
+      },
+      {
+        timeUtc: utcPretty,
+        event: `HARD BREACH: Risk Engine auto-flattened open positions and locked login #${acc.loginId}.`,
+        severity: "breach",
+      },
+    ],
+  };
+}
+
+function buildClosedTradeFromPosition(
+  pos: OpenPosition,
+  quote: MarketQuoteItem,
+  closedLots: number,
+  ratio: number,
+  setupTag: string,
+  nowIso: string,
+  overrideExitPrice?: number,
+): ClosedTrade {
+  const exitPrice = overrideExitPrice ?? pos.currentPrice;
+  const pipStep = getSymbolPipStep(pos.symbol);
+  const pips = Number(
+    (((exitPrice - pos.openPrice) / pipStep) * (pos.side === "BUY" ? 1 : -1)).toFixed(1),
+  );
+  const metrics = computePositionMetrics({
+    symbol: pos.symbol,
+    side: pos.side,
+    lots: closedLots,
+    entryPrice: pos.openPrice,
+    currentPrice: exitPrice,
+    stopLoss: pos.stopLoss,
+    takeProfit: pos.takeProfit,
+    pipValuePerLot: quote.pipValuePerLot,
+    contractSizeUsd: quote.contractSizeUsd,
+    commissionUsd: Number((pos.commissionUsd * ratio).toFixed(2)),
+    swapUsd: Number((pos.swapUsd * ratio).toFixed(2)),
+  });
+  const realizedNet =
+    overrideExitPrice !== undefined
+      ? metrics.unrealizedPnlUsd
+      : Number((pos.unrealizedPnl * ratio).toFixed(2));
+  const rMultiple =
+    metrics.riskUsd > 0
+      ? Number((realizedNet / metrics.riskUsd).toFixed(2))
+      : realizedNet >= 0
+        ? 1.2
+        : -0.6;
+  return {
+    id: `TRD-${Math.floor(1000 + Math.random() * 9000)}`,
+    accountId: pos.accountId,
+    symbol: pos.symbol,
+    side: pos.side,
+    lots: closedLots,
+    entryPrice: pos.openPrice,
+    exitPrice,
+    stopLoss: pos.stopLoss,
+    takeProfit: pos.takeProfit,
+    pips,
+    commissionUsd: Number((pos.commissionUsd * ratio).toFixed(2)),
+    swapUsd: Number((pos.swapUsd * ratio).toFixed(2)),
+    netPnl: realizedNet,
+    rMultiple,
+    durationMins: Math.max(
+      4,
+      Math.round((Date.now() - Date.parse(pos.openedAt)) / 60000) % 240 || 35,
+    ),
+    session: "New York",
+    setupTag,
+    openedAt: pos.openedAt,
+    closedAt: nowIso,
+  };
+}
+
+function evaluateLifecycleAfterUpdate(input: {
+  accounts: TraderAccount[];
+  positions: OpenPosition[];
+  closedTrades: ClosedTrade[];
+  quotes: MarketQuoteItem[];
+  notifications: NotificationItem[];
+  existingAlert: LifecycleAlertItem | null;
+  touchedAccountIds: Set<string>;
+  nowIso: string;
+}): {
+  accounts: TraderAccount[];
+  positions: OpenPosition[];
+  closedTrades: ClosedTrade[];
+  notifications: NotificationItem[];
+  lastLifecycleAlert: LifecycleAlertItem | null;
+} {
+  let accounts = [...input.accounts];
+  let positions = [...input.positions];
+  let closedTrades = [...input.closedTrades];
+  let notifications = [...input.notifications];
+  let lastLifecycleAlert = input.existingAlert;
+
+  accounts = accounts.map((acc) => {
+    if (acc.status === "breached" || acc.status === "locked") return acc;
+
+    const accPositions = positions.filter((p) => p.accountId === acc.id);
+    const floating = accPositions.reduce((sum, p) => sum + p.unrealizedPnl, 0);
+    const nextEq = Number((acc.balance + floating).toFixed(2));
+    const series = [...acc.equitySeries];
+    if (series.length > 0) {
+      series[series.length - 1] = {
+        ...series[series.length - 1],
+        balance: acc.balance,
+        equity: nextEq,
+      };
+    }
+
+    // Update trading days if closed trade count on distinct UTC dates grew
+    let tradingDaysCompleted = acc.tradingDaysCompleted;
+    if (input.touchedAccountIds.has(acc.id)) {
+      const distinctDays = new Set(
+        closedTrades
+          .filter((t) => t.accountId === acc.id)
+          .map((t) => t.closedAt.slice(0, 10)),
+      ).size;
+      if (distinctDays > tradingDaysCompleted) {
+        tradingDaysCompleted = distinctDays;
+      } else if (tradingDaysCompleted < acc.minTradingDays) {
+        tradingDaysCompleted = acc.tradingDaysCompleted + 1;
+      }
+    }
+
+    const updatedAcc: TraderAccount = {
+      ...acc,
+      equity: nextEq,
+      highWaterMarkEquity: Math.max(acc.highWaterMarkEquity, nextEq),
+      tradingDaysCompleted,
+      equitySeries: series,
+    };
+
+    const dd = computeDrawdownHeadroom({
+      startingBalance: updatedAcc.startingBalance,
+      balance: updatedAcc.balance,
+      equity: updatedAcc.equity,
+      dailyStartEquity: updatedAcc.dailyStartEquity,
+      maxDailyLossPct: updatedAcc.maxDailyLossPct,
+      maxDrawdownPct: updatedAcc.maxDrawdownPct,
+      profitTargetPct: updatedAcc.profitTargetPct,
+      trailingDrawdown: updatedAcc.trailingDrawdown,
+      highWaterMarkEquity: updatedAcc.highWaterMarkEquity,
+    });
+
+    // Live Drawdown Breach Detection
+    if (dd.dailyBufferUsd <= 0 || dd.maxBufferUsd <= 0) {
+      let realizedDelta = 0;
+      const liquidatedTrades: ClosedTrade[] = [];
+      for (const pos of accPositions) {
+        const q =
+          input.quotes.find((item) => item.symbol === pos.symbol) ??
+          MARKET_WATCH_QUOTES[0];
+        const liq = buildClosedTradeFromPosition(
+          pos,
+          q,
+          pos.lots,
+          1,
+          "Drawdown Breach Liquidation",
+          input.nowIso,
+        );
+        liquidatedTrades.push(liq);
+        realizedDelta += liq.netPnl;
+      }
+      positions = positions.filter((p) => p.accountId !== acc.id);
+      if (liquidatedTrades.length > 0) {
+        closedTrades = [...liquidatedTrades, ...closedTrades];
+      }
+      const finalBal = Number((updatedAcc.balance + realizedDelta).toFixed(2));
+      const breachedAccBase: TraderAccount = {
+        ...updatedAcc,
+        balance: finalBal,
+        equity: finalBal,
+      };
+      const causingTrade =
+        liquidatedTrades[0] ??
+        closedTrades.find((t) => t.accountId === acc.id);
+      const forensics = buildLiveBreachForensics(
+        breachedAccBase,
+        causingTrade,
+        dd,
+        input.nowIso,
+      );
+      const reason =
+        dd.dailyBufferUsd <= 0
+          ? `Daily drawdown limit (${updatedAcc.maxDailyLossPct}%) breached at equity $${finalBal.toLocaleString()}.`
+          : `Max total drawdown (${updatedAcc.maxDrawdownPct}%) breached at equity $${finalBal.toLocaleString()}.`;
+
+      emitLifecycle({
+        actor: "system",
+        entity: { kind: "account", id: acc.id },
+        name: "account.failed",
+        payload: { accountId: acc.id, ruleCode: forensics.ruleCode, reason },
+      });
+      emitLifecycle({
+        actor: "system",
+        entity: { kind: "compliance", id: acc.id },
+        name: "compliance.violation",
+        payload: { accountId: acc.id, ruleCode: forensics.ruleCode, reason },
+      });
+
+      lastLifecycleAlert = {
+        id: `ALT-BRC-${Date.now().toString(36)}`,
+        type: "breach",
+        accountId: acc.id,
+        reason,
+        at: input.nowIso,
+      };
+      notifications = [
+        {
+          id: `NTF-BRC-${Date.now().toString(36)}`,
+          category: "risk",
+          title: `HARD BREACH: ${acc.id} Liquidated`,
+          body: reason,
+          at: "Just now",
+          read: false,
+          href: "/account-breach",
+        },
+        ...notifications,
+      ];
+
+      return {
+        ...breachedAccBase,
+        phase: "breached",
+        status: "breached",
+        nextPayoutEligibleDate: "Closed (Breached)",
+        breachReason: reason,
+        breachForensics: forensics,
+      };
+    }
+
+    // Live Phase Passed Detection when a trade closed on an evaluation account
+    if (
+      input.touchedAccountIds.has(acc.id) &&
+      (updatedAcc.phase === "phase_1" || updatedAcc.phase === "phase_2")
+    ) {
+      const check = evaluatePhasePromotion({
+        phase: updatedAcc.phase,
+        status: updatedAcc.status,
+        startingBalance: updatedAcc.startingBalance,
+        balance: updatedAcc.balance,
+        equity: updatedAcc.equity,
+        profitTargetPct: updatedAcc.profitTargetPct,
+        tradingDaysCompleted: updatedAcc.tradingDaysCompleted,
+        minTradingDays: updatedAcc.minTradingDays,
+        openPositionsCount: accPositions.length,
+      });
+      if (check.eligible) {
+        const nextStage = updatedAcc.phase === "phase_1" ? "Phase 2 Verification" : "Funded Live";
+        const reason = `${updatedAcc.id} achieved +${updatedAcc.profitTargetPct}% profit target and ${updatedAcc.minTradingDays} min trading days. Ready to promote to ${nextStage}!`;
+        lastLifecycleAlert = {
+          id: `ALT-PASS-${Date.now().toString(36)}`,
+          type: "phase-passed",
+          accountId: updatedAcc.id,
+          nextStage,
+          reason,
+          at: input.nowIso,
+        };
+        notifications = [
+          {
+            id: `NTF-PASS-${Date.now().toString(36)}`,
+            category: "account",
+            title: `Target Reached on ${updatedAcc.id}!`,
+            body: reason,
+            at: "Just now",
+            read: false,
+            href: "/objectives",
+          },
+          ...notifications,
+        ];
+      }
+    }
+
+    return updatedAcc;
+  });
+
+  return { accounts, positions, closedTrades, notifications, lastLifecycleAlert };
+}
+
+export function dismissLifecycleAlert(): void {
+  const s = readState();
+  if (!s.lastLifecycleAlert) return;
+  writeState({ ...s, lastLifecycleAlert: null });
+}
+
 export function updatePositionStops(
   positionId: string,
   stopLoss: number,
@@ -2048,52 +3198,31 @@ export function partialClosePosition(
     closeFraction === 1 ? 0 : Number(Math.max(0, pos.lots - closedLots).toFixed(2));
   const ratio = closedLots / Math.max(0.01, pos.lots);
 
-  const pipStep = getSymbolPipStep(pos.symbol);
   const quote = s.quotes.find((q) => q.symbol === pos.symbol) ?? MARKET_WATCH_QUOTES[0];
-  const pips = Number(
-    (((pos.currentPrice - pos.openPrice) / pipStep) * (pos.side === "BUY" ? 1 : -1)).toFixed(1),
-  );
-  const realizedNet = Number((pos.unrealizedPnl * ratio).toFixed(2));
-  const metrics = computePositionMetrics({
-    symbol: pos.symbol,
-    side: pos.side,
-    lots: closedLots,
-    entryPrice: pos.openPrice,
-    currentPrice: pos.currentPrice,
-    stopLoss: pos.stopLoss,
-    takeProfit: pos.takeProfit,
-    pipValuePerLot: quote.pipValuePerLot,
-    contractSizeUsd: quote.contractSizeUsd,
-  });
-  const rMultiple =
-    metrics.riskUsd > 0
-      ? Number((realizedNet / metrics.riskUsd).toFixed(2))
-      : realizedNet >= 0
-        ? 1.2
-        : -0.6;
-
   const nowIso = new Date().toISOString();
-  const closedTrade: ClosedTrade = {
-    id: `TRD-${Math.floor(1000 + Math.random() * 9000)}`,
-    accountId: pos.accountId,
-    symbol: pos.symbol,
-    side: pos.side,
-    lots: closedLots,
-    entryPrice: pos.openPrice,
-    exitPrice: pos.currentPrice,
-    stopLoss: pos.stopLoss,
-    takeProfit: pos.takeProfit,
-    pips,
-    commissionUsd: Number((pos.commissionUsd * ratio).toFixed(2)),
-    swapUsd: Number((pos.swapUsd * ratio).toFixed(2)),
-    netPnl: realizedNet,
-    rMultiple,
-    durationMins: Math.max(4, Math.round((Date.now() - Date.parse(pos.openedAt)) / 60000) % 240 || 35),
-    session: "New York",
-    setupTag: closeFraction < 1 ? `Partial Take Profit (${Math.round(closeFraction * 100)}%)` : "Web Terminal Execution",
-    openedAt: pos.openedAt,
-    closedAt: nowIso,
-  };
+  const closedTrade = buildClosedTradeFromPosition(
+    pos,
+    quote,
+    closedLots,
+    ratio,
+    closeFraction < 1
+      ? `Partial Take Profit (${Math.round(closeFraction * 100)}%)`
+      : "Web Terminal Execution",
+    nowIso,
+  );
+
+  emitLifecycle({
+    actor: "trader",
+    entity: { kind: "trade", id: closedTrade.id },
+    name: "trade.closed",
+    payload: {
+      accountId: pos.accountId,
+      symbol: pos.symbol,
+      side: pos.side,
+      lots: closedLots,
+      netPnl: closedTrade.netPnl,
+    },
+  });
 
   const remainingPositions =
     remainingLots <= 0
@@ -2110,35 +3239,30 @@ export function partialClosePosition(
             : p,
         );
 
-  const accounts = s.accounts.map((a) => {
-    if (a.id !== pos.accountId) return a;
-    const nextBal = Number((a.balance + closedTrade.netPnl).toFixed(2));
-    const floatingRemaining = remainingPositions
-      .filter((p) => p.accountId === a.id)
-      .reduce((sum, p) => sum + p.unrealizedPnl, 0);
-    const nextEq = Number((nextBal + floatingRemaining).toFixed(2));
-    const series = [...a.equitySeries];
-    if (series.length > 0) {
-      series[series.length - 1] = {
-        ...series[series.length - 1],
-        balance: nextBal,
-        equity: nextEq,
-      };
-    }
-    return {
-      ...a,
-      balance: nextBal,
-      equity: nextEq,
-      highWaterMarkEquity: Math.max(a.highWaterMarkEquity, nextEq),
-      equitySeries: series,
-    };
+  const accountsWithBalance = s.accounts.map((a) =>
+    a.id === pos.accountId
+      ? { ...a, balance: Number((a.balance + closedTrade.netPnl).toFixed(2)) }
+      : a,
+  );
+
+  const lifecycleResult = evaluateLifecycleAfterUpdate({
+    accounts: accountsWithBalance,
+    positions: remainingPositions,
+    closedTrades: [closedTrade, ...s.closedTrades],
+    quotes: s.quotes,
+    notifications: s.notifications,
+    existingAlert: s.lastLifecycleAlert,
+    touchedAccountIds: new Set([pos.accountId]),
+    nowIso,
   });
 
   writeState({
     ...s,
-    accounts,
-    positions: remainingPositions,
-    closedTrades: [closedTrade, ...s.closedTrades],
+    accounts: lifecycleResult.accounts,
+    positions: lifecycleResult.positions,
+    closedTrades: lifecycleResult.closedTrades,
+    notifications: lifecycleResult.notifications,
+    lastLifecycleAlert: lifecycleResult.lastLifecycleAlert,
   });
   return closedTrade;
 }
@@ -2189,6 +3313,12 @@ export function fillPendingOrderNow(orderId: string): OpenPosition | null {
     unrealizedPnl: comm,
     openedAt: new Date().toISOString(),
   };
+  emitLifecycle({
+    actor: "trader",
+    entity: { kind: "trade", id: pos.id },
+    name: "trade.opened",
+    payload: { accountId: ord.accountId, symbol: ord.symbol, side, lots: ord.lots },
+  });
   writeState({
     ...s,
     pendingOrders: s.pendingOrders.filter((o) => o.id !== orderId),
@@ -2199,16 +3329,37 @@ export function fillPendingOrderNow(orderId: string): OpenPosition | null {
 
 export function simulateMarketTick(
   bias: "favorable" | "adverse" | "random" = "random",
-): void {
+): { filledOrders: string[]; autoClosedTrades: ClosedTrade[] } {
   const s = readState();
+  const nowIso = new Date().toISOString();
+
+  // Compute active account's net open position direction per symbol (and overall)
+  const activePositions = s.positions.filter((p) => p.accountId === s.activeAccountId);
+  const overallNetExposure = activePositions.reduce(
+    (sum, p) => sum + (p.side === "BUY" ? p.lots : -p.lots),
+    0,
+  );
+
   const nextQuotes = s.quotes.map((q) => {
     const pipStep = getSymbolPipStep(q.symbol);
     const decimals = getSymbolDecimals(q.symbol);
+    const symbolPositions = activePositions.filter((p) => p.symbol === q.symbol);
+    const symbolNet = symbolPositions.reduce(
+      (sum, p) => sum + (p.side === "BUY" ? p.lots : -p.lots),
+      0,
+    );
+    const netDir =
+      symbolNet !== 0
+        ? Math.sign(symbolNet)
+        : overallNetExposure !== 0
+          ? Math.sign(overallNetExposure)
+          : 1;
+
     const sign =
       bias === "favorable"
-        ? 1
+        ? netDir
         : bias === "adverse"
-          ? -1
+          ? -netDir
           : Math.random() > 0.45
             ? 1
             : -1;
@@ -2225,11 +3376,149 @@ export function simulateMarketTick(
     };
   });
 
-  const nextPositions = s.positions.map((p) => {
+  let nextNotifications = [...s.notifications];
+  let nextPendingOrders: PendingOrder[] = [];
+  let workingPositions: OpenPosition[] = [...s.positions];
+  const filledOrders: string[] = [];
+
+  // 1. Auto-trigger working LIMIT / STOP orders when bid/ask crosses triggerPrice
+  for (const ord of s.pendingOrders) {
+    const q = nextQuotes.find((item) => item.symbol === ord.symbol);
+    const acc = s.accounts.find((a) => a.id === ord.accountId);
+    if (!q || !acc || acc.status === "breached" || acc.status === "locked") {
+      nextPendingOrders.push(ord);
+      continue;
+    }
+    const triggered =
+      (ord.orderType === "BUY LIMIT" && q.ask <= ord.triggerPrice) ||
+      (ord.orderType === "SELL LIMIT" && q.bid >= ord.triggerPrice) ||
+      (ord.orderType === "BUY STOP" && q.ask >= ord.triggerPrice) ||
+      (ord.orderType === "SELL STOP" && q.bid <= ord.triggerPrice);
+
+    if (!triggered) {
+      nextPendingOrders.push(ord);
+      continue;
+    }
+
+    const side: "BUY" | "SELL" = ord.orderType.startsWith("BUY") ? "BUY" : "SELL";
+    const fillPrice = side === "BUY" ? q.ask : q.bid;
+    const comm = Number((-7 * ord.lots).toFixed(2));
+    const posId = `POS-${Math.floor(1000 + Math.random() * 9000)}`;
+    workingPositions = [
+      {
+        id: posId,
+        accountId: ord.accountId,
+        symbol: ord.symbol,
+        side,
+        lots: ord.lots,
+        openPrice: fillPrice,
+        currentPrice: fillPrice,
+        stopLoss: ord.stopLoss,
+        takeProfit: ord.takeProfit,
+        swapUsd: 0,
+        commissionUsd: comm,
+        unrealizedPnl: comm,
+        openedAt: nowIso,
+      },
+      ...workingPositions,
+    ];
+    filledOrders.push(ord.id);
+    emitLifecycle({
+      actor: "system",
+      entity: { kind: "trade", id: posId },
+      name: "trade.opened",
+      payload: {
+        accountId: ord.accountId,
+        symbol: ord.symbol,
+        side,
+        lots: ord.lots,
+        fromOrderId: ord.id,
+      },
+    });
+    nextNotifications = [
+      {
+        id: `NTF-FILL-${Date.now().toString(36)}-${ord.id}`,
+        category: "account",
+        title: `Working Order Filled: ${ord.orderType} ${ord.symbol}`,
+        body: `Order ${ord.id} triggered at ${fillPrice} (${ord.lots}L on ${ord.accountId}).`,
+        at: "Just now",
+        read: false,
+        href: "/web-terminal",
+      },
+      ...nextNotifications,
+    ];
+  }
+
+  // 2. Re-mark open positions & auto-execute SL / TP hits
+  const survivingPositions: OpenPosition[] = [];
+  const autoClosedTrades: ClosedTrade[] = [];
+  const balanceAdjustments = new Map<string, number>();
+  const touchedAccountIds = new Set<string>();
+
+  for (const p of workingPositions) {
     const q = nextQuotes.find((item) => item.symbol === p.symbol);
-    if (!q) return p;
+    if (!q) {
+      survivingPositions.push(p);
+      continue;
+    }
     const acc = s.accounts.find((a) => a.id === p.accountId);
     const mark = p.side === "BUY" ? q.bid : q.ask;
+
+    const hitSl =
+      p.stopLoss > 0 &&
+      ((p.side === "BUY" && mark <= p.stopLoss) ||
+        (p.side === "SELL" && mark >= p.stopLoss));
+    const hitTp =
+      p.takeProfit > 0 &&
+      ((p.side === "BUY" && mark >= p.takeProfit) ||
+        (p.side === "SELL" && mark <= p.takeProfit));
+
+    if (hitSl || hitTp) {
+      const execPrice = hitSl ? p.stopLoss : p.takeProfit;
+      const tag = hitSl ? "Stop Loss Triggered" : "Take Profit Hit";
+      const closed = buildClosedTradeFromPosition(
+        p,
+        q,
+        p.lots,
+        1,
+        tag,
+        nowIso,
+        execPrice,
+      );
+      autoClosedTrades.push(closed);
+      touchedAccountIds.add(p.accountId);
+      balanceAdjustments.set(
+        p.accountId,
+        (balanceAdjustments.get(p.accountId) ?? 0) + closed.netPnl,
+      );
+      emitLifecycle({
+        actor: "system",
+        entity: { kind: "trade", id: closed.id },
+        name: "trade.closed",
+        payload: {
+          accountId: p.accountId,
+          symbol: p.symbol,
+          side: p.side,
+          lots: p.lots,
+          netPnl: closed.netPnl,
+          reason: tag,
+        },
+      });
+      nextNotifications = [
+        {
+          id: `NTF-SLTP-${Date.now().toString(36)}-${closed.id}`,
+          category: hitSl ? "risk" : "account",
+          title: `${tag}: ${p.symbol} (${closed.netPnl >= 0 ? "+" : ""}$${closed.netPnl.toFixed(2)})`,
+          body: `${p.side} ${p.lots}L closed at ${execPrice} on ${p.accountId}.`,
+          at: "Just now",
+          read: false,
+          href: `/trade-detail?id=${closed.id}`,
+        },
+        ...nextNotifications,
+      ];
+      continue;
+    }
+
     const metrics = computePositionMetrics({
       symbol: p.symbol,
       side: p.side,
@@ -2244,40 +3533,44 @@ export function simulateMarketTick(
       commissionUsd: p.commissionUsd,
       swapUsd: p.swapUsd,
     });
-    return {
+    survivingPositions.push({
       ...p,
       currentPrice: mark,
       unrealizedPnl: metrics.unrealizedPnlUsd,
-    };
+    });
+  }
+
+  const accountsWithRealized = s.accounts.map((a) => {
+    const delta = balanceAdjustments.get(a.id);
+    return delta
+      ? { ...a, balance: Number((a.balance + delta).toFixed(2)) }
+      : a;
   });
 
-  const nextAccounts = s.accounts.map((a) => {
-    if (a.status === "breached" || a.status === "locked") return a;
-    const floating = nextPositions
-      .filter((p) => p.accountId === a.id)
-      .reduce((sum, p) => sum + p.unrealizedPnl, 0);
-    const nextEq = Number((a.balance + floating).toFixed(2));
-    const series = [...a.equitySeries];
-    if (series.length > 0) {
-      series[series.length - 1] = {
-        ...series[series.length - 1],
-        equity: nextEq,
-      };
-    }
-    return {
-      ...a,
-      equity: nextEq,
-      highWaterMarkEquity: Math.max(a.highWaterMarkEquity, nextEq),
-      equitySeries: series,
-    };
+  // 3. Live Drawdown Breach & Phase Passed Detection
+  const lifecycleResult = evaluateLifecycleAfterUpdate({
+    accounts: accountsWithRealized,
+    positions: survivingPositions,
+    closedTrades: [...autoClosedTrades, ...s.closedTrades],
+    quotes: nextQuotes,
+    notifications: nextNotifications,
+    existingAlert: s.lastLifecycleAlert,
+    touchedAccountIds,
+    nowIso,
   });
 
   writeState({
     ...s,
     quotes: nextQuotes,
-    positions: nextPositions,
-    accounts: nextAccounts,
+    pendingOrders: nextPendingOrders,
+    positions: lifecycleResult.positions,
+    closedTrades: lifecycleResult.closedTrades,
+    accounts: lifecycleResult.accounts,
+    notifications: lifecycleResult.notifications,
+    lastLifecycleAlert: lifecycleResult.lastLifecycleAlert,
   });
+
+  return { filledOrders, autoClosedTrades };
 }
 
 export function cancelPendingOrder(orderId: string): void {
@@ -2969,10 +4262,24 @@ export function completeChallengePurchase(input: {
   };
 }): { purchase: PurchaseRecord; account: TraderAccount } {
   const s = readState();
+  const catalog = getMergedChallengeCatalog();
   const item =
-    CHALLENGE_CATALOG.find((c) => c.id === input.challengeId) ??
-    CHALLENGE_CATALOG.find((c) => c.popular) ??
-    CHALLENGE_CATALOG[0];
+    catalog.find((c) => c.id === input.challengeId) ??
+    catalog.find((c) => c.popular) ??
+    catalog[0];
+  if (input.discountCode) {
+    redeemSharedPromoCoupon(input.discountCode);
+    emitLifecycle({
+      actor: "trader",
+      entity: { kind: "coupon", id: input.discountCode.trim().toUpperCase() },
+      name: "coupon.redeemed",
+      payload: {
+        code: input.discountCode.trim().toUpperCase(),
+        challengeId: item.id,
+        amountPaidUsd: input.amountPaidUsd,
+      },
+    });
+  }
   const accountId = `ACC-${Math.floor(10000 + Math.random() * 89999)}`;
   const orderNumber = `ORD-2026-${Math.floor(1000 + Math.random() * 8999)}`;
   const phase: AccountPhase =
@@ -3236,17 +4543,25 @@ export function createSupportTicket(input: {
   category: SupportTicketItem["category"];
   priority: SupportTicketItem["priority"];
   accountId?: string;
+  linkedEntityType?: "account" | "payout" | "trade";
+  linkedEntityId?: string;
+  attachmentName?: string;
   body: string;
 }): SupportTicketItem {
   const s = readState();
+  const ticketId = `TKT-${Math.floor(3200 + Math.random() * 6000)}`;
+  const nowStr = new Date().toISOString().slice(0, 10);
   const ticket: SupportTicketItem = {
-    id: `TKT-${Math.floor(3200 + Math.random() * 6000)}`,
+    id: ticketId,
     subject: input.subject.trim(),
     category: input.category,
     priority: input.priority,
     status: "open",
     accountId: input.accountId,
-    updatedAt: new Date().toISOString().slice(0, 10),
+    linkedEntityType: input.linkedEntityType,
+    linkedEntityId: input.linkedEntityId,
+    attachmentName: input.attachmentName,
+    updatedAt: nowStr,
     messages: [
       {
         id: `MSG-${Date.now()}`,
@@ -3254,15 +4569,65 @@ export function createSupportTicket(input: {
         senderName: s.profile.fullName,
         body: input.body.trim(),
         at: "Just now",
+        attachmentName: input.attachmentName,
       },
     ],
   };
+
+  createSharedSupportTicket({
+    id: ticketId,
+    tenantId: s.profile.tenantId,
+    traderId: s.profile.traderId,
+    traderName: s.profile.fullName,
+    traderEmail: s.profile.email,
+    subject: ticket.subject,
+    category: ticket.category,
+    priority: ticket.priority,
+    linkedEntityType: input.linkedEntityType,
+    linkedEntityId: input.linkedEntityId ?? input.accountId,
+    body: input.body.trim(),
+    attachmentName: input.attachmentName,
+  });
+
+  emitLifecycle({
+    actor: "trader",
+    entity: { kind: "support", id: ticketId },
+    name: "support.ticket-created",
+    payload: {
+      subject: ticket.subject,
+      category: ticket.category,
+      priority: ticket.priority,
+      linkedEntityType: input.linkedEntityType,
+      linkedEntityId: input.linkedEntityId ?? input.accountId,
+    },
+  });
+
   writeState({ ...s, tickets: [ticket, ...s.tickets] });
   return ticket;
 }
 
-export function replyToSupportTicket(ticketId: string, body: string): void {
+export function replyToSupportTicket(
+  ticketId: string,
+  body: string,
+  attachmentName?: string,
+): void {
   const s = readState();
+  replySharedSupportTicket(
+    ticketId,
+    {
+      author: s.profile.fullName,
+      role: "trader",
+      body: body.trim(),
+      attachmentName,
+    },
+    "open",
+  );
+  emitLifecycle({
+    actor: "trader",
+    entity: { kind: "support", id: ticketId },
+    name: "support.reply-sent",
+    payload: { preview: body.trim().slice(0, 100) },
+  });
   writeState({
     ...s,
     tickets: s.tickets.map((t) =>
@@ -3279,6 +4644,49 @@ export function replyToSupportTicket(ticketId: string, body: string): void {
                 senderName: s.profile.fullName,
                 body: body.trim(),
                 at: "Just now",
+                attachmentName,
+              },
+            ],
+          }
+        : t,
+    ),
+  });
+}
+
+export function simulateSupportSpecialistReply(ticketId: string): void {
+  const s = readState();
+  const target = s.tickets.find((t) => t.id === ticketId);
+  if (!target) return;
+  const replyText = target.linkedEntityId
+    ? `Thank you for reaching out, ${s.profile.fullName.split(" ")[0]}. Our specialist desk audited ${target.linkedEntityType ?? "record"} ${target.linkedEntityId} and verified all bridge telemetry logs. Everything is synced and ready for your next action.`
+    : `Hi ${s.profile.fullName.split(" ")[0]}, our specialist desk has reviewed your inquiry ("${target.subject}") and updated your account telemetry. Reply here if you need any further assistance.`;
+
+  replySharedSupportTicket(
+    ticketId,
+    {
+      author: "Maya · Senior Prop Desk Specialist",
+      role: "agent",
+      body: replyText,
+    },
+    "pending",
+  );
+
+  writeState({
+    ...s,
+    tickets: s.tickets.map((t) =>
+      t.id === ticketId
+        ? {
+            ...t,
+            status: "awaiting_trader",
+            updatedAt: new Date().toISOString().slice(0, 10),
+            messages: [
+              ...t.messages,
+              {
+                id: `MSG-AGT-${Date.now().toString(36)}`,
+                sender: "agent",
+                senderName: "Maya · Senior Prop Desk Specialist",
+                body: replyText,
+                at: "Just now",
               },
             ],
           }
@@ -3292,6 +4700,10 @@ export function updateSupportTicketStatus(
   status: SupportTicketItem["status"],
 ): void {
   const s = readState();
+  updateSharedSupportTicketStatus(
+    ticketId,
+    status === "resolved" ? "closed" : status === "awaiting_trader" ? "pending" : "open",
+  );
   writeState({
     ...s,
     tickets: s.tickets.map((t) =>
@@ -3483,6 +4895,15 @@ export function createAffiliateCoupon(
     active: true,
     createdAt: new Date().toISOString().slice(0, 10),
   };
+  upsertSharedPromoCoupon({
+    code: cleanCode,
+    discountPct: clampedPct,
+    source: "affiliate",
+    description: `${clampedPct}% partner discount by ${s.profile.fullName}`,
+    affiliateCode: s.profile.referralCode,
+    active: true,
+    redemptions: 0,
+  });
   writeState({
     ...s,
     affiliateCoupons: [coupon, ...s.affiliateCoupons],
@@ -3498,4 +4919,414 @@ export function toggleAffiliateCoupon(id: string): void {
       c.id === id ? { ...c, active: !c.active } : c,
     ),
   });
+}
+
+/* ------------------------------------------------------------------ */
+/* Appeals, Password Rotation, Reset Checkout, Consultations & Tax    */
+/* ------------------------------------------------------------------ */
+
+export function submitBreachOrOutageAppeal(input: {
+  accountId: string;
+  kind: "breach-dispute" | "outage-claim";
+  symbol?: string;
+  affectedTradeIds: string[];
+  reason: string;
+  windowStart?: string;
+  windowEnd?: string;
+}): TraderAppealItem {
+  const s = readState();
+  const shared: SharedTraderAppeal = submitSharedTraderAppeal({
+    tenantId: s.profile.tenantId,
+    traderId: s.profile.traderId,
+    traderName: s.profile.fullName,
+    accountId: input.accountId,
+    kind: input.kind,
+    symbol: input.symbol,
+    affectedTradeIds: input.affectedTradeIds,
+    reason: input.reason.trim(),
+    windowStart: input.windowStart,
+    windowEnd: input.windowEnd,
+  });
+
+  const appeal: TraderAppealItem = {
+    id: shared.id,
+    accountId: shared.accountId,
+    kind: shared.kind,
+    symbol: shared.symbol,
+    affectedTradeIds: shared.affectedTradeIds,
+    reason: shared.reason,
+    windowStart: shared.windowStart,
+    windowEnd: shared.windowEnd,
+    status: shared.status,
+    submittedAt: shared.submittedAt,
+  };
+
+  emitLifecycle({
+    actor: "trader",
+    entity: { kind: "appeal", id: appeal.id },
+    name: "appeal.claim-submitted",
+    payload: {
+      accountId: appeal.accountId,
+      kind: appeal.kind,
+      affectedTradeIds: appeal.affectedTradeIds,
+      reason: appeal.reason,
+      windowStart: appeal.windowStart,
+      windowEnd: appeal.windowEnd,
+    },
+  });
+
+  publishCrossAppEvent({
+    type: "incident.published",
+    source: "trader",
+    tenantId: "tenant-alpha",
+    actor: s.profile.fullName,
+    title:
+      appeal.kind === "outage-claim"
+        ? `Outage Claim Filed: ${appeal.id} (${appeal.accountId})`
+        : `Breach Appeal Filed: ${appeal.id} (${appeal.accountId})`,
+    detail: `${s.profile.fullName} submitted ${appeal.kind} covering ${appeal.affectedTradeIds.length} trade(s): ${appeal.reason.slice(0, 140)}`,
+    severity: "warning",
+    targetView: "appeals-queue",
+  });
+
+  writeState({
+    ...s,
+    appeals: [appeal, ...s.appeals.filter((a) => a.id !== appeal.id)],
+    notifications: [
+      {
+        id: `NTF-APL-${Date.now().toString(36)}`,
+        category: "risk",
+        title: `${appeal.kind === "outage-claim" ? "Outage Claim" : "Breach Appeal"} ${appeal.id} Submitted`,
+        body: `Routed to Prop Risk Forensics Queue for ${appeal.accountId}.`,
+        at: "Just now",
+        read: false,
+        href: appeal.kind === "outage-claim" ? "/outage-claim" : "/account-breach",
+      },
+      ...s.notifications,
+    ],
+  });
+
+  return appeal;
+}
+
+export function rotateAccountPassword(
+  accountId: string,
+  kind: "master" | "investor",
+): string | null {
+  const s = readState();
+  const acc = s.accounts.find((a) => a.id === accountId);
+  if (!acc) return null;
+  const rand = Math.floor(1000 + Math.random() * 9000);
+  const tag = Math.random().toString(36).slice(2, 5).toUpperCase();
+  const nextPassword =
+    kind === "master" ? `ApX#${rand}!${tag}` : `Inv#${rand}!${tag}`;
+  const currentCreds = acc.credentials ?? {
+    masterPassword: `ApX#${acc.loginId.slice(-4)}!Trd`,
+    investorPassword: `Inv#${acc.loginId.slice(-4)}!Obs`,
+  };
+  const updatedCreds =
+    kind === "master"
+      ? { ...currentCreds, masterPassword: nextPassword }
+      : { ...currentCreds, investorPassword: nextPassword };
+
+  emitLifecycle({
+    actor: "trader",
+    entity: { kind: "account", id: acc.id },
+    name: "account.password-reset",
+    payload: { accountId: acc.id, kind, platform: acc.platform },
+  });
+
+  writeState({
+    ...s,
+    accounts: s.accounts.map((a) =>
+      a.id === acc.id ? { ...a, credentials: updatedCreds } : a,
+    ),
+    notifications: [
+      {
+        id: `NTF-PWD-${Date.now().toString(36)}`,
+        category: "account",
+        title: `${kind === "master" ? "Master" : "Investor"} Password Rotated (${acc.id})`,
+        body: `New ${acc.platform} login password synced to bridge server ${acc.server}.`,
+        at: "Just now",
+        read: false,
+        href: `/trading-credentials?id=${acc.id}`,
+      },
+      ...s.notifications,
+    ],
+  });
+
+  return nextPassword;
+}
+
+export function completeResetCheckout(input: {
+  accountId: string;
+  paymentMethodLabel: string;
+  amountPaidUsd: number;
+  discountCode?: string;
+}): { purchase: PurchaseRecord; account: TraderAccount } | null {
+  const s = readState();
+  const acc = s.accounts.find((a) => a.id === input.accountId);
+  if (!acc) return null;
+
+  if (input.discountCode) {
+    redeemSharedPromoCoupon(input.discountCode);
+    emitLifecycle({
+      actor: "trader",
+      entity: { kind: "coupon", id: input.discountCode.trim().toUpperCase() },
+      name: "coupon.redeemed",
+      payload: {
+        code: input.discountCode.trim().toUpperCase(),
+        accountId: acc.id,
+        mode: "reset",
+      },
+    });
+  }
+
+  const orderNumber = `RST-2026-${Math.floor(1000 + Math.random() * 8999)}`;
+  const refreshed: TraderAccount = {
+    ...acc,
+    phase: "phase_1",
+    status: "active",
+    label: `$${Math.round(acc.startingBalance / 1000)}K Reset Phase 1`,
+    balance: acc.startingBalance,
+    equity: acc.startingBalance,
+    dailyStartEquity: acc.startingBalance,
+    highWaterMarkEquity: acc.startingBalance,
+    profitTargetPct: 8,
+    tradingDaysCompleted: 0,
+    breachReason: undefined,
+    breachForensics: undefined,
+    nextPayoutEligibleDate: "After Evaluation",
+    equitySeries: [
+      { day: "Reset", equity: acc.startingBalance, balance: acc.startingBalance },
+    ],
+  };
+
+  const purchase: PurchaseRecord = {
+    id: `PUR-RST-${Date.now().toString().slice(-4)}`,
+    orderNumber,
+    planName: `Discounted Account Reset · ${acc.programName}`,
+    accountSizeUsd: acc.startingBalance,
+    platform: acc.platform,
+    amountPaidUsd: Number(input.amountPaidUsd.toFixed(2)),
+    discountCode: input.discountCode,
+    paymentMethodLabel: input.paymentMethodLabel,
+    status: "completed",
+    purchasedAt: new Date().toISOString(),
+    provisionedAccountId: refreshed.id,
+  };
+
+  emitLifecycle({
+    actor: "trader",
+    entity: { kind: "account", id: refreshed.id },
+    name: "account.reset",
+    payload: {
+      accountId: refreshed.id,
+      orderNumber,
+      amountPaidUsd: purchase.amountPaidUsd,
+    },
+  });
+
+  emitLifecycle({
+    actor: "trader",
+    entity: { kind: "purchase", id: orderNumber },
+    name: "purchase.completed",
+    payload: {
+      planName: purchase.planName,
+      accountId: refreshed.id,
+      amountPaidUsd: purchase.amountPaidUsd,
+      method: input.paymentMethodLabel,
+    },
+  });
+
+  publishCrossAppEvent({
+    type: "challenge.purchased",
+    source: "trader",
+    tenantId: "tenant-alpha",
+    actor: s.profile.fullName,
+    title: `Account Reset Completed: ${refreshed.id} ($${purchase.amountPaidUsd.toFixed(2)})`,
+    detail: `${s.profile.fullName} completed discounted reset checkout for ${refreshed.id} (${orderNumber}) via ${input.paymentMethodLabel}.`,
+    severity: "info",
+    targetView: "purchase-queue",
+  });
+
+  writeState({
+    ...s,
+    activeAccountId: refreshed.id,
+    accounts: s.accounts.map((a) => (a.id === refreshed.id ? refreshed : a)),
+    purchases: [purchase, ...s.purchases],
+    documents: [
+      {
+        id: `DOC-RST-${Date.now()}`,
+        kind: "invoice",
+        title: `Invoice ${orderNumber} — Account Reset (${refreshed.id})`,
+        subtitle: `Paid via ${input.paymentMethodLabel}`,
+        accountId: refreshed.id,
+        issuedAt: new Date().toISOString().slice(0, 10),
+        amountLabel: `$${purchase.amountPaidUsd.toFixed(2)}`,
+        refCode: orderNumber,
+      },
+      ...s.documents,
+    ],
+    notifications: [
+      {
+        id: `NTF-RST-${Date.now().toString(36)}`,
+        category: "account",
+        title: `Account ${refreshed.id} Reset & Restored`,
+        body: `Balance restored to $${refreshed.startingBalance.toLocaleString()} (Order ${orderNumber}).`,
+        at: "Just now",
+        read: false,
+        href: `/account-detail?id=${refreshed.id}`,
+      },
+      ...s.notifications,
+    ],
+  });
+
+  return { purchase, account: refreshed };
+}
+
+export function bookRiskConsultation(input: {
+  accountId: string;
+  slot: string;
+  topic: string;
+}): RiskConsultationItem {
+  const s = readState();
+  const item: RiskConsultationItem = {
+    id: `RSK-${Math.floor(1000 + Math.random() * 9000)}`,
+    accountId: input.accountId,
+    slot: input.slot.trim(),
+    topic: input.topic.trim(),
+    status: "scheduled",
+    createdAt: new Date().toISOString().slice(0, 10),
+  };
+  writeState({
+    ...s,
+    consultations: [item, ...s.consultations],
+  });
+  return item;
+}
+
+export function cancelRiskConsultation(id: string): void {
+  const s = readState();
+  writeState({
+    ...s,
+    consultations: s.consultations.map((c) =>
+      c.id === id ? { ...c, status: "cancelled" } : c,
+    ),
+  });
+}
+
+export function rescheduleRiskConsultation(
+  id: string,
+  slot: string,
+  topic: string,
+): void {
+  const s = readState();
+  writeState({
+    ...s,
+    consultations: s.consultations.map((c) =>
+      c.id === id
+        ? { ...c, slot: slot.trim(), topic: topic.trim(), status: "scheduled" }
+        : c,
+    ),
+  });
+}
+
+export function submitTaxResidencyForm(input: {
+  formType: "W-8BEN" | "W-9";
+  legalName: string;
+  country: string;
+  tinLast4: string;
+}): void {
+  const s = readState();
+  const nowIso = new Date().toISOString();
+  const today = nowIso.slice(0, 10);
+  const docId = `DOC-TAX-${Date.now().toString().slice(-4)}`;
+  writeState({
+    ...s,
+    taxResidency: {
+      formType: input.formType,
+      legalName: input.legalName.trim(),
+      country: input.country.trim(),
+      tinLast4: input.tinLast4.trim().slice(-4),
+      signedAt: nowIso,
+      status: "signed",
+    },
+    documents: [
+      {
+        id: docId,
+        kind: "tax",
+        title: `Signed ${input.formType} Tax Residency Certificate`,
+        subtitle: `E-signed by ${input.legalName.trim()} (${input.country.trim()} · TIN ••••${input.tinLast4.trim().slice(-4)})`,
+        issuedAt: today,
+        refCode: `${input.formType}-${today.replace(/-/g, "")}`,
+      },
+      ...s.documents,
+    ],
+  });
+}
+
+export function regenerateRecoveryCodes(): string[] {
+  const s = readState();
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  const makePart = (len: number) =>
+    Array.from({ length: len }, () => chars[Math.floor(Math.random() * chars.length)]).join("");
+  const codes = Array.from({ length: 8 }, () => `APX${makePart(1)}-${makePart(4)}`);
+  writeState({ ...s, recoveryCodes: codes });
+  return codes;
+}
+
+export function toggleLearningLesson(lessonId: string): boolean {
+  const s = readState();
+  const exists = s.learningCompletedIds.includes(lessonId);
+  const next = exists
+    ? s.learningCompletedIds.filter((id) => id !== lessonId)
+    : [...s.learningCompletedIds, lessonId];
+  writeState({
+    ...s,
+    learningCompletedIds: next,
+    loyaltyPoints: exists ? s.loyaltyPoints : s.loyaltyPoints + 150,
+  });
+  return !exists;
+}
+
+export function redeemLoyaltyReward(
+  rewardId: string,
+  costPoints: number,
+  promoCode?: string,
+): { ok: true; code?: string } | { ok: false; message: string } {
+  const s = readState();
+  if (s.loyaltyPoints < costPoints) {
+    return {
+      ok: false,
+      message: `Requires ${costPoints.toLocaleString()} pts (you have ${s.loyaltyPoints.toLocaleString()} pts).`,
+    };
+  }
+  if (promoCode) {
+    upsertSharedPromoCoupon({
+      code: promoCode,
+      discountPct: costPoints >= 2000 ? 20 : 10,
+      source: "prop-admin",
+      description: `Loyalty reward redemption (${rewardId})`,
+      active: true,
+    });
+  }
+  writeState({
+    ...s,
+    loyaltyPoints: s.loyaltyPoints - costPoints,
+    redeemedRewardIds: [rewardId, ...s.redeemedRewardIds],
+    notifications: [
+      {
+        id: `NTF-RWD-${Date.now().toString(36)}`,
+        category: "account",
+        title: `Loyalty Reward Unlocked${promoCode ? `: ${promoCode}` : ""}`,
+        body: `Redeemed ${costPoints.toLocaleString()} loyalty points.`,
+        at: "Just now",
+        read: false,
+        href: promoCode ? `/checkout?promo=${promoCode}` : "/promos",
+      },
+      ...s.notifications,
+    ],
+  });
+  return { ok: true, code: promoCode };
 }

@@ -44,7 +44,8 @@ interface RefEntry {
   description: string;
 }
 
-const STORAGE_KEY = "pfaas.referenceData.custom";
+const STORAGE_KEY = "pfaas:platform-admin:reference-data";
+const LEGACY_REF_KEY = "pfaas.referenceData.custom";
 const CATEGORIES = ["Currencies", "Countries", "Trading Platforms", "Rule Types", "Account Types"] as const;
 
 const currencies: RefEntry[] = CURRENCIES.map((c) => ({
@@ -109,11 +110,15 @@ export function ReferenceDataPage() {
 
   useEffect(() => {
     try {
-      const saved = window.localStorage.getItem(STORAGE_KEY);
+      const saved =
+        window.localStorage.getItem(STORAGE_KEY) ?? window.localStorage.getItem(LEGACY_REF_KEY);
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed) && parsed.length > 0) {
           setEntries(parsed);
+          if (!window.localStorage.getItem(STORAGE_KEY)) {
+            window.localStorage.setItem(STORAGE_KEY, saved);
+          }
         }
       }
     } catch {

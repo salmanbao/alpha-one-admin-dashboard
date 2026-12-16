@@ -52,6 +52,8 @@ import {
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { DisbursementBatchesPanel } from "@/modules/payouts/components/disbursement-batches-panel";
 import {
   Table,
   TableBody,
@@ -636,6 +638,21 @@ export function EnhancedWithdrawalsPage() {
         }
       />
       <PageContent>
+        <Tabs defaultValue="withdrawals" className="space-y-4">
+          <TabsList>
+            <TabsTrigger value="withdrawals">Withdrawals Queue ({payouts.length})</TabsTrigger>
+            <TabsTrigger value="batches">Disbursement Batches &amp; Split Runs</TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="batches">
+            <DisbursementBatchesPanel
+              payouts={payouts}
+              currency={currency}
+              actor={user.name}
+            />
+          </TabsContent>
+
+          <TabsContent value="withdrawals" className="space-y-4">
         {/* Summary stat cards */}
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <MetricCard label="Pending" value={pendingCount} icon={Clock} tone="warning" />
@@ -978,6 +995,8 @@ export function EnhancedWithdrawalsPage() {
           Account logins are derived from payout references for the demo. Country reflects the trader's registered
           country. Use batch selection to approve or reject multiple withdrawals simultaneously.
         </p>
+          </TabsContent>
+        </Tabs>
       </PageContent>
       {/* Shared reject dialog (audit fix #3) — structured reason for batch rejects */}
       <PayoutRejectDialog

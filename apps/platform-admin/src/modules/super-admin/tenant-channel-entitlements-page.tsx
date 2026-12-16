@@ -1,6 +1,6 @@
 "use client";
 /** N13 — Tenant Channel Entitlements (depth). Usage vs quota, anomaly flags, cost ceilings, approval workflow. */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
 import { DataTable, type Column } from "@/components/platform/data-table";
 import { StatusBadge } from "@/components/platform/status";
@@ -27,24 +27,54 @@ import { readTenants } from "@/lib/platform/tenant-store";
 type Ch = "email"|"sms"|"whatsapp"|"push";
 interface Ent { tenantId:string; name:string; channels:Record<Ch,boolean>; caps:Record<Ch,number>; usage:Record<Ch,number>; costCeilings:Record<Ch,number>; costUsed:Record<Ch,number>; delegated:boolean; anomaly?:string; approval?: "pending"|"approved"|"none" }
 
-/** Lazy useState initializer — reads the roster synchronously (no hook). */
+const STORAGE_KEY = "pfaas:platform-admin:channel-entitlements";
+
+/** Lazy useState initializer — reads persisted entitlements or seeds from live roster. */
 function seed(): Ent[] {
-  const tenants = readTenants();
-  return tenants.slice(0,8).map((t:any,i:number)=>({
-    tenantId:t.id, name:t.name||t.slug||t.id, delegated: i%3===0,
-    channels:{email:true,sms:i%2===0,whatsapp:i%3===0,push:true},
-    caps:{email:50000-i*2000,sms:5000,whatsapp:2000,push:100000},
-    usage:{email:42000-i*1500,sms:i%2?4200:0,whatsapp:i%3?1800:0,push:12000},
-    costCeilings:{email:500,sms:300,whatsapp:250,push:100},
-    costUsed:{email:410,sms:i%2?260:0,whatsapp:i%3?190:0,push:20},
-    anomaly: i===1?"Usage 84% of email cap; cost near ceiling":"", approval: i===1?"pending":"none",
+  const tenants = readTenants().filter((t) => t.id !== "platform");
+  const defaults: Ent[] = tenants.slice(0, 8).map((t, i) => ({
+    tenantId: t.id,
+    name: t.name || t.slug || t.id,
+    delegated: i % 3 === 0,
+    channels: { email: true, sms: i % 2 === 0, whatsapp: i % 3 === 0, push: true },
+    caps: { email: 50000 - i * 2000, sms: 5000, whatsapp: 2000, push: 100000 },
+    usage: { email: 42000 - i * 1500, sms: i % 2 ? 4200 : 0, whatsapp: i % 3 ? 1800 : 0, push: 12000 },
+    costCeilings: { email: 500, sms: 300, whatsapp: 250, push: 100 },
+    costUsed: { email: 410, sms: i % 2 ? 260 : 0, whatsapp: i % 3 ? 190 : 0, push: 20 },
+    anomaly: i === 1 ? "Usage 84% of email cap; cost near ceiling" : "",
+    approval: i === 1 ? "pending" : "none",
   }));
+  if (typeof window === "undefined") return defaults;
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return defaults;
+    const parsed = JSON.parse(raw) as Ent[];
+    if (!Array.isArray(parsed) || parsed.length === 0) return defaults;
+    const byId = new Map<string, Ent>(defaults.map((r) => [r.tenantId, r]));
+    for (const item of parsed) {
+      if (item && typeof item.tenantId === "string") {
+        byId.set(item.tenantId, item);
+      }
+    }
+    return [...byId.values()];
+  } catch {
+    return defaults;
+  }
 }
 
 export function TenantChannelEntitlementsPage() {
-  const [rows,setRows]=useState<Ent[]>(seed);
-  const [edit,setEdit]=useState<Ent|null>(null);
+  const [rows, setRows] = useState<Ent[]>(seed);
+  const [edit, setEdit] = useState<Ent | null>(null);
   const [approveTarget, setApproveTarget] = useState<Ent | null>(null);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(rows));
+    } catch {
+      /* ignore quota */
+    }
+  }, [rows]);
 
   const confirmApprove = () => {
     if (!approveTarget) return;

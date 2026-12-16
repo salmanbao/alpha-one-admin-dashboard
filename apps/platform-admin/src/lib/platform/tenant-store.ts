@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { publishCrossAppEvent } from "@pfaas/platform-core";
+import { publishCrossAppEvent, updatePlatformGovernance } from "@pfaas/platform-core";
 import type { TenantContext } from "./types";
 import { tenants as SEED_TENANTS } from "./mock-data";
 import { UNPINNED_DEFAULT_EU_REGION, UNPINNED_DEFAULT_REGION } from "./regions";
@@ -144,6 +144,16 @@ export function updateTenant(id: string, partial: Partial<TenantContext>) {
   notify();
 
   // Propagate live tenant suspension / reactivation events to Prop Operator dashboards
+  if (prev.status !== partial.status && partial.status !== undefined) {
+    const suspendedIds = tenantState
+      .filter((t) => t.id !== "platform" && t.status === "suspended")
+      .map((t) => t.id);
+    updatePlatformGovernance((g) => ({
+      ...g,
+      suspendedTenantIds: suspendedIds,
+    }));
+  }
+
   if (prev.status !== "suspended" && partial.status === "suspended") {
     const latestHistory = partial.statusHistory?.[partial.statusHistory.length - 1];
     publishCrossAppEvent({

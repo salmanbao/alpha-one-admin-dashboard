@@ -44,7 +44,30 @@ import { toast } from "@/hooks/use-toast";
 import { usePayouts } from "@/lib/platform/payout-store";
 import { PROVIDERS } from "@/lib/platform/provider-catalog";
 import { recordAudit } from "@/lib/platform/console-store";
+import { createIncident } from "@/lib/platform/incident-center-store";
 import { ArrowRight, CheckCircle2 } from "lucide-react";
+
+const STORAGE_KEY = "pfaas:platform-admin:provider-runbook-incidents";
+
+interface LoggedRunbookIncident {
+  id: string;
+  providerName: string;
+  incidentType: string;
+  description: string;
+  at: string;
+}
+
+function loadLoggedIncidents(): LoggedRunbookIncident[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as LoggedRunbookIncident[];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
 
 const FAILURE_LABELS: Record<string, string> = {
   "rail-declined": "Rail declined",
@@ -70,9 +93,16 @@ export function ProviderIncidentRunbookPage() {
   const [description, setDescription] = useState("");
   const [confirmed, setConfirmed] = useState(false);
   const [confirmDialogOpen, setConfirmDialogOpen] = useState(false);
-  const [loggedIncidents, setLoggedIncidents] = useState<
-    { id: string; providerName: string; incidentType: string; description: string; at: string }[]
-  >([]);
+  const [loggedIncidents, setLoggedIncidents] = useState<LoggedRunbookIncident[]>(loadLoggedIncidents);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(loggedIncidents));
+    } catch {
+      /* ignore quota */
+    }
+  }, [loggedIncidents]);
 
   useEffect(() => {
     if (router.params.provider) {
@@ -107,17 +137,36 @@ export function ProviderIncidentRunbookPage() {
     if (!selectedProvider) return;
     const p = PROVIDERS.find((x) => x.id === selectedProvider);
     const providerName = p?.name ?? selectedProvider;
+    const created = createIncident(
+      {
+        title: `${providerName}: ${FAILURE_LABELS[incidentType] ?? incidentType}`,
+        severity: "critical",
+        affectedTenantIds: Array.from(
+          new Set(
+            payouts
+              .filter((po) => p && po.method === p.payoutCapability && IN_FLIGHT.includes(po.status))
+              .map((po) => po.tenantId),
+          ),
+        ),
+        affectedServices: ["payment-processor", providerName],
+        currentImpact: description.trim() || `Provider ${providerName} reported ${FAILURE_LABELS[incidentType] ?? incidentType}.`,
+        owner: user.name,
+        providerId: selectedProvider,
+        runbook: "RB-PAY-001",
+      },
+      user.name,
+    );
     recordAudit({
       actor: user.name,
       action: "console.incident_created",
       target: `provider-incident-${selectedProvider}`,
       severity: "critical",
-      detail: `Provider incident ${incidentType}: ${description || "No additional details"}. Provider: ${providerName}`,
+      detail: `Provider incident ${incidentType} (${created.id}): ${description || "No additional details"}. Provider: ${providerName}`,
       tenantId: undefined,
     });
     setLoggedIncidents((prev) => [
       {
-        id: `inc-${Date.now().toString(36)}`,
+        id: created.id,
         providerName,
         incidentType,
         description: description || "No additional details",
@@ -126,8 +175,8 @@ export function ProviderIncidentRunbookPage() {
       ...prev,
     ]);
     toast({
-      title: "Incident initiated",
-      description: `Provider ${providerName} incident (${incidentType}) recorded in audit trail.`,
+      title: `Incident ${created.id} initiated`,
+      description: `Provider ${providerName} incident (${incidentType}) logged in Incident Center & audit trail.`,
       variant: "default",
     });
     setConfirmDialogOpen(false);

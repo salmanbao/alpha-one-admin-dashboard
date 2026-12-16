@@ -9,7 +9,7 @@
  * "Ends Fri, Nov 21" string instead (a11y requirement).
  */
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { cn } from "@/lib/utils";
 
 type Mode = "countdown" | "ended";
@@ -60,23 +60,29 @@ export function CompetitionCountdown({
   withLabel?: boolean;
 }) {
   const [now, setNow] = useState<number | null>(null);
-  const [reduced, setReduced] = useState(false);
-
-  // Reduced-motion: no ticking at all (static string, no 1s re-render).
-  useEffect(() => {
-    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
-    setReduced(mq.matches);
-    const onChange = () => setReduced(mq.matches);
-    mq.addEventListener("change", onChange);
-    return () => mq.removeEventListener("change", onChange);
-  }, []);
+  const reduced = useSyncExternalStore(
+    (cb) => {
+      if (typeof window === "undefined") return () => {};
+      const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+      mq.addEventListener("change", cb);
+      return () => mq.removeEventListener("change", cb);
+    },
+    () =>
+      typeof window !== "undefined"
+        ? window.matchMedia("(prefers-reduced-motion: reduce)").matches
+        : false,
+    () => false,
+  );
 
   const ended = status === "ended";
   useEffect(() => {
     if (reduced || ended) return;
-    setNow(Date.now());
+    const init = window.setTimeout(() => setNow(Date.now()), 0);
     const t = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(t);
+    return () => {
+      window.clearTimeout(init);
+      window.clearInterval(t);
+    };
   }, [reduced, ended]);
 
   const targetIso = status === "upcoming" ? startsAt : endsAt;

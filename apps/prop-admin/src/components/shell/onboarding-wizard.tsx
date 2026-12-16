@@ -40,6 +40,10 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toast } from "@/hooks/use-toast";
+import {
+  getTeamRolesStoreSnapshot,
+  inviteStaffMember,
+} from "@/lib/team-roles-store";
 
 const ONBOARDED_KEY = "pfaas:onboarded";
 
@@ -120,13 +124,43 @@ export function OnboardingWizard() {
       },
     };
     setTenant(updated);
+    // Persist Step 4 team invites directly into team-roles-store
+    if (state.invitedEmails.length > 0) {
+      const snapshot = getTeamRolesStoreSnapshot();
+      const defaultRoleId =
+        snapshot.roles.find((r) => r.roleType === "operator" || r.roleType === "sub-admin")?.id ??
+        snapshot.roles[0]?.id ??
+        "role-operator";
+      for (const email of state.invitedEmails) {
+        const exists = snapshot.staff.some(
+          (s) => s.email.toLowerCase() === email.toLowerCase(),
+        );
+        if (!exists) {
+          const localPart = email.split("@")[0] ?? "Operator";
+          const displayName = localPart
+            .replace(/[._-]+/g, " ")
+            .replace(/\b\w/g, (ch) => ch.toUpperCase());
+          inviteStaffMember({
+            name: displayName,
+            email,
+            roleId: defaultRoleId,
+            tenantAccess: tenant.name,
+            tenantId: tenant.id,
+          });
+        }
+      }
+    }
     if (typeof window !== "undefined") {
       window.localStorage.setItem(`${ONBOARDED_KEY}:${tenant.id}`, "completed");
     }
     setOpen(false);
     toast({
       title: "Setup complete!",
-      description: `Welcome to ${tenant.branding.name}. Your dashboard is ready.`,
+      description: `Welcome to ${tenant.branding.name}.${
+        state.invitedEmails.length > 0
+          ? ` Sent ${state.invitedEmails.length} staff invite(s) to Team & Roles.`
+          : " Your dashboard is ready."
+      }`,
     });
   };
 

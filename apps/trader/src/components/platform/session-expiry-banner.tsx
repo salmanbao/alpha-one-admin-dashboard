@@ -60,21 +60,20 @@ export function SessionExpiryBanner({
   const [timeLeft, setTimeLeft] = useState(warningMinutes * 60);
   const [countdown, setCountdown] = useState(sessionDurationMinutes * 60);
   // Auto-renewal preference (audit: extend without losing work).
-  const [autoRenew, setAutoRenew] = useState(false);
-  const [autoRenewedAt, setAutoRenewedAt] = useState<string | null>(null);
-  const lastActivityRef = useRef(Date.now());
-
-  // Load the persisted preference once on mount.
-  useEffect(() => {
+  const [autoRenew, setAutoRenew] = useState(() => {
+    if (typeof window === "undefined") return false;
     try {
-      setAutoRenew(window.localStorage.getItem(AUTO_RENEW_KEY) === "1");
+      return window.localStorage.getItem(AUTO_RENEW_KEY) === "1";
     } catch {
-      // Storage unavailable — preference just won't persist.
+      return false;
     }
-  }, []);
+  });
+  const [autoRenewedAt, setAutoRenewedAt] = useState<string | null>(null);
+  const lastActivityRef = useRef(0);
 
   // Track engagement — any pointer or key input counts as activity.
   useEffect(() => {
+    lastActivityRef.current = Date.now();
     const touch = () => {
       lastActivityRef.current = Date.now();
     };

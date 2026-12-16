@@ -36,12 +36,15 @@ import {
   getActiveIncidentBannersFor,
   getGlobalIncidentsVersion,
   getPlatformAdminBaseUrl,
+  getPlatformGovernanceVersion,
   getTraderPortalBaseUrl,
+  readPlatformGovernance,
   subscribeGlobalIncidents,
+  subscribePlatformGovernance,
   type GlobalBannerCategory,
   type GlobalIncidentBanner,
 } from "@pfaas/platform-core";
-import { AlertTriangle, ExternalLink, Info, ShieldAlert, X } from "lucide-react";
+import { AlertTriangle, ExternalLink, Info, Lock, Megaphone, ShieldAlert, X } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 // Relative import — the @/components/platform/* alias points at the shared
 // package; local platform components are opt-in via tsconfig paths.
@@ -99,6 +102,40 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       (b) => b.severity !== "info" || !dismissedInfoBanners.includes(b.id),
     );
   }, [globalIncidentsVersion, dismissedInfoBanners]);
+
+  // Live Super-Admin Platform Governance snapshot (halt, maintenance, tenant suspension,
+  // broadcast announcements, and white-label brand accent overrides).
+  const governanceVersion = useSyncExternalStore(
+    subscribePlatformGovernance,
+    getPlatformGovernanceVersion,
+    () => 0,
+  );
+  const governance = useMemo(() => {
+    void governanceVersion;
+    return readPlatformGovernance();
+  }, [governanceVersion]);
+  const isTenantSuspended = governance.suspendedTenantIds.includes(tenantId);
+  const isPlatformLocked =
+    governance.platformHalt || governance.maintenanceMode || isTenantSuspended;
+  const govAnnouncements = useMemo(
+    () =>
+      governance.announcements.filter(
+        (a) =>
+          a.active &&
+          (a.audience === "all" || a.audience === "prop-admin") &&
+          !dismissedInfoBanners.includes(`gov-${a.id}`),
+      ),
+    [governance.announcements, dismissedInfoBanners],
+  );
+  const brandOverride = governance.tenantBranding[tenantId];
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    if (brandOverride?.primaryColor) {
+      document.documentElement.style.setProperty("--tenant-brand-accent", brandOverride.primaryColor);
+    } else {
+      document.documentElement.style.removeProperty("--tenant-brand-accent");
+    }
+  }, [brandOverride?.primaryColor]);
   // Ticking clock for the banner countdown (only while a session is live).
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -126,15 +163,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const isSuperAdminReadOnly =
     incomingHandoff?.source === "platform-admin" && incomingHandoff.readOnly !== false;
+  const mutationGuardActive = isSuperAdminReadOnly || isPlatformLocked;
 
-  // Capture-phase read-only mutation guard while Super-Admin View-As is active.
-  // Allows navigation (sidebar, topbar, tabs, links, search/filter inputs) and
-  // any control marked `data-readonly-allow`, while blocking destructive/write mutations.
+  // Capture-phase read-only mutation guard while Super-Admin View-As OR
+  // Platform Lockout / Maintenance / Tenant Suspension is active.
   useEffect(() => {
-    if (!isSuperAdminReadOnly) return;
+    if (!mutationGuardActive) return;
 
     const MUTATION_PATTERN =
-      /\b(approve|reject|delete|remove|save|create|publish|suspend|block|disable|enable|reactivate|reset|pay|disqualify|settle|refund|reverse|escalate|intervene|submit|confirm|send|hold|reconcile|start now|end early|close at market|rotate|enroll|begin session|mark recovered)\b/i;
+      /\b(approve|reject|delete|remove|save|create|publish|suspend|block|disable|enable|reactivate|reset|pay|disqualify|settle|refund|reverse|escalate|intervene|submit|confirm|send|hold|reconcile|start now|end early|close at market|rotate|enroll|begin session|mark recovered|quarantine|ban|dispatch|grant|issue|revoke)\b/i;
 
     const isAllowedTarget = (el: HTMLElement | null): boolean => {
       if (!el) return true;
@@ -145,6 +182,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       if (anchor) return true;
       return false;
     };
+
+    const guardTitle = isPlatformLocked
+      ? governance.platformHalt
+        ? "Platform Halt Active"
+        : isTenantSuspended
+          ? "Tenant Suspended by Super-Admin"
+          : "Maintenance Mode Active"
+      : "Read-only View-As mode";
+    const guardDesc = isPlatformLocked
+      ? governance.haltReason ||
+        "Destructive and write actions are locked by Platform Super-Admin governance until lifted."
+      : `Mutations are disabled while viewing ${incomingHandoff?.tenantName || tenant.name} as Platform Super-Admin. Exit View-As to make changes.`;
 
     const onClickCapture = (e: MouseEvent) => {
       const target = e.target as HTMLElement | null;
@@ -158,8 +207,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         e.preventDefault();
         e.stopPropagation();
         toast({
-          title: "Read-only View-As mode",
-          description: `Mutations are disabled while viewing ${incomingHandoff?.tenantName || tenant.name} as Platform Super-Admin. Exit View-As to make changes.`,
+          title: guardTitle,
+          description: guardDesc,
           variant: "destructive",
         });
       }
@@ -171,8 +220,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       e.preventDefault();
       e.stopPropagation();
       toast({
-        title: "Read-only View-As mode",
-        description: "Form submissions are blocked while in Super-Admin View-As mode.",
+        title: guardTitle,
+        description: guardDesc,
         variant: "destructive",
       });
     };
@@ -183,7 +232,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       document.removeEventListener("click", onClickCapture, true);
       document.removeEventListener("submit", onSubmitCapture, true);
     };
-  }, [isSuperAdminReadOnly, incomingHandoff?.tenantName, tenant.name]);
+  }, [
+    mutationGuardActive,
+    isPlatformLocked,
+    isTenantSuspended,
+    governance.platformHalt,
+    governance.haltReason,
+    incomingHandoff?.tenantName,
+    tenant.name,
+  ]);
 
   const openTraderPortalViewAs = () => {
     if (!impersonation || typeof window === "undefined") return;
@@ -239,6 +296,109 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             all figures are simulated fixtures (gap-analysis Phase 0: never let
             demo data read as production fact). Not dismissible. */}
         <DemoDataBanner />
+        {/* White-label brand accent indicator pushed from Platform Admin */}
+        {brandOverride?.primaryColor ? (
+          <div
+            className="flex items-center justify-between border-b px-4 py-1 text-[11px] md:px-6"
+            style={{
+              backgroundColor: `${brandOverride.primaryColor}14`,
+              borderColor: `${brandOverride.primaryColor}40`,
+            }}
+          >
+            <span className="flex items-center gap-2 font-medium">
+              <span
+                className="inline-block h-2.5 w-2.5 rounded-full"
+                style={{ backgroundColor: brandOverride.primaryColor }}
+              />
+              <span>
+                White-Label Theme Active:{" "}
+                <strong>{brandOverride.brandTitle || tenant.name}</strong>
+                {brandOverride.customDomain ? ` · ${brandOverride.customDomain}` : ""}
+              </span>
+            </span>
+            <span className="font-mono text-[10px] opacity-75">
+              {brandOverride.primaryColor}
+            </span>
+          </div>
+        ) : null}
+        {/* Persistent Platform Lockout / Maintenance / Tenant Suspension Banner */}
+        {isPlatformLocked ? (
+          <div
+            role="alert"
+            data-readonly-allow="true"
+            className="flex flex-wrap items-center justify-between gap-2 border-b border-rose-600/50 bg-rose-600/20 px-4 py-2.5 text-xs font-semibold text-rose-950 dark:text-rose-100 md:px-6"
+          >
+            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+              <Lock className="h-4 w-4 shrink-0 text-rose-600 dark:text-rose-300" aria-hidden="true" />
+              <span className="inline-flex shrink-0 items-center rounded border border-rose-600/40 bg-rose-600/20 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide">
+                {governance.platformHalt
+                  ? "PLATFORM HALT"
+                  : isTenantSuspended
+                    ? "TENANT SUSPENDED"
+                    : "MAINTENANCE LOCK"}
+              </span>
+              <span>
+                {governance.platformHalt
+                  ? "Emergency fleet-wide halt is active — all write & payout mutations are locked."
+                  : isTenantSuspended
+                    ? `Workspace ${tenant.name} has been suspended by Platform Super-Admin — destructive actions are blocked.`
+                    : "Platform maintenance mode is active — mutations are paused until cleared."}
+              </span>
+              {governance.haltReason ? (
+                <span className="font-normal opacity-90">· {governance.haltReason}</span>
+              ) : null}
+            </div>
+            <span className="shrink-0 font-mono text-[10px] uppercase opacity-80">
+              Governance Guard Active
+            </span>
+          </div>
+        ) : null}
+        {/* Active Super-Admin Governance Announcements targeting all / prop-admin */}
+        {govAnnouncements.map((ann) => {
+          const isCrit = ann.severity === "critical";
+          const isWarn = ann.severity === "warning";
+          return (
+            <div
+              key={ann.id}
+              role={isCrit ? "alert" : "status"}
+              data-readonly-allow="true"
+              className={`flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2 text-xs md:px-6 ${
+                isCrit
+                  ? "border-rose-500/40 bg-rose-500/15 text-rose-900 dark:text-rose-200"
+                  : isWarn
+                    ? "border-amber-500/40 bg-amber-500/15 text-amber-900 dark:text-amber-200"
+                    : "border-sky-500/40 bg-sky-500/15 text-sky-900 dark:text-sky-200"
+              }`}
+            >
+              <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+                <Megaphone className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span className="rounded border border-current/30 px-1.5 py-0.5 text-[10px] font-semibold uppercase">
+                  Platform Notice
+                </span>
+                <strong className="font-bold">{ann.title}</strong>
+                <span className="opacity-90">— {ann.body}</span>
+                <span className="text-[11px] opacity-75">· {ann.publishedBy}</span>
+              </div>
+              {!isCrit ? (
+                <Button
+                  type="button"
+                  size="icon"
+                  variant="ghost"
+                  data-readonly-allow="true"
+                  className="h-6 w-6 shrink-0"
+                  aria-label={`Dismiss ${ann.title}`}
+                  onClick={() =>
+                    setDismissedInfoBanners((prev) =>
+                      prev.includes(`gov-${ann.id}`) ? prev : [...prev, `gov-${ann.id}`],
+                    )
+                  }
+                >
+                  <X className="h-3.5 w-3.5" />
+                </Button>
+              ) : null}
+            </div>
+          );
+        })}
         {/* Live Global Incident Banners from Platform Super-Admin */}
         {activeGlobalBanners.map((banner) => {
           const isCritical = banner.severity === "critical";

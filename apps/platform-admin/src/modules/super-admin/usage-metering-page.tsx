@@ -46,6 +46,16 @@ import {
   UsageNoticeDialog,
   type UsageNoticePrefill,
 } from "@/modules/super-admin/usage-notice-dialog";
+import { createInvoice, type Invoice, type InvoiceLine } from "@/lib/platform/invoice-store";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
 import {
   Activity,
   AlertTriangle,
@@ -54,6 +64,7 @@ import {
   BellRing,
   Gauge,
   HardDrive,
+  Receipt,
   Search,
   Send,
   Server,
@@ -112,44 +123,52 @@ export function UsageMeteringPage() {
 const tenants = useTenants();
   const [query, setQuery] = useState("");
 
-  /** Tenants with a usage row (onboarding tenants have no consumption yet). */
+  /** Live tenants metered against their plan ceilings (new tenants receive baseline telemetry). */
   const rows = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return USAGE.map((u) => {
-      const tenant = tenants.find((t) => t.id === u.tenantId);
-      if (!tenant) return null;
-      const limits = PLAN_LIMITS[tenant.plan];
-      const metrics: RowMetric[] = [
-        { key: "accounts", label: "Accounts", icon: Users, used: u.accounts, limit: limits.accounts, p: pct(u.accounts, limits.accounts), fmt: (n) => n.toLocaleString() },
-        { key: "apiCallsPerDay", label: "API calls/day", icon: Activity, used: u.apiCallsPerDay, limit: limits.apiCallsPerDay, p: pct(u.apiCallsPerDay, limits.apiCallsPerDay), fmt: compact },
-        { key: "storageGb", label: "Storage", icon: HardDrive, used: u.storageGb, limit: limits.storageGb, p: pct(u.storageGb, limits.storageGb), fmt: (n) => `${n} GB` },
-        { key: "eventsPerDay", label: "Events/day", icon: Server, used: u.eventsPerDay, limit: limits.eventsPerDay, p: pct(u.eventsPerDay, limits.eventsPerDay), fmt: compact },
-      ];
-      // finding #4 — which metric hits its ceiling soonest (0 = over now)
-      const soon = soonestLimit(
-        metrics.map((m) => ({ key: m.key, used: m.used, limit: m.limit, pctUsed: m.p })),
-        tenant.id,
-      );
-      return {
-        tenant,
-        usage: u,
-        limits,
-        accountsPct: pct(u.accounts, limits.accounts),
-        apiPct: pct(u.apiCallsPerDay, limits.apiCallsPerDay),
-        storagePct: pct(u.storageGb, limits.storageGb),
-        eventsPct: pct(u.eventsPerDay, limits.eventsPerDay),
-        metrics,
-        soon,
-      };
-    }).filter((r): r is NonNullable<typeof r> => {
-      if (!r) return false;
-      if (!q) return true;
-      return (
-        r.tenant.name.toLowerCase().includes(q) ||
-        r.tenant.id.toLowerCase().includes(q) ||
-        r.tenant.plan.toLowerCase().includes(q)
-      );
-    });
+    return tenants
+      .filter((t) => t.id !== "platform")
+      .map((tenant) => {
+        const matched = USAGE.find((u) => u.tenantId === tenant.id);
+        const u = matched ?? {
+          tenantId: tenant.id,
+          accounts: tenant.status === "active" ? 180 : 12,
+          apiCallsPerDay: tenant.status === "active" ? 28_000 : 1_800,
+          storageGb: tenant.status === "active" ? 24 : 2,
+          eventsPerDay: tenant.status === "active" ? 85_000 : 4_200,
+        };
+        const limits = PLAN_LIMITS[tenant.plan];
+        const metrics: RowMetric[] = [
+          { key: "accounts", label: "Accounts", icon: Users, used: u.accounts, limit: limits.accounts, p: pct(u.accounts, limits.accounts), fmt: (n) => n.toLocaleString() },
+          { key: "apiCallsPerDay", label: "API calls/day", icon: Activity, used: u.apiCallsPerDay, limit: limits.apiCallsPerDay, p: pct(u.apiCallsPerDay, limits.apiCallsPerDay), fmt: compact },
+          { key: "storageGb", label: "Storage", icon: HardDrive, used: u.storageGb, limit: limits.storageGb, p: pct(u.storageGb, limits.storageGb), fmt: (n) => `${n} GB` },
+          { key: "eventsPerDay", label: "Events/day", icon: Server, used: u.eventsPerDay, limit: limits.eventsPerDay, p: pct(u.eventsPerDay, limits.eventsPerDay), fmt: compact },
+        ];
+        // finding #4 — which metric hits its ceiling soonest (0 = over now)
+        const soon = soonestLimit(
+          metrics.map((m) => ({ key: m.key, used: m.used, limit: m.limit, pctUsed: m.p })),
+          tenant.id,
+        );
+        return {
+          tenant,
+          usage: u,
+          limits,
+          accountsPct: pct(u.accounts, limits.accounts),
+          apiPct: pct(u.apiCallsPerDay, limits.apiCallsPerDay),
+          storagePct: pct(u.storageGb, limits.storageGb),
+          eventsPct: pct(u.eventsPerDay, limits.eventsPerDay),
+          metrics,
+          soon,
+        };
+      })
+      .filter((r) => {
+        if (!q) return true;
+        return (
+          r.tenant.name.toLowerCase().includes(q) ||
+          r.tenant.id.toLowerCase().includes(q) ||
+          r.tenant.plan.toLowerCase().includes(q)
+        );
+      });
   }, [tenants, query]);
 
   const rowOver = (r: (typeof rows)[number]) => r.metrics.some((m) => m.p >= 100);
@@ -177,6 +196,96 @@ const tenants = useTenants();
 
   // finding #4 — tenant-facing overage/upgrade notice (editable, then sent)
   const [notice, setNotice] = useState<UsageNoticePrefill | null>(null);
+
+  // Sprint 3 — Usage-to-Invoice & Revenue-Share Billing Generator
+  const [invoiceRow, setInvoiceRow] = useState<(typeof rows)[number] | null>(null);
+  const [revShareVolume, setRevShareVolume] = useState("125000");
+  const [revShareRatePct, setRevShareRatePct] = useState("4");
+  const [createdInvoice, setCreatedInvoice] = useState<Invoice | null>(null);
+
+  const planBaseFee = (t: TenantContext) => {
+    if (t.priceOverride && t.priceOverride > 0) return t.priceOverride;
+    return t.plan === "enterprise" ? 12000 : t.plan === "scale" ? 4900 : t.plan === "growth" ? 1900 : 890;
+  };
+
+  const openInvoiceGenerator = (row: (typeof rows)[number]) => {
+    setInvoiceRow(row);
+    setCreatedInvoice(null);
+    setRevShareVolume(row.tenant.plan === "enterprise" ? "450000" : row.tenant.plan === "scale" ? "210000" : "95000");
+    setRevShareRatePct("4");
+  };
+
+  const computeInvoicePreview = (row: (typeof rows)[number]) => {
+    const baseFee = planBaseFee(row.tenant);
+    const apiExcessK = Math.max(0, Math.ceil((row.usage.apiCallsPerDay - row.limits.apiCallsPerDay) / 1000));
+    const apiOverageUsd = Math.round(apiExcessK * 0.45 * 30);
+    const storageExcessGb = Math.max(0, row.usage.storageGb - row.limits.storageGb);
+    const storageOverageUsd = Math.round(storageExcessGb * 1.25);
+    const vol = Math.max(0, Number(revShareVolume) || 0);
+    const rate = Math.max(0, Math.min(50, Number(revShareRatePct) || 0));
+    const revShareUsd = Math.round(vol * (rate / 100));
+
+    const lines: InvoiceLine[] = [
+      {
+        id: `l-base-${Date.now()}`,
+        description: `${row.tenant.plan.toUpperCase()} SaaS base subscription`,
+        quantity: 1,
+        unitPrice: baseFee,
+        amount: baseFee,
+      },
+    ];
+    if (apiOverageUsd > 0) {
+      lines.push({
+        id: `l-api-${Date.now()}`,
+        description: `API call overage (${apiExcessK.toLocaleString()}k excess/day × 30d)`,
+        quantity: apiExcessK,
+        unitPrice: 13.5,
+        amount: apiOverageUsd,
+      });
+    }
+    if (storageOverageUsd > 0) {
+      lines.push({
+        id: `l-stg-${Date.now()}`,
+        description: `Storage overage (${storageExcessGb} GB above plan cap)`,
+        quantity: storageExcessGb,
+        unitPrice: 1.25,
+        amount: storageOverageUsd,
+      });
+    }
+    if (revShareUsd > 0) {
+      lines.push({
+        id: `l-rev-${Date.now()}`,
+        description: `Profit-split revenue share (${rate}% of $${vol.toLocaleString()} volume)`,
+        quantity: 1,
+        unitPrice: revShareUsd,
+        amount: revShareUsd,
+      });
+    }
+    const subtotal = lines.reduce((s, l) => s + l.amount, 0);
+    const tax = Math.round(subtotal * 0.18);
+    const total = subtotal + tax;
+    return { baseFee, apiOverageUsd, storageOverageUsd, revShareUsd, lines, subtotal, tax, total };
+  };
+
+  const handleGenerateInvoice = () => {
+    if (!invoiceRow) return;
+    const calc = computeInvoicePreview(invoiceRow);
+    const res = createInvoice(invoiceRow.tenant.id, {
+      lines: calc.lines,
+      subtotal: calc.subtotal,
+      tax: calc.tax,
+      total: calc.total,
+      status: "sent",
+      notes: `Generated from Usage Metering (${invoiceRow.tenant.plan} base + metered overages + ${revShareRatePct}% rev-share).`,
+    });
+    if (res.invoice?.id) {
+      setCreatedInvoice(res.invoice);
+      toast({
+        title: `Invoice ${res.invoice.invoiceNumber} generated`,
+        description: `${invoiceRow.tenant.name} billed $${calc.total.toLocaleString()} (incl. overages & rev-share).`,
+      });
+    }
+  };
   const notifyTenant = (r: (typeof rows)[number]) => {
     const m = r.metrics.find((x) => x.key === r.soon.key) ?? r.metrics[0];
     const unit = m.key === "storageGb" ? " GB" : "";
@@ -314,6 +423,14 @@ const tenants = useTenants();
                             </Button>
                           </>
                         ) : null}
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-7 gap-1 text-xs"
+                          onClick={() => openInvoiceGenerator(row)}
+                        >
+                          <Receipt className="h-3 w-3" /> Generate Invoice
+                        </Button>
                         <Button size="sm" variant="ghost" onClick={() => navigate("tenant-detail", { id: tenant.id })}>
                           Tenant detail <ArrowRight className="ml-1 h-3.5 w-3.5" />
                         </Button>
@@ -359,6 +476,106 @@ const tenants = useTenants();
         {notice ? (
           <UsageNoticeDialog prefill={notice} onClose={() => setNotice(null)} />
         ) : null}
+
+        {/* Usage-to-Invoice & Rev-Share Billing Generator Dialog */}
+        <Dialog open={Boolean(invoiceRow)} onOpenChange={(o) => !o && setInvoiceRow(null)}>
+          <DialogContent className="sm:max-w-lg">
+            {invoiceRow ? (() => {
+              const preview = computeInvoicePreview(invoiceRow);
+              return (
+                <>
+                  <DialogHeader>
+                    <DialogTitle>Generate Overage &amp; Rev-Share Invoice</DialogTitle>
+                    <DialogDescription>
+                      Calculate {invoiceRow.tenant.name}&apos;s monthly invoice combining base SaaS fee, metered API/storage overages, and profit-split revenue share.
+                    </DialogDescription>
+                  </DialogHeader>
+                  <div className="space-y-4">
+                    <div className="grid grid-cols-2 gap-3">
+                      <div className="space-y-1.5">
+                        <Label htmlFor="rev-vol">Gross Profit-Split Volume ($)</Label>
+                        <Input
+                          id="rev-vol"
+                          type="number"
+                          min={0}
+                          value={revShareVolume}
+                          onChange={(e) => setRevShareVolume(e.target.value)}
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="rev-rate">Platform Rev-Share (%)</Label>
+                        <Input
+                          id="rev-rate"
+                          type="number"
+                          min={0}
+                          max={50}
+                          step="0.5"
+                          value={revShareRatePct}
+                          onChange={(e) => setRevShareRatePct(e.target.value)}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="rounded-lg border bg-muted/30 p-3 space-y-2 text-xs">
+                      <p className="font-semibold text-foreground">Invoice Line Preview</p>
+                      {preview.lines.map((line) => (
+                        <div key={line.id} className="flex items-center justify-between gap-2">
+                          <span className="text-muted-foreground">{line.description}</span>
+                          <span className="font-mono font-medium tabular-nums">${line.amount.toLocaleString()}</span>
+                        </div>
+                      ))}
+                      <div className="border-t pt-2 flex items-center justify-between text-muted-foreground">
+                        <span>Subtotal</span>
+                        <span className="font-mono tabular-nums">${preview.subtotal.toLocaleString()}</span>
+                      </div>
+                      <div className="flex items-center justify-between text-muted-foreground">
+                        <span>Tax (18%)</span>
+                        <span className="font-mono tabular-nums">${preview.tax.toLocaleString()}</span>
+                      </div>
+                      <div className="border-t pt-2 flex items-center justify-between text-sm font-semibold text-foreground">
+                        <span>Total Due</span>
+                        <span className="font-mono tabular-nums">${preview.total.toLocaleString()}</span>
+                      </div>
+                    </div>
+
+                    {createdInvoice ? (
+                      <div className="flex items-center justify-between gap-2 rounded-lg border border-emerald-500/40 bg-emerald-50/50 p-3 text-xs dark:bg-emerald-950/20">
+                        <div>
+                          <p className="font-semibold text-emerald-700 dark:text-emerald-300">
+                            Created {createdInvoice.invoiceNumber}
+                          </p>
+                          <p className="text-muted-foreground">
+                            Posted to Platform Billing ledger as Sent.
+                          </p>
+                        </div>
+                        <Button
+                          size="sm"
+                          onClick={() => {
+                            const id = createdInvoice.id;
+                            setInvoiceRow(null);
+                            navigate("invoice-detail", { id });
+                          }}
+                        >
+                          Inspect Invoice <ArrowRight className="ml-1 h-3.5 w-3.5" />
+                        </Button>
+                      </div>
+                    ) : null}
+                  </div>
+                  <DialogFooter>
+                    <Button variant="outline" onClick={() => setInvoiceRow(null)}>
+                      Close
+                    </Button>
+                    {!createdInvoice ? (
+                      <Button onClick={handleGenerateInvoice}>
+                        <Receipt className="mr-1.5 h-3.5 w-3.5" /> Create &amp; Send Invoice
+                      </Button>
+                    ) : null}
+                  </DialogFooter>
+                </>
+              );
+            })() : null}
+          </DialogContent>
+        </Dialog>
 
         <div className="rounded-lg border bg-muted/30 p-3 text-xs text-muted-foreground">
           <p className="font-medium text-foreground">How metering works (CON-10)</p>

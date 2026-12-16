@@ -19,7 +19,7 @@ import {
   ShieldCheck,
   UserCheck,
 } from "lucide-react";
-import { checkCountryEligibility } from "@pfaas/platform-core";
+import { checkCountryEligibility, checkGlobalSanctionsMatch } from "@pfaas/platform-core";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -31,11 +31,11 @@ import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import {
   completeTraderSignup,
-  createSupportTicket,
   getActiveAccount,
-  resetBreachedAccount,
   signFundedAgreement,
+  submitBreachOrOutageAppeal,
   submitKycVerification,
+  updateProfileSettings,
   useTraderStore,
   type KycState,
 } from "@/lib/trader-store";
@@ -79,6 +79,10 @@ export function LoginPage() {
 
   const handleLogin = (e: React.FormEvent) => {
     e.preventDefault();
+    const cleanedEmail = email.trim();
+    if (cleanedEmail && cleanedEmail.includes("@")) {
+      updateProfileSettings({ email: cleanedEmail });
+    }
     toast({ title: "Signed in to Apex Markets Trader Portal" });
     router.push("/dashboard");
   };
@@ -118,6 +122,18 @@ export function LoginPage() {
       toast({
         title: "Jurisdiction restricted",
         description: countryCheck.reason,
+        variant: "destructive",
+      });
+      return;
+    }
+    const sanctionsHit = checkGlobalSanctionsMatch({
+      countryCode: country,
+      email: signupEmail.trim(),
+    });
+    if (sanctionsHit.blocked) {
+      toast({
+        title: "Blocked by Platform Sanctions Policy",
+        description: sanctionsHit.reason,
         variant: "destructive",
       });
       return;
@@ -202,7 +218,15 @@ export function LoginPage() {
                 />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="login-pass">Password</Label>
+                <div className="flex items-center justify-between">
+                  <Label htmlFor="login-pass">Password</Label>
+                  <Link
+                    href="/forgot-password"
+                    className="text-xs font-medium text-primary hover:underline"
+                  >
+                    Forgot password?
+                  </Link>
+                </div>
                 <Input
                   id="login-pass"
                   type="password"
@@ -213,6 +237,12 @@ export function LoginPage() {
               <Button type="submit" className="w-full">
                 Sign In to Workspace
               </Button>
+              <div className="text-center text-xs text-muted-foreground">
+                Need a separate registration link?{" "}
+                <Link href="/signup" className="font-medium text-primary hover:underline">
+                  Open full signup page
+                </Link>
+              </div>
             </form>
           ) : (
             <form onSubmit={handleSignup} className="space-y-4">
@@ -361,6 +391,19 @@ export function VerificationPage() {
       toast({
         title: "Restricted Jurisdiction",
         description: countryCheck.reason,
+        variant: "destructive",
+      });
+      return;
+    }
+    const sanctionsHit = checkGlobalSanctionsMatch({
+      countryCode: country,
+      email: store.profile.email,
+      documentId: docLast4,
+    });
+    if (sanctionsHit.blocked) {
+      toast({
+        title: "Sanctions Screening Match",
+        description: sanctionsHit.reason,
         variant: "destructive",
       });
       return;
@@ -707,16 +750,16 @@ export function AccountBreachPage() {
 
   const [disputeOpen, setDisputeOpen] = useState(false);
   const [disputeNote, setDisputeNote] = useState("");
-  const [disputeTicketId, setDisputeTicketId] = useState<string | null>(null);
 
-  const handleReset = () => {
-    const refreshed = resetBreachedAccount(breached.id);
-    if (!refreshed) return;
-    toast({
-      title: `Account ${refreshed.id} Reset Completed`,
-      description: "Phase 1 balance and drawdown limits restored.",
-    });
-    router.push(`/account-detail?id=${refreshed.id}`);
+  const accountAppeals = store.appeals.filter(
+    (a) => a.accountId === breached.id && a.kind === "breach-dispute",
+  );
+  const latestAppeal = accountAppeals[0] ?? null;
+
+  const handleResetCheckout = () => {
+    router.push(
+      `/checkout?mode=reset&accountId=${encodeURIComponent(breached.id)}&promo=RESET20`,
+    );
   };
 
   const handleSubmitDispute = (e: React.FormEvent) => {
@@ -729,28 +772,20 @@ export function AccountBreachPage() {
       });
       return;
     }
-    const ticket = createSupportTicket({
-      subject: `Breach Dispute — ${breached.id} (${forensics?.causingTrade.ticketId ?? forensics?.ruleCode ?? "Drawdown"})`,
-      category: "Trading Rules",
-      priority: "high",
+    const appeal = submitBreachOrOutageAppeal({
       accountId: breached.id,
-      body: [
-        `Rule Code: ${forensics?.ruleCode ?? "DRAWDOWN"} (${forensics?.ruleVersion ?? "Active"})`,
-        `Breach UTC: ${forensics?.occurredAtUtc ?? "Recorded"}`,
-        forensics
-          ? `Causing Trade: ${forensics.causingTrade.ticketId} (${forensics.causingTrade.side} ${forensics.causingTrade.lots} lots ${forensics.causingTrade.symbol} · P&L ${formatUsd(forensics.causingTrade.realizedPnlUsd)})`
-          : "",
-        `Trader Appeal Note: ${disputeNote.trim()}`,
-      ]
-        .filter(Boolean)
-        .join("\n"),
+      kind: "breach-dispute",
+      symbol: forensics?.causingTrade.symbol,
+      affectedTradeIds: forensics?.causingTrade.ticketId
+        ? [forensics.causingTrade.ticketId]
+        : [],
+      reason: disputeNote.trim(),
     });
-    setDisputeTicketId(ticket.id);
     setDisputeOpen(false);
     setDisputeNote("");
     toast({
-      title: `Breach Appeal ${ticket.id} Filed`,
-      description: "Routed directly to Risk Forensics Desk with trade tick logs attached.",
+      title: `Breach Appeal ${appeal.id} Filed`,
+      description: "Synced live to Prop Admin Appeals Queue with forensic trade telemetry attached.",
     });
   };
 
@@ -817,12 +852,12 @@ export function AccountBreachPage() {
           ) : null}
 
           <div className="flex flex-wrap gap-2">
-            <Button onClick={handleReset}>
+            <Button onClick={handleResetCheckout}>
               <RotateCcw className="mr-1.5 h-4 w-4" />
-              Reset Account Now (-10% Reset Offer)
+              Reset Account Now (-20% Reset Offer)
             </Button>
             <Button variant="outline" asChild>
-              <Link href="/checkout?plan=eval-2step-25k">Repurchase Challenge (10% Off)</Link>
+              <Link href="/checkout?plan=eval-2step-25k&promo=APEX10">Repurchase Challenge (10% Off)</Link>
             </Button>
             <Button
               type="button"
@@ -832,6 +867,9 @@ export function AccountBreachPage() {
               <MessageSquareWarning className="mr-1.5 h-4 w-4" />
               Dispute Breach Decision
             </Button>
+            <Button variant="outline" asChild>
+              <Link href="/outage-claim">File Outage Claim</Link>
+            </Button>
             <Button variant="ghost" asChild>
               <Link href="/risk-consultation">Book Free Risk Desk Review</Link>
             </Button>
@@ -839,15 +877,42 @@ export function AccountBreachPage() {
         </CardContent>
       </Card>
 
-      {disputeTicketId ? (
-        <Card className="border-emerald-500/40 bg-emerald-500/5">
+      {latestAppeal ? (
+        <Card
+          className={
+            latestAppeal.status === "accepted"
+              ? "border-emerald-500/40 bg-emerald-500/5"
+              : latestAppeal.status === "rejected"
+                ? "border-destructive/40 bg-destructive/5"
+                : "border-amber-500/40 bg-amber-500/5"
+          }
+        >
           <CardContent className="flex flex-wrap items-center justify-between gap-3 py-4 text-sm">
-            <div className="flex items-center gap-2 font-medium text-emerald-700 dark:text-emerald-400">
-              <CheckCircle2 className="h-4 w-4" />
-              Appeal Ticket <span className="font-mono font-bold">{disputeTicketId}</span> created with forensic trade telemetry attached.
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2 font-medium">
+                <CheckCircle2 className="h-4 w-4 text-primary" />
+                <span>
+                  Breach Appeal <span className="font-mono font-bold">{latestAppeal.id}</span>
+                </span>
+                <Badge
+                  variant={
+                    latestAppeal.status === "accepted"
+                      ? "default"
+                      : latestAppeal.status === "rejected"
+                        ? "destructive"
+                        : "secondary"
+                  }
+                  className="uppercase"
+                >
+                  {latestAppeal.status}
+                </Badge>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                {latestAppeal.decisionNote ?? latestAppeal.reason}
+              </p>
             </div>
             <Button size="sm" variant="outline" asChild>
-              <Link href="/support">Open Support Tickets</Link>
+              <Link href="/outage-claim">View Appeals Ledger</Link>
             </Button>
           </CardContent>
         </Card>

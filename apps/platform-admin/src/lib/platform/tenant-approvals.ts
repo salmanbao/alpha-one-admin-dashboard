@@ -1,48 +1,100 @@
 "use client";
 
 import { updateTenant, readTenants } from "@/lib/platform/tenant-store";
+import { recordAudit, type ApprovalRequest } from "@/lib/platform/console-store";
 import type { TenantContext } from "@/lib/platform/types";
 import type { AppliedOutcome } from "@/lib/platform/approval-apply";
 
 /**
  * applyTenantApproval handles the staged mutation payloads that the
  * approval bridge applies when a second operator approves a `tenant.*`
- * request.  Each case receives the `request` (which carries the payload)
- * and applies the exact mutation, recording a matching audit entry so
- * state, audit trail and toast all tell the same story.
+ * request. Each case receives the `request` (which carries the payload
+ * and/or before/after diff state) and applies the exact mutation,
+ * recording a matching audit entry so state, audit trail and toast all
+ * tell the same story.
  */
-export function applyTenantApproval(request: any): AppliedOutcome | void {
-  const payload = request.payload;
-  if (!payload) return;
-  const { actionKey, tenantId, actionLabel, detail } = request;
+export function applyTenantApproval(request: ApprovalRequest): AppliedOutcome | void {
+  const payload = (request.payload ?? {}) as Record<string, unknown>;
+  const afterState = (request.afterState ?? {}) as Record<string, unknown>;
+  const { actionKey, actionLabel, detail } = request;
 
-  // Find the tenant to get current state
+  const suffixTenantId = actionKey.startsWith("tenant.offboard.")
+    ? actionKey.slice("tenant.offboard.".length)
+    : undefined;
+  const resolvedTenantId =
+    request.tenantId ||
+    (typeof payload.tenantId === "string" ? payload.tenantId : undefined) ||
+    suffixTenantId;
+
+  if (!resolvedTenantId) return;
+
   const tenants = readTenants();
-  const tenant = tenants.find((t) => t.id === tenantId);
+  const tenant = tenants.find((t) => t.id === resolvedTenantId);
   if (!tenant) return;
 
-  // The payload structure for each tenant action:
-  // tenant.purge    → { tenantId, retentionDays, reason }
-  // tenant.restore  → { tenantId, fromStatus }
-  // tenant.suspend  → { tenantId, targetStatus }
-  // tenant.terminate → { tenantId, targetStatus }
+  const approverName = request.approver?.name ?? "Two-operator approval";
+
+  // Handle both exact `tenant.offboard` and scoped `tenant.offboard.<tenantId>`
+  if (actionKey === "tenant.offboard" || actionKey.startsWith("tenant.offboard.")) {
+    const retention =
+      typeof payload.retention === "string" ? payload.retention : "preserve";
+    const gracePeriodDays =
+      typeof payload.gracePeriodDays === "number" ? payload.gracePeriodDays : 30;
+    const scheduledFor =
+      typeof payload.scheduledFor === "string"
+        ? payload.scheduledFor
+        : new Date(Date.now() + gracePeriodDays * 86_400_000).toISOString();
+    const reason =
+      typeof payload.reason === "string"
+        ? payload.reason
+        : detail ?? "Approved offboarding workflow";
+
+    const offboardStatus: TenantContext["status"] =
+      retention === "purge" && actionKey === "tenant.offboard"
+        ? "terminated"
+        : "offboarding";
+
+    updateTenant(resolvedTenantId, {
+      status: offboardStatus,
+      purgeScheduledFor: retention === "purge" ? scheduledFor : tenant.purgeScheduledFor,
+      statusHistory: [
+        ...(tenant.statusHistory ?? []),
+        {
+          status: offboardStatus,
+          at: new Date().toISOString(),
+          by: approverName,
+          reason,
+        },
+      ],
+    });
+    recordAudit({
+      actor: approverName,
+      action: "tenant.offboarding_approved",
+      target: resolvedTenantId,
+      tenantId: resolvedTenantId,
+      severity: "critical",
+      detail: `Offboarding applied for ${tenant.name} (status=${offboardStatus}, retention=${retention}, grace=${gracePeriodDays}d)`,
+    });
+    return {
+      title: offboardStatus === "offboarding" ? "Tenant offboarding active" : "Tenant terminated",
+      description: `${actionLabel} — retention=${retention}, scheduled ${scheduledFor.slice(0, 10)}`,
+    };
+  }
 
   switch (actionKey) {
     case "tenant.purge": {
-      const { retentionDays, reason } = payload as {
-        tenantId: string;
-        retentionDays: number;
-        reason: string;
-      };
-      if (!retentionDays) return;
+      const retentionDays =
+        typeof payload.retentionDays === "number" ? payload.retentionDays : 30;
+      const reason =
+        typeof payload.reason === "string" ? payload.reason : "Purge scheduled";
 
-      updateTenant(tenantId, {
+      updateTenant(resolvedTenantId, {
         purgeScheduledFor: new Date(
           Date.now() + retentionDays * 24 * 60 * 60 * 1000,
         ).toISOString(),
         statusHistory: [
           ...(tenant.statusHistory ?? []),
-          { status: "terminated", at: new Date().toISOString(), by: "approval", reason: reason ?? "Purge scheduled" },
+          { status: "terminated", at: new Date().toISOString(), by: approverName, reason },
         ],
       });
       return {
@@ -52,18 +104,15 @@ export function applyTenantApproval(request: any): AppliedOutcome | void {
     }
 
     case "tenant.restore": {
-      const { fromStatus } = payload as {
-        tenantId: string;
-        fromStatus: TenantContext["status"];
-      };
-      if (!fromStatus) return;
+      const fromStatus =
+        (payload.fromStatus as TenantContext["status"] | undefined) ?? "active";
 
-      updateTenant(tenantId, {
+      updateTenant(resolvedTenantId, {
         status: fromStatus,
         purgeScheduledFor: undefined,
         statusHistory: [
           ...(tenant.statusHistory ?? []),
-          { status: "active", at: new Date().toISOString(), by: "approval", reason: "Restore from purge window" },
+          { status: fromStatus, at: new Date().toISOString(), by: approverName, reason: "Restore from purge window" },
         ],
       });
       return {
@@ -73,17 +122,18 @@ export function applyTenantApproval(request: any): AppliedOutcome | void {
     }
 
     case "tenant.suspend": {
-      const { targetStatus } = payload as {
-        tenantId: string;
-        targetStatus: TenantContext["status"];
-      };
-      if (!targetStatus) return;
+      const targetStatus =
+        (payload.targetStatus as TenantContext["status"] | undefined) ??
+        (afterState.status as TenantContext["status"] | undefined) ??
+        "suspended";
 
-      updateTenant(tenantId, {
+      updateTenant(resolvedTenantId, {
         status: targetStatus,
+        suspendedAt: new Date().toISOString(),
+        suspensionReason: detail ?? "Suspended via two-operator approval",
         statusHistory: [
           ...(tenant.statusHistory ?? []),
-          { status: targetStatus, at: new Date().toISOString(), by: "approval", reason: detail ?? "Suspended via two-operator approval" },
+          { status: targetStatus, at: new Date().toISOString(), by: approverName, reason: detail ?? "Suspended via two-operator approval" },
         ],
       });
       return {
@@ -93,17 +143,17 @@ export function applyTenantApproval(request: any): AppliedOutcome | void {
     }
 
     case "tenant.terminate": {
-      const { targetStatus } = payload as {
-        tenantId: string;
-        targetStatus: TenantContext["status"];
-      };
-      if (!targetStatus) return;
+      const targetStatus =
+        (payload.targetStatus as TenantContext["status"] | undefined) ??
+        (afterState.status as TenantContext["status"] | undefined) ??
+        "terminated";
 
-      updateTenant(tenantId, {
+      updateTenant(resolvedTenantId, {
         status: targetStatus,
+        terminatedAt: new Date().toISOString(),
         statusHistory: [
           ...(tenant.statusHistory ?? []),
-          { status: targetStatus, at: new Date().toISOString(), by: "approval", reason: detail ?? "Terminated via two-operator approval" },
+          { status: targetStatus, at: new Date().toISOString(), by: approverName, reason: detail ?? "Terminated via two-operator approval" },
         ],
       });
       return {
@@ -112,37 +162,72 @@ export function applyTenantApproval(request: any): AppliedOutcome | void {
       };
     }
 
-    case "tenant.offboard": {
-      const { retention, gracePeriodDays, scheduledFor, reason } = payload as {
-        tenantId: string;
-        retention: string;
-        gracePeriodDays: number;
-        scheduledFor: string;
-        reason: string;
+    case "tenant.contract_override": {
+      const validPlans = new Set<TenantContext["plan"]>(["starter", "growth", "scale", "enterprise"]);
+      const candidatePlan = (payload.plan ?? afterState.plan) as TenantContext["plan"] | undefined;
+      const nextPlan = candidatePlan && validPlans.has(candidatePlan) ? candidatePlan : tenant.plan;
+      const rawPrice =
+        payload.priceOverride ??
+        payload.monthlyPriceOverrideUsd ??
+        afterState.priceOverride ??
+        afterState.monthlyPriceOverrideUsd;
+      const nextPriceOverride =
+        typeof rawPrice === "number" && Number.isFinite(rawPrice) ? rawPrice : tenant.priceOverride;
+      const rawDiscount = payload.discountPct ?? afterState.discountPct;
+      const nextDiscountPct =
+        typeof rawDiscount === "number" && Number.isFinite(rawDiscount) ? rawDiscount : tenant.discountPct;
+
+      const patch: Partial<TenantContext> = {
+        plan: nextPlan,
+        priceOverride: nextPriceOverride,
+        discountPct: nextDiscountPct,
+        contract: {
+          ...tenant.contract,
+          startedAt: tenant.contract?.startedAt ?? new Date().toISOString().slice(0, 10),
+          term:
+            typeof payload.term === "string"
+              ? payload.term
+              : tenant.contract?.term ?? "12 months (Custom MSA)",
+        },
       };
-      if (!retention || !scheduledFor) return;
 
-      const offboardStatus = retention === "preserve" ? "offboarding" as const : "terminated" as const;
-
-      updateTenant(tenantId, {
-        status: offboardStatus,
-        statusHistory: [
-          ...(tenant.statusHistory ?? []),
-          {
-            status: offboardStatus,
-            at: new Date().toISOString(),
-            by: "approval",
-            reason: detail ?? `Offboarded (retention=${retention}, gracePeriod=${gracePeriodDays}d, reason="${reason}")`,
-          },
-        ],
+      updateTenant(resolvedTenantId, patch);
+      recordAudit({
+        actor: approverName,
+        action: "tenant.contract_override_applied",
+        target: resolvedTenantId,
+        tenantId: resolvedTenantId,
+        severity: "warning",
+        detail: `Applied contract override for ${tenant.name}: plan=${nextPlan}, priceOverride=${nextPriceOverride ?? "catalog"}, discount=${nextDiscountPct ?? 0}%`,
       });
       return {
-        title: offboardStatus === "offboarding" ? "Tenant offboarded" : "Tenant terminated",
-        description: `${actionLabel} — scheduled ${scheduledFor}, retention=${retention}, grace=${gracePeriodDays}d`,
+        title: "Contract override applied",
+        description: `${tenant.name} updated to ${nextPlan.toUpperCase()} (${nextPriceOverride ? `$${nextPriceOverride.toLocaleString()}/mo` : "catalog rate"}, ${nextDiscountPct ?? 0}% discount).`,
       };
     }
 
     default:
       return;
   }
+}
+
+/**
+ * Handles approved `control.*` escalation requests (such as `control.custom_escalation`)
+ * so two-operator escalations execute cleanly and record an audit trail instead of
+ * terminating as `unappliable`.
+ */
+export function applyControlApproval(request: ApprovalRequest): AppliedOutcome {
+  const approverName = request.approver?.name ?? "Two-operator approval";
+  recordAudit({
+    actor: approverName,
+    action: "console.control_escalation_executed",
+    target: request.actionKey,
+    tenantId: request.tenantId,
+    severity: "critical",
+    detail: `Executed approved control escalation "${request.actionLabel}" (${request.actionKey})${request.detail ? ` — ${request.detail}` : ""}`,
+  });
+  return {
+    title: "Control escalation executed",
+    description: `${request.actionLabel} approved by ${approverName} and logged to Platform Audit.`,
+  };
 }

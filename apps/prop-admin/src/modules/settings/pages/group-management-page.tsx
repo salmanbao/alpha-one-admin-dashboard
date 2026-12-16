@@ -10,7 +10,9 @@
  * Terra palette — emerald/amber/rose accents, no blue/indigo.
  */
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { z } from "zod";
+import { loadDemoState, saveDemoState } from "@/lib/platform/demo-persistence";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { getTenantTraders, users as authUsers, type Trader } from "@/lib/platform/mock-data";
 import type { AuthUser } from "@/lib/platform/types";
@@ -127,6 +129,17 @@ interface MemberRow {
   isAdmin: boolean;
 }
 
+const GROUPS_SLOT = "group-management";
+const groupsStoreSchema = z.object({
+  customGroups: z.array(z.any()),
+  memberOverrides: z.record(z.string(), z.array(z.string())),
+  removedGroupIds: z.array(z.string()),
+}) as unknown as z.ZodType<{
+  customGroups: Group[];
+  memberOverrides: Record<string, string[]>;
+  removedGroupIds: string[];
+}>;
+
 export function GroupManagementPage() {
   const { runtime } = usePlatform();
   const tid = runtime.tenant?.id ?? "platform";
@@ -139,9 +152,30 @@ export function GroupManagementPage() {
   const allUsers = useMemo<(AuthUser | Trader)[]>(() => [...scopedAuthUsers, ...tenantTraders], [scopedAuthUsers, tenantTraders]);
 
   const seedGroups = useMemo(() => buildGroups(allUsers), [allUsers]);
-  const [customGroups, setCustomGroups] = useState<Group[]>([]);
-  const [memberOverrides, setMemberOverrides] = useState<Record<string, string[]>>({});
-  const [removedGroupIds, setRemovedGroupIds] = useState<Set<string>>(new Set());
+  const persisted = useMemo(
+    () =>
+      loadDemoState(GROUPS_SLOT, groupsStoreSchema, {
+        customGroups: [],
+        memberOverrides: {},
+        removedGroupIds: [],
+      }),
+    [],
+  );
+  const [customGroups, setCustomGroups] = useState<Group[]>(() => persisted.customGroups);
+  const [memberOverrides, setMemberOverrides] = useState<Record<string, string[]>>(
+    () => persisted.memberOverrides,
+  );
+  const [removedGroupIds, setRemovedGroupIds] = useState<Set<string>>(
+    () => new Set(persisted.removedGroupIds),
+  );
+
+  useEffect(() => {
+    saveDemoState(GROUPS_SLOT, {
+      customGroups,
+      memberOverrides,
+      removedGroupIds: Array.from(removedGroupIds),
+    });
+  }, [customGroups, memberOverrides, removedGroupIds]);
 
   const groups = useMemo(() => {
     const merged = [...customGroups, ...seedGroups].filter((g) => !removedGroupIds.has(g.id));

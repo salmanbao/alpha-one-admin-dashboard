@@ -46,7 +46,8 @@ interface Article {
   content?: string;
 }
 
-const STORAGE_KEY = "pfaas.kb.articles";
+const STORAGE_KEY = "pfaas:platform-admin:kb-articles";
+const LEGACY_KB_KEY = "pfaas.kb.articles";
 
 const initialArticles: Article[] = [
   { id: "KB-001", title: "Getting Started with PFaaS Platform", category: "Getting Started", status: "published", reads: 1840, helpful: 96, author: "Platform Team", updated: "2d ago", content: "Overview of PFaaS tenant hierarchy, super-admin scopes, and rollout checklists." },
@@ -85,10 +86,16 @@ export function KnowledgeBasePage() {
 
   useEffect(() => {
     try {
-      const saved = window.localStorage.getItem(STORAGE_KEY);
+      const saved =
+        window.localStorage.getItem(STORAGE_KEY) ?? window.localStorage.getItem(LEGACY_KB_KEY);
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) setArticles(parsed);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          setArticles(parsed);
+          if (!window.localStorage.getItem(STORAGE_KEY)) {
+            window.localStorage.setItem(STORAGE_KEY, saved);
+          }
+        }
       }
     } catch {
       /* ignore corrupt storage */

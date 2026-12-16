@@ -19,7 +19,7 @@
  * the summary and the checklist can never disagree.
  */
 
-import { useEffect, useState } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { formatMoney } from "@/components/terra/terra-ui";
 import {
   payoutSchedule,
@@ -212,8 +212,11 @@ export function PayoutSummaryStrip({
   // fixtures (SERVER_SNAPSHOT = seedState() = terraTrades). Render the
   // fixture count on the first paint so the hydration pass matches; the
   // persisted client state takes over right after mount.
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
+  const mounted = useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false,
+  );
   const traded = mounted ? tradedDaysFor(accountId, closedTrades) : tradedDaysFor(accountId);
   const daysMet = traded >= MIN_PAYOUT_DAYS;
   const { open: windowOpen, daysToOpen, opensAt, closesAt } = payoutWindow();

@@ -25,7 +25,9 @@
  *   < 80%   rose    #e11d48  (Off Target)
  */
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { z } from "zod";
+import { loadDemoState, saveDemoState } from "@/lib/platform/demo-persistence";
 import {
   BarChart,
   Bar,
@@ -323,12 +325,20 @@ function buildAgentWorkload(tid: string): AgentRow[] {
 /* Page                                                                */
 /* ------------------------------------------------------------------ */
 
+const SLA_SLOT = "support-sla";
+const slaSchema = z.array(z.any()) as unknown as z.ZodType<SlaPolicy[]>;
+
 export function SupportSlaPage() {
   const { runtime, tenant, navigate } = usePlatform();
   const term = makeTermResolver(tenant);
   const tid = runtime.tenant?.id ?? "platform";
 
-  const [policies, setPolicies] = useState<SlaPolicy[]>(SLA_POLICIES);
+  const [policies, setPolicies] = useState<SlaPolicy[]>(() =>
+    loadDemoState(SLA_SLOT, slaSchema, SLA_POLICIES),
+  );
+  useEffect(() => {
+    saveDemoState(SLA_SLOT, policies);
+  }, [policies]);
   const [editingPriority, setEditingPriority] = useState<Priority | null>(null);
   const [draft, setDraft] = useState<SlaPolicy | null>(null);
 
@@ -359,7 +369,7 @@ export function SupportSlaPage() {
     );
     toast({
       title: "SLA policy saved",
-      description: `${draft.priority} priority SLA targets updated (demo).`,
+      description: `${draft.priority} priority SLA targets persisted.`,
     });
     closeSheet();
   };

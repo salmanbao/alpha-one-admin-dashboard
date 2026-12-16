@@ -247,7 +247,6 @@ export function useFeeRefundSync(): void {
   const log = useLifecycleLog();
   useEffect(() => {
     syncFeeRefunds();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [log]);
 }
 

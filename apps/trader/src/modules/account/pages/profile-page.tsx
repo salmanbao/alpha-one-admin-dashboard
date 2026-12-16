@@ -8,6 +8,7 @@ import {
   Camera,
   Check,
   Copy,
+  ExternalLink,
   Globe,
   KeyRound,
   Lock,
@@ -94,7 +95,13 @@ const TIMEZONE_OPTIONS = [
 ];
 
 const CURRENCY_OPTIONS = ["USD", "EUR", "GBP"];
-const LANGUAGE_OPTIONS = ["English (US)", "English (UK)", "Spanish", "German"];
+const LANGUAGE_OPTIONS = [
+  "English (US)",
+  "English (UK)",
+  "العربية (Arabic · RTL)",
+  "Spanish",
+  "German",
+];
 
 function kycBadgeMeta(status: string): {
   label: string;
@@ -213,6 +220,7 @@ export function ProfilePage() {
       });
       return;
     }
+    const nextRtl = preferredLanguage.includes("العربية");
     updateProfileSettings({
       fullName: checked.fullName,
       email: checked.email ?? store.profile.email,
@@ -221,6 +229,7 @@ export function ProfilePage() {
       timezone,
       preferredCurrency,
       preferredLanguage,
+      rtlEnabled: nextRtl,
       bio: bio.trim(),
     });
     setLastSyncedSig(
@@ -288,6 +297,12 @@ export function ProfilePage() {
         description="Manage your trader identity, avatar, regional settings, notification channels, and security controls."
         actions={
           <div className="flex flex-wrap gap-2">
+            <Button variant="outline" size="sm" asChild>
+              <Link href="/trader-record/alex-rivera">
+                <ExternalLink className="mr-1.5 h-3.5 w-3.5" />
+                Public Track Record
+              </Link>
+            </Button>
             <Button variant="outline" size="sm" asChild>
               <Link href="/verification">
                 <UserCheck className="mr-1.5 h-3.5 w-3.5" />

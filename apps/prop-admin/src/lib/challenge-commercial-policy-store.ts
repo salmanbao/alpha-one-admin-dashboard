@@ -32,6 +32,7 @@ import { z } from "zod";
 import { recordAudit } from "@/lib/audit";
 import { loadDemoState, saveDemoState } from "@/lib/platform/demo-persistence";
 import { useLifecycleLog, emitLifecycle, type LifecycleEvent } from "@pfaas/lifecycle";
+import { upsertSharedPromoCoupon } from "@pfaas/platform-core";
 
 /* ------------------------------------------------------------------ */
 /* Policy types                                                        */
@@ -333,6 +334,17 @@ export function addCoupon(
   const id = `coupon-${Date.now()}`;
   const newCoupon: CouponConfig = { id, currentUses: 0, ...coupon };
   state.coupons = [...state.coupons, newCoupon];
+  upsertSharedPromoCoupon({
+    code: newCoupon.code,
+    discountPct:
+      newCoupon.discountType === "percentage"
+        ? newCoupon.discountValue
+        : Math.max(5, Math.min(50, Math.round((newCoupon.discountValue / 500) * 100))),
+    source: "prop-admin",
+    description: newCoupon.description || `Commercial policy promo ${newCoupon.code}`,
+    active: newCoupon.enabled,
+    maxRedemptions: newCoupon.maxUses,
+  });
   notify();
   recordAudit({
     action: "Added coupon",
@@ -352,6 +364,20 @@ export function updateCoupon(
   const existing = state.coupons.find((c) => c.id === couponId);
   if (!existing) return;
   state.coupons = state.coupons.map((c) => (c.id === couponId ? { ...c, ...updates } : c));
+  const updated = state.coupons.find((c) => c.id === couponId);
+  if (updated) {
+    upsertSharedPromoCoupon({
+      code: updated.code,
+      discountPct:
+        updated.discountType === "percentage"
+          ? updated.discountValue
+          : Math.max(5, Math.min(50, Math.round((updated.discountValue / 500) * 100))),
+      source: "prop-admin",
+      description: updated.description || `Commercial policy promo ${updated.code}`,
+      active: updated.enabled,
+      maxRedemptions: updated.maxUses,
+    });
+  }
   notify();
   recordAudit({
     action: "Updated coupon",
@@ -366,6 +392,17 @@ export function removeCoupon(couponId: string, actor: string): void {
   const existing = state.coupons.find((c) => c.id === couponId);
   if (!existing) return;
   state.coupons = state.coupons.filter((c) => c.id !== couponId);
+  upsertSharedPromoCoupon({
+    code: existing.code,
+    discountPct:
+      existing.discountType === "percentage"
+        ? existing.discountValue
+        : Math.max(5, Math.min(50, Math.round((existing.discountValue / 500) * 100))),
+    source: "prop-admin",
+    description: existing.description || `Removed commercial policy promo ${existing.code}`,
+    active: false,
+    maxRedemptions: existing.maxUses,
+  });
   notify();
   recordAudit({
     action: "Removed coupon",

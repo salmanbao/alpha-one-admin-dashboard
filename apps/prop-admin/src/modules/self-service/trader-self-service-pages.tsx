@@ -357,7 +357,7 @@ interface JournalItem {
   notes: string;
 }
 
-const JOURNAL_STORAGE_KEY = "pfaas:prop-admin:trader-journal";
+const JOURNAL_STORAGE_KEY = "pfaas:demo:trader-journal";
 
 const SEED_JOURNAL: JournalItem[] = [
   {
@@ -410,7 +410,9 @@ export function TraderJournalPage() {
 
   useEffect(() => {
     try {
-      const raw = window.localStorage.getItem(JOURNAL_STORAGE_KEY);
+      const raw =
+        window.localStorage.getItem(JOURNAL_STORAGE_KEY) ??
+        window.localStorage.getItem("pfaas:prop-admin:trader-journal");
       if (raw) {
         const parsed = JSON.parse(raw) as JournalItem[];
         if (Array.isArray(parsed) && parsed.length > 0) {

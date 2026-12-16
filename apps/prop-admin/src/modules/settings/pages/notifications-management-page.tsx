@@ -20,7 +20,9 @@
  * Terra palette — emerald/amber/rose accents, no blue/indigo.
  */
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { z } from "zod";
+import { loadDemoState, saveDemoState } from "@/lib/platform/demo-persistence";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { useDetailOverlay } from "@/components/platform/detail-overlay";
 import { openViewInNewTab } from "@/lib/platform/view-links";
@@ -229,10 +231,18 @@ function formatDateTime(iso: string): string {
 /* Page                                                                 */
 /* ------------------------------------------------------------------ */
 
+const NOTIFS_SLOT = "notifications-management";
+const notifsSchema = z.array(z.any()) as unknown as z.ZodType<ScheduledNotification[]>;
+
 export function NotificationsManagementPage() {
   const { navigate } = usePlatform();
   const { openPanel } = useDetailOverlay();
-  const [items, setItems] = useState<ScheduledNotification[]>(NOTIFICATIONS);
+  const [items, setItems] = useState<ScheduledNotification[]>(() =>
+    loadDemoState(NOTIFS_SLOT, notifsSchema, NOTIFICATIONS),
+  );
+  useEffect(() => {
+    saveDemoState(NOTIFS_SLOT, items);
+  }, [items]);
   const [statusFilter, setStatusFilter] = useState<string>("all");
 
   const filtered = useMemo(() => {

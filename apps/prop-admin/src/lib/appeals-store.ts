@@ -47,6 +47,12 @@ import {
   useLifecycleLog,
   type LifecycleEvent,
 } from "@pfaas/lifecycle";
+import {
+  decideSharedTraderAppeal,
+  getSharedAppealsVersion,
+  listSharedTraderAppeals,
+  subscribeSharedAppeals,
+} from "@pfaas/platform-core";
 import { getRiskAlerts, reverseBreach, type RiskAlert } from "@/lib/risk-rules-store";
 
 /* ------------------------------------------------------------------ */
@@ -448,6 +454,28 @@ export function projectAppeals(log: LifecycleEvent[]): Appeal[] {
     byId.set(seed.id, seed);
   }
 
+  // 0b. shared cross-app trader appeals (`pfaas:demo:shared-appeals`)
+  for (const sa of listSharedTraderAppeals()) {
+    byId.set(sa.id, {
+      id: sa.id,
+      traderId: sa.traderName || sa.traderId,
+      accountId: sa.accountId,
+      kind: sa.kind,
+      status: sa.status === "submitted" ? "open" : sa.status,
+      evidence: {
+        tradeRefs: sa.affectedTradeIds ?? [],
+        window:
+          sa.windowStart && sa.windowEnd
+            ? { from: sa.windowStart, to: sa.windowEnd }
+            : undefined,
+      },
+      notes: sa.reason,
+      verdictReason: sa.decisionNote,
+      openedAt: sa.submittedAt,
+      decidedAt: sa.decidedAt,
+    });
+  }
+
   // 1. base rows from claim submissions (dedupe: latest event wins)
   for (const e of log) {
     const base = baseFromEvent(e);
@@ -489,10 +517,16 @@ export function useAppeals(): Appeal[] {
     () => version,
     () => 0,
   );
+  const sharedV = useSyncExternalStore(
+    subscribeSharedAppeals,
+    getSharedAppealsVersion,
+    () => 0,
+  );
   return useMemo(() => {
     void v;
+    void sharedV;
     return projectAppeals(log);
-  }, [log, v]);
+  }, [log, v, sharedV]);
 }
 
 /** Non-reactive read (callers outside React). */
@@ -629,6 +663,12 @@ export function decideAppeal(
   state.appeals = { ...state.appeals, [appealId]: final };
   persist();
   notify();
+  decideSharedTraderAppeal(
+    appealId,
+    verdict,
+    "Prop Firm Risk Desk",
+    final.verdictReason ?? "(no reason supplied)",
+  );
 
   recordAudit({
     action: verdict === "accepted" ? "Accepted appeal" : "Rejected appeal",
@@ -661,7 +701,22 @@ export function decideAppeal(
   // dismissed, `breach.reversed` published to the trader's inbox).
   if (verdict === "accepted") {
     const linked = breachToReverse(final);
-    if (linked) reverseBreach(tid, linked.id, appealId, final.verdictReason ?? "(no reason supplied)");
+    if (linked) {
+      reverseBreach(tid, linked.id, appealId, final.verdictReason ?? "(no reason supplied)");
+    } else {
+      emitLifecycle({
+        entity: { kind: "breach", id: final.evidence.breachAlertId ?? final.accountId },
+        name: "breach.reversed",
+        actor: "prop-admin",
+        key: `reversed:${appealId}`,
+        payload: {
+          appealId,
+          traderId: final.traderId,
+          accountId: final.accountId,
+          reason: final.verdictReason ?? "(no reason supplied)",
+        },
+      });
+    }
   }
 
   return final;

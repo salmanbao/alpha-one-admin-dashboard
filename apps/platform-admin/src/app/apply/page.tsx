@@ -49,6 +49,13 @@ import {
   type KybStatus,
   type TenantKybCase,
 } from "@/lib/platform-kyb-status-store";
+import {
+  hydrateTenants,
+  readPersistedCustomTenants,
+  useTenants,
+} from "@/lib/platform/tenant-store";
+import { tenants as SEED_TENANTS } from "@/lib/platform/mock-data";
+import type { TenantContext } from "@/lib/platform/types";
 import { cn } from "@/lib/utils";
 
 type SaasTier = "starter" | "growth" | "scale" | "enterprise";
@@ -198,21 +205,44 @@ const TRACKER_STAGES = [
   { id: "live", label: "Live", icon: Rocket },
 ] as const;
 
-function kybStatusMeta(status: KybStatus): {
+function kybStatusMeta(
+  status: KybStatus,
+  linkedTenant?: TenantContext,
+): {
   label: string;
   badgeClass: string;
   completedStageIndex: number;
   activeStageIndex: number;
+  isLive: boolean;
 } {
   switch (status) {
-    case "approved":
+    case "approved": {
+      const tenantStatus = linkedTenant?.status;
+      if (
+        tenantStatus === "onboarding" ||
+        tenantStatus === "provisioning" ||
+        tenantStatus === "provisioning_failed" ||
+        tenantStatus === "invited" ||
+        tenantStatus === "trial"
+      ) {
+        return {
+          label: "Approved — Sandbox Provisioning",
+          badgeClass:
+            "border-sky-400 bg-sky-50 text-sky-800 dark:bg-sky-950 dark:text-sky-200",
+          completedStageIndex: 1,
+          activeStageIndex: 2,
+          isLive: false,
+        };
+      }
       return {
         label: "Approved & Live",
         badgeClass:
           "border-emerald-400 bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200",
         completedStageIndex: 3,
         activeStageIndex: 3,
+        isLive: true,
       };
+    }
     case "docs_requested":
       return {
         label: "Action Required — Docs Requested",
@@ -220,6 +250,7 @@ function kybStatusMeta(status: KybStatus): {
           "border-rose-400 bg-rose-50 text-rose-800 dark:bg-rose-950 dark:text-rose-200",
         completedStageIndex: 0,
         activeStageIndex: 1,
+        isLive: false,
       };
     case "rejected":
       return {
@@ -228,6 +259,7 @@ function kybStatusMeta(status: KybStatus): {
           "border-rose-500 bg-rose-100 text-rose-900 dark:bg-rose-950 dark:text-rose-200",
         completedStageIndex: 0,
         activeStageIndex: 1,
+        isLive: false,
       };
     default:
       return {
@@ -236,6 +268,7 @@ function kybStatusMeta(status: KybStatus): {
           "border-amber-400 bg-amber-50 text-amber-800 dark:bg-amber-950 dark:text-amber-200",
         completedStageIndex: 0,
         activeStageIndex: 1,
+        isLive: false,
       };
   }
 }
@@ -246,6 +279,16 @@ export default function ApplyForOnboardingPage() {
     getPlatformKybStatusSnapshot,
     getPlatformKybStatusServerSnapshot,
   );
+  const liveTenants = useTenants();
+
+  // Hydrate persisted custom tenants & overrides when visiting standalone /apply route
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const sync = () => hydrateTenants(SEED_TENANTS, readPersistedCustomTenants());
+    sync();
+    window.addEventListener("storage", sync);
+    return () => window.removeEventListener("storage", sync);
+  }, []);
 
   const [mode, setMode] = useState<ApplyMode>("apply");
   const [trackInput, setTrackInput] = useState("APP-BETA-2026");
@@ -591,7 +634,13 @@ export default function ApplyForOnboardingPage() {
                 </CardContent>
               </Card>
             ) : (() => {
-              const meta = kybStatusMeta(trackedCase.status);
+              const linkedTenant = liveTenants.find(
+                (t) =>
+                  t.id === trackedCase.provisionedTenantId ||
+                  t.id === trackedCase.tenantId ||
+                  t.name.toLowerCase() === trackedCase.tenantName.toLowerCase(),
+              );
+              const meta = kybStatusMeta(trackedCase.status, linkedTenant);
               const docs = trackedCase.documents ?? [];
               const rejectedCount = docs.filter((d) => d.status === "rejected").length;
               return (
@@ -645,9 +694,9 @@ export default function ApplyForOnboardingPage() {
                           {TRACKER_STAGES.map((stage, idx) => {
                             const Icon = stage.icon;
                             const isComplete =
-                              trackedCase.status === "approved" || idx <= meta.completedStageIndex;
+                              meta.isLive || idx <= meta.completedStageIndex;
                             const isCurrent =
-                              trackedCase.status !== "approved" && idx === meta.activeStageIndex;
+                              !meta.isLive && idx === meta.activeStageIndex;
                             const isActionRequired =
                               isCurrent &&
                               (trackedCase.status === "docs_requested" ||

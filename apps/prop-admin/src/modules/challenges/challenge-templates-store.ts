@@ -8,6 +8,7 @@
 
 import { useSyncExternalStore } from "react";
 import { z } from "zod";
+import { publishSharedChallengeTemplate } from "@pfaas/platform-core";
 import { loadDemoState, saveDemoState } from "@/lib/platform/demo-persistence";
 import { recordAudit } from "@/lib/audit";
 
@@ -148,6 +149,31 @@ export function publishChallengeTemplate(
     publishedAt: new Date().toISOString(),
   };
   state = [record, ...state];
+  // Sync published challenge template(s) into the cross-app shared catalog so
+  // Trader Portal /challenges-catalog sees newly launched programs immediately.
+  const mappedType =
+    record.type === "1-step"
+      ? "1-Step Express"
+      : record.type === "instant"
+        ? "Instant Funded"
+        : "2-Step Evaluation";
+  const primaryPhase = record.phases[0];
+  const primarySizes = record.sizes.length > 0 ? record.sizes : [{ id: "default", size: 100000, price: 549, split: record.fundedStage.profitSplitPct }];
+  for (const sz of primarySizes) {
+    publishSharedChallengeTemplate({
+      id: `${record.id}-${sz.size}`,
+      name: primarySizes.length > 1 ? `${record.name} ($${(sz.size / 1000).toFixed(0)}K)` : record.name,
+      type: mappedType,
+      accountSize: sz.size,
+      feeUsd: sz.price,
+      profitTargetPct: primaryPhase?.target ?? 8,
+      dailyLossPct: primaryPhase?.daily ?? 5,
+      maxDrawdownPct: primaryPhase?.overall ?? 10,
+      profitSplitPct: sz.split || record.fundedStage.profitSplitPct,
+      minTradingDays: primaryPhase?.minDays ?? 4,
+      trailingDrawdown: record.drawdownModel !== "static",
+    });
+  }
   recordAudit({
     action: "Published challenge template",
     entity: "challenge-template",

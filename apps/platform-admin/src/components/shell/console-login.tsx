@@ -6,7 +6,8 @@
  * The console realm has no exception path: every platform role signs in
  * with credentials *and* a second factor. Two steps:
  *
- *   1. Credentials (prefilled demo operator) →
+ *   1. Credentials (prefilled demo operator; matches any super-admin email
+ *      in mock-data users[]) →
  *   2. 6-digit OTP challenge (authenticator app) → session established
  *
  * Demo semantics match TwoFactorDialog: any 6 digits pass, `000000`
@@ -19,9 +20,19 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@pfaas/ui/input-otp";
 import { DEMO_FAILING_CODE } from "@/components/platform/two-factor-dialog";
-import { Loader2, ShieldCheck, KeyRound, ArrowLeft, Building2 } from "lucide-react";
+import { users as mockUsers } from "@/lib/platform/mock-data";
+import { toast } from "@/hooks/use-toast";
+import { Loader2, ShieldCheck, KeyRound, ArrowLeft, Building2, Sparkles } from "lucide-react";
 import {
   AccountLockedPage,
   LOCKED_OPERATOR_EMAIL,
@@ -29,6 +40,7 @@ import {
 
 const DEMO_EMAIL = "alex@pfaas.io";
 const DEMO_PASSWORD = "demo-password";
+const DEMO_OTP_CODE = "123456";
 
 export function ConsoleLogin({ onLogin }: { onLogin: () => void }) {
   const [step, setStep] = useState<"credentials" | "otp">("credentials");
@@ -46,11 +58,21 @@ export function ConsoleLogin({ onLogin }: { onLogin: () => void }) {
   const [resendIn, setResendIn] = useState(30);
   const inFlight = useRef(false);
 
+  // Forgot password dialog state
+  const [forgotOpen, setForgotOpen] = useState(false);
+  const [forgotEmail, setForgotEmail] = useState(DEMO_EMAIL);
+
+  const superAdminUsers = mockUsers.filter((u) => u.application === "super-admin");
+
   useEffect(() => {
     if (step !== "otp" || resendIn <= 0) return;
     const t = setTimeout(() => setResendIn((s) => s - 1), 1000);
     return () => clearTimeout(t);
   }, [step, resendIn]);
+
+  const matchedUser = superAdminUsers.find(
+    (u) => u.email.toLowerCase() === email.trim().toLowerCase(),
+  );
 
   const submitCredentials = () => {
     if (submitting) return;
@@ -75,20 +97,57 @@ export function ConsoleLogin({ onLogin }: { onLogin: () => void }) {
     }, 500);
   };
 
-  const verifyOtp = async () => {
-    if (code.length !== 6 || verifying || inFlight.current) return;
+  const verifyOtp = async (overrideCode?: string) => {
+    const candidate = overrideCode ?? code;
+    if (candidate.length !== 6 || verifying || inFlight.current) return;
     inFlight.current = true;
     setVerifying(true);
     setOtpError(null);
     await new Promise((r) => setTimeout(r, 450));
-    if (code === DEMO_FAILING_CODE) {
+    if (candidate === DEMO_FAILING_CODE) {
       setOtpError("Invalid code. Please try again.");
       setCode("");
       setVerifying(false);
       inFlight.current = false;
       return;
     }
+    // Bind session to matched super-admin operator persona if entered email matches mock-data users[]
+    if (typeof window !== "undefined") {
+      try {
+        const persona = matchedUser ?? superAdminUsers[0];
+        if (persona) {
+          window.localStorage.setItem("pfaas:demoUser", persona.id);
+        }
+      } catch {
+        /* ignore storage errors */
+      }
+    }
     onLogin();
+  };
+
+  const handleResendCode = () => {
+    setResendIn(30);
+    toast({
+      title: "Verification code resent",
+      description: `A fresh 6-digit authenticator challenge was dispatched for ${email.trim() || DEMO_EMAIL}.`,
+    });
+  };
+
+  const handleForgotSubmit = () => {
+    const target = forgotEmail.trim();
+    if (!target || !target.includes("@")) {
+      toast({
+        title: "Enter a valid operator email",
+        description: "Provide your @pfaas.io console address to request password recovery.",
+        variant: "destructive",
+      });
+      return;
+    }
+    setForgotOpen(false);
+    toast({
+      title: "Password recovery dispatched",
+      description: `Hardware-key & password reset instructions queued for ${target} (Security Ops notified).`,
+    });
   };
 
   // Restricted operator (audit D #4) — dedicated account-locked screen
@@ -141,10 +200,27 @@ export function ConsoleLogin({ onLogin }: { onLogin: () => void }) {
                 autoComplete="username"
                 autoFocus
               />
+              {matchedUser ? (
+                <p className="text-[11px] text-emerald-700 dark:text-emerald-400">
+                  Matched persona: {matchedUser.name} ({matchedUser.roles[0]})
+                </p>
+              ) : null}
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="login-password" className="text-xs">Password</Label>
+              <div className="flex items-center justify-between">
+                <Label htmlFor="login-password" className="text-xs">Password</Label>
+                <button
+                  type="button"
+                  className="text-[11px] text-primary underline-offset-2 hover:underline"
+                  onClick={() => {
+                    setForgotEmail(email.trim() || DEMO_EMAIL);
+                    setForgotOpen(true);
+                  }}
+                >
+                  Forgot password?
+                </button>
+              </div>
               <Input
                 id="login-password"
                 type="password"
@@ -164,6 +240,28 @@ export function ConsoleLogin({ onLogin }: { onLogin: () => void }) {
               {submitting ? "Checking credentials…" : "Continue"}
             </Button>
 
+            <div className="space-y-1.5 pt-1">
+              <p className="text-center text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+                Quick Demo Operator Personas
+              </p>
+              <div className="flex flex-wrap justify-center gap-1">
+                {superAdminUsers.slice(0, 4).map((u) => (
+                  <button
+                    key={u.id}
+                    type="button"
+                    onClick={() => {
+                      setEmail(u.email);
+                      setPassword(DEMO_PASSWORD);
+                      setCredError(null);
+                    }}
+                    className="rounded border bg-muted/40 px-2 py-0.5 font-mono text-[10px] text-muted-foreground hover:border-primary/40 hover:text-foreground"
+                  >
+                    {u.email}
+                  </button>
+                ))}
+              </div>
+            </div>
+
             <p className="text-center text-[11px] text-muted-foreground">
               Demo: credentials are prefilled — just press Continue. Use{" "}
               <span className="font-mono">{LOCKED_OPERATOR_EMAIL}</span> to see a
@@ -177,7 +275,8 @@ export function ConsoleLogin({ onLogin }: { onLogin: () => void }) {
                 <ShieldCheck className="h-4 w-4" /> Two-factor authentication
               </h2>
               <p className="text-xs text-muted-foreground">
-                Enter the 6-digit code from your authenticator app. 2FA is mandatory for all
+                Enter the 6-digit code from your authenticator app for{" "}
+                <span className="font-mono text-foreground">{email.trim()}</span>. 2FA is mandatory for all
                 platform roles — there is no exception path.
               </p>
             </div>
@@ -187,7 +286,7 @@ export function ConsoleLogin({ onLogin }: { onLogin: () => void }) {
                 maxLength={6}
                 value={code}
                 onChange={(v) => { setCode(v); setOtpError(null); }}
-                onComplete={verifyOtp}
+                onComplete={(val) => void verifyOtp(val)}
                 autoFocus
                 disabled={verifying}
                 containerClassName="gap-2"
@@ -203,9 +302,24 @@ export function ConsoleLogin({ onLogin }: { onLogin: () => void }) {
                 {otpError}
               </div>
 
-              <Button className="w-full" disabled={code.length !== 6 || verifying} onClick={verifyOtp}>
+              <Button className="w-full" disabled={code.length !== 6 || verifying} onClick={() => void verifyOtp()}>
                 {verifying ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
                 {verifying ? "Verifying…" : "Verify & enter console"}
+              </Button>
+
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="w-full text-xs"
+                disabled={verifying}
+                onClick={() => {
+                  setCode(DEMO_OTP_CODE);
+                  setOtpError(null);
+                  void verifyOtp(DEMO_OTP_CODE);
+                }}
+              >
+                <Sparkles className="mr-1.5 h-3.5 w-3.5" /> Fill Demo OTP ({DEMO_OTP_CODE})
               </Button>
             </div>
 
@@ -219,9 +333,9 @@ export function ConsoleLogin({ onLogin }: { onLogin: () => void }) {
               </button>
               <button
                 type="button"
-                className={ resendIn > 0 ? "cursor-not-allowed no-underline opacity-60" : "underline-offset-2 hover:underline"}
+                className={resendIn > 0 ? "cursor-not-allowed no-underline opacity-60" : "underline-offset-2 hover:underline"}
                 disabled={resendIn > 0}
-                onClick={() => setResendIn(30)}
+                onClick={handleResendCode}
               >
                 {resendIn > 0 ? `Resend code in ${resendIn}s` : "Resend code"}
               </button>
@@ -245,6 +359,34 @@ export function ConsoleLogin({ onLogin }: { onLogin: () => void }) {
           </p>
         </div>
       </div>
+
+      {/* Forgot Password Dialog */}
+      <Dialog open={forgotOpen} onOpenChange={setForgotOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Reset Operator Password</DialogTitle>
+            <DialogDescription>
+              Platform console credential recovery requires an active @pfaas.io operator email and Security Ops approval.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2">
+            <Label htmlFor="forgot-email" className="text-xs">Operator Email</Label>
+            <Input
+              id="forgot-email"
+              type="email"
+              value={forgotEmail}
+              onChange={(e) => setForgotEmail(e.target.value)}
+              placeholder="alex@pfaas.io"
+            />
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setForgotOpen(false)}>
+              Cancel
+            </Button>
+            <Button onClick={handleForgotSubmit}>Send Recovery Instructions</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

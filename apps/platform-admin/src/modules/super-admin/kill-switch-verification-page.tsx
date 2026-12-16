@@ -12,7 +12,7 @@
  * narration on faith — PW-08 states "no verification that payouts actually
  * froze".
  */
-import { useState, useMemo } from "react";
+import { useEffect, useState, useMemo } from "react";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { Page, PageHeader, PageContent } from "@/components/platform/page";
 import { Card, CardHeader, CardContent, CardTitle } from "@/components/ui/card";
@@ -35,6 +35,30 @@ import { formatCurrency } from "@/components/platform/status";
 import { recordAudit } from "@/lib/platform/console-store";
 
 const IN_FLIGHT: string[] = ["pending", "approved", "processing", "on-hold"];
+const STORAGE_KEY = "pfaas:platform-admin:kill-switch-verification";
+
+interface KillSwitchSnapshot {
+  timestamp: string;
+  inFlightCount: number;
+  liabilityByCurrency: Record<string, number>;
+  liabilityRows: number;
+  totalAmountByCurrency: Record<string, number>;
+}
+
+function loadVerificationState(): { snapshot: KillSwitchSnapshot | null; drainComplete: boolean } {
+  if (typeof window === "undefined") return { snapshot: null, drainComplete: false };
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return { snapshot: null, drainComplete: false };
+    const parsed = JSON.parse(raw) as { snapshot?: KillSwitchSnapshot | null; drainComplete?: boolean };
+    return {
+      snapshot: parsed?.snapshot ?? null,
+      drainComplete: Boolean(parsed?.drainComplete),
+    };
+  } catch {
+    return { snapshot: null, drainComplete: false };
+  }
+}
 
 export function KillSwitchVerificationPage() {
   const { navigate, user } = usePlatform();
@@ -57,17 +81,23 @@ export function KillSwitchVerificationPage() {
     return byCurrency;
   }, [inFlight]);
 
-  // Snapshot state
-  const [snapshot, setSnapshot] = useState<null | {
-    timestamp: string;
-    inFlightCount: number;
-    liabilityByCurrency: Record<string, number>;
-    liabilityRows: number;
-    totalAmountByCurrency: Record<string, number>;
-  }>(null);
-
-  const [drainComplete, setDrainComplete] = useState(false);
+  // Snapshot state (persisted across reloads)
+  const [snapshot, setSnapshot] = useState<KillSwitchSnapshot | null>(
+    () => loadVerificationState().snapshot,
+  );
+  const [drainComplete, setDrainComplete] = useState<boolean>(
+    () => loadVerificationState().drainComplete,
+  );
   const [clearConfirmOpen, setClearConfirmOpen] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ snapshot, drainComplete }));
+    } catch {
+      /* ignore quota */
+    }
+  }, [snapshot, drainComplete]);
 
   // Current in-flight count for display
   const currentInFlight = useMemo(

@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useSyncExternalStore } from "react";
+import { updatePlatformGovernance } from "@pfaas/platform-core";
 import { recordAudit } from "@/lib/platform/console-store";
 import { readTenants, updateTenant, useTenants } from "./tenant-store";
 import type { TenantContext } from "./types";
@@ -271,6 +272,20 @@ export function updateTenantBranding(
       logoUrl: candidate.logoUrl || tenant.branding.logoUrl,
     },
   });
+
+  // Propagate tenant branding overrides cross-app via shared governance snapshot
+  updatePlatformGovernance((g) => ({
+    ...g,
+    tenantBranding: {
+      ...g.tenantBranding,
+      [tenant.id]: {
+        brandTitle: candidate.portalTitle,
+        primaryColor: candidate.brandAccentColor,
+        customDomain: candidate.customDomain,
+        updatedAt: candidate.updatedAt,
+      },
+    },
+  }));
 
   recordAudit({
     actor: "Console operator",

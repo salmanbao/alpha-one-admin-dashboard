@@ -45,7 +45,8 @@ interface AbuseSignal {
   detectedAt: string;
 }
 
-const TRIAGE_STORAGE_KEY = "pfaas.abuseSignals.triage";
+const TRIAGE_STORAGE_KEY = "pfaas:platform-admin:abuse-signals";
+const LEGACY_ABUSE_KEY = "pfaas.abuseSignals.triage";
 
 const signals: AbuseSignal[] = [
   { id: "AB-001", type: "Shared IP cluster", severity: "critical", detail: "12 accounts across 3 tenants share IP 198.51.100.42", affectedTenants: ["Alpha Capital", "Beta Trading", "Gamma Futures"], evidence: "IP fingerprint match · 3 tenants · 12 accounts", detectedAt: "2h ago" },
@@ -90,8 +91,15 @@ export function AbuseSignalsPage() {
 
   useEffect(() => {
     try {
-      const saved = window.localStorage.getItem(TRIAGE_STORAGE_KEY);
-      if (saved) setTriageMap(JSON.parse(saved));
+      const saved =
+        window.localStorage.getItem(TRIAGE_STORAGE_KEY) ??
+        window.localStorage.getItem(LEGACY_ABUSE_KEY);
+      if (saved) {
+        setTriageMap(JSON.parse(saved));
+        if (!window.localStorage.getItem(TRIAGE_STORAGE_KEY)) {
+          window.localStorage.setItem(TRIAGE_STORAGE_KEY, saved);
+        }
+      }
     } catch {
       /* ignore corrupt storage */
     }

@@ -11,6 +11,7 @@ import {
   type ClusterUtilizationRow,
 } from "@/lib/platform/fleet-governance";
 import { recordAudit } from "@/lib/platform/console-store";
+import { publishCrossAppEvent } from "@pfaas/platform-core";
 import { exportToCsv } from "@/lib/platform/export-utils";
 import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
 import { DataTable, type Column } from "@/components/platform/data-table";
@@ -21,6 +22,14 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import {
   Sheet,
   SheetContent,
@@ -62,6 +71,7 @@ export function BrokerServersPage() {
   const [clusters, setClusters] = useState<BrokerServerCluster[]>(readClusters);
   const [engineFilter, setEngineFilter] = useState<string>("all");
   const [selectedClusterId, setSelectedClusterId] = useState<string | null>(null);
+  const [failoverClusterId, setFailoverClusterId] = useState<string | null>(null);
 
   const persistClusters = (next: BrokerServerCluster[]) => {
     setClusters(next);
@@ -85,6 +95,7 @@ export function BrokerServersPage() {
   }, [rows, engineFilter]);
 
   const selectedCluster = rows.find((r) => r.id === selectedClusterId) ?? null;
+  const failoverCluster = rows.find((r) => r.id === failoverClusterId) ?? null;
 
   const avgLatency = rows.length > 0 ? Math.round(rows.reduce((s, r) => s + r.latencyMs, 0) / rows.length) : 0;
   const totalSeatsUsed = rows.reduce((s, r) => s + r.activeAccounts, 0);
@@ -96,23 +107,34 @@ export function BrokerServersPage() {
   };
 
   const handleFailoverBridge = (cluster: ClusterUtilizationRow) => {
+    const projectedLatency = Math.max(12, Math.round(cluster.latencyMs * 0.45));
     updateCluster(cluster.id, (c) => ({
       ...c,
       primaryBridge: c.failoverBridge,
       failoverBridge: c.primaryBridge,
       status: "operational",
-      latencyMs: Math.max(12, Math.round(c.latencyMs * 0.45)),
+      latencyMs: projectedLatency,
     }));
     recordAudit({
       actor: user.name,
       action: "infra.bridge_failover",
       target: cluster.name,
       severity: "warning",
-      detail: `Switched primary liquidity bridge from ${cluster.primaryBridge} to ${cluster.failoverBridge}`,
+      detail: `Committed liquidity bridge failover from ${cluster.primaryBridge} to ${cluster.failoverBridge} (${cluster.assignedTenantIds.length} firms, ${cluster.activeAccounts} active accounts, latency ${cluster.latencyMs}ms → ${projectedLatency}ms)`,
     });
+    publishCrossAppEvent({
+      type: "incident.published",
+      source: "platform-admin",
+      actor: user.name,
+      title: `Liquidity Bridge Failover: ${cluster.name}`,
+      detail: `${cluster.engine} traffic rerouted from ${cluster.primaryBridge} to ${cluster.failoverBridge} (${cluster.activeAccounts} accounts protected; latency ${projectedLatency}ms).`,
+      severity: "warning",
+      targetView: "notifications",
+    });
+    setFailoverClusterId(null);
     toast({
       title: "Liquidity bridge failed over",
-      description: `${cluster.name} now routes via ${cluster.failoverBridge} (audited).`,
+      description: `${cluster.name} now routes via ${cluster.failoverBridge} (audited & broadcast).`,
     });
   };
 
@@ -237,6 +259,23 @@ export function BrokerServersPage() {
       ),
       sortValue: (r) => r.status,
     },
+    {
+      key: "failover",
+      header: "",
+      cell: (r) => (
+        <Button
+          size="sm"
+          variant="outline"
+          className="h-7 px-2 text-xs"
+          onClick={(e) => {
+            e.stopPropagation();
+            setFailoverClusterId(r.id);
+          }}
+        >
+          <ArrowRightLeft className="mr-1 h-3 w-3" /> Simulate Failover
+        </Button>
+      ),
+    },
   ];
 
   return (
@@ -286,7 +325,7 @@ export function BrokerServersPage() {
                 Select any cluster to fail over its bridge, drain connections, or assign prop firms.
               </p>
             </div>
-            <div className="inline-flex rounded-md border bg-muted/40 p-0.5" role="group" aria-label="Filter by trading engine">
+            <div className="inline-flex flex-wrap gap-0.5 rounded-md border bg-muted/40 p-0.5" role="group" aria-label="Filter by trading engine">
               {["all", "MT5", "DXTrade", "cTrader", "Match-Trader"].map((eng) => (
                 <Button
                   key={eng}
@@ -407,9 +446,9 @@ export function BrokerServersPage() {
                   type="button"
                   variant="outline"
                   className="w-full sm:w-auto"
-                  onClick={() => handleFailoverBridge(selectedCluster)}
+                  onClick={() => setFailoverClusterId(selectedCluster.id)}
                 >
-                  <ArrowRightLeft className="mr-1.5 h-3.5 w-3.5" /> Failover Bridge
+                  <ArrowRightLeft className="mr-1.5 h-3.5 w-3.5" /> Simulate Failover
                 </Button>
                 <Button type="button" className="w-full sm:w-auto" onClick={() => setSelectedClusterId(null)}>
                   Done
@@ -419,6 +458,86 @@ export function BrokerServersPage() {
           ) : null}
         </SheetContent>
       </Sheet>
+
+      {/* Liquidity Bridge Live Failover Simulator Dialog */}
+      <Dialog open={Boolean(failoverCluster)} onOpenChange={(o) => !o && setFailoverClusterId(null)}>
+        <DialogContent className="sm:max-w-lg">
+          {failoverCluster ? (() => {
+            const affectedFirms = firmTenants.filter((t) =>
+              failoverCluster.assignedTenantIds.includes(t.id),
+            );
+            const projectedLatency = Math.max(12, Math.round(failoverCluster.latencyMs * 0.45));
+            const latencyDelta = projectedLatency - failoverCluster.latencyMs;
+            const estSpreadDeltaPips = failoverCluster.status === "degraded" ? -0.18 : 0.08;
+            return (
+              <>
+                <DialogHeader>
+                  <DialogTitle className="flex items-center gap-2">
+                    <ArrowRightLeft className="h-4 w-4 text-primary" /> Simulate Liquidity Bridge Failover
+                  </DialogTitle>
+                  <DialogDescription>
+                    Pre-flight impact simulation for rerouting {failoverCluster.name} ({failoverCluster.engine}) from{" "}
+                    <strong>{failoverCluster.primaryBridge}</strong> to{" "}
+                    <strong>{failoverCluster.failoverBridge}</strong>.
+                  </DialogDescription>
+                </DialogHeader>
+                <div className="space-y-4">
+                  <div className="grid grid-cols-3 gap-2.5 text-xs">
+                    <div className="rounded-md border bg-muted/30 p-2.5">
+                      <p className="text-muted-foreground">Active Accounts</p>
+                      <p className="mt-1 font-mono text-sm font-semibold tabular-nums">
+                        {failoverCluster.activeAccounts.toLocaleString()}
+                      </p>
+                    </div>
+                    <div className="rounded-md border bg-muted/30 p-2.5">
+                      <p className="text-muted-foreground">Latency Delta</p>
+                      <p className="mt-1 font-mono text-sm font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">
+                        {failoverCluster.latencyMs}ms → {projectedLatency}ms ({latencyDelta}ms)
+                      </p>
+                    </div>
+                    <div className="rounded-md border bg-muted/30 p-2.5">
+                      <p className="text-muted-foreground">Est. Spread Delta</p>
+                      <p className="mt-1 font-mono text-sm font-semibold tabular-nums">
+                        {estSpreadDeltaPips >= 0 ? "+" : ""}
+                        {estSpreadDeltaPips.toFixed(2)} pips
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-semibold">
+                      Affected Prop Firms ({affectedFirms.length})
+                    </Label>
+                    <div className="flex flex-wrap gap-1.5 rounded-md border p-2.5">
+                      {affectedFirms.length === 0 ? (
+                        <span className="text-xs text-muted-foreground">No prop firms currently pinned to this cluster.</span>
+                      ) : (
+                        affectedFirms.map((f) => (
+                          <Badge key={f.id} variant="secondary" className="text-xs">
+                            {f.name} ({f.plan})
+                          </Badge>
+                        ))
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="rounded-md border border-amber-500/30 bg-amber-50/40 p-3 text-xs text-muted-foreground dark:bg-amber-950/15">
+                    Open market orders and stop-loss brackets remain preserved during the ~350ms FIX session handoff. Committing writes an immutable audit log entry and broadcasts a cross-app status event to Prop Admin operators.
+                  </div>
+                </div>
+                <DialogFooter>
+                  <Button variant="outline" onClick={() => setFailoverClusterId(null)}>
+                    Cancel
+                  </Button>
+                  <Button onClick={() => handleFailoverBridge(failoverCluster)}>
+                    <ArrowRightLeft className="mr-1.5 h-3.5 w-3.5" /> Commit Bridge Failover
+                  </Button>
+                </DialogFooter>
+              </>
+            );
+          })() : null}
+        </DialogContent>
+      </Dialog>
     </Page>
   );
 }

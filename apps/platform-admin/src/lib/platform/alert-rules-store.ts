@@ -13,7 +13,8 @@ import { useEffect, useState } from "react";
 import { recordAudit } from "@/lib/platform/console-store";
 import { Inbox, Activity, Gauge, ShieldAlert } from "lucide-react";
 
-const STORAGE_KEY = "pfaas:platform:alertRules";
+const STORAGE_KEY = "pfaas:platform-admin:alert-rules";
+const LEGACY_ALERT_RULES_KEY = "pfaas:platform:alertRules";
 
 /** Alert rule identifiers — match those in NotificationsPage. */
 export type AlertRuleId = "queueBacklog" | "apiUsage" | "tenantHealth" | "slaBreach";
@@ -98,9 +99,14 @@ function load(): AlertRulesState {
     return { rules: DEFAULT_RULES };
   }
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const raw =
+      window.localStorage.getItem(STORAGE_KEY) ??
+      window.localStorage.getItem(LEGACY_ALERT_RULES_KEY);
     if (!raw) {
       return { rules: DEFAULT_RULES };
+    }
+    if (!window.localStorage.getItem(STORAGE_KEY)) {
+      window.localStorage.setItem(STORAGE_KEY, raw);
     }
     const parsed = JSON.parse(raw) as Partial<Record<AlertRuleId, PersistedRuleConfig>>;
     const rules = DEFAULT_RULES.map((rule) => {

@@ -27,7 +27,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useAsyncMock, mockAsync } from "@/lib/platform/async-mock";
 import { PageAsyncBoundary } from "@/components/platform/guards";
 import { usePlatform } from "@/lib/platform/platform-context";
-import { useTenants, updateTenant } from "@/lib/platform/tenant-store";
+import { addTenant, useTenants, updateTenant } from "@/lib/platform/tenant-store";
+import { readTenantBrandingConfigs, updateTenantBranding } from "@/lib/platform/tenant-branding-store";
+import { readTenantRiskProfiles, updateTenantRiskProfile } from "@/lib/platform/tenant-risk-store";
 import { usePlans, readPlans } from "@/lib/platform/plan-catalog-store";
 import { useDunningForTenant, escalateDunning, suspendTenant, reinstateTenant, type DunningRecord } from "@/lib/platform/dunning-store";
 import {
@@ -192,6 +194,8 @@ import {
   Rocket,
   ShieldCheck,
   ExternalLink,
+  Copy,
+  RotateCcw,
 } from "lucide-react";
 
 /* ------------------------------------------------------------------ */
@@ -266,6 +270,12 @@ export function TenantDetailPage() {
   // immediately in this surface and also pushed to global context.
   const [localDraft, setLocalDraft] = useState<Partial<TenantContext> | null>(null);
   const [editBase, setEditBase] = useState<{ status: TenantContext["status"]; plan: TenantContext["plan"] } | null>(null);
+
+  // Sprint 3 — Clone Tenant Blueprint & Reset Sandbox Tenant
+  const [cloneOpen, setCloneOpen] = useState(false);
+  const [cloneName, setCloneName] = useState("");
+  const [cloneSlug, setCloneSlug] = useState("");
+  const [resetSandboxOpen, setResetSandboxOpen] = useState(false);
 
   const localTenant: TenantContext | null = useMemo(() => {
     if (!foundTenant) return null;
@@ -580,6 +590,24 @@ export function TenantDetailPage() {
             {/* Tenant-scoped audit trail — same platform events, pre-filtered */}
             <Button size="sm" variant="outline" onClick={() => navigate("audit-log", { tenant: tenantId })}>
               <ScrollText className="mr-1 h-4 w-4" />Audit log
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                setCloneName(`${localTenant.name} Sandbox`);
+                setCloneSlug(`${localTenant.slug}-clone`);
+                setCloneOpen(true);
+              }}
+            >
+              <Copy className="mr-1 h-4 w-4" />Clone Blueprint
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setResetSandboxOpen(true)}
+            >
+              <RotateCcw className="mr-1 h-4 w-4" />Reset Sandbox
             </Button>
             <Button
               size="sm"
@@ -997,6 +1025,203 @@ export function TenantDetailPage() {
         </TabsContent>
       </Tabs>
       </PageAsyncBoundary>
+
+      {/* Clone Tenant Blueprint Dialog */}
+      <Dialog open={cloneOpen} onOpenChange={setCloneOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Clone Tenant Blueprint</DialogTitle>
+            <DialogDescription>
+              Create a new tenant copying {localTenant.name}&apos;s plan ({localTenant.plan}), {localTenant.enabledModules.length} entitled modules, branding palette, and risk profile defaults.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="clone-tenant-name">New Firm Name</Label>
+              <Input
+                id="clone-tenant-name"
+                value={cloneName}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setCloneName(val);
+                  setCloneSlug(
+                    val
+                      .toLowerCase()
+                      .replace(/[^a-z0-9]+/g, "-")
+                      .replace(/^-+|-+$/g, "") || "firm-clone",
+                  );
+                }}
+                placeholder="e.g. Alpha Capital EU"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="clone-tenant-slug">Tenant Slug</Label>
+              <Input
+                id="clone-tenant-slug"
+                value={cloneSlug}
+                onChange={(e) => setCloneSlug(e.target.value)}
+                placeholder="alpha-eu"
+                className="font-mono text-xs"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setCloneOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              disabled={cloneName.trim().length < 2}
+              onClick={() => {
+                const name = cloneName.trim();
+                const slug =
+                  cloneSlug
+                    .trim()
+                    .toLowerCase()
+                    .replace(/[^a-z0-9-]+/g, "-")
+                    .replace(/^-+|-+$/g, "") || `clone-${Date.now().toString(36)}`;
+                const newId = `tenant-${slug}-${Date.now().toString(36).slice(-4)}`;
+                const initials =
+                  name
+                    .split(/\s+/)
+                    .slice(0, 2)
+                    .map((w) => w[0]?.toUpperCase() ?? "")
+                    .join("") || "CL";
+                const nowIso = new Date().toISOString();
+                const domain = `app.${slug}.pfaas.io`;
+
+                const cloned: TenantContext = {
+                  ...localTenant,
+                  id: newId,
+                  slug,
+                  name,
+                  domain,
+                  subdomain: slug,
+                  status: "onboarding",
+                  createdAt: nowIso,
+                  liveAt: undefined,
+                  suspendedAt: undefined,
+                  suspensionReason: undefined,
+                  terminatedAt: undefined,
+                  purgeScheduledFor: undefined,
+                  branding: {
+                    ...localTenant.branding,
+                    name,
+                    initials,
+                  },
+                  statusHistory: [
+                    {
+                      status: "onboarding",
+                      at: nowIso,
+                      by: user.name,
+                      reason: `Cloned blueprint from ${localTenant.name} (${localTenant.id})`,
+                    },
+                  ],
+                };
+                addTenant(cloned);
+
+                const srcBranding = readTenantBrandingConfigs().find((b) => b.tenantId === localTenant.id);
+                updateTenantBranding(newId, {
+                  customDomain: domain,
+                  emailSenderDomain: `mail.${slug}.pfaas.io`,
+                  brandAccentColor: srcBranding?.brandAccentColor ?? localTenant.branding.primaryColor,
+                  portalTitle: `${name} Portal`,
+                });
+
+                const srcRisk = readTenantRiskProfiles().find((r) => r.tenantId === localTenant.id);
+                if (srcRisk) {
+                  updateTenantRiskProfile(newId, {
+                    maxFleetDrawdownPct: srcRisk.maxFleetDrawdownPct,
+                    dailyLossLimitUsd: srcRisk.dailyLossLimitUsd,
+                    fundedCapitalCapUsd: srcRisk.fundedCapitalCapUsd,
+                    maxLeverage: srcRisk.maxLeverage,
+                    riskTier: srcRisk.riskTier,
+                    bridgeMode: srcRisk.bridgeMode,
+                    autoLiquidationEnabled: srcRisk.autoLiquidationEnabled,
+                    status: "Normal",
+                  });
+                }
+
+                recordAudit({
+                  actor: user.name,
+                  action: "tenant.blueprint_cloned",
+                  target: newId,
+                  tenantId: newId,
+                  severity: "info",
+                  detail: `Cloned tenant blueprint from ${localTenant.name} (${localTenant.id}) into ${name} (${newId}, plan=${cloned.plan}, modules=${cloned.enabledModules.length}).`,
+                });
+                setCloneOpen(false);
+                toast({
+                  title: "Tenant blueprint cloned",
+                  description: `Created ${name} copying plan, modules, branding & risk defaults.`,
+                });
+                navigate("tenant-detail", { id: newId });
+              }}
+            >
+              <Copy className="mr-1.5 h-3.5 w-3.5" /> Create Clone
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Reset Sandbox Tenant Dialog */}
+      <Dialog open={resetSandboxOpen} onOpenChange={setResetSandboxOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Reset Sandbox Tenant — {localTenant.name}</DialogTitle>
+            <DialogDescription>
+              Restore {localTenant.name}&apos;s sandbox risk posture to Normal, clear suspension/purge flags, and re-seed clean onboarding telemetry without deleting the tenant record.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setResetSandboxOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={() => {
+                const nowIso = new Date().toISOString();
+                updateTenant(localTenant.id, {
+                  status: "onboarding",
+                  suspendedAt: undefined,
+                  suspensionReason: undefined,
+                  purgeScheduledFor: undefined,
+                  enabledFeatures: localTenant.enabledFeatures.filter((f) => f !== "evaluations.halted"),
+                  statusHistory: [
+                    ...(localTenant.statusHistory ?? []),
+                    {
+                      status: "onboarding",
+                      at: nowIso,
+                      by: user.name,
+                      reason: "Sandbox environment reset by Super-Admin",
+                    },
+                  ],
+                });
+                updateTenantRiskProfile(localTenant.id, {
+                  status: "Normal",
+                  riskTier: "Balanced",
+                  maxLeverage: 100,
+                });
+                recordAudit({
+                  actor: user.name,
+                  action: "tenant.sandbox_reset",
+                  target: localTenant.id,
+                  tenantId: localTenant.id,
+                  severity: "warning",
+                  detail: `Reset sandbox state for ${localTenant.name} (status=onboarding, risk=Normal).`,
+                });
+                setLocalDraft(null);
+                setResetSandboxOpen(false);
+                toast({
+                  title: "Sandbox tenant reset",
+                  description: `${localTenant.name} restored to clean onboarding sandbox defaults.`,
+                });
+              }}
+            >
+              <RotateCcw className="mr-1.5 h-3.5 w-3.5" /> Confirm Sandbox Reset
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </Page>
   );
 }

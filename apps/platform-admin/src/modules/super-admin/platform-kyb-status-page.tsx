@@ -29,8 +29,19 @@ import {
   triggerTextFileDownload,
 } from "@pfaas/ui";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
 import { MetricCard } from "@/components/platform/page";
-import { useAuth } from "@/lib/platform/platform-context";
+import { useAuth, usePlatform } from "@/lib/platform/platform-context";
+import { addTenant, readTenants, useTenants } from "@/lib/platform/tenant-store";
+import { updateTenantBranding } from "@/lib/platform/tenant-branding-store";
+import { openRun, stampStage } from "@/lib/platform/onboarding-runs-store";
+import { createIncident } from "@/lib/platform/incident-center-store";
+import { recordAudit } from "@/lib/platform/console-store";
+import {
+  publishGlobalIncidentBanner,
+  readGlobalIncidentBanners,
+  resolveGlobalIncidentBanner,
+} from "@pfaas/platform-core";
 import {
   advanceEngineRollout,
   buildPublicStatusFeedJson,
@@ -39,7 +50,6 @@ import {
   getPlatformKybStatusSnapshot,
   mutatePlatformKybStatus,
   pinTenantToEngineVersion,
-  PLATFORM_TENANT_OPTIONS,
   publishStatusIncident,
   resolveStatusIncident,
   subscribePlatformKybStatus,
@@ -62,6 +72,7 @@ import {
   GitBranch,
   Globe,
   Radio,
+  Rocket,
   RotateCcw,
   ShieldCheck,
 } from "lucide-react";
@@ -88,6 +99,12 @@ const HEALTH_META: Record<
 
 export function PlatformKybStatusPage() {
   const { user } = useAuth();
+  const { navigate } = usePlatform();
+  const allTenants = useTenants();
+  const liveTenants = useMemo(
+    () => allTenants.filter((t) => t.id !== "platform"),
+    [allTenants],
+  );
   const actor = user?.email ?? "superadmin@pfaas.io";
 
   const state = useSyncExternalStore(
@@ -102,6 +119,8 @@ export function PlatformKybStatusPage() {
     decision: KybStatus;
   } | null>(null);
   const [kybReason, setKybReason] = useState("");
+  const [rejectedDocIds, setRejectedDocIds] = useState<string[]>([]);
+  const [docRejectionReason, setDocRejectionReason] = useState("");
 
   // Rule Engine rollout dialog state
   const [rolloutVersion, setRolloutVersion] = useState<string | null>(null);
@@ -110,9 +129,17 @@ export function PlatformKybStatusPage() {
   const [rolloutReason, setRolloutReason] = useState("");
 
   // Pin tenant to engine version
-  const [pinTenantId, setPinTenantId] = useState<string>(PLATFORM_TENANT_OPTIONS[0].id);
+  const [pinTenantId, setPinTenantId] = useState<string>(liveTenants[0]?.id ?? "tenant-alpha");
   const [pinVersion, setPinVersion] = useState<string>("v2.5.0-canary");
   const [pinReason, setPinReason] = useState("");
+
+  // Resolve tenant label from live store or KYB cases fallback
+  const resolveTenantLabel = (tid: string): string => {
+    const live = liveTenants.find((t) => t.id === tid);
+    if (live) return live.name;
+    const fromKyb = state.kybCases.find((c) => c.tenantId === tid || c.provisionedTenantId === tid);
+    return fromKyb?.tenantName ?? tid;
+  };
 
   // Status page incident publish dialog
   const [incidentOpen, setIncidentOpen] = useState(false);
@@ -143,20 +170,123 @@ export function PlatformKybStatusPage() {
   const handleKybSubmit = () => {
     if (!kybModal) return;
     try {
+      const { item, decision } = kybModal;
+      let provisionedTenantId: string | undefined;
+
+      if (decision === "approved") {
+        // Ensure a live tenant record exists in tenant-store (onboarding stage)
+        const existing = readTenants().find(
+          (t) =>
+            t.id === (item.provisionedTenantId ?? item.tenantId) ||
+            t.name.toLowerCase() === item.tenantName.toLowerCase(),
+        );
+        if (existing) {
+          provisionedTenantId = existing.id;
+        } else {
+          const slug =
+            item.tenantName
+              .toLowerCase()
+              .replace(/[^a-z0-9]+/g, "-")
+              .replace(/^-+|-+$/g, "") || "firm";
+          const newId = item.tenantId || `tenant-${slug}`;
+          const initials =
+            item.tenantName
+              .trim()
+              .split(/\s+/)
+              .slice(0, 2)
+              .map((w) => w[0]?.toUpperCase() ?? "")
+              .join("") || "PF";
+          const nowIso = new Date().toISOString();
+          const domain = item.customDomain?.trim().toLowerCase() || `app.${slug}.pfaas.io`;
+          const brandColor = item.brandColor || "#0f766e";
+          addTenant({
+            id: newId,
+            slug,
+            name: item.tenantName,
+            application: "prop-admin",
+            branding: {
+              name: item.tenantName,
+              tagline: `${item.tenantName} Funded Trading`,
+              initials,
+              primaryColor: brandColor,
+              accentColor: "#705c30",
+              surfaceColor: "#f5efe6",
+              radius: "0.75rem",
+            },
+            locale: "en-US",
+            timezone: "UTC",
+            currency: "USD",
+            domain,
+            subdomain: slug,
+            enabledModules: ["trading", "challenges", "risk", "payouts", "settings"],
+            enabledFeatures: ["challenges.two-phase", "risk.daily-drawdown"],
+            moduleRollout: { trading: 100, challenges: 100, risk: 100, payouts: 100, settings: 100 },
+            terminology: {},
+            plan: item.saasPlan ?? "growth",
+            status: "onboarding",
+            createdAt: nowIso,
+            owner: item.uboName || item.tenantName,
+            ownerEmail: item.contactEmail,
+            statusHistory: [
+              {
+                status: "onboarding",
+                at: nowIso,
+                by: actor,
+                reason: `Provisioned automatically after KYB ${item.id} approval`,
+              },
+            ],
+          });
+
+          // Seed tenant branding with custom domain & brand color
+          const rootHost = domain.includes(".") ? domain.split(".").slice(-2).join(".") : `${slug}.pfaas.io`;
+          updateTenantBranding(newId, {
+            customDomain: domain,
+            emailSenderDomain: `mail.${rootHost}`,
+            brandAccentColor: brandColor,
+            portalTitle: `${item.tenantName} Portal`,
+          });
+
+          // Start go-live onboarding run in onboarding-runs-store
+          openRun("go-live");
+          stampStage("go-live", "kyc", { tenantId: newId, tenantName: item.tenantName });
+
+          recordAudit({
+            actor,
+            action: "tenant.provisioned_from_kyb",
+            target: newId,
+            tenantId: newId,
+            severity: "info",
+            detail: `Auto-registered tenant ${item.tenantName} (${newId}, plan=${item.saasPlan ?? "growth"}) in onboarding after KYB ${item.id} approval.`,
+          });
+
+          provisionedTenantId = newId;
+        }
+      }
+
       mutatePlatformKybStatus((prev) =>
         decideTenantKyb(prev, {
-          caseId: kybModal.item.id,
-          decision: kybModal.decision,
+          caseId: item.id,
+          decision,
           reason: kybReason,
           actor,
+          rejectedDocIds: decision === "docs_requested" ? rejectedDocIds : undefined,
+          docRejectionReason: decision === "docs_requested" ? docRejectionReason : undefined,
+          provisionedTenantId,
         }),
       );
       toast({
-        title: `KYB ${KYB_STATUS_META[kybModal.decision].label}`,
-        description: `${kybModal.item.tenantName} updated with logged compliance audit entry.`,
+        title: `KYB ${KYB_STATUS_META[decision].label}`,
+        description:
+          decision === "approved" && provisionedTenantId
+            ? `${item.tenantName} approved & registered (${provisionedTenantId}) in Onboarding. Launch Go-Live Wizard to activate.`
+            : decision === "docs_requested" && rejectedDocIds.length > 0
+              ? `${item.tenantName} updated — ${rejectedDocIds.length} document(s) flagged for applicant re-upload on /apply.`
+              : `${item.tenantName} updated with logged compliance audit entry.`,
       });
       setKybModal(null);
       setKybReason("");
+      setRejectedDocIds([]);
+      setDocRejectionReason("");
     } catch (err) {
       toast({
         title: "Audit reason required",
@@ -203,8 +333,7 @@ export function PlatformKybStatusPage() {
           actor,
         }),
       );
-      const tName =
-        PLATFORM_TENANT_OPTIONS.find((t) => t.id === pinTenantId)?.name ?? pinTenantId;
+      const tName = resolveTenantLabel(pinTenantId);
       toast({
         title: "Tenant engine version pinned",
         description: `${tName} is now pinned to ${pinVersion}.`,
@@ -221,7 +350,7 @@ export function PlatformKybStatusPage() {
 
   const handlePublishIncident = () => {
     try {
-      mutatePlatformKybStatus((prev) =>
+      const nextState = mutatePlatformKybStatus((prev) =>
         publishStatusIncident(prev, {
           title: incidentTitle,
           severity: incidentSeverity,
@@ -230,9 +359,53 @@ export function PlatformKybStatusPage() {
           actor,
         }),
       );
+      const published = nextState.incidents[0];
+      const bannerSeverity =
+        incidentSeverity === "critical"
+          ? "critical"
+          : incidentSeverity === "major"
+            ? "warning"
+            : "info";
+      const centerSeverity =
+        incidentSeverity === "critical"
+          ? "critical"
+          : incidentSeverity === "major"
+            ? "high"
+            : "medium";
+      const cmp = state.components.find((c) => c.id === incidentComponentId);
+      const category =
+        incidentComponentId === "cmp-mt5-bridge"
+          ? "bridge-degradation"
+          : incidentComponentId === "cmp-payout-rails"
+            ? "payout-advisory"
+            : "lp-latency";
+
+      publishGlobalIncidentBanner({
+        incidentId: published?.id,
+        title: incidentTitle.trim(),
+        message: incidentMessage.trim(),
+        category,
+        severity: bannerSeverity,
+        target: "all",
+        publishedBy: actor,
+      });
+
+      createIncident(
+        {
+          title: incidentTitle.trim(),
+          severity: centerSeverity,
+          affectedTenantIds: liveTenants.map((t) => t.id),
+          affectedServices: [cmp?.name ?? incidentComponentId],
+          currentImpact: incidentMessage.trim(),
+          owner: actor,
+          runbook: "RB-STATUS-001",
+        },
+        actor,
+      );
+
       toast({
         title: "Status incident published",
-        description: "Public status feed and tenant status banners updated.",
+        description: "Public status feed, Incident Center, and cross-app global incident banner updated.",
       });
       setIncidentOpen(false);
       setIncidentTitle("");
@@ -256,9 +429,15 @@ export function PlatformKybStatusPage() {
           actor,
         }),
       );
+      // Resolve any matching active global incident banner broadcast across apps
+      for (const banner of readGlobalIncidentBanners()) {
+        if (banner.active && banner.incidentId === resolveIncidentId) {
+          resolveGlobalIncidentBanner(banner.id);
+        }
+      }
       toast({
         title: "Incident resolved",
-        description: "Affected components restored to Operational where no other incident applies.",
+        description: "Affected components restored to Operational and global banner cleared.",
       });
       setResolveIncidentId(null);
       setResolveNote("");
@@ -355,7 +534,7 @@ export function PlatformKybStatusPage() {
         </div>
 
         <Tabs defaultValue="kyb" className="space-y-4">
-          <TabsList>
+          <TabsList className="w-full justify-start overflow-x-auto">
             <TabsTrigger value="kyb">Tenant KYB Queue ({state.kybCases.length})</TabsTrigger>
             <TabsTrigger value="rollouts">Rule Engine Rollouts ({state.engineReleases.length})</TabsTrigger>
             <TabsTrigger value="status">Public Status Page ({state.components.length})</TabsTrigger>
@@ -461,38 +640,79 @@ export function PlatformKybStatusPage() {
                       </div>
 
                       <div className="flex flex-wrap gap-2 shrink-0">
-                        <Button
-                          size="sm"
-                          variant="default"
-                          disabled={item.status === "approved"}
-                          onClick={() => {
-                            setKybModal({ item, decision: "approved" });
-                            setKybReason("");
-                          }}
-                        >
-                          <CheckCircle2 className="mr-1.5 h-3.5 w-3.5" /> Approve KYB
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => {
-                            setKybModal({ item, decision: "docs_requested" });
-                            setKybReason("");
-                          }}
-                        >
-                          Request Docs
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="destructive"
-                          disabled={item.status === "rejected"}
-                          onClick={() => {
-                            setKybModal({ item, decision: "rejected" });
-                            setKybReason("");
-                          }}
-                        >
-                          Reject
-                        </Button>
+                        {item.status === "approved" ? (
+                          <>
+                            <Button
+                              size="sm"
+                              variant="default"
+                              onClick={() =>
+                                navigate("go-live-wizard", {
+                                  tenant: item.provisionedTenantId ?? item.tenantId,
+                                })
+                              }
+                            >
+                              <Rocket className="mr-1.5 h-3.5 w-3.5" /> Launch Go-Live Wizard
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() =>
+                                navigate("tenant-detail", {
+                                  id: item.provisionedTenantId ?? item.tenantId,
+                                })
+                              }
+                            >
+                              <Building2 className="mr-1.5 h-3.5 w-3.5" /> Open Tenant Detail
+                            </Button>
+                          </>
+                        ) : (
+                          <>
+                            <Button
+                              size="sm"
+                              variant="default"
+                              onClick={() => {
+                                setKybModal({ item, decision: "approved" });
+                                setKybReason("");
+                                setRejectedDocIds([]);
+                                setDocRejectionReason("");
+                              }}
+                            >
+                              <CheckCircle2 className="mr-1.5 h-3.5 w-3.5" /> Approve KYB
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => {
+                                setKybModal({ item, decision: "docs_requested" });
+                                setKybReason("");
+                                const pendingOrRejected = (item.documents ?? [])
+                                  .filter((d) => d.status !== "verified")
+                                  .map((d) => d.id);
+                                setRejectedDocIds(
+                                  pendingOrRejected.length > 0
+                                    ? pendingOrRejected
+                                    : (item.documents ?? []).slice(0, 1).map((d) => d.id),
+                                );
+                                setDocRejectionReason("");
+                              }}
+                            >
+                              Request Docs
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="destructive"
+                              disabled={item.status === "rejected"}
+                              onClick={() => {
+                                setKybModal({ item, decision: "rejected" });
+                                setKybReason("");
+                                setRejectedDocIds([]);
+                                setDocRejectionReason("");
+                              }}
+                            >
+                              Reject
+                            </Button>
+                          </>
+                        )}
                       </div>
                     </div>
                   );
@@ -545,8 +765,7 @@ export function PlatformKybStatusPage() {
                           <span className="text-xs text-muted-foreground">None pinned</span>
                         ) : (
                           rel.pinnedTenantIds.map((tid) => {
-                            const label =
-                              PLATFORM_TENANT_OPTIONS.find((t) => t.id === tid)?.name ?? tid;
+                            const label = resolveTenantLabel(tid);
                             return (
                               <span
                                 key={tid}
@@ -607,7 +826,7 @@ export function PlatformKybStatusPage() {
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      {PLATFORM_TENANT_OPTIONS.map((t) => (
+                      {liveTenants.map((t) => (
                         <SelectItem key={t.id} value={t.id}>
                           {t.name}
                         </SelectItem>
@@ -788,14 +1007,62 @@ export function PlatformKybStatusPage() {
               Every KYB underwriting decision requires a compliance reason recorded to the immutable governance log.
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-2">
-            <Label>Compliance Reason (minimum 5 characters)</Label>
-            <Textarea
-              value={kybReason}
-              onChange={(e) => setKybReason(e.target.value)}
-              placeholder="Cite registry check, UBO verification, or missing documents..."
-              rows={3}
-            />
+          <div className="space-y-3">
+            {kybModal?.decision === "docs_requested" &&
+            kybModal.item.documents &&
+            kybModal.item.documents.length > 0 ? (
+              <div className="space-y-2 rounded-md border bg-muted/20 p-3">
+                <Label className="text-xs font-semibold">
+                  Select Documents Requiring Re-upload ({rejectedDocIds.length} selected)
+                </Label>
+                <div className="space-y-2">
+                  {kybModal.item.documents.map((doc) => {
+                    const checked = rejectedDocIds.includes(doc.id);
+                    return (
+                      <div key={doc.id} className="flex items-start gap-2.5">
+                        <Checkbox
+                          id={`kyb-doc-${doc.id}`}
+                          checked={checked}
+                          onCheckedChange={(val) => {
+                            setRejectedDocIds((prev) =>
+                              val === true
+                                ? [...new Set([...prev, doc.id])]
+                                : prev.filter((id) => id !== doc.id),
+                            );
+                          }}
+                        />
+                        <Label
+                          htmlFor={`kyb-doc-${doc.id}`}
+                          className="grid gap-0.5 text-xs font-normal leading-tight cursor-pointer"
+                        >
+                          <span className="font-medium text-foreground">{doc.label}</span>
+                          <span className="font-mono text-[11px] text-muted-foreground">
+                            {doc.filename} ({doc.sizeLabel})
+                          </span>
+                        </Label>
+                      </div>
+                    );
+                  })}
+                </div>
+                <div className="space-y-1 pt-1">
+                  <Label className="text-xs">Document Rejection Reason (shown inline on /apply)</Label>
+                  <Input
+                    value={docRejectionReason}
+                    onChange={(e) => setDocRejectionReason(e.target.value)}
+                    placeholder="e.g. Passport scan cropped; please upload notarized full-page copy"
+                  />
+                </div>
+              </div>
+            ) : null}
+            <div className="space-y-2">
+              <Label>Compliance Reason (minimum 5 characters)</Label>
+              <Textarea
+                value={kybReason}
+                onChange={(e) => setKybReason(e.target.value)}
+                placeholder="Cite registry check, UBO verification, or missing documents..."
+                rows={3}
+              />
+            </div>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setKybModal(null)}>

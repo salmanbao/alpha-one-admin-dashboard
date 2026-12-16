@@ -16,7 +16,7 @@
  * no SSR / client hydration mismatch.
  */
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { cn } from "@/lib/utils";
 import { TerraBadge } from "@/components/terra/terra-ui";
 import type { TerraTone } from "@/components/terra/terra-ui";
@@ -60,6 +60,18 @@ function staticWhenLabel(iso: string): string {
   });
 }
 
+function subscribeReducedMotion(cb: () => void): () => void {
+  if (typeof window === "undefined") return () => {};
+  const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+  mq.addEventListener("change", cb);
+  return () => mq.removeEventListener("change", cb);
+}
+
+function getReducedMotionSnapshot(): boolean {
+  if (typeof window === "undefined") return false;
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
 export function PayoutSlaChip({
   requestedAt,
   promisedBy,
@@ -68,23 +80,21 @@ export function PayoutSlaChip({
   className,
 }: PayoutSlaChipProps) {
   const [now, setNow] = useState<number | null>(null);
-  const [reduced, setReduced] = useState(false);
-
-  // Reduced-motion: no ticking at all (static string, no 1s re-render).
-  useEffect(() => {
-    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
-    setReduced(mq.matches);
-    const onChange = () => setReduced(mq.matches);
-    mq.addEventListener("change", onChange);
-    return () => mq.removeEventListener("change", onChange);
-  }, []);
+  const reduced = useSyncExternalStore(
+    subscribeReducedMotion,
+    getReducedMotionSnapshot,
+    () => false,
+  );
 
   const terminal = status === "paid" || status === "rejected" || status === "cancelled" || status === "failed";
   useEffect(() => {
     if (reduced || terminal) return;
-    setNow(Date.now());
+    const init = window.setTimeout(() => setNow(Date.now()), 0);
     const t = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(t);
+    return () => {
+      window.clearTimeout(init);
+      window.clearInterval(t);
+    };
   }, [reduced, terminal]);
 
   if (status === "rejected" || status === "cancelled" || status === "failed") return null;

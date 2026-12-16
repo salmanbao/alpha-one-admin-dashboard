@@ -22,7 +22,9 @@
  * Terra palette — emerald/amber/rose accents, no blue/indigo.
  */
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { z } from "zod";
+import { loadDemoState, saveDemoState } from "@/lib/platform/demo-persistence";
 import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
 import { StatusBadge } from "@/components/platform/status";
 import { DataTable, type Column } from "@/components/platform/data-table";
@@ -239,14 +241,44 @@ function scoreTone(score: number): "success" | "warning" | "danger" {
 /* Page                                                                */
 /* ------------------------------------------------------------------ */
 
+const CMS_SLOT = "content-management";
+const cmsStoreSchema = z.object({
+  pages: z.array(z.any()),
+  posts: z.array(z.any()),
+  customDomain: z.string(),
+  sslAutoRenew: z.boolean(),
+  searchIndexing: z.boolean(),
+}) as unknown as z.ZodType<{
+  pages: SitePage[];
+  posts: BlogPost[];
+  customDomain: string;
+  sslAutoRenew: boolean;
+  searchIndexing: boolean;
+}>;
+
 export function ContentManagementPage() {
-  const [pages, setPages] = useState<SitePage[]>(DEMO_PAGES);
-  const [posts, setPosts] = useState<BlogPost[]>(DEMO_POSTS);
+  const persisted = useMemo(
+    () =>
+      loadDemoState(CMS_SLOT, cmsStoreSchema, {
+        pages: DEMO_PAGES,
+        posts: DEMO_POSTS,
+        customDomain: "alphacapital.io",
+        sslAutoRenew: true,
+        searchIndexing: true,
+      }),
+    [],
+  );
+  const [pages, setPages] = useState<SitePage[]>(() => persisted.pages);
+  const [posts, setPosts] = useState<BlogPost[]>(() => persisted.posts);
 
   // Site settings (M16: custom domain + SSL, sitemap, indexing)
-  const [customDomain, setCustomDomain] = useState("alphacapital.io");
-  const [sslAutoRenew, setSslAutoRenew] = useState(true);
-  const [searchIndexing, setSearchIndexing] = useState(true);
+  const [customDomain, setCustomDomain] = useState(() => persisted.customDomain);
+  const [sslAutoRenew, setSslAutoRenew] = useState(() => persisted.sslAutoRenew);
+  const [searchIndexing, setSearchIndexing] = useState(() => persisted.searchIndexing);
+
+  useEffect(() => {
+    saveDemoState(CMS_SLOT, { pages, posts, customDomain, sslAutoRenew, searchIndexing });
+  }, [pages, posts, customDomain, sslAutoRenew, searchIndexing]);
 
   // Create page dialog
   const [pageDialogOpen, setPageDialogOpen] = useState(false);

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useAsyncMock, mockAsync } from "@/lib/platform/async-mock";
 import { PageAsyncBoundary } from "@/components/platform/guards";
 import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
@@ -53,6 +53,20 @@ const types: { value: Release["type"]; label: string; color: string }[] = [
   { value: "hotfix", label: "Hotfix", color: "rose" },
 ];
 
+const STORAGE_KEY = "pfaas:platform-admin:changelog-releases";
+
+function loadReleases(): Release[] {
+  if (typeof window === "undefined") return initialReleases;
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return initialReleases;
+    const parsed = JSON.parse(raw) as Release[];
+    return Array.isArray(parsed) && parsed.length > 0 ? parsed : initialReleases;
+  } catch {
+    return initialReleases;
+  }
+}
+
 export function ChangelogPage() {
   // Async seam (frontend-first): content resolves via the mock layer so
   // the loading skeleton + error/retry states are exercised.
@@ -62,7 +76,16 @@ export function ChangelogPage() {
     error,
     retry,
   } = useAsyncMock(() => mockAsync(() => true, { delayMs: 400 }), []);
-  const [releases, setReleases] = useState(initialReleases);
+  const [releases, setReleases] = useState<Release[]>(loadReleases);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(releases));
+    } catch {
+      /* ignore quota */
+    }
+  }, [releases]);
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState<Release["type"] | "all">("all");
   const [showForm, setShowForm] = useState(false);

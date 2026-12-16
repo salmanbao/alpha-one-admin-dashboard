@@ -17,7 +17,12 @@ import { useState } from "react";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { makeTermResolver, plural } from "@/lib/platform/terminology";
 import { getTenantKyc, type KycRecord } from "@/lib/platform/mock-data";
-import { applyKycDecision, effectiveKycStatus, useKycVersion } from "@/modules/kyc/kyc-store";
+import {
+  applyKycDecision,
+  effectiveKycStatus,
+  kycBlacklistMatch,
+  useKycVersion,
+} from "@/modules/kyc/kyc-store";
 import { useLifecycleLog } from "@pfaas/lifecycle";
 import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
 import { DataTable, type Column } from "@/components/platform/data-table";
@@ -152,16 +157,24 @@ export function KycOverviewPage() {
   };
 
   const recentColumns: Column<KycRecord>[] = [
-    { key: "account", header: term("account"), cell: (r) => (
-      <span className="flex items-center gap-1.5">
+    { key: "account", header: term("account"), cell: (r) => {
+      const bl = kycBlacklistMatch(r);
+      return (
+      <span className="flex flex-wrap items-center gap-1.5">
         <span className="font-medium">{r.accountName}</span>
+        {bl.matched ? (
+          <Badge variant="destructive" className="px-1.5 py-0 text-[10px]" title={bl.reason}>
+            Blacklist / Sanctions Match
+          </Badge>
+        ) : null}
         {r.source ? (
           <span className="rounded border border-dashed px-1 text-[9px] uppercase tracking-wide text-muted-foreground" title="Arrived via the trader app over the shared lifecycle log (demo transport)">
             demo transport
           </span>
         ) : null}
       </span>
-    ), sortValue: (r) => r.accountName ?? "" },
+      );
+    }, sortValue: (r) => r.accountName ?? "" },
     { key: "documentType", header: "Document", cell: (r) => <span className="capitalize">{r.documentType}</span>, sortValue: (r) => r.documentType },
     { key: "country", header: "Country", cell: (r) => r.country, sortValue: (r) => r.country },
     {
@@ -416,8 +429,17 @@ function KycRecordActions({ record }: { record: KycRecord }) {
     setInstructions("");
   };
 
+  const [overrideOpen, setOverrideOpen] = useState(false);
+  const [overrideReason, setOverrideReason] = useState("");
+  const blacklistHit = kycBlacklistMatch(record);
+
   return (
-    <div className="flex gap-1">
+    <div className="flex flex-wrap items-center gap-1">
+      {blacklistHit.matched ? (
+        <Badge variant="destructive" className="px-1.5 py-0 text-[10px]" title={blacklistHit.reason}>
+          Blacklist / Sanctions Match
+        </Badge>
+      ) : null}
       {/* PRD §4.13 — "Review Documents" opens the document viewer modal
           before the reviewer Approves/Rejects. */}
       <Button
@@ -434,19 +456,75 @@ function KycRecordActions({ record }: { record: KycRecord }) {
       >
         <Button
           size="sm"
-          variant="default"
+          variant={blacklistHit.matched ? "destructive" : "default"}
           onClick={() => {
-            // Mutate the shared KYC store — status flips to approved
-            // across the queue, KPIs and risk page instantly.
-            applyKycDecision(record.id, "approved");
+            const res = applyKycDecision(record.id, "approved");
+            if (!res.ok) {
+              setOverrideOpen(true);
+              toast({
+                title: "Sanctions / Blacklist Match",
+                description: res.reason,
+                variant: "destructive",
+              });
+              return;
+            }
             toast({
               title: "Approved",
               description: `${record.traderName} KYC approved.`,
             });
           }}
         >
-          Approve
+          {blacklistHit.matched ? "Override & Approve" : "Approve"}
         </Button>
+
+        <AlertDialog open={overrideOpen} onOpenChange={setOverrideOpen}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle className="flex items-center gap-2 text-rose-600">
+                <ShieldAlert className="h-4 w-4" />
+                Sanctions / Blacklist Match — Compliance Override Required
+              </AlertDialogTitle>
+              <AlertDialogDescription>
+                {blacklistHit.reason ||
+                  `${record.traderName} matched a firm blacklist or global sanctions entry.`}
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <div className="space-y-1.5">
+              <Label htmlFor={`kyc-override-${record.id}`} className="text-xs text-muted-foreground">
+                Compliance override reason (min 5 chars, logged to audit trail)
+              </Label>
+              <Textarea
+                id={`kyc-override-${record.id}`}
+                value={overrideReason}
+                onChange={(e) => setOverrideReason(e.target.value)}
+                placeholder="e.g. False positive confirmed by MLRO via secondary passport verification..."
+                className="min-h-[72px]"
+              />
+            </div>
+            <AlertDialogFooter>
+              <AlertDialogCancel onClick={() => setOverrideReason("")}>Cancel</AlertDialogCancel>
+              <AlertDialogAction
+                disabled={overrideReason.trim().length < 5}
+                className="bg-rose-600 text-white hover:bg-rose-700"
+                onClick={() => {
+                  const res = applyKycDecision(record.id, "approved", {
+                    complianceOverrideReason: overrideReason.trim(),
+                  });
+                  if (res.ok) {
+                    toast({
+                      title: "Approved with Compliance Override",
+                      description: `${record.traderName} KYC approved under MLRO override.`,
+                    });
+                  }
+                  setOverrideReason("");
+                  setOverrideOpen(false);
+                }}
+              >
+                Confirm Override & Approve
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
 
         {/* Reject — AlertDialog friction (§24 Destructive Actions). PRD
             requires a captured reason (onReject(reason)); validated before

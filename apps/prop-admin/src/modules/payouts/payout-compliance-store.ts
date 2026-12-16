@@ -253,8 +253,8 @@ export function initiatePayoutReversal(input: {
   });
   emitLifecycle({
     entity: { kind: "payout", id: input.reference },
-    name: "payout.reversal-initiated",
-    actor: input.actor,
+    name: "payout.failed",
+    actor: "prop-admin",
     key: `${id}:initiated`,
     payload: {
       reversalId: id,
@@ -263,6 +263,7 @@ export function initiatePayoutReversal(input: {
       amount: input.amount,
       reason: input.reason,
       freezeAccount: input.freezeAccount,
+      operator: input.actor,
     },
   });
   emit();

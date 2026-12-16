@@ -24,7 +24,7 @@ import { toast } from "@/hooks/use-toast";
 import { relativeTime } from "@/modules/integrations/format";
 import { recordAudit } from "@/lib/audit";
 import { Server, Plus, RefreshCw, ShieldCheck, KeyRound, Send } from "lucide-react";
-import { listProviders, listSenders, testProvider, toggleProvider, type ProviderConfig, type Channel } from "../channel-infra-store";
+import { addProvider, listProviders, listSenders, testProvider, toggleProvider, type ProviderConfig, type Channel } from "../channel-infra-store";
 
 const CHANNELS: Channel[] = ["email", "sms", "whatsapp", "push"];
 const tone = (s: string): "success" | "danger" | "warning" | "muted" => s === "connected" || s === "ok" || s === "verified" ? "success" : s === "error" || s === "down" || s === "suspended" ? "danger" : s === "testing" || s === "degraded" || s === "pending" ? "warning" : "muted";
@@ -123,7 +123,7 @@ export function ChannelProvidersPage() {
             <div><Label className="text-xs">Channel</Label><Select value={form.channel} onValueChange={v=>setForm({...form,channel:v as Channel})}><SelectTrigger className="mt-1"><SelectValue /></SelectTrigger><SelectContent>{CHANNELS.map(c=><SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent></Select></div>
             <div><Label className="text-xs">Credential vault reference</Label><Input value={form.credsRef} onChange={e=>setForm({...form,credsRef:e.target.value})} className="mt-1 font-mono text-xs" /></div>
           </div>
-          <DialogFooter><Button variant="outline" onClick={()=>setAddOpen(false)}>Cancel</Button><Button disabled={!form.name.trim()} onClick={()=>{ toast({title:"Provider added",description:`${form.name} connected (simulated).`}); recordAudit({action:"channel.provider.add",entity:"provider",entityId:form.name,summary:`Added provider ${form.name} (${form.channel})`,module:"marketing"}); setAddOpen(false); }}>Connect</Button></DialogFooter>
+          <DialogFooter><Button variant="outline" onClick={()=>setAddOpen(false)}>Cancel</Button><Button disabled={!form.name.trim()} onClick={()=>{ const created = addProvider(form); toast({title:"Provider connected",description:`${created.name} (${created.channel}) added and persisted.`}); recordAudit({action:"channel.provider.add",entity:"provider",entityId:created.id,summary:`Added provider ${created.name} (${created.channel})`,module:"marketing"}); setForm({ name: "", channel: "email", credsRef: "vault/new/provider" }); setAddOpen(false); refresh(); }}>Connect</Button></DialogFooter>
         </DialogContent>
       </Dialog>
     </Page>

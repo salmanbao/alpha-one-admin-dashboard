@@ -24,6 +24,12 @@
  */
 
 import { useSyncExternalStore } from "react";
+import {
+  publishGlobalIncidentBanner,
+  readGlobalIncidentBanners,
+  resolveGlobalIncidentBanner,
+  updatePlatformGovernance,
+} from "@pfaas/platform-core";
 import type { AuthUser } from "./types";
 
 /* ------------------------------------------------------------------ */
@@ -497,9 +503,73 @@ function ensureSweeper() {
   }, 1000);
 }
 
+function syncControlsToGovernance(
+  prevControls: Record<ControlKey, ControlState>,
+  nextControls: Record<ControlKey, ControlState>,
+  actor: string,
+  detail?: string,
+) {
+  updatePlatformGovernance((g) => ({
+    ...g,
+    platformHalt: nextControls.platform_halt === "engaged",
+    maintenanceMode: nextControls.maintenance_mode === "engaged",
+    relayPaused: nextControls.relay_pause === "engaged",
+    haltReason:
+      nextControls.platform_halt === "engaged"
+        ? (detail ?? g.haltReason ?? "Platform Halt engaged by Super-Admin")
+        : undefined,
+  }));
+
+  if (prevControls.platform_halt !== "engaged" && nextControls.platform_halt === "engaged") {
+    publishGlobalIncidentBanner({
+      incidentId: "CTRL-PLATFORM-HALT",
+      title: "EMERGENCY: Platform Halt Engaged",
+      message:
+        detail ??
+        "Platform Super-Admin engaged an emergency Platform Halt. Trading, evaluations, and payouts are temporarily paused.",
+      category: "security",
+      severity: "critical",
+      target: "all",
+      publishedBy: actor,
+    });
+  } else if (prevControls.platform_halt === "engaged" && nextControls.platform_halt !== "engaged") {
+    for (const b of readGlobalIncidentBanners()) {
+      if (b.active && b.incidentId === "CTRL-PLATFORM-HALT") {
+        resolveGlobalIncidentBanner(b.id);
+      }
+    }
+  }
+
+  if (prevControls.maintenance_mode !== "engaged" && nextControls.maintenance_mode === "engaged") {
+    publishGlobalIncidentBanner({
+      incidentId: "CTRL-MAINTENANCE-MODE",
+      title: "Platform Maintenance Mode Active",
+      message:
+        detail ??
+        "Scheduled platform maintenance is active. Existing trading continues while new purchases and account sign-ups are paused.",
+      category: "maintenance",
+      severity: "warning",
+      target: "all",
+      publishedBy: actor,
+    });
+  } else if (
+    prevControls.maintenance_mode === "engaged" &&
+    nextControls.maintenance_mode !== "engaged"
+  ) {
+    for (const b of readGlobalIncidentBanners()) {
+      if (b.active && b.incidentId === "CTRL-MAINTENANCE-MODE") {
+        resolveGlobalIncidentBanner(b.id);
+      }
+    }
+  }
+}
+
 /** Test/demo helper — restore the seeded state. */
 export function resetConsoleStore() {
-  emit(seedState());
+  const prev = state.controls;
+  const seeded = seedState();
+  emit(seeded);
+  syncControlsToGovernance(prev, seeded.controls, "System");
 }
 
 /* ------------------------------------------------------------------ */
@@ -631,14 +701,17 @@ export function decideApproval(
   // Approved control actions execute immediately (the approval *is* the
   // execution gate for the two-operator set — see emergency-controls).
   const controlKey = parseControlAction(request.actionKey);
+  const prevControls = state.controls;
+  const nextControls =
+    controlKey && decision === "approve"
+      ? { ...state.controls, [controlKey]: "engaged" as const }
+      : state.controls;
   emit({
     ...state,
     approvals: state.approvals.map((a) =>
       a.id === id ? (controlKey && decision === "approve" ? { ...decided, status: "executed" as const, executedAt: t } : decided) : a,
     ),
-    controls: controlKey && decision === "approve"
-      ? { ...state.controls, [controlKey]: "engaged" as const }
-      : state.controls,
+    controls: nextControls,
     audit: [
       {
         id: uid("aud"),
@@ -658,6 +731,9 @@ export function decideApproval(
       ...state.audit,
     ],
   });
+  if (controlKey && decision === "approve") {
+    syncControlsToGovernance(prevControls, nextControls, approver.name, request.detail ?? request.actionLabel);
+  }
   return { ok: true, request: decided };
 }
 
@@ -806,9 +882,11 @@ export function setControl(
   by: OperatorRef,
   detail?: string,
 ) {
+  const prevControls = state.controls;
+  const nextControls = { ...state.controls, [key]: value };
   emit({
     ...state,
-    controls: { ...state.controls, [key]: value },
+    controls: nextControls,
     audit: pushAudit({
       actor: by.name,
       action: "console.operator_action",
@@ -817,6 +895,7 @@ export function setControl(
       detail: detail ?? `${key} → ${value}`,
     }),
   });
+  syncControlsToGovernance(prevControls, nextControls, by.name, detail);
 }
 
 /** Append an arbitrary console audit record (e.g. from screen-level flows). */

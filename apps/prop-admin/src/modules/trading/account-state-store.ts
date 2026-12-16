@@ -145,6 +145,14 @@ export function manualFailAccount(accountId: string, login: string, reason: stri
   emit();
 }
 
+export function syncAccountInterventionState(
+  accountId: string,
+  patch: AccountState,
+): void {
+  set(patch, accountId);
+  emit();
+}
+
 export function getAccountState(accountId: string): AccountState | undefined {
   return state[accountId];
 }

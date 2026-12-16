@@ -17,12 +17,15 @@ import { readFileSync, writeFileSync } from "node:fs";
 
 const FILE = process.env.STAGE_CHECK_FILE ?? "/tmp/pfaas-stage-check.json";
 let backing: Record<string, string> = {};
-try {
-  backing = JSON.parse(readFileSync(FILE, "utf8"));
-} catch {
-  backing = {};
+if (process.env.KEEP_STAGE_FILE === "1") {
+  try {
+    backing = JSON.parse(readFileSync(FILE, "utf8"));
+  } catch {
+    backing = {};
+  }
 }
 const flush = () => writeFileSync(FILE, JSON.stringify(backing));
+flush();
 
 function kv(prefix: string) {
   return {
@@ -81,7 +84,7 @@ console.log("1: fresh trader reads browsing");
 clearLifecycleLog();
 let s = stage.readTraderStageState();
 check("stage = browsing", s.stage === "browsing", s.stage);
-check("no facts yet", Object.values(s.facts).every((v) => v === false));
+check("no facts yet", Object.values(s.facts).every((v) => !v));
 check("banner meta = Browse challenges CTA", stage.stageMeta(s).cta.href === "/marketplace");
 
 /* ------------------------------------------------------------------ */

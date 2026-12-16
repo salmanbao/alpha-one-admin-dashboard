@@ -28,6 +28,7 @@ import { clearLifecycleLog } from "@pfaas/lifecycle";
 import {
   clearCrossAppEvents,
   clearHandoffSession,
+  resetAllCrossAppSharedStores,
   resetGlobalIncidentBanners,
 } from "@pfaas/platform-core";
 
@@ -111,6 +112,31 @@ const DEMO_STORES = [
   "challenge-templates",
   "affiliate-ib",
   "abandoned-checkouts",
+  // Sprint 1–4 migrated & persisted operational stores.
+  "trader-journal",
+  "account-interventions",
+  "team-roles",
+  "rule-versions",
+  "kyc-blacklist",
+  "payout-batches",
+  "trading-event-rules",
+  "book-routing-rules",
+  "broker-groups",
+  "accounting-invoices",
+  "crm-live-rules",
+  "vip-campaigns",
+  "channel-providers",
+  "support-sla",
+  "api-tokens",
+  "settings-webhooks",
+  "kyc-providers-list",
+  "group-management",
+  "banner-management",
+  "content-management",
+  "notifications-management",
+  "support-macros",
+  "add-account-draft",
+  "grid-layout",
 ] as const;
 
 /**
@@ -149,7 +175,7 @@ export function resetDemoState(): void {
   try {
     for (const s of DEMO_STORES) window.localStorage.removeItem(PREFIX + s);
     window.localStorage.removeItem("pfaas:auditSession");
-    // Standalone prop-admin stores & demo identity keys
+    // Standalone legacy & dynamic prop-admin keys
     window.localStorage.removeItem("pfaas:prop-admin:account-interventions:v1");
     window.localStorage.removeItem("pfaas:challenge-global-config");
     window.localStorage.removeItem("pfaas:demoUser");
@@ -158,6 +184,24 @@ export function resetDemoState(): void {
     window.localStorage.removeItem("pfaas:prop-admin:rule-versions:v1");
     window.localStorage.removeItem("pfaas:prop-admin:kyc-blacklist:v1");
     window.localStorage.removeItem("pfaas:prop-admin:trader-journal");
+    window.localStorage.removeItem("pfaas:prop-admin:support-macros:v1");
+    window.localStorage.removeItem("pfaas:add-account-draft");
+    // Clear dynamic tenant-scoped keys (support tickets, grid layouts, app configs, module settings)
+    const keysToRemove: string[] = [];
+    for (let i = 0; i < window.localStorage.length; i++) {
+      const k = window.localStorage.key(i);
+      if (
+        k &&
+        (k.startsWith("pfaas:demo:support-tickets:") ||
+          k.startsWith("pfaas:prop-admin:support-tickets:") ||
+          k.startsWith("pfaas:demo:grid-layout:") ||
+          k.startsWith("pfaas:app-config:") ||
+          k.startsWith("pfaas:prop-admin:module-settings:"))
+      ) {
+        keysToRemove.push(k);
+      }
+    }
+    for (const k of keysToRemove) window.localStorage.removeItem(k);
     // Legacy slot written before provisioning-operator-store declared its
     // bare id (the layer above already prefixes) — clear the orphan once.
     window.localStorage.removeItem("pfaas:demo:pfaas:demo:provisioning-ops");
@@ -166,6 +210,7 @@ export function resetDemoState(): void {
     clearHandoffSession();
     resetGlobalIncidentBanners();
     clearCrossAppEvents();
+    resetAllCrossAppSharedStores();
   } catch {
     /* ignore */
   }

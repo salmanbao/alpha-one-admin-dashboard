@@ -301,6 +301,7 @@ const ACCOUNT_DATA_TERRA_KEYS = [
   "terra.journal-entries",
   "terra.learning-progress",
   "terra.getting-started.v1",
+  "pfaas:demo:aml-cases",
 ];
 
 /** Shared lifecycle log key — wiped so the next signup does not inherit

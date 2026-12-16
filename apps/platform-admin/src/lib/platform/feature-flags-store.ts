@@ -29,6 +29,7 @@
 
 import { useSyncExternalStore } from "react";
 import { emitLifecycle } from "@pfaas/lifecycle";
+import { updatePlatformGovernance } from "@pfaas/platform-core";
 import { recordAudit } from "@/lib/platform/console-store";
 import { readTenants, updateTenant } from "@/lib/platform/tenant-store";
 import { getTenantAccounts } from "@/lib/platform/mock-data";
@@ -236,6 +237,10 @@ function applyOverride(flagId: string, tenantIds: string[], on: boolean): void {
 
 function persistFlags(next: FeatureFlag[]): void {
   writeRaw(next);
+  updatePlatformGovernance((g) => ({
+    ...g,
+    featureFlags: Object.fromEntries(next.map((f) => [f.id, f.enabled])),
+  }));
 }
 
 /**

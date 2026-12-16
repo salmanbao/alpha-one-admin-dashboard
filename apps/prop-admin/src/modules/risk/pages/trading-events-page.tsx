@@ -12,7 +12,12 @@
  */
 
 import { useState } from "react";
+import { z } from "zod";
 import { usePlatform } from "@/lib/platform/platform-context";
+import { loadDemoState, saveDemoState } from "@/lib/platform/demo-persistence";
+import { recordAudit } from "@/lib/audit";
+import { applyAccountIntervention } from "@/lib/account-interventions-store";
+import { manualFailAccount } from "@/modules/trading/account-state-store";
 import {
   getTradingEventRules,
   type TradingEventRule,
@@ -49,6 +54,62 @@ import {
 } from "lucide-react";
 
 type RuleType = "news" | "copy" | "inverse" | "weekend";
+type PageTab = RuleType | "violations";
+
+interface NewsViolationRow {
+  id: string;
+  accountId: string;
+  login: string;
+  traderName: string;
+  eventName: string;
+  symbol: string;
+  filledAt: string;
+  offsetSeconds: number;
+  profitUsd: number;
+  status: "pending" | "forgiven" | "profit_deducted" | "hard_breach";
+}
+
+const SEED_NEWS_VIOLATIONS: NewsViolationRow[] = [
+  {
+    id: "NV-401",
+    accountId: "acc-1",
+    login: "MT5-882041",
+    traderName: "Liam Smith",
+    eventName: "US Non-Farm Payrolls (NFP)",
+    symbol: "XAUUSD",
+    filledAt: "2026-12-04 13:30:18 UTC",
+    offsetSeconds: 18,
+    profitUsd: 1840,
+    status: "pending",
+  },
+  {
+    id: "NV-402",
+    accountId: "acc-2",
+    login: "MT5-882095",
+    traderName: "Olivia Garcia",
+    eventName: "US Core CPI YoY",
+    symbol: "EURUSD",
+    filledAt: "2026-12-10 13:29:12 UTC",
+    offsetSeconds: -48,
+    profitUsd: 920,
+    status: "pending",
+  },
+  {
+    id: "NV-403",
+    accountId: "acc-3",
+    login: "MT5-882112",
+    traderName: "Noah Chen",
+    eventName: "FOMC Rate Decision",
+    symbol: "NAS100",
+    filledAt: "2026-12-11 19:01:05 UTC",
+    offsetSeconds: 65,
+    profitUsd: 2450,
+    status: "pending",
+  },
+];
+
+const ruleRecordSchema = z.record(z.string(), z.any());
+const RULES_SLOT = "trading-event-rules";
 
 interface TabDef {
   value: RuleType;
@@ -103,57 +164,117 @@ function actionTone(
 }
 
 export function TradingEventsPage() {
-  const { runtime } = usePlatform();
+  const { runtime, user } = usePlatform();
   void runtime;
-  const [tab, setTab] = useState<RuleType>("news");
+  const actor = user?.name ?? "Risk Officer";
+  const [tab, setTab] = useState<PageTab>("news");
   const [selected, setSelected] = useState<
     { type: RuleType; id: string } | null
   >(null);
-  const [working, setWorking] = useState<Record<string, TradingEventRule>>({});
+  const [working, setWorking] = useState<Record<string, TradingEventRule>>(() =>
+    loadDemoState(RULES_SLOT, ruleRecordSchema, {}) as Record<string, TradingEventRule>,
+  );
+  const [violations, setViolations] = useState<NewsViolationRow[]>(SEED_NEWS_VIOLATIONS);
 
   const allRules = getTradingEventRules();
-  const baseRules = getTradingEventRules(tab);
-  // Overlay working state onto the seed rules so the table Switch
-  // visually reflects toggles. Previously the Switch read `checked={r.active}`
-  // from the static seed — toggling updated `working` state but the
-  // Switch visually bounced back to the seed value on next render.
-  const rules: TradingEventRule[] = baseRules.map((r) => working[r.id] ?? r);
   const activeRule = selected
     ? working[selected.id] ??
       allRules.find((r) => r.id === selected.id) ??
       null
     : null;
 
+  const persistWorking = (next: Record<string, TradingEventRule>) => {
+    setWorking(next);
+    saveDemoState(RULES_SLOT, next);
+  };
+
   const onRowClick = (r: TradingEventRule) => {
     setSelected({ type: r.type, id: r.id });
-    setWorking((w) => ({
-      ...w,
-      [r.id]: w[r.id] ?? { ...r },
-    }));
+    if (!working[r.id]) {
+      persistWorking({ ...working, [r.id]: { ...r } });
+    }
   };
 
   const updateField = (id: string, patch: Partial<TradingEventRule>) => {
-    setWorking((w) => ({
-      ...w,
-      [id]: {
-        ...(w[id] ?? allRules.find((r) => r.id === id)!),
-        ...patch,
-      },
-    }));
+    const base = working[id] ?? allRules.find((r) => r.id === id);
+    if (!base) return;
+    persistWorking({
+      ...working,
+      [id]: { ...base, ...patch },
+    });
   };
 
   const onActiveToggle = (r: TradingEventRule, checked: boolean) => {
     updateField(r.id, { active: checked });
+    recordAudit({
+      action: checked ? "Enabled trading event rule" : "Disabled trading event rule",
+      entity: "trading-event-rule",
+      entityId: r.id,
+      summary: `“${r.name}” set ${checked ? "active" : "inactive"}.`,
+      module: "risk",
+    });
     toast({
       title: checked ? "Rule enabled" : "Rule disabled",
-      description: `“${r.name}” is now ${checked ? "active" : "inactive"}.`,
+      description: `“${r.name}” is now ${checked ? "active" : "inactive"} (persisted).`,
     });
   };
 
   const onSave = (r: TradingEventRule) => {
+    persistWorking({ ...working, [r.id]: r });
+    recordAudit({
+      action: "Saved trading event rule",
+      entity: "trading-event-rule",
+      entityId: r.id,
+      summary: `Updated “${r.name}” (${r.severity} / ${r.action}).`,
+      module: "risk",
+    });
     toast({
       title: "Rule updated",
-      description: `“${r.name}” configuration saved successfully.`,
+      description: `“${r.name}” configuration persisted to storage.`,
+    });
+  };
+
+  const handleViolationDisposition = (
+    v: NewsViolationRow,
+    disposition: "forgiven" | "profit_deducted" | "hard_breach",
+  ) => {
+    setViolations((prev) =>
+      prev.map((row) => (row.id === v.id ? { ...row, status: disposition } : row)),
+    );
+    if (disposition === "profit_deducted") {
+      applyAccountIntervention({
+        accountId: v.accountId,
+        login: v.login,
+        currentPhase: "Funded",
+        type: "balance_adjust",
+        deltaUsd: -v.profitUsd,
+        reason: `News-trading profit deduction (${v.eventName}, ${v.symbol} filled ${v.offsetSeconds}s from release)`,
+        actor,
+      });
+    } else if (disposition === "hard_breach") {
+      manualFailAccount(
+        v.accountId,
+        v.login,
+        `Confirmed hard news-trading breach during ${v.eventName} (${v.symbol})`,
+      );
+    } else {
+      recordAudit({
+        action: "Forgave news-trading violation",
+        entity: "news-violation",
+        entityId: v.id,
+        summary: `${actor} forgave ${v.traderName} (${v.login}) for ${v.eventName}.`,
+        module: "risk",
+      });
+    }
+    toast({
+      title:
+        disposition === "forgiven"
+          ? "Violation Forgiven"
+          : disposition === "profit_deducted"
+            ? `Deducted $${v.profitUsd.toLocaleString()} Restricted Profit`
+            : "Hard Breach Confirmed",
+      description: `${v.traderName} (${v.login}) — ${v.eventName}.`,
+      variant: disposition === "hard_breach" ? "destructive" : "default",
     });
   };
 
@@ -241,19 +362,19 @@ export function TradingEventsPage() {
   ];
 
   const visibleActiveRule = activeRule && activeRule.type === tab ? activeRule : null;
-  const currentTab = TABS.find((t) => t.value === tab)!;
+  const pendingViolations = violations.filter((v) => v.status === "pending").length;
 
   return (
     <Page>
       <PageHeader
-        title="Trading Event Rules"
-        description="Configure detection for news, copy, inverse, and weekend trading events."
+        title="Trading Event Rules & News Violation Queue"
+        description="Configure persistent detection rules for news, copy, inverse, and weekend events, and adjudicate news-window violations."
         icon={Radio}
       />
       <PageContent>
         <Tabs
           value={tab}
-          onValueChange={(v) => setTab(v as RuleType)}
+          onValueChange={(v) => setTab(v as PageTab)}
           className="w-full"
         >
           <TabsList className="flex flex-wrap justify-start">
@@ -263,13 +384,17 @@ export function TradingEventsPage() {
                 {t.label}
               </TabsTrigger>
             ))}
+            <TabsTrigger value="violations" className="gap-1">
+              <ShieldAlert className="h-3.5 w-3.5" />
+              News-Trading Violation Queue ({pendingViolations})
+            </TabsTrigger>
           </TabsList>
 
           {TABS.map((t) => (
             <TabsContent key={t.value} value={t.value}>
               <RuleTabContent
                 description={t.description}
-                rules={getTradingEventRules(t.value)}
+                rules={getTradingEventRules(t.value).map((r) => working[r.id] ?? r)}
                 columns={columns}
                 onRowClick={onRowClick}
                 activeRule={t.value === tab ? visibleActiveRule : null}
@@ -279,6 +404,83 @@ export function TradingEventsPage() {
               />
             </TabsContent>
           ))}
+
+          <TabsContent value="violations">
+            <div className="space-y-3 rounded-lg border bg-card p-4">
+              <div>
+                <h2 className="text-sm font-semibold">News-Trading Violation Review Queue</h2>
+                <p className="text-xs text-muted-foreground">
+                  Adjudicate fills executed inside ±2 minute restricted macro release windows: forgive, deduct restricted profit, or confirm a hard breach.
+                </p>
+              </div>
+              <div className="space-y-2.5">
+                {violations.map((v) => (
+                  <div
+                    key={v.id}
+                    className="flex flex-col gap-3 rounded-lg border bg-background p-3.5 lg:flex-row lg:items-center lg:justify-between"
+                  >
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-mono text-xs font-bold">{v.id}</span>
+                        <span className="text-sm font-semibold">{v.traderName}</span>
+                        <span className="font-mono text-xs text-muted-foreground">{v.login}</span>
+                        <StatusBadge
+                          tone={
+                            v.status === "forgiven"
+                              ? "success"
+                              : v.status === "hard_breach"
+                                ? "danger"
+                                : v.status === "profit_deducted"
+                                  ? "info"
+                                  : "warning"
+                          }
+                          className="capitalize"
+                        >
+                          {v.status.replace("_", " ")}
+                        </StatusBadge>
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        <strong className="text-foreground">{v.eventName}</strong> · {v.symbol} filled at{" "}
+                        <span className="font-mono">{v.filledAt}</span> ({v.offsetSeconds > 0 ? `+${v.offsetSeconds}s` : `${v.offsetSeconds}s`} from release) · Window Profit:{" "}
+                        <strong className="text-emerald-600 dark:text-emerald-400">
+                          +${v.profitUsd.toLocaleString()}
+                        </strong>
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-7 text-xs"
+                        disabled={v.status !== "pending"}
+                        onClick={() => handleViolationDisposition(v, "forgiven")}
+                      >
+                        Forgive
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        className="h-7 text-xs"
+                        disabled={v.status !== "pending"}
+                        onClick={() => handleViolationDisposition(v, "profit_deducted")}
+                      >
+                        Deduct ${v.profitUsd.toLocaleString()} Profit
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="destructive"
+                        className="h-7 text-xs"
+                        disabled={v.status !== "pending"}
+                        onClick={() => handleViolationDisposition(v, "hard_breach")}
+                      >
+                        Confirm Hard Breach
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </TabsContent>
         </Tabs>
       </PageContent>
     </Page>

@@ -112,6 +112,27 @@ export function toggleProvider(id: string, connected: boolean) {
   PROVIDERS = PROVIDERS.map(x => x.id === id ? { ...x, status: connected ? "connected" : "disconnected", health: connected ? "ok" : "down" } : x);
   persist();
 }
+export function addProvider(input: { name: string; channel: Channel; credsRef: string }): ProviderConfig {
+  const rec: ProviderConfig = {
+    id: `prov-${Date.now().toString(36)}`,
+    name: input.name.trim(),
+    channel: input.channel,
+    kind: input.channel === "in-app" ? "custom" : input.channel,
+    status: "connected",
+    health: "ok",
+    apiVersion: "v1",
+    lastCheck: now(),
+    credsRef: input.credsRef.trim() || `vault/${input.channel}/custom`,
+    senderPool: [],
+    defaultSender: `${input.name.trim().toLowerCase().replace(/\s+/g, "-")}@alphaone.io`,
+    costPerUnit: 0.0005,
+    dailyCap: 25000,
+    usedToday: 0,
+  };
+  PROVIDERS = [rec, ...PROVIDERS];
+  persist();
+  return rec;
+}
 
 export function listSenders() { return SENDERS; }
 export function listWhatsAppTemplates() { return TEMPLATES; }

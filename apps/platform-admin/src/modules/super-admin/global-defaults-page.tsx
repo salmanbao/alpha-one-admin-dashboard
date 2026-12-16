@@ -15,6 +15,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { toast } from "@/hooks/use-toast";
+import { updatePlatformGovernance } from "@pfaas/platform-core";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { recordAudit } from "@/lib/platform/console-store";
 import { Save, RotateCcw, Target, Settings2, Lock, Unlock, Search } from "lucide-react";
@@ -35,7 +36,7 @@ interface DefaultSetting {
 const STORAGE_KEY = "pfaas:platform-admin:global-defaults";
 
 const defaults: DefaultSetting[] = [
-  { id: "d1", category: "Tenant", name: "Default plan", value: "scale", type: "select", options: ["starter", "scale", "enterprise"], description: "Plan assigned to new tenants by default." },
+  { id: "d1", category: "Tenant", name: "Default plan", value: "scale", type: "select", options: ["starter", "growth", "scale", "enterprise"], description: "Plan assigned to new tenants by default." },
   { id: "d2", category: "Tenant", name: "Default currency", value: "USD", type: "select", options: ["USD", "EUR", "GBP", "AED", "JPY"], description: "Currency assigned to new tenants." },
   { id: "d3", category: "Tenant", name: "Default timezone", value: "UTC", type: "text", description: "Timezone for new tenants." },
   { id: "d4", category: "Trading", name: "Default leverage", value: "1:100", type: "text", description: "Default leverage for new trading accounts." },
@@ -152,6 +153,20 @@ export function GlobalDefaultsPage() {
     } catch {
       /* ignore storage quota */
     }
+    const rawPlan = next.d1?.value ?? "scale";
+    const defaultPlan: "starter" | "growth" | "scale" | "enterprise" =
+      rawPlan === "starter" || rawPlan === "growth" || rawPlan === "scale" || rawPlan === "enterprise"
+        ? rawPlan
+        : "scale";
+    updatePlatformGovernance((g) => ({
+      ...g,
+      globalDefaults: {
+        requireAdmin2fa: next.d11?.toggle ?? true,
+        maxDailyDrawdownPct: Number(next.d6?.value) || 5,
+        minPayoutUsd: Number(next.d8?.value) || 50,
+        defaultPlan,
+      },
+    }));
   };
 
   const handleSave = () => {

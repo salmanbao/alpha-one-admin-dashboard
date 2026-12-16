@@ -6,7 +6,9 @@
  * telemetry and strict rotation. Never-expiry requires a warning.
  */
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
+import { z } from "zod";
+import { loadDemoState, saveDemoState } from "@/lib/platform/demo-persistence";
 import { Page, PageHeader, PageContent } from "@/components/platform/page";
 import { DataTable, type Column } from "@/components/platform/data-table";
 import { StatusBadge } from "@/components/platform/status";
@@ -57,8 +59,11 @@ const gen=()=>`pfaas_${Math.random().toString(36).slice(2,14)}${Math.random().to
 
 function Spark({ data }:{data:number[]}){ const m=Math.max(...data,1); const pts=data.map((v,i)=>`${(i/(data.length-1))*80},${18-(v/m)*16}`).join(" "); return <svg viewBox="0 0 80 20" className="h-5 w-20"><polyline points={pts} fill="none" stroke="hsl(var(--primary))" strokeWidth="1.5" /></svg>; }
 
+const TOKENS_SLOT = "api-tokens";
+const tokensSchema = z.array(z.any()) as unknown as z.ZodType<Token[]>;
+
 export function TokenManagementPage() {
-  const [rows,setRows]=useState<Token[]>(TOKENS);
+  const [rows,setRows]=useState<Token[]>(() => loadDemoState(TOKENS_SLOT, tokensSchema, TOKENS));
   const [detail,setDetail]=useState<Token|null>(null);
   const [editScopes,setEditScopes]=useState<Token|null>(null);
   const [createOpen,setCreateOpen]=useState(false);
@@ -70,7 +75,7 @@ export function TokenManagementPage() {
   const [cName,setCName]=useState(""); const [cScopes,setCScopes]=useState<string[]>(SCOPE_GROUPS.flatMap(g=>g.scopes.filter(s=>!s.write).map(s=>s.id)));
   const [cExpiry,setCExpiry]=useState<"30"|"90"|"365"|"never">("90"); const [cIps,setCIps]=useState(""); const [cIpErr,setCIpErr]=useState("");
 
-  const commit=(n:Token[])=>{ setRows(n); };
+  const commit=(n:Token[])=>{ saveDemoState(TOKENS_SLOT, n); setRows(n); };
   const patch=(id:string,p:Partial<Token>)=>commit(rows.map(t=>t.id===id?{...t,...p}:t));
   const tok=(id:string)=>rows.find(t=>t.id===id);
 

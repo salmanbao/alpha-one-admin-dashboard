@@ -13,9 +13,12 @@ import {
   ChevronLeft,
   ChevronRight,
   Download,
+  ExternalLink,
   Gauge,
+  Image as ImageIcon,
   ListChecks,
   Pencil,
+  Play,
   Plus,
   RotateCcw,
   Search,
@@ -527,56 +530,97 @@ export function RiskDashboardPage() {
               Account {active.id} is currently 100% flat with zero open market exposure.
             </p>
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Symbol</TableHead>
-                  <TableHead>Side</TableHead>
-                  <TableHead>Lots</TableHead>
-                  <TableHead>SL Distance</TableHead>
-                  <TableHead>Stop-Out Risk</TableHead>
-                  <TableHead>Margin Used</TableHead>
-                  <TableHead className="text-right">Floating P&amp;L</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
+            <>
+              <div className="hidden md:block">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Symbol</TableHead>
+                      <TableHead>Side</TableHead>
+                      <TableHead>Lots</TableHead>
+                      <TableHead>SL Distance</TableHead>
+                      <TableHead>Stop-Out Risk</TableHead>
+                      <TableHead>Margin Used</TableHead>
+                      <TableHead className="text-right">Floating P&amp;L</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {positionRisks.map(({ pos, metrics }) => (
+                      <TableRow key={pos.id}>
+                        <TableCell className="font-mono font-semibold">{pos.symbol}</TableCell>
+                        <TableCell>
+                          <span
+                            className={`text-xs font-semibold ${
+                              pos.side === "BUY"
+                                ? "text-emerald-700 dark:text-emerald-400"
+                                : "text-destructive"
+                            }`}
+                          >
+                            {pos.side}
+                          </span>
+                        </TableCell>
+                        <TableCell className="font-mono tabular-nums">{pos.lots.toFixed(2)}</TableCell>
+                        <TableCell className="font-mono text-xs tabular-nums">
+                          {pos.stopLoss > 0 ? `${metrics.slPips} pips` : "No SL"}
+                        </TableCell>
+                        <TableCell className="font-mono text-xs tabular-nums">
+                          {pos.stopLoss > 0 ? formatUsd(metrics.riskUsd) : "Uncapped"}
+                        </TableCell>
+                        <TableCell className="font-mono text-xs tabular-nums">
+                          {formatUsd(metrics.marginRequiredUsd)}
+                        </TableCell>
+                        <TableCell
+                          className={`text-right font-mono font-semibold tabular-nums ${
+                            pos.unrealizedPnl >= 0
+                              ? "text-emerald-700 dark:text-emerald-400"
+                              : "text-destructive"
+                          }`}
+                        >
+                          {formatUsd(pos.unrealizedPnl, true)}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+              <div className="space-y-3 md:hidden">
                 {positionRisks.map(({ pos, metrics }) => (
-                  <TableRow key={pos.id}>
-                    <TableCell className="font-mono font-semibold">{pos.symbol}</TableCell>
-                    <TableCell>
+                  <div
+                    key={pos.id}
+                    className="space-y-2 rounded-xl border border-border/80 bg-muted/20 p-3.5 text-xs"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono text-sm font-semibold">{pos.symbol}</span>
+                        <span
+                          className={`font-semibold ${
+                            pos.side === "BUY"
+                              ? "text-emerald-700 dark:text-emerald-400"
+                              : "text-destructive"
+                          }`}
+                        >
+                          {pos.side} {pos.lots.toFixed(2)}L
+                        </span>
+                      </div>
                       <span
-                        className={`text-xs font-semibold ${
-                          pos.side === "BUY"
+                        className={`font-mono text-sm font-semibold tabular-nums ${
+                          pos.unrealizedPnl >= 0
                             ? "text-emerald-700 dark:text-emerald-400"
                             : "text-destructive"
                         }`}
                       >
-                        {pos.side}
+                        {formatUsd(pos.unrealizedPnl, true)}
                       </span>
-                    </TableCell>
-                    <TableCell className="font-mono tabular-nums">{pos.lots.toFixed(2)}</TableCell>
-                    <TableCell className="font-mono text-xs tabular-nums">
-                      {pos.stopLoss > 0 ? `${metrics.slPips} pips` : "No SL"}
-                    </TableCell>
-                    <TableCell className="font-mono text-xs tabular-nums">
-                      {pos.stopLoss > 0 ? formatUsd(metrics.riskUsd) : "Uncapped"}
-                    </TableCell>
-                    <TableCell className="font-mono text-xs tabular-nums">
-                      {formatUsd(metrics.marginRequiredUsd)}
-                    </TableCell>
-                    <TableCell
-                      className={`text-right font-mono font-semibold tabular-nums ${
-                        pos.unrealizedPnl >= 0
-                          ? "text-emerald-700 dark:text-emerald-400"
-                          : "text-destructive"
-                      }`}
-                    >
-                      {formatUsd(pos.unrealizedPnl, true)}
-                    </TableCell>
-                  </TableRow>
+                    </div>
+                    <div className="grid grid-cols-3 gap-2 font-mono text-[11px] text-muted-foreground tabular-nums">
+                      <div>SL: {pos.stopLoss > 0 ? `${metrics.slPips}p` : "None"}</div>
+                      <div>Risk: {pos.stopLoss > 0 ? formatUsd(metrics.riskUsd) : "Uncapped"}</div>
+                      <div className="text-right">Margin: {formatUsd(metrics.marginRequiredUsd)}</div>
+                    </div>
+                  </div>
                 ))}
-              </TableBody>
-            </Table>
+              </div>
+            </>
           )}
         </CardContent>
       </Card>
@@ -1281,6 +1325,15 @@ export function EconomicCalendarPage() {
   );
 }
 
+const MISTAKE_TAG_OPTIONS = [
+  "Early Exit",
+  "Moved SL",
+  "Revenge Trade",
+  "Oversized",
+  "News Spike",
+  "FOMO",
+] as const;
+
 function JournalComposeCard({
   activeAccountId,
   prefillTrade,
@@ -1310,6 +1363,8 @@ function JournalComposeCard({
   const [setup, setSetup] = useState(prefillTrade?.setupTag ?? "London Break & Retest");
   const [emotion, setEmotion] = useState<JournalEntry["emotion"]>("Calm & Disciplined");
   const [followedPlan, setFollowedPlan] = useState(true);
+  const [mistakeTags, setMistakeTags] = useState<string[]>([]);
+  const [screenshotDataUrl, setScreenshotDataUrl] = useState<string | undefined>(undefined);
   const [rResult, setRResult] = useState(
     prefillTrade ? String(prefillTrade.rMultiple ?? 1.5) : "1.5",
   );
@@ -1320,6 +1375,24 @@ function JournalComposeCard({
       : "",
   );
   const [lesson, setLesson] = useState("");
+
+  const toggleMistakeTag = (tag: string) => {
+    setMistakeTags((prev) =>
+      prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag],
+    );
+  };
+
+  const handleScreenshotChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      if (typeof ev.target?.result === "string") {
+        setScreenshotDataUrl(ev.target.result);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
@@ -1335,6 +1408,8 @@ function JournalComposeCard({
       setup,
       emotion,
       followedPlan,
+      mistakeTags: mistakeTags.length > 0 ? mistakeTags : undefined,
+      screenshotDataUrl,
       rResult: Number(rResult) || 0,
       pnlUsd: Number(pnlUsd) || 0,
       notes: notes.trim() || "Reviewed structure and risk execution.",
@@ -1344,6 +1419,8 @@ function JournalComposeCard({
     setTitle("");
     setNotes("");
     setLesson("");
+    setMistakeTags([]);
+    setScreenshotDataUrl(undefined);
     toast({ title: "Journal entry saved" });
   };
 
@@ -1439,6 +1516,55 @@ function JournalComposeCard({
               Followed Trading Plan Checklist
             </Label>
           </div>
+          <div className="space-y-1.5">
+            <Label className="text-xs">Mistake Tags (Optional)</Label>
+            <div className="flex flex-wrap gap-1.5">
+              {MISTAKE_TAG_OPTIONS.map((tag) => {
+                const selected = mistakeTags.includes(tag);
+                return (
+                  <button
+                    key={tag}
+                    type="button"
+                    onClick={() => toggleMistakeTag(tag)}
+                    className={`rounded-md border px-2 py-0.5 text-[11px] font-medium transition ${
+                      selected
+                        ? "border-destructive bg-destructive/15 text-destructive"
+                        : "border-border text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    {tag}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor="jrn-shot" className="text-xs">
+              Chart Screenshot (Optional)
+            </Label>
+            <Input
+              id="jrn-shot"
+              type="file"
+              accept="image/*"
+              className="text-xs"
+              onChange={handleScreenshotChange}
+            />
+            {screenshotDataUrl ? (
+              <div className="flex items-center justify-between rounded bg-muted/40 px-2 py-1 text-[11px]">
+                <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400">
+                  <ImageIcon className="h-3 w-3" />
+                  Screenshot attached
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setScreenshotDataUrl(undefined)}
+                  className="text-muted-foreground hover:text-foreground"
+                >
+                  Clear
+                </button>
+              </div>
+            ) : null}
+          </div>
           <div className="space-y-1">
             <Label htmlFor="jrn-notes">Execution Notes</Label>
             <Textarea
@@ -1476,6 +1602,7 @@ export function TradingJournalPage() {
 
   const [searchQuery, setSearchQuery] = useState("");
   const [adherenceFilter, setAdherenceFilter] = useState<"ALL" | "followed" | "deviation">("ALL");
+  const [accountScope, setAccountScope] = useState<"active" | "all">("all");
 
   const [editingEntry, setEditingEntry] = useState<JournalEntry | null>(null);
   const [editTitle, setEditTitle] = useState("");
@@ -1503,12 +1630,17 @@ export function TradingJournalPage() {
     setEditingEntry(null);
   };
 
-  const filteredJournal = store.journal.filter((entry) => {
+  const scopedJournal =
+    accountScope === "active"
+      ? store.journal.filter((entry) => entry.accountId === active.id)
+      : store.journal;
+
+  const filteredJournal = scopedJournal.filter((entry) => {
     if (adherenceFilter === "followed" && !entry.followedPlan) return false;
     if (adherenceFilter === "deviation" && entry.followedPlan) return false;
     if (searchQuery.trim()) {
       const q = searchQuery.trim().toLowerCase();
-      return `${entry.title} ${entry.symbol} ${entry.setup} ${entry.notes}`
+      return `${entry.title} ${entry.symbol} ${entry.setup} ${entry.notes} ${(entry.mistakeTags ?? []).join(" ")}`
         .toLowerCase()
         .includes(q);
     }
@@ -1561,11 +1693,35 @@ export function TradingJournalPage() {
               <div className="relative flex-1">
                 <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
                 <Input
-                  placeholder="Search journal entries by symbol, setup, or keyword..."
+                  placeholder="Search journal entries by symbol, setup, mistake tag..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   className="pl-8"
                 />
+              </div>
+              <div className="inline-flex rounded-lg border border-border bg-muted/40 p-0.5 text-xs">
+                <button
+                  type="button"
+                  onClick={() => setAccountScope("active")}
+                  className={`rounded-md px-2.5 py-1 font-medium transition ${
+                    accountScope === "active"
+                      ? "bg-background text-foreground shadow-xs"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  Active ({active.id})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAccountScope("all")}
+                  className={`rounded-md px-2.5 py-1 font-medium transition ${
+                    accountScope === "all"
+                      ? "bg-background text-foreground shadow-xs"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  All Accounts
+                </button>
               </div>
               <div className="flex flex-wrap gap-1.5">
                 {(
@@ -1654,11 +1810,43 @@ export function TradingJournalPage() {
                     </Button>
                   </div>
                 </CardHeader>
-                <CardContent className="space-y-2 text-sm">
+                <CardContent className="space-y-2.5 text-sm">
+                  {entry.mistakeTags && entry.mistakeTags.length > 0 ? (
+                    <div className="flex flex-wrap gap-1.5">
+                      {entry.mistakeTags.map((tag) => (
+                        <Badge key={tag} variant="destructive" className="text-[10px]">
+                          {tag}
+                        </Badge>
+                      ))}
+                    </div>
+                  ) : null}
                   <p className="text-muted-foreground">{entry.notes}</p>
+                  {entry.screenshotDataUrl ? (
+                    <img
+                      src={entry.screenshotDataUrl}
+                      alt={`Chart snapshot for ${entry.title}`}
+                      className="max-h-48 w-full rounded-lg border border-border object-cover"
+                    />
+                  ) : null}
                   <div className="rounded-lg bg-muted/40 px-3 py-2 text-xs">
                     <strong>Lesson:</strong> {entry.lesson}
                   </div>
+                  {entry.tradeId ? (
+                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                      <Button variant="outline" size="sm" className="h-7 text-xs" asChild>
+                        <Link href={`/trade-detail?id=${entry.tradeId}`}>
+                          <ExternalLink className="mr-1 h-3 w-3" />
+                          Trade Detail ({entry.tradeId})
+                        </Link>
+                      </Button>
+                      <Button variant="outline" size="sm" className="h-7 text-xs" asChild>
+                        <Link href={`/trade-replay?id=${entry.tradeId}`}>
+                          <Play className="mr-1 h-3 w-3" />
+                          Replay 20-Bar OHLC
+                        </Link>
+                      </Button>
+                    </div>
+                  ) : null}
                 </CardContent>
               </Card>
             ))

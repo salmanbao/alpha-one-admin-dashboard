@@ -787,8 +787,9 @@ const INITIAL_TEAM_ROLES_STATE: TeamRolesStoreState = {
 /* Persistence & Platform Admin Synchronization                        */
 /* ------------------------------------------------------------------ */
 
-const STORAGE_KEY = "pfaas:prop:team-roles:v1";
-const PLATFORM_ROLES_KEY = "pfaas_platform_prop_firm_roles_v1";
+const STORAGE_KEY = "pfaas:demo:team-roles";
+const PLATFORM_ROLES_KEY = "pfaas:demo:prop-firm-roles:v1";
+const PLATFORM_ROLE_ASSIGNMENTS_KEY = "pfaas:demo:prop-firm-role-assignments:v1";
 const EVENT_NAME = "pfaas:prop:team-roles-updated";
 
 export function mergePlatformRoles(
@@ -856,9 +857,14 @@ let cachedSnapshot: TeamRolesStoreState = INITIAL_TEAM_ROLES_STATE;
 function readStoreState(): TeamRolesStoreState {
   if (typeof window === "undefined") return INITIAL_TEAM_ROLES_STATE;
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    const platformRolesRaw = window.localStorage.getItem(PLATFORM_ROLES_KEY);
-    const compositeKey = `${raw ?? "__init__"}::${platformRolesRaw ?? "__none__"}`;
+    const raw =
+      window.localStorage.getItem(STORAGE_KEY) ??
+      window.localStorage.getItem("pfaas:prop:team-roles:v1");
+    const platformRolesRaw =
+      window.localStorage.getItem(PLATFORM_ROLES_KEY) ??
+      window.localStorage.getItem("pfaas_platform_prop_firm_roles_v1");
+    const assignmentsRaw = window.localStorage.getItem(PLATFORM_ROLE_ASSIGNMENTS_KEY);
+    const compositeKey = `${raw ?? "__init__"}::${platformRolesRaw ?? "__none__"}::${assignmentsRaw ?? "__none__"}`;
     if (cachedSnapshotKey === compositeKey) {
       return cachedSnapshot;
     }

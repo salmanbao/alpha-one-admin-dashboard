@@ -186,8 +186,7 @@ export function EquityFloorChart({
 }) {
   const { equity, floor } = useMemo(
     () => equityFloorSeries(snapshot, days, trading),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- trading object identity changes per store read; the series is cheap and deterministic
-    [snapshot, days, trading.closedTrades, trading.positions, trading.realizedByAccount],
+    [snapshot, days, trading],
   );
   const typeLabel = DRAWDOWN_TYPE_LABEL[snapshot.config.drawdownType];
   if (equity.length < 2) return null;

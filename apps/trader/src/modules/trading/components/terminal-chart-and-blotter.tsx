@@ -76,6 +76,7 @@ export function InteractiveTerminalChart({
   stopLoss,
   takeProfit,
   timeframe,
+  openPositions = [],
   onTimeframeChange,
   onDragLevel,
 }: {
@@ -87,6 +88,7 @@ export function InteractiveTerminalChart({
   stopLoss: number;
   takeProfit: number;
   timeframe: TerminalTimeframe;
+  openPositions?: OpenPosition[];
   onTimeframeChange: (tf: TerminalTimeframe) => void;
   onDragLevel: (line: "entry" | "sl" | "tp", nextPrice: number) => void;
 }) {
@@ -102,20 +104,37 @@ export function InteractiveTerminalChart({
   const entry = entryOverride && entryOverride > 0 ? entryOverride : livePrice;
   const tfMult = TIMEFRAME_MULT[timeframe];
 
-  const candles = useMemo(() => {
+  // Lock historical anchor per symbol+timeframe so ticking quotes only animate the final live candle
+  const seriesKey = `${symbol}:${timeframe}`;
+  const [anchor, setAnchor] = useState<{ key: string; price: number }>({
+    key: seriesKey,
+    price: livePrice,
+  });
+  if (anchor.key !== seriesKey) {
+    setAnchor({ key: seriesKey, price: livePrice });
+  }
+  const anchorPrice = anchor.key === seriesKey ? anchor.price : livePrice;
+
+  const baseCandles = useMemo(() => {
     const seedOffset =
       symbol.split("").reduce((s, ch) => s + ch.charCodeAt(0), 0) +
       timeframe.split("").reduce((s, ch) => s + ch.charCodeAt(0) * 3, 0);
     const count = 24;
     const pts: Array<{ o: number; h: number; l: number; c: number; v: number }> = [];
-    let prev = livePrice - pip * 20 * tfMult;
-    for (let i = 0; i < count; i += 1) {
-      const wave =
+    // Compute deterministic offsets backwards from anchorPrice so bar 23 opens near anchorPrice
+    const rawWaves: number[] = [];
+    for (let i = 0; i < count - 1; i += 1) {
+      rawWaves.push(
         (Math.sin((i + seedOffset) * 0.68) * 11 + Math.cos((i + seedOffset) * 0.27) * 5 + 0.9) *
-        pip *
-        tfMult;
+          pip *
+          tfMult,
+      );
+    }
+    const totalDrift = rawWaves.reduce((sum, w) => sum + w, 0);
+    let prev = anchorPrice - totalDrift;
+    for (let i = 0; i < count - 1; i += 1) {
       const o = prev;
-      const c = i === count - 1 ? livePrice : o + wave;
+      const c = o + rawWaves[i];
       const wickHi = (Math.abs(Math.cos(i * 1.3 + seedOffset)) * 6 + 2.5) * pip * tfMult;
       const wickLo = (Math.abs(Math.sin(i * 1.1 + seedOffset)) * 6 + 2.5) * pip * tfMult;
       const h = Math.max(o, c) + wickHi;
@@ -124,8 +143,26 @@ export function InteractiveTerminalChart({
       pts.push({ o, h, l, c, v });
       prev = c;
     }
-    return pts;
-  }, [livePrice, pip, symbol, tfMult, timeframe]);
+    return { pts, lastOpen: prev };
+  }, [anchorPrice, pip, symbol, tfMult, timeframe]);
+
+  const candles = useMemo(() => {
+    const lastOpen = baseCandles.lastOpen;
+    const liveWick = 2.5 * pip * tfMult;
+    const liveCandle = {
+      o: lastOpen,
+      c: livePrice,
+      h: Math.max(lastOpen, livePrice) + liveWick,
+      l: Math.min(lastOpen, livePrice) - liveWick,
+      v: 195,
+    };
+    return [...baseCandles.pts, liveCandle];
+  }, [baseCandles, livePrice, pip, tfMult]);
+
+  const symbolOpenPositions = useMemo(
+    () => openPositions.filter((p) => p.symbol === symbol),
+    [openPositions, symbol],
+  );
 
   const closes = useMemo(() => candles.map((c) => c.c), [candles]);
   const ema20 = useMemo(() => computeEma(closes, 7), [closes]);
@@ -146,6 +183,11 @@ export function InteractiveTerminalChart({
     entry,
     ...(stopLoss > 0 ? [stopLoss] : []),
     ...(takeProfit > 0 ? [takeProfit] : []),
+    ...symbolOpenPositions.flatMap((p) => [
+      p.openPrice,
+      ...(p.stopLoss > 0 ? [p.stopLoss] : []),
+      ...(p.takeProfit > 0 ? [p.takeProfit] : []),
+    ]),
   ];
   const minP = Math.min(...prices) - pip * 3 * tfMult;
   const maxP = Math.max(...prices) + pip * 3 * tfMult;
@@ -247,7 +289,7 @@ export function InteractiveTerminalChart({
       <svg
         ref={svgRef}
         viewBox="0 0 640 224"
-        className={`h-56 w-full select-none overflow-visible ${dragging ? "cursor-ns-resize" : ""}`}
+        className={`h-56 w-full touch-none select-none overflow-visible ${dragging ? "cursor-ns-resize" : ""}`}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
         onPointerLeave={handlePointerUp}
@@ -322,6 +364,53 @@ export function InteractiveTerminalChart({
             points={toPolyline(vwap)}
           />
         ) : null}
+
+        {/* Open Position Entry / SL / TP Overlay Lines */}
+        {symbolOpenPositions.map((pos) => (
+          <g key={`pos-overlay-${pos.id}`} opacity="0.85">
+            <line
+              x1="58"
+              x2="560"
+              y1={yOf(pos.openPrice)}
+              y2={yOf(pos.openPrice)}
+              stroke="#0284c7"
+              strokeWidth="1.25"
+              strokeDasharray="6 3"
+            />
+            <text
+              x="442"
+              y={yOf(pos.openPrice) - 3}
+              fill="#0284c7"
+              fontSize="8"
+              fontWeight="700"
+              fontFamily="monospace"
+            >
+              POS {pos.side} {pos.lots}L @ {pos.openPrice.toFixed(dec)}
+            </text>
+            {pos.stopLoss > 0 ? (
+              <line
+                x1="58"
+                x2="560"
+                y1={yOf(pos.stopLoss)}
+                y2={yOf(pos.stopLoss)}
+                stroke="#e11d48"
+                strokeWidth="1"
+                strokeDasharray="2 3"
+              />
+            ) : null}
+            {pos.takeProfit > 0 ? (
+              <line
+                x1="58"
+                x2="560"
+                y1={yOf(pos.takeProfit)}
+                y2={yOf(pos.takeProfit)}
+                stroke="#16a34a"
+                strokeWidth="1"
+                strokeDasharray="2 3"
+              />
+            ) : null}
+          </g>
+        ))}
 
         {/* Draggable TP Line */}
         {takeProfit > 0 ? (

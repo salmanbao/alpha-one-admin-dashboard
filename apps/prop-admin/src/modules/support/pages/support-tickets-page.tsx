@@ -6,9 +6,28 @@
  * per tenant in localStorage, and logs operator actions to the audit trail.
  */
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { emitLifecycle } from "@pfaas/lifecycle";
+import {
+  buildCrossAppHandoffUrl,
+  createSharedSupportTicket,
+  getSharedSupportTicketsVersion,
+  getTraderPortalBaseUrl,
+  listSharedSupportTickets,
+  replySharedSupportTicket,
+  subscribeSharedSupportTickets,
+  updateSharedSupportTicketStatus,
+  upsertSharedPromoCoupon,
+} from "@pfaas/platform-core";
 import { usePlatform } from "@/lib/platform/platform-context";
-import { getTenantTickets, getTenantTraders } from "@/lib/platform/mock-data";
+import {
+  getTenantTickets,
+  getTenantTraders,
+  getTraderAccounts,
+  getTraderPayouts,
+} from "@/lib/platform/mock-data";
+import { getAppeals } from "@/lib/appeals-store";
+import { startImpersonation } from "@/lib/platform/impersonation";
 import {
   computeSupportTicketStats,
   type SupportTicketPriority,
@@ -18,7 +37,7 @@ import { exportToCsv } from "@/lib/platform/export-utils";
 import { recordAudit } from "@/lib/audit";
 import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
 import { DataTable, type Column } from "@/components/platform/data-table";
-import { StatusBadge } from "@/components/platform/status";
+import { StatusBadge, formatCurrency } from "@/components/platform/status";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -39,6 +58,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { toast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import {
@@ -47,16 +73,21 @@ import {
   Clock,
   Download,
   ExternalLink,
+  Gift,
   Headphones,
   MessageSquare,
   Plus,
   Send,
+  ShieldCheck,
+  Sliders,
+  StickyNote,
+  UserCheck,
 } from "lucide-react";
 
 interface TicketMessage {
   id: string;
   author: string;
-  role: "trader" | "agent" | "system";
+  role: "trader" | "agent" | "system" | "internal";
   body: string;
   createdAt: string;
 }
@@ -71,6 +102,7 @@ interface SupportTicketItem {
   traderName: string;
   createdAt: string;
   updatedAt: string;
+  sharedFromTrader?: boolean;
   messages: TicketMessage[];
 }
 
@@ -111,7 +143,7 @@ const PRIORITY_TONE: Record<SupportTicketPriority, "danger" | "warning" | "info"
 };
 
 function storageKeyFor(tid: string): string {
-  return `pfaas:prop-admin:support-tickets:v1:${tid}`;
+  return `pfaas:demo:support-tickets:${tid}`;
 }
 
 function normalizePriority(raw: string): SupportTicketPriority {
@@ -240,7 +272,9 @@ function buildSeedTickets(tid: string): SupportTicketItem[] {
 function loadTickets(tid: string): SupportTicketItem[] {
   if (typeof window !== "undefined") {
     try {
-      const saved = window.localStorage.getItem(storageKeyFor(tid));
+      const saved =
+        window.localStorage.getItem(storageKeyFor(tid)) ??
+        window.localStorage.getItem(`pfaas:prop-admin:support-tickets:v1:${tid}`);
       if (saved) {
         const parsed = JSON.parse(saved) as SupportTicketItem[];
         if (Array.isArray(parsed) && parsed.length > 0) {
@@ -255,18 +289,25 @@ function loadTickets(tid: string): SupportTicketItem[] {
 }
 
 export function SupportTicketsPage() {
-  const { runtime, user, navigate } = usePlatform();
+  const { runtime, tenant, user, navigate } = usePlatform();
   const tid = runtime.tenant?.id ?? "platform";
   const agentName = user?.name ?? "Support Operator";
+  const currency = runtime.tenant?.currency ?? "USD";
   const traders = useMemo(() => getTenantTraders(tid), [tid]);
 
-  const [tickets, setTickets] = useState<SupportTicketItem[]>(() => loadTickets(tid));
+  const [localTickets, setLocalTickets] = useState<SupportTicketItem[]>(() => loadTickets(tid));
+  const sharedVersion = useSyncExternalStore(
+    subscribeSharedSupportTickets,
+    getSharedSupportTicketsVersion,
+    () => 0,
+  );
   const [statusFilter, setStatusFilter] = useState<"all" | SupportTicketStatus | "urgent-high">("all");
   const [priorityFilter, setPriorityFilter] = useState<"all" | SupportTicketPriority>("all");
 
-  // Ticket Detail & Reply modal
+  // Ticket Detail & Reply Split Sheet
   const [activeTicketId, setActiveTicketId] = useState<string | null>(null);
   const [replyDraft, setReplyDraft] = useState("");
+  const [isInternalNote, setIsInternalNote] = useState(false);
 
   // New Ticket modal
   const [createOpen, setCreateOpen] = useState(false);
@@ -278,12 +319,12 @@ export function SupportTicketsPage() {
 
   // Reload tickets when switching tenants
   useEffect(() => {
-    setTickets(loadTickets(tid));
+    setLocalTickets(loadTickets(tid));
     setActiveTicketId(null);
   }, [tid]);
 
   const persistTickets = (updater: (prev: SupportTicketItem[]) => SupportTicketItem[]) => {
-    setTickets((prev) => {
+    setLocalTickets((prev) => {
       const next = updater(prev);
       if (typeof window !== "undefined") {
         try {
@@ -295,6 +336,35 @@ export function SupportTicketsPage() {
       return next;
     });
   };
+
+  // Merge shared cross-app Trader Portal tickets live with local tenant tickets
+  const tickets = useMemo<SupportTicketItem[]>(() => {
+    void sharedVersion;
+    const shared = listSharedSupportTickets();
+    const byId = new Map<string, SupportTicketItem>(localTickets.map((t) => [t.id, t]));
+    for (const st of shared) {
+      const mappedPriority: SupportTicketPriority =
+        st.priority === "normal" ? "medium" : st.priority;
+      const existing = byId.get(st.id);
+      const internalNotes = existing?.messages.filter((m) => m.role === "internal") ?? [];
+      byId.set(st.id, {
+        id: st.id,
+        subject: st.subject,
+        category: st.category,
+        status: st.status,
+        priority: mappedPriority,
+        traderId: st.traderId,
+        traderName: st.traderName,
+        createdAt: st.createdAt,
+        updatedAt: st.updatedAt,
+        sharedFromTrader: true,
+        messages: [...st.messages, ...internalNotes].sort((a, b) =>
+          a.createdAt.localeCompare(b.createdAt),
+        ),
+      });
+    }
+    return [...byId.values()].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  }, [localTickets, sharedVersion]);
 
   const stats = useMemo(() => computeSupportTicketStats(tickets), [tickets]);
 
@@ -319,12 +389,34 @@ export function SupportTicketsPage() {
     [tickets, activeTicketId],
   );
 
+  // Live Trader Context for the right-hand sidebar of the 2-column split Sheet
+  const activeTraderContext = useMemo(() => {
+    if (!activeTicket) return null;
+    const trader =
+      traders.find((t) => t.id === activeTicket.traderId) ??
+      traders.find((t) => t.name.toLowerCase() === activeTicket.traderName.toLowerCase()) ??
+      traders[0];
+    if (!trader) return null;
+    const accounts = getTraderAccounts(trader.id);
+    const payouts = getTraderPayouts(trader.id);
+    const appeals = getAppeals().filter(
+      (a) =>
+        a.traderId.toLowerCase() === trader.id.toLowerCase() ||
+        a.traderId.toLowerCase() === trader.name.toLowerCase(),
+    );
+    return { trader, accounts, payouts, appeals };
+  }, [activeTicket, traders]);
+
   const updateTicketField = (
     ticketId: string,
     patch: Partial<Pick<SupportTicketItem, "status" | "priority">>,
     auditSummary: string,
   ) => {
     const nowIso = new Date().toISOString();
+    const target = tickets.find((t) => t.id === ticketId);
+    if (patch.status && target?.sharedFromTrader) {
+      updateSharedSupportTicketStatus(ticketId, patch.status);
+    }
     persistTickets((prev) =>
       prev.map((t) =>
         t.id === ticketId
@@ -346,6 +438,15 @@ export function SupportTicketsPage() {
           : t,
       ),
     );
+    if (patch.status === "closed") {
+      emitLifecycle({
+        entity: { kind: "support", id: ticketId },
+        name: "support.resolved",
+        actor: "prop-admin",
+        key: `support-resolved:${ticketId}:${nowIso}`,
+        payload: { ticketId, traderName: target?.traderName ?? "", agent: agentName },
+      });
+    }
     recordAudit({
       action: "Updated support ticket",
       entity: "support-ticket",
@@ -361,45 +462,91 @@ export function SupportTicketsPage() {
     const text = replyDraft.trim();
     if (!text) return;
     const nowIso = new Date().toISOString();
-    const nextStatus: SupportTicketStatus = andClose ? "closed" : "pending";
+    const nextStatus: SupportTicketStatus = isInternalNote
+      ? activeTicket.status
+      : andClose
+        ? "closed"
+        : "pending";
 
-    persistTickets((prev) =>
-      prev.map((t) =>
+    if (!isInternalNote && activeTicket.sharedFromTrader) {
+      replySharedSupportTicket(
+        activeTicket.id,
+        { author: agentName, role: "agent", body: text },
+        nextStatus,
+      );
+    }
+
+    persistTickets((prev) => {
+      const exists = prev.some((t) => t.id === activeTicket.id);
+      const msg: TicketMessage = {
+        id: `msg-${Date.now()}`,
+        author: agentName,
+        role: isInternalNote ? "internal" : "agent",
+        body: text,
+        createdAt: nowIso,
+      };
+      if (!exists) {
+        return [
+          {
+            ...activeTicket,
+            status: nextStatus,
+            updatedAt: nowIso,
+            messages: [...activeTicket.messages, msg],
+          },
+          ...prev,
+        ];
+      }
+      return prev.map((t) =>
         t.id === activeTicket.id
           ? {
               ...t,
               status: nextStatus,
               updatedAt: nowIso,
-              messages: [
-                ...t.messages,
-                {
-                  id: `msg-${Date.now()}`,
-                  author: agentName,
-                  role: "agent",
-                  body: text,
-                  createdAt: nowIso,
-                },
-              ],
+              messages: [...t.messages, msg],
             }
           : t,
-      ),
-    );
+      );
+    });
+
+    if (!isInternalNote) {
+      emitLifecycle({
+        entity: { kind: "support", id: activeTicket.id },
+        name: andClose ? "support.resolved" : "support.reply-sent",
+        actor: "prop-admin",
+        key: `support-${andClose ? "resolved" : "reply"}:${activeTicket.id}:${Date.now()}`,
+        payload: {
+          ticketId: activeTicket.id,
+          traderName: activeTicket.traderName,
+          agent: agentName,
+          preview: text.slice(0, 120),
+        },
+      });
+    }
 
     recordAudit({
-      action: andClose ? "Replied and closed ticket" : "Replied to support ticket",
+      action: isInternalNote
+        ? "Added internal ticket note"
+        : andClose
+          ? "Replied and closed ticket"
+          : "Replied to support ticket",
       entity: "support-ticket",
       entityId: activeTicket.id,
-      summary: `${activeTicket.id} (${activeTicket.traderName}) marked ${nextStatus}.`,
+      summary: `${activeTicket.id} (${activeTicket.traderName}) ${isInternalNote ? "internal note added" : `marked ${nextStatus}`}.`,
       severity: "info",
       module: "support",
     });
 
     setReplyDraft("");
+    setIsInternalNote(false);
     toast({
-      title: andClose ? "Reply sent & ticket closed" : "Reply sent",
-      description: `${activeTicket.id} updated to ${nextStatus}.`,
+      title: isInternalNote
+        ? "Internal note saved"
+        : andClose
+          ? "Reply sent & ticket resolved"
+          : "Reply sent to trader",
+      description: `${activeTicket.id} ${isInternalNote ? "(agent-only)" : `updated to ${nextStatus} & synced to Trader Portal`}.`,
     });
-    if (andClose) {
+    if (andClose && !isInternalNote) {
       setActiveTicketId(null);
     }
   };
@@ -441,6 +588,24 @@ export function SupportTicketsPage() {
     };
 
     persistTickets((prev) => [created, ...prev]);
+    createSharedSupportTicket({
+      id: createdId,
+      tenantId: tid,
+      traderId: traderId ?? "tr-0",
+      traderName,
+      traderEmail: selectedTrader?.email,
+      subject: created.subject,
+      category: created.category,
+      priority: newPriority === "medium" ? "normal" : newPriority,
+      body: newMessage.trim() || `Ticket opened on behalf of ${traderName}.`,
+    });
+    emitLifecycle({
+      entity: { kind: "support", id: createdId },
+      name: "support.ticket-created",
+      actor: "prop-admin",
+      key: `support-created:${createdId}`,
+      payload: { ticketId: createdId, traderName, subject: created.subject, category: created.category },
+    });
     recordAudit({
       action: "Created support ticket",
       entity: "support-ticket",
@@ -820,20 +985,24 @@ export function SupportTicketsPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Ticket Detail & Reply Dialog */}
-      <Dialog
+      {/* Ticket Detail & Live Trader Context — 2-Column Split Sheet */}
+      <Sheet
         open={!!activeTicket}
         onOpenChange={(open) => {
           if (!open) {
             setActiveTicketId(null);
             setReplyDraft("");
+            setIsInternalNote(false);
           }
         }}
       >
-        <DialogContent className="sm:max-w-2xl">
+        <SheetContent
+          side="right"
+          className="flex w-full flex-col gap-0 overflow-hidden p-0 sm:max-w-4xl"
+        >
           {activeTicket && (
             <>
-              <DialogHeader>
+              <SheetHeader className="border-b px-5 py-4">
                 <div className="flex flex-wrap items-center gap-2">
                   <Badge variant="outline" className="font-mono text-xs">
                     {activeTicket.id}
@@ -844,167 +1013,371 @@ export function SupportTicketsPage() {
                   <StatusBadge tone={PRIORITY_TONE[activeTicket.priority]} className="capitalize">
                     {activeTicket.priority}
                   </StatusBadge>
+                  {activeTicket.sharedFromTrader ? (
+                    <Badge variant="secondary" className="text-[10px]">
+                      Synced · Trader Portal
+                    </Badge>
+                  ) : null}
                   <span className="text-xs text-muted-foreground">{activeTicket.category}</span>
                 </div>
-                <DialogTitle className="pt-1 text-base">{activeTicket.subject}</DialogTitle>
-                <DialogDescription className="flex flex-wrap items-center gap-2 text-xs">
-                  <span>Trader: {activeTicket.traderName}</span>
-                  {activeTicket.traderId && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setActiveTicketId(null);
-                        navigate("trader-detail", { id: activeTicket.traderId! });
-                      }}
-                      className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
-                    >
-                      View profile <ExternalLink className="h-3 w-3" />
-                    </button>
-                  )}
-                </DialogDescription>
-              </DialogHeader>
+                <SheetTitle className="pt-1 text-base">{activeTicket.subject}</SheetTitle>
+                <SheetDescription className="text-xs">
+                  Trader: {activeTicket.traderName} · Opened{" "}
+                  {new Date(activeTicket.createdAt).toLocaleString()}
+                </SheetDescription>
+              </SheetHeader>
 
-              {/* Inline status + priority controls */}
-              <div className="grid gap-3 rounded-lg border bg-muted/30 p-3 sm:grid-cols-2">
-                <div className="space-y-1">
-                  <Label className="text-[11px] text-muted-foreground">Ticket Status</Label>
-                  <Select
-                    value={activeTicket.status}
-                    onValueChange={(v) => {
-                      const next = v as SupportTicketStatus;
-                      updateTicketField(
-                        activeTicket.id,
-                        { status: next },
-                        `Changed status from ${activeTicket.status} to ${next}.`,
-                      );
-                      toast({ title: `${activeTicket.id} status updated`, description: `Now ${next}.` });
-                    }}
-                  >
-                    <SelectTrigger className="h-8 bg-background text-xs">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="open">Open</SelectItem>
-                      <SelectItem value="pending">Pending</SelectItem>
-                      <SelectItem value="closed">Closed</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="space-y-1">
-                  <Label className="text-[11px] text-muted-foreground">Priority</Label>
-                  <Select
-                    value={activeTicket.priority}
-                    onValueChange={(v) => {
-                      const next = v as SupportTicketPriority;
-                      updateTicketField(
-                        activeTicket.id,
-                        { priority: next },
-                        `Changed priority from ${activeTicket.priority} to ${next}.`,
-                      );
-                      toast({ title: `${activeTicket.id} priority updated`, description: `Now ${next}.` });
-                    }}
-                  >
-                    <SelectTrigger className="h-8 bg-background text-xs">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="low">Low</SelectItem>
-                      <SelectItem value="medium">Medium</SelectItem>
-                      <SelectItem value="high">High</SelectItem>
-                      <SelectItem value="urgent">Urgent</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
-
-              {/* Message thread */}
-              <div className="max-h-60 space-y-2.5 overflow-y-auto rounded-lg border bg-background p-3">
-                {activeTicket.messages.map((msg) => (
-                  <div
-                    key={msg.id}
-                    className={cn(
-                      "rounded-md border p-2.5 text-xs",
-                      msg.role === "agent"
-                        ? "ml-6 border-primary/20 bg-primary/5"
-                        : msg.role === "system"
-                          ? "border-dashed bg-muted/40 text-muted-foreground"
-                          : "mr-6 bg-card",
-                    )}
-                  >
-                    <div className="mb-1 flex items-center justify-between gap-2">
-                      <span className="font-semibold text-foreground">{msg.author}</span>
-                      <span className="text-[10px] text-muted-foreground tabular-nums">
-                        {new Date(msg.createdAt).toLocaleString("en-US", {
-                          month: "short",
-                          day: "numeric",
-                          hour: "2-digit",
-                          minute: "2-digit",
-                        })}
-                      </span>
+              <div className="grid flex-1 grid-cols-1 overflow-y-auto lg:grid-cols-[1fr_300px]">
+                {/* LEFT COLUMN: Thread + Internal Notes + Canned Macros */}
+                <div className="flex flex-col gap-3 border-b p-5 lg:border-b-0 lg:border-r">
+                  {/* Inline status + priority controls */}
+                  <div className="grid gap-3 rounded-lg border bg-muted/30 p-3 sm:grid-cols-2">
+                    <div className="space-y-1">
+                      <Label className="text-[11px] text-muted-foreground">Ticket Status</Label>
+                      <Select
+                        value={activeTicket.status}
+                        onValueChange={(v) => {
+                          const next = v as SupportTicketStatus;
+                          updateTicketField(
+                            activeTicket.id,
+                            { status: next },
+                            `Changed status from ${activeTicket.status} to ${next}.`,
+                          );
+                          toast({ title: `${activeTicket.id} status updated`, description: `Now ${next}.` });
+                        }}
+                      >
+                        <SelectTrigger className="h-8 bg-background text-xs">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="open">Open</SelectItem>
+                          <SelectItem value="pending">Pending</SelectItem>
+                          <SelectItem value="closed">Closed</SelectItem>
+                        </SelectContent>
+                      </Select>
                     </div>
-                    <p className="leading-relaxed text-foreground/90">{msg.body}</p>
+                    <div className="space-y-1">
+                      <Label className="text-[11px] text-muted-foreground">Priority</Label>
+                      <Select
+                        value={activeTicket.priority}
+                        onValueChange={(v) => {
+                          const next = v as SupportTicketPriority;
+                          updateTicketField(
+                            activeTicket.id,
+                            { priority: next },
+                            `Changed priority from ${activeTicket.priority} to ${next}.`,
+                          );
+                          toast({ title: `${activeTicket.id} priority updated`, description: `Now ${next}.` });
+                        }}
+                      >
+                        <SelectTrigger className="h-8 bg-background text-xs">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="low">Low</SelectItem>
+                          <SelectItem value="medium">Medium</SelectItem>
+                          <SelectItem value="high">High</SelectItem>
+                          <SelectItem value="urgent">Urgent</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
                   </div>
-                ))}
-              </div>
 
-              {/* Reply composer + canned templates */}
-              <div className="space-y-2">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-[11px] font-medium text-muted-foreground">Canned replies:</span>
-                  {CANNED_RESPONSES.map((tpl) => (
-                    <Button
-                      key={tpl.label}
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      className="h-6 px-2 text-[11px]"
-                      onClick={() => setReplyDraft(tpl.text)}
-                    >
-                      {tpl.label}
-                    </Button>
-                  ))}
-                </div>
-                <Textarea
-                  value={replyDraft}
-                  onChange={(e) => setReplyDraft(e.target.value)}
-                  placeholder="Write a reply to the trader…"
-                  className="min-h-[76px]"
-                />
-              </div>
+                  {/* Message thread */}
+                  <div className="max-h-72 flex-1 space-y-2.5 overflow-y-auto rounded-lg border bg-background p-3">
+                    {activeTicket.messages.map((msg) => (
+                      <div
+                        key={msg.id}
+                        className={cn(
+                          "rounded-md border p-2.5 text-xs",
+                          msg.role === "internal"
+                            ? "border-amber-500/40 bg-amber-500/10 text-amber-950 dark:text-amber-100"
+                            : msg.role === "agent"
+                              ? "ml-6 border-primary/20 bg-primary/5"
+                              : msg.role === "system"
+                                ? "border-dashed bg-muted/40 text-muted-foreground"
+                                : "mr-6 bg-card",
+                        )}
+                      >
+                        <div className="mb-1 flex items-center justify-between gap-2">
+                          <span className="flex items-center gap-1.5 font-semibold text-foreground">
+                            {msg.author}
+                            {msg.role === "internal" ? (
+                              <Badge variant="outline" className="border-amber-500/40 px-1 py-0 text-[9px] text-amber-700 dark:text-amber-300">
+                                Internal Note
+                              </Badge>
+                            ) : null}
+                          </span>
+                          <span className="text-[10px] text-muted-foreground tabular-nums">
+                            {new Date(msg.createdAt).toLocaleString("en-US", {
+                              month: "short",
+                              day: "numeric",
+                              hour: "2-digit",
+                              minute: "2-digit",
+                            })}
+                          </span>
+                        </div>
+                        <p className="leading-relaxed text-foreground/90">{msg.body}</p>
+                      </div>
+                    ))}
+                  </div>
 
-              <DialogFooter className="gap-2 sm:justify-between">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setActiveTicketId(null)}
-                >
-                  Close panel
-                </Button>
-                <div className="flex items-center gap-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={!replyDraft.trim()}
-                    onClick={() => handleSendReply(false)}
-                  >
-                    <Send className="mr-1 h-3.5 w-3.5" /> Send Reply
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    disabled={!replyDraft.trim()}
-                    onClick={() => handleSendReply(true)}
-                  >
-                    <CheckCircle2 className="mr-1 h-3.5 w-3.5" /> Send &amp; Resolve
-                  </Button>
+                  {/* Reply composer + canned templates + internal note toggle */}
+                  <div className="space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-1.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-[11px] font-medium text-muted-foreground">Macros:</span>
+                        {CANNED_RESPONSES.map((tpl) => (
+                          <Button
+                            key={tpl.label}
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            className="h-6 px-2 text-[11px]"
+                            onClick={() => setReplyDraft(tpl.text)}
+                          >
+                            {tpl.label}
+                          </Button>
+                        ))}
+                      </div>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={isInternalNote ? "secondary" : "ghost"}
+                        className="h-6 px-2 text-[11px]"
+                        onClick={() => setIsInternalNote((v) => !v)}
+                      >
+                        <StickyNote className="mr-1 h-3 w-3" />
+                        {isInternalNote ? "Internal Note (Private)" : "Public Reply"}
+                      </Button>
+                    </div>
+                    <Textarea
+                      value={replyDraft}
+                      onChange={(e) => setReplyDraft(e.target.value)}
+                      placeholder={
+                        isInternalNote
+                          ? "Write an internal desk note (hidden from trader)…"
+                          : "Write a reply synced live to the Trader Portal…"
+                      }
+                      className="min-h-[84px]"
+                    />
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setActiveTicketId(null)}
+                      >
+                        Close panel
+                      </Button>
+                      <div className="flex items-center gap-2">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={!replyDraft.trim()}
+                          onClick={() => handleSendReply(false)}
+                        >
+                          <Send className="mr-1 h-3.5 w-3.5" />
+                          {isInternalNote ? "Save Internal Note" : "Send Reply"}
+                        </Button>
+                        {!isInternalNote ? (
+                          <Button
+                            type="button"
+                            size="sm"
+                            disabled={!replyDraft.trim()}
+                            onClick={() => handleSendReply(true)}
+                          >
+                            <CheckCircle2 className="mr-1 h-3.5 w-3.5" /> Send &amp; Resolve
+                          </Button>
+                        ) : null}
+                      </div>
+                    </div>
+                  </div>
                 </div>
-              </DialogFooter>
+
+                {/* RIGHT COLUMN: Live Trader Context Sidebar */}
+                <div className="space-y-4 bg-muted/20 p-4 text-xs">
+                  <div className="flex items-center justify-between">
+                    <span className="font-semibold uppercase tracking-wide text-muted-foreground">
+                      Live Trader Context
+                    </span>
+                    {activeTraderContext?.trader ? (
+                      <Badge
+                        variant={
+                          activeTraderContext.trader.status === "active"
+                            ? "secondary"
+                            : "destructive"
+                        }
+                        className="gap-1 text-[10px] capitalize"
+                      >
+                        <ShieldCheck className="h-3 w-3" /> Status: {activeTraderContext.trader.status}
+                      </Badge>
+                    ) : null}
+                  </div>
+
+                  {activeTraderContext ? (
+                    <>
+                      <div className="rounded-lg border bg-card p-3 space-y-1">
+                        <p className="text-sm font-semibold">{activeTraderContext.trader.name}</p>
+                        <p className="text-[11px] text-muted-foreground">
+                          {activeTraderContext.trader.email}
+                        </p>
+                        <p className="text-[11px] text-muted-foreground">
+                          {activeTraderContext.trader.country} · Total PnL{" "}
+                          <span className="font-semibold text-foreground">
+                            {formatCurrency(activeTraderContext.trader.totalPnl, currency)}
+                          </span>
+                        </p>
+                      </div>
+
+                      {/* Accounts & Drawdown */}
+                      <div className="space-y-1.5">
+                        <p className="font-semibold text-muted-foreground">
+                          Accounts ({activeTraderContext.accounts.length})
+                        </p>
+                        <div className="space-y-1.5">
+                          {activeTraderContext.accounts.slice(0, 3).map((acc) => (
+                            <div key={acc.id} className="rounded-md border bg-card p-2">
+                              <div className="flex items-center justify-between">
+                                <span className="font-mono font-semibold">{acc.login}</span>
+                                <Badge variant="outline" className="text-[10px] capitalize">
+                                  {acc.status}
+                                </Badge>
+                              </div>
+                              <div className="mt-1 flex items-center justify-between text-[11px] text-muted-foreground">
+                                <span>{formatCurrency(acc.balance, currency)}</span>
+                                <span>
+                                  DD:{" "}
+                                  {(
+                                    Math.max(0, (acc.balance - acc.equity) / Math.max(1, acc.balance)) * 100
+                                  ).toFixed(1)}
+                                  %
+                                </span>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+
+                      {/* Recent Payouts & Appeals */}
+                      <div className="grid grid-cols-2 gap-2">
+                        <div className="rounded-md border bg-card p-2">
+                          <p className="text-[10px] text-muted-foreground">Payouts</p>
+                          <p className="text-sm font-semibold">
+                            {activeTraderContext.payouts.length}
+                          </p>
+                        </div>
+                        <div className="rounded-md border bg-card p-2">
+                          <p className="text-[10px] text-muted-foreground">Appeals</p>
+                          <p className="text-sm font-semibold">
+                            {activeTraderContext.appeals.length}
+                          </p>
+                        </div>
+                      </div>
+
+                      {/* 1-Click Contextual Operator Actions */}
+                      <div className="space-y-1.5 pt-1">
+                        <p className="font-semibold text-muted-foreground">1-Click Desk Actions</p>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          className="h-8 w-full justify-start text-xs"
+                          onClick={() => {
+                            const accId = activeTraderContext.accounts[0]?.id;
+                            setActiveTicketId(null);
+                            navigate("account-configuration", accId ? { id: accId } : {});
+                          }}
+                        >
+                          <Sliders className="mr-1.5 h-3.5 w-3.5" /> Open Account Intervention Drawer
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          className="h-8 w-full justify-start text-xs"
+                          onClick={() => {
+                            const code = `CARE15-${activeTicket.id.replace(/\W/g, "").slice(-3)}`;
+                            upsertSharedPromoCoupon({
+                              code,
+                              discountPct: 15,
+                              source: "recovery",
+                              description: `Support care coupon issued for ${activeTicket.traderName} (${activeTicket.id})`,
+                              active: true,
+                              maxRedemptions: 1,
+                            });
+                            setReplyDraft(
+                              (prev) =>
+                                `${prev ? `${prev}\n\n` : ""}As a courtesy, we have activated promo code ${code} (15% off) on your account — ready to apply at checkout.`,
+                            );
+                            toast({
+                              title: `Recovery Coupon ${code} Issued`,
+                              description: "Synced live to Trader Checkout & inserted into reply draft.",
+                            });
+                          }}
+                        >
+                          <Gift className="mr-1.5 h-3.5 w-3.5" /> Issue Recovery Coupon (15%)
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          className="h-8 w-full justify-start text-xs"
+                          onClick={() => {
+                            startImpersonation(activeTraderContext.trader.name, agentName, {
+                              traderId: activeTraderContext.trader.id,
+                              traderEmail: activeTraderContext.trader.email,
+                              reason: `Support ticket ${activeTicket.id}: ${activeTicket.subject}`,
+                              durationMinutes: 15,
+                            });
+                            const url = buildCrossAppHandoffUrl(getTraderPortalBaseUrl(), {
+                              source: "prop-admin",
+                              tenantId: tenant.id,
+                              tenantName: tenant.name,
+                              traderId: activeTraderContext.trader.id,
+                              traderName: activeTraderContext.trader.name,
+                              traderEmail: activeTraderContext.trader.email,
+                              actorName: agentName,
+                              actorRole: user?.roles?.[0] ?? "support",
+                              reason: `Support ticket ${activeTicket.id}`,
+                              readOnly: true,
+                              returnUrl: typeof window !== "undefined" ? window.location.href : undefined,
+                            });
+                            if (typeof window !== "undefined") {
+                              window.open(url, "_blank", "noopener,noreferrer");
+                            }
+                            toast({
+                              title: "View-As Trader Portal Opened",
+                              description: `Inspecting ${activeTraderContext.trader.name} in read-only support mode.`,
+                            });
+                          }}
+                        >
+                          <UserCheck className="mr-1.5 h-3.5 w-3.5" /> View-As Trader Portal
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          className="h-8 w-full justify-start text-xs"
+                          onClick={() => {
+                            setActiveTicketId(null);
+                            navigate("trader-detail", { id: activeTraderContext.trader.id });
+                          }}
+                        >
+                          <ExternalLink className="mr-1.5 h-3.5 w-3.5" /> Open Full Trader Profile
+                        </Button>
+                      </div>
+                    </>
+                  ) : (
+                    <p className="text-muted-foreground">No linked trader profile found.</p>
+                  )}
+                </div>
+              </div>
             </>
           )}
-        </DialogContent>
-      </Dialog>
+        </SheetContent>
+      </Sheet>
     </Page>
   );
 }

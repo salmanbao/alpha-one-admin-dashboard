@@ -42,6 +42,7 @@ import {
 } from "@pfaas/ui";
 import { toast } from "@/hooks/use-toast";
 import { moduleRegistry } from "@/lib/platform/module-registry";
+import { getBridgeServers, addBridgeServerRecord } from "@/modules/trading/pages/bridge-infrastructure-pages";
 import { roles as allRoles, tenants, getTenant } from "@/lib/platform/mock-data";
 import {
   Settings as SettingsIcon,
@@ -540,8 +541,24 @@ const INITIAL_SERVERS: TradingServer[] = [
   { id: "srv_dxb", name: "DXB Dubai", host: "ct-dxb.terradesk.io:443", platform: "cTrader", region: "me-central-1 · Dubai", status: "Offline", latencyMs: 0, accounts: 204 },
 ];
 
+function mapBridgeToTradingServers(): TradingServer[] {
+  return getBridgeServers().map((b) => ({
+    id: b.id,
+    name: b.name,
+    host: b.endpoint,
+    platform: b.platform === "DXTrade" ? "MT5" : b.platform,
+    region: b.region,
+    status: b.status === "online" ? "Online" : b.status === "degraded" ? "Degraded" : "Offline",
+    latencyMs: b.latencyMs,
+    accounts: b.accounts,
+  }));
+}
+
 function TradingServersTab() {
-  const [servers, setServers] = useState<TradingServer[]>(INITIAL_SERVERS);
+  const [servers, setServers] = useState<TradingServer[]>(() => {
+    const bridge = mapBridgeToTradingServers();
+    return bridge.length > 0 ? bridge : INITIAL_SERVERS;
+  });
   const [name, setName] = useState("");
   const [host, setHost] = useState("");
   const [platform, setPlatform] = useState<TradingServer["platform"]>("MT5");
@@ -557,21 +574,26 @@ function TradingServersTab() {
       });
       return;
     }
-    const srv: TradingServer = {
-      id: `srv_${Date.now().toString(36)}`,
+    const id = `srv_${Date.now().toString(36)}`;
+    addBridgeServerRecord({
+      id,
       name: name.trim(),
-      host: host.trim(),
       platform,
       region: region.trim() || "Unassigned region",
-      status: "Online",
+      endpoint: host.trim(),
+      status: "online",
       latencyMs: 18,
       accounts: 0,
-    };
-    setServers((prev) => [...prev, srv]);
+      maxAccounts: 500,
+      routingMode: "Hybrid Threshold",
+      spreadMarkupPips: 0.2,
+      lpProvider: "LMAX Digital",
+    });
+    setServers(mapBridgeToTradingServers());
     setName("");
     setHost("");
     setRegion("");
-    toast({ title: "Trading server added", description: `${srv.name} (${srv.host}) registered — POST /settings/trading-servers.` });
+    toast({ title: "Trading server added", description: `${name.trim()} (${host.trim()}) persisted to bridge infrastructure.` });
   };
 
   const testConnection = (srv: TradingServer) => {
@@ -597,7 +619,7 @@ function TradingServersTab() {
     <Card>
       <CardHeader><span className="text-sm font-medium">Trading Servers</span></CardHeader>
       <CardContent className="space-y-4">
-        <div className="rounded-md border">
+        <div className="overflow-x-auto rounded-md border">
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b text-left text-xs text-muted-foreground">

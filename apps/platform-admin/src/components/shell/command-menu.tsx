@@ -3,11 +3,12 @@
 /**
  * PFaaS Platform — Command Menu (⌘K)
  *
- * Spec section 39. Module-driven global command palette.
+ * Spec section 39. Module-driven global command palette covering all
+ * navigation items, all registered routes (including hidden views),
+ * tenant switching, founder intake, and 3-surface demo scenarios.
  */
 
 import { useEffect } from "react";
-import { useRouter } from "next/navigation";
 import {
   CommandDialog,
   CommandEmpty,
@@ -20,8 +21,9 @@ import {
 import { usePlatform, useUserSwitcher } from "@/lib/platform/platform-context";
 import { resetPlatformMockData } from "@/lib/platform/demo-reset";
 import { resolveNavigation } from "@/lib/platform/navigation-engine";
-import { moduleRegistry } from "@/lib/platform/module-registry";
+import { superAdminModule } from "@/modules/super-admin/super-admin-module";
 import { users as allUsers } from "@/lib/platform/mock-data";
+import { DEMO_SCENARIOS, buildDemoScenarioUrl } from "@pfaas/platform-core";
 import { formatRoleLabel } from "./topbar-helpers";
 import {
   LayoutDashboard,
@@ -37,6 +39,9 @@ import {
   Boxes,
   UserCog,
   RotateCcw,
+  Compass,
+  ExternalLink,
+  Layers,
 } from "lucide-react";
 import type { CommandAction } from "@/lib/platform/types";
 
@@ -55,67 +60,75 @@ export function CommandMenu() {
   const { switchUser } = useUserSwitcher();
   const users = allUsers;
 
-  // Build navigation-based actions
+  // Build navigation-based actions + all registered routes (including hidden views)
   const navItems = resolveNavigation(runtime);
-  const enabledModules = moduleRegistry.getEnabledModules(runtime);
 
   const actions: CommandAction[] = (() => {
     const out: CommandAction[] = [];
-    // navigate actions
+    const indexedViewIds = new Set<string>();
+
+    // Sidebar navigation actions
     for (const item of navItems) {
       if (item.effectiveHref) {
+        indexedViewIds.add(item.effectiveHref);
         out.push({
           id: `nav-${item.id}`,
           label: item.label,
           group: "Navigation",
           icon: item.icon ?? LayoutDashboard,
+          keywords: [item.effectiveHref],
           run: () => navigate(item.effectiveHref!),
         });
       }
       for (const c of item.children ?? []) {
         if (c.href) {
+          indexedViewIds.add(c.href);
           out.push({
             id: `nav-${c.id}`,
             label: `${item.label} › ${c.label}`,
             group: "Navigation",
             icon: c.icon ?? item.icon,
+            keywords: [c.href, c.label],
             run: () => navigate(c.href!),
           });
         }
       }
     }
-    // Audit sub-pages — explicit flat-labeled shortcuts so operators can
-    // jump straight into the audit chain (platform-wide → event log →
-    // model/change history) without walking the sidebar. The old targets
-    // (`audit`, `audit-user-events`, `audit-user-events-enhanced`,
-    // `audit-change-history`) were prop-admin view-ids that don't exist in
-    // this console. `g a` is bound to `platform-analytics` by the
-    // keyboard-shortcuts-help listener, so we leave the shortcut empty here
-    // per the "only if not taken" rule.
-    out.push(
-      {
-        id: "nav-platform-audit",
-        label: "Platform Audit",
-        group: "Navigation",
-        icon: History,
-        run: () => navigate("platform-audit"),
-      },
-      {
-        id: "nav-audit-log",
-        label: "Audit Log",
-        group: "Navigation",
-        icon: History,
-        run: () => navigate("audit-log"),
-      },
-      {
-        id: "nav-model-audit-log",
-        label: "Model Audit Log (change history)",
-        group: "Navigation",
-        icon: History,
-        run: () => navigate("model-audit-log"),
-      },
-    );
-    // quick actions
+
+    // Index every registered route from superAdminModule.routes (covers all 21 hidden views)
+    for (const route of superAdminModule.routes ?? []) {
+      if (!route.viewId || indexedViewIds.has(route.viewId)) continue;
+      indexedViewIds.add(route.viewId);
+      out.push({
+        id: `route-${route.viewId}`,
+        label: route.label,
+        group: "All Console Views",
+        icon: Compass,
+        keywords: [route.viewId, route.path, route.label],
+        run: () => navigate(route.viewId),
+      });
+    }
+
+    // Explicit audit chain shortcuts
+    for (const [viewId, label] of [
+      ["platform-audit", "Platform Audit"],
+      ["audit-log", "Audit Log"],
+      ["model-audit-log", "Model Audit Log (change history)"],
+    ] as const) {
+      if (!indexedViewIds.has(viewId)) {
+        indexedViewIds.add(viewId);
+        out.push({
+          id: `nav-${viewId}`,
+          label,
+          group: "Navigation",
+          icon: History,
+          keywords: [viewId],
+          run: () => navigate(viewId),
+        });
+      }
+    }
+
+    // Quick actions
     out.push(
       {
         id: "qa-dashboard",
@@ -124,6 +137,18 @@ export function CommandMenu() {
         icon: LayoutDashboard,
         shortcut: "G D",
         run: () => navigate("super-overview"),
+      },
+      {
+        id: "qa-founder-intake",
+        label: "Open Founder Intake (/apply)",
+        group: "Quick actions",
+        icon: ExternalLink,
+        keywords: ["apply", "onboarding", "kyb", "founder", "intake"],
+        run: () => {
+          if (typeof window !== "undefined") {
+            window.open("/apply", "_blank", "noopener");
+          }
+        },
       },
       {
         id: "qa-profile",
@@ -151,6 +176,7 @@ export function CommandMenu() {
         id: "qa-audit",
         label: "View audit log",
         group: "Quick actions",
+        icon: History,
         run: () => navigate("platform-audit"),
       },
       {
@@ -161,27 +187,44 @@ export function CommandMenu() {
         run: () => setThemeMode(themeMode === "dark" ? "light" : "dark"),
       },
     );
-    // tenant switching
+
+    // 3-Surface Demo Scenarios
+    for (const sc of DEMO_SCENARIOS) {
+      out.push({
+        id: `scenario-${sc.id}`,
+        label: `3-Surface Scenario → ${sc.label} (${sc.surfaceLabel})`,
+        group: "3-Surface Scenarios",
+        icon: Layers,
+        keywords: [sc.id, sc.surface, sc.surfaceLabel, sc.description, "demo", "scenario"],
+        run: () => {
+          const url = buildDemoScenarioUrl(sc.id);
+          if (typeof window !== "undefined") {
+            window.open(url, "_blank", "noopener");
+          }
+        },
+      });
+    }
+
+    // Tenant switching — setTenant(t) directly without failing on application === user.application
     for (const t of availableTenants) {
       out.push({
         id: `tenant-${t.id}`,
         label: `Switch tenant → ${t.id === "platform" ? "Platform (Super Admin)" : t.name}`,
         group: "Tenants",
         icon: Building2,
+        keywords: [t.id, t.slug, t.plan, t.status],
         run: () => {
           setTenant(t);
-          const match = t.id === "platform"
-            ? users.find((u) => u.application === "super-admin")
-            : users.find((u) => u.tenantId === t.id && u.application === user.application);
-          if (match) switchUser(match);
-          // Reset to overview — the current view may not exist in the target tenant
-          navigate("super-overview");
+          if (t.id === "platform") {
+            navigate("super-overview");
+          } else {
+            navigate("tenant-detail", { id: t.id });
+          }
         },
       });
     }
-    // user switching (switchUser also syncs the tenant to match the user).
-    // Console realm only — super-admin operators (docs/21 CON-01); other
-    // applications' users have no sidebar entries here and rendered empty.
+
+    // User switching (console realm super-admin operators)
     for (const u of users.filter((u) => u.application === "super-admin")) {
       out.push({
         id: `user-${u.id}`,
@@ -192,6 +235,7 @@ export function CommandMenu() {
         run: () => switchUser(u),
       });
     }
+
     out.push({
       id: "qa-reset-mock-data",
       label: "Reset mock data (restore seeded fixtures)",
@@ -200,7 +244,7 @@ export function CommandMenu() {
       keywords: ["reset", "clear", "demo", "seed", "localStorage"],
       run: () => resetPlatformMockData(),
     });
-    // module management
+
     if (user.application === "super-admin") {
       out.push({
         id: "qa-modules",
@@ -210,7 +254,7 @@ export function CommandMenu() {
         run: () => navigate("module-catalog"),
       });
     }
-    // keyboard shortcuts help
+
     out.push({
       id: "qa-shortcuts",
       label: "Keyboard shortcuts",
@@ -238,7 +282,6 @@ export function CommandMenu() {
   // Esc closes, handled by CommandDialog. Also support g+d style shortcuts.
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      // simple "g" then next key — only when not typing
       const target = e.target as HTMLElement | null;
       if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)) {
         return;
@@ -258,7 +301,7 @@ export function CommandMenu() {
 
   return (
     <CommandDialog open={commandOpen} onOpenChange={setCommandOpen}>
-      <CommandInput placeholder="Search actions, pages, tenants…" />
+      <CommandInput placeholder="Search all views, actions, tenants, scenarios…" />
       <CommandList>
         <CommandEmpty>No results found.</CommandEmpty>
         {groups.map(([group, acts]) => (

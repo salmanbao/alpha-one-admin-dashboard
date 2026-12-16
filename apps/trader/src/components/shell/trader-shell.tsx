@@ -70,9 +70,12 @@ import {
   consumeDemoScenarioFromUrl,
   getActiveIncidentBannersFor,
   getGlobalIncidentsVersion,
+  getPlatformGovernanceVersion,
   getPropAdminBaseUrl,
   hydrateIncomingHandoff,
+  readPlatformGovernance,
   subscribeGlobalIncidents,
+  subscribePlatformGovernance,
   type CrossAppHandoffSession,
   type DemoScenarioSpec,
   type DemoSurfaceId,
@@ -109,6 +112,7 @@ import {
   markNotificationRead,
   resetTraderDemoStore,
   setActiveAccountId,
+  syncIncomingCrossAppVerdicts,
   toggleTraderDarkMode,
   useTraderStore,
   type NotificationItem,
@@ -384,6 +388,28 @@ const SURFACE_BADGE_STYLES: Record<DemoSurfaceId, string> = {
     "border-teal-500/30 bg-teal-500/10 text-teal-700 dark:text-teal-300",
 };
 
+const PUBLIC_AUTH_ROUTES = new Set([
+  "/login",
+  "/signup",
+  "/forgot-password",
+  "/reset-password",
+  "/unsubscribe",
+]);
+
+const SECONDARY_CMD_ROUTES: Array<{ title: string; subtitle: string; href: string }> = [
+  { title: "Market Watch & Spreads", subtitle: "Trading & Analytics", href: "/market-watch" },
+  { title: "Promo Wallet & Coupons", subtitle: "Marketplace & Rewards", href: "/promos" },
+  { title: "Rewards & Loyalty Catalog", subtitle: "Marketplace & Rewards", href: "/rewards" },
+  { title: "Learning Center", subtitle: "Education & Rules", href: "/learning-center" },
+  { title: "Tax Documents & W-8BEN / W-9", subtitle: "Payouts & Finance", href: "/tax-documents" },
+  { title: "Outage & Execution Claim", subtitle: "Risk & Appeals", href: "/outage-claim" },
+  { title: "2FA Recovery Codes", subtitle: "Identity & Security", href: "/recovery-codes" },
+  { title: "API Tokens (Read-Only)", subtitle: "Identity & Security", href: "/api-tokens" },
+  { title: "Active Sessions", subtitle: "Identity & Security", href: "/sessions" },
+  { title: "Two-Factor Setup (2FA)", subtitle: "Identity & Security", href: "/2fa-setup" },
+  { title: "Public Track Record (Alex Rivera)", subtitle: "Verified Profile", href: "/trader-record/alex-rivera" },
+];
+
 export function TraderShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() || "/dashboard";
   const router = useRouter();
@@ -408,11 +434,27 @@ export function TraderShell({ children }: { children: React.ReactNode }) {
     getGlobalIncidentsVersion,
     () => 0,
   );
+  const governanceVersion = useSyncExternalStore(
+    subscribePlatformGovernance,
+    getPlatformGovernanceVersion,
+    () => 0,
+  );
   const isClient = useSyncExternalStore(
     subscribeHydration,
     () => true,
     () => false,
   );
+
+  // Hydrate RTL direction, dark theme, and incoming cross-app verdicts on client
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    document.documentElement.classList.toggle("dark", Boolean(store.profile.darkMode));
+    document.documentElement.dir = store.profile.rtlEnabled ? "rtl" : "ltr";
+  }, [store.profile.darkMode, store.profile.rtlEnabled]);
+
+  useEffect(() => {
+    syncIncomingCrossAppVerdicts();
+  }, []);
 
   useEffect(() => {
     const spec = consumeDemoScenarioFromUrl();
@@ -450,6 +492,12 @@ export function TraderShell({ children }: { children: React.ReactNode }) {
         href: i.href,
       })),
     );
+    const secondary = SECONDARY_CMD_ROUTES.map((r) => ({
+      kind: "Tool" as const,
+      title: r.title,
+      subtitle: r.subtitle,
+      href: r.href,
+    }));
     const symbols = store.quotes.map((sym) => ({
       kind: "Instrument" as const,
       title: `Trade ${sym.symbol}`,
@@ -463,17 +511,19 @@ export function TraderShell({ children }: { children: React.ReactNode }) {
       accountId: a.id,
       href: `/account-detail?id=${a.id}`,
     }));
-    const combined = [...pages, ...symbols, ...accounts];
-    if (!q) return combined.slice(0, 12);
+    const combined = [...pages, ...secondary, ...symbols, ...accounts];
+    if (!q) return combined.slice(0, 14);
     return combined
       .filter((item) =>
         `${item.title} ${item.subtitle} ${item.kind}`.toLowerCase().includes(q),
       )
-      .slice(0, 14);
+      .slice(0, 16);
   }, [cmdQuery, store.accounts, store.quotes]);
 
-  if (pathname === "/login") {
-    return <div className="min-h-screen bg-background">{children}</div>;
+  const isPublicOrAuthRoute =
+    PUBLIC_AUTH_ROUTES.has(pathname) || pathname.startsWith("/trader-record/");
+  if (isPublicOrAuthRoute) {
+    return <div className="min-h-screen bg-background text-foreground">{children}</div>;
   }
 
   const unreadCount = store.notifications.filter((n) => !n.read).length;
@@ -488,6 +538,13 @@ export function TraderShell({ children }: { children: React.ReactNode }) {
           dismissedInfoBannerIds,
         )
       : [];
+  const governance =
+    isClient && governanceVersion >= 0 ? readPlatformGovernance() : null;
+  const activeGovAnnouncements = governance
+    ? governance.announcements.filter(
+        (a) => a.active && (a.audience === "all" || a.audience === "trader"),
+      )
+    : [];
 
   const handleApplyPersona = (persona: TraderDemoPersona) => {
     applyTraderDemoPersona(persona);
@@ -620,6 +677,55 @@ export function TraderShell({ children }: { children: React.ReactNode }) {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col overflow-x-hidden">
+        {governance && (governance.platformHalt || governance.maintenanceMode) ? (
+          <div
+            role="alert"
+            className="z-40 flex flex-wrap items-center justify-between gap-2 border-b border-rose-500/50 bg-rose-600/15 px-3 py-2 text-xs text-rose-950 backdrop-blur dark:bg-rose-950/75 dark:text-rose-100 md:px-6"
+          >
+            <div className="flex min-w-0 items-center gap-2">
+              <ShieldAlert className="h-4 w-4 shrink-0 text-rose-700 dark:text-rose-300" />
+              <span className="font-semibold">
+                {governance.platformHalt
+                  ? "TRADING HALTED BY PLATFORM OPERATIONS"
+                  : "SCHEDULED PLATFORM MAINTENANCE ACTIVE"}
+              </span>
+              <span className="text-rose-900/85 dark:text-rose-200/85">
+                — {governance.haltReason ?? "New order execution is temporarily paused until Platform Operations lifts the hold."}
+              </span>
+            </div>
+            <Badge variant="destructive" className="font-mono text-[10px] uppercase">
+              {governance.platformHalt ? "HALTED" : "MAINTENANCE"}
+            </Badge>
+          </div>
+        ) : null}
+
+        {activeGovAnnouncements.length > 0 ? (
+          <div className="z-40 flex flex-col">
+            {activeGovAnnouncements.map((ann) => {
+              const styles = INCIDENT_SEVERITY_STYLES[ann.severity];
+              return (
+                <div
+                  key={ann.id}
+                  role={ann.severity === "info" ? "status" : "alert"}
+                  className={cn(
+                    "flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2 text-xs md:px-6",
+                    styles.container,
+                  )}
+                >
+                  <div className="flex min-w-0 items-center gap-2">
+                    <Megaphone className={cn("h-3.5 w-3.5 shrink-0", styles.icon)} />
+                    <span className="font-semibold">{ann.title}:</span>
+                    <span className="opacity-95">{ann.body}</span>
+                  </div>
+                  <span className={cn("font-mono text-[10px]", styles.meta)}>
+                    {ann.publishedBy}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        ) : null}
+
         {visibleIncidentBanners.length > 0 ? (
           <div className="z-40 flex flex-col">
             {visibleIncidentBanners.map((banner) => {

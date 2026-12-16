@@ -1,9 +1,12 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { z } from "zod";
 import { ArrowDown, ArrowUp, ArrowLeft, ShieldAlert, Sliders } from "lucide-react";
 import { usePlatform } from "@/lib/platform/platform-context";
-import { getTenantPositions } from "@/lib/platform/mock-data";
+import { loadDemoState, saveDemoState } from "@/lib/platform/demo-persistence";
+import { recordAudit } from "@/lib/audit";
+import { getTenantPositions, getTenantTraders } from "@/lib/platform/mock-data";
 import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
 import { DataTable, type Column } from "@/components/platform/data-table";
 import { formatCurrency } from "@/components/platform/status";
@@ -12,6 +15,15 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import {
   Sheet,
   SheetContent,
@@ -38,6 +50,31 @@ const ROUTING_LABEL: Record<BookRoutingMode, string> = {
   "a-book": "A-Book STP",
 };
 
+type TraderBookMode = "a-book" | "b-book" | "copy-hedge";
+type LpVenue = "LMAX" | "PrimeXM" | "Finalto";
+
+const traderRouterSchema = z.object({
+  traderModes: z.record(z.string(), z.enum(["a-book", "b-book", "copy-hedge"])),
+  traderLps: z.record(z.string(), z.enum(["LMAX", "PrimeXM", "Finalto"])),
+  autoRules: z.object({
+    highSharpeToABook: z.boolean(),
+    highPnlCopyHedge: z.boolean(),
+    toxicScalpersToLmax: z.boolean(),
+  }),
+});
+
+type TraderRouterStore = z.infer<typeof traderRouterSchema>;
+const ROUTER_SLOT = "book-routing-rules";
+const DEFAULT_ROUTER: TraderRouterStore = {
+  traderModes: {},
+  traderLps: {},
+  autoRules: {
+    highSharpeToABook: true,
+    highPnlCopyHedge: true,
+    toxicScalpersToLmax: false,
+  },
+};
+
 export function FirmExposure() {
   const { runtime, navigate, user } = usePlatform();
   const tid = runtime.tenant?.id ?? "tenant-alpha";
@@ -49,6 +86,38 @@ export function FirmExposure() {
   const [draftCapUsd, setDraftCapUsd] = useState<string>("1000000");
 
   const positions = useMemo(() => getTenantPositions(tid), [tid]);
+  const [routerStore, setRouterStore] = useState<TraderRouterStore>(() =>
+    loadDemoState(ROUTER_SLOT, traderRouterSchema, DEFAULT_ROUTER),
+  );
+  const updateRouterStore = (next: TraderRouterStore) => {
+    setRouterStore(next);
+    saveDemoState(ROUTER_SLOT, next);
+  };
+
+  const rankedTraders = useMemo(() => {
+    return getTenantTraders(tid)
+      .slice(0, 12)
+      .map((t, idx) => {
+        const sharpe = Number((0.9 + ((idx * 37) % 24) / 10).toFixed(2));
+        const toxicity = Math.min(98, 22 + ((idx * 19) % 72));
+        const pnl30d = t.totalPnl;
+        const defaultMode: TraderBookMode =
+          sharpe >= 2.2 ? "a-book" : toxicity >= 65 ? "copy-hedge" : "b-book";
+        const mode = routerStore.traderModes[t.id] ?? defaultMode;
+        const lp: LpVenue = routerStore.traderLps[t.id] ?? (idx % 3 === 0 ? "LMAX" : idx % 3 === 1 ? "PrimeXM" : "Finalto");
+        return {
+          id: t.id,
+          name: t.name,
+          country: t.country,
+          sharpe,
+          pnl30d,
+          toxicity,
+          mode,
+          lp,
+        };
+      })
+      .sort((a, b) => b.sharpe - a.sharpe);
+  }, [tid, routerStore]);
 
   const { rows, hedgedPairs } = useMemo(() => {
     void routingVersion;
@@ -259,6 +328,170 @@ export function FirmExposure() {
       />
 
       <PageContent>
+        <Tabs defaultValue="symbols" className="space-y-4">
+          <TabsList>
+            <TabsTrigger value="symbols">Symbol Exposure &amp; Offsets</TabsTrigger>
+            <TabsTrigger value="trader-router">
+              Trader &amp; Cohort Book Router ({rankedTraders.length})
+            </TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="trader-router" className="space-y-4">
+            {/* Auto-Routing Cohort Rule Toggles */}
+            <div className="rounded-lg border bg-card p-4 space-y-3">
+              <div>
+                <h2 className="text-sm font-semibold">Automated Cohort Routing Rules</h2>
+                <p className="text-xs text-muted-foreground">
+                  Rules automatically route newly qualifying funded accounts between A-Book STP, 50% Copy-Hedge, and B-Book.
+                </p>
+              </div>
+              <div className="grid gap-2 sm:grid-cols-3 text-xs">
+                <label className="flex items-center justify-between rounded-md border p-2.5">
+                  <span>Auto A-Book STP when Sharpe &gt; 2.2</span>
+                  <Switch
+                    checked={routerStore.autoRules.highSharpeToABook}
+                    onCheckedChange={(v) => {
+                      updateRouterStore({
+                        ...routerStore,
+                        autoRules: { ...routerStore.autoRules, highSharpeToABook: v },
+                      });
+                      toast({ title: "Auto-routing rule updated" });
+                    }}
+                  />
+                </label>
+                <label className="flex items-center justify-between rounded-md border p-2.5">
+                  <span>Auto 50% Copy-Hedge when 30d PnL &gt; $15K</span>
+                  <Switch
+                    checked={routerStore.autoRules.highPnlCopyHedge}
+                    onCheckedChange={(v) => {
+                      updateRouterStore({
+                        ...routerStore,
+                        autoRules: { ...routerStore.autoRules, highPnlCopyHedge: v },
+                      });
+                      toast({ title: "Auto-routing rule updated" });
+                    }}
+                  />
+                </label>
+                <label className="flex items-center justify-between rounded-md border p-2.5">
+                  <span>Route High-Toxicity (&gt;70) to LMAX STP</span>
+                  <Switch
+                    checked={routerStore.autoRules.toxicScalpersToLmax}
+                    onCheckedChange={(v) => {
+                      updateRouterStore({
+                        ...routerStore,
+                        autoRules: { ...routerStore.autoRules, toxicScalpersToLmax: v },
+                      });
+                      toast({ title: "Auto-routing rule updated" });
+                    }}
+                  />
+                </label>
+              </div>
+            </div>
+
+            {/* Per-Trader Ranked Book Router */}
+            <div className="rounded-lg border bg-card p-4">
+              <div className="mb-3">
+                <h2 className="text-sm font-semibold">Funded Trader Live A-Book vs B-Book Router</h2>
+                <p className="text-xs text-muted-foreground">
+                  Ranked by Sharpe ratio, 30-day PnL, and flow toxicity score. Click any routing button to switch live execution book.
+                </p>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs">
+                  <thead className="border-b bg-muted/40 text-left text-muted-foreground">
+                    <tr>
+                      <th className="px-3 py-2 font-medium">Trader</th>
+                      <th className="px-3 py-2 font-medium text-right">Sharpe</th>
+                      <th className="px-3 py-2 font-medium text-right">30d PnL</th>
+                      <th className="px-3 py-2 font-medium text-right">Toxicity</th>
+                      <th className="px-3 py-2 font-medium">LP Venue</th>
+                      <th className="px-3 py-2 font-medium text-right">Live Book Routing</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y">
+                    {rankedTraders.map((tr) => (
+                      <tr key={tr.id}>
+                        <td className="px-3 py-2.5">
+                          <p className="font-semibold text-foreground">{tr.name}</p>
+                          <p className="text-[10px] text-muted-foreground">{tr.country}</p>
+                        </td>
+                        <td className="px-3 py-2.5 text-right font-mono font-semibold">{tr.sharpe.toFixed(2)}</td>
+                        <td className={`px-3 py-2.5 text-right font-mono font-semibold ${tr.pnl30d >= 0 ? "text-emerald-600" : "text-rose-600"}`}>
+                          {formatCurrency(tr.pnl30d, currency)}
+                        </td>
+                        <td className="px-3 py-2.5 text-right">
+                          <Badge
+                            variant={tr.toxicity >= 70 ? "destructive" : tr.toxicity >= 45 ? "outline" : "secondary"}
+                            className="font-mono text-[10px]"
+                          >
+                            {tr.toxicity}/100
+                          </Badge>
+                        </td>
+                        <td className="px-3 py-2.5">
+                          <Select
+                            value={tr.lp}
+                            onValueChange={(v) => {
+                              updateRouterStore({
+                                ...routerStore,
+                                traderLps: { ...routerStore.traderLps, [tr.id]: v as LpVenue },
+                              });
+                              toast({ title: "LP Venue updated", description: `${tr.name} routed via ${v}.` });
+                            }}
+                          >
+                            <SelectTrigger className="h-7 w-28 text-xs"><SelectValue /></SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="LMAX">LMAX</SelectItem>
+                              <SelectItem value="PrimeXM">PrimeXM</SelectItem>
+                              <SelectItem value="Finalto">Finalto</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </td>
+                        <td className="px-3 py-2.5 text-right">
+                          <div className="inline-flex items-center gap-1">
+                            {(
+                              [
+                                { id: "a-book", label: "A-Book STP" },
+                                { id: "copy-hedge", label: "50% Copy-Hedge" },
+                                { id: "b-book", label: "B-Book" },
+                              ] as const
+                            ).map((opt) => (
+                              <Button
+                                key={opt.id}
+                                size="sm"
+                                variant={tr.mode === opt.id ? "default" : "outline"}
+                                className="h-7 px-2 text-[11px]"
+                                onClick={() => {
+                                  updateRouterStore({
+                                    ...routerStore,
+                                    traderModes: { ...routerStore.traderModes, [tr.id]: opt.id },
+                                  });
+                                  recordAudit({
+                                    action: "Updated trader book routing",
+                                    entity: "book-routing",
+                                    entityId: tr.id,
+                                    summary: `${tr.name} switched to ${opt.label} (${tr.lp}).`,
+                                    module: "economics",
+                                  });
+                                  toast({
+                                    title: `${tr.name} → ${opt.label}`,
+                                    description: `Execution routed via ${tr.lp} and persisted.`,
+                                  });
+                                }}
+                              >
+                                {opt.label}
+                              </Button>
+                            ))}
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </TabsContent>
+
+          <TabsContent value="symbols" className="space-y-4">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <MetricCard
             label="Gross Open Notional"
@@ -356,6 +589,8 @@ export function FirmExposure() {
             />
           </div>
         </div>
+          </TabsContent>
+        </Tabs>
       </PageContent>
 
       <Sheet open={!!selectedRow} onOpenChange={(o) => !o && setSelectedSymbol(null)}>

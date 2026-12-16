@@ -16,7 +16,7 @@ import { applyApiKeyApproval } from "@/lib/platform/api-key-store";
 import { applyStaffApproval } from "@/lib/platform/staff-store";
 import { applyOperatorApproval } from "@/lib/platform/platform-context";
 import { applyPlatformApproval } from "@/lib/platform/deployments-store";
-import { applyTenantApproval } from "@/lib/platform/tenant-approvals";
+import { applyTenantApproval, applyControlApproval } from "@/lib/platform/tenant-approvals";
 import { applyMarketingApproval } from "@/lib/platform/marketing-approvals";
 
 registerApprovalHandler("role.", applyRoleApproval);
@@ -26,8 +26,10 @@ registerApprovalHandler("staff.", applyStaffApproval);
 registerApprovalHandler("operator.", applyOperatorApproval);
 // P0-4: deployment rollback via two-operator approval.
 registerApprovalHandler("platform.", applyPlatformApproval);
-// P0-2 (offboarding): tenant-domain two-operator mutations
+// P0-2 (offboarding & contract overrides): tenant-domain two-operator mutations
 registerApprovalHandler("tenant.", applyTenantApproval);
+// Control-domain escalations (e.g. control.custom_escalation)
+registerApprovalHandler("control.", applyControlApproval);
 // P0-1: marketing quota adjustments (tenant-scoped).
 registerApprovalHandler("marketing.", applyMarketingApproval);
 

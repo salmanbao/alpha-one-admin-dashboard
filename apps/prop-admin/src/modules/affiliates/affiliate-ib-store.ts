@@ -17,6 +17,7 @@
 
 import { useSyncExternalStore } from "react";
 import { z } from "zod";
+import { emitLifecycle } from "@pfaas/lifecycle";
 import { loadDemoState, saveDemoState } from "@/lib/platform/demo-persistence";
 import { recordAudit } from "@/lib/audit";
 
@@ -429,6 +430,13 @@ export function updateIbTierConfig(
     severity: "info",
     module: "affiliates",
   });
+  emitLifecycle({
+    entity: { kind: "affiliate", id: tierId },
+    name: "affiliate.tier-updated",
+    actor: "prop-admin",
+    key: `tier:${tierId}:${Date.now()}`,
+    payload: { tierId, actor, ...patch },
+  });
   emit();
 }
 
@@ -486,6 +494,22 @@ export function decideAffiliateWithdrawal(
     summary: `${actor} ${decision} $${target.amountUsd.toLocaleString()} for ${target.affiliateName} (${target.method}). ${note}`,
     severity: decision === "rejected" || decision === "held" ? "warning" : "info",
     module: "affiliates",
+  });
+  emitLifecycle({
+    entity: { kind: "affiliate", id: withdrawalId },
+    name: "affiliate.withdrawal-decided",
+    actor: "prop-admin",
+    key: `aff-wd:${withdrawalId}:${decision}`,
+    payload: {
+      withdrawalId,
+      affiliateId: target.affiliateId,
+      affiliateName: target.affiliateName,
+      amountUsd: target.amountUsd,
+      method: target.method,
+      decision,
+      note: note.trim() || `Marked ${decision} by ${actor}`,
+      actor,
+    },
   });
   emit();
 }

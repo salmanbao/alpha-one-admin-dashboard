@@ -66,14 +66,17 @@ export function Providers({ children }: { children: React.ReactNode }) {
   // CON-01 — no authenticated session: credentials + mandatory 2FA first.
   if (!sessionOk) {
     return (
-      <ConsoleLogin
-        onLogin={() => {
-          if (typeof window !== "undefined") {
-            try { window.sessionStorage.setItem(SESSION_KEY, "1"); } catch { /* ignore */ }
-          }
-          setSessionOk(true);
-        }}
-      />
+      <>
+        <ConsoleLogin
+          onLogin={() => {
+            if (typeof window !== "undefined") {
+              try { window.sessionStorage.setItem(SESSION_KEY, "1"); } catch { /* ignore */ }
+            }
+            setSessionOk(true);
+          }}
+        />
+        <Toaster />
+      </>
     );
   }
 

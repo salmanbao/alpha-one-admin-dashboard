@@ -615,8 +615,11 @@ const INITIAL_TENANT_ASSIGNMENTS: Record<string, string[]> = {
 /* Persistent Store (stable snapshot for React useSyncExternalStore)   */
 /* ------------------------------------------------------------------ */
 
-export const PLATFORM_PROP_ROLES_STORAGE_KEY = "pfaas_platform_prop_firm_roles_v1";
-const TENANT_ASSIGNMENTS_STORAGE_KEY = "pfaas_platform_prop_firm_tenant_assignments_v1";
+export const PLATFORM_PROP_ROLES_STORAGE_KEY = "pfaas:platform-admin:prop-firm-roles:v1";
+const TENANT_ASSIGNMENTS_STORAGE_KEY = "pfaas:platform-admin:prop-firm-role-assignments:v1";
+const SHARED_PROP_ROLES_MIRROR = "pfaas:demo:prop-firm-roles:v1";
+const LEGACY_PROP_ROLES_MIRROR = "pfaas_platform_prop_firm_roles_v1";
+const LEGACY_ASSIGNMENTS_MIRROR = "pfaas_platform_prop_firm_tenant_assignments_v1";
 const STORE_EVENT = "pfaas:platform:prop-firm-roles-updated";
 
 interface StoreSnapshot {
@@ -636,7 +639,10 @@ const listeners = new Set<() => void>();
 function readRolesFromStorage(): PlatformPropFirmRole[] {
   if (typeof window === "undefined") return INITIAL_PLATFORM_PROP_FIRM_ROLES;
   try {
-    const raw = window.localStorage.getItem(PLATFORM_PROP_ROLES_STORAGE_KEY);
+    const raw =
+      window.localStorage.getItem(PLATFORM_PROP_ROLES_STORAGE_KEY) ??
+      window.localStorage.getItem(SHARED_PROP_ROLES_MIRROR) ??
+      window.localStorage.getItem(LEGACY_PROP_ROLES_MIRROR);
     if (!raw) return INITIAL_PLATFORM_PROP_FIRM_ROLES;
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed) || parsed.length === 0) {
@@ -654,7 +660,9 @@ function readRolesFromStorage(): PlatformPropFirmRole[] {
 function readAssignmentsFromStorage(): Record<string, string[]> {
   if (typeof window === "undefined") return INITIAL_TENANT_ASSIGNMENTS;
   try {
-    const raw = window.localStorage.getItem(TENANT_ASSIGNMENTS_STORAGE_KEY);
+    const raw =
+      window.localStorage.getItem(TENANT_ASSIGNMENTS_STORAGE_KEY) ??
+      window.localStorage.getItem(LEGACY_ASSIGNMENTS_MIRROR);
     if (!raw) return INITIAL_TENANT_ASSIGNMENTS;
     const parsed = JSON.parse(raw);
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
@@ -723,7 +731,10 @@ export function getPlatformPropFirmRoles(): PlatformPropFirmRole[] {
 export function savePlatformPropFirmRoles(nextRoles: PlatformPropFirmRole[]): void {
   if (typeof window === "undefined") return;
   try {
-    window.localStorage.setItem(PLATFORM_PROP_ROLES_STORAGE_KEY, JSON.stringify(nextRoles));
+    const serialized = JSON.stringify(nextRoles);
+    window.localStorage.setItem(PLATFORM_PROP_ROLES_STORAGE_KEY, serialized);
+    window.localStorage.setItem(SHARED_PROP_ROLES_MIRROR, serialized);
+    window.localStorage.setItem(LEGACY_PROP_ROLES_MIRROR, serialized);
   } catch {
     /* ignore quota errors */
   }

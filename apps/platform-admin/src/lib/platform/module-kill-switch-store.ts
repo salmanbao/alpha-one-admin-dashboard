@@ -9,6 +9,7 @@
  */
 
 import { useSyncExternalStore } from "react";
+import { updatePlatformGovernance } from "@pfaas/platform-core";
 import { recordAudit } from "@/lib/platform/console-store";
 
 const STORAGE_KEY = "pfaas:platform-admin:module-kill-switches";
@@ -109,6 +110,10 @@ export function toggleKillSwitch(
       ? killSwitches.map((k, i) => i === idx ? { ...k, disabled: true, disabledAt: now, disabledBy: operator.name } : k)
       : [...killSwitches, { moduleId, moduleName, disabled: true, disabledAt: now, disabledBy: operator.name }];
     writeRaw(next);
+    updatePlatformGovernance((g) => ({
+      ...g,
+      moduleKillSwitches: Object.fromEntries(next.map((k) => [k.moduleId, k.disabled])),
+    }));
     recordAudit({
       actor: operator.name,
       action: "module.kill_switch_engaged",
@@ -126,6 +131,10 @@ export function toggleKillSwitch(
       k.moduleId === moduleId ? { ...k, disabled: false, enabledAt: now, enabledBy: operator.name } : k
     );
     writeRaw(next);
+    updatePlatformGovernance((g) => ({
+      ...g,
+      moduleKillSwitches: Object.fromEntries(next.map((k) => [k.moduleId, k.disabled])),
+    }));
     recordAudit({
       actor: operator.name,
       action: "module.kill_switch_released",

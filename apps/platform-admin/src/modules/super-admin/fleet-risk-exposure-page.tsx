@@ -16,9 +16,23 @@ import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform
 import { DataTable, type Column } from "@/components/platform/data-table";
 import { StatusBadge, formatCurrency, formatCompact } from "@/components/platform/status";
 import { exportToCsv } from "@/lib/platform/export-utils";
+import { updateTenantRiskProfile, useTenantRiskProfiles } from "@/lib/platform/tenant-risk-store";
+import { updateTenant } from "@/lib/platform/tenant-store";
+import { recordAudit } from "@/lib/platform/console-store";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
+import { toast } from "@/hooks/use-toast";
 import {
   ShieldAlert,
   DollarSign,
@@ -28,19 +42,74 @@ import {
   Download,
   SlidersHorizontal,
   ArrowUpRight,
+  PauseCircle,
+  Gauge,
 } from "lucide-react";
 
 type TierFilter = "all" | "critical" | "elevated" | "healthy";
 
 export function FleetRiskExposurePage() {
-  const { navigate } = usePlatform();
+  const { user, navigate } = usePlatform();
   const tenants = useTenants();
+  const riskProfiles = useTenantRiskProfiles();
   const [tierFilter, setTierFilter] = useState<TierFilter>("all");
+  const [selectedTenantId, setSelectedTenantId] = useState<string | null>(null);
+  const [throttleLeverage, setThrottleLeverage] = useState("30");
 
   const summary = useMemo(
     () => computeFleetRiskExposure(tenants, tradingAccounts, breaches, positions),
     [tenants],
   );
+
+  const selectedRow = summary.rows.find((r) => r.tenantId === selectedTenantId) ?? null;
+  const selectedProfile = riskProfiles.find((p) => p.tenantId === selectedTenantId) ?? null;
+
+  const handleThrottleLeverage = () => {
+    if (!selectedRow) return;
+    const lev = Math.max(1, Math.min(500, Number(throttleLeverage) || 30));
+    const res = updateTenantRiskProfile(selectedRow.tenantId, {
+      maxLeverage: lev,
+      riskTier: "Restricted",
+      status: "Watchlist",
+    });
+    if (res.ok) {
+      recordAudit({
+        actor: user.name,
+        action: "risk.leverage_throttled",
+        target: selectedRow.tenantId,
+        tenantId: selectedRow.tenantId,
+        severity: "warning",
+        detail: `Throttled max leverage for ${selectedRow.tenantName} to 1:${lev} from Fleet Risk Exposure console.`,
+      });
+      toast({
+        title: "Max leverage throttled",
+        description: `${selectedRow.tenantName} capped at 1:${lev} leverage (Watchlist).`,
+      });
+    }
+  };
+
+  const handleHaltNewEvaluations = () => {
+    if (!selectedRow) return;
+    const tenantObj = tenants.find((t) => t.id === selectedRow.tenantId);
+    if (!tenantObj) return;
+    const nextFeatures = tenantObj.enabledFeatures.includes("evaluations.halted")
+      ? tenantObj.enabledFeatures
+      : [...tenantObj.enabledFeatures, "evaluations.halted"];
+    updateTenant(selectedRow.tenantId, { enabledFeatures: nextFeatures });
+    updateTenantRiskProfile(selectedRow.tenantId, { status: "Frozen", riskTier: "Restricted" });
+    recordAudit({
+      actor: user.name,
+      action: "risk.evaluations_halted",
+      target: selectedRow.tenantId,
+      tenantId: selectedRow.tenantId,
+      severity: "critical",
+      detail: `Halted new evaluations for ${selectedRow.tenantName} via Fleet Risk Intervention drawer.`,
+    });
+    toast({
+      title: "New evaluations halted",
+      description: `${selectedRow.tenantName} evaluation sales paused and risk status set to Frozen.`,
+    });
+  };
 
   const filteredRows = useMemo(() => {
     if (tierFilter === "all") return summary.rows;
@@ -133,10 +202,10 @@ export function FleetRiskExposurePage() {
           className="h-7 px-2 text-xs"
           onClick={(e) => {
             e.stopPropagation();
-            navigate("tenant-detail", { id: r.tenantId, tab: "risk" });
+            setSelectedTenantId(r.tenantId);
           }}
         >
-          Inspect <ArrowUpRight className="ml-1 h-3 w-3" />
+          Intervene <ArrowUpRight className="ml-1 h-3 w-3" />
         </Button>
       ),
     },
@@ -240,7 +309,7 @@ export function FleetRiskExposurePage() {
               rowKey={(r) => r.tenantId}
               searchableText={(r) => `${r.tenantName} ${r.plan} ${r.riskTier}`}
               searchPlaceholder="Search prop firm, plan, or risk posture…"
-              onRowClick={(r) => navigate("tenant-detail", { id: r.tenantId, tab: "risk" })}
+              onRowClick={(r) => setSelectedTenantId(r.tenantId)}
               pageSize={15}
               emptyTitle="No firms match this posture"
               emptyDescription="Adjust the risk posture filter to view all prop firms."
@@ -248,6 +317,102 @@ export function FleetRiskExposurePage() {
           </CardContent>
         </Card>
       </PageContent>
+
+      {/* Risk Intervention Sheet */}
+      <Sheet open={Boolean(selectedRow)} onOpenChange={(o) => !o && setSelectedTenantId(null)}>
+        <SheetContent className="sm:max-w-md overflow-y-auto">
+          {selectedRow ? (
+            <>
+              <SheetHeader>
+                <SheetTitle>{selectedRow.tenantName} — Risk Intervention</SheetTitle>
+                <SheetDescription className="capitalize">
+                  {selectedRow.plan} plan · {selectedRow.riskTier} risk posture
+                </SheetDescription>
+              </SheetHeader>
+              <div className="mt-5 space-y-5">
+                <div className="grid grid-cols-2 gap-3 text-xs">
+                  <div className="rounded-md border p-3">
+                    <p className="text-muted-foreground">Funded Capital</p>
+                    <p className="mt-1 font-mono text-sm font-semibold tabular-nums">
+                      {formatCurrency(selectedRow.fundedCapital)}
+                    </p>
+                  </div>
+                  <div className="rounded-md border p-3">
+                    <p className="text-muted-foreground">Floating P&amp;L</p>
+                    <p className={`mt-1 font-mono text-sm font-semibold tabular-nums ${selectedRow.floatingPnl >= 0 ? "text-emerald-600" : "text-rose-600"}`}>
+                      {selectedRow.floatingPnl >= 0 ? "+" : ""}
+                      {formatCurrency(selectedRow.floatingPnl)}
+                    </p>
+                  </div>
+                  <div className="rounded-md border p-3">
+                    <p className="text-muted-foreground">Open / Critical Breaches</p>
+                    <p className="mt-1 font-mono text-sm font-semibold tabular-nums">
+                      {selectedRow.openBreaches} ({selectedRow.criticalBreaches} crit)
+                    </p>
+                  </div>
+                  <div className="rounded-md border p-3">
+                    <p className="text-muted-foreground">Current Leverage Cap</p>
+                    <p className="mt-1 font-mono text-sm font-semibold tabular-nums">
+                      1:{selectedProfile?.maxLeverage ?? 100} ({selectedProfile?.status ?? "Normal"})
+                    </p>
+                  </div>
+                </div>
+
+                <div className="space-y-2 rounded-lg border p-3.5">
+                  <Label htmlFor="throttle-lev" className="text-xs font-semibold flex items-center gap-1.5">
+                    <Gauge className="h-3.5 w-3.5 text-primary" /> Throttle Max Leverage
+                  </Label>
+                  <p className="text-[11px] text-muted-foreground">
+                    Immediately lower maximum permitted leverage across new positions for {selectedRow.tenantName}.
+                  </p>
+                  <div className="flex items-center gap-2 pt-1">
+                    <Input
+                      id="throttle-lev"
+                      type="number"
+                      min={1}
+                      max={500}
+                      value={throttleLeverage}
+                      onChange={(e) => setThrottleLeverage(e.target.value)}
+                      className="h-8 w-28 font-mono text-xs"
+                    />
+                    <Button size="sm" variant="outline" onClick={handleThrottleLeverage}>
+                      Apply 1:{throttleLeverage || "30"} Cap
+                    </Button>
+                  </div>
+                </div>
+
+                <div className="space-y-2 rounded-lg border border-destructive/30 bg-destructive/5 p-3.5">
+                  <p className="text-xs font-semibold text-destructive flex items-center gap-1.5">
+                    <PauseCircle className="h-3.5 w-3.5" /> Halt New Evaluations
+                  </p>
+                  <p className="text-[11px] text-muted-foreground">
+                    Pause new challenge enrollments and mark this tenant&apos;s risk posture Frozen until breach velocity stabilizes.
+                  </p>
+                  <Button size="sm" variant="destructive" className="mt-1" onClick={handleHaltNewEvaluations}>
+                    Halt New Evaluations
+                  </Button>
+                </div>
+              </div>
+              <SheetFooter className="mt-6 flex-col gap-2 sm:flex-row">
+                <Button
+                  variant="outline"
+                  className="w-full sm:w-auto"
+                  onClick={() => {
+                    const id = selectedRow.tenantId;
+                    setSelectedTenantId(null);
+                    navigate("tenant-detail", { id, tab: "risk" });
+                  }}
+                >
+                  Open Tenant Detail <ArrowUpRight className="ml-1 h-3.5 w-3.5" />
+                </Button>
+                <Button className="w-full sm:w-auto" onClick={() => setSelectedTenantId(null)}>
+                  Done
+                </Button>
+              </SheetFooter>
+            </>
+          ) : null}
+        </SheetContent>
+      </Sheet>
     </Page>
   );
 }

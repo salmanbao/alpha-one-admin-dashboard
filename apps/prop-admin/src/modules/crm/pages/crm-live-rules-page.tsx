@@ -16,7 +16,9 @@
  * Deterministic: fixed fixtures, no Math.random.
  */
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { z } from "zod";
+import { loadDemoState, saveDemoState } from "@/lib/platform/demo-persistence";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { makeTermResolver } from "@/lib/platform/terminology";
 import {
@@ -119,18 +121,31 @@ function stamp(): string {
 /* Page                                                                */
 /* ------------------------------------------------------------------ */
 
+const CRM_RULES_SLOT = "crm-live-rules";
+const crmRulesSchema = z.object({
+  applied: z.record(z.string(), z.any()),
+  log: z.array(z.any()),
+}) as unknown as z.ZodType<{ applied: Record<string, RuleValues>; log: LogEntry[] }>;
+
 export function CrmLiveRulesPage() {
   const { tenant, user } = usePlatform();
   const makeTerm = makeTermResolver(tenant);
   const accounts = useMemo(() => getTenantAccounts(tenant.id), [tenant.id]);
 
+  const initialPersisted = useMemo(
+    () => loadDemoState(CRM_RULES_SLOT, crmRulesSchema, { applied: {}, log: [] }),
+    [],
+  );
+
   // Per-account overrides applied on top of the phase-config baseline.
-  const [applied, setApplied] = useState<Record<string, RuleValues>>({});
+  const [applied, setApplied] = useState<Record<string, RuleValues>>(
+    () => initialPersisted.applied,
+  );
   // Unsaved edits (full merged draft per account, only while dirty).
   const [drafts, setDrafts] = useState<Record<string, RuleValues>>({});
-  // Change log — two seeded entries derived from the fixture roster plus
-  // everything applied in this session.
+  // Change log — persisted overrides or seeded entries derived from the fixture roster.
   const [log, setLog] = useState<LogEntry[]>(() => {
+    if (initialPersisted.log.length > 0) return initialPersisted.log;
     const [a, b] = accounts;
     const seed: LogEntry[] = [];
     if (a) {
@@ -151,6 +166,10 @@ export function CrmLiveRulesPage() {
     }
     return seed;
   });
+
+  useEffect(() => {
+    saveDemoState(CRM_RULES_SLOT, { applied, log });
+  }, [applied, log]);
 
   const effective = (acc: TradingAccount): RuleValues =>
     drafts[acc.id] ?? applied[acc.id] ?? baselineFor(acc);

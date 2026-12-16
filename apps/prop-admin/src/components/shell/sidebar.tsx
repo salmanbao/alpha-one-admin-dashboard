@@ -64,7 +64,7 @@ export function Sidebar() {
         >
           <PanelLeftOpen className="h-4 w-4" />
         </Button>
-        {items.slice(0, 10).map((item, idx) => {
+        {items.map((item, idx) => {
           const Icon = item.icon;
           const active = router.view === item.effectiveHref;
           return (
