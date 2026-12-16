@@ -8,7 +8,7 @@
  * content area. Independent of business modules.
  */
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { usePayoutRulesEvaluator } from "@/modules/payouts/payout-rules-store";
 import { useRiskRulesEvaluator } from "@/lib/risk-rules-store";
@@ -33,15 +33,28 @@ import { Button } from "@/components/ui/button";
 import { DemoDataBanner } from "@/components/platform/demo-data";
 import {
   buildCrossAppHandoffUrl,
+  getActiveIncidentBannersFor,
+  getGlobalIncidentsVersion,
   getPlatformAdminBaseUrl,
   getTraderPortalBaseUrl,
+  subscribeGlobalIncidents,
+  type GlobalBannerCategory,
+  type GlobalIncidentBanner,
 } from "@pfaas/platform-core";
-import { ExternalLink, ShieldAlert } from "lucide-react";
+import { AlertTriangle, ExternalLink, Info, ShieldAlert, X } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 // Relative import — the @/components/platform/* alias points at the shared
 // package; local platform components are opt-in via tsconfig paths.
 import { SessionExpiryBanner } from "../platform/session-expiry-banner";
 import { PropAiCopilotDrawer } from "./ai-copilot-drawer";
+
+const INCIDENT_CATEGORY_LABELS: Record<GlobalBannerCategory, string> = {
+  "lp-latency": "LP Latency",
+  maintenance: "Maintenance",
+  "bridge-degradation": "Bridge Degradation",
+  "payout-advisory": "Payout Advisory",
+  security: "Security",
+};
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { setSearchOpen, runtime, sidebarCollapsed, tenant, user, incomingHandoff, exitIncomingHandoff } = usePlatform();
@@ -73,6 +86,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   // PRD L5494 impersonation service — while a session is active the shell
   // shows a persistent banner; only Exit (impersonation_ended) closes it.
   const impersonation = useImpersonation();
+  // Live global incident banners broadcast from Platform Super-Admin.
+  const globalIncidentsVersion = useSyncExternalStore(
+    subscribeGlobalIncidents,
+    getGlobalIncidentsVersion,
+    () => 0,
+  );
+  const [dismissedInfoBanners, setDismissedInfoBanners] = useState<string[]>([]);
+  const activeGlobalBanners: GlobalIncidentBanner[] = useMemo(() => {
+    void globalIncidentsVersion;
+    return getActiveIncidentBannersFor("prop-admin").filter(
+      (b) => b.severity !== "info" || !dismissedInfoBanners.includes(b.id),
+    );
+  }, [globalIncidentsVersion, dismissedInfoBanners]);
   // Ticking clock for the banner countdown (only while a session is live).
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -213,6 +239,82 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             all figures are simulated fixtures (gap-analysis Phase 0: never let
             demo data read as production fact). Not dismissible. */}
         <DemoDataBanner />
+        {/* Live Global Incident Banners from Platform Super-Admin */}
+        {activeGlobalBanners.map((banner) => {
+          const isCritical = banner.severity === "critical";
+          const isWarning = banner.severity === "warning";
+          const isInfo = banner.severity === "info";
+          const Icon = isCritical ? ShieldAlert : isWarning ? AlertTriangle : Info;
+          const bannerClasses = isCritical
+            ? "border-b border-rose-500/40 bg-rose-500/15 text-rose-900 dark:text-rose-200"
+            : isWarning
+              ? "border-b border-amber-500/40 bg-amber-500/15 text-amber-900 dark:text-amber-200"
+              : "border-b border-sky-500/40 bg-sky-500/15 text-sky-900 dark:text-sky-200";
+          const iconClasses = isCritical
+            ? "text-rose-600 dark:text-rose-400"
+            : isWarning
+              ? "text-amber-600 dark:text-amber-400"
+              : "text-sky-600 dark:text-sky-400";
+          const badgeClasses = isCritical
+            ? "border-rose-500/40 bg-rose-500/20 text-rose-800 dark:text-rose-200"
+            : isWarning
+              ? "border-amber-500/40 bg-amber-500/20 text-amber-800 dark:text-amber-200"
+              : "border-sky-500/40 bg-sky-500/20 text-sky-800 dark:text-sky-200";
+          return (
+            <div
+              key={banner.id}
+              role={isCritical ? "alert" : "status"}
+              data-readonly-allow="true"
+              className={`flex flex-wrap items-center justify-between gap-2 px-4 py-2 text-xs md:px-6 ${bannerClasses}`}
+            >
+              <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+                <Icon className={`h-4 w-4 shrink-0 ${iconClasses}`} aria-hidden="true" />
+                <span
+                  className={`inline-flex shrink-0 items-center rounded border px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${badgeClasses}`}
+                >
+                  {INCIDENT_CATEGORY_LABELS[banner.category] ?? banner.category}
+                </span>
+                {banner.incidentId ? (
+                  <span className="shrink-0 font-mono text-[10px] opacity-80">
+                    {banner.incidentId}
+                  </span>
+                ) : null}
+                <strong className="font-bold">{banner.title}</strong>
+                <span className="opacity-90">— {banner.message}</span>
+                {banner.eta ? (
+                  <span className="shrink-0 rounded bg-background/50 px-1.5 py-0.5 font-mono text-[10px] font-medium">
+                    ETA: {banner.eta}
+                  </span>
+                ) : null}
+                <span className="shrink-0 text-[11px] opacity-75">
+                  · Published by {banner.publishedBy}
+                </span>
+              </div>
+              {isInfo ? (
+                <Button
+                  type="button"
+                  size="icon"
+                  variant="ghost"
+                  data-readonly-allow="true"
+                  className="h-6 w-6 shrink-0 text-sky-800 hover:bg-sky-500/20 dark:text-sky-200"
+                  aria-label={`Dismiss ${banner.title}`}
+                  title="Dismiss notice"
+                  onClick={() =>
+                    setDismissedInfoBanners((prev) =>
+                      prev.includes(banner.id) ? prev : [...prev, banner.id],
+                    )
+                  }
+                >
+                  <X className="h-3.5 w-3.5" />
+                </Button>
+              ) : (
+                <span className="shrink-0 text-[10px] font-semibold uppercase tracking-wide opacity-75">
+                  Platform Incident
+                </span>
+              )}
+            </div>
+          );
+        })}
         {/* Incoming Super-Admin View-As banner — persistent while inspecting tenant */}
         {incomingHandoff?.source === "platform-admin" ? (
           <div

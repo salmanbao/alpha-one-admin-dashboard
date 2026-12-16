@@ -25,7 +25,11 @@
 
 import type { ZodType } from "zod";
 import { clearLifecycleLog } from "@pfaas/lifecycle";
-import { clearHandoffSession } from "@pfaas/platform-core";
+import {
+  clearCrossAppEvents,
+  clearHandoffSession,
+  resetGlobalIncidentBanners,
+} from "@pfaas/platform-core";
 
 const PREFIX = "pfaas:demo:";
 
@@ -160,6 +164,8 @@ export function resetDemoState(): void {
     window.sessionStorage.removeItem("pfaas:demo:impersonation");
     clearLifecycleLog();
     clearHandoffSession();
+    resetGlobalIncidentBanners();
+    clearCrossAppEvents();
   } catch {
     /* ignore */
   }

@@ -1,6 +1,7 @@
 "use client";
 
 import { clearLifecycleLog } from "@pfaas/lifecycle";
+import { clearCrossAppEvents, resetGlobalIncidentBanners } from "@pfaas/platform-core";
 import { resetConsoleStore } from "./console-store";
 
 /**
@@ -29,6 +30,8 @@ export function resetPlatformMockData(): void {
   }
   resetConsoleStore();
   clearLifecycleLog();
+  resetGlobalIncidentBanners();
+  clearCrossAppEvents();
   if (typeof window !== "undefined") {
     window.location.reload();
   }

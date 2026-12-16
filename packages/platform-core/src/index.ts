@@ -320,6 +320,40 @@ export {
   type CrossAppHandoffSession,
 } from "./cross-app-handoff";
 
+export {
+  DEMO_SCENARIO_QUERY_PARAM,
+  DEMO_SCENARIOS,
+  getDemoScenarioById,
+  buildDemoScenarioUrl,
+  consumeDemoScenarioFromUrl,
+  GLOBAL_INCIDENTS_STORAGE_KEY,
+  GLOBAL_INCIDENTS_EVENT,
+  subscribeGlobalIncidents,
+  getGlobalIncidentsVersion,
+  readGlobalIncidentBanners,
+  getActiveIncidentBannersFor,
+  publishGlobalIncidentBanner,
+  resolveGlobalIncidentBanner,
+  deleteGlobalIncidentBanner,
+  resetGlobalIncidentBanners,
+  CROSS_APP_EVENTS_STORAGE_KEY,
+  CROSS_APP_EVENTS_EVENT,
+  subscribeCrossAppEvents,
+  getCrossAppEventsVersion,
+  readCrossAppEvents,
+  publishCrossAppEvent,
+  clearCrossAppEvents,
+  type DemoSurfaceId,
+  type DemoScenarioId,
+  type DemoScenarioSpec,
+  type GlobalBannerCategory,
+  type GlobalBannerSeverity,
+  type GlobalBannerTarget,
+  type GlobalIncidentBanner,
+  type CrossAppEventType,
+  type CrossAppEventRecord,
+} from "./cross-app-broadcast";
+
 
 
 

@@ -2,10 +2,12 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
   advanceEngineRollout,
+  applyResubmitTenantKybDocument,
   applyTenantKybApplication,
   buildPublicStatusFeedJson,
   createSeedPlatformKybStatusState,
   decideTenantKyb,
+  findTenantKybApplicationByCodeInState,
   pinTenantToEngineVersion,
   publishStatusIncident,
   resolveStatusIncident,
@@ -131,7 +133,40 @@ describe("platform-kyb-status-store", () => {
     assert.equal(created.saasPlan, "growth");
     assert.equal(created.customDomain, "app.vanguardprop.io");
     assert.equal(created.documents?.length, 1);
+    assert.match(created.applicationCode, /^APP-[A-Z0-9]+-[A-Z0-9]{4}$/);
+    assert.equal(created.documents?.[0]?.status, "pending");
     assert.equal(state.kybCases[0]?.id, created.id);
     assert.equal(state.auditLog[0]?.action, "KYB_APPLICATION_SUBMITTED");
+  });
+
+  it("finds applications by deterministic applicationCode and supports rejected document resubmission", () => {
+    const seed = createSeedPlatformKybStatusState();
+    const docsRequested = findTenantKybApplicationByCodeInState(seed, "app-beta-2026");
+    assert.ok(docsRequested, "Expected seeded APP-BETA-2026 case to exist");
+    assert.equal(docsRequested.status, "docs_requested");
+    const rejectedDoc = docsRequested.documents?.find((d) => d.status === "rejected");
+    assert.ok(rejectedDoc, "Expected at least one rejected document on docs_requested case");
+    assert.ok(rejectedDoc.rejectionReason && rejectedDoc.rejectionReason.length > 10);
+
+    const { state: next, updated } = applyResubmitTenantKybDocument(seed, {
+      caseId: docsRequested.id,
+      docId: rejectedDoc.id,
+      newFileName: "ubo-passport-notarized-2026.pdf",
+      checksum: "ff00aa11bb22cc33a4f9c210",
+      sizeLabel: "2.4 MB",
+      now: "2026-04-15T11:30:00Z",
+    });
+
+    assert.equal(updated.status, "pending");
+    assert.equal(updated.paymentUnderwritingStatus, "in_review");
+    const resubmittedDoc = updated.documents?.find((d) => d.id === rejectedDoc.id);
+    assert.equal(resubmittedDoc?.status, "pending");
+    assert.equal(resubmittedDoc?.rejectionReason, undefined);
+    assert.equal(resubmittedDoc?.filename, "ubo-passport-notarized-2026.pdf");
+    assert.equal(resubmittedDoc?.checksum, "ff00aa11bb22cc33a4f9c210");
+    assert.equal(next.auditLog[0]?.action, "KYB_DOCUMENT_RESUBMITTED");
+
+    const lookedUpById = findTenantKybApplicationByCodeInState(next, docsRequested.id);
+    assert.equal(lookedUpById?.status, "pending");
   });
 });

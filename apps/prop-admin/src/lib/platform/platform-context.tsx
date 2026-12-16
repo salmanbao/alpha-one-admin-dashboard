@@ -14,7 +14,9 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 import type {
   ApplicationId,
@@ -33,7 +35,13 @@ import { setAuditContext } from "@/lib/audit";
 import { parseUserOverrides } from "@/lib/platform/validation";
 import {
   clearHandoffSession,
+  consumeDemoScenarioFromUrl,
+  DEMO_SCENARIO_QUERY_PARAM,
+  getCrossAppEventsVersion,
   hydrateIncomingHandoff,
+  readCrossAppEvents,
+  subscribeCrossAppEvents,
+  type CrossAppEventRecord,
   type CrossAppHandoffSession,
 } from "@pfaas/platform-core";
 
@@ -256,6 +264,48 @@ function readStoredTenantId(): string | null {
   return null;
 }
 
+function crossAppEventToNotification(
+  ev: CrossAppEventRecord,
+  read: boolean,
+): AppNotification {
+  const isPayout = ev.type === "payout.requested";
+  const isKyc = ev.type === "kyb.submitted";
+  const isRisk = ev.type === "tenant.suspended";
+  const moduleName = isPayout ? "payouts" : isKyc ? "kyc" : isRisk ? "risk" : "system";
+  const defaultHref =
+    ev.targetView ??
+    (ev.type === "challenge.purchased"
+      ? "purchase-queue"
+      : isPayout
+        ? "payouts-pending"
+        : isKyc
+          ? "kyc-reviews"
+          : "notifications");
+  const actionLabelByView: Record<string, string> = {
+    "purchase-queue": "Open purchase queue",
+    "payouts-pending": "Review payout",
+    "kyc-reviews": "Open KYC queue",
+    notifications: "View alert",
+  };
+  const sourceTag =
+    ev.source === "trader"
+      ? "Trader Portal"
+      : ev.source === "platform-admin"
+        ? "Super-Admin"
+        : "Cross-App";
+  return {
+    id: `xapp-${ev.id}`,
+    title: `[${sourceTag}] ${ev.title}`,
+    message: `${ev.actor}: ${ev.detail}`,
+    severity: ev.severity,
+    module: moduleName,
+    read,
+    createdAt: ev.timestamp,
+    actionLabel: actionLabelByView[defaultHref] ?? "Open view",
+    actionHref: defaultHref,
+  };
+}
+
 /** Parse the current URL (?view=tenant-detail&id=…) into router state. */
 function routerStateFromUrl(): RouterState {
   const fallback: RouterState = { view: "overview", params: {}, history: ["overview"] };
@@ -266,7 +316,7 @@ function routerStateFromUrl(): RouterState {
     if (!view) return fallback;
     const params: Record<string, string> = {};
     usp.forEach((v, k) => {
-      if (k !== ROUTE_PARAM) params[k] = v;
+      if (k !== ROUTE_PARAM && k !== DEMO_SCENARIO_QUERY_PARAM) params[k] = v;
     });
     return { view, params, history: [view] };
   } catch {
@@ -303,7 +353,25 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
     } catch { return "light"; }
   });
   const [router, setRouter] = useState<RouterState>(routerStateFromUrl);
-  const [notifications, setNotifications] = useState<AppNotification[]>(seedNotifications);
+  const [baseNotifications, setBaseNotifications] = useState<AppNotification[]>(seedNotifications);
+  const [crossAppReadState, setCrossAppReadState] = useState<Record<string, boolean>>({});
+  const crossAppEventsVersion = useSyncExternalStore(
+    subscribeCrossAppEvents,
+    getCrossAppEventsVersion,
+    () => 0,
+  );
+  const crossAppNotifications = useMemo<AppNotification[]>(() => {
+    void crossAppEventsVersion;
+    return readCrossAppEvents().map((ev) =>
+      crossAppEventToNotification(ev, crossAppReadState[`xapp-${ev.id}`] ?? false),
+    );
+  }, [crossAppEventsVersion, crossAppReadState]);
+  const notifications = useMemo<AppNotification[]>(() => {
+    return [...crossAppNotifications, ...baseNotifications].sort(
+      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+    );
+  }, [crossAppNotifications, baseNotifications]);
+  const scenarioConsumedRef = useRef(false);
   const [commandOpen, setCommandOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
     // Persist per-tenant sidebar collapse so F5 keeps the operator's choice
@@ -348,6 +416,30 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
         const matched = availableTenants.find((t) => t.id === session.tenantId);
         if (matched) setTenant(matched);
       }
+    }
+  }, [availableTenants]);
+
+  // Consume unified 3-surface demo scenario query param (?demoScenario=...) on mount.
+  useEffect(() => {
+    if (scenarioConsumedRef.current) return;
+    scenarioConsumedRef.current = true;
+    const spec = consumeDemoScenarioFromUrl();
+    if (!spec || spec.surface !== "prop-admin") return;
+    const matchedUser = users.find((u) => u.id === spec.personaHint);
+    if (matchedUser) {
+      const patch = readUserOverrides()[matchedUser.id];
+      setUser(patch ? { ...matchedUser, ...patch } : matchedUser);
+    }
+    const alphaTenant = availableTenants.find((t) => t.id === "tenant-alpha");
+    if (alphaTenant) {
+      setTenant(alphaTenant);
+    }
+    if (spec.viewHint) {
+      setRouter((r) => ({
+        view: spec.viewHint!,
+        params: {},
+        history: [...r.history, spec.viewHint!].slice(-32),
+      }));
     }
   }, [availableTenants]);
 
@@ -525,17 +617,33 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const markRead = useCallback((id: string) => {
-    setNotifications((n) => n.map((x) => (x.id === id ? { ...x, read: true } : x)));
+    if (id.startsWith("xapp-")) {
+      setCrossAppReadState((prev) => ({ ...prev, [id]: true }));
+      return;
+    }
+    setBaseNotifications((n) => n.map((x) => (x.id === id ? { ...x, read: true } : x)));
   }, []);
   const toggleNotificationRead = useCallback((id: string) => {
-    setNotifications((n) => n.map((x) => (x.id === id ? { ...x, read: !x.read } : x)));
+    if (id.startsWith("xapp-")) {
+      setCrossAppReadState((prev) => ({ ...prev, [id]: !(prev[id] ?? false) }));
+      return;
+    }
+    setBaseNotifications((n) => n.map((x) => (x.id === id ? { ...x, read: !x.read } : x)));
   }, []);
   const markAllRead = useCallback(() => {
-    setNotifications((n) => n.map((x) => ({ ...x, read: true })));
+    setBaseNotifications((n) => n.map((x) => ({ ...x, read: true })));
+    const events = readCrossAppEvents();
+    if (events.length > 0) {
+      setCrossAppReadState((prev) => {
+        const next = { ...prev };
+        for (const ev of events) next[`xapp-${ev.id}`] = true;
+        return next;
+      });
+    }
   }, []);
   const pushNotification = useCallback(
     (n: Omit<AppNotification, "id" | "createdAt" | "read">) => {
-      setNotifications((list) => [
+      setBaseNotifications((list) => [
         {
           ...n,
           id: `n-${Date.now()}`,

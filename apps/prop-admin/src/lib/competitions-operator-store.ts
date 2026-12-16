@@ -113,6 +113,12 @@ export interface Competition {
   startingBalanceUsd?: number;
   /** Whitelisted trading symbols for this competition. */
   allowedSymbols?: string[];
+  /** Whether entrants are permitted to reset a breached/down competition account. */
+  allowResets?: boolean;
+  /** Maximum number of account resets allowed per entrant (when allowResets is true). */
+  maxResetsPerEntrant?: number;
+  /** Fee charged per competition account reset in USD (0 = free resets). */
+  resetFeeUsd?: number;
   prizePool: number;
   payoutPlaces: number;
   /** Payout split across the podium, in percent (must sum to 100). */
@@ -167,6 +173,9 @@ export const OPERATOR_COMPETITION_SEEDS: Competition[] = [
     entryFeeUsd: 0,
     startingBalanceUsd: 100000,
     allowedSymbols: ["EURUSD", "GBPUSD", "XAUUSD", "NAS100", "US30"],
+    allowResets: true,
+    maxResetsPerEntrant: 2,
+    resetFeeUsd: 19,
     prizePool: 25000,
     payoutPlaces: 10,
     split: { first: 50, second: 30, third: 20 },
@@ -217,6 +226,9 @@ export const OPERATOR_COMPETITION_SEEDS: Competition[] = [
     entryFeeUsd: 25,
     startingBalanceUsd: 50000,
     allowedSymbols: ["EURUSD", "GBPUSD", "USDJPY", "XAUUSD"],
+    allowResets: false,
+    maxResetsPerEntrant: 0,
+    resetFeeUsd: 0,
     prizePool: 10000,
     payoutPlaces: 5,
     split: { first: 50, second: 30, third: 20 },
@@ -249,6 +261,9 @@ export const OPERATOR_COMPETITION_SEEDS: Competition[] = [
     entryFeeUsd: 49,
     startingBalanceUsd: 100000,
     allowedSymbols: ["EURUSD", "GBPUSD", "XAUUSD", "NAS100", "US30", "BTCUSD"],
+    allowResets: true,
+    maxResetsPerEntrant: 1,
+    resetFeeUsd: 29,
     prizePool: 50000,
     payoutPlaces: 20,
     split: { first: 45, second: 30, third: 25 },

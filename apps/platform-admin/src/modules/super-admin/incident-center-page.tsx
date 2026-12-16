@@ -9,7 +9,18 @@
  * Actions: open incident, assign operator, add note, escalate, resolve.
  */
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
+import {
+  deleteGlobalIncidentBanner,
+  getGlobalIncidentsVersion,
+  publishGlobalIncidentBanner,
+  readGlobalIncidentBanners,
+  resolveGlobalIncidentBanner,
+  subscribeGlobalIncidents,
+  type GlobalBannerCategory,
+  type GlobalBannerSeverity,
+  type GlobalBannerTarget,
+} from "@pfaas/platform-core";
 import { useAsyncMock, mockAsync } from "@/lib/platform/async-mock";
 import { PageAsyncBoundary } from "@/components/platform/guards";
 import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
@@ -27,15 +38,37 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
+import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Separator } from "@/components/ui/separator";
 import { StatusBadge } from "@/components/platform/status";
 import { Textarea } from "@/components/ui/textarea";
-import { AlertTriangle, CheckCircle2, Clock, User, ShieldAlert, BookOpen, ArrowRight, MessageSquare, Plus, Search } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowRight,
+  BookOpen,
+  CheckCircle2,
+  Clock,
+  Megaphone,
+  MessageSquare,
+  Plus,
+  Radio,
+  Search,
+  ShieldAlert,
+  Trash2,
+  User,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toast } from "@/hooks/use-toast";
 import { recordAudit, useConsoleStore, type OperatorRef } from "@/lib/platform/console-store";
@@ -61,6 +94,65 @@ const severityTone = (s: Incident["severity"]) =>
 
 const providerTone = (s: string | undefined) =>
   s === "operational" ? "success" : s === "degraded" ? "warning" : "danger";
+
+const BANNER_CATEGORY_LABELS: Record<GlobalBannerCategory, string> = {
+  "lp-latency": "LP Feed Latency",
+  maintenance: "Scheduled Maintenance",
+  "bridge-degradation": "Bridge Degradation",
+  "payout-advisory": "Payout Rail Advisory",
+  security: "Security Notice",
+};
+
+const BANNER_TARGET_LABELS: Record<GlobalBannerTarget, string> = {
+  all: "All Dashboards",
+  "prop-admin": "Prop Operator Only",
+  trader: "Trader Portal Only",
+};
+
+const BANNER_PRESETS: Array<{
+  id: string;
+  label: string;
+  title: string;
+  category: GlobalBannerCategory;
+  severity: GlobalBannerSeverity;
+  target: GlobalBannerTarget;
+  eta: string;
+  message: string;
+}> = [
+  {
+    id: "preset-lp-latency",
+    label: "LP Feed Latency",
+    title: "Elevated Liquidity Provider Quote Latency",
+    category: "lp-latency",
+    severity: "warning",
+    target: "all",
+    eta: "~25 mins",
+    message:
+      "Primary FX & XAUUSD liquidity feeds in LD4 are experiencing +180ms quote jitter. Risk engine drawdown checks have widened slippage buffers while failover completes.",
+  },
+  {
+    id: "preset-bridge-maintenance",
+    label: "Scheduled Bridge Maintenance",
+    title: "Scheduled MT5 & cTrader Bridge Maintenance",
+    category: "maintenance",
+    severity: "info",
+    target: "all",
+    eta: "Sat 22:00–22:30 UTC",
+    message:
+      "Rolling zero-downtime upgrade on broker bridge nodes Saturday 22:00–22:30 UTC. Open positions and equity snapshots remain protected; expect brief reconnects.",
+  },
+  {
+    id: "preset-payout-advisory",
+    label: "Payout Rail Advisory",
+    title: "USDT-TRC20 & Rise Settlement Delay Advisory",
+    category: "payout-advisory",
+    severity: "warning",
+    target: "prop-admin",
+    eta: "~2 hours",
+    message:
+      "Upstream payout rail confirmations are queuing 15–30 minutes longer than normal. Hold manual retries — automated reconciliation is actively clearing batches.",
+  },
+];
 
 export function IncidentCenterPage() {
   // Async seam (frontend-first): hydrate via the mock layer so the
@@ -97,6 +189,88 @@ export function IncidentCenterPage() {
   const [note, setNote] = useState("");
   const [escalateOpen, setEscalateOpen] = useState(false);
   const [resolveOpen, setResolveOpen] = useState(false);
+
+  // Global Incident Banner & Maintenance Broadcaster state
+  const [broadcastSheetOpen, setBroadcastSheetOpen] = useState(false);
+  const [bannerTitle, setBannerTitle] = useState("");
+  const [bannerCategory, setBannerCategory] = useState<GlobalBannerCategory>("lp-latency");
+  const [bannerSeverity, setBannerSeverity] = useState<GlobalBannerSeverity>("warning");
+  const [bannerTarget, setBannerTarget] = useState<GlobalBannerTarget>("all");
+  const [bannerEta, setBannerEta] = useState("");
+  const [bannerMessage, setBannerMessage] = useState("");
+
+  const globalBannersVersion = useSyncExternalStore(
+    subscribeGlobalIncidents,
+    getGlobalIncidentsVersion,
+    () => 0,
+  );
+  const globalBanners = useMemo(() => {
+    void globalBannersVersion;
+    return readGlobalIncidentBanners();
+  }, [globalBannersVersion]);
+  const activeGlobalBannersCount = globalBanners.filter((b) => b.active).length;
+
+  const applyBannerPreset = (preset: (typeof BANNER_PRESETS)[number]) => {
+    setBannerTitle(preset.title);
+    setBannerCategory(preset.category);
+    setBannerSeverity(preset.severity);
+    setBannerTarget(preset.target);
+    setBannerEta(preset.eta);
+    setBannerMessage(preset.message);
+  };
+
+  const handlePublishGlobalBanner = () => {
+    const cleanTitle = bannerTitle.trim();
+    const cleanMsg = bannerMessage.trim();
+    if (cleanTitle.length < 4 || cleanMsg.length < 8) return;
+    const created = publishGlobalIncidentBanner({
+      title: cleanTitle,
+      category: bannerCategory,
+      severity: bannerSeverity,
+      target: bannerTarget,
+      eta: bannerEta.trim() || undefined,
+      message: cleanMsg,
+      incidentId: effective?.id,
+      publishedBy: user.name,
+    });
+    recordAudit({
+      actor: user.name,
+      action: "console.global_banner_published",
+      target: created.id,
+      severity: bannerSeverity === "critical" ? "critical" : "warning",
+      detail: `Broadcast global status banner "${created.title}" (${BANNER_CATEGORY_LABELS[bannerCategory]} · ${BANNER_TARGET_LABELS[bannerTarget]})`,
+    });
+    toast({
+      title: "Global status banner published",
+      description: `Live on ${BANNER_TARGET_LABELS[bannerTarget]} — "${created.title}".`,
+    });
+    setBannerTitle("");
+    setBannerEta("");
+    setBannerMessage("");
+  };
+
+  const handleResolveGlobalBanner = (bannerId: string, title: string) => {
+    resolveGlobalIncidentBanner(bannerId);
+    recordAudit({
+      actor: user.name,
+      action: "console.global_banner_resolved",
+      target: bannerId,
+      severity: "info",
+      detail: `Resolved global status banner "${title}"`,
+    });
+    toast({
+      title: "Global banner resolved",
+      description: `"${title}" has been cleared from active dashboard headers.`,
+    });
+  };
+
+  const handleDeleteGlobalBanner = (bannerId: string, title: string) => {
+    deleteGlobalIncidentBanner(bannerId);
+    toast({
+      title: "Broadcast removed",
+      description: `Deleted "${title}" from broadcast history.`,
+    });
+  };
 
   const effective: Incident | null = selected
     ? { ...selected, ...center.overrides[selected.id] }
@@ -249,9 +423,25 @@ export function IncidentCenterPage() {
         description="Active and resolved incidents. Each item links to the affected service, tenants, and runbook."
         icon={ShieldAlert}
         actions={
-          <Button size="sm" onClick={() => setDeclareOpen(true)} className="h-8 gap-1.5 text-xs">
-            <Plus className="h-3.5 w-3.5" /> Declare Incident
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setBroadcastSheetOpen(true)}
+              className="h-8 gap-1.5 text-xs"
+            >
+              <Megaphone className="h-3.5 w-3.5 text-primary" />
+              Broadcast Global Banner
+              {activeGlobalBannersCount > 0 ? (
+                <Badge variant="destructive" className="ml-0.5 h-4 px-1.5 text-[10px]">
+                  {activeGlobalBannersCount}
+                </Badge>
+              ) : null}
+            </Button>
+            <Button size="sm" onClick={() => setDeclareOpen(true)} className="h-8 gap-1.5 text-xs">
+              <Plus className="h-3.5 w-3.5" /> Declare Incident
+            </Button>
+          </div>
         }
       />
       <PageContent>
@@ -556,6 +746,255 @@ export function IncidentCenterPage() {
         )}
         </PageAsyncBoundary>
       </PageContent>
+
+      <Sheet open={broadcastSheetOpen} onOpenChange={setBroadcastSheetOpen}>
+        <SheetContent side="right" className="flex w-full flex-col overflow-y-auto sm:max-w-lg">
+          <SheetHeader className="pb-3">
+            <SheetTitle className="flex items-center gap-2 text-base">
+              <Megaphone className="h-4 w-4 text-primary" />
+              Incident Status &amp; Maintenance Broadcaster
+            </SheetTitle>
+            <SheetDescription className="text-xs">
+              Publish live status banners directly to Prop Operator and Trader Portal headers via the
+              cross-app broadcast bus.
+            </SheetDescription>
+          </SheetHeader>
+
+          <div className="space-y-4 py-2">
+            {/* Quick-Fill Presets */}
+            <div className="space-y-1.5">
+              <Label className="text-[11px] uppercase tracking-wide text-muted-foreground">
+                Quick-Fill Presets (1-Click)
+              </Label>
+              <div className="flex flex-wrap gap-1.5">
+                {BANNER_PRESETS.map((preset) => (
+                  <Button
+                    key={preset.id}
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    className="h-7 px-2.5 text-[11px]"
+                    onClick={() => applyBannerPreset(preset)}
+                  >
+                    {preset.label}
+                  </Button>
+                ))}
+              </div>
+            </div>
+
+            <Separator />
+
+            {/* Broadcast Composer Form */}
+            <div className="space-y-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="broadcast-title" className="text-xs">
+                  Banner Title
+                </Label>
+                <Input
+                  id="broadcast-title"
+                  value={bannerTitle}
+                  onChange={(e) => setBannerTitle(e.target.value)}
+                  placeholder="e.g. Elevated LP Feed Latency on LD4"
+                  className="h-8 text-xs"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Category</Label>
+                  <Select
+                    value={bannerCategory}
+                    onValueChange={(v) => setBannerCategory(v as GlobalBannerCategory)}
+                  >
+                    <SelectTrigger className="h-8 text-xs">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="lp-latency">LP Feed Latency</SelectItem>
+                      <SelectItem value="maintenance">Scheduled Maintenance</SelectItem>
+                      <SelectItem value="bridge-degradation">Bridge Degradation</SelectItem>
+                      <SelectItem value="payout-advisory">Payout Rail Advisory</SelectItem>
+                      <SelectItem value="security">Security Notice</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Severity</Label>
+                  <Select
+                    value={bannerSeverity}
+                    onValueChange={(v) => setBannerSeverity(v as GlobalBannerSeverity)}
+                  >
+                    <SelectTrigger className="h-8 text-xs">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="info">Info</SelectItem>
+                      <SelectItem value="warning">Warning</SelectItem>
+                      <SelectItem value="critical">Critical</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Target Surfaces</Label>
+                  <Select
+                    value={bannerTarget}
+                    onValueChange={(v) => setBannerTarget(v as GlobalBannerTarget)}
+                  >
+                    <SelectTrigger className="h-8 text-xs">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All Dashboards</SelectItem>
+                      <SelectItem value="prop-admin">Prop Operator Only</SelectItem>
+                      <SelectItem value="trader">Trader Portal Only</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="broadcast-eta" className="text-xs">
+                    Estimated Resolution / ETA (optional)
+                  </Label>
+                  <Input
+                    id="broadcast-eta"
+                    value={bannerEta}
+                    onChange={(e) => setBannerEta(e.target.value)}
+                    placeholder="e.g. Sat 22:30 UTC"
+                    className="h-8 text-xs"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="broadcast-message" className="text-xs">
+                  Advisory Message
+                </Label>
+                <Textarea
+                  id="broadcast-message"
+                  value={bannerMessage}
+                  onChange={(e) => setBannerMessage(e.target.value)}
+                  placeholder="Describe the impact, affected rails, and guidance for firm operators or traders…"
+                  rows={3}
+                  className="text-xs"
+                />
+              </div>
+
+              <Button
+                type="button"
+                size="sm"
+                className="w-full gap-1.5 text-xs"
+                disabled={bannerTitle.trim().length < 4 || bannerMessage.trim().length < 8}
+                onClick={handlePublishGlobalBanner}
+              >
+                <Radio className="h-3.5 w-3.5" />
+                Publish Global Banner Live
+              </Button>
+            </div>
+
+            <Separator />
+
+            {/* Live Active & Past Broadcasts */}
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between">
+                <p className="text-xs font-semibold">
+                  Active &amp; Past Broadcasts ({globalBanners.length})
+                </p>
+                <Badge variant={activeGlobalBannersCount > 0 ? "destructive" : "secondary"} className="text-[10px]">
+                  {activeGlobalBannersCount} Live
+                </Badge>
+              </div>
+
+              {globalBanners.length === 0 ? (
+                <p className="rounded-md border border-dashed py-6 text-center text-xs text-muted-foreground">
+                  No global broadcasts on file.
+                </p>
+              ) : (
+                <div className="space-y-2">
+                  {globalBanners.map((b) => (
+                    <div
+                      key={b.id}
+                      className={cn(
+                        "rounded-lg border p-3 text-xs space-y-2",
+                        b.active
+                          ? b.severity === "critical"
+                            ? "border-rose-500/50 bg-rose-50/40 dark:bg-rose-950/20"
+                            : b.severity === "warning"
+                              ? "border-amber-500/50 bg-amber-50/40 dark:bg-amber-950/20"
+                              : "border-primary/40 bg-primary/5"
+                          : "bg-muted/20 opacity-80",
+                      )}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="space-y-1">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <StatusBadge
+                              tone={
+                                b.active
+                                  ? b.severity === "critical"
+                                    ? "danger"
+                                    : b.severity === "warning"
+                                      ? "warning"
+                                      : "info"
+                                  : "success"
+                              }
+                            >
+                              {b.active ? `LIVE · ${b.severity}` : "resolved"}
+                            </StatusBadge>
+                            <Badge variant="outline" className="text-[10px]">
+                              {BANNER_CATEGORY_LABELS[b.category]}
+                            </Badge>
+                            <Badge variant="secondary" className="text-[10px]">
+                              {BANNER_TARGET_LABELS[b.target]}
+                            </Badge>
+                          </div>
+                          <p className="font-semibold text-foreground">{b.title}</p>
+                        </div>
+                      </div>
+
+                      <p className="leading-relaxed text-muted-foreground">{b.message}</p>
+
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-2 text-[10px] text-muted-foreground">
+                        <span>
+                          By {b.publishedBy} · {new Date(b.publishedAt).toLocaleString()}
+                          {b.eta ? ` · ETA ${b.eta}` : ""}
+                        </span>
+                        <div className="flex items-center gap-1.5">
+                          {b.active ? (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              className="h-6 gap-1 px-2 text-[10px] text-emerald-700 hover:text-emerald-700"
+                              onClick={() => handleResolveGlobalBanner(b.id, b.title)}
+                            >
+                              <CheckCircle2 className="h-3 w-3" />
+                              Resolve Banner
+                            </Button>
+                          ) : null}
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            className="h-6 gap-1 px-2 text-[10px] text-rose-600 hover:text-rose-600"
+                            onClick={() => handleDeleteGlobalBanner(b.id, b.title)}
+                          >
+                            <Trash2 className="h-3 w-3" />
+                            Delete
+                          </Button>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </SheetContent>
+      </Sheet>
 
       <Dialog open={declareOpen} onOpenChange={setDeclareOpen}>
         <DialogContent className="sm:max-w-md">

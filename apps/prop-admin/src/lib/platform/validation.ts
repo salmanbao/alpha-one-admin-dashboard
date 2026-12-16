@@ -466,6 +466,9 @@ export const demoCompetitionsOpsSchema = z.array(
     entryFeeUsd: z.number().nonnegative().optional(),
     startingBalanceUsd: z.number().positive().optional(),
     allowedSymbols: z.array(z.string()).optional(),
+    allowResets: z.boolean().optional(),
+    maxResetsPerEntrant: z.number().int().nonnegative().optional(),
+    resetFeeUsd: z.number().nonnegative().optional(),
     warRoomEntrants: z
       .array(
         z.object({

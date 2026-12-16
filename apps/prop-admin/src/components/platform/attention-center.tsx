@@ -12,6 +12,7 @@
  * This is the "Operating Center" the dashboard should be (§4).
  */
 
+import { useMemo, useSyncExternalStore, type ComponentType } from "react";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { resolveTermsInString } from "@/lib/platform/terminology";
 import { Card, CardContent, CardHeader } from "@pfaas/ui/card";
@@ -30,8 +31,8 @@ import {
   CheckCircle2,
   ArrowRight,
   History,
+  Radio,
 } from "lucide-react";
-import type { ComponentType } from "react";
 import { cn } from "@pfaas/ui/cn";
 import {
   getTenantPayouts,
@@ -49,7 +50,45 @@ import {
   getTraderBreaches,
   getTraderAccounts,
 } from "@/lib/platform/mock-data";
-import { formatCurrencyValue } from "@pfaas/platform-core";
+import {
+  formatCurrencyValue,
+  getCrossAppEventsVersion,
+  readCrossAppEvents,
+  subscribeCrossAppEvents,
+  type CrossAppEventRecord,
+} from "@pfaas/platform-core";
+
+function resolveCrossAppNavigation(ev: CrossAppEventRecord): { view: string; label: string } {
+  const labelByView: Record<string, string> = {
+    "purchase-queue": "Open purchase queue",
+    "payouts-pending": "Review payouts",
+    "kyc-reviews": "Open KYC queue",
+    notifications: "View notifications",
+    breaches: "Inspect breaches",
+  };
+  if (ev.targetView) {
+    return { view: ev.targetView, label: labelByView[ev.targetView] ?? "Open view" };
+  }
+  switch (ev.type) {
+    case "challenge.purchased":
+      return { view: "purchase-queue", label: "Open purchase queue" };
+    case "payout.requested":
+      return { view: "payouts-pending", label: "Review payouts" };
+    case "kyb.submitted":
+      return { view: "kyc-reviews", label: "Open KYC queue" };
+    case "tenant.suspended":
+    case "tenant.reactivated":
+    case "incident.published":
+    default:
+      return { view: "notifications", label: "View notifications" };
+  }
+}
+
+function formatCrossAppSource(source: CrossAppEventRecord["source"]): string {
+  if (source === "trader") return "Trader Portal";
+  if (source === "platform-admin") return "Super-Admin";
+  return "Prop Operator";
+}
 
 interface AttentionItem {
   id: string;
@@ -77,12 +116,21 @@ export function AttentionCenter() {
   // items (Payout approvals waiting / At-risk accounts / etc.) that
   // are wrong context for Tom.
   const trader = getTraderForUser(user);
+  const crossAppVersion = useSyncExternalStore(
+    subscribeCrossAppEvents,
+    getCrossAppEventsVersion,
+    () => 0,
+  );
+  const crossAppEvents = useMemo<CrossAppEventRecord[]>(() => {
+    void crossAppVersion;
+    return trader ? [] : readCrossAppEvents();
+  }, [crossAppVersion, trader]);
 
   const groups = trader
     ? buildTraderAttentionGroups(trader.id, tid, runtime.enabledModules, tenant.currency ?? "USD")
     : buildAttentionGroups(tid, runtime.enabledModules);
 
-  if (groups.every((g) => g.items.length === 0)) {
+  if (crossAppEvents.length === 0 && groups.every((g) => g.items.length === 0)) {
     return (
       <Card>
         <CardContent className="flex flex-col items-center justify-center gap-3 py-8 text-center">
@@ -100,6 +148,78 @@ export function AttentionCenter() {
 
   return (
     <div className="space-y-3">
+      {crossAppEvents.length > 0 ? (
+        <Card className="overflow-hidden border-primary/30">
+          <CardHeader className="flex flex-row items-center gap-2 bg-primary/10 py-2.5">
+            <span className="relative flex h-2 w-2 shrink-0" aria-hidden="true">
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary opacity-75" />
+              <span className="relative inline-flex h-2 w-2 rounded-full bg-primary" />
+            </span>
+            <Radio className="h-4 w-4 text-primary" />
+            <span className="text-sm font-semibold text-foreground">Cross-App Incoming Events</span>
+            <Badge
+              variant="secondary"
+              className="ml-auto border-primary/40 bg-primary/15 text-primary"
+            >
+              {crossAppEvents.length}
+            </Badge>
+          </CardHeader>
+          <CardContent className="divide-y p-0">
+            {crossAppEvents.slice(0, 6).map((ev) => {
+              const target = resolveCrossAppNavigation(ev);
+              const isCritical = ev.severity === "critical";
+              const isWarning = ev.severity === "warning";
+              const EvIcon =
+                ev.type === "payout.requested"
+                  ? Wallet
+                  : ev.type === "tenant.suspended" || isCritical
+                    ? ShieldAlert
+                    : isWarning
+                      ? AlertTriangle
+                      : Radio;
+              const iconBg = isCritical
+                ? "bg-rose-100 dark:bg-rose-950"
+                : isWarning
+                  ? "bg-amber-100 dark:bg-amber-950"
+                  : "bg-primary/10";
+              const iconColor = isCritical
+                ? "text-rose-600 dark:text-rose-400"
+                : isWarning
+                  ? "text-amber-600 dark:text-amber-400"
+                  : "text-primary";
+              return (
+                <button
+                  key={ev.id}
+                  type="button"
+                  onClick={() => navigate(target.view)}
+                  className="flex w-full items-center gap-3 px-4 py-2.5 text-left transition-colors hover:bg-muted/40"
+                >
+                  <div className={cn("rounded-md p-1.5", iconBg)}>
+                    <EvIcon className={cn("h-3.5 w-3.5", iconColor)} />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="truncate text-sm font-medium text-foreground">
+                        {ev.title}
+                      </span>
+                      <Badge variant="outline" className="text-[9px] font-medium">
+                        {formatCrossAppSource(ev.source)}
+                      </Badge>
+                    </div>
+                    <p className="truncate text-xs text-muted-foreground">
+                      {ev.actor} · {ev.detail}
+                    </p>
+                  </div>
+                  <span className="hidden text-xs font-medium text-primary sm:inline">
+                    {target.label}
+                  </span>
+                  <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                </button>
+              );
+            })}
+          </CardContent>
+        </Card>
+      ) : null}
       {groups.map((group) => {
         if (group.items.length === 0) return null;
         const toneStyles = toneConfig[group.tone];

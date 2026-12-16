@@ -1,3 +1,9 @@
+import type {
+  DemoScenarioSpec,
+  GlobalBannerCategory,
+  GlobalIncidentBanner,
+} from "@pfaas/platform-core";
+
 export interface NavRouteGroup {
   label: string;
   items: ReadonlyArray<{
@@ -49,4 +55,45 @@ export function formatAccountTriggerMeta(account: {
     primary: account.label.trim(),
     secondary: account.id.trim(),
   };
+}
+
+const INCIDENT_CATEGORY_LABELS: Record<GlobalBannerCategory, string> = {
+  "lp-latency": "LP Latency",
+  maintenance: "Maintenance",
+  "bridge-degradation": "Bridge Degradation",
+  "payout-advisory": "Payout Advisory",
+  security: "Security",
+};
+
+export function formatIncidentCategoryLabel(category: GlobalBannerCategory): string {
+  return INCIDENT_CATEGORY_LABELS[category];
+}
+
+export function filterVisibleIncidentBanners(
+  banners: ReadonlyArray<GlobalIncidentBanner>,
+  dismissedInfoIds: ReadonlyArray<string>,
+): GlobalIncidentBanner[] {
+  const dismissed = new Set(dismissedInfoIds);
+  return banners.filter((banner) => {
+    if (!banner.active) return false;
+    if (banner.severity === "info" && dismissed.has(banner.id)) return false;
+    return true;
+  });
+}
+
+export type TraderScenarioPersona = "phase1" | "funded" | "breached" | "affiliate";
+
+export function resolveTraderScenarioPersona(
+  spec: Pick<DemoScenarioSpec, "surface" | "personaHint"> | null | undefined,
+): TraderScenarioPersona | null {
+  if (!spec || spec.surface !== "trader") return null;
+  if (
+    spec.personaHint === "phase1" ||
+    spec.personaHint === "funded" ||
+    spec.personaHint === "breached" ||
+    spec.personaHint === "affiliate"
+  ) {
+    return spec.personaHint;
+  }
+  return null;
 }

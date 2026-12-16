@@ -19,7 +19,9 @@ import {
   CheckCheck,
   ChevronDown,
   Command as CommandIcon,
+  Compass,
   CreditCard,
+  ExternalLink,
   Info,
   Keyboard,
   LifeBuoy,
@@ -37,6 +39,11 @@ import {
   Users as UsersIcon,
 } from "lucide-react";
 import { useRouter as useNextRouter } from "next/navigation";
+import {
+  buildDemoScenarioUrl,
+  DEMO_SCENARIOS,
+  type DemoScenarioSpec,
+} from "@pfaas/platform-core";
 import { setPropCopilotOpen } from "@/lib/platform/ai-copilot-hook";
 import { usePlatform, useUserSwitcher } from "@/lib/platform/platform-context";
 import { moduleRegistry } from "@/lib/platform/module-registry";
@@ -284,6 +291,28 @@ export function Topbar() {
     navigate("support-tickets");
   };
 
+  const launchDemoScenario = (spec: DemoScenarioSpec) => {
+    if (spec.surface === "prop-admin") {
+      const matchedUser = users.find((u) => u.id === spec.personaHint);
+      if (matchedUser) {
+        switchUser(matchedUser);
+      }
+      const alphaTenant = availableTenants.find((t) => t.id === "tenant-alpha");
+      if (alphaTenant) {
+        setTenant(alphaTenant);
+      }
+      navigate(spec.viewHint ?? "overview");
+      toast({
+        title: `Scenario active: ${spec.label}`,
+        description: `Switched to ${matchedUser?.name ?? spec.shortLabel} and opened ${spec.viewHint ?? "overview"}.`,
+      });
+      return;
+    }
+    if (typeof window !== "undefined") {
+      window.open(buildDemoScenarioUrl(spec.id), "_blank", "noopener,noreferrer");
+    }
+  };
+
   return (
     <>
       <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-2 border-b border-border/70 bg-background/95 px-3 backdrop-blur sm:gap-4 sm:px-4 md:px-6 lg:gap-6">
@@ -416,7 +445,7 @@ export function Topbar() {
                     <ChevronDown className="h-3 w-3 opacity-60" />
                   </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-72">
+                <DropdownMenuContent align="end" className="max-h-[75vh] w-80 overflow-y-auto">
                   <DropdownMenuLabel className="flex items-center justify-between text-[11px] font-medium text-muted-foreground">
                     <span>Demo Role Personas</span>
                     <Badge variant="outline" className="text-[9px] font-mono">
@@ -453,6 +482,55 @@ export function Topbar() {
                       {u.id === user.id ? <Check className="h-3.5 w-3.5 text-primary" /> : null}
                     </DropdownMenuItem>
                   ))}
+                  <DropdownMenuSeparator />
+                  <DropdownMenuLabel className="flex items-center justify-between text-[11px] font-medium text-muted-foreground">
+                    <span className="flex items-center gap-1.5">
+                      <Compass className="h-3.5 w-3.5 text-primary" />
+                      3-Surface Scenario Launcher
+                    </span>
+                    <Badge variant="secondary" className="text-[9px] font-mono">
+                      {DEMO_SCENARIOS.length} presets
+                    </Badge>
+                  </DropdownMenuLabel>
+                  {DEMO_SCENARIOS.map((spec) => {
+                    const isInApp = spec.surface === "prop-admin";
+                    const surfaceBadgeClass =
+                      spec.surface === "platform-admin"
+                        ? "border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300"
+                        : spec.surface === "prop-admin"
+                          ? "border-primary/40 bg-primary/10 text-primary"
+                          : "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300";
+                    return (
+                      <DropdownMenuItem
+                        key={spec.id}
+                        data-readonly-allow="true"
+                        onClick={() => launchDemoScenario(spec)}
+                        className="flex items-start gap-2 py-1.5"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5">
+                            <span className="truncate text-xs font-medium text-foreground">
+                              {spec.label}
+                            </span>
+                            <Badge
+                              variant="outline"
+                              className={cn("h-4 shrink-0 px-1 text-[9px] font-medium", surfaceBadgeClass)}
+                            >
+                              {spec.surfaceLabel}
+                            </Badge>
+                          </div>
+                          <p className="mt-0.5 line-clamp-1 text-[10px] text-muted-foreground">
+                            {spec.description}
+                          </p>
+                        </div>
+                        {isInApp ? (
+                          <ArrowUpRight className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
+                        ) : (
+                          <ExternalLink className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                        )}
+                      </DropdownMenuItem>
+                    );
+                  })}
                 </DropdownMenuContent>
               </DropdownMenu>
 
@@ -661,7 +739,29 @@ export function Topbar() {
                     const moduleEnabled =
                       !viewModule || enabledModules.some((m) => m.manifest.id === viewModule);
                     const dest = moduleEnabled ? n.actionHref : "notifications";
-                    return (
+                    const launchDemoScenario = (spec: DemoScenarioSpec) => {
+    if (spec.surface === "prop-admin") {
+      const matchedUser = users.find((u) => u.id === spec.personaHint);
+      if (matchedUser) {
+        switchUser(matchedUser);
+      }
+      const alphaTenant = availableTenants.find((t) => t.id === "tenant-alpha");
+      if (alphaTenant) {
+        setTenant(alphaTenant);
+      }
+      navigate(spec.viewHint ?? "overview");
+      toast({
+        title: `Scenario active: ${spec.label}`,
+        description: `Switched to ${matchedUser?.name ?? spec.shortLabel} and opened ${spec.viewHint ?? "overview"}.`,
+      });
+      return;
+    }
+    if (typeof window !== "undefined") {
+      window.open(buildDemoScenarioUrl(spec.id), "_blank", "noopener,noreferrer");
+    }
+  };
+
+  return (
                       <div
                         key={n.id}
                         className={cn(
@@ -699,6 +799,14 @@ export function Topbar() {
                                   />
                                 ) : null}
                                 {n.title}
+                                {n.id.startsWith("xapp-") ? (
+                                  <Badge
+                                    variant="outline"
+                                    className="ml-1.5 h-4 border-primary/30 bg-primary/10 px-1 align-middle text-[9px] font-semibold text-primary"
+                                  >
+                                    Live
+                                  </Badge>
+                                ) : null}
                               </p>
                               <span className="shrink-0 font-mono text-[10px] text-muted-foreground">
                                 {timeAgo(n.createdAt)}

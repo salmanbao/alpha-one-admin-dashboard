@@ -1,8 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { DEMO_SCENARIOS, type GlobalIncidentBanner } from "@pfaas/platform-core";
 import {
+  filterVisibleIncidentBanners,
   formatAccountTriggerMeta,
+  formatIncidentCategoryLabel,
   resolveHeaderBreadcrumb,
+  resolveTraderScenarioPersona,
   type NavRouteGroup,
 } from "./header-helpers";
 
@@ -53,4 +57,82 @@ test("formatAccountTriggerMeta splits label and id cleanly without equity overfl
       secondary: "ACC-90210",
     },
   );
+});
+
+test("formatIncidentCategoryLabel maps all global banner categories", () => {
+  assert.equal(formatIncidentCategoryLabel("lp-latency"), "LP Latency");
+  assert.equal(formatIncidentCategoryLabel("maintenance"), "Maintenance");
+  assert.equal(formatIncidentCategoryLabel("bridge-degradation"), "Bridge Degradation");
+  assert.equal(formatIncidentCategoryLabel("payout-advisory"), "Payout Advisory");
+  assert.equal(formatIncidentCategoryLabel("security"), "Security");
+});
+
+test("filterVisibleIncidentBanners dismisses info locally but keeps warning and critical visible", () => {
+  const banners: GlobalIncidentBanner[] = [
+    {
+      id: "b-info",
+      title: "Scheduled Maintenance",
+      message: "Info banner",
+      category: "maintenance",
+      severity: "info",
+      target: "all",
+      publishedBy: "SRE",
+      publishedAt: "2026-12-15T10:00:00.000Z",
+      active: true,
+    },
+    {
+      id: "b-warn",
+      title: "Bridge Latency",
+      message: "Warning banner",
+      category: "lp-latency",
+      severity: "warning",
+      target: "trader",
+      publishedBy: "SRE",
+      publishedAt: "2026-12-15T10:05:00.000Z",
+      active: true,
+    },
+    {
+      id: "b-crit",
+      title: "Execution Halt",
+      message: "Critical banner",
+      category: "security",
+      severity: "critical",
+      target: "all",
+      publishedBy: "SecOps",
+      publishedAt: "2026-12-15T10:10:00.000Z",
+      active: true,
+    },
+    {
+      id: "b-resolved",
+      title: "Resolved Banner",
+      message: "Should not render",
+      category: "maintenance",
+      severity: "critical",
+      target: "all",
+      publishedBy: "SRE",
+      publishedAt: "2026-12-15T09:00:00.000Z",
+      active: false,
+    },
+  ];
+
+  const visible = filterVisibleIncidentBanners(banners, ["b-info", "b-warn", "b-crit"]);
+  assert.deepEqual(
+    visible.map((b) => b.id),
+    ["b-warn", "b-crit"],
+  );
+});
+
+test("resolveTraderScenarioPersona maps all 4 trader DEMO_SCENARIOS and ignores other surfaces", () => {
+  const traderSpecs = DEMO_SCENARIOS.filter((s) => s.surface === "trader");
+  assert.equal(traderSpecs.length, 4);
+  assert.deepEqual(
+    traderSpecs.map((s) => resolveTraderScenarioPersona(s)),
+    ["phase1", "funded", "breached", "affiliate"],
+  );
+
+  const nonTraderSpecs = DEMO_SCENARIOS.filter((s) => s.surface !== "trader");
+  assert.equal(nonTraderSpecs.length, 4);
+  for (const spec of nonTraderSpecs) {
+    assert.equal(resolveTraderScenarioPersona(spec), null);
+  }
 });

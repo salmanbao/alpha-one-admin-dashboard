@@ -10,7 +10,14 @@
  * help resources, and demo operator switcher).
  */
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useRouter as useNextRouter } from "next/navigation";
+import {
+  DEMO_SCENARIOS,
+  buildDemoScenarioUrl,
+  consumeDemoScenarioFromUrl,
+  type DemoScenarioSpec,
+} from "@pfaas/platform-core";
 import {
   ArrowUpRight,
   Bell,
@@ -20,6 +27,7 @@ import {
   ChevronDown,
   Circle,
   Command as CommandIcon,
+  Compass,
   Info,
   Keyboard,
   LifeBuoy,
@@ -102,6 +110,7 @@ export function Topbar() {
     user,
   } = usePlatform();
   const { switchUser } = useUserSwitcher();
+  const nextRouter = useNextRouter();
   const approvals = useApprovalRequests();
   const [notifOpen, setNotifOpen] = useState(false);
   const [notifCategory, setNotifCategory] = useState<NotificationCategory>("all");
@@ -121,6 +130,78 @@ export function Topbar() {
 
   const superAdminPersonas = users.filter((u) => u.application === "super-admin");
   const pendingApprovalCount = pendingApprovals(approvals).length;
+
+  // Apply incoming ?demoScenario=... deep-link from another surface on mount
+  useEffect(() => {
+    const incoming = consumeDemoScenarioFromUrl();
+    if (!incoming || incoming.surface !== "platform-admin") return;
+    if (incoming.path === "/apply") {
+      if (typeof window !== "undefined" && window.location.pathname !== "/apply") {
+        nextRouter.push("/apply");
+      }
+      return;
+    }
+    const matchedPersona = users.find((u) => u.id === incoming.personaHint);
+    if (matchedPersona) {
+      switchUser(matchedPersona);
+    }
+    if (incoming.viewHint) {
+      navigate(incoming.viewHint);
+    }
+    toast({
+      title: `Scenario active: ${incoming.label}`,
+      description: incoming.description,
+    });
+  }, [navigate, nextRouter, switchUser]);
+
+  const launchDemoScenario = (scenario: DemoScenarioSpec) => {
+    if (scenario.surface === "platform-admin") {
+      if (scenario.path === "/apply") {
+        nextRouter.push("/apply");
+        return;
+      }
+      const matchedPersona = users.find((u) => u.id === scenario.personaHint);
+      if (matchedPersona) {
+        switchUser(matchedPersona);
+      }
+      navigate(scenario.viewHint ?? "super-overview");
+      toast({
+        title: `Switched to ${scenario.label}`,
+        description: scenario.description,
+      });
+      return;
+    }
+    const url = buildDemoScenarioUrl(scenario.id);
+    if (typeof window !== "undefined") {
+      window.open(url, "_blank", "noopener,noreferrer");
+    }
+    toast({
+      title: `Launching ${scenario.surfaceLabel} — ${scenario.label}`,
+      description: `Opened in a new tab (${scenario.shortLabel}).`,
+    });
+  };
+
+  const scenarioGroups: Array<{
+    surface: DemoScenarioSpec["surface"];
+    heading: string;
+    items: DemoScenarioSpec[];
+  }> = [
+    {
+      surface: "platform-admin",
+      heading: "Super-Admin",
+      items: DEMO_SCENARIOS.filter((s) => s.surface === "platform-admin"),
+    },
+    {
+      surface: "prop-admin",
+      heading: "Prop Operator",
+      items: DEMO_SCENARIOS.filter((s) => s.surface === "prop-admin"),
+    },
+    {
+      surface: "trader",
+      heading: "Trader Portal",
+      items: DEMO_SCENARIOS.filter((s) => s.surface === "trader"),
+    },
+  ];
   const trail = useBreadcrumbTrail();
   const crumb = compactBreadcrumbTrail(trail, "Platform Overview");
   const tenantLabel = formatTenantTriggerLabel(tenant);
@@ -335,7 +416,11 @@ export function Topbar() {
                 <ChevronDown className="h-3 w-3 opacity-60 shrink-0" />
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-72" data-readonly-allow>
+            <DropdownMenuContent
+              align="end"
+              className="w-80 max-h-[82vh] overflow-y-auto"
+              data-readonly-allow
+            >
               <DropdownMenuLabel className="flex items-center justify-between text-xs">
                 <span>Demo Persona &amp; RBAC Role</span>
                 <Badge variant="secondary" className="text-[10px] font-normal">
@@ -383,6 +468,49 @@ export function Topbar() {
                   </DropdownMenuItem>
                 );
               })}
+
+              <DropdownMenuSeparator />
+              <DropdownMenuLabel className="flex items-center justify-between text-xs">
+                <span className="flex items-center gap-1.5">
+                  <Compass className="h-3.5 w-3.5 text-primary" />
+                  3-Surface Scenario Launcher
+                </span>
+                <Badge variant="outline" className="text-[10px] font-normal">
+                  {DEMO_SCENARIOS.length} presets
+                </Badge>
+              </DropdownMenuLabel>
+              {scenarioGroups.map((group) => (
+                <div key={group.surface} className="py-0.5">
+                  <p className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                    {group.heading}
+                  </p>
+                  {group.items.map((scenario) => {
+                    const isExternal = scenario.surface !== "platform-admin";
+                    return (
+                      <DropdownMenuItem
+                        key={scenario.id}
+                        onClick={() => launchDemoScenario(scenario)}
+                        className="flex items-start justify-between gap-2 py-1.5"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-xs font-medium">{scenario.label}</p>
+                          <p className="truncate text-[10px] text-muted-foreground">
+                            {scenario.description}
+                          </p>
+                        </div>
+                        {isExternal ? (
+                          <ArrowUpRight className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                        ) : (
+                          <Badge variant="secondary" className="mt-0.5 h-4 shrink-0 px-1 text-[9px]">
+                            In-App
+                          </Badge>
+                        )}
+                      </DropdownMenuItem>
+                    );
+                  })}
+                </div>
+              ))}
+
               <DropdownMenuSeparator />
               <DropdownMenuItem
                 className="gap-2 text-rose-600 focus:text-rose-600"

@@ -1,5 +1,6 @@
 export type KybStatus = "pending" | "docs_requested" | "approved" | "rejected";
 export type KybRiskTier = "low" | "medium" | "high";
+export type KybDocumentStatus = "verified" | "pending" | "rejected";
 
 export interface KybDocumentUpload {
   id: string;
@@ -9,10 +10,13 @@ export interface KybDocumentUpload {
   sizeLabel: string;
   checksum: string;
   uploadedAt: string;
+  status?: KybDocumentStatus;
+  rejectionReason?: string;
 }
 
 export interface TenantKybCase {
   id: string;
+  applicationCode: string;
   tenantId: string;
   tenantName: string;
   legalEntity: string;
@@ -119,6 +123,7 @@ export function createSeedPlatformKybStatusState(): PlatformKybStatusState {
     kybCases: [
       {
         id: "KYB-9041",
+        applicationCode: "APP-GAMMA-2026",
         tenantId: "tnt-gulf",
         tenantName: "Gulf Horizon Trading",
         legalEntity: "Gulf Horizon Financial Technologies FZCO",
@@ -133,9 +138,48 @@ export function createSeedPlatformKybStatusState(): PlatformKybStatusState {
         updatedAt: "2026-04-12T08:15:00Z",
         updatedBy: "system.onboarding",
         lastDecisionNote: "Trade license and UBO passports uploaded; awaiting final underwriting sign-off.",
+        saasPlan: "scale",
+        customDomain: "portal.gulfhorizontrading.ae",
+        brandColor: "#0f766e",
+        uboName: "Tariq Al-Mansoor",
+        uboOwnershipPct: 70,
+        contactEmail: "compliance@gulfhorizontrading.ae",
+        documents: [
+          {
+            id: "doc-gulf-inc",
+            kind: "incorporation_certificate",
+            label: "Certificate of Incorporation",
+            filename: "dmcc-trade-license-884120.pdf",
+            sizeLabel: "1.8 MB",
+            checksum: "4e91c8a20b731d5ea4f9c210",
+            uploadedAt: "2026-04-12T08:12:00Z",
+            status: "verified",
+          },
+          {
+            id: "doc-gulf-ubo",
+            kind: "director_id",
+            label: "Director / UBO Government ID",
+            filename: "ubo-passport-almansoor.pdf",
+            sizeLabel: "2.3 MB",
+            checksum: "9a30f4b18e620c11a4f9c210",
+            uploadedAt: "2026-04-12T08:13:00Z",
+            status: "pending",
+          },
+          {
+            id: "doc-gulf-aml",
+            kind: "aml_policy",
+            label: "AML / Payout Compliance Policy",
+            filename: "gulf-horizon-aml-cft-2026.pdf",
+            sizeLabel: "960 KB",
+            checksum: "7c18d3e94a55f204a4f9c210",
+            uploadedAt: "2026-04-12T08:14:00Z",
+            status: "pending",
+          },
+        ],
       },
       {
         id: "KYB-9038",
+        applicationCode: "APP-BETA-2026",
         tenantId: "tnt-meridian",
         tenantName: "Meridian Futures Group",
         legalEntity: "Meridian Digital Markets Ltd.",
@@ -150,9 +194,52 @@ export function createSeedPlatformKybStatusState(): PlatformKybStatusState {
         updatedAt: "2026-04-11T16:40:00Z",
         updatedBy: "sarah.compliance@pfaas.io",
         lastDecisionNote: "Requested notarized proof of address for 25%+ beneficial owner and acquiring bank letter.",
+        saasPlan: "growth",
+        customDomain: "app.meridianfutures.io",
+        brandColor: "#b45309",
+        uboName: "Nikolas Vance",
+        uboOwnershipPct: 55,
+        contactEmail: "legal@meridianfutures.io",
+        documents: [
+          {
+            id: "doc-meridian-inc",
+            kind: "incorporation_certificate",
+            label: "Certificate of Incorporation",
+            filename: "st-lucia-ibc-04419-extract.pdf",
+            sizeLabel: "1.5 MB",
+            checksum: "2b84e1c09d447f3ea4f9c210",
+            uploadedAt: "2026-04-09T14:15:00Z",
+            status: "verified",
+          },
+          {
+            id: "doc-meridian-ubo",
+            kind: "director_id",
+            label: "Director / UBO Government ID",
+            filename: "ubo-id-vance-cropped.pdf",
+            sizeLabel: "1.1 MB",
+            checksum: "8f62a9d03c112b9ea4f9c210",
+            uploadedAt: "2026-04-09T14:17:00Z",
+            status: "rejected",
+            rejectionReason:
+              "Passport scan is cropped and missing notarized proof of residential address dated within 90 days for 25%+ beneficial owner.",
+          },
+          {
+            id: "doc-meridian-aml",
+            kind: "aml_policy",
+            label: "AML / Payout Compliance Policy",
+            filename: "meridian-aml-draft-v1.pdf",
+            sizeLabel: "620 KB",
+            checksum: "5d19b7a41e883c20a4f9c210",
+            uploadedAt: "2026-04-09T14:19:00Z",
+            status: "rejected",
+            rejectionReason:
+              "Missing signed acquiring bank confirmation letter and Rise/crypto payout screening appendix.",
+          },
+        ],
       },
       {
         id: "KYB-9012",
+        applicationCode: "APP-ALPHA-2026",
         tenantId: "tnt-apex",
         tenantName: "Apex Funded Markets",
         legalEntity: "Apex Prop Solutions LLC",
@@ -167,9 +254,48 @@ export function createSeedPlatformKybStatusState(): PlatformKybStatusState {
         updatedAt: "2026-01-21T09:30:00Z",
         updatedBy: "marcus.legal@pfaas.io",
         lastDecisionNote: "Full KYB + Stripe/Riseworks underwriting cleared.",
+        saasPlan: "enterprise",
+        customDomain: "funded.apexmarkets.co.uk",
+        brandColor: "#1d4ed8",
+        uboName: "Hannah Lindqvist",
+        uboOwnershipPct: 80,
+        contactEmail: "founders@apexmarkets.co.uk",
+        documents: [
+          {
+            id: "doc-apex-inc",
+            kind: "incorporation_certificate",
+            label: "Certificate of Incorporation",
+            filename: "companies-house-14829011.pdf",
+            sizeLabel: "1.2 MB",
+            checksum: "1a47c2e89b310d7fa4f9c210",
+            uploadedAt: "2026-01-18T10:52:00Z",
+            status: "verified",
+          },
+          {
+            id: "doc-apex-ubo",
+            kind: "director_id",
+            label: "Director / UBO Government ID",
+            filename: "ubo-passport-lindqvist.pdf",
+            sizeLabel: "2.0 MB",
+            checksum: "6e29d0f41c784a12a4f9c210",
+            uploadedAt: "2026-01-18T10:55:00Z",
+            status: "verified",
+          },
+          {
+            id: "doc-apex-aml",
+            kind: "aml_policy",
+            label: "AML / Payout Compliance Policy",
+            filename: "apex-aml-compliance-2026.pdf",
+            sizeLabel: "1.1 MB",
+            checksum: "3c85f1a20d996e4ba4f9c210",
+            uploadedAt: "2026-01-18T10:58:00Z",
+            status: "verified",
+          },
+        ],
       },
       {
         id: "KYB-9025",
+        applicationCode: "APP-DELTA-2026",
         tenantId: "tnt-nordic",
         tenantName: "Nordic Capital Prop",
         legalEntity: "Nordic Capital Evaluation AB",
@@ -184,6 +310,44 @@ export function createSeedPlatformKybStatusState(): PlatformKybStatusState {
         updatedAt: "2026-02-12T15:10:00Z",
         updatedBy: "marcus.legal@pfaas.io",
         lastDecisionNote: "Verified EU corporate registry extract and UBO ledger.",
+        saasPlan: "scale",
+        customDomain: "portal.nordiccapitalprop.se",
+        brandColor: "#4a7c59",
+        uboName: "Erik Soderberg",
+        uboOwnershipPct: 100,
+        contactEmail: "ops@nordiccapitalprop.se",
+        documents: [
+          {
+            id: "doc-nordic-inc",
+            kind: "incorporation_certificate",
+            label: "Certificate of Incorporation",
+            filename: "bolagsverket-559381-4402.pdf",
+            sizeLabel: "1.3 MB",
+            checksum: "7b30e4d12f619c8aa4f9c210",
+            uploadedAt: "2026-02-10T10:08:00Z",
+            status: "verified",
+          },
+          {
+            id: "doc-nordic-ubo",
+            kind: "director_id",
+            label: "Director / UBO Government ID",
+            filename: "ubo-swedish-id-soderberg.pdf",
+            sizeLabel: "1.9 MB",
+            checksum: "4f12a8b73e551d90a4f9c210",
+            uploadedAt: "2026-02-10T10:10:00Z",
+            status: "verified",
+          },
+          {
+            id: "doc-nordic-aml",
+            kind: "aml_policy",
+            label: "AML / Payout Compliance Policy",
+            filename: "nordic-eu-aml-policy-v3.pdf",
+            sizeLabel: "890 KB",
+            checksum: "9d63c5e28a147b03a4f9c210",
+            uploadedAt: "2026-02-10T10:12:00Z",
+            status: "verified",
+          },
+        ],
       },
     ],
     engineReleases: [
@@ -315,6 +479,26 @@ export interface TenantKybApplicationInput {
   now?: string;
 }
 
+function buildApplicationCode(brandName: string, caseNumber: number, seed: string): string {
+  const cleaned = brandName
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, "")
+    .slice(0, 5);
+  const prefix = cleaned.length >= 2 ? cleaned : "FIRM";
+  let hash = 0x811c9dc5 ^ caseNumber;
+  for (let i = 0; i < seed.length; i++) {
+    hash = Math.imul(hash ^ seed.charCodeAt(i), 0x01000193) >>> 0;
+  }
+  const alphabet = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
+  let suffix = "";
+  let n = hash;
+  for (let i = 0; i < 4; i++) {
+    suffix += alphabet[n % alphabet.length];
+    n = Math.floor(n / alphabet.length) || (hash + i * 17);
+  }
+  return `APP-${prefix}-${suffix}`;
+}
+
 export function applyTenantKybApplication(
   state: PlatformKybStatusState,
   input: TenantKybApplicationInput,
@@ -343,6 +527,11 @@ export function applyTenantKybApplication(
     .replace(/^-+|-+$/g, "") || "firm";
   const nextNumber = 9050 + state.kybCases.length * 7;
   const caseId = `KYB-${nextNumber}`;
+  const applicationCode = buildApplicationCode(
+    tenantName,
+    nextNumber,
+    `${registrationNumber}:${customDomain}:${nextNumber}`,
+  );
   const highRiskJurisdictions = ["saint lucia", "seychelles", "st. vincent", "marshall islands"];
   const riskTier: KybRiskTier = highRiskJurisdictions.some((j) =>
     jurisdiction.toLowerCase().includes(j),
@@ -352,8 +541,14 @@ export function applyTenantKybApplication(
       ? "low"
       : "medium";
 
+  const normalizedDocs: KybDocumentUpload[] = input.documents.map((doc) => ({
+    ...doc,
+    status: doc.status ?? "pending",
+  }));
+
   const created: TenantKybCase = {
     id: caseId,
+    applicationCode,
     tenantId: `tnt-${slug}`,
     tenantName,
     legalEntity,
@@ -367,14 +562,14 @@ export function applyTenantKybApplication(
     submittedAt: now,
     updatedAt: now,
     updatedBy: contactEmail || "founder.intake",
-    lastDecisionNote: `Self-serve ${input.saasPlan.toUpperCase()} application submitted via /apply (${input.documents.length} KYB document${input.documents.length === 1 ? "" : "s"} attached). Pending Review.`,
+    lastDecisionNote: `Self-serve ${input.saasPlan.toUpperCase()} application (${applicationCode}) submitted via /apply (${normalizedDocs.length} KYB document${normalizedDocs.length === 1 ? "" : "s"} attached). Pending Review.`,
     saasPlan: input.saasPlan,
     customDomain,
     brandColor: input.brandColor,
     uboName: input.uboName.trim(),
     uboOwnershipPct: input.uboOwnershipPct ?? 100,
     contactEmail,
-    documents: input.documents,
+    documents: normalizedDocs,
   };
 
   const entry: GovernanceAuditEntry = {
@@ -383,7 +578,7 @@ export function applyTenantKybApplication(
     targetId: caseId,
     action: "KYB_APPLICATION_SUBMITTED",
     actor: contactEmail || "founder.intake",
-    reason: `New prop firm ${tenantName} (${input.saasPlan.toUpperCase()} · ${customDomain}) submitted for KYB underwriting.`,
+    reason: `New prop firm ${tenantName} (${applicationCode} · ${input.saasPlan.toUpperCase()} · ${customDomain}) submitted for KYB underwriting.`,
     timestamp: now,
   };
 
@@ -392,6 +587,94 @@ export function applyTenantKybApplication(
     state: {
       ...state,
       kybCases: [created, ...state.kybCases],
+      auditLog: [entry, ...state.auditLog],
+    },
+  };
+}
+
+export function findTenantKybApplicationByCodeInState(
+  state: PlatformKybStatusState,
+  codeOrId: string,
+): TenantKybCase | undefined {
+  const normalized = codeOrId.trim().toLowerCase();
+  if (!normalized) return undefined;
+  return state.kybCases.find(
+    (c) =>
+      c.applicationCode.toLowerCase() === normalized ||
+      c.id.toLowerCase() === normalized ||
+      c.tenantId.toLowerCase() === normalized,
+  );
+}
+
+export function applyResubmitTenantKybDocument(
+  state: PlatformKybStatusState,
+  input: {
+    caseId: string;
+    docId: string;
+    newFileName: string;
+    checksum: string;
+    sizeLabel?: string;
+    now?: string;
+  },
+): { state: PlatformKybStatusState; updated: TenantKybCase } {
+  const trimmedName = input.newFileName.trim();
+  if (!trimmedName) {
+    throw new Error("Replacement document filename is required.");
+  }
+  const target = state.kybCases.find((c) => c.id === input.caseId);
+  if (!target) {
+    throw new Error(`KYB case ${input.caseId} not found.`);
+  }
+  const existingDocs = target.documents ?? [];
+  const docTarget = existingDocs.find((d) => d.id === input.docId);
+  if (!docTarget) {
+    throw new Error(`KYB document ${input.docId} not found on case ${input.caseId}.`);
+  }
+
+  const now = input.now ?? new Date().toISOString();
+  const nextDocs: KybDocumentUpload[] = existingDocs.map((d) => {
+    if (d.id !== input.docId) return d;
+    const { rejectionReason: _removed, ...rest } = d;
+    void _removed;
+    return {
+      ...rest,
+      filename: trimmedName,
+      checksum: input.checksum,
+      sizeLabel: input.sizeLabel ?? d.sizeLabel,
+      uploadedAt: now,
+      status: "pending",
+    };
+  });
+
+  const actor = target.contactEmail || "applicant.portal";
+  const note = `Applicant re-uploaded ${docTarget.label} (${trimmedName}) on ${now.slice(0, 16).replace("T", " ")} UTC — moved back to Under Review.`;
+
+  const updated: TenantKybCase = {
+    ...target,
+    status: "pending",
+    paymentUnderwritingStatus: "in_review",
+    updatedAt: now,
+    updatedBy: actor,
+    lastDecisionNote: note,
+    documents: nextDocs,
+  };
+
+  const nextCases = state.kybCases.map((c) => (c.id === target.id ? updated : c));
+  const entry: GovernanceAuditEntry = {
+    id: `AUD-${Date.now()}`,
+    domain: "kyb",
+    targetId: target.id,
+    action: "KYB_DOCUMENT_RESUBMITTED",
+    actor,
+    reason: `${target.applicationCode}: re-uploaded ${docTarget.label} (${trimmedName} · SHA-256 ${input.checksum.slice(0, 12)})`,
+    timestamp: now,
+  };
+
+  return {
+    updated,
+    state: {
+      ...state,
+      kybCases: nextCases,
       auditLog: [entry, ...state.auditLog],
     },
   };
@@ -712,6 +995,25 @@ const SERVER_SNAPSHOT = createSeedPlatformKybStatusState();
 let memoryState: PlatformKybStatusState | null = null;
 const listeners = new Set<() => void>();
 
+function hydrateKybCases(
+  stored: TenantKybCase[],
+  seedCases: TenantKybCase[],
+): TenantKybCase[] {
+  const seedById = new Map(seedCases.map((c) => [c.id, c]));
+  return stored.map((c, idx) => {
+    const seed = seedById.get(c.id);
+    return {
+      ...seed,
+      ...c,
+      applicationCode:
+        c.applicationCode ??
+        seed?.applicationCode ??
+        buildApplicationCode(c.tenantName, 9050 + idx * 7, c.registrationNumber || c.id),
+      documents: c.documents && c.documents.length > 0 ? c.documents : seed?.documents,
+    };
+  });
+}
+
 function readClientState(): PlatformKybStatusState {
   if (typeof window === "undefined") return SERVER_SNAPSHOT;
   if (memoryState) return memoryState;
@@ -720,9 +1022,11 @@ function readClientState(): PlatformKybStatusState {
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<PlatformKybStatusState>;
       if (Array.isArray(parsed.kybCases) && Array.isArray(parsed.engineReleases)) {
+        const seed = createSeedPlatformKybStatusState();
         memoryState = {
-          ...createSeedPlatformKybStatusState(),
+          ...seed,
           ...parsed,
+          kybCases: hydrateKybCases(parsed.kybCases, seed.kybCases),
         };
         return memoryState;
       }
@@ -777,4 +1081,37 @@ export function submitTenantKybApplication(
   const { state, created } = applyTenantKybApplication(readClientState(), input);
   writeClientState(state);
   return created;
+}
+
+/**
+ * Looks up a prop firm KYB application by human-friendly applicationCode
+ * (e.g., APP-BETA-2026) or KYB case ID (e.g., KYB-9038).
+ */
+export function findTenantKybApplicationByCode(
+  codeOrId: string,
+): TenantKybCase | undefined {
+  return findTenantKybApplicationByCodeInState(readClientState(), codeOrId);
+}
+
+/**
+ * Re-uploads a rejected/action-required KYB document, clearing its rejection
+ * reason, moving it to "pending", and moving the case back to "pending"
+ * (Under Review) so Super-Admin KYB review queue reflects the resubmission.
+ */
+export function resubmitTenantKybDocument(
+  caseId: string,
+  docId: string,
+  newFileName: string,
+  checksum: string,
+  sizeLabel?: string,
+): TenantKybCase {
+  const { state, updated } = applyResubmitTenantKybDocument(readClientState(), {
+    caseId,
+    docId,
+    newFileName,
+    checksum,
+    sizeLabel,
+  });
+  writeClientState(state);
+  return updated;
 }

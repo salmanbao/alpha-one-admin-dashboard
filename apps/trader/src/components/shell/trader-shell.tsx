@@ -23,6 +23,7 @@ import {
   ChevronLeft,
   ChevronRight,
   CreditCard,
+  ExternalLink,
   Eye,
   FileSpreadsheet,
   FileText,
@@ -30,6 +31,7 @@ import {
   Gauge,
   HelpCircle,
   History,
+  Info,
   KeyRound,
   Landmark,
   Layers,
@@ -45,6 +47,7 @@ import {
   Scale,
   Search,
   Settings,
+  ShieldAlert,
   ShieldCheck,
   ShoppingBag,
   SlidersHorizontal,
@@ -61,10 +64,19 @@ import {
   X,
 } from "lucide-react";
 import {
+  DEMO_SCENARIOS,
+  buildDemoScenarioUrl,
   clearHandoffSession,
+  consumeDemoScenarioFromUrl,
+  getActiveIncidentBannersFor,
+  getGlobalIncidentsVersion,
   getPropAdminBaseUrl,
   hydrateIncomingHandoff,
+  subscribeGlobalIncidents,
   type CrossAppHandoffSession,
+  type DemoScenarioSpec,
+  type DemoSurfaceId,
+  type GlobalBannerSeverity,
 } from "@pfaas/platform-core";
 import { deriveInitials } from "@pfaas/platform-core/profile-helpers";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -103,7 +115,13 @@ import {
   type TraderDemoPersona,
 } from "@/lib/trader-store";
 import { formatUsd, phaseLabel } from "@/components/trader/shared";
-import { formatAccountTriggerMeta, resolveHeaderBreadcrumb } from "./header-helpers";
+import {
+  filterVisibleIncidentBanners,
+  formatAccountTriggerMeta,
+  formatIncidentCategoryLabel,
+  resolveHeaderBreadcrumb,
+  resolveTraderScenarioPersona,
+} from "./header-helpers";
 
 const TraderAiCopilotDrawer = dynamic(
   () =>
@@ -323,6 +341,49 @@ function dismissHandoffSession(): void {
   handoffListeners.forEach((fn) => fn());
 }
 
+function subscribeHydration(): () => void {
+  return () => {};
+}
+
+const INCIDENT_SEVERITY_STYLES: Record<
+  GlobalBannerSeverity,
+  { container: string; badge: string; icon: string; meta: string }
+> = {
+  critical: {
+    container:
+      "border-rose-500/40 bg-rose-500/15 text-rose-950 dark:bg-rose-950/60 dark:text-rose-100",
+    badge:
+      "border-rose-600/35 bg-rose-600/15 text-rose-900 dark:border-rose-400/35 dark:bg-rose-500/20 dark:text-rose-100",
+    icon: "text-rose-700 dark:text-rose-300",
+    meta: "text-rose-900/80 dark:text-rose-200/80",
+  },
+  warning: {
+    container:
+      "border-amber-500/40 bg-amber-500/15 text-amber-950 dark:bg-amber-950/60 dark:text-amber-100",
+    badge:
+      "border-amber-600/35 bg-amber-600/15 text-amber-900 dark:border-amber-400/35 dark:bg-amber-500/20 dark:text-amber-100",
+    icon: "text-amber-700 dark:text-amber-300",
+    meta: "text-amber-900/80 dark:text-amber-200/80",
+  },
+  info: {
+    container:
+      "border-sky-500/40 bg-sky-500/15 text-sky-950 dark:bg-sky-950/60 dark:text-sky-100",
+    badge:
+      "border-sky-600/35 bg-sky-600/15 text-sky-900 dark:border-sky-400/35 dark:bg-sky-500/20 dark:text-sky-100",
+    icon: "text-sky-700 dark:text-sky-300",
+    meta: "text-sky-900/80 dark:text-sky-200/80",
+  },
+};
+
+const SURFACE_BADGE_STYLES: Record<DemoSurfaceId, string> = {
+  "platform-admin":
+    "border-violet-500/30 bg-violet-500/10 text-violet-700 dark:text-violet-300",
+  "prop-admin":
+    "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300",
+  trader:
+    "border-teal-500/30 bg-teal-500/10 text-teal-700 dark:text-teal-300",
+};
+
 export function TraderShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() || "/dashboard";
   const router = useRouter();
@@ -336,11 +397,34 @@ export function TraderShell({ children }: { children: React.ReactNode }) {
   const [copilotOpen, setCopilotOpen] = useState(false);
   const [inboxOpen, setInboxOpen] = useState(false);
   const [inboxTab, setInboxTab] = useState<InboxTab>("all");
+  const [dismissedInfoBannerIds, setDismissedInfoBannerIds] = useState<string[]>([]);
   const handoff = useSyncExternalStore(
     subscribeHandoff,
     getHandoffSnapshot,
     getHandoffServerSnapshot,
   );
+  const incidentsVersion = useSyncExternalStore(
+    subscribeGlobalIncidents,
+    getGlobalIncidentsVersion,
+    () => 0,
+  );
+  const isClient = useSyncExternalStore(
+    subscribeHydration,
+    () => true,
+    () => false,
+  );
+
+  useEffect(() => {
+    const spec = consumeDemoScenarioFromUrl();
+    if (!spec || spec.surface !== "trader") return;
+    const persona = resolveTraderScenarioPersona(spec);
+    if (!persona) return;
+    applyTraderDemoPersona(persona);
+    toast({
+      title: `Scenario Active: ${spec.label}`,
+      description: spec.description,
+    });
+  }, [toast]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -397,6 +481,13 @@ export function TraderShell({ children }: { children: React.ReactNode }) {
   const breadcrumb = resolveHeaderBreadcrumb(pathname, NAV_GROUPS);
   const accountMeta = formatAccountTriggerMeta(activeAccount);
   const isReadOnlyViewAs = Boolean(handoff && handoff.source === "prop-admin" && handoff.readOnly);
+  const visibleIncidentBanners =
+    isClient && incidentsVersion >= 0
+      ? filterVisibleIncidentBanners(
+          getActiveIncidentBannersFor("trader"),
+          dismissedInfoBannerIds,
+        )
+      : [];
 
   const handleApplyPersona = (persona: TraderDemoPersona) => {
     applyTraderDemoPersona(persona);
@@ -431,10 +522,37 @@ export function TraderShell({ children }: { children: React.ReactNode }) {
 
   const handleResetDemo = () => {
     resetTraderDemoStore();
+    setDismissedInfoBannerIds([]);
     toast({
       title: "Demo data reset",
       description: "Portal state, onboarding journey, verification draft, and lifecycle log restored.",
     });
+  };
+
+  const handleLaunchScenario = (spec: DemoScenarioSpec) => {
+    if (spec.surface === "trader") {
+      const persona = resolveTraderScenarioPersona(spec) ?? "funded";
+      applyTraderDemoPersona(persona);
+      toast({
+        title: `Scenario Active: ${spec.label}`,
+        description: spec.description,
+      });
+      if (pathname !== spec.path) {
+        router.push(spec.path);
+      }
+      return;
+    }
+
+    const url = buildDemoScenarioUrl(spec.id);
+    window.open(url, "_blank", "noopener,noreferrer");
+    toast({
+      title: `Launched ${spec.label}`,
+      description: `Opened ${spec.surfaceLabel} scenario in a new tab.`,
+    });
+  };
+
+  const handleDismissInfoBanner = (bannerId: string) => {
+    setDismissedInfoBannerIds((prev) => (prev.includes(bannerId) ? prev : [...prev, bannerId]));
   };
 
   const handleExitViewAs = () => {
@@ -502,6 +620,70 @@ export function TraderShell({ children }: { children: React.ReactNode }) {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col overflow-x-hidden">
+        {visibleIncidentBanners.length > 0 ? (
+          <div className="z-40 flex flex-col">
+            {visibleIncidentBanners.map((banner) => {
+              const styles = INCIDENT_SEVERITY_STYLES[banner.severity];
+              const SeverityIcon =
+                banner.severity === "critical"
+                  ? ShieldAlert
+                  : banner.severity === "warning"
+                    ? AlertTriangle
+                    : Info;
+              return (
+                <div
+                  key={banner.id}
+                  role={banner.severity === "info" ? "status" : "alert"}
+                  className={cn(
+                    "flex flex-wrap items-start justify-between gap-2 border-b px-3 py-2 text-xs backdrop-blur md:px-6",
+                    styles.container,
+                  )}
+                >
+                  <div className="flex min-w-0 flex-1 items-start gap-2.5">
+                    <SeverityIcon className={cn("mt-0.5 h-4 w-4 shrink-0", styles.icon)} />
+                    <div className="min-w-0 flex-1 space-y-0.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span
+                          className={cn(
+                            "inline-flex items-center rounded border px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide",
+                            styles.badge,
+                          )}
+                        >
+                          {formatIncidentCategoryLabel(banner.category)}
+                        </span>
+                        {banner.incidentId ? (
+                          <span className={cn("font-mono text-[10px]", styles.meta)}>
+                            {banner.incidentId}
+                          </span>
+                        ) : null}
+                        <span className="font-semibold">{banner.title}</span>
+                      </div>
+                      <p className="leading-snug opacity-95">{banner.message}</p>
+                      <div className={cn("flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px]", styles.meta)}>
+                        {banner.eta ? <span>ETA: {banner.eta}</span> : null}
+                        <span>Published by {banner.publishedBy}</span>
+                      </div>
+                    </div>
+                  </div>
+                  {banner.severity === "info" ? (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      data-readonly-allow="true"
+                      onClick={() => handleDismissInfoBanner(banner.id)}
+                      aria-label={`Dismiss ${banner.title}`}
+                      className="h-6 w-6 shrink-0 text-sky-900 hover:bg-sky-500/20 dark:text-sky-100"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </Button>
+                  ) : null}
+                </div>
+              );
+            })}
+          </div>
+        ) : null}
+
         {isReadOnlyViewAs && handoff ? (
           <div
             role="status"
@@ -652,7 +834,7 @@ export function TraderShell({ children }: { children: React.ReactNode }) {
                   <ChevronDown className="h-3 w-3 opacity-60" />
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-64">
+              <DropdownMenuContent align="end" className="max-h-[80vh] w-80 overflow-y-auto">
                 <DropdownMenuLabel className="text-xs font-semibold">
                   Switch Demo Persona
                 </DropdownMenuLabel>
@@ -692,6 +874,43 @@ export function TraderShell({ children }: { children: React.ReactNode }) {
                     </span>
                   </div>
                 </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuLabel className="flex items-center justify-between text-xs font-semibold">
+                  <span>3-Surface Scenario Launcher</span>
+                  <span className="font-mono text-[10px] font-normal text-muted-foreground">
+                    {DEMO_SCENARIOS.length} presets
+                  </span>
+                </DropdownMenuLabel>
+                {DEMO_SCENARIOS.map((spec) => {
+                  const isExternal = spec.surface !== "trader";
+                  return (
+                    <DropdownMenuItem
+                      key={spec.id}
+                      onClick={() => handleLaunchScenario(spec)}
+                      className="items-start gap-2 py-2"
+                    >
+                      <div className="min-w-0 flex-1 space-y-0.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="truncate text-xs font-medium text-foreground">
+                            {spec.label}
+                          </span>
+                          <span
+                            className={cn(
+                              "inline-flex shrink-0 items-center gap-1 rounded border px-1.5 py-0.5 text-[9px] font-semibold",
+                              SURFACE_BADGE_STYLES[spec.surface],
+                            )}
+                          >
+                            {spec.surfaceLabel}
+                            {isExternal ? <ExternalLink className="h-2.5 w-2.5" /> : null}
+                          </span>
+                        </div>
+                        <p className="line-clamp-2 text-[10px] leading-snug text-muted-foreground">
+                          {spec.description}
+                        </p>
+                      </div>
+                    </DropdownMenuItem>
+                  );
+                })}
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
                   onClick={handleResetDemo}

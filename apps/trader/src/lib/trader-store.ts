@@ -3,6 +3,11 @@
 import { useSyncExternalStore } from "react";
 import { clearLifecycleLog, emitLifecycle } from "@pfaas/lifecycle";
 import {
+  clearCrossAppEvents,
+  publishCrossAppEvent,
+  resetGlobalIncidentBanners,
+} from "@pfaas/platform-core";
+import {
   computePositionMetrics,
   evaluatePhasePromotion,
   getSymbolDecimals,
@@ -2477,6 +2482,17 @@ export function requestTraderPayout(input: {
     },
   });
 
+  publishCrossAppEvent({
+    type: "payout.requested",
+    source: "trader",
+    tenantId: "tenant-alpha",
+    actor: s.profile.fullName,
+    title: `Payout Requested: $${netPayoutUsd.toLocaleString()} (${payout.id})`,
+    detail: `${s.profile.fullName} requested $${input.grossAmountUsd.toLocaleString()} gross ($${netPayoutUsd.toLocaleString()} net at ${acc.profitSplitPct}% split) from ${acc.id} via ${method.label}.`,
+    severity: "warning",
+    targetView: "payouts-pending",
+  });
+
   writeState({
     ...s,
     payouts: [payout, ...s.payouts],
@@ -2812,6 +2828,8 @@ export function resetTraderDemoStore(): void {
     }
   }
   clearLifecycleLog();
+  resetGlobalIncidentBanners();
+  clearCrossAppEvents();
   cachedRaw = undefined;
   writeState(INITIAL_STATE);
 }
@@ -3038,6 +3056,17 @@ export function completeChallengePurchase(input: {
       amountPaidUsd: purchase.amountPaidUsd,
       method: input.paymentMethodLabel,
     },
+  });
+
+  publishCrossAppEvent({
+    type: "challenge.purchased",
+    source: "trader",
+    tenantId: "tenant-alpha",
+    actor: s.profile.fullName,
+    title: `Challenge Purchased: ${item.name} ($${purchase.amountPaidUsd.toLocaleString()})`,
+    detail: `${s.profile.fullName} purchased ${fullPlanLabel} on ${input.platform} (${orderNumber} · ${accountId}) via ${input.paymentMethodLabel}.`,
+    severity: "info",
+    targetView: "purchase-queue",
   });
 
   writeState({

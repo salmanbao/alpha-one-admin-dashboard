@@ -1,16 +1,24 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import {
+  AlertTriangle,
   ArrowLeft,
   ArrowRight,
   Building2,
   Check,
   CheckCircle2,
+  Clock,
+  Copy,
   FileCheck2,
+  FileWarning,
   Globe,
   Palette,
+  RefreshCw,
+  Rocket,
+  Search,
+  Server,
   ShieldCheck,
   Sparkles,
   Upload,
@@ -28,10 +36,17 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "@/hooks/use-toast";
 import {
+  findTenantKybApplicationByCodeInState,
+  getPlatformKybStatusServerSnapshot,
+  getPlatformKybStatusSnapshot,
+  resubmitTenantKybDocument,
   submitTenantKybApplication,
+  subscribePlatformKybStatus,
   type KybDocumentUpload,
+  type KybStatus,
   type TenantKybCase,
 } from "@/lib/platform-kyb-status-store";
 import { cn } from "@/lib/utils";
@@ -174,9 +189,147 @@ const STEPS = [
   { id: 4, title: "Review & Submit", icon: FileCheck2 },
 ] as const;
 
+type ApplyMode = "apply" | "track";
+
+const TRACKER_STAGES = [
+  { id: "submitted", label: "Submitted", icon: FileCheck2 },
+  { id: "kyb", label: "KYB Verification", icon: ShieldCheck },
+  { id: "sandbox", label: "Sandbox Provisioning", icon: Server },
+  { id: "live", label: "Live", icon: Rocket },
+] as const;
+
+function kybStatusMeta(status: KybStatus): {
+  label: string;
+  badgeClass: string;
+  completedStageIndex: number;
+  activeStageIndex: number;
+} {
+  switch (status) {
+    case "approved":
+      return {
+        label: "Approved & Live",
+        badgeClass:
+          "border-emerald-400 bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200",
+        completedStageIndex: 3,
+        activeStageIndex: 3,
+      };
+    case "docs_requested":
+      return {
+        label: "Action Required — Docs Requested",
+        badgeClass:
+          "border-rose-400 bg-rose-50 text-rose-800 dark:bg-rose-950 dark:text-rose-200",
+        completedStageIndex: 0,
+        activeStageIndex: 1,
+      };
+    case "rejected":
+      return {
+        label: "Declined",
+        badgeClass:
+          "border-rose-500 bg-rose-100 text-rose-900 dark:bg-rose-950 dark:text-rose-200",
+        completedStageIndex: 0,
+        activeStageIndex: 1,
+      };
+    default:
+      return {
+        label: "Under Review",
+        badgeClass:
+          "border-amber-400 bg-amber-50 text-amber-800 dark:bg-amber-950 dark:text-amber-200",
+        completedStageIndex: 0,
+        activeStageIndex: 1,
+      };
+  }
+}
+
 export default function ApplyForOnboardingPage() {
+  const kybState = useSyncExternalStore(
+    subscribePlatformKybStatus,
+    getPlatformKybStatusSnapshot,
+    getPlatformKybStatusServerSnapshot,
+  );
+
+  const [mode, setMode] = useState<ApplyMode>("apply");
+  const [trackInput, setTrackInput] = useState("APP-BETA-2026");
+  const [trackedCode, setTrackedCode] = useState("APP-BETA-2026");
+
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
   const [saasPlan, setSaasPlan] = useState<SaasTier>("growth");
+
+  // Auto-open tracker tab when landing via ?track=APP-...
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      const usp = new URLSearchParams(window.location.search);
+      const trackParam = usp.get("track");
+      if (trackParam && trackParam.trim().length > 0) {
+        const clean = trackParam.trim();
+        setMode("track");
+        setTrackInput(clean);
+        setTrackedCode(clean);
+      }
+    } catch {
+      /* ignore URL parse issues */
+    }
+  }, []);
+
+  const trackedCase = useMemo(
+    () => findTenantKybApplicationByCodeInState(kybState, trackedCode),
+    [kybState, trackedCode],
+  );
+
+  const copyCode = (code: string) => {
+    if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+      void navigator.clipboard.writeText(code);
+    }
+    toast({
+      title: "Application code copied",
+      description: `${code} copied to clipboard. Use it anytime to track KYB progress.`,
+    });
+  };
+
+  const openTrackerFor = (code: string) => {
+    setTrackInput(code);
+    setTrackedCode(code);
+    setMode("track");
+    if (typeof window !== "undefined") {
+      try {
+        const url = new URL(window.location.href);
+        url.searchParams.set("track", code);
+        window.history.replaceState({}, "", url.pathname + url.search);
+      } catch {
+        /* ignore */
+      }
+    }
+  };
+
+  const handleResubmitDoc = (
+    caseRecord: TenantKybCase,
+    doc: KybDocumentUpload,
+    newFileName: string,
+    sizeLabel: string,
+  ) => {
+    try {
+      const checksum = computeMockChecksum(
+        `${caseRecord.id}:${doc.id}:${newFileName}:${Date.now()}`,
+      );
+      const updated = resubmitTenantKybDocument(
+        caseRecord.id,
+        doc.id,
+        newFileName,
+        checksum,
+        sizeLabel,
+      );
+      toast({
+        title: "Replacement document submitted",
+        description: `${doc.label} (${newFileName}) uploaded with SHA-256 ${checksum.slice(0, 12)}… — ${updated.applicationCode} is back Under Review in Super-Admin KYB.`,
+      });
+    } catch (err) {
+      toast({
+        title: "Resubmission failed",
+        description: err instanceof Error ? err.message : "Could not upload replacement file.",
+        variant: "destructive",
+      });
+    }
+  };
 
   // Step 2: Brand & Domain
   const [brandName, setBrandName] = useState("Vanguard Prop Capital");
@@ -327,7 +480,427 @@ export default function ApplyForOnboardingPage() {
       </header>
 
       <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
-        {submittedCase ? (
+        {/* Mode Switcher: New Prop Firm Application vs Track Status & Resubmit Docs */}
+        <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <Tabs
+            value={mode}
+            onValueChange={(v) => setMode(v as ApplyMode)}
+            className="w-full sm:w-auto"
+          >
+            <TabsList className="grid w-full grid-cols-2 sm:inline-grid sm:w-auto">
+              <TabsTrigger value="apply" className="gap-1.5 text-xs sm:text-sm">
+                <Sparkles className="h-3.5 w-3.5" />
+                New Prop Firm Application
+              </TabsTrigger>
+              <TabsTrigger value="track" className="gap-1.5 text-xs sm:text-sm">
+                <Search className="h-3.5 w-3.5" />
+                Track Status &amp; Resubmit Docs
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
+          <p className="text-xs text-muted-foreground">
+            {mode === "apply"
+              ? "Complete 4 steps to submit your prop firm for KYB underwriting."
+              : "Enter your Application ID (e.g. APP-BETA-2026) to track stages or replace rejected docs."}
+          </p>
+        </div>
+
+        {mode === "track" ? (
+          <div className="space-y-6">
+            <Card>
+              <CardHeader className="pb-3">
+                <CardTitle className="text-lg">Applicant KYB Status &amp; Resubmission Tracker</CardTitle>
+                <CardDescription>
+                  Look up your application by Application Code or KYB Case ID to monitor underwriting stages, read reviewer notes, and re-upload requested compliance documents.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <form
+                  className="flex flex-col gap-2 sm:flex-row"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    setTrackedCode(trackInput.trim());
+                  }}
+                >
+                  <div className="relative flex-1">
+                    <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+                    <Input
+                      value={trackInput}
+                      onChange={(e) => setTrackInput(e.target.value)}
+                      placeholder="Enter Application ID (e.g. APP-BETA-2026, APP-GAMMA-2026, KYB-9038)"
+                      className="pl-9 font-mono text-sm"
+                    />
+                  </div>
+                  <Button type="submit" className="shrink-0">
+                    Look Up Status
+                  </Button>
+                </form>
+
+                <div className="space-y-1.5">
+                  <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                    Quick Sample Applications (1-Click Lookup)
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {kybState.kybCases.slice(0, 6).map((c) => {
+                      const active = trackedCase?.id === c.id;
+                      return (
+                        <button
+                          key={c.id}
+                          type="button"
+                          onClick={() => openTrackerFor(c.applicationCode)}
+                          className={cn(
+                            "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs transition-colors",
+                            active
+                              ? "border-primary bg-primary/10 font-semibold text-foreground"
+                              : "bg-card text-muted-foreground hover:border-primary/40 hover:text-foreground",
+                          )}
+                        >
+                          <span className="font-mono">{c.applicationCode}</span>
+                          <span className="text-[11px] opacity-80">· {c.tenantName}</span>
+                          {c.status === "docs_requested" ? (
+                            <Badge variant="destructive" className="ml-0.5 h-4 px-1.5 text-[9px]">
+                              Docs Requested
+                            </Badge>
+                          ) : c.status === "approved" ? (
+                            <Badge variant="secondary" className="ml-0.5 h-4 px-1.5 text-[9px] text-emerald-700 dark:text-emerald-300">
+                              Live
+                            </Badge>
+                          ) : (
+                            <Badge variant="outline" className="ml-0.5 h-4 px-1.5 text-[9px]">
+                              Under Review
+                            </Badge>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+
+            {!trackedCase ? (
+              <Card className="border-dashed">
+                <CardContent className="flex flex-col items-center justify-center py-12 text-center">
+                  <FileWarning className="mb-2 h-8 w-8 text-muted-foreground/60" />
+                  <p className="text-sm font-medium">
+                    No application found for &ldquo;{trackedCode || "—"}&rdquo;
+                  </p>
+                  <p className="mt-1 max-w-md text-xs text-muted-foreground">
+                    Double-check your Application Code (e.g. <span className="font-mono">APP-BETA-2026</span>) or pick one of the sample applications above.
+                  </p>
+                </CardContent>
+              </Card>
+            ) : (() => {
+              const meta = kybStatusMeta(trackedCase.status);
+              const docs = trackedCase.documents ?? [];
+              const rejectedCount = docs.filter((d) => d.status === "rejected").length;
+              return (
+                <div className="space-y-5">
+                  {/* Application Header & 4-Stage Visual Progress Bar */}
+                  <Card>
+                    <CardHeader className="pb-3">
+                      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                        <div className="space-y-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span
+                              className="h-3 w-3 rounded-full border"
+                              style={{ backgroundColor: trackedCase.brandColor ?? "#0f766e" }}
+                            />
+                            <CardTitle className="text-lg">{trackedCase.tenantName}</CardTitle>
+                            <Badge variant="outline" className={meta.badgeClass}>
+                              {meta.label}
+                            </Badge>
+                          </div>
+                          <CardDescription className="text-xs">
+                            {trackedCase.legalEntity} · {trackedCase.jurisdiction} · Reg{" "}
+                            <span className="font-mono">{trackedCase.registrationNumber}</span>
+                          </CardDescription>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <div className="rounded-md border bg-muted/40 px-2.5 py-1 text-right">
+                            <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                              Application ID
+                            </p>
+                            <p className="font-mono text-xs font-semibold">
+                              {trackedCase.applicationCode}
+                            </p>
+                          </div>
+                          <Button
+                            type="button"
+                            size="icon"
+                            variant="outline"
+                            className="h-9 w-9"
+                            onClick={() => copyCode(trackedCase.applicationCode)}
+                            aria-label="Copy Application Code"
+                          >
+                            <Copy className="h-3.5 w-3.5" />
+                          </Button>
+                        </div>
+                      </div>
+                    </CardHeader>
+                    <CardContent className="space-y-5">
+                      {/* 4-Stage Visual Progress Bar */}
+                      <div className="rounded-lg border bg-muted/20 p-4">
+                        <ol className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                          {TRACKER_STAGES.map((stage, idx) => {
+                            const Icon = stage.icon;
+                            const isComplete =
+                              trackedCase.status === "approved" || idx <= meta.completedStageIndex;
+                            const isCurrent =
+                              trackedCase.status !== "approved" && idx === meta.activeStageIndex;
+                            const isActionRequired =
+                              isCurrent &&
+                              (trackedCase.status === "docs_requested" ||
+                                trackedCase.status === "rejected");
+
+                            return (
+                              <li key={stage.id} className="relative flex flex-col gap-1.5">
+                                <div className="flex items-center gap-2">
+                                  <span
+                                    className={cn(
+                                      "flex h-7 w-7 shrink-0 items-center justify-center rounded-full border text-xs font-semibold",
+                                      isComplete
+                                        ? "border-emerald-600 bg-emerald-600 text-white"
+                                        : isActionRequired
+                                          ? "border-rose-600 bg-rose-600 text-white"
+                                          : isCurrent
+                                            ? "border-primary bg-primary text-primary-foreground"
+                                            : "border-border bg-background text-muted-foreground",
+                                    )}
+                                  >
+                                    {isComplete ? (
+                                      <Check className="h-3.5 w-3.5" />
+                                    ) : isActionRequired ? (
+                                      <AlertTriangle className="h-3.5 w-3.5" />
+                                    ) : (
+                                      <Icon className="h-3.5 w-3.5" />
+                                    )}
+                                  </span>
+                                  {idx < TRACKER_STAGES.length - 1 ? (
+                                    <span
+                                      className={cn(
+                                        "hidden h-0.5 flex-1 rounded-full sm:block",
+                                        isComplete ? "bg-emerald-500" : "bg-border",
+                                      )}
+                                    />
+                                  ) : null}
+                                </div>
+                                <div>
+                                  <p
+                                    className={cn(
+                                      "text-xs font-medium",
+                                      isComplete || isCurrent
+                                        ? "text-foreground"
+                                        : "text-muted-foreground",
+                                    )}
+                                  >
+                                    {stage.label}
+                                  </p>
+                                  <p className="text-[10px] text-muted-foreground">
+                                    {isComplete
+                                      ? "Completed"
+                                      : isActionRequired
+                                        ? trackedCase.status === "rejected"
+                                          ? "Declined"
+                                          : `${rejectedCount} doc${rejectedCount === 1 ? "" : "s"} required`
+                                        : isCurrent
+                                          ? "In progress"
+                                          : "Pending"}
+                                  </p>
+                                </div>
+                              </li>
+                            );
+                          })}
+                        </ol>
+                      </div>
+
+                      {/* Reviewer Feedback Notes */}
+                      <div
+                        className={cn(
+                          "rounded-lg border p-3.5 text-xs",
+                          trackedCase.status === "docs_requested" ||
+                            trackedCase.status === "rejected"
+                            ? "border-rose-500/40 bg-rose-50/60 dark:bg-rose-950/20"
+                            : trackedCase.status === "approved"
+                              ? "border-emerald-500/40 bg-emerald-50/60 dark:bg-emerald-950/20"
+                              : "border-amber-500/40 bg-amber-50/60 dark:bg-amber-950/20",
+                        )}
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="flex items-center gap-1.5 font-semibold">
+                            {trackedCase.status === "docs_requested" ? (
+                              <AlertTriangle className="h-3.5 w-3.5 text-rose-600" />
+                            ) : trackedCase.status === "approved" ? (
+                              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                            ) : (
+                              <Clock className="h-3.5 w-3.5 text-amber-600" />
+                            )}
+                            Reviewer Feedback Notes
+                          </span>
+                          <span className="font-mono text-[11px] text-muted-foreground">
+                            {trackedCase.updatedBy} ·{" "}
+                            {new Date(trackedCase.updatedAt).toLocaleString()}
+                          </span>
+                        </div>
+                        <p className="mt-1.5 leading-relaxed text-foreground">
+                          {trackedCase.lastDecisionNote}
+                        </p>
+                      </div>
+
+                      {/* Quick Metadata */}
+                      <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
+                        <div className="rounded-md border bg-muted/20 p-2.5">
+                          <span className="text-[10px] uppercase text-muted-foreground">Case ID</span>
+                          <p className="mt-0.5 font-mono font-medium">{trackedCase.id}</p>
+                        </div>
+                        <div className="rounded-md border bg-muted/20 p-2.5">
+                          <span className="text-[10px] uppercase text-muted-foreground">SaaS Plan</span>
+                          <p className="mt-0.5 font-medium uppercase">
+                            {trackedCase.saasPlan ?? "growth"}
+                          </p>
+                        </div>
+                        <div className="rounded-md border bg-muted/20 p-2.5">
+                          <span className="text-[10px] uppercase text-muted-foreground">Underwriting</span>
+                          <p className="mt-0.5 font-medium capitalize">
+                            {trackedCase.paymentUnderwritingStatus.replace("_", " ")}
+                          </p>
+                        </div>
+                        <div className="rounded-md border bg-muted/20 p-2.5">
+                          <span className="text-[10px] uppercase text-muted-foreground">Sanctions</span>
+                          <p className="mt-0.5 font-medium capitalize">
+                            {trackedCase.sanctionsScreening.replace("_", " ")}
+                          </p>
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+
+                  {/* Full KYB Document Checklist + Inline Re-Upload */}
+                  <Card>
+                    <CardHeader className="flex flex-col gap-2 pb-3 sm:flex-row sm:items-center sm:justify-between">
+                      <div>
+                        <CardTitle className="text-base">KYB Document Checklist</CardTitle>
+                        <CardDescription className="text-xs">
+                          Re-upload any document marked Action Required to immediately move your case back to Under Review in the Super-Admin KYB queue.
+                        </CardDescription>
+                      </div>
+                      <Button variant="outline" size="sm" asChild>
+                        <Link href="/?view=platform-kyb-status&autostart=1">
+                          Open Super-Admin KYB Queue
+                          <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
+                        </Link>
+                      </Button>
+                    </CardHeader>
+                    <CardContent className="space-y-3">
+                      {docs.length === 0 ? (
+                        <p className="py-6 text-center text-xs text-muted-foreground">
+                          No KYB documents attached to this application yet.
+                        </p>
+                      ) : (
+                        docs.map((doc) => {
+                          const docStatus = doc.status ?? "pending";
+                          const isRejected = docStatus === "rejected";
+                          return (
+                            <div
+                              key={doc.id}
+                              className={cn(
+                                "rounded-lg border p-3.5 space-y-2.5",
+                                isRejected
+                                  ? "border-rose-500/40 bg-rose-50/40 dark:bg-rose-950/15"
+                                  : "bg-card",
+                              )}
+                            >
+                              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                                <div className="space-y-0.5">
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    <span className="text-sm font-medium">{doc.label}</span>
+                                    {docStatus === "verified" ? (
+                                      <Badge
+                                        variant="outline"
+                                        className="border-emerald-400 bg-emerald-50 text-[10px] text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"
+                                      >
+                                        Verified
+                                      </Badge>
+                                    ) : isRejected ? (
+                                      <Badge variant="destructive" className="text-[10px]">
+                                        Action Required
+                                      </Badge>
+                                    ) : (
+                                      <Badge
+                                        variant="outline"
+                                        className="border-amber-400 bg-amber-50 text-[10px] text-amber-800 dark:bg-amber-950 dark:text-amber-200"
+                                      >
+                                        Under Review
+                                      </Badge>
+                                    )}
+                                  </div>
+                                  <p className="font-mono text-[11px] text-muted-foreground">
+                                    {doc.filename} · {doc.sizeLabel} · SHA-256{" "}
+                                    {doc.checksum.slice(0, 14)}…
+                                  </p>
+                                  <p className="text-[11px] text-muted-foreground">
+                                    Uploaded {new Date(doc.uploadedAt).toLocaleString()}
+                                  </p>
+                                </div>
+
+                                {isRejected ? (
+                                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                                    <label className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border bg-background px-2.5 text-xs font-medium hover:bg-muted">
+                                      <Upload className="h-3.5 w-3.5" />
+                                      Re-upload Document
+                                      <input
+                                        type="file"
+                                        className="sr-only"
+                                        onChange={(e) => {
+                                          const f = e.target.files?.[0];
+                                          if (f) {
+                                            handleResubmitDoc(
+                                              trackedCase,
+                                              doc,
+                                              f.name,
+                                              formatBytes(f.size),
+                                            );
+                                          }
+                                        }}
+                                      />
+                                    </label>
+                                    <Button
+                                      type="button"
+                                      size="sm"
+                                      className="h-8 gap-1.5 text-xs"
+                                      onClick={() =>
+                                        handleResubmitDoc(
+                                          trackedCase,
+                                          doc,
+                                          `${doc.kind.replace(/_/g, "-")}-notarized-v2.pdf`,
+                                          "2.2 MB",
+                                        )
+                                      }
+                                    >
+                                      <RefreshCw className="h-3.5 w-3.5" />
+                                      Upload Verified Replacement
+                                    </Button>
+                                  </div>
+                                ) : null}
+                              </div>
+
+                              {isRejected && doc.rejectionReason ? (
+                                <div className="rounded-md border border-rose-500/30 bg-background/80 px-3 py-2 text-xs text-rose-800 dark:text-rose-200">
+                                  <span className="font-semibold">Reviewer note: </span>
+                                  {doc.rejectionReason}
+                                </div>
+                              ) : null}
+                            </div>
+                          );
+                        })
+                      )}
+                    </CardContent>
+                  </Card>
+                </div>
+              );
+            })()}
+          </div>
+        ) : submittedCase ? (
           <Card className="mx-auto max-w-2xl border-emerald-500/40">
             <CardHeader className="text-center pb-3">
               <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
@@ -340,6 +913,28 @@ export default function ApplyForOnboardingPage() {
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-5">
+              {/* Prominent copyable Application Code */}
+              <div className="flex flex-col items-center justify-between gap-3 rounded-lg border border-primary/30 bg-primary/5 p-4 sm:flex-row">
+                <div>
+                  <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                    Your Application Tracking Code
+                  </p>
+                  <p className="mt-0.5 font-mono text-xl font-bold tracking-wider text-foreground">
+                    {submittedCase.applicationCode}
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="gap-1.5"
+                  onClick={() => copyCode(submittedCase.applicationCode)}
+                >
+                  <Copy className="h-3.5 w-3.5" />
+                  Copy Code
+                </Button>
+              </div>
+
               <div className="rounded-lg border bg-muted/30 p-4 space-y-2.5 text-sm">
                 <div className="flex items-center justify-between">
                   <span className="text-muted-foreground">KYB Case ID</span>
@@ -384,14 +979,23 @@ export default function ApplyForOnboardingPage() {
               </div>
 
               <div className="flex flex-col gap-2 sm:flex-row">
-                <Button className="flex-1" asChild>
+                <Button
+                  className="flex-1"
+                  onClick={() => openTrackerFor(submittedCase.applicationCode)}
+                >
+                  Track Application Status
+                  <ArrowRight className="ml-1.5 h-4 w-4" />
+                </Button>
+                <Button variant="outline" className="flex-1" asChild>
                   <Link href="/?view=platform-kyb-status&autostart=1">
                     Inspect in Super-Admin KYB Queue
-                    <ArrowRight className="ml-1.5 h-4 w-4" />
                   </Link>
                 </Button>
+              </div>
+              <div className="flex justify-center">
                 <Button
-                  variant="outline"
+                  variant="ghost"
+                  size="sm"
                   onClick={() => {
                     setSubmittedCase(null);
                     setStep(1);

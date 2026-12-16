@@ -28,16 +28,22 @@
  */
 
 import { useEffect, useMemo, useState } from "react";
-import { computeProration, nextBillingCycleStart } from "@/lib/platform/proration";
+import {
+  computeProration,
+  nextBillingCycleStart,
+  simulateMidCyclePlanTransition,
+} from "@/lib/platform/proration";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { applyDueScheduledPlans, updateTenant, useTenants } from "@/lib/platform/tenant-store";
 import { type PlanId, usePlans } from "@/lib/platform/plan-catalog-store";
 import { recordAudit } from "@/lib/platform/console-store";
 import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
+import { SensitiveActionDialog } from "@/components/platform/sensitive-action-dialog";
 import { formatCurrency, formatCompact } from "@/components/platform/status";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -56,11 +62,16 @@ import {
   ArrowUp,
   ArrowDown,
   Bell,
+  Calculator,
+  Calendar,
   Check,
   Clock,
   CreditCard,
   DollarSign,
   Eye,
+  Layers,
+  Receipt,
+  Sparkles,
   X,
 } from "lucide-react";
 
@@ -123,6 +134,37 @@ const GRACE_PERIODS = [
   { days: 14, label: "14-day grace before removal" },
 ] as const;
 
+const SEAT_OVERAGE_RATE_USD = 29;
+const ACCOUNT_OVERAGE_BLOCK_SIZE = 500;
+const ACCOUNT_OVERAGE_RATE_USD = 150;
+
+const MODULE_ADDON_CATALOG = [
+  {
+    id: "battle-arena-pvp",
+    label: "Battle Arena PvP Module",
+    monthlyUsd: 399,
+    entitlement: "PvP Trader Battles, matchmaking & escrow settlement",
+  },
+  {
+    id: "ai-copilot-pro",
+    label: "AI Copilot Pro",
+    monthlyUsd: 299,
+    entitlement: "AI Risk Forensics, operator copilot & anomaly detection",
+  },
+  {
+    id: "dedicated-bridge-node",
+    label: "Dedicated Bridge Node",
+    monthlyUsd: 499,
+    entitlement: "Isolated low-latency MT5 / cTrader / TradeLocker bridge",
+  },
+  {
+    id: "whitelabel-domain-dkim",
+    label: "White-Label Custom Domain & DKIM",
+    monthlyUsd: 149,
+    entitlement: "Custom vanity FQDN, ACME TLS 1.3 & SPF/DKIM auth",
+  },
+] as const;
+
 /* ------------------------------------------------------------------ */
 /* Page                                                                */
 /* ------------------------------------------------------------------ */
@@ -170,11 +212,18 @@ export function PlanTransitionPage({ params }: { params: Record<string, string> 
   const targetPlan = targetId ? plans.find((p) => p.id === targetId) : undefined;
 
   // Transition rules (section 4)
-  const [effective, setEffective] = useState<"immediate" | "cycle">("cycle");
+  const [effective, setEffective] = useState<"immediate" | "cycle">("immediate");
   const [cascade, setCascade] = useState(true);
   const [graceDays, setGraceDays] = useState<number>(7);
   const [templateId, setTemplateId] = useState<string>(NOTIFICATION_TEMPLATES[0].id);
   const [acknowledged, setAcknowledged] = useState(false);
+
+  // Interactive Mid-Cycle Proration & Add-On Simulator state
+  const [cycleDayOverride, setCycleDayOverride] = useState<number | null>(null);
+  const [seatOverageCount, setSeatOverageCount] = useState<number>(0);
+  const [accountOverageBlocks, setAccountOverageBlocks] = useState<number>(0);
+  const [selectedAddonIds, setSelectedAddonIds] = useState<string[]>([]);
+  const [confirmDialogOpen, setConfirmDialogOpen] = useState(false);
 
   if (!tenant || !currentPlan || !targetPlan) {
     return (
@@ -208,20 +257,81 @@ export function PlanTransitionPage({ params }: { params: Record<string, string> 
   const lost = currentPlan.features.filter((f) => !targetPlan.features.includes(f) && !bundle(f));
   const priceDelta = targetPlan.priceMonthly - currentPlan.priceMonthly;
 
-  /* 3 · Proration — computed from the tenant's billing cycle anchor. */
+  /* 3 · Proration — computed from the tenant's billing cycle anchor + simulator overrides. */
   const proration = computeProration({
     fromPrice: currentPlan.priceMonthly,
     toPrice: targetPlan.priceMonthly,
     anchorIso: tenant.billingCycleAnchor,
     cycle: tenant.billingCycle,
   });
-  const { creditUnused, chargeRemaining, netProration, cycleDays, cycleDay, daysRemaining } =
-    proration;
+  const { cycleDays } = proration;
+  const effectiveCycleDay = cycleDayOverride ?? proration.cycleDay;
+
+  const selectedAddons = MODULE_ADDON_CATALOG.filter((a) => selectedAddonIds.includes(a.id));
+  const simulation = simulateMidCyclePlanTransition({
+    fromPrice: currentPlan.priceMonthly,
+    toPrice: targetPlan.priceMonthly,
+    cycleDays,
+    cycleDayOverride: effectiveCycleDay,
+    seatOverageCount,
+    seatOverageRateUsd: SEAT_OVERAGE_RATE_USD,
+    accountOverageBlocks,
+    accountOverageRateUsd: ACCOUNT_OVERAGE_RATE_USD,
+    addons: selectedAddons.map((a) => ({
+      id: a.id,
+      label: a.label,
+      monthlyUsd: a.monthlyUsd,
+    })),
+  });
+
+  const {
+    cycleDay,
+    daysRemaining,
+    unusedCredit: creditUnused,
+    proratedNewPlanCharge: chargeRemaining,
+    netImmediateInvoiceDue: netProration,
+  } = simulation;
+
+  const toggleAddon = (id: string, checked: boolean) => {
+    setSelectedAddonIds((prev) =>
+      checked ? (prev.includes(id) ? prev : [...prev, id]) : prev.filter((x) => x !== id),
+    );
+  };
 
   const worstTargetPct = Math.max(...checks.map((c) => pct(c.used, c.target)));
   const canConfirm = !isCurrent && violations.length === 0 && acknowledged;
   // R3-04 — a scheduled change already on file for this tenant.
   const scheduled = tenant.scheduledPlan;
+
+  const beforeStateSnapshot: Record<string, unknown> = {
+    tenant: tenant.name,
+    plan: `${currentPlan.name} (${formatCurrency(currentPlan.priceMonthly)}/mo)`,
+    billingTiming: `Day ${proration.cycleDay} of ${cycleDays}-day cycle`,
+    moduleAddOns: "None",
+    seatOverage: "0 seats ($0/mo)",
+    traderAccountOverage: "0 blocks ($0/mo)",
+    recurringMonthlyTotal: formatCurrency(currentPlan.priceMonthly),
+  };
+
+  const afterStateSnapshot: Record<string, unknown> = {
+    tenant: tenant.name,
+    plan: `${targetPlan.name} (${formatCurrency(targetPlan.priceMonthly)}/mo)`,
+    billingTiming:
+      effective === "immediate"
+        ? `Immediate (Simulated Day ${cycleDay} of ${cycleDays}, ${daysRemaining}d remaining)`
+        : "Next billing cycle",
+    moduleAddOns:
+      selectedAddons.length > 0
+        ? selectedAddons.map((a) => `${a.label} ($${a.monthlyUsd}/mo)`).join(", ")
+        : "None",
+    seatOverage: `${seatOverageCount} seats (${formatCurrency(seatOverageCount * SEAT_OVERAGE_RATE_USD)}/mo)`,
+    traderAccountOverage: `${accountOverageBlocks} × ${ACCOUNT_OVERAGE_BLOCK_SIZE} accounts (${formatCurrency(accountOverageBlocks * ACCOUNT_OVERAGE_RATE_USD)}/mo)`,
+    netImmediateInvoice:
+      effective === "immediate"
+        ? `${netProration >= 0 ? "+" : "−"}${formatCurrency(Math.abs(netProration))}`
+        : "$0.00 (no mid-cycle proration)",
+    recurringMonthlyTotal: formatCurrency(simulation.projectedNextMonthlyTotal),
+  };
 
   /* 5 · Tenant-facing preview copy — composed from the rules above. */
   const template = NOTIFICATION_TEMPLATES.find((t) => t.id === templateId) ?? NOTIFICATION_TEMPLATES[0];
@@ -236,9 +346,15 @@ export function PlanTransitionPage({ params }: { params: Record<string, string> 
     effective === "immediate"
       ? `Your ${currentPlan.name} plan changes to ${targetPlan.name} today.`
       : `Your ${currentPlan.name} plan changes to ${targetPlan.name} at your next billing cycle.`,
-    `Monthly price: ${formatCurrency(currentPlan.priceMonthly)} → ${formatCurrency(targetPlan.priceMonthly)}/mo.`,
+    `Monthly base price: ${formatCurrency(currentPlan.priceMonthly)} → ${formatCurrency(targetPlan.priceMonthly)}/mo.`,
+    selectedAddons.length > 0
+      ? `Selected module add-ons: ${selectedAddons.map((a) => `${a.label} ($${a.monthlyUsd}/mo)`).join(", ")}.`
+      : null,
+    simulation.overagesTotal > 0
+      ? `Projected monthly overages: ${formatCurrency(simulation.overagesTotal)}/mo (${seatOverageCount} extra seats, ${accountOverageBlocks * ACCOUNT_OVERAGE_BLOCK_SIZE} extra trader accounts).`
+      : null,
     effective === "immediate"
-      ? `Your next invoice includes a net ${netProration >= 0 ? "charge" : "credit"} of ${formatCurrency(Math.abs(netProration))} for the ${daysRemaining} unused/remaining days.`
+      ? `Your immediate invoice includes a net ${netProration >= 0 ? "charge" : "credit"} of ${formatCurrency(Math.abs(netProration))} for the ${daysRemaining} remaining days.`
       : "No proration — this cycle runs to its end unchanged.",
     direction === "downgrade" && graceDays > 0
       ? `Removed features stay available for ${graceDays} days while you adjust.`
@@ -256,10 +372,11 @@ export function PlanTransitionPage({ params }: { params: Record<string, string> 
     // plan) changes — no effects, the reset happens in the handler.
     const next = tenantRows.find((t) => t.id === id);
     if (next) setTargetId(neighborPlan(next.plan));
+    setCycleDayOverride(null);
     setAcknowledged(false);
   };
 
-  const confirm = () => {
+  const executePlanTransition = (reason?: string) => {
     if (!canConfirm) return;
     // R3-04: the workflow now WRITES the tenant store — it used to toast
     // + audit only, so the transition never happened. Immediate → plan
@@ -279,13 +396,23 @@ export function PlanTransitionPage({ params }: { params: Record<string, string> 
         },
       });
     }
+    const addonSummary =
+      selectedAddons.length > 0
+        ? `; add-ons: ${selectedAddons.map((a) => a.label).join(", ")}`
+        : "";
+    const overageSummary =
+      simulation.overagesTotal > 0
+        ? `; overages: ${formatCurrency(simulation.overagesTotal)}/mo`
+        : "";
+    const reasonSuffix = reason ? `; reason: ${reason}` : "";
+
     toast({
       title: effective === "immediate" ? "Plan transition applied" : "Plan transition scheduled",
       description: `${tenant.name}: ${currentPlan.name} → ${targetPlan.name} — effective ${
         effective === "immediate"
-          ? `immediately (net proration ${netProration >= 0 ? "charge" : "credit"} of ${formatCurrency(Math.abs(netProration))})`
+          ? `immediately (net invoice ${netProration >= 0 ? "charge" : "credit"} of ${formatCurrency(Math.abs(netProration))})`
           : "at the next billing cycle (saved on the tenant record)"
-      }, ${graceDays}-day grace, cascade ${cascade ? "on" : "off"}; "${template.label}" queued.`,
+      }${addonSummary}${overageSummary}; "${template.label}" queued.`,
     });
     recordAudit({
       actor: user.name,
@@ -295,9 +422,9 @@ export function PlanTransitionPage({ params }: { params: Record<string, string> 
       severity: "info",
       detail: `${tenant.name}: ${currentPlan.name} → ${targetPlan.name} (effective ${
         effective === "immediate"
-          ? `immediately, proration ${netProration >= 0 ? "+" : "−"}${formatCurrency(Math.abs(netProration))}`
+          ? `immediately, Day ${cycleDay}/${cycleDays}, net invoice ${netProration >= 0 ? "+" : "−"}${formatCurrency(Math.abs(netProration))}`
           : "next billing cycle — scheduled record persisted on the tenant"
-      }; cascade ${cascade ? "on" : "off"}; grace ${graceDays}d; template "${template.id}"; acknowledged by ${user.name})`,
+      }${addonSummary}${overageSummary}; cascade ${cascade ? "on" : "off"}; grace ${graceDays}d; template "${template.id}"; acknowledged by ${user.name}${reasonSuffix})`,
     });
     setAcknowledged(false);
   };
@@ -551,22 +678,252 @@ export function PlanTransitionPage({ params }: { params: Record<string, string> 
           </CardContent>
         </Card>
 
-        {/* 3 · Proration */}
+        {/* 3 · Interactive Mid-Cycle Proration & Add-On Simulator */}
         <Card>
-          <CardHeader className="pb-2">
-            <span className="text-sm font-medium">3 · Proration</span>
-            <p className="text-xs text-muted-foreground">
-              What the change costs today — day {cycleDay} of a {cycleDays}-day cycle, so{" "}
-              {daysRemaining} days remain.
-            </p>
+          <CardHeader className="flex flex-col gap-2 pb-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <span className="flex items-center gap-1.5 text-sm font-medium">
+                <Calculator className="h-4 w-4 text-primary" />
+                3 · Interactive Mid-Cycle Proration &amp; Add-On Simulator
+              </span>
+              <p className="text-xs text-muted-foreground">
+                Model mid-cycle plan upgrades, operator seat &amp; trader account overages, and
+                modular add-ons with live itemized invoice proration.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Badge variant="outline" className="gap-1 font-mono text-[11px]">
+                <Calendar className="h-3 w-3" />
+                Day {cycleDay} of {cycleDays} ({daysRemaining}d left)
+              </Badge>
+              {cycleDayOverride !== null ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  className="h-6 px-2 text-[11px]"
+                  onClick={() => setCycleDayOverride(null)}
+                >
+                  Reset to actual day ({proration.cycleDay})
+                </Button>
+              ) : null}
+            </div>
           </CardHeader>
-          <CardContent>
-            {effective === "immediate" ? (
-              <div className="rounded-md border border-border bg-muted/40 p-3 text-xs">
-                <dl className="space-y-1">
+          <CardContent className="grid gap-5 lg:grid-cols-12">
+            {/* Left column: Simulator Controls */}
+            <div className="space-y-4 lg:col-span-7">
+              {/* Cycle Day Override */}
+              <div className="rounded-lg border bg-muted/20 p-3.5 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <Label htmlFor="sim-cycle-day" className="text-xs font-medium">
+                    Cycle Day Override (Day 1 – {cycleDays})
+                  </Label>
+                  <div className="flex items-center gap-1.5">
+                    {[1, 10, 15, 22, cycleDays].map((preset) => (
+                      <Button
+                        key={preset}
+                        type="button"
+                        size="sm"
+                        variant={cycleDay === preset ? "default" : "outline"}
+                        className="h-6 px-2 text-[10px]"
+                        onClick={() => setCycleDayOverride(preset)}
+                      >
+                        D{preset}
+                      </Button>
+                    ))}
+                  </div>
+                </div>
+                <div className="flex items-center gap-3">
+                  <input
+                    type="range"
+                    min={1}
+                    max={cycleDays}
+                    value={cycleDay}
+                    onChange={(e) => setCycleDayOverride(Number(e.target.value))}
+                    aria-label="Billing cycle day slider"
+                    className="h-2 flex-1 cursor-pointer accent-primary"
+                  />
+                  <Input
+                    id="sim-cycle-day"
+                    type="number"
+                    min={1}
+                    max={cycleDays}
+                    value={cycleDay}
+                    onChange={(e) => {
+                      const val = Number(e.target.value);
+                      if (!Number.isNaN(val)) {
+                        setCycleDayOverride(Math.min(cycleDays, Math.max(1, val)));
+                      }
+                    }}
+                    className="h-8 w-20 font-mono text-xs tabular-nums"
+                  />
+                </div>
+                <p className="text-[11px] text-muted-foreground">
+                  Proration factor:{" "}
+                  <span className="font-mono font-medium text-foreground">
+                    {Math.round(simulation.prorationRatio * 100)}%
+                  </span>{" "}
+                  ({daysRemaining} remaining days ÷ {cycleDays}-day billing cycle)
+                </p>
+              </div>
+
+              {/* Overages Grid */}
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="rounded-lg border bg-muted/20 p-3 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <Label htmlFor="sim-seat-overage" className="text-xs font-medium">
+                      Projected Seat Overage
+                    </Label>
+                    <Badge variant="secondary" className="font-mono text-[10px]">
+                      ${SEAT_OVERAGE_RATE_USD}/seat
+                    </Badge>
+                  </div>
+                  <div className="flex items-center gap-2.5">
+                    <input
+                      type="range"
+                      min={0}
+                      max={50}
+                      value={seatOverageCount}
+                      onChange={(e) => setSeatOverageCount(Number(e.target.value))}
+                      aria-label="Projected seat overage slider"
+                      className="h-2 flex-1 cursor-pointer accent-primary"
+                    />
+                    <Input
+                      id="sim-seat-overage"
+                      type="number"
+                      min={0}
+                      max={50}
+                      value={seatOverageCount}
+                      onChange={(e) => {
+                        const val = Number(e.target.value);
+                        if (!Number.isNaN(val)) {
+                          setSeatOverageCount(Math.min(50, Math.max(0, Math.round(val))));
+                        }
+                      }}
+                      className="h-8 w-16 font-mono text-xs tabular-nums"
+                    />
+                  </div>
+                  <p className="text-[11px] text-muted-foreground">
+                    {seatOverageCount} operator seats × ${SEAT_OVERAGE_RATE_USD} ={" "}
+                    <span className="font-mono font-medium text-foreground">
+                      {formatCurrency(seatOverageCount * SEAT_OVERAGE_RATE_USD)}/mo
+                    </span>
+                  </p>
+                </div>
+
+                <div className="rounded-lg border bg-muted/20 p-3 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <Label htmlFor="sim-account-overage" className="text-xs font-medium">
+                      Active Trader Accounts
+                    </Label>
+                    <Badge variant="secondary" className="font-mono text-[10px]">
+                      ${ACCOUNT_OVERAGE_RATE_USD}/500
+                    </Badge>
+                  </div>
+                  <div className="flex items-center gap-2.5">
+                    <input
+                      type="range"
+                      min={0}
+                      max={10}
+                      value={accountOverageBlocks}
+                      onChange={(e) => setAccountOverageBlocks(Number(e.target.value))}
+                      aria-label="Active trader account overage blocks slider"
+                      className="h-2 flex-1 cursor-pointer accent-primary"
+                    />
+                    <Input
+                      id="sim-account-overage"
+                      type="number"
+                      min={0}
+                      max={10}
+                      value={accountOverageBlocks}
+                      onChange={(e) => {
+                        const val = Number(e.target.value);
+                        if (!Number.isNaN(val)) {
+                          setAccountOverageBlocks(Math.min(10, Math.max(0, Math.round(val))));
+                        }
+                      }}
+                      className="h-8 w-16 font-mono text-xs tabular-nums"
+                    />
+                  </div>
+                  <p className="text-[11px] text-muted-foreground">
+                    {accountOverageBlocks} blocks ({(accountOverageBlocks * ACCOUNT_OVERAGE_BLOCK_SIZE).toLocaleString()} accts) ={" "}
+                    <span className="font-mono font-medium text-foreground">
+                      {formatCurrency(accountOverageBlocks * ACCOUNT_OVERAGE_RATE_USD)}/mo
+                    </span>
+                  </p>
+                </div>
+              </div>
+
+              {/* Toggleable Module Add-Ons */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <Label className="flex items-center gap-1.5 text-xs font-medium">
+                    <Layers className="h-3.5 w-3.5 text-primary" />
+                    Toggleable Module Add-Ons
+                  </Label>
+                  <span className="text-[11px] text-muted-foreground">
+                    {selectedAddons.length} of {MODULE_ADDON_CATALOG.length} active
+                  </span>
+                </div>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {MODULE_ADDON_CATALOG.map((addon) => {
+                    const checked = selectedAddonIds.includes(addon.id);
+                    return (
+                      <div
+                        key={addon.id}
+                        className={`flex items-start justify-between gap-2.5 rounded-lg border p-2.5 transition-colors ${
+                          checked ? "border-primary bg-primary/5" : "bg-card"
+                        }`}
+                      >
+                        <div className="min-w-0 space-y-0.5">
+                          <Label
+                            htmlFor={`addon-${addon.id}`}
+                            className="cursor-pointer text-xs font-medium leading-tight"
+                          >
+                            {addon.label}
+                          </Label>
+                          <p className="text-[10px] leading-snug text-muted-foreground">
+                            {addon.entitlement}
+                          </p>
+                          <p className="font-mono text-[11px] font-semibold text-foreground">
+                            +${addon.monthlyUsd}/mo
+                          </p>
+                        </div>
+                        <Switch
+                          id={`addon-${addon.id}`}
+                          checked={checked}
+                          onCheckedChange={(v) => toggleAddon(addon.id, v)}
+                        />
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+
+            {/* Right column: Live Itemized Invoice Preview & Entitlements Delta */}
+            <div className="space-y-3 lg:col-span-5">
+              <div className="rounded-lg border border-primary/25 bg-muted/30 p-4 space-y-3 text-xs">
+                <div className="flex items-center justify-between border-b pb-2">
+                  <span className="flex items-center gap-1.5 font-semibold text-foreground">
+                    <Receipt className="h-3.5 w-3.5 text-primary" />
+                    Live Itemized Invoice Preview
+                  </span>
+                  <Badge variant={effective === "immediate" ? "default" : "secondary"} className="text-[10px]">
+                    {effective === "immediate" ? "Immediate Proration" : "Simulated Preview"}
+                  </Badge>
+                </div>
+
+                <dl className="space-y-1.5">
+                  <div className="flex justify-between gap-3">
+                    <dt className="text-muted-foreground">Effective Invoice Date</dt>
+                    <dd className="font-mono font-medium">
+                      {new Date(simulation.effectiveInvoiceDate).toLocaleDateString()}
+                    </dd>
+                  </div>
                   <div className="flex justify-between gap-3">
                     <dt className="text-muted-foreground">
-                      Unused time on {currentPlan.name} (credited)
+                      Unused Plan Credit ({currentPlan.name} · {daysRemaining}d)
                     </dt>
                     <dd className="tabular-nums font-medium text-emerald-700 dark:text-emerald-400">
                       −{formatCurrency(creditUnused)}
@@ -574,30 +931,119 @@ export function PlanTransitionPage({ params }: { params: Record<string, string> 
                   </div>
                   <div className="flex justify-between gap-3">
                     <dt className="text-muted-foreground">
-                      {targetPlan.name} for {daysRemaining} days (charged)
+                      Prorated New Tier Charge ({targetPlan.name} · {daysRemaining}d)
                     </dt>
                     <dd className="tabular-nums font-medium">+{formatCurrency(chargeRemaining)}</dd>
                   </div>
-                  <div className="flex justify-between gap-3 border-t border-border pt-1">
-                    <dt className="font-medium">
-                      Net {netProration >= 0 ? "charge" : "credit"} on next invoice
+
+                  {simulation.addonLineItems.length > 0 ? (
+                    <div className="space-y-1 border-t border-border/60 pt-1.5">
+                      <div className="flex justify-between gap-3 font-medium text-muted-foreground">
+                        <span>Prorated Add-Ons ({daysRemaining}d)</span>
+                        <span className="tabular-nums text-foreground">
+                          +{formatCurrency(simulation.proratedAddonsTotal)}
+                        </span>
+                      </div>
+                      {simulation.addonLineItems.map((item) => (
+                        <div key={item.id} className="flex justify-between gap-3 pl-2 text-[11px] text-muted-foreground">
+                          <span className="truncate">{item.label}</span>
+                          <span className="tabular-nums">+{formatCurrency(item.proratedUsd)}</span>
+                        </div>
+                      ))}
+                    </div>
+                  ) : null}
+
+                  {simulation.overageLineItems.length > 0 ? (
+                    <div className="space-y-1 border-t border-border/60 pt-1.5">
+                      <div className="flex justify-between gap-3 font-medium text-muted-foreground">
+                        <span>Overage Charges</span>
+                        <span className="tabular-nums text-foreground">
+                          +{formatCurrency(simulation.overagesTotal)}
+                        </span>
+                      </div>
+                      {simulation.overageLineItems.map((item) => (
+                        <div key={item.id} className="flex justify-between gap-3 pl-2 text-[11px] text-muted-foreground">
+                          <span className="truncate">{item.label}</span>
+                          <span className="tabular-nums">+{formatCurrency(item.totalUsd)}</span>
+                        </div>
+                      ))}
+                    </div>
+                  ) : null}
+
+                  <div className="flex justify-between gap-3 border-t border-border pt-2 text-sm">
+                    <dt className="font-semibold">
+                      Net Immediate Invoice {netProration >= 0 ? "Total" : "Credit"}
                     </dt>
                     <dd
-                      className={`tabular-nums font-semibold ${
-                        netProration >= 0 ? "text-foreground" : "text-emerald-700 dark:text-emerald-400"
+                      className={`font-mono tabular-nums font-bold ${
+                        netProration >= 0
+                          ? "text-foreground"
+                          : "text-emerald-700 dark:text-emerald-400"
                       }`}
                     >
+                      {netProration < 0 ? "−" : ""}
                       {formatCurrency(Math.abs(netProration))}
                     </dd>
                   </div>
+                  <div className="flex justify-between gap-3 text-[11px] text-muted-foreground">
+                    <dt>Projected Next Full Monthly Cycle</dt>
+                    <dd className="font-mono tabular-nums font-medium text-foreground">
+                      {formatCurrency(simulation.projectedNextMonthlyTotal)}/mo
+                    </dd>
+                  </div>
                 </dl>
+
+                {effective === "cycle" ? (
+                  <p className="rounded border bg-background/70 px-2.5 py-1.5 text-[11px] text-muted-foreground">
+                    Transition timing is currently set to <span className="font-medium text-foreground">Next billing cycle</span> ($0 immediate proration). Switch timing to{" "}
+                    <button
+                      type="button"
+                      onClick={() => setEffective("immediate")}
+                      className="font-medium text-primary underline underline-offset-2"
+                    >
+                      Immediately (prorated)
+                    </button>{" "}
+                    to bill this invoice today.
+                  </p>
+                ) : null}
               </div>
-            ) : (
-              <p className="text-xs text-muted-foreground">
-                No proration — the current plan runs to the end of its cycle, then the new
-                plan&apos;s full price applies ({formatCurrency(targetPlan.priceMonthly)}/mo).
-              </p>
-            )}
+
+              {/* Module Entitlements Delta */}
+              <div className="rounded-lg border bg-card p-3.5 text-xs space-y-2">
+                <p className="flex items-center gap-1.5 font-semibold">
+                  <Sparkles className="h-3.5 w-3.5 text-primary" />
+                  Module Entitlements Delta
+                </p>
+                {selectedAddons.length === 0 && gained.length === 0 && lost.length === 0 ? (
+                  <p className="text-[11px] text-muted-foreground">
+                    No entitlement changes selected yet.
+                  </p>
+                ) : (
+                  <ul className="space-y-1 text-[11px]">
+                    {selectedAddons.map((a) => (
+                      <li key={a.id} className="flex items-start gap-1.5 text-emerald-700 dark:text-emerald-400">
+                        <Check className="mt-0.5 h-3 w-3 shrink-0" />
+                        <span>
+                          <span className="font-medium">[Add-On] {a.label}:</span> {a.entitlement}
+                        </span>
+                      </li>
+                    ))}
+                    {gained.slice(0, 3).map((f) => (
+                      <li key={f} className="flex items-start gap-1.5 text-emerald-700 dark:text-emerald-400">
+                        <Check className="mt-0.5 h-3 w-3 shrink-0" />
+                        <span>[Tier Gain] {f}</span>
+                      </li>
+                    ))}
+                    {lost.slice(0, 2).map((f) => (
+                      <li key={f} className="flex items-start gap-1.5 text-rose-600 dark:text-rose-400">
+                        <X className="mt-0.5 h-3 w-3 shrink-0" />
+                        <span>[Tier Removed] {f}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </div>
           </CardContent>
         </Card>
 
@@ -775,7 +1221,7 @@ export function PlanTransitionPage({ params }: { params: Record<string, string> 
               </Button>
               <Button
                 disabled={!canConfirm}
-                onClick={confirm}
+                onClick={() => setConfirmDialogOpen(true)}
                 title={
                   isCurrent
                     ? "That is already the current plan"
@@ -789,12 +1235,39 @@ export function PlanTransitionPage({ params }: { params: Record<string, string> 
                 {isCurrent
                   ? "Current plan"
                   : effective === "immediate"
-                    ? "Apply transition now"
-                    : "Schedule transition"}
+                    ? "Review & apply transition"
+                    : "Review & schedule transition"}
               </Button>
             </div>
           </CardContent>
         </Card>
+
+        <SensitiveActionDialog
+          open={confirmDialogOpen}
+          onOpenChange={setConfirmDialogOpen}
+          actionKey="console.plan_transition_applied"
+          tenantId={tenant.id}
+          title={`${effective === "immediate" ? "Apply" : "Schedule"} plan transition — ${tenant.name}`}
+          consequence={
+            effective === "immediate"
+              ? `Moves ${tenant.name} from ${currentPlan.name} to ${targetPlan.name} immediately with net invoice ${
+                  netProration >= 0 ? "charge" : "credit"
+                } of ${formatCurrency(Math.abs(netProration))}.`
+              : `Schedules ${tenant.name} to move from ${currentPlan.name} to ${targetPlan.name} at the next billing cycle.`
+          }
+          blastRadius={[
+            `Plan tier: ${currentPlan.name} (${formatCurrency(currentPlan.priceMonthly)}/mo) → ${targetPlan.name} (${formatCurrency(targetPlan.priceMonthly)}/mo)`,
+            selectedAddons.length > 0
+              ? `Module add-ons enabled: ${selectedAddons.map((a) => a.label).join(", ")}`
+              : "No extra module add-ons attached",
+            `Projected recurring total: ${formatCurrency(simulation.projectedNextMonthlyTotal)}/mo`,
+            `Entitlement cascade ${cascade ? "enabled" : "disabled"}; ${graceDays}-day downgrade grace window`,
+          ]}
+          beforeState={beforeStateSnapshot}
+          afterState={afterStateSnapshot}
+          requireReason
+          onExecute={(reason) => executePlanTransition(reason)}
+        />
       </PageContent>
     </Page>
   );

@@ -27,6 +27,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import {
   Dialog,
@@ -258,7 +259,7 @@ const SYMBOL_UNIVERSE = [
 const WIZARD_STEPS = [
   "Basics & Schedule",
   "Entry, Cap & Balance",
-  "Symbols & Risk Rules",
+  "Symbols & Risk/Reset Rules",
   "Prize Tiers & Review",
 ] as const;
 
@@ -283,6 +284,15 @@ export function CompetitionEditorDialog({ open, onOpenChange, initial, nextId, o
       ? initial.allowedSymbols
       : ["EURUSD", "GBPUSD", "XAUUSD", "NAS100", "US30"],
   );
+  const [allowResets, setAllowResets] = useState<boolean>(initial?.allowResets ?? false);
+  const [maxResetsPerEntrant, setMaxResetsPerEntrant] = useState<string>(
+    initial?.maxResetsPerEntrant != null && initial.maxResetsPerEntrant > 0
+      ? String(initial.maxResetsPerEntrant)
+      : "2",
+  );
+  const [resetFeeUsd, setResetFeeUsd] = useState<string>(
+    initial?.resetFeeUsd != null ? String(initial.resetFeeUsd) : "25",
+  );
   const [pool, setPool] = useState(initial ? String(initial.prizePool) : "10000");
   const [places, setPlaces] = useState(initial ? String(initial.payoutPlaces) : "10");
   const [cap, setCap] = useState(initial?.participantCap != null ? String(initial.participantCap) : "");
@@ -300,6 +310,8 @@ export function CompetitionEditorDialog({ open, onOpenChange, initial, nextId, o
   const placesNum = Number(places);
   const startBalNum = Number(startingBalanceUsd);
   const entryFeeNum = entryMode === "paid" ? Number(entryFeeUsd) : 0;
+  const maxResetsNum = Number(maxResetsPerEntrant);
+  const resetFeeNum = Number(resetFeeUsd);
 
   // Live-derived rows when the operator hasn't authored their own tiers.
   const liveTiers: OperatorPrizeTier[] = derivePrizeTiers({
@@ -320,6 +332,14 @@ export function CompetitionEditorDialog({ open, onOpenChange, initial, nextId, o
         ? undefined
         : "Starting simulated balance must be at least $1,000.",
     symbols: allowedSymbols.length > 0 ? undefined : "Select at least one tradable symbol.",
+    maxResets:
+      !allowResets || (Number.isInteger(maxResetsNum) && maxResetsNum >= 1 && maxResetsNum <= 20)
+        ? undefined
+        : "Max resets must be a whole number between 1 and 20.",
+    resetFee:
+      !allowResets || (resetFeeUsd.trim() !== "" && Number.isFinite(resetFeeNum) && resetFeeNum >= 0)
+        ? undefined
+        : "Enter a valid non-negative reset fee (0 for free resets).",
     pool: !pool.trim()
       ? "Prize pool is required."
       : Number.isFinite(poolNum) && poolNum >= 0
@@ -340,7 +360,7 @@ export function CompetitionEditorDialog({ open, onOpenChange, initial, nextId, o
   const stepValid = (s: number): boolean => {
     if (s === 0) return !errors.name && !errors.dates;
     if (s === 1) return !errors.entryFee && !errors.startingBalance && !errors.cap;
-    if (s === 2) return !errors.symbols;
+    if (s === 2) return !errors.symbols && !errors.maxResets && !errors.resetFee;
     return !Object.values(errors).some(Boolean);
   };
   const valid = !Object.values(errors).some(Boolean);
@@ -407,6 +427,9 @@ export function CompetitionEditorDialog({ open, onOpenChange, initial, nextId, o
       entryFeeUsd: entryMode === "paid" ? entryFeeNum : 0,
       startingBalanceUsd: startBalNum,
       allowedSymbols,
+      allowResets,
+      maxResetsPerEntrant: allowResets ? maxResetsNum : 0,
+      resetFeeUsd: allowResets ? resetFeeNum : 0,
       prizePool: poolNum,
       payoutPlaces: placesNum,
       split: { first, second, third },
@@ -615,7 +638,7 @@ export function CompetitionEditorDialog({ open, onOpenChange, initial, nextId, o
             </>
           ) : null}
 
-          {/* STEP 3: Allowed Symbols & Risk Rules */}
+          {/* STEP 3: Allowed Symbols & Risk/Reset Rules */}
           {wizardStep === 2 ? (
             <>
               <div className="space-y-2">
@@ -655,13 +678,78 @@ export function CompetitionEditorDialog({ open, onOpenChange, initial, nextId, o
                 {errors.symbols && <p className="text-[11px] text-destructive">{errors.symbols}</p>}
               </div>
 
+              {/* Reset Rules */}
+              <div className="space-y-3 rounded-lg border bg-muted/20 p-3.5">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <Label htmlFor="comp-allow-resets" className="text-xs font-semibold">
+                      Account Reset Rules
+                    </Label>
+                    <p className="text-[11px] text-muted-foreground">
+                      Allow entrants to reset their competition balance back to{" "}
+                      {Number.isFinite(startBalNum)
+                        ? formatCurrencyValue(startBalNum, "USD")
+                        : "$100,000"}{" "}
+                      if they breach or draw down mid-tournament.
+                    </p>
+                  </div>
+                  <Switch
+                    id="comp-allow-resets"
+                    checked={allowResets}
+                    onCheckedChange={setAllowResets}
+                    aria-label="Allow competition account resets"
+                  />
+                </div>
+
+                {allowResets ? (
+                  <div className="grid grid-cols-1 gap-3 pt-1 sm:grid-cols-2">
+                    <div className="space-y-1.5">
+                      <Label className="text-xs font-semibold" htmlFor="comp-max-resets">
+                        Max Resets per Entrant
+                      </Label>
+                      <Input
+                        id="comp-max-resets"
+                        type="number"
+                        min={1}
+                        max={20}
+                        value={maxResetsPerEntrant}
+                        onChange={(e) => setMaxResetsPerEntrant(e.target.value)}
+                      />
+                      {errors.maxResets && (
+                        <p className="text-[11px] text-destructive">{errors.maxResets}</p>
+                      )}
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label className="text-xs font-semibold" htmlFor="comp-reset-fee">
+                        Reset Fee (USD · 0 = Free)
+                      </Label>
+                      <Input
+                        id="comp-reset-fee"
+                        type="number"
+                        min={0}
+                        step={1}
+                        value={resetFeeUsd}
+                        onChange={(e) => setResetFeeUsd(e.target.value)}
+                      />
+                      {errors.resetFee && (
+                        <p className="text-[11px] text-destructive">{errors.resetFee}</p>
+                      )}
+                    </div>
+                  </div>
+                ) : (
+                  <p className="text-[11px] text-muted-foreground">
+                    Resets disabled — single-attempt elimination format.
+                  </p>
+                )}
+              </div>
+
               <div className="space-y-1.5">
                 <Label className="text-xs font-semibold" htmlFor="comp-rules">
                   Risk &amp; Qualification Rules (one per line)
                 </Label>
                 <Textarea
                   id="comp-rules"
-                  rows={6}
+                  rows={5}
                   value={rulesText}
                   onChange={(e) => setRulesText(e.target.value)}
                   placeholder={"Highest net profit % wins\nMinimum 10 trades required\nMax daily loss 5%\nNo HFT tick-scalping or correlated hedging"}
@@ -754,7 +842,7 @@ export function CompetitionEditorDialog({ open, onOpenChange, initial, nextId, o
               </div>
 
               {/* Final Summary Review */}
-              <div className="rounded-lg border bg-muted/30 p-3 text-xs space-y-1">
+              <div className="rounded-lg border bg-muted/30 p-3 text-xs space-y-1.5">
                 <p className="font-semibold text-foreground">Launch Review</p>
                 <p className="text-muted-foreground">
                   <strong className="text-foreground">{name || "Untitled"}</strong> · {startDate} → {endDate} ·{" "}
@@ -763,6 +851,16 @@ export function CompetitionEditorDialog({ open, onOpenChange, initial, nextId, o
                   {allowedSymbols.length} symbols ({allowedSymbols.slice(0, 4).join(", ")}
                   {allowedSymbols.length > 4 ? "…" : ""}) · Pool{" "}
                   {formatCurrencyValue(Number.isFinite(poolNum) ? poolNum : 0, "USD")} across top {placesNum} places.
+                </p>
+                <p className="text-muted-foreground">
+                  <strong className="text-foreground">Reset Rules:</strong>{" "}
+                  {allowResets
+                    ? `Allowed — up to ${Number.isFinite(maxResetsNum) ? maxResetsNum : 1} reset${maxResetsNum === 1 ? "" : "s"} per entrant (${
+                        Number.isFinite(resetFeeNum) && resetFeeNum > 0
+                          ? `${formatCurrencyValue(resetFeeNum, "USD")} reset fee`
+                          : "Free resets"
+                      })`
+                    : "Not allowed (single-attempt elimination)"}
                 </p>
               </div>
             </>

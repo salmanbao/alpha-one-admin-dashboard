@@ -20,7 +20,13 @@ import { Badge } from "@pfaas/ui/badge";
 import { Button } from "@pfaas/ui/button";
 import { Radio, Pause, Play, Trash2, Users, ShieldAlert, Brain, Settings, Wallet, Target, BarChart3 } from "lucide-react";
 import { cn } from "@pfaas/ui/cn";
-import { useState } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
+import {
+  getCrossAppEventsVersion,
+  readCrossAppEvents,
+  subscribeCrossAppEvents,
+  type CrossAppEventRecord,
+} from "@pfaas/platform-core";
 
 const moduleIcon: Record<string, React.ComponentType<{ className?: string }>> = {
   payouts: Wallet,
@@ -38,6 +44,37 @@ const toneColor: Record<string, string> = {
   warning: "bg-amber-500",
   critical: "bg-rose-500",
 };
+
+interface FeedActivityItem extends ActivityItem {
+  crossAppSource?: string;
+}
+
+function crossAppEventToActivity(ev: CrossAppEventRecord): FeedActivityItem {
+  const mod =
+    ev.type === "challenge.purchased"
+      ? "challenges"
+      : ev.type === "payout.requested"
+        ? "payouts"
+        : ev.type === "kyb.submitted"
+          ? "kyc"
+          : "risk";
+  const sourceLabel =
+    ev.source === "trader"
+      ? "Trader"
+      : ev.source === "platform-admin"
+        ? "Super-Admin"
+        : "Operator";
+  const parsedTs = new Date(ev.timestamp).getTime();
+  return {
+    id: `crossapp-${ev.id}`,
+    timestamp: Number.isFinite(parsedTs) ? parsedTs : Date.now(),
+    actor: ev.actor,
+    action: ev.detail ? `${ev.title} — ${ev.detail}` : ev.title,
+    module: mod,
+    tone: ev.severity === "critical" ? "critical" : ev.severity === "warning" ? "warning" : "info",
+    crossAppSource: sourceLabel,
+  };
+}
 
 function timeAgo(ts: number): string {
   const s = Math.floor((Date.now() - ts) / 1000);
@@ -65,6 +102,16 @@ export function LiveActivityFeedWidget() {
     : [];
   const live = useLiveData();
   const [paused, setPaused] = useState(false);
+  const crossAppVersion = useSyncExternalStore(
+    subscribeCrossAppEvents,
+    getCrossAppEventsVersion,
+    () => 0,
+  );
+  const crossAppFeed = useMemo<FeedActivityItem[]>(() => {
+    void crossAppVersion;
+    if (trader) return [];
+    return readCrossAppEvents().map(crossAppEventToActivity);
+  }, [crossAppVersion, trader]);
 
   const togglePause = () => {
     const next = !paused;
@@ -72,8 +119,8 @@ export function LiveActivityFeedWidget() {
     setLivePaused(next);
   };
 
-  // Round 7: trader sees their personal audit feed; admin sees the live singleton.
-  const feed = trader ? traderFeed : live.activityFeed;
+  // Round 7: trader sees their personal audit feed; admin sees live cross-app + singleton feed.
+  const feed: FeedActivityItem[] = trader ? traderFeed : [...crossAppFeed, ...live.activityFeed];
 
   return (
     <div className="flex h-full flex-col">
@@ -131,7 +178,7 @@ export function LiveActivityFeedWidget() {
           </div>
         ) : (
           <ol className="relative space-y-2.5 border-l pl-4">
-            {feed.map((item: ActivityItem) => {
+            {feed.map((item: FeedActivityItem) => {
               const Icon = moduleIcon[item.module] ?? Radio;
               return (
                 <li key={item.id} className="relative animate-in fade-in slide-in-from-left-2 duration-300">
@@ -145,9 +192,19 @@ export function LiveActivityFeedWidget() {
                         <span className="font-medium">{item.actor}</span>{" "}
                         <span className="text-muted-foreground">{item.action}</span>
                       </p>
-                      <p className="text-[10px] text-muted-foreground/70">
-                        {timeAgo(item.timestamp)} · {item.module}
-                      </p>
+                      <div className="flex flex-wrap items-center gap-1.5 text-[10px] text-muted-foreground/70">
+                        <span>
+                          {timeAgo(item.timestamp)} · {item.module}
+                        </span>
+                        {item.crossAppSource ? (
+                          <Badge
+                            variant="outline"
+                            className="h-4 border-primary/30 bg-primary/5 px-1 text-[9px] font-medium text-primary"
+                          >
+                            Cross-App · {item.crossAppSource}
+                          </Badge>
+                        ) : null}
+                      </div>
                     </div>
                   </div>
                 </li>

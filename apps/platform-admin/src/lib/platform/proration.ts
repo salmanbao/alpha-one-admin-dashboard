@@ -52,12 +52,13 @@ function cyclePosition(
   const cyclesElapsed = Math.floor(elapsedDays / cycleDays);
   const cycleStartMs = anchorMs + cyclesElapsed * cycleDays * 86_400_000;
   const cycleEndMs = cycleStartMs + cycleDays * 86_400_000;
-  const day = Math.min(cycleDays, nowMs - cycleStartMs + 1); // 1-indexed, clamped
+  const rawDay = Math.floor((nowMs - cycleStartMs) / 86_400_000) + 1;
+  const day = Math.min(cycleDays, Math.max(1, rawDay)); // 1-indexed, clamped
   const daysRemaining = cycleDays - day;
   return {
     start: new Date(cycleStartMs),
     end: new Date(cycleEndMs - 1),
-    day: Math.max(1, day),
+    day,
     daysRemaining,
   };
 }
@@ -135,4 +136,151 @@ export function defaultAnchor(tenant: { billingCycleAnchor?: string; createdAt: 
  */
 export function defaultCycle(tenant: { billingCycle?: BillingCycle }): BillingCycle {
   return tenant.billingCycle ?? "monthly";
+}
+
+/* ------------------------------------------------------------------ */
+/* Interactive Mid-Cycle Proration & Add-On Simulator                  */
+/* ------------------------------------------------------------------ */
+
+export interface PlanAddonSelection {
+  id: string;
+  label: string;
+  monthlyUsd: number;
+}
+
+export interface MidCycleSimulationInput {
+  fromPrice: number;
+  toPrice: number;
+  cycleDays: number;
+  /** 1..cycleDays override for interactive what-if modeling */
+  cycleDayOverride: number;
+  seatOverageCount: number;
+  seatOverageRateUsd: number;
+  accountOverageBlocks: number;
+  accountOverageRateUsd: number;
+  addons: PlanAddonSelection[];
+  /** Reference date for computing effectiveInvoiceDate (defaults to today). */
+  effectiveDate?: Date;
+}
+
+export interface SimulatedAddonLineItem {
+  id: string;
+  label: string;
+  monthlyUsd: number;
+  proratedUsd: number;
+}
+
+export interface SimulatedOverageLineItem {
+  id: string;
+  label: string;
+  quantity: number;
+  unitRateUsd: number;
+  totalUsd: number;
+}
+
+export interface MidCycleSimulationResult {
+  cycleDays: number;
+  cycleDay: number;
+  daysRemaining: number;
+  prorationRatio: number;
+  unusedCredit: number;
+  proratedNewPlanCharge: number;
+  planNetProration: number;
+  addonLineItems: SimulatedAddonLineItem[];
+  proratedAddonsTotal: number;
+  monthlyAddonsTotal: number;
+  overageLineItems: SimulatedOverageLineItem[];
+  overagesTotal: number;
+  effectiveInvoiceDate: string;
+  netImmediateInvoiceDue: number;
+  projectedNextMonthlyTotal: number;
+}
+
+function roundCurrency(value: number): number {
+  return Math.round(value * 100) / 100;
+}
+
+/**
+ * Pure deterministic mid-cycle proration + add-on + overage simulator.
+ * Computes itemized unused credit, prorated new tier charge, prorated add-ons,
+ * overage charges, effective invoice date, and net immediate invoice due.
+ */
+export function simulateMidCyclePlanTransition(
+  input: MidCycleSimulationInput,
+): MidCycleSimulationResult {
+  const cycleDays = Math.max(1, Math.round(input.cycleDays || 30));
+  const cycleDay = Math.min(cycleDays, Math.max(1, Math.round(input.cycleDayOverride)));
+  const daysRemaining = Math.max(0, cycleDays - cycleDay);
+  const prorationRatio = daysRemaining / cycleDays;
+
+  const unusedCredit = roundCurrency(Math.max(0, input.fromPrice) * prorationRatio);
+  const proratedNewPlanCharge = roundCurrency(Math.max(0, input.toPrice) * prorationRatio);
+  const planNetProration = roundCurrency(proratedNewPlanCharge - unusedCredit);
+
+  const addonLineItems: SimulatedAddonLineItem[] = input.addons.map((addon) => ({
+    id: addon.id,
+    label: addon.label,
+    monthlyUsd: roundCurrency(Math.max(0, addon.monthlyUsd)),
+    proratedUsd: roundCurrency(Math.max(0, addon.monthlyUsd) * prorationRatio),
+  }));
+  const proratedAddonsTotal = roundCurrency(
+    addonLineItems.reduce((sum, item) => sum + item.proratedUsd, 0),
+  );
+  const monthlyAddonsTotal = roundCurrency(
+    addonLineItems.reduce((sum, item) => sum + item.monthlyUsd, 0),
+  );
+
+  const seatCount = Math.max(0, Math.round(input.seatOverageCount));
+  const seatRate = Math.max(0, input.seatOverageRateUsd);
+  const acctBlocks = Math.max(0, Math.round(input.accountOverageBlocks));
+  const acctRate = Math.max(0, input.accountOverageRateUsd);
+
+  const overageLineItems: SimulatedOverageLineItem[] = [];
+  if (seatCount > 0) {
+    overageLineItems.push({
+      id: "seat-overage",
+      label: `Operator Seat Overage (${seatCount} × $${seatRate}/seat)`,
+      quantity: seatCount,
+      unitRateUsd: seatRate,
+      totalUsd: roundCurrency(seatCount * seatRate),
+    });
+  }
+  if (acctBlocks > 0) {
+    overageLineItems.push({
+      id: "account-overage",
+      label: `Active Trader Accounts (${acctBlocks} × 500 @ $${acctRate}/block)`,
+      quantity: acctBlocks,
+      unitRateUsd: acctRate,
+      totalUsd: roundCurrency(acctBlocks * acctRate),
+    });
+  }
+  const overagesTotal = roundCurrency(
+    overageLineItems.reduce((sum, item) => sum + item.totalUsd, 0),
+  );
+
+  const netImmediateInvoiceDue = roundCurrency(
+    planNetProration + proratedAddonsTotal + overagesTotal,
+  );
+  const projectedNextMonthlyTotal = roundCurrency(
+    Math.max(0, input.toPrice) + monthlyAddonsTotal + overagesTotal,
+  );
+  const effectiveInvoiceDate = (input.effectiveDate ?? new Date()).toISOString();
+
+  return {
+    cycleDays,
+    cycleDay,
+    daysRemaining,
+    prorationRatio,
+    unusedCredit,
+    proratedNewPlanCharge,
+    planNetProration,
+    addonLineItems,
+    proratedAddonsTotal,
+    monthlyAddonsTotal,
+    overageLineItems,
+    overagesTotal,
+    effectiveInvoiceDate,
+    netImmediateInvoiceDue,
+    projectedNextMonthlyTotal,
+  };
 }

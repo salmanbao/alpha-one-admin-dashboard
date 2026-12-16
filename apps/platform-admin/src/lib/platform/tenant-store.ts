@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { publishCrossAppEvent } from "@pfaas/platform-core";
 import type { TenantContext } from "./types";
 import { tenants as SEED_TENANTS } from "./mock-data";
 import { UNPINNED_DEFAULT_EU_REGION, UNPINNED_DEFAULT_REGION } from "./regions";
@@ -123,8 +124,9 @@ export function addTenant(tenant: TenantContext) {
 export function updateTenant(id: string, partial: Partial<TenantContext>) {
   const idx = tenantState.findIndex((t) => t.id === id);
   if (idx < 0) return;
+  const prev = tenantState[idx];
   const next = [...tenantState];
-  next[idx] = { ...next[idx], ...partial };
+  next[idx] = { ...prev, ...partial };
   tenantState = next;
   if (SEED_IDS.has(id)) {
     const ov = readOverrides();
@@ -140,6 +142,35 @@ export function updateTenant(id: string, partial: Partial<TenantContext>) {
     }
   }
   notify();
+
+  // Propagate live tenant suspension / reactivation events to Prop Operator dashboards
+  if (prev.status !== "suspended" && partial.status === "suspended") {
+    const latestHistory = partial.statusHistory?.[partial.statusHistory.length - 1];
+    publishCrossAppEvent({
+      type: "tenant.suspended",
+      source: "platform-admin",
+      tenantId: prev.id,
+      actor: latestHistory?.by ?? "Platform Super-Admin",
+      title: `Tenant Suspended: ${prev.name}`,
+      detail:
+        latestHistory?.reason ??
+        `${prev.name} has been suspended by Platform Super-Admin. Trading and payouts are paused.`,
+      severity: "critical",
+    });
+  } else if (prev.status === "suspended" && partial.status === "active") {
+    const latestHistory = partial.statusHistory?.[partial.statusHistory.length - 1];
+    publishCrossAppEvent({
+      type: "tenant.reactivated",
+      source: "platform-admin",
+      tenantId: prev.id,
+      actor: latestHistory?.by ?? "Platform Super-Admin",
+      title: `Tenant Reactivated: ${prev.name}`,
+      detail:
+        latestHistory?.reason ??
+        `${prev.name} has been reactivated by Platform Super-Admin. Normal operations resumed.`,
+      severity: "info",
+    });
+  }
 }
 
 export function removeTenant(id: string) {
