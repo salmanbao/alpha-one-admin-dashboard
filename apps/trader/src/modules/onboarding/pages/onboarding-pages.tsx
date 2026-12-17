@@ -1229,9 +1229,14 @@ export function EvaluationPassedPage() {
               </p>
             </div>
           </div>
-          <Button size="sm" variant="outline" asChild className="shrink-0">
-            <Link href="/payout-eligibility">Inspect Payout Checklist</Link>
-          </Button>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <Button size="sm" asChild>
+              <Link href="/funded-agreement">Contract E-Sign &amp; W-9/W-8BEN Gate</Link>
+            </Button>
+            <Button size="sm" variant="outline" asChild>
+              <Link href="/payout-eligibility">Inspect Payout Checklist</Link>
+            </Button>
+          </div>
         </CardContent>
       </Card>
 

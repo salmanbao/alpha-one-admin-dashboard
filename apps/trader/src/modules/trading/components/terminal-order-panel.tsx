@@ -12,8 +12,10 @@ import {
   Zap,
 } from "lucide-react";
 import {
+  computeProportionalCopyLots,
   getSymbolDecimals,
   getSymbolPipStep,
+  type CrossAccountHedgeAlert,
   type DrawdownHeadroomOutput,
   type SymbolPositionMetrics,
 } from "@pfaas/platform-core";
@@ -59,6 +61,12 @@ export function TerminalOrderPanel({
   onOneClickExecute,
   onSubmitOrder,
   onPlaceDomOrder,
+  hedgeWarning,
+  copierEnabled = false,
+  copierFollowers = [],
+  followerAccounts = [],
+  onToggleCopier,
+  onToggleCopierFollower,
 }: {
   account: TraderAccount;
   quote: MarketQuoteItem;
@@ -90,6 +98,12 @@ export function TerminalOrderPanel({
   onOneClickExecute: (execSide: "BUY" | "SELL") => void;
   onSubmitOrder: (e: React.FormEvent) => void;
   onPlaceDomOrder: (execSide: "BUY" | "SELL", kind: "LIMIT" | "STOP", price: number) => void;
+  hedgeWarning?: CrossAccountHedgeAlert;
+  copierEnabled?: boolean;
+  copierFollowers?: string[];
+  followerAccounts?: TraderAccount[];
+  onToggleCopier?: () => void;
+  onToggleCopierFollower?: (accountId: string) => void;
 }) {
   const [sizingTab, setSizingTab] = useState<"lots" | "pct" | "usd">("lots");
   const [riskDollarInput, setRiskDollarInput] = useState("500");
@@ -656,6 +670,78 @@ export function TerminalOrderPanel({
                 </div>
               ) : null}
 
+              {/* Cross-Account Hedging Pre-Trade Guardrail */}
+              {hedgeWarning?.detected ? (
+                <div className="rounded-md border border-amber-500/50 bg-amber-500/10 p-2 text-[10.5px] text-amber-900 dark:text-amber-200">
+                  <div className="flex items-center gap-1.5 font-semibold">
+                    <ShieldAlert className="h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
+                    Cross-Account Hedge Guardrail
+                  </div>
+                  <p className="mt-0.5 leading-snug opacity-90">{hedgeWarning.message}</p>
+                </div>
+              ) : null}
+
+              {/* Own-Account Proportional Trade Copier */}
+              {followerAccounts.length > 0 && onToggleCopier && onToggleCopierFollower ? (
+                <div className="space-y-1.5 rounded-lg border border-border/80 bg-muted/25 p-2 text-[10.5px]">
+                  <div className="flex items-center justify-between">
+                    <span className="font-semibold text-foreground">Own-Account Copier</span>
+                    <button
+                      type="button"
+                      onClick={onToggleCopier}
+                      className={`rounded border px-2 py-0.5 font-mono text-[9.5px] font-semibold transition ${
+                        copierEnabled
+                          ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                          : "border-border bg-background text-muted-foreground"
+                      }`}
+                    >
+                      {copierEnabled ? `ON (${copierFollowers.length})` : "OFF"}
+                    </button>
+                  </div>
+                  {copierEnabled ? (
+                    <div className="space-y-1 pt-0.5">
+                      {followerAccounts.map((fa) => {
+                        const checked = copierFollowers.includes(fa.id);
+                        const scaledLots = computeProportionalCopyLots(
+                          numericLots,
+                          account.startingBalance,
+                          fa.startingBalance,
+                        );
+                        return (
+                          <label
+                            key={fa.id}
+                            className="flex cursor-pointer items-center justify-between rounded border border-border/60 bg-background px-2 py-1 text-[10px]"
+                          >
+                            <span className="flex items-center gap-1.5">
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={() => onToggleCopierFollower(fa.id)}
+                                className="h-3 w-3 accent-primary"
+                              />
+                              <span className="font-mono font-medium">{fa.id}</span>
+                              <span className="text-muted-foreground">
+                                ({formatUsd(fa.startingBalance)})
+                              </span>
+                            </span>
+                            <span className="font-mono font-semibold text-primary tabular-nums">
+                              {scaledLots.toFixed(2)}L
+                            </span>
+                          </label>
+                        );
+                      })}
+                      <p className="text-[9.5px] text-muted-foreground">
+                        Whitelisted own-account replication only. Lots scale proportionally by allocation.
+                      </p>
+                    </div>
+                  ) : (
+                    <p className="text-[9.5px] text-muted-foreground">
+                      Replicate fills proportionally across your {followerAccounts.length} sibling active account(s).
+                    </p>
+                  )}
+                </div>
+              ) : null}
+
               <Button
                 type="submit"
                 disabled={isDisabled}
@@ -666,7 +752,7 @@ export function TerminalOrderPanel({
                 }`}
               >
                 {orderKind === "MARKET"
-                  ? `Place ${side} ${numericLots.toFixed(2)}L @ Market`
+                  ? `Place ${side} ${numericLots.toFixed(2)}L @ Market${copierEnabled && copierFollowers.length > 0 ? ` (+${copierFollowers.length} Copy)` : ""}`
                   : `Place ${side} ${orderKind} ${numericLots.toFixed(2)}L @ ${entryPrice.toFixed(dec)}`}
               </Button>
             </form>

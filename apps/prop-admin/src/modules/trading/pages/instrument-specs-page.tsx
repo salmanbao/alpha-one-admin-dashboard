@@ -1,0 +1,339 @@
+"use client";
+
+import { useState } from "react";
+import { emitLifecycle } from "@pfaas/lifecycle";
+import {
+  CheckCircle2,
+  GitCompare,
+  Layers,
+  RefreshCw,
+  ShieldAlert,
+  Sliders,
+} from "lucide-react";
+import { Page, PageContent, PageHeader, MetricCard } from "@/components/platform/page";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
+import { toast } from "@/hooks/use-toast";
+import { recordAudit } from "@/lib/audit";
+import { usePlatform } from "@/lib/platform/platform-context";
+
+interface SymbolSpecRow {
+  id: string;
+  symbolGroup: string;
+  sampleSymbols: string;
+  challengeTier: "2-Step Prime" | "1-Step Express" | "Instant Funded" | "Futures Pro";
+  spreadMarkupPips: number;
+  commissionPerLotUsd: number;
+  maxLotPerTicket: number;
+  swapFreeEligible: boolean;
+  swapFreeAdminFeeUsd: number;
+  newsEmbargoMinutes: number;
+  bridgeGroup: string;
+}
+
+const INITIAL_SPECS: SymbolSpecRow[] = [
+  {
+    id: "SPEC-FX-2S",
+    symbolGroup: "FX Majors",
+    sampleSymbols: "EURUSD, GBPUSD, USDJPY",
+    challengeTier: "2-Step Prime",
+    spreadMarkupPips: 0.2,
+    commissionPerLotUsd: 3.5,
+    maxLotPerTicket: 50,
+    swapFreeEligible: true,
+    swapFreeAdminFeeUsd: 5,
+    newsEmbargoMinutes: 2,
+    bridgeGroup: "MT5-PRIME-2S-FX",
+  },
+  {
+    id: "SPEC-METALS-2S",
+    symbolGroup: "Precious Metals",
+    sampleSymbols: "XAUUSD, XAGUSD",
+    challengeTier: "2-Step Prime",
+    spreadMarkupPips: 0.4,
+    commissionPerLotUsd: 5.0,
+    maxLotPerTicket: 25,
+    swapFreeEligible: true,
+    swapFreeAdminFeeUsd: 12,
+    newsEmbargoMinutes: 5,
+    bridgeGroup: "MT5-PRIME-2S-XAU",
+  },
+  {
+    id: "SPEC-INDICES-1S",
+    symbolGroup: "Equity Indices",
+    sampleSymbols: "NAS100, US30, GER40, SPX500",
+    challengeTier: "1-Step Express",
+    spreadMarkupPips: 0.8,
+    commissionPerLotUsd: 2.0,
+    maxLotPerTicket: 20,
+    swapFreeEligible: false,
+    swapFreeAdminFeeUsd: 0,
+    newsEmbargoMinutes: 5,
+    bridgeGroup: "CTRADER-1S-IDX",
+  },
+  {
+    id: "SPEC-CRYPTO-IF",
+    symbolGroup: "Crypto CFDs",
+    sampleSymbols: "BTCUSD, ETHUSD, SOLUSD",
+    challengeTier: "Instant Funded",
+    spreadMarkupPips: 8.5,
+    commissionPerLotUsd: 0,
+    maxLotPerTicket: 10,
+    swapFreeEligible: false,
+    swapFreeAdminFeeUsd: 0,
+    newsEmbargoMinutes: 0,
+    bridgeGroup: "TL-INSTANT-CRY",
+  },
+  {
+    id: "SPEC-CME-FUT",
+    symbolGroup: "CME E-Mini / Micro Futures",
+    sampleSymbols: "ES, NQ, MES, MNQ, GC, CL",
+    challengeTier: "Futures Pro",
+    spreadMarkupPips: 0.0,
+    commissionPerLotUsd: 1.95,
+    maxLotPerTicket: 10,
+    swapFreeEligible: true,
+    swapFreeAdminFeeUsd: 0,
+    newsEmbargoMinutes: 2,
+    bridgeGroup: "RITHMIC-CME-LIVE",
+  },
+];
+
+export function InstrumentSpecsPage() {
+  const { tenant, user } = usePlatform();
+  const [rows, setRows] = useState<SymbolSpecRow[]>(INITIAL_SPECS);
+  const [tierFilter, setTierFilter] = useState<string>("all");
+  const [dirtyIds, setDirtyIds] = useState<string[]>([]);
+  const [lastSyncedVersion, setLastSyncedVersion] = useState("v4.12");
+
+  const visibleRows =
+    tierFilter === "all" ? rows : rows.filter((r) => r.challengeTier === tierFilter);
+
+  const patchRow = <K extends keyof SymbolSpecRow>(
+    id: string,
+    key: K,
+    value: SymbolSpecRow[K],
+  ) => {
+    setRows((prev) => prev.map((r) => (r.id === id ? { ...r, [key]: value } : r)));
+    setDirtyIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
+  };
+
+  const handleSyncToBridges = () => {
+    const nextVer = `v4.${13 + Math.floor(Math.random() * 7)}`;
+    setLastSyncedVersion(nextVer);
+    const count = dirtyIds.length || rows.length;
+    setDirtyIds([]);
+    emitLifecycle({
+      entity: { kind: "rules", id: `INSTRUMENT-MATRIX-${nextVer}` },
+      name: "rules.version-published",
+      actor: "prop-admin",
+      payload: {
+        version: nextVer,
+        groupsUpdated: count,
+        tenantId: tenant.id,
+        actorName: user.name,
+      },
+      key: `matrix:${nextVer}`,
+    });
+    recordAudit({
+      action: "instrument_specs.bridge_sync",
+      target: nextVer,
+      detail: `Pushed ${count} symbol group specs to bridge groups.`,
+    });
+    toast({
+      title: `Bridge Groups Synced (${nextVer})`,
+      description: `Updated spread markups, commissions, swap-free flags, and lot caps across ${count} symbol group(s).`,
+    });
+  };
+
+  return (
+    <Page>
+      <PageHeader
+        title="Instrument Specs, Markups & Swap-Free Matrix"
+        description="Control symbol-group execution economics per challenge tier — spread markups, round-turn commissions, Islamic swap-free eligibility, max lot caps, and news embargos."
+        actions={
+          <Button size="sm" onClick={handleSyncToBridges}>
+            <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
+            Sync to Bridge Groups {dirtyIds.length > 0 ? `(${dirtyIds.length} modified)` : ""}
+          </Button>
+        }
+      />
+      <PageContent className="space-y-6">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <MetricCard
+            label="Managed Symbol Groups"
+            value={String(rows.length)}
+            deltaLabel="MT5 · cTrader · TradeLocker · Rithmic"
+            icon={Layers}
+          />
+          <MetricCard
+            label="Published Matrix Version"
+            value={lastSyncedVersion}
+            deltaLabel={dirtyIds.length > 0 ? `${dirtyIds.length} unsynced edits` : "All bridges in parity"}
+            tone={dirtyIds.length > 0 ? "warning" : "positive"}
+            icon={GitCompare}
+          />
+          <MetricCard
+            label="Swap-Free Eligible Groups"
+            value={`${rows.filter((r) => r.swapFreeEligible).length} / ${rows.length}`}
+            deltaLabel="Islamic admin fee enforced after day 5"
+            icon={CheckCircle2}
+          />
+          <MetricCard
+            label="News Embargo Protected"
+            value={`${rows.filter((r) => r.newsEmbargoMinutes > 0).length} Groups`}
+            deltaLabel="High-impact red-folder window"
+            icon={ShieldAlert}
+          />
+        </div>
+
+        <Card>
+          <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <CardTitle className="flex items-center gap-2 text-base">
+                <Sliders className="h-4 w-4 text-primary" />
+                Symbol Group × Challenge Tier Execution Matrix
+              </CardTitle>
+              <CardDescription>
+                Inline edits stage a versioned diff before pushing to live MT5/cTrader/TradeLocker/Rithmic groups.
+              </CardDescription>
+            </div>
+            <Select value={tierFilter} onValueChange={setTierFilter}>
+              <SelectTrigger className="h-8 w-48 text-xs">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Challenge Tiers</SelectItem>
+                <SelectItem value="2-Step Prime">2-Step Prime</SelectItem>
+                <SelectItem value="1-Step Express">1-Step Express</SelectItem>
+                <SelectItem value="Instant Funded">Instant Funded</SelectItem>
+                <SelectItem value="Futures Pro">Futures Pro</SelectItem>
+              </SelectContent>
+            </Select>
+          </CardHeader>
+          <CardContent className="p-0">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="border-y border-border bg-muted/40 text-[11px] uppercase tracking-wider text-muted-foreground">
+                  <tr>
+                    <th className="px-4 py-2.5">Symbol Group &amp; Bridge</th>
+                    <th className="px-4 py-2.5">Challenge Tier</th>
+                    <th className="px-3 py-2.5">Markup (pips)</th>
+                    <th className="px-3 py-2.5">Comm ($/lot)</th>
+                    <th className="px-3 py-2.5">Max Lots</th>
+                    <th className="px-3 py-2.5">Swap-Free</th>
+                    <th className="px-3 py-2.5">News Embargo (m)</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border/70">
+                  {visibleRows.map((row) => {
+                    const isDirty = dirtyIds.includes(row.id);
+                    return (
+                      <tr
+                        key={row.id}
+                        className={isDirty ? "bg-amber-500/[0.06]" : "hover:bg-muted/20"}
+                      >
+                        <td className="px-4 py-3">
+                          <div className="flex items-center gap-2 font-semibold text-foreground">
+                            {row.symbolGroup}
+                            {isDirty ? (
+                              <Badge variant="secondary" className="text-[9.5px]">
+                                Modified
+                              </Badge>
+                            ) : null}
+                          </div>
+                          <div className="font-mono text-[10.5px] text-muted-foreground">
+                            {row.sampleSymbols} · {row.bridgeGroup}
+                          </div>
+                        </td>
+                        <td className="px-4 py-3">
+                          <Badge variant="outline" className="text-[10.5px]">
+                            {row.challengeTier}
+                          </Badge>
+                        </td>
+                        <td className="px-3 py-3">
+                          <Input
+                            type="number"
+                            step="0.1"
+                            min={0}
+                            value={row.spreadMarkupPips}
+                            onChange={(e) =>
+                              patchRow(row.id, "spreadMarkupPips", Number(e.target.value) || 0)
+                            }
+                            className="h-7 w-20 font-mono text-xs"
+                          />
+                        </td>
+                        <td className="px-3 py-3">
+                          <Input
+                            type="number"
+                            step="0.25"
+                            min={0}
+                            value={row.commissionPerLotUsd}
+                            onChange={(e) =>
+                              patchRow(row.id, "commissionPerLotUsd", Number(e.target.value) || 0)
+                            }
+                            className="h-7 w-20 font-mono text-xs"
+                          />
+                        </td>
+                        <td className="px-3 py-3">
+                          <Input
+                            type="number"
+                            step="1"
+                            min={1}
+                            value={row.maxLotPerTicket}
+                            onChange={(e) =>
+                              patchRow(row.id, "maxLotPerTicket", Number(e.target.value) || 1)
+                            }
+                            className="h-7 w-20 font-mono text-xs"
+                          />
+                        </td>
+                        <td className="px-3 py-3">
+                          <div className="flex items-center gap-2">
+                            <Switch
+                              checked={row.swapFreeEligible}
+                              onCheckedChange={(v) => patchRow(row.id, "swapFreeEligible", v)}
+                            />
+                            <span className="font-mono text-[10.5px] text-muted-foreground">
+                              {row.swapFreeEligible
+                                ? row.swapFreeAdminFeeUsd > 0
+                                  ? `$${row.swapFreeAdminFeeUsd}/lot`
+                                  : "Free"
+                                : "No"}
+                            </span>
+                          </div>
+                        </td>
+                        <td className="px-3 py-3">
+                          <Input
+                            type="number"
+                            step="1"
+                            min={0}
+                            max={30}
+                            value={row.newsEmbargoMinutes}
+                            onChange={(e) =>
+                              patchRow(row.id, "newsEmbargoMinutes", Number(e.target.value) || 0)
+                            }
+                            className="h-7 w-20 font-mono text-xs"
+                          />
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </CardContent>
+        </Card>
+      </PageContent>
+    </Page>
+  );
+}

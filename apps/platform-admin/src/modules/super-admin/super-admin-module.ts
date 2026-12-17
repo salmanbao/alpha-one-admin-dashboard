@@ -123,6 +123,9 @@ const navigation: NavigationItem[] = [
 
       // ───────── Infrastructure ─────────
       { id: "super.broker-servers", label: "Trading Servers & Bridges", href: "broker-servers", icon: Server, application: ["super-admin"], group: "Infrastructure" },
+      { id: "super.broker-sharding", label: "Broker Sharding & Ranges", href: "broker-sharding", icon: Server, application: ["super-admin"], group: "Infrastructure" },
+      { id: "super.tenant-sandbox", label: "Tenant Sandboxes", href: "tenant-sandbox", icon: Layers, application: ["super-admin"], group: "Infrastructure" },
+      { id: "super.mobile-releases", label: "Mobile App Releases", href: "mobile-releases", icon: MonitorSmartphone, application: ["super-admin"], group: "Infrastructure" },
       { id: "super.deployments", label: "Deployments", href: "deployments", icon: GitBranch, application: ["super-admin"], group: "Infrastructure" },
       { id: "super.backups", label: "Backups & DR", href: "backups-dr", icon: Database, application: ["super-admin"], group: "Infrastructure" },
       { id: "super.backup-policies", label: "Backup Policies", href: "backup-policies", icon: HardDrive, application: ["super-admin"], group: "Infrastructure" },
@@ -153,11 +156,13 @@ const navigation: NavigationItem[] = [
       { id: "super.view-as", label: "Tenant View-As", href: "tenant-view-as", icon: Eye, application: ["super-admin"], group: "Security" },
       { id: "super.impersonation-audit", label: "Impersonation Audit", href: "impersonation-audit", icon: ScrollText, application: ["super-admin"], group: "Security" },
       { id: "super.abuse-signals", label: "Abuse Signals", href: "abuse-signals", icon: ShieldAlert, application: ["super-admin"], group: "Security" },
+      { id: "super.fraud-consortium", label: "Fraud Consortium Shield", href: "fraud-consortium", icon: ShieldCheck, application: ["super-admin"], group: "Security" },
 
       // ───────── Finance ─────────
       { id: "super.plans", label: "Plans & Subscriptions", href: "plans", icon: CreditCard, application: ["super-admin"], group: "Finance" },
       { id: "super.plan-transition", label: "Plan Transition", href: "plan-transition", icon: ArrowRightLeft, application: ["super-admin"], group: "Finance" },
       { id: "super.billing", label: "Billing & Invoices", href: "platform-billing", icon: CreditCard, application: ["super-admin"], group: "Finance" },
+      { id: "super.rev-share-margin", label: "Rev-Share & Tenant Margin", href: "rev-share-margin", icon: Percent, application: ["super-admin"], group: "Finance" },
       { id: "super.financials", label: "Financial Overview", href: "platform-financials", icon: DollarSign, application: ["super-admin"], group: "Finance" },
       { id: "super.transactions", label: "Transactions", href: "platform-transactions", icon: CreditCard, application: ["super-admin"], group: "Finance" },
       // R9 W6 UC-P2 — verifiable payout statistics (declare + register)
@@ -369,6 +374,11 @@ const routes: RouteDefinition[] = [
   { path: "platform-certificates", viewId: "platform-certificates", label: "Certificate Governance", application: ["super-admin"] },
   { path: "platform-kyb-status", viewId: "platform-kyb-status", label: "Tenant KYB, Engine Rollouts & Status Page", application: ["super-admin"] },
   { path: "ai-copilot", viewId: "ai-copilot", label: "AI Task Copilot", application: ["super-admin"] },
+  { path: "rev-share-margin", viewId: "rev-share-margin", label: "GMV Rev-Share & Tenant Margin", application: ["super-admin"] },
+  { path: "broker-sharding", viewId: "broker-sharding", label: "Broker Server Licensing & Sharding", application: ["super-admin"] },
+  { path: "fraud-consortium", viewId: "fraud-consortium", label: "Cross-Tenant Fraud Consortium", application: ["super-admin"] },
+  { path: "tenant-sandbox", viewId: "tenant-sandbox", label: "Tenant Sandboxes & Staging Promotion", application: ["super-admin"] },
+  { path: "mobile-releases", viewId: "mobile-releases", label: "White-Label Mobile Releases", application: ["super-admin"] },
 ];
 
 export const superAdminModule: FrontendModule = {

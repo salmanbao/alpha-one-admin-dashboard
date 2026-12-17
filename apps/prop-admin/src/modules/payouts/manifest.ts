@@ -29,6 +29,7 @@ const navigation: NavigationItem[] = [
       { id: "payouts.methods-review", label: "Methods Review", href: "payout-methods-review", icon: CreditCard, permission: "payout.approve", group: "Operations" },
       { id: "payouts.rules", label: "Automation Rules", href: "payout-rules", icon: SlidersHorizontal, permission: "payout.approve", group: "Operations" },
       { id: "payouts.fraud-queue", label: "Fraud Queue", href: "payout-fraud-queue", icon: ShieldAlert, permission: "payout.approve", group: "Operations" },
+      { id: "payouts.chargeback-defense", label: "Chargeback & MID Defense", href: "chargeback-defense", icon: ShieldAlert, permission: "payout.approve", group: "Operations" },
     ],
   },
 ];
@@ -54,6 +55,7 @@ const routes: RouteDefinition[] = [
   { path: "payout-fraud-queue", viewId: "payout-fraud-queue", label: "Payout Fraud Queue", permission: "payout.approve", module: "payouts" },
   { path: "payout-policy-settings", viewId: "settings-payouts", label: "Payout Policy Settings", permission: "payout.approve", module: "payouts" },
   { path: "payouts-failed-queue", viewId: "failed-payouts-queue", label: "Failed Payouts Queue", permission: "payout.approve", module: "payouts" },
+  { path: "chargeback-defense", viewId: "chargeback-defense", label: "Chargeback Defense & MID Cascading", permission: "payout.approve", module: "payouts" },
 ];
 
 const widgets: WidgetDefinition[] = [

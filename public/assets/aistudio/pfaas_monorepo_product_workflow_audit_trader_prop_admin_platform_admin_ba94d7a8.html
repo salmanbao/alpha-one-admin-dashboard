@@ -1,0 +1,1159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PFaaS Monorepo Product & Workflow Audit — Trader, Prop Admin & Platform Admin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Utilitarian / Deep Research · Answer-first compact hero · Verdict -> Coverage SVG -> Inventory Table -> Architecture SVG -> 3 Dashboard Deep Dives -> Gap Matrix Table -> User Stories -> Full-Bleed Architectural Fixes Band -> Roadmap Table · Space Grotesk + IBM Plex Sans + IBM Plex Mono · Crisp White #FFFFFF + Deep Cobalt #1D4ED8/#1E40AF + Emerald #047857 · 0px radius · Emphasis inline KPI strip · Signature 3-swimlane cross-app workflow diagram · Horizontal stacked bar + swimlane flow SVGs */
+
+:root {
+  --paper: #FFFFFF;
+  --ink: #111827;
+  --ink2: #374151;
+  --mute: #4B5563;
+  --hair: #D1D5DB;
+  --accent: #1D4ED8;
+  --accent-text: #1E40AF;
+  --accent-2: #047857;
+  --accent-2-text: #065F46;
+  --band-bg: #F3F4F6;
+  --pad-x: clamp(24px, 10.4vw, 112px);
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 16px;
+  line-height: 1.62;
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  margin: 0;
+  padding: 56px var(--pad-x) 88px;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+main {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  column-gap: 24px;
+}
+
+.span-12 { grid-column: 1 / -1; }
+.span-10 { grid-column: 1 / span 10; }
+.span-8 { grid-column: 1 / span 8; }
+.span-4 { grid-column: 1 / span 4; }
+.col-5-12 { grid-column: 5 / -1; }
+
+.measure {
+  max-width: 68ch;
+}
+
+h1, h2, h3, h4 {
+  font-family: 'Space Grotesk', sans-serif;
+  color: var(--ink);
+  margin: 0;
+  text-wrap: pretty;
+}
+
+h1 {
+  font-size: clamp(36px, 4vw, 52px);
+  line-height: 1.08;
+  letter-spacing: -0.025em;
+  font-weight: 700;
+}
+
+h2 {
+  font-size: clamp(24px, 2.4vw, 32px);
+  line-height: 1.18;
+  letter-spacing: -0.02em;
+  font-weight: 700;
+  margin-bottom: 14px;
+}
+
+h3 {
+  font-size: 19px;
+  line-height: 1.28;
+  letter-spacing: -0.01em;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+
+p {
+  margin: 0 0 14px;
+  color: var(--ink2);
+}
+
+p:last-child {
+  margin-bottom: 0;
+}
+
+strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+code {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 13.5px;
+  color: var(--accent-text);
+}
+
+.deck {
+  font-size: 18px;
+  line-height: 1.55;
+  color: var(--ink2);
+  margin-top: 16px;
+  max-width: 72ch;
+}
+
+.sec-s {
+  margin-top: 64px;
+  padding-top: 28px;
+  border-top: 1px solid var(--hair);
+}
+
+.sec-first {
+  margin-top: 44px;
+  padding-top: 28px;
+  border-top: 2px solid var(--ink);
+}
+
+/* Emphasis KPI Strip (Open Canvas, 0 Cards) */
+.kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 24px;
+  margin-top: 32px;
+  padding-top: 20px;
+  border-top: 1px solid var(--hair);
+}
+
+.kpi-item {
+  min-width: 0;
+}
+
+.kpi-num {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: clamp(32px, 3.6vw, 48px);
+  line-height: 1.05;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  color: var(--accent-text);
+  white-space: nowrap;
+}
+
+.kpi-num.alt {
+  color: var(--ink);
+}
+
+.kpi-num.em {
+  color: var(--accent-2-text);
+}
+
+.kpi-desc {
+  margin-top: 6px;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--mute);
+}
+
+/* Figures & Charts */
+figure {
+  margin: 28px 0 0;
+  padding: 0;
+}
+
+.fig-title {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 20px;
+  line-height: 1.3;
+  font-weight: 700;
+  color: var(--ink);
+  margin-bottom: 14px;
+  text-wrap: pretty;
+}
+
+figcaption {
+  margin-top: 10px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--mute);
+}
+
+svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+svg .bar-seg {
+  transition: opacity 0.15s ease;
+}
+
+svg:hover .bar-seg {
+  opacity: 0.72;
+}
+
+svg .bar-seg:hover {
+  opacity: 1;
+}
+
+/* Open Tables (max 3) */
+.table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  margin-top: 20px;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14.5px;
+  line-height: 1.48;
+}
+
+thead th {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+  color: var(--ink);
+  padding: 10px 12px 10px 0;
+  border-bottom: 2px solid var(--ink);
+  vertical-align: bottom;
+}
+
+tbody td {
+  padding: 12px 12px 12px 0;
+  border-bottom: 1px solid var(--hair);
+  color: var(--ink2);
+  vertical-align: top;
+}
+
+tbody tr:last-child td {
+  border-bottom: 1px solid var(--ink);
+}
+
+td.num, th.num {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 13px;
+  white-space: nowrap;
+  color: var(--ink);
+}
+
+.pri-p0 {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 12px;
+  font-weight: 600;
+  color: #991B1B;
+  white-space: nowrap;
+}
+
+.pri-p1 {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent-text);
+  white-space: nowrap;
+}
+
+.pri-p2 {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent-2-text);
+  white-space: nowrap;
+}
+
+/* Open Multi-Column Columns (No Cards) */
+.cols-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 28px 36px;
+  margin-top: 20px;
+}
+
+.cols-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px 28px;
+  margin-top: 20px;
+}
+
+.col-item {
+  padding-top: 14px;
+  border-top: 1px solid var(--hair);
+}
+
+/* Lists */
+ul.clean, ol.clean {
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+ul.clean li {
+  position: relative;
+  padding-left: 16px;
+  margin-bottom: 10px;
+  color: var(--ink2);
+}
+
+ul.clean li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 10px;
+  width: 6px;
+  height: 2px;
+  background: var(--accent);
+}
+
+ol.stories {
+  margin: 20px 0 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: story;
+}
+
+ol.stories > li {
+  counter-increment: story;
+  position: relative;
+  padding: 16px 0 18px 46px;
+  border-top: 1px solid var(--hair);
+}
+
+ol.stories > li::before {
+  content: "US-" counter(story, decimal-leading-zero);
+  position: absolute;
+  left: 0;
+  top: 18px;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent-text);
+}
+
+.story-meta {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 12px;
+  color: var(--mute);
+  margin-bottom: 4px;
+}
+
+.story-ac {
+  margin-top: 8px;
+  font-size: 14px;
+  color: var(--ink2);
+}
+
+/* Pull Quote */
+blockquote.verdict {
+  margin: 36px 0 0;
+  padding: 0 0 0 24px;
+  border-left: 3px solid var(--accent);
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: clamp(22px, 2.2vw, 28px);
+  line-height: 1.32;
+  font-weight: 600;
+  color: var(--ink);
+  max-width: 54ch;
+}
+
+/* Single Full-Bleed Band */
+.band {
+  grid-column: 1 / -1;
+  margin-top: 64px;
+  margin-inline: calc(-1 * var(--pad-x));
+  padding: 44px var(--pad-x);
+  background: var(--band-bg);
+  border-top: 1px solid var(--hair);
+  border-bottom: 1px solid var(--hair);
+}
+
+/* Asymmetric Split */
+.split-head {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 24px;
+}
+
+.split-left {
+  grid-column: 1 / span 4;
+}
+
+.split-right {
+  grid-column: 5 / -1;
+}
+
+@media screen and (max-width: 900px) {
+  .kpi-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cols-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .split-left, .split-right, .span-8, .span-10, .span-4, .col-5-12 { grid-column: 1 / -1; }
+}
+
+@media screen and (max-width: 640px) {
+  .kpi-strip, .cols-2, .cols-3 { grid-template-columns: 1fr; }
+}
+
+@media print {
+  @page { size: A4; margin: 12mm 8mm; background: var(--paper, #fff); }
+  :root { --pad-x: 4mm; }
+  html, body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { margin: 0 !important; padding: 0 var(--pad-x) !important; }
+  *:not(.img-wrap) { overflow: visible !important; }
+  * { white-space: normal !important; }
+  section, .sec, .sec-s { margin-top: 32px !important; }
+  table { display: table !important; width: 100% !important; max-width: 100% !important; table-layout: auto !important; border-collapse: collapse; font-size: 12px; }
+  thead { display: table-header-group; }
+  tfoot { display: table-row-group; }
+  th, td { overflow-wrap: break-word; padding: 6px 8px !important; }
+  img, svg { max-width: 100% !important; max-height: 185mm; height: auto; }
+  pre, code { white-space: pre-wrap !important; overflow-wrap: break-word; }
+  tr, li, dt, dd, img, svg, figure, blockquote, pre, article, section > div > div, section > div:has(> h2:last-child, > h3:last-child) { break-inside: avoid; }
+  .kpi-strip, .cols-2, .cols-3 { break-inside: avoid; }
+  h1, h2, h3, h4, h5, h6, dt, :first-child:has(+ h2, + h3, + h4) { break-after: avoid; break-inside: avoid; }
+  p { orphans: 3; widows: 3; }
+  main > :last-child, section:last-child, ol:last-child, ul:last-child, li:last-child { margin-bottom: 0 !important; }
+}
+</style>
+</head>
+<body>
+<main>
+
+  <!-- HERO: ANSWER-FIRST VERDICT -->
+  <header class="span-12">
+    <h1>Broad UI coverage masks 14 high-stakes revenue, risk, and white-label workflow gaps</h1>
+    <p class="deck">
+      Full product and architecture audit of <code>pfaas-monorepo</code> as of December 17, 2026 across <strong>Trader</strong> (<code>apps/trader</code>), <strong>Prop Firm Admin</strong> (<code>apps/prop-admin</code>), and <strong>Platform Admin</strong> (<code>apps/platform-admin</code>). The platform already models an unusually rich core—A/B book exposure, bridge sync, payouts, KYC/AML, certificates, Battle Arena, and 115 shared lifecycle events—but is missing the commercial engines that real prop firms rely on to scale: Futures/CME activation billing, Sim-to-Live capital graduation, checkout chargeback/MID defense, an external Affiliate/IB portal, firm-owner self-service SaaS billing, and a cross-tenant fraud consortium.
+    </p>
+
+    <div class="kpi-strip">
+      <div class="kpi-item">
+        <div class="kpi-num">570</div>
+        <div class="kpi-desc">Registered routes and views across Trader (97), Prop Admin (358), and Platform Admin (115 + 4 app routes)</div>
+      </div>
+      <div class="kpi-item">
+        <div class="kpi-num em">115</div>
+        <div class="kpi-desc">Typed events in <code>@pfaas/lifecycle</code> connecting trader actions, firm queues, and platform governance</div>
+      </div>
+      <div class="kpi-item">
+        <div class="kpi-num alt">124</div>
+        <div class="kpi-desc">Orphaned Stitch page files in <code>apps/prop-admin/src/modules/stitch/pages</code> (196 files, only 72 wired)</div>
+      </div>
+      <div class="kpi-item">
+        <div class="kpi-num">14</div>
+        <div class="kpi-desc">Priority P0/P1 missing screens, commercial loops, and cross-app workflows blocking production readiness</div>
+      </div>
+    </div>
+  </header>
+
+  <!-- SECTION 1: SURFACE COVERAGE & ARCHITECTURE CHART -->
+  <section class="span-12 sec-first">
+    <div class="measure">
+      <h2>Surface footprint is lopsided toward Prop Admin while core journeys remain route-only</h2>
+      <p>
+        Auditing every Next.js route, module manifest, and dynamic <code>view-router.tsx</code> registration reveals a stark structural asymmetry. Prop Admin carries 358 registered views across 27 modules—including 43 marketing pages and 32 risk pages—yet its sidebar is capped at 150 leaves (139 active). As a result, high-frequency risk screens such as <code>risk-rule-engine</code>, <code>appeals-queue</code>, <code>correlation-clusters</code>, <code>drawdown-model</code>, and <code>pre-trade-restriction</code> are route-only, and another 124 legacy Stitch files sit completely unwired.
+      </p>
+      <p>
+        Trader exposes 97 Next.js routes across 15 domain modules, with 55 direct sidebar links, 22 active-prefix drill-downs, and 20 contextual or unlinked routes—including a live navigation bug where the "My Challenges" sidebar item points to <code>/my-accounts</code> instead of <code>/my-challenges</code>, while <code>/battle-arena</code>, <code>/ai-copilot</code>, <code>/outage-claim</code>, and <code>/risk-calculator</code> lack primary sidebar entry points. Platform Admin is the cleanest of the three at 115 registered super-admin views plus 4 top-level routes (<code>/</code>, <code>/login</code>, <code>/apply</code>, <code>/account-locked</code>).
+      </p>
+    </div>
+
+    <figure>
+      <div class="fig-title">Prop Admin carries 358 registered views and 124 orphaned files while hitting its 150-leaf sidebar cap</div>
+      <svg viewBox="0 0 720 320" width="100%" role="img" aria-label="Horizontal stacked bar chart comparing reachable sidebar views, route-only views, and orphaned files across Trader, Prop Admin, and Platform Admin">
+        <!-- Gridlines -->
+        <line x1="170" y1="36" x2="170" y2="245" stroke="#D1D5DB" stroke-width="1"/>
+        <line x1="270" y1="36" x2="270" y2="245" stroke="#D1D5DB" stroke-width="1" stroke-dasharray="3 3"/>
+        <line x1="370" y1="36" x2="370" y2="245" stroke="#D1D5DB" stroke-width="1" stroke-dasharray="3 3"/>
+        <line x1="470" y1="36" x2="470" y2="245" stroke="#D1D5DB" stroke-width="1" stroke-dasharray="3 3"/>
+        <line x1="570" y1="36" x2="570" y2="245" stroke="#D1D5DB" stroke-width="1" stroke-dasharray="3 3"/>
+        <line x1="670" y1="36" x2="670" y2="245" stroke="#D1D5DB" stroke-width="1" stroke-dasharray="3 3"/>
+
+        <!-- Scale: 500 units = 500px (1px per view, starting at x=170) -->
+        <!-- Row 1: Prop Admin (139 sidebar + 219 route-only + 124 orphaned = 482 total) -->
+        <text x="158" y="80" text-anchor="end" font-family="IBM Plex Sans, sans-serif" font-size="14" font-weight="600" fill="#111827">Prop Admin</text>
+        <text x="158" y="97" text-anchor="end" font-family="IBM Plex Mono, sans-serif" font-size="12" fill="#4B5563">27 modules</text>
+        <g class="bar-seg"><title>Prop Admin: 139 sidebar navigation leaves (cap 150)</title>
+          <rect x="170" y="60" width="139" height="34" fill="#1D4ED8"/>
+          <text x="239" y="82" text-anchor="middle" font-family="IBM Plex Mono, sans-serif" font-size="13" font-weight="600" fill="#FFFFFF">139</text>
+        </g>
+        <g class="bar-seg"><title>Prop Admin: 219 route-only / drill-down registered views</title>
+          <rect x="309" y="60" width="219" height="34" fill="#60A5FA"/>
+          <text x="418" y="82" text-anchor="middle" font-family="IBM Plex Mono, sans-serif" font-size="13" font-weight="600" fill="#111827">219</text>
+        </g>
+        <g class="bar-seg"><title>Prop Admin: 124 orphaned stitch/pages TSX files not in view-router</title>
+          <rect x="528" y="60" width="124" height="34" fill="#DC2626"/>
+          <text x="590" y="82" text-anchor="middle" font-family="IBM Plex Mono, sans-serif" font-size="13" font-weight="600" fill="#FFFFFF">124</text>
+        </g>
+        <text x="660" y="82" font-family="IBM Plex Mono, sans-serif" font-size="13" font-weight="600" fill="#111827">482</text>
+
+        <!-- Row 2: Platform Admin (115 registered + 4 app routes = 119) -->
+        <text x="158" y="152" text-anchor="end" font-family="IBM Plex Sans, sans-serif" font-size="14" font-weight="600" fill="#111827">Platform Admin</text>
+        <text x="158" y="169" text-anchor="end" font-family="IBM Plex Mono, sans-serif" font-size="12" fill="#4B5563">super-admin + /apply</text>
+        <g class="bar-seg"><title>Platform Admin: 115 registered views in view-router</title>
+          <rect x="170" y="132" width="115" height="34" fill="#1D4ED8"/>
+          <text x="227" y="154" text-anchor="middle" font-family="IBM Plex Mono, sans-serif" font-size="13" font-weight="600" fill="#FFFFFF">115</text>
+        </g>
+        <g class="bar-seg"><title>Platform Admin: 4 top-level Next.js app routes</title>
+          <rect x="285" y="132" width="8" height="34" fill="#60A5FA"/>
+        </g>
+        <text x="303" y="154" font-family="IBM Plex Mono, sans-serif" font-size="13" font-weight="600" fill="#111827">119 total</text>
+
+        <!-- Row 3: Trader Portal (55 sidebar + 22 prefix + 20 unlinked/contextual = 97) -->
+        <text x="158" y="224" text-anchor="end" font-family="IBM Plex Sans, sans-serif" font-size="14" font-weight="600" fill="#111827">Trader Portal</text>
+        <text x="158" y="241" text-anchor="end" font-family="IBM Plex Mono, sans-serif" font-size="12" fill="#4B5563">15 modules</text>
+        <g class="bar-seg"><title>Trader Portal: 55 direct sidebar navigation items</title>
+          <rect x="170" y="204" width="55" height="34" fill="#1D4ED8"/>
+          <text x="197" y="226" text-anchor="middle" font-family="IBM Plex Mono, sans-serif" font-size="13" font-weight="600" fill="#FFFFFF">55</text>
+        </g>
+        <g class="bar-seg"><title>Trader Portal: 22 active-prefix sub-routes + 20 contextual/auth routes</title>
+          <rect x="225" y="204" width="42" height="34" fill="#60A5FA"/>
+          <text x="246" y="226" text-anchor="middle" font-family="IBM Plex Mono, sans-serif" font-size="13" font-weight="600" fill="#111827">42</text>
+        </g>
+        <text x="277" y="226" font-family="IBM Plex Mono, sans-serif" font-size="13" font-weight="600" fill="#111827">97 routes</text>
+
+        <!-- X-axis labels -->
+        <text x="170" y="268" text-anchor="middle" font-family="IBM Plex Mono, sans-serif" font-size="12" fill="#4B5563">0</text>
+        <text x="270" y="268" text-anchor="middle" font-family="IBM Plex Mono, sans-serif" font-size="12" fill="#4B5563">100</text>
+        <text x="370" y="268" text-anchor="middle" font-family="IBM Plex Mono, sans-serif" font-size="12" fill="#4B5563">200</text>
+        <text x="470" y="268" text-anchor="middle" font-family="IBM Plex Mono, sans-serif" font-size="12" fill="#4B5563">300</text>
+        <text x="570" y="268" text-anchor="middle" font-family="IBM Plex Mono, sans-serif" font-size="12" fill="#4B5563">400</text>
+        <text x="670" y="268" text-anchor="middle" font-family="IBM Plex Mono, sans-serif" font-size="12" fill="#4B5563">500</text>
+
+        <!-- Legend -->
+        <rect x="170" y="292" width="14" height="14" fill="#1D4ED8"/>
+        <text x="190" y="304" font-family="IBM Plex Sans, sans-serif" font-size="13" fill="#374151">Primary Sidebar Nav</text>
+        <rect x="340" y="292" width="14" height="14" fill="#60A5FA"/>
+        <text x="360" y="304" font-family="IBM Plex Sans, sans-serif" font-size="13" fill="#374151">Route-Only / Drill-Down</text>
+        <rect x="530" y="292" width="14" height="14" fill="#DC2626"/>
+        <text x="550" y="304" font-family="IBM Plex Sans, sans-serif" font-size="13" fill="#374151">Orphaned Stitch Files</text>
+      </svg>
+      <figcaption>Units: screen/view file count. Source: static inspection of <code>apps/trader/src/app</code>, <code>apps/prop-admin/src/lib/platform/view-router.tsx</code>, <code>apps/prop-admin/src/modules/stitch/pages</code>, and <code>apps/platform-admin/src/lib/platform/view-router.tsx</code>.</figcaption>
+    </figure>
+  </section>
+
+  <!-- SECTION 2: COMPLETE SCREEN-BY-SCREEN INVENTORY TABLE (TABLE 1 OF 3) -->
+  <section class="span-12 sec-s">
+    <div class="measure">
+      <h2>Complete screen-by-screen inventory across all three dashboards</h2>
+      <p>
+        Before diagnosing what is missing, every existing domain module across the monorepo was inventoried and verified against its backing store and router entry. This baseline ensures the gap analysis targets genuine product omissions rather than features already built under alternate names.
+      </p>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Dashboard &amp; Domain</th>
+            <th class="num">Screens</th>
+            <th>Implemented Screens &amp; Core Capabilities</th>
+            <th>Verified Gaps / Friction</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Trader: Execution &amp; Analytics</strong></td>
+            <td class="num">19</td>
+            <td><code>/web-terminal</code> (Pro chart, DOM ladder, order panel, blotter dock, telemetry bar), <code>/trading-positions</code>, <code>/closed-positions</code>, <code>/trade-history</code>, <code>/order-ticket</code>, <code>/trade-replay</code>, <code>/market-watch</code>, <code>/performance-analytics</code>, <code>/risk-dashboard</code>, <code>/trading-patterns</code>, <code>/simulator</code>, <code>/trading-journal</code>, <code>/trading-plan-builder</code>, <code>/trading-calendar</code>, <code>/economic-calendar</code>, <code>/risk-calculator</code>.</td>
+            <td>No cross-account accidental hedging pre-trade guard; no permitted self-account trade copier; <code>/risk-calculator</code> missing from sidebar.</td>
+          </tr>
+          <tr>
+            <td><strong>Trader: Marketplace &amp; Accounts</strong></td>
+            <td class="num">18</td>
+            <td><code>/marketplace</code>, <code>/challenge-comparison</code>, <code>/challenge-detail</code>, <code>/checkout</code>, <code>/checkout-validation</code>, <code>/checkout-failure</code>, <code>/promo-error</code>, <code>/purchase-completed</code>, <code>/purchase-history</code>, <code>/my-accounts</code>, <code>/account-detail</code>, <code>/objectives</code>, <code>/rules</code>, <code>/scaling-tracker</code>, <code>/my-challenges</code>, <code>/account-provisioning</code>, <code>/evaluation-passed</code>, <code>/account-breach</code>.</td>
+            <td>No multi-account merge; no post-checkout add-on upgrades; no Futures CME market data attestation or post-pass activation fee checkout; sidebar "My Challenges" links to <code>/my-accounts</code>.</td>
+          </tr>
+          <tr>
+            <td><strong>Trader: Payouts, Finance &amp; Lifecycle</strong></td>
+            <td class="num">24</td>
+            <td><code>/payouts</code>, <code>/payout-request</code>, <code>/payout-eligibility</code>, <code>/payout-history</code>, <code>/payout-detail</code>, <code>/withdrawal-methods</code>, <code>/scaling-plan</code>, <code>/account-statement</code>, <code>/certificates</code>, <code>/documents</code>, <code>/tax-documents</code>, <code>/tax-statement-detail</code>, <code>/verification</code>, <code>/kyc-onboarding</code>, <code>/kyc-verification-status</code>, <code>/outage-claim</code>, <code>/migration-claim</code>, <code>/state-adaptive</code>, plus embedded KYC/e-sign modal.</td>
+            <td>No standalone Funded Trader Contract signing gate before credentials release; no Sim-to-Live capital graduation onboarding; no self-service W-8BEN/W-9 wizard with TIN validation.</td>
+          </tr>
+          <tr>
+            <td><strong>Trader: Community, Support &amp; Account</strong></td>
+            <td class="num">36</td>
+            <td><code>/leaderboard</code>, <code>/competitions</code> + <code>/[id]</code>, <code>/battle-arena</code>, <code>/referrals</code>, <code>/referral-rewards</code>, <code>/trader-record/[handle]</code>, <code>/support</code>, <code>/ticket-detail</code>, <code>/help-center</code>, <code>/learning-center</code>, <code>/risk-consultation</code>, <code>/announcements</code>, <code>/account-settings</code>, <code>/profile-security</code>, <code>/2fa-setup</code>, <code>/recovery-codes</code>, <code>/sessions</code>, <code>/api-tokens</code>, <code>/trading-credentials</code>, <code>/promos</code>, <code>/loyalty</code>, <code>/rewards</code>, <code>/push-channels</code>, <code>/ai-copilot</code>.</td>
+            <td>Referrals is trader-only—no standalone external Affiliate/IB portal; <code>/battle-arena</code> and <code>/ai-copilot</code> omitted from primary sidebar; Discord/Telegram lack automated role-sync.</td>
+          </tr>
+          <tr>
+            <td><strong>Prop Admin: Trading, Challenges &amp; Economics</strong></td>
+            <td class="num">37</td>
+            <td><code>account-workspace-stitch</code>, <code>trader-detail-stitch</code>, <code>orders</code>, <code>position-detail-live</code>, <code>evaluation-queue</code>, <code>account-provisioning</code>, <code>account-pauses</code>, <code>tenant-migration-center</code>, <code>bridge-infrastructure</code> (server catalog + A/B routing + bridge sync log), <code>firm-exposure</code> (symbol stress test + trader book router), <code>challenge-commercial-policy</code>, <code>profit-split-tiers</code>, <code>scaling-plan</code>, <code>checkout-payment-methods</code>, <code>purchase-queue</code>, <code>provisioning-queue</code>, <code>competitions</code>, <code>battle-arena</code>, <code>add-on-entitlements</code>.</td>
+            <td>No Sim-to-Live capital graduation pipeline; no instrument-level spread/commission/swap-free (Islamic) spec manager; no Futures monthly subscription/activation-fee engine; no account-merge executor.</td>
+          </tr>
+          <tr>
+            <td><strong>Prop Admin: Risk, KYC, Payouts &amp; Accounting</strong></td>
+            <td class="num">56</td>
+            <td>32 risk pages (<code>risk-rule-engine</code>, <code>breach-detail</code>, <code>appeals-queue</code>, <code>copy-trading-events</code>, <code>inverse-trading-events</code>, <code>correlation-clusters</code>, <code>account-linkage-graph</code>, <code>vpn-proxy-detection</code>, <code>weekend-trades</code>, <code>drawdown-model</code>, <code>pre-trade-restriction</code>, <code>aml-alerts</code>, <code>str-filing-register</code>, <code>screening-manager</code>, profitability analytics); 6 KYC pages; 13 payout pages (<code>enhanced-withdrawals</code>, <code>payout-fraud-queue</code>, <code>failed-payouts-queue</code>, <code>payout-reversal</code>, <code>payout-rules</code>); 4 accounting pages (P&amp;L, invoices, daily cashflow ledger, reconciliation); <code>compliance-workspace</code>.</td>
+            <td>No incoming checkout Chargeback &amp; MID/PSP cascading router (Ethoca/Verifi RDR, Visa VAMP ratio, auto-ban); key risk views are route-only; Attention Center is not tenant-scoped and cannot be resolved.</td>
+          </tr>
+          <tr>
+            <td><strong>Prop Admin: Growth, Ops, Settings &amp; Stitch</strong></td>
+            <td class="num">265</td>
+            <td>43 marketing pages (automation flow builder, campaigns, segments, landing pages, forms, surveys, consent receipts, deliverability); 9 affiliate/IB pages (directory, tiers, tree, fraud, withdrawals, coupons, link tracking); 3 CRM pages (including abandoned checkout); 3 support pages (tickets, SLA); 6 analytics + 4 AI pages; 6 audit pages; 32 settings pages (certificates designer, email templates, KYC providers, operator security, webhooks, tokens, team-roles); 72 wired Stitch views (+124 orphaned).</td>
+            <td>Zero Firm-Owner SaaS Billing/Plan/Usage self-service screen inside Prop Admin; massive navigation sprawl (43 marketing screens vs 150-leaf cap); 124 orphaned Stitch files inflate bundle/maintenance debt.</td>
+          </tr>
+          <tr>
+            <td><strong>Platform Admin: Tenants, KYB &amp; Billing</strong></td>
+            <td class="num">38</td>
+            <td><code>/apply</code> self-serve applicant funnel, <code>platform-kyb-status</code>, <code>tenants</code>, <code>create-tenant</code>, <code>tenant-detail</code> (11 tabs), <code>tenant-lifecycle</code>, <code>go-live-wizard</code>, <code>tenant-offboarding</code>, <code>tenant-branding</code> (DNS/SSL/SMTP/Styling), <code>tenant-checkout-methods</code>, <code>tenant-contracts</code>, <code>plans</code>, <code>plan-transition</code>, <code>platform-billing</code>, <code>platform-financials</code>, <code>usage-metering</code>, <code>tax-currency</code>, <code>churn-prevention</code>, <code>adoption-funnel</code>, <code>tenant-benchmarking</code>.</td>
+            <td>KYB form accepts 1 doc despite advertising 3 required docs; approved tenants do not live-refresh in open Prop Admin; no automated GMV rev-share &amp; pass-through COGS margin engine; no tenant sandbox/staging promotion.</td>
+          </tr>
+          <tr>
+            <td><strong>Platform Admin: Fleet Risk, Infra &amp; Governance</strong></td>
+            <td class="num">81</td>
+            <td><code>broker-servers</code>, <code>bridge-sync-log</code>, <code>fleet-risk-exposure</code>, <code>risk-engine</code>, <code>provider-pool</code>, <code>provider-registry</code>, <code>provider-incident-runbook</code>, <code>payout-operations</code> + 10 payout governance views, <code>approval-center</code> (four-eyes), <code>emergency-controls</code>, <code>kill-switch-verification</code>, <code>feature-flags</code>, <code>incident-center</code>, <code>sla-monitoring</code>, <code>deployments</code>, <code>backups-dr</code>, <code>cross-tenant-archive</code>, <code>global-consent-ledger</code>, <code>impersonation-audit</code>, <code>support-assist</code>, <code>platform-certificates</code>, <code>battle-arena</code>, <code>ai-copilot</code>.</td>
+            <td>No cross-tenant opt-in Fraud Consortium (shared KYC/device/wallet/chargeback blacklist); no broker server login-range &amp; capacity sharding manager; no white-label mobile app (iOS/Android) release console.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- SECTION 3: END-TO-END WORKFLOW ARCHITECTURE (SVG DIAGRAM) -->
+  <section class="span-12 sec-s">
+    <div class="measure">
+      <h2>How the three dashboards connect today—and where the loops break</h2>
+      <p>
+        The monorepo already establishes an impressive shared event backbone in <code>packages/lifecycle/src/lifecycle.ts</code> and <code>packages/platform-core/src/cross-app-governance.ts</code>. Six core end-to-end journeys are wired across surfaces: (1) Challenge Purchase → Prop Admin Purchase &amp; Provisioning Queues → Trader Credentials; (2) Trader KYC → Prop Admin Review → Trader Verdict; (3) Payout Request → Fraud/Compliance Rules &amp; Four-Eyes → Paid/Failed; (4) Breach → Trader Appeal → Operator Reversal; (5) Applicant <code>/apply</code> → Platform KYB → Tenant Provisioning &amp; Go-Live; and (6) Platform Governance/Incidents → Firm &amp; Trader Broadcasts.
+      </p>
+      <p>
+        However, five mission-critical commercial and operational loops either terminate prematurely or do not exist at all—and even the six working loops silently fail under the default local dev scripts because <code>apps/trader</code> and <code>apps/prop-admin</code> both bind to port <code>3000</code> while <code>localStorage</code> cannot bridge separate origins.
+      </p>
+    </div>
+
+    <figure>
+      <div class="fig-title">Six core lifecycle loops work in single-origin mode, while five commercial loops remain unbuilt or broken</div>
+      <svg viewBox="0 0 720 420" width="100%" role="img" aria-label="Three-swimlane cross-dashboard workflow diagram showing implemented solid loops and missing dashed loops across Trader, Prop Admin, and Platform Admin">
+        <defs>
+          <marker id="arr-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#1D4ED8"/>
+          </marker>
+          <marker id="arr-red" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#DC2626"/>
+          </marker>
+        </defs>
+
+        <!-- Swimlane backgrounds (subtle hairlines, no rounded cards) -->
+        <line x1="20" y1="36" x2="700" y2="36" stroke="#111827" stroke-width="2"/>
+        <text x="20" y="24" font-family="Space Grotesk, sans-serif" font-size="15" font-weight="700" fill="#111827">TRADER PORTAL (apps/trader)</text>
+
+        <line x1="20" y1="168" x2="700" y2="168" stroke="#111827" stroke-width="2"/>
+        <text x="20" y="156" font-family="Space Grotesk, sans-serif" font-size="15" font-weight="700" fill="#111827">PROP FIRM ADMIN (apps/prop-admin)</text>
+
+        <line x1="20" y1="300" x2="700" y2="300" stroke="#111827" stroke-width="2"/>
+        <text x="20" y="288" font-family="Space Grotesk, sans-serif" font-size="15" font-weight="700" fill="#111827">PLATFORM ADMIN (apps/platform-admin)</text>
+
+        <!-- Lane 1 Nodes (Trader) -->
+        <rect x="20" y="52" width="124" height="52" fill="#EFF6FF" stroke="#1D4ED8" stroke-width="1.5"/>
+        <text x="82" y="75" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="13" font-weight="600" fill="#1E40AF">Checkout &amp; KYC</text>
+        <text x="82" y="93" text-anchor="middle" font-family="IBM Plex Mono, sans-serif" font-size="12" fill="#374151">purchase / kyc</text>
+
+        <rect x="160" y="52" width="124" height="52" fill="#EFF6FF" stroke="#1D4ED8" stroke-width="1.5"/>
+        <text x="222" y="75" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="13" font-weight="600" fill="#1E40AF">Trade &amp; Payout</text>
+        <text x="222" y="93" text-anchor="middle" font-family="IBM Plex Mono, sans-serif" font-size="12" fill="#374151">terminal / claim</text>
+
+        <rect x="304" y="52" width="124" height="52" fill="#FEF2F2" stroke="#DC2626" stroke-width="1.5" stroke-dasharray="5 3"/>
+        <text x="366" y="75" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="13" font-weight="600" fill="#991B1B">Futures / Merge</text>
+        <text x="366" y="93" text-anchor="middle" font-family="IBM Plex Mono, sans-serif" font-size="12" fill="#991B1B">MISSING</text>
+
+        <rect x="444" y="52" width="124" height="52" fill="#FEF2F2" stroke="#DC2626" stroke-width="1.5" stroke-dasharray="5 3"/>
+        <text x="506" y="75" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="13" font-weight="600" fill="#991B1B">Live Contract</text>
+        <text x="506" y="93" text-anchor="middle" font-family="IBM Plex Mono, sans-serif" font-size="12" fill="#991B1B">MISSING</text>
+
+        <rect x="584" y="52" width="116" height="52" fill="#FEF2F2" stroke="#DC2626" stroke-width="1.5" stroke-dasharray="5 3"/>
+        <text x="642" y="75" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="13" font-weight="600" fill="#991B1B">IB Portal</text>
+        <text x="642" y="93" text-anchor="middle" font-family="IBM Plex Mono, sans-serif" font-size="12" fill="#991B1B">MISSING</text>
+
+        <!-- Lane 2 Nodes (Prop Admin) -->
+        <rect x="20" y="184" width="124" height="52" fill="#EFF6FF" stroke="#1D4ED8" stroke-width="1.5"/>
+        <text x="82" y="207" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="13" font-weight="600" fill="#1E40AF">Intake Queues</text>
+        <text x="82" y="225" text-anchor="middle" font-family="IBM Plex Mono, sans-serif" font-size="12" fill="#374151">kyc / provision</text>
+
+        <rect x="160" y="184" width="124" height="52" fill="#EFF6FF" stroke="#1D4ED8" stroke-width="1.5"/>
+        <text x="222" y="207" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="13" font-weight="600" fill="#1E40AF">Risk &amp; Payouts</text>
+        <text x="222" y="225" text-anchor="middle" font-family="IBM Plex Mono, sans-serif" font-size="12" fill="#374151">exposure / appeals</text>
+
+        <rect x="304" y="184" width="124" height="52" fill="#FEF2F2" stroke="#DC2626" stroke-width="1.5" stroke-dasharray="5 3"/>
+        <text x="366" y="207" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="13" font-weight="600" fill="#991B1B">Chargeback/MID</text>
+        <text x="366" y="225" text-anchor="middle" font-family="IBM Plex Mono, sans-serif" font-size="12" fill="#991B1B">MISSING</text>
+
+        <rect x="444" y="184" width="124" height="52" fill="#FEF2F2" stroke="#DC2626" stroke-width="1.5" stroke-dasharray="5 3"/>
+        <text x="506" y="207" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="13" font-weight="600" fill="#991B1B">Sim-to-Live Desk</text>
+        <text x="506" y="225" text-anchor="middle" font-family="IBM Plex Mono, sans-serif" font-size="12" fill="#991B1B">MISSING</text>
+
+        <rect x="584" y="184" width="116" height="52" fill="#FEF2F2" stroke="#DC2626" stroke-width="1.5" stroke-dasharray="5 3"/>
+        <text x="642" y="207" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="13" font-weight="600" fill="#991B1B">My SaaS Plan</text>
+        <text x="642" y="225" text-anchor="middle" font-family="IBM Plex Mono, sans-serif" font-size="12" fill="#991B1B">MISSING</text>
+
+        <!-- Lane 3 Nodes (Platform Admin) -->
+        <rect x="20" y="316" width="144" height="52" fill="#EFF6FF" stroke="#1D4ED8" stroke-width="1.5"/>
+        <text x="92" y="339" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="13" font-weight="600" fill="#1E40AF">/apply &amp; KYB</text>
+        <text x="92" y="357" text-anchor="middle" font-family="IBM Plex Mono, sans-serif" font-size="12" fill="#374151">tenant go-live</text>
+
+        <rect x="180" y="316" width="144" height="52" fill="#EFF6FF" stroke="#1D4ED8" stroke-width="1.5"/>
+        <text x="252" y="339" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="13" font-weight="600" fill="#1E40AF">Fleet &amp; Governance</text>
+        <text x="252" y="357" text-anchor="middle" font-family="IBM Plex Mono, sans-serif" font-size="12" fill="#374151">flags / incidents</text>
+
+        <rect x="344" y="316" width="164" height="52" fill="#FEF2F2" stroke="#DC2626" stroke-width="1.5" stroke-dasharray="5 3"/>
+        <text x="426" y="339" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="13" font-weight="600" fill="#991B1B">Fraud Consortium</text>
+        <text x="426" y="357" text-anchor="middle" font-family="IBM Plex Mono, sans-serif" font-size="12" fill="#991B1B">MISSING (0 files)</text>
+
+        <rect x="528" y="316" width="172" height="52" fill="#FEF2F2" stroke="#DC2626" stroke-width="1.5" stroke-dasharray="5 3"/>
+        <text x="614" y="339" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="13" font-weight="600" fill="#991B1B">Sharding &amp; Rev-Share</text>
+        <text x="614" y="357" text-anchor="middle" font-family="IBM Plex Mono, sans-serif" font-size="12" fill="#991B1B">MISSING</text>
+
+        <!-- Vertical Arrows (Working = solid blue, Broken/Missing = dashed red) -->
+        <line x1="82" y1="104" x2="82" y2="180" stroke="#1D4ED8" stroke-width="1.8" marker-end="url(#arr-blue)" marker-start="url(#arr-blue)"/>
+        <line x1="222" y1="104" x2="222" y2="180" stroke="#1D4ED8" stroke-width="1.8" marker-end="url(#arr-blue)" marker-start="url(#arr-blue)"/>
+        <line x1="92" y1="316" x2="92" y2="240" stroke="#1D4ED8" stroke-width="1.8" marker-end="url(#arr-blue)"/>
+        <line x1="252" y1="316" x2="252" y2="240" stroke="#1D4ED8" stroke-width="1.8" marker-end="url(#arr-blue)"/>
+
+        <line x1="366" y1="104" x2="366" y2="180" stroke="#DC2626" stroke-width="1.8" stroke-dasharray="4 3" marker-end="url(#arr-red)"/>
+        <line x1="506" y1="184" x2="506" y2="108" stroke="#DC2626" stroke-width="1.8" stroke-dasharray="4 3" marker-end="url(#arr-red)"/>
+        <line x1="642" y1="316" x2="642" y2="240" stroke="#DC2626" stroke-width="1.8" stroke-dasharray="4 3" marker-end="url(#arr-red)"/>
+        <line x1="426" y1="236" x2="426" y2="312" stroke="#DC2626" stroke-width="1.8" stroke-dasharray="4 3" marker-end="url(#arr-red)"/>
+
+        <!-- Legend -->
+        <line x1="20" y1="398" x2="52" y2="398" stroke="#1D4ED8" stroke-width="2"/>
+        <text x="60" y="403" font-family="IBM Plex Sans, sans-serif" font-size="13" fill="#374151">Implemented cross-app loop (@pfaas/lifecycle)</text>
+        <line x1="380" y1="398" x2="412" y2="398" stroke="#DC2626" stroke-width="2" stroke-dasharray="4 3"/>
+        <text x="420" y="403" font-family="IBM Plex Sans, sans-serif" font-size="13" fill="#374151">Missing or unclosed commercial loop</text>
+      </svg>
+      <figcaption>Architecture map synthesized from <code>packages/lifecycle/src/lifecycle.ts</code>, <code>packages/platform-core/src/cross-app-governance.ts</code>, and page-level code inspection.</figcaption>
+    </figure>
+  </section>
+
+  <!-- SECTION 4: DEEP DIVE 1 — TRADER DASHBOARD -->
+  <section class="span-12 sec-s">
+    <div class="split-head">
+      <div class="split-left">
+        <h2>Trader Dashboard: strong execution UX, missing retention &amp; Futures loops</h2>
+        <p>
+          <code>apps/trader</code> already delivers a flagship web terminal (Pro chart, DOM ladder, blotter dock, pre-trade compliance guard), gamification (Competitions, Battle Arena, Loyalty, Rewards), and a clean stage-adaptive lifecycle. Its blind spots are the high-LTV mechanics that modern funded traders expect after their first challenge.
+        </p>
+      </div>
+      <div class="split-right">
+        <div class="cols-2" style="margin-top:0;">
+          <div class="col-item">
+            <h3>1. Futures Market Data &amp; Activation Gate</h3>
+            <p>
+              CFD prop firms charge one upfront fee, but US/global Futures prop firms (Topstep, Apex, MyFundedFutures model) run on <strong>monthly recurring evaluation subscriptions</strong>, <strong>CME/CBOT/NYMEX/COMEX Non-Professional vs. Professional market data attestations</strong>, and a <strong>post-pass Funded Activation Fee</strong>. None of these screens exist in <code>apps/trader</code>.
+            </p>
+          </div>
+          <div class="col-item">
+            <h3>2. Multi-Account Merge &amp; Paid Reset Flow</h3>
+            <p>
+              While <code>account.reset</code> and <code>challenge.free-retry-used</code> exist in the lifecycle bus, traders have no dedicated self-service <strong>Account Merge</strong> screen (combining 2–3 passed $100K funded accounts into one $300K master login up to the firm's max allocation cap) and no post-checkout <strong>Add-On Upgrade</strong> flow (upgrading split 80%→90% or payout cadence mid-account).
+            </p>
+          </div>
+          <div class="col-item">
+            <h3>3. Permitted Self-Account Trade Copier &amp; Hedge Guard</h3>
+            <p>
+              Funded traders holding 3–5 accounts routinely violate firm rules by accidentally opening opposing positions across two of their own accounts, or get flagged by copy-trading detectors when mirroring their own strategy. A native <strong>Own-Account Trade Copier</strong> and <strong>Cross-Account Hedging Pre-Trade Warning</strong> inside <code>web-terminal</code> prevents unfair breaches and support tickets.
+            </p>
+          </div>
+          <div class="col-item">
+            <h3>4. Standalone External Affiliate &amp; IB Portal</h3>
+            <p>
+              <code>/referrals</code> assumes the referrer is an active trader inside the trader shell. In reality, 40–70% of prop firm volume comes from non-trading YouTubers, Discord owners, and IBs who need a dedicated <strong>Partner Portal</strong> with custom vanity coupon builders, sub-affiliate trees, S2S postback pixel config, W-8/W-9 tax upload, and direct commission payout requests.
+            </p>
+          </div>
+          <div class="col-item">
+            <h3>5. Pre-Funding Contract E-Sign &amp; Live Graduation</h3>
+            <p>
+              E-signature currently lives inside <code>embedded-kyc-esign-modal.tsx</code> at payout time. Legally, prop firms must gate <strong>Funded Account credential release</strong> behind a versioned Independent Contractor / Funded Trader Agreement immediately upon passing evaluation—and provide a dedicated <strong>Live Capital Onboarding</strong> screen when graduating from Sim-Funded to real brokerage capital.
+            </p>
+          </div>
+          <div class="col-item">
+            <h3>6. Sidebar &amp; Navigation Hygiene</h3>
+            <p>
+              "My Challenges" in <code>sidebar.tsx</code> currently routes to <code>/my-accounts</code> instead of <code>/my-challenges</code>. Meanwhile, <code>/battle-arena</code>, <code>/ai-copilot</code>, <code>/risk-calculator</code>, <code>/outage-claim</code>, and <code>/migration-claim</code> are absent from primary navigation, hurting discoverability of already-built differentiators.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 5: DEEP DIVE 2 — PROP FIRM ADMIN DASHBOARD -->
+  <section class="span-12 sec-s">
+    <div class="measure">
+      <h2>Prop Firm Admin: deep risk &amp; marketing suite, but missing core commercial desk controls</h2>
+      <p>
+        <code>apps/prop-admin</code> is remarkably thorough in A/B book exposure (<code>firm-exposure.tsx</code>), bridge catalog (<code>bridge-infrastructure-pages.tsx</code>), AML/STR compliance, affiliate trees, and certificate design. Yet from a Prop Firm CEO / Head of Risk / COO perspective, five mission-critical operational consoles are missing while the sidebar is clogged by 43 marketing pages and 124 orphaned Stitch files.
+      </p>
+    </div>
+
+    <div class="cols-3">
+      <div class="col-item">
+        <h3>1. Checkout Chargeback &amp; MID Cascading Console</h3>
+        <p>
+          Prop firms live or die by payment processor survival. Today <code>payout-reversal-page.tsx</code> handles <em>outbound</em> payout clawbacks, while inbound card disputes sit in a static Stitch stub. Missing: <strong>Ethoca / Verifi RDR alert intake</strong>, <strong>Visa VAMP &amp; Mastercard ECP ratio monitors</strong>, <strong>Smart PSP/MID cascading failover</strong> by BIN/geo, and <strong>1-click Auto-Breach + Global Ban</strong> when a trader files a chargeback.
+        </p>
+      </div>
+      <div class="col-item">
+        <h3>2. Sim-to-Live Capital Graduation Desk</h3>
+        <p>
+          Zero dedicated screens manage the transition of consistently profitable Sim-Funded traders onto real broker capital. Operators need a <strong>Graduation Pipeline</strong> with automated eligibility triggers (e.g., 3+ payouts or +15% net profit), Risk Desk Interview scheduling, real-money LP sub-account provisioning, margin allocation tracking, and live vs. sim P&amp;L reconciliation.
+        </p>
+      </div>
+      <div class="col-item">
+        <h3>3. Firm Owner Self-Service SaaS Billing Portal</h3>
+        <p>
+          Platform Admin bills prop firms through <code>platform-billing-page.tsx</code> and <code>usage-metering-page.tsx</code>, yet <strong>Prop Admin has zero screens</strong> where a firm owner can view their active PFaaS plan, monthly metered active-account overages, downloadable platform invoices, payment card/wire method, or self-upgrade add-on modules.
+        </p>
+      </div>
+      <div class="col-item">
+        <h3>4. Instrument Spec, Spread &amp; Swap-Free Manager</h3>
+        <p>
+          Beyond basic pre-trade symbol blocks, prop desks constantly tune execution economics per challenge tier: <strong>spread markups</strong>, <strong>commission per lot</strong>, <strong>Islamic / swap-free group rules</strong>, <strong>per-symbol leverage &amp; max-lot caps</strong>, and <strong>market-hours / news-embargo symbol groups</strong>. Currently spread across thin stubs without a unified Execution Conditions screen.
+        </p>
+      </div>
+      <div class="col-item">
+        <h3>5. Futures Recurring Billing &amp; Activation Engine</h3>
+        <p>
+          To serve Futures prop firms, Prop Admin needs a <strong>Subscription &amp; Rebill Manager</strong> (monthly eval renewals, failed-payment dunning grace periods, instant cancellation on pass/breach) plus an <strong>Activation Fee &amp; Exchange Data Fee Ledger</strong> reconciling CME/Rithmic/Tradovate monthly seat costs against trader fees.
+        </p>
+      </div>
+      <div class="col-item">
+        <h3>6. Navigation Consolidation &amp; Role Workbenches</h3>
+        <p>
+          Hitting 139/150 sidebar leaves forced <code>risk-rule-engine</code>, <code>appeals-queue</code>, <code>correlation-clusters</code>, and <code>drawdown-model</code> off the sidebar, while 43 marketing pages dominate real estate. Consolidate marketing into tabbed workspaces, retire the 124 orphaned Stitch files, and tailor <code>overview-page.tsx</code> by role (CEO, Risk, Finance, Support).
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 6: DEEP DIVE 3 — PLATFORM ADMIN DASHBOARD -->
+  <section class="span-12 sec-s">
+    <div class="split-head">
+      <div class="split-left">
+        <h2>Platform Admin: enterprise SaaS governance needs PFaaS moat features</h2>
+        <p>
+          <code>apps/platform-admin</code> already nails SaaS fundamentals: KYB intake (<code>/apply</code>), four-eyes Approval Center, kill switches, custom domains/SSL/SMTP, feature flags, and e-discovery archives. To win enterprise white-label contracts as a PFaaS vendor, five network-effect and infrastructure workflows are missing.
+        </p>
+      </div>
+      <div class="split-right">
+        <div class="cols-2" style="margin-top:0;">
+          <div class="col-item">
+            <h3>1. Cross-Tenant Opt-In Fraud Consortium</h3>
+            <p>
+              Currently <strong>0 files</strong> implement cross-firm fraud intelligence. A PFaaS vendor's strongest defensible moat is an opt-in, privacy-preserving <strong>Shared Abuse Registry</strong> (salted hashes of banned KYC IDs, payout crypto wallets, device fingerprints, chargeback emails, and HFT/latency-arb signatures) that alerts Tenant B the moment a serial abuser banned by Tenant A signs up.
+            </p>
+          </div>
+          <div class="col-item">
+            <h3>2. Broker Server Login-Range &amp; Sharding Manager</h3>
+            <p>
+              <code>broker-servers-page.tsx</code> monitors server status, but lacks operational capacity tooling: <strong>login ID block allocation per tenant</strong> (preventing collisions on shared MT5/cTrader/Match-Trader/TradeLocker servers), <strong>automated manager API credential rotation</strong>, server seat utilization alerts, and <strong>zero-downtime tenant sharding</strong> when a firm outgrows a shared cluster.
+            </p>
+          </div>
+          <div class="col-item">
+            <h3>3. PFaaS Rev-Share &amp; Pass-Through COGS Engine</h3>
+            <p>
+              Real PFaaS contracts combine base SaaS fees with <strong>% of Gross Merchandise Volume (GMV) rev-share</strong> plus pass-through markups on Sumsub/Veriff KYC checks, CME data feeds, and bridge seats. <code>platform-financials</code> and <code>usage-metering</code> need per-tenant <strong>Gross Margin &amp; Rev-Share Settlement</strong> statements reconciling vendor COGS against billed revenue.
+            </p>
+          </div>
+          <div class="col-item">
+            <h3>4. Tenant Sandbox / Staging &amp; Config Promotion</h3>
+            <p>
+              Prop firm admins cannot safely test a new challenge rule, drawdown formula, or checkout PSP without risking live traders. Platform Admin needs a <strong>Tenant Staging Environment</strong> manager with 1-click config diffing and gated promotion to Production.
+            </p>
+          </div>
+          <div class="col-item">
+            <h3>5. White-Label Mobile App Release Console</h3>
+            <p>
+              <code>tenant-branding-page.tsx</code> covers web domains, SSL, and SMTP, but ignores mobile. High-tier PFaaS clients expect a <strong>Branded iOS &amp; Android Build Console</strong> managing Apple/Google developer team IDs, bundle identifiers, APNs/FCM push certificates, and store review status.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 7: PRIORITIZED GAP AUDIT MATRIX (TABLE 2 OF 3) -->
+  <section class="span-12 sec-s">
+    <div class="measure">
+      <h2>Prioritized gap matrix: 14 missing screens and workflows ranked by commercial impact</h2>
+      <p>
+        Each gap below is verified against the current codebase and ranked by revenue impact, risk exposure, and PFaaS sales velocity. P0 items are launch blockers for real-money prop firms; P1 items unlock major market segments (Futures, Affiliate-led growth, Live Capital); P2 items establish long-term PFaaS defensibility.
+      </p>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Pri</th>
+            <th>Missing Screen / Workflow</th>
+            <th>Target App(s)</th>
+            <th>Business Impact &amp; Codebase Anchor</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="pri-p0">P0</td>
+            <td><strong>Checkout Chargeback Defense &amp; MID Cascading Console</strong></td>
+            <td>Prop Admin</td>
+            <td>Protects merchant accounts from Visa VAMP termination; extends static <code>stitch/pages/checkout-refund-dispute.tsx</code> into live RDR/PSP failover + auto-ban.</td>
+          </tr>
+          <tr>
+            <td class="pri-p0">P0</td>
+            <td><strong>Firm Owner Self-Service SaaS Billing &amp; Usage Portal</strong></td>
+            <td>Prop Admin ↔ Platform Admin</td>
+            <td>Closes billing transparency gap; mirrors Platform Admin's <code>platform-billing-page.tsx</code> &amp; <code>usage-metering-page.tsx</code> inside Prop Admin Settings.</td>
+          </tr>
+          <tr>
+            <td class="pri-p0">P0</td>
+            <td><strong>Pre-Funding Trader Agreement E-Sign Gate</strong></td>
+            <td>Trader ↔ Prop Admin</td>
+            <td>Legally gates funded credentials before first live/sim-funded trade; decouples e-sign from <code>embedded-kyc-esign-modal.tsx</code> (currently payout-only).</td>
+          </tr>
+          <tr>
+            <td class="pri-p0">P0</td>
+            <td><strong>Multi-Origin Transport, Tenant-Scoped Attention &amp; KYB Sync</strong></td>
+            <td>All 3 Apps</td>
+            <td>Fixes dev port collision (<code>3000</code>/<code>3000</code>), filters <code>attention-center.tsx</code> by tenant with resolve state, enforces 3-doc KYB in <code>/apply</code>, live-syncs approved tenants.</td>
+          </tr>
+          <tr>
+            <td class="pri-p1">P1</td>
+            <td><strong>Futures Prop Engine (CME Attestation, Monthly Sub, Activation Fee)</strong></td>
+            <td>Trader + Prop Admin</td>
+            <td>Unlocks the fastest-growing US prop segment (Rithmic/Tradovate/ProjectX, EOD vs. Intraday trailing DD, contract scaling, recurring rebill &amp; activation gate).</td>
+          </tr>
+          <tr>
+            <td class="pri-p1">P1</td>
+            <td><strong>Sim-to-Live Capital Graduation Pipeline</strong></td>
+            <td>Prop Admin + Trader</td>
+            <td>Caps B-book tail risk by systematically moving consistent winners to real LP margin; adds Risk Desk Interview, live sub-account provisioning &amp; trader onboarding.</td>
+          </tr>
+          <tr>
+            <td class="pri-p1">P1</td>
+            <td><strong>Standalone External Affiliate / IB Partner Portal</strong></td>
+            <td>New Surface / Trader</td>
+            <td>Powers 40–70% of prop acquisition; gives non-trading IBs sub-affiliate trees, vanity coupon builders, S2S postbacks, W-8/W-9 upload &amp; payout requests.</td>
+          </tr>
+          <tr>
+            <td class="pri-p1">P1</td>
+            <td><strong>Instrument Spec, Spread Markup &amp; Swap-Free Manager</strong></td>
+            <td>Prop Admin</td>
+            <td>Controls unit economics per challenge tier (spreads, lot commissions, Islamic swap-free groups, symbol leverage/max-lot &amp; news-embargo baskets).</td>
+          </tr>
+          <tr>
+            <td class="pri-p1">P1</td>
+            <td><strong>Multi-Account Merge, Post-Checkout Add-Ons &amp; Own-Account Copier</strong></td>
+            <td>Trader + Prop Admin</td>
+            <td>Increases ARPU and cuts false copy-trade breaches; adds self-service funded account merge up to max allocation cap + cross-account hedging guard.</td>
+          </tr>
+          <tr>
+            <td class="pri-p1">P1</td>
+            <td><strong>PFaaS GMV Rev-Share &amp; Pass-Through COGS Margin Engine</strong></td>
+            <td>Platform Admin</td>
+            <td>Aligns platform billing with real PFaaS economics: % GMV rev-share, per-check KYC/data-feed COGS vs. markup, and net gross margin per tenant.</td>
+          </tr>
+          <tr>
+            <td class="pri-p1">P1</td>
+            <td><strong>Broker Server Login-Range &amp; Capacity Sharding Manager</strong></td>
+            <td>Platform Admin</td>
+            <td>Prevents login collisions and server overload across shared MT5/cTrader/TradeLocker clusters; adds automated manager key rotation &amp; tenant sharding.</td>
+          </tr>
+          <tr>
+            <td class="pri-p2">P2</td>
+            <td><strong>Cross-Tenant Opt-In Fraud &amp; Abuse Consortium</strong></td>
+            <td>Platform Admin → Prop Admin</td>
+            <td>Network-effect PFaaS moat: privacy-preserving hashed KYC/device/wallet/chargeback registry warning all opted-in firms before funding serial abusers.</td>
+          </tr>
+          <tr>
+            <td class="pri-p2">P2</td>
+            <td><strong>Tenant Sandbox / Staging &amp; Config Promotion Pipeline</strong></td>
+            <td>Platform Admin + Prop Admin</td>
+            <td>Eliminates live rule-change incidents; lets firms test challenges, risk rules, and PSP checkouts in an isolated staging mirror before gated production push.</td>
+          </tr>
+          <tr>
+            <td class="pri-p2">P2</td>
+            <td><strong>White-Label Mobile App (iOS/Android) Build &amp; Release Console</strong></td>
+            <td>Platform Admin</td>
+            <td>Extends <code>tenant-branding-page.tsx</code> to branded App Store / Google Play apps (bundle IDs, APNs/FCM certs, TestFlight/Play review tracking).</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- SECTION 8: STRUCTURED USER STORIES & ACCEPTANCE CRITERIA -->
+  <section class="span-12 sec-s">
+    <div class="measure">
+      <h2>Sprint-ready user stories and acceptance criteria for the missing workflows</h2>
+      <p>
+        Each user story below specifies the target persona, workflow trigger, and verifiable acceptance criteria so engineering and design can pull them directly into backlog grooming.
+      </p>
+    </div>
+
+    <ol class="stories">
+      <li>
+        <div class="story-meta">PROP ADMIN · PAYMENTS &amp; RISK · P0</div>
+        <strong>As a Prop Firm Finance/Risk Manager, I want an inbound Chargeback Defense &amp; MID Cascading console</strong> so I can keep Visa VAMP / Mastercard ECP ratios below 0.9%, auto-terminate fraudster accounts, and route checkout traffic around degraded PSPs.
+        <div class="story-ac"><strong>Acceptance Criteria:</strong> (1) Webhook intake for Stripe/Checkout/Ethoca/Verifi RDR alerts auto-creates a dispute case, freezes all trader accounts, revokes pending payouts, and appends the trader to the firm blacklist; (2) 1-click "Generate Representment Packet" compiles KYC ID, IP/device logs, signed T&amp;Cs, and trade execution history into a PDF; (3) PSP routing rules cascade declined transactions by BIN/country to secondary MIDs with real-time approval-rate telemetry.</div>
+      </li>
+      <li>
+        <div class="story-meta">PROP ADMIN ↔ PLATFORM ADMIN · SAAS BILLING · P0</div>
+        <strong>As a Prop Firm Owner, I want a self-service "My Plan &amp; Platform Billing" screen inside Prop Admin</strong> so I can monitor my active-account metered usage, pay PFaaS invoices, and request tier or module upgrades without emailing support.
+        <div class="story-ac"><strong>Acceptance Criteria:</strong> (1) Displays current PFaaS tier, included active-account/API/AI quotas, real-time metered usage bar with projected month-end overage, and downloadable PDF invoices synced from Platform Admin's <code>invoice-store</code>; (2) Allows updating card/wire payment method and submitting self-serve plan or add-on module upgrade requests that land in Platform Admin's <code>approval-center</code>.</div>
+      </li>
+      <li>
+        <div class="story-meta">TRADER ↔ PROP ADMIN · FUNDED LIFECYCLE · P0</div>
+        <strong>As a Trader who just passed Evaluation, I want to sign my Funded Trader Agreement and submit W-8BEN/W-9 tax details before funded credentials unlock</strong> so my legal and tax status is verified upfront rather than stalling my first payout.
+        <div class="story-ac"><strong>Acceptance Criteria:</strong> (1) Passing the final evaluation phase transitions the account to <code>awaiting-contract-signature</code> instead of immediately releasing credentials; (2) Trader reviews versioned Independent Contractor PDF, completes e-signature with IP/timestamp audit hash, and completes conditional W-9 (US) or W-8BEN (non-US) form; (3) Upon completion, <code>provisioning-queue</code> auto-releases funded credentials and archives the signed PDF in both <code>/documents</code> and Prop Admin's trader workspace.</div>
+      </li>
+      <li>
+        <div class="story-meta">TRADER + PROP ADMIN · FUTURES PROP ENGINE · P1</div>
+        <strong>As a Futures Trader, I want to complete a CME Non-Professional market data attestation, manage my monthly evaluation subscription, and pay a one-time Activation Fee upon passing</strong> so I can trade futures challenges on Rithmic/Tradovate/ProjectX.
+        <div class="story-ac"><strong>Acceptance Criteria:</strong> (1) Checkout for Futures programs requires a signed CME/CBOT/NYMEX/COMEX Non-Professional vs. Professional declaration; (2) Active evaluation displays next monthly rebill date, 1-click cancel/pause, and dunning grace state on failed rebill; (3) Passing evaluation cancels the recurring subscription automatically and gates funded credential release behind an Activation Fee checkout screen; (4) Risk dashboard renders EOD vs. Intraday trailing drawdown and dynamic contract scaling limits.</div>
+      </li>
+      <li>
+        <div class="story-meta">PROP ADMIN ↔ TRADER · DEALING DESK · P1</div>
+        <strong>As a Head of Risk, I want a Sim-to-Live Capital Graduation Pipeline</strong> so I can move consistently profitable Sim-Funded traders onto real LP-backed brokerage accounts with controlled margin exposure.
+        <div class="story-ac"><strong>Acceptance Criteria:</strong> (1) Configurable graduation rules (e.g., ≥ 3 approved payouts or ≥ 15% cumulative profit) surface eligible traders in a dedicated queue; (2) Operator schedules a Risk Desk Interview, assigns real broker margin allocation and LP group, and triggers live sub-account creation; (3) Trader receives a "Live Capital Invitation" onboarding flow showing revised live execution rules and profit-buffer carryover; (4) Accounting P&amp;L separates Sim-Funded payout expense from Live-Funded LP revenue share.</div>
+      </li>
+      <li>
+        <div class="story-meta">EXTERNAL PARTNER ↔ PROP ADMIN · ACQUISITION · P1</div>
+        <strong>As an External Affiliate / IB (non-trader), I want a standalone Partner Portal</strong> so I can manage my custom coupon codes, track sub-affiliate conversions, configure S2S postback URLs, and request commission payouts without navigating a trading terminal.
+        <div class="story-ac"><strong>Acceptance Criteria:</strong> (1) Dedicated partner auth/shell stripped of trading/challenge navigation; (2) Self-serve UTM link generator, vanity promo code request, media kit downloads, and real-time click → checkout → funded funnel; (3) Sub-affiliate hierarchy tree with multi-tier commission ledger and S2S postback webhook tester; (4) Tax form upload and crypto/wire commission withdrawal request wired directly to Prop Admin's <code>affiliate-payouts-store</code>.</div>
+      </li>
+      <li>
+        <div class="story-meta">TRADER + PROP ADMIN · ACCOUNT FLEXIBILITY · P1</div>
+        <strong>As a Funded Trader holding multiple accounts, I want to merge eligible funded accounts up to my max allocation cap and enable an approved Own-Account Trade Copier</strong> so I can manage capital cleanly without triggering false copy-trading or hedging breaches.
+        <div class="story-ac"><strong>Acceptance Criteria:</strong> (1) Trader selects 2+ zero-open-position funded accounts of the same program type whose sum ≤ firm's max allocation cap (e.g., $400K) and submits a Merge Request; (2) Prop Admin approves, archiving source logins and provisioning a combined login with merged balance and drawdown; (3) Inside <code>/web-terminal</code>, enabling Own-Account Copier replicates orders proportionally across linked accounts and flags whitelisted self-mirroring in Prop Admin's <code>copy-trading-events</code>; (4) Pre-trade guard warns if an order creates an opposite-direction hedge against another active account owned by the same trader.</div>
+      </li>
+      <li>
+        <div class="story-meta">PROP ADMIN · EXECUTION ECONOMICS · P1</div>
+        <strong>As a Prop Firm Dealing Desk Operator, I want an Instrument Specification &amp; Execution Conditions Manager</strong> so I can configure spread markups, lot commissions, Islamic swap-free rules, and per-symbol leverage caps per challenge tier.
+        <div class="story-ac"><strong>Acceptance Criteria:</strong> (1) Matrix view by symbol group (FX Majors, Gold/Metals, Indices, Crypto, Futures) and challenge tier; (2) Supports configuring spread markup (pips), commission per round-turn lot, swap-free eligibility/admin fee, max lot per ticket, and news-embargo symbol basket; (3) Changes emit a versioned config diff and sync directly to <code>bridge-infrastructure</code> broker groups.</div>
+      </li>
+      <li>
+        <div class="story-meta">PLATFORM ADMIN · INFRASTRUCTURE SCALE · P1</div>
+        <strong>As a Platform Infrastructure Engineer, I want a Broker Server Login-Range &amp; Sharding Manager</strong> so I can allocate non-overlapping login ID blocks per tenant, rotate manager API credentials, and shard high-growth firms onto dedicated servers with zero downtime.
+        <div class="story-ac"><strong>Acceptance Criteria:</strong> (1) Displays each MT5/cTrader/TradeLocker/Match-Trader/Rithmic server's active account utilization vs. license cap and assigned tenant login ranges (e.g., <code>100000–149999</code>); (2) Warns at 80% range exhaustion and supports 1-click range expansion or scheduled tenant server migration; (3) Tracks manager API key age with encrypted rotation and audit trail.</div>
+      </li>
+      <li>
+        <div class="story-meta">PLATFORM ADMIN · MONETIZATION · P1</div>
+        <strong>As a PFaaS CFO, I want a Tenant Rev-Share &amp; Pass-Through COGS Margin Console</strong> so I can automatically calculate % GMV revenue share, pass-through vendor costs (KYC checks, bridge seats, exchange data), and net gross margin per prop firm.
+        <div class="story-ac"><strong>Acceptance Criteria:</strong> (1) Tenant contracts support hybrid billing: Base SaaS + % GMV Rev-Share + per-unit pass-through rates (Sumsub/Veriff, CME seats, AI tokens); (2) Monthly settlement statement reconciles tenant checkout GMV minus refunds/chargebacks against rev-share tiers and auto-generates the invoice in <code>platform-billing</code>; (3) Margin table highlights unprofitable or high-COGS tenants.</div>
+      </li>
+      <li>
+        <div class="story-meta">PLATFORM ADMIN → PROP ADMIN · NETWORK MOAT · P2</div>
+        <strong>As a Platform Risk Officer, I want an Opt-In Cross-Tenant Fraud Consortium</strong> so prop firms on our platform automatically share privacy-preserving signals on serial chargeback fraudsters, synthetic IDs, and latency-arbitrage rings.
+        <div class="story-ac"><strong>Acceptance Criteria:</strong> (1) Tenants opt in via Compliance Settings with legal consent receipt; (2) Confirmed fraud events (chargeback ban, forged KYC, confirmed HFT/arb ring) publish salted SHA-256 hashes of ID number, payout wallet, device fingerprint, and email to the consortium index without exposing raw PII; (3) When a matching hash registers or requests payout at another opted-in tenant, Prop Admin's KYC and Payout queues raise a "Consortium High-Risk Match" badge with hit count and reason category.</div>
+      </li>
+      <li>
+        <div class="story-meta">PLATFORM ADMIN + PROP ADMIN · RELEASE SAFETY · P2</div>
+        <strong>As a Prop Firm COO, I want a Tenant Sandbox Environment with Config Promotion</strong> so my team can test new challenge rules, drawdown models, and PSP checkouts end-to-end before pushing changes to live traders.
+        <div class="story-ac"><strong>Acceptance Criteria:</strong> (1) Platform Admin provisions a mirrored sandbox tenant (<code>sandbox.&lt;tenant&gt;</code>) with test PSP and demo bridge server; (2) Prop Admin displays a persistent Sandbox banner and lets operators snapshot challenge/risk/email configs; (3) "Promote to Production" opens a side-by-side diff requiring four-eyes approval before applying atomically to the live tenant.</div>
+      </li>
+    </ol>
+  </section>
+
+  <!-- FULL-BLEED BAND (1 MAX): IMMEDIATE ARCHITECTURAL & UX FIXES -->
+  <section class="band">
+    <div class="measure">
+      <h2>Five structural and cross-app defects to fix before adding new modules</h2>
+      <p>
+        Before shipping new Q1 features, engineering should close five verified cross-dashboard defects already present in the current monorepo so that every existing and newly built workflow operates reliably end-to-end.
+      </p>
+    </div>
+
+    <div class="cols-3">
+      <div class="col-item">
+        <h3>1. Unify Dev Topology &amp; Cross-App Bus</h3>
+        <p>
+          <code>apps/trader</code> and <code>apps/prop-admin</code> both default to port <code>3000</code>, while <code>cross-app-handoff.ts</code> expects Trader on <code>3002</code> and <code>@pfaas/lifecycle</code> relies on same-origin <code>localStorage</code>. Ship one canonical gateway launcher (or lightweight WebSocket/API event bus) and surface a visible "Cross-App Sync Connected / Offline" indicator.
+        </p>
+      </div>
+      <div class="col-item">
+        <h3>2. Tenant-Scope Attention Center</h3>
+        <p>
+          Prop Admin's <code>attention-center.tsx</code> renders global cross-app events without filtering by the active tenant and provides no acknowledge/resolve state. Scope events strictly by <code>tenantId</code> (separating global platform notices) and persist handled status so operators never act on another firm's queue.
+        </p>
+      </div>
+      <div class="col-item">
+        <h3>3. Reactive KYB-to-Prop-Admin Roster</h3>
+        <p>
+          Approving an applicant in Platform Admin's <code>platform-kyb-status-page.tsx</code> writes to <code>pfaas:customTenants</code>, but an already-open Prop Admin session snapshots that key only at mount and can overwrite it later. Add storage-event subscription with conflict-safe merge, and enforce all 3 required KYB documents in <code>/apply</code> (currently <code>uploadedDocsList.length &gt;= 1</code>).
+        </p>
+      </div>
+      <div class="col-item">
+        <h3>4. Prune 124 Orphaned Stitch Files &amp; Nav Cap</h3>
+        <p>
+          Retire or archive the 124 unwired files in <code>apps/prop-admin/src/modules/stitch/pages</code>, consolidate the 43 marketing pages into 5–6 tabbed hubs, and promote the hidden risk power-tools (<code>risk-rule-engine</code>, <code>appeals-queue</code>, <code>correlation-clusters</code>, <code>drawdown-model</code>) back into primary Risk navigation.
+        </p>
+      </div>
+      <div class="col-item">
+        <h3>5. Fix Trader Nav Links &amp; Deterministic Seeding</h3>
+        <p>
+          Point Trader's "My Challenges" link to <code>/my-challenges</code>, surface <code>/battle-arena</code>, <code>/ai-copilot</code>, and <code>/risk-calculator</code> in navigation, and upgrade scenario presets to deterministic per-domain state bundles so QA and sales demos never inherit stale persisted records.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 9: PHASED 3-QUARTER ROADMAP (TABLE 3 OF 3) -->
+  <section class="span-12 sec-s">
+    <div class="measure">
+      <h2>Recommended 3-quarter product execution roadmap</h2>
+      <p>
+        Sequencing matters: Quarter 1 stabilizes the cross-app architecture and protects firm revenue (chargebacks, legal e-sign, self-service SaaS billing); Quarter 2 expands addressable TAM into Futures prop firms, IB-led acquisition, and Live Capital desks; Quarter 3 builds defensible PFaaS network moats.
+      </p>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Quarter &amp; Theme</th>
+            <th>Core Deliverables</th>
+            <th>Primary Success Metrics</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Q1 · Commercial &amp; Structural Readiness</strong></td>
+            <td>Cross-app transport &amp; tenant-scoped Attention Center; KYB 3-doc &amp; reactive roster fix; Checkout Chargeback/MID Cascading console; Firm Owner SaaS Billing portal; Pre-Funding E-Sign &amp; W-8/W-9 gate; Prop Admin nav consolidation &amp; 124 Stitch file cleanup.</td>
+            <td>Visa VAMP ratio &lt; 0.5%; 100% funded accounts legally signed pre-trade; zero cross-tenant event leakage; Prop Admin sidebar &lt; 90 clean leaves.</td>
+          </tr>
+          <tr>
+            <td><strong>Q2 · Futures, Live Desk &amp; Growth Expansion</strong></td>
+            <td>Futures Prop Engine (CME attestation, recurring monthly sub, post-pass Activation Fee, EOD/Intraday DD); Sim-to-Live Capital Graduation Pipeline; Standalone External Affiliate/IB Portal; Instrument Spec/Spread/Swap-Free manager; Multi-Account Merge &amp; Own-Account Copier; PFaaS GMV Rev-Share &amp; COGS Margin engine.</td>
+            <td>+35% addressable firm TAM (Futures); +25% IB-driven acquisition; B-book tail-risk exposure capped via live graduation; automated monthly rev-share settlement.</td>
+          </tr>
+          <tr>
+            <td><strong>Q3 · PFaaS Scale &amp; Network Moat</strong></td>
+            <td>Broker Server Login-Range &amp; Capacity Sharding Manager; Cross-Tenant Opt-In Fraud Consortium; Tenant Sandbox / Staging &amp; Config Promotion pipeline; White-Label Mobile App (iOS/Android) Build &amp; Release console; Discord/Telegram automated funded-role sync.</td>
+            <td>Zero server login collisions; &gt; 60% tenant opt-in to Fraud Consortium; zero config-push production incidents; &lt; 14-day white-label mobile app launch SLA.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <blockquote class="verdict">
+      This monorepo already has more UI surface area than most live prop-tech vendors. Winning the market now is not about adding more generic admin pages—it is about closing the five real-money loops (chargebacks, futures activation, live capital graduation, external IB portals, and PFaaS rev-share/consortium) while cutting 124 orphaned files of navigation debt.
+    </blockquote>
+  </section>
+
+</main>
+</body>
+</html>

@@ -12,11 +12,12 @@
  * This is the "Operating Center" the dashboard should be (§4).
  */
 
-import { useMemo, useSyncExternalStore, type ComponentType } from "react";
+import { useMemo, useState, useSyncExternalStore, type ComponentType } from "react";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { resolveTermsInString } from "@/lib/platform/terminology";
 import { Card, CardContent, CardHeader } from "@pfaas/ui/card";
 import { Badge } from "@pfaas/ui/badge";
+import { Button } from "@pfaas/ui/button";
 import {
   AlertCircle,
   AlertTriangle,
@@ -49,10 +50,15 @@ import {
   getTraderAccounts,
 } from "@/lib/platform/mock-data";
 import {
+  clearAttentionEventResolution,
   formatCurrencyValue,
+  getAttentionResolutionsVersion,
   getCrossAppEventsForTenant,
   getCrossAppEventsVersion,
+  readAttentionResolutions,
   readCrossAppEvents,
+  setAttentionEventResolution,
+  subscribeAttentionResolutions,
   subscribeCrossAppEvents,
   type CrossAppEventRecord,
 } from "@pfaas/platform-core";
@@ -131,17 +137,51 @@ export function AttentionCenter() {
     getCrossAppEventsVersion,
     () => 0,
   );
-  const crossAppEvents = useMemo<CrossAppEventRecord[]>(() => {
+  const [showResolvedCrossApp, setShowResolvedCrossApp] = useState(false);
+  const ackVersion = useSyncExternalStore(
+    subscribeAttentionResolutions,
+    getAttentionResolutionsVersion,
+    () => 0,
+  );
+  const resolutions = useMemo(() => {
+    void ackVersion;
+    return readAttentionResolutions();
+  }, [ackVersion]);
+
+  const { tenantCrossAppEvents, globalCrossAppEvents } = useMemo(() => {
     void crossAppVersion;
-    return trader ? [] : getCrossAppEventsForTenant(readCrossAppEvents(), tid);
+    if (trader) {
+      return { tenantCrossAppEvents: [] as CrossAppEventRecord[], globalCrossAppEvents: [] as CrossAppEventRecord[] };
+    }
+    const all = readCrossAppEvents();
+    const scoped = getCrossAppEventsForTenant(all, tid);
+    const globals = all.filter((ev) => !ev.tenantId && ev.source === "platform-admin");
+    return { tenantCrossAppEvents: scoped, globalCrossAppEvents: globals };
   }, [crossAppVersion, tid, trader]);
+
+  const allVisibleCrossApp = useMemo(() => {
+    const combined = [
+      ...tenantCrossAppEvents.map((ev) => ({ ev, scope: "tenant" as const })),
+      ...globalCrossAppEvents.map((ev) => ({ ev, scope: "global" as const })),
+    ];
+    return combined.filter(({ ev }) => {
+      const rec = resolutions[`${tid}::${ev.id}`];
+      if (showResolvedCrossApp) return true;
+      return rec?.status !== "resolved";
+    });
+  }, [tenantCrossAppEvents, globalCrossAppEvents, resolutions, tid, showResolvedCrossApp]);
+
+  const resolvedCrossAppCount = useMemo(() => {
+    const combined = [...tenantCrossAppEvents, ...globalCrossAppEvents];
+    return combined.filter((ev) => resolutions[`${tid}::${ev.id}`]?.status === "resolved").length;
+  }, [tenantCrossAppEvents, globalCrossAppEvents, resolutions, tid]);
 
   const currency = tenant.currency ?? "USD";
   const groups = trader
     ? buildTraderAttentionGroups(trader.id, trader.name, tid, runtime.enabledModules, currency)
     : buildAttentionGroups(tid, runtime.enabledModules, user.permissions, currency);
 
-  if (crossAppEvents.length === 0 && groups.every((g) => g.items.length === 0)) {
+  if (allVisibleCrossApp.length === 0 && resolvedCrossAppCount === 0 && groups.every((g) => g.items.length === 0)) {
     return (
       <Card>
         <CardContent className="flex flex-col items-center justify-center gap-3 py-8 text-center">
@@ -159,9 +199,9 @@ export function AttentionCenter() {
 
   return (
     <div className="space-y-3">
-      {crossAppEvents.length > 0 ? (
+      {(allVisibleCrossApp.length > 0 || resolvedCrossAppCount > 0) ? (
         <Card className="overflow-hidden border-primary/30">
-          <CardHeader className="flex flex-row items-center gap-2 bg-primary/10 py-2.5">
+          <CardHeader className="flex flex-row flex-wrap items-center gap-2 bg-primary/10 py-2.5">
             <span className="relative flex h-2 w-2 shrink-0" aria-hidden="true">
               <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary opacity-75" />
               <span className="relative inline-flex h-2 w-2 rounded-full bg-primary" />
@@ -170,64 +210,139 @@ export function AttentionCenter() {
             <span className="text-sm font-semibold text-foreground">Cross-App Incoming Events</span>
             <Badge
               variant="secondary"
-              className="ml-auto border-primary/40 bg-primary/15 text-primary"
+              className="border-primary/40 bg-primary/15 text-primary"
             >
-              {crossAppEvents.length}
+              {allVisibleCrossApp.length} active
             </Badge>
+            {resolvedCrossAppCount > 0 ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => setShowResolvedCrossApp((v) => !v)}
+                className="ml-auto h-7 px-2 text-xs text-muted-foreground hover:text-foreground"
+              >
+                {showResolvedCrossApp ? "Hide Resolved" : `Show Resolved (${resolvedCrossAppCount})`}
+              </Button>
+            ) : null}
           </CardHeader>
           <CardContent className="divide-y p-0">
-            {crossAppEvents.slice(0, 6).map((ev) => {
-              const target = resolveCrossAppNavigation(ev);
-              const isCritical = ev.severity === "critical";
-              const isWarning = ev.severity === "warning";
-              const EvIcon =
-                ev.type === "payout.requested"
-                  ? Wallet
-                  : ev.type === "tenant.suspended" || isCritical
-                    ? ShieldAlert
-                    : isWarning
-                      ? AlertTriangle
-                      : Radio;
-              const iconBg = isCritical
-                ? "bg-rose-100 dark:bg-rose-950"
-                : isWarning
-                  ? "bg-amber-100 dark:bg-amber-950"
-                  : "bg-primary/10";
-              const iconColor = isCritical
-                ? "text-rose-600 dark:text-rose-400"
-                : isWarning
-                  ? "text-amber-600 dark:text-amber-400"
-                  : "text-primary";
-              return (
-                <button
-                  key={ev.id}
-                  type="button"
-                  onClick={() => navigate(target.view)}
-                  className="flex w-full items-center gap-3 px-4 py-2.5 text-left transition-colors hover:bg-muted/40"
-                >
-                  <div className={cn("rounded-md p-1.5", iconBg)}>
-                    <EvIcon className={cn("h-3.5 w-3.5", iconColor)} />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="truncate text-sm font-medium text-foreground">
-                        {ev.title}
-                      </span>
-                      <Badge variant="outline" className="text-[9px] font-medium">
-                        {formatCrossAppSource(ev.source)}
-                      </Badge>
+            {allVisibleCrossApp.length === 0 ? (
+              <div className="px-4 py-4 text-xs text-muted-foreground">
+                All incoming cross-app events for this tenant are resolved.
+              </div>
+            ) : (
+              allVisibleCrossApp.slice(0, 8).map(({ ev, scope }) => {
+                const target = resolveCrossAppNavigation(ev);
+                const resolution = resolutions[`${tid}::${ev.id}`];
+                const isCritical = ev.severity === "critical";
+                const isWarning = ev.severity === "warning";
+                const EvIcon =
+                  ev.type === "payout.requested"
+                    ? Wallet
+                    : ev.type === "tenant.suspended" || isCritical
+                      ? ShieldAlert
+                      : isWarning
+                        ? AlertTriangle
+                        : Radio;
+                const iconBg = isCritical
+                  ? "bg-rose-100 dark:bg-rose-950"
+                  : isWarning
+                    ? "bg-amber-100 dark:bg-amber-950"
+                    : "bg-primary/10";
+                const iconColor = isCritical
+                  ? "text-rose-600 dark:text-rose-400"
+                  : isWarning
+                    ? "text-amber-600 dark:text-amber-400"
+                    : "text-primary";
+                return (
+                  <div
+                    key={ev.id}
+                    className={cn(
+                      "flex flex-wrap items-center gap-3 px-4 py-2.5 transition-colors hover:bg-muted/40",
+                      resolution?.status === "resolved" && "opacity-65",
+                    )}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => navigate(target.view)}
+                      className="flex min-w-0 flex-1 items-center gap-3 text-left"
+                    >
+                      <div className={cn("rounded-md p-1.5", iconBg)}>
+                        <EvIcon className={cn("h-3.5 w-3.5", iconColor)} />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="truncate text-sm font-medium text-foreground">
+                            {ev.title}
+                          </span>
+                          <Badge variant="outline" className="text-[9px] font-medium">
+                            {formatCrossAppSource(ev.source)}
+                          </Badge>
+                          <Badge variant="secondary" className="text-[9px] font-medium">
+                            {scope === "global" ? "Global Notice" : "Tenant Event"}
+                          </Badge>
+                          {resolution ? (
+                            <Badge variant="outline" className="border-emerald-500/40 text-[9px] text-emerald-700 dark:text-emerald-300">
+                              {resolution.status === "resolved" ? "Resolved" : "Acknowledged"}
+                            </Badge>
+                          ) : null}
+                        </div>
+                        <p className="truncate text-xs text-muted-foreground">
+                          {ev.actor} · {ev.detail}
+                        </p>
+                      </div>
+                    </button>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      {resolution?.status !== "resolved" ? (
+                        <>
+                          {resolution?.status !== "acknowledged" ? (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              className="h-7 px-2 text-[11px]"
+                              onClick={() => setAttentionEventResolution(tid, ev.id, "acknowledged", user.name)}
+                            >
+                              Acknowledge
+                            </Button>
+                          ) : null}
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="secondary"
+                            className="h-7 px-2 text-[11px]"
+                            onClick={() => setAttentionEventResolution(tid, ev.id, "resolved", user.name)}
+                          >
+                            Resolve
+                          </Button>
+                        </>
+                      ) : (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          className="h-7 px-2 text-[11px]"
+                          onClick={() => clearAttentionEventResolution(tid, ev.id)}
+                        >
+                          Reopen
+                        </Button>
+                      )}
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        className="h-7 px-2 text-xs text-primary"
+                        onClick={() => navigate(target.view)}
+                      >
+                        {target.label}
+                        <ChevronRight className="ml-1 h-3.5 w-3.5" />
+                      </Button>
                     </div>
-                    <p className="truncate text-xs text-muted-foreground">
-                      {ev.actor} · {ev.detail}
-                    </p>
                   </div>
-                  <span className="hidden text-xs font-medium text-primary sm:inline">
-                    {target.label}
-                  </span>
-                  <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                </button>
-              );
-            })}
+                );
+              })
+            )}
           </CardContent>
         </Card>
       ) : null}

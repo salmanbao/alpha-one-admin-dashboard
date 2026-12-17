@@ -25,6 +25,13 @@ import {
   useKycVersion,
 } from "@/modules/kyc/kyc-store";
 import { useLifecycleLog } from "@pfaas/lifecycle";
+import {
+  getFraudConsortiumVersion,
+  matchFraudConsortiumIdentifier,
+  readFraudConsortium,
+  subscribeFraudConsortium,
+} from "@pfaas/platform-core";
+import { useMemo, useSyncExternalStore } from "react";
 import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
 import { DataTable, type Column } from "@/components/platform/data-table";
 import { StatusBadge, kycStatusTone } from "@/components/platform/status";
@@ -133,6 +140,20 @@ export function KycOverviewPage() {
   const tid = runtime.tenant?.id ?? "platform";
   useKycVersion(); // KPIs recompute when decisions change
   useLifecycleLog(); // R2-W3-01 — cross-app submissions re-render this queue
+  const consortiumVersion = useSyncExternalStore(
+    subscribeFraudConsortium,
+    getFraudConsortiumVersion,
+    () => 0,
+  );
+  const consortiumState = useMemo(() => {
+    void consortiumVersion;
+    return readFraudConsortium();
+  }, [consortiumVersion]);
+  const [consortiumQuery, setConsortiumQuery] = useState("");
+  const consortiumHit = useMemo(
+    () => (consortiumQuery.trim() ? matchFraudConsortiumIdentifier(consortiumQuery, consortiumState) : null),
+    [consortiumQuery, consortiumState],
+  );
   const [viewerRecord, setViewerRecord] = useState<KycRecord | null>(null);
   const records = getTenantKyc(tid).map((r) => ({ ...r, status: effectiveKycStatus(r) }));
   const pending = records.filter((r) => r.status === "pending").length;
@@ -245,6 +266,51 @@ export function KycOverviewPage() {
         }
       />
       <PageContent>
+        {/* Cross-Tenant Fraud Consortium Instant Screening Strip */}
+        <div className="mb-4 rounded-lg border border-border bg-card p-3.5 text-xs">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-2.5">
+              <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+              <div>
+                <div className="font-semibold text-foreground">
+                  PFaaS Fraud Consortium Active ({consortiumState.signals.length} Salted Hashes)
+                </div>
+                <p className="text-[11px] text-muted-foreground">
+                  Screen an applicant email, payout wallet, or passport ID against opt-in cross-firm chargeback &amp; forgery hashes without sharing raw PII.
+                </p>
+              </div>
+            </div>
+            <div className="flex w-full items-center gap-2 sm:w-80">
+              <Input
+                value={consortiumQuery}
+                onChange={(e) => setConsortiumQuery(e.target.value)}
+                placeholder="Check email, wallet, or PASS-UK-99812044..."
+                className="h-8 font-mono text-xs"
+              />
+            </div>
+          </div>
+          {consortiumQuery.trim() ? (
+            <div
+              className={`mt-2.5 rounded-md border px-3 py-2 text-[11px] ${
+                consortiumHit
+                  ? "border-destructive/50 bg-destructive/10 text-destructive"
+                  : "border-emerald-500/35 bg-emerald-500/5 text-emerald-700 dark:text-emerald-400"
+              }`}
+            >
+              {consortiumHit ? (
+                <span>
+                  <strong>HIGH-RISK CONSORTIUM MATCH ({consortiumHit.id}):</strong>{" "}
+                  {consortiumHit.category.replace(/_/g, " ")} reported by{" "}
+                  {consortiumHit.reportedByTenantLabel} ({consortiumHit.confirmedIncidents} incidents) —{" "}
+                  {consortiumHit.notes}
+                </span>
+              ) : (
+                <span>No salted hash match found in PFaaS Fraud Consortium registry.</span>
+              )}
+            </div>
+          ) : null}
+        </div>
+
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
           <button
             type="button"

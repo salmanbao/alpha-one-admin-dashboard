@@ -29,6 +29,7 @@ const navigation: NavigationItem[] = [
       { id: "challenges.edit", label: "Edit Challenge", href: "challenge-edit", icon: Edit3, permission: "challenge.update", group: "Management" },
       { id: "challenges.leaderboard", label: "Leaderboard", href: "leaderboard-management", icon: Medal, permission: "challenge.update", group: "Management" },
       { id: "challenges.payment-methods", label: "Payment Methods", href: "checkout-providers", icon: CreditCard, permission: "challenge.update", group: "Management" },
+      { id: "challenges.futures-billing", label: "Futures Billing & CME", href: "futures-billing", icon: CreditCard, permission: "challenge.update", group: "Management" },
     ],
   },
 ];
@@ -58,6 +59,7 @@ const routes: RouteDefinition[] = [
   { path: "scaling-plan", viewId: "scaling-plan", label: "Scaling Plan", permission: "challenge.read", module: "challenges" },
   { path: "profit-split-tiers", viewId: "profit-split-tiers", label: "Profit-Split Tiers", permission: "challenge.read", module: "challenges" },
   { path: "challenge-commercial-policy", viewId: "challenge-commercial-policy", label: "Challenge Commercial Policy", permission: "challenge.read", module: "challenges" },
+  { path: "futures-billing", viewId: "futures-billing", label: "Futures Subscriptions & CME Seats", permission: "challenge.update", module: "challenges" },
 ];
 
 const widgets: WidgetDefinition[] = [

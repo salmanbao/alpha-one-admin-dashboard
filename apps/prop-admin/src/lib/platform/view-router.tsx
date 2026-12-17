@@ -378,6 +378,11 @@ const VIEWS: Record<string, ViewComponent> = {
   "webhooks": dynamic(() => import("@/modules/settings/pages/webhooks-page").then((m) => ({ default: m.WebhooksPage })), { loading: ViewSkeleton }),
   "weekend-trades": dynamic(() => import("@/modules/risk/pages/weekend-trades-page").then((m) => ({ default: m.WeekendTradesPage })), { loading: ViewSkeleton }),
   "whatsapp-templates": dynamic(() => import("@/modules/marketing/pages/whatsapp-templates-page").then((m) => ({ default: m.WhatsAppTemplatesPage })), { loading: ViewSkeleton }),
+  "chargeback-defense": dynamic(() => import("@/modules/payouts/pages/chargeback-defense-page").then((m) => ({ default: m.ChargebackDefensePage })), { loading: ViewSkeleton }),
+  "saas-billing": dynamic(() => import("@/modules/settings/pages/saas-billing-page").then((m) => ({ default: m.SaasBillingPage })), { loading: ViewSkeleton }),
+  "sim-to-live-desk": dynamic(() => import("@/modules/risk/pages/sim-to-live-desk-page").then((m) => ({ default: m.SimToLiveDeskPage })), { loading: ViewSkeleton }),
+  "instrument-specs": dynamic(() => import("@/modules/trading/pages/instrument-specs-page").then((m) => ({ default: m.InstrumentSpecsPage })), { loading: ViewSkeleton }),
+  "futures-billing": dynamic(() => import("@/modules/challenges/pages/futures-billing-page").then((m) => ({ default: m.FuturesBillingPage })), { loading: ViewSkeleton }),
 };
 
 export function resolveView(viewId: string): ViewComponent | undefined {

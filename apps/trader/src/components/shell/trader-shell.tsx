@@ -153,6 +153,8 @@ export const NAV_GROUPS: NavGroup[] = [
       { href: "/my-accounts", label: "My Accounts", icon: Layers },
       { href: "/objectives", label: "Objectives", icon: Target },
       { href: "/scaling-tracker", label: "Scaling Plan", icon: TrendingUp },
+      { href: "/account-merge", label: "Merge & Add-Ons", icon: Layers },
+      { href: "/live-graduation", label: "Live Capital Desk", icon: Rocket },
       { href: "/rules", label: "Trading Rules", icon: Scale },
       { href: "/state-adaptive", label: "Lifecycle Hub", icon: Rocket },
     ],
@@ -161,6 +163,7 @@ export const NAV_GROUPS: NavGroup[] = [
     label: "Trading & Analytics",
     items: [
       { href: "/web-terminal", label: "Web Terminal", icon: CandlestickChart },
+      { href: "/futures-hub", label: "Futures Prop Hub", icon: Activity },
       { href: "/trading-positions", label: "Open Positions", icon: Activity },
       { href: "/trade-history", label: "Trade History", icon: History },
       { href: "/performance-analytics", label: "Performance", icon: BarChart3 },
@@ -186,6 +189,7 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     label: "Payouts & Finance",
     items: [
+      { href: "/funded-agreement", label: "Contract & Tax Gate", icon: FileText },
       { href: "/payout-request", label: "Request Payout", icon: Wallet },
       { href: "/payout-eligibility", label: "Payout Eligibility", icon: ShieldCheck },
       { href: "/payout-history", label: "Payout History", icon: Landmark },
@@ -202,6 +206,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { href: "/battle-arena", label: "Battle Arena", icon: Swords },
       { href: "/leaderboard", label: "Leaderboard", icon: BarChart3 },
       { href: "/referrals", label: "Referrals", icon: Users },
+      { href: "/partner-portal", label: "Partner Portal (IB)", icon: ExternalLink },
       { href: "/announcements", label: "Announcements", icon: Megaphone },
     ],
   },
@@ -221,6 +226,8 @@ export const NAV_GROUPS: NavGroup[] = [
     label: "Support",
     items: [
       { href: "/support", label: "Support Tickets", icon: LifeBuoy },
+      { href: "/outage-claim", label: "Outage & Exec Claims", icon: ShieldAlert },
+      { href: "/migration-claim", label: "Migration Claim", icon: History },
       { href: "/help-center", label: "Help Center", icon: HelpCircle },
       { href: "/risk-consultation", label: "Risk Desk", icon: Gauge },
     ],
@@ -401,8 +408,13 @@ const SECONDARY_CMD_ROUTES: Array<{ title: string; subtitle: string; href: strin
   { title: "Promo Wallet & Coupons", subtitle: "Marketplace & Rewards", href: "/promos" },
   { title: "Rewards & Loyalty Catalog", subtitle: "Marketplace & Rewards", href: "/rewards" },
   { title: "Learning Center", subtitle: "Education & Rules", href: "/learning-center" },
-  { title: "Tax Documents & W-8BEN / W-9", subtitle: "Payouts & Finance", href: "/tax-documents" },
+  { title: "Funded Trader Agreement & W-8BEN/W-9", subtitle: "Pre-Funding Gate", href: "/funded-agreement" },
+  { title: "Futures Prop Hub (CME & Activation)", subtitle: "Futures Trading", href: "/futures-hub" },
+  { title: "Account Merge & Post-Checkout Add-Ons", subtitle: "Capital Scaling", href: "/account-merge" },
+  { title: "Live Capital Graduation Onboarding", subtitle: "A-Book Live Desk", href: "/live-graduation" },
+  { title: "Standalone Affiliate / IB Partner Portal", subtitle: "External Partner Shell", href: "/partner-portal" },
   { title: "Outage & Execution Claim", subtitle: "Risk & Appeals", href: "/outage-claim" },
+  { title: "Migration Account Claim", subtitle: "Onboarding", href: "/migration-claim" },
   { title: "2FA Recovery Codes", subtitle: "Identity & Security", href: "/recovery-codes" },
   { title: "API Tokens (Read-Only)", subtitle: "Identity & Security", href: "/api-tokens" },
   { title: "Active Sessions", subtitle: "Identity & Security", href: "/sessions" },
@@ -521,7 +533,10 @@ export function TraderShell({ children }: { children: React.ReactNode }) {
   }, [cmdQuery, store.accounts, store.quotes]);
 
   const isPublicOrAuthRoute =
-    PUBLIC_AUTH_ROUTES.has(pathname) || pathname.startsWith("/trader-record/");
+    PUBLIC_AUTH_ROUTES.has(pathname) ||
+    pathname.startsWith("/trader-record/") ||
+    pathname === "/partner-portal" ||
+    pathname.startsWith("/partner-portal/");
   if (isPublicOrAuthRoute) {
     return <div className="min-h-screen bg-background text-foreground">{children}</div>;
   }

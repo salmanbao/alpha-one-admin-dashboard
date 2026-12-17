@@ -39,6 +39,7 @@ import {
   DEMO_SCENARIO_QUERY_PARAM,
   getCrossAppEventsVersion,
   hydrateIncomingHandoff,
+  mergeCustomTenants,
   readCrossAppEvents,
   subscribeCrossAppEvents,
   type CrossAppEventRecord,
@@ -502,16 +503,41 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
     } catch { /* ignore quota errors */ }
   }, [themeMode]);
 
-  // Persist runtime-created tenants so they survive reloads
+  // Reactively sync custom tenants created by Platform Admin KYB approval across tabs
   useEffect(() => {
     if (typeof window === "undefined") return;
-    try {
-      window.localStorage.setItem("pfaas:customTenants", JSON.stringify(customTenants));
-    } catch { /* ignore quota errors */ }
-  }, [customTenants]);
+    const onStorage = (e: StorageEvent) => {
+      if (e.key !== "pfaas:customTenants" && e.key !== null) return;
+      try {
+        const raw = window.localStorage.getItem("pfaas:customTenants");
+        const parsed = raw ? (JSON.parse(raw) as TenantContext[]) : [];
+        if (Array.isArray(parsed)) {
+          setCustomTenants((prev) => mergeCustomTenants(prev, parsed));
+        }
+      } catch {
+        /* ignore parse errors */
+      }
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
 
   const registerTenant = useCallback((t: TenantContext) => {
-    setCustomTenants((prev) => (prev.some((x) => x.id === t.id) ? prev : [...prev, t]));
+    setCustomTenants((prev) => {
+      const next = prev.some((x) => x.id === t.id) ? prev : [...prev, t];
+      if (typeof window !== "undefined") {
+        try {
+          const raw = window.localStorage.getItem("pfaas:customTenants");
+          const existing = raw ? (JSON.parse(raw) as TenantContext[]) : [];
+          const merged = mergeCustomTenants(Array.isArray(existing) ? existing : [], next);
+          window.localStorage.setItem("pfaas:customTenants", JSON.stringify(merged));
+          return merged;
+        } catch {
+          /* ignore quota errors */
+        }
+      }
+      return next;
+    });
   }, []);
 
   // Profile edits: merge into live user + persist per user id (survive reloads)

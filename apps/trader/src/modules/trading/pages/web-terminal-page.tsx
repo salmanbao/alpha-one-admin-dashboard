@@ -7,6 +7,8 @@ import { AlertTriangle, Award, ShieldAlert } from "lucide-react";
 import {
   computeDrawdownHeadroom,
   computePositionMetrics,
+  computeProportionalCopyLots,
+  detectCrossAccountHedge,
   evaluateNewsBlackout,
   getSymbolDecimals,
   getSymbolPipStep,
@@ -168,6 +170,22 @@ export function WebTerminalPage() {
   const accountLogs = useMemo(
     () => store.executionLog.filter((l) => l.accountId === active.id || l.category === "system"),
     [active.id, store.executionLog],
+  );
+
+  // Own-Account Proportional Trade Copier & Cross-Account Hedging Guardrail
+  const followerAccounts = useMemo(
+    () => store.accounts.filter((a) => a.id !== active.id && a.status === "active"),
+    [active.id, store.accounts],
+  );
+  const [copierEnabled, setCopierEnabled] = useState(false);
+  const [copierFollowers, setCopierFollowers] = useState<string[]>([]);
+  const activeCopierFollowers = useMemo(
+    () => copierFollowers.filter((id) => followerAccounts.some((a) => a.id === id)),
+    [copierFollowers, followerAccounts],
+  );
+  const hedgeWarning = useMemo(
+    () => detectCrossAccountHedge(active.id, symbol, side, store.positions),
+    [active.id, side, store.positions, symbol],
   );
 
   // Tick processing helper (used by both auto-stream and manual stress-test controls)
@@ -366,12 +384,43 @@ export function WebTerminalPage() {
         return;
       }
       playTerminalSound("fill", prefs.soundEnabled);
+      let replicatedCount = 0;
+      if (copierEnabled && activeCopierFollowers.length > 0 && payload.accountId === active.id) {
+        for (const fid of activeCopierFollowers) {
+          const followerAcc = followerAccounts.find((a) => a.id === fid);
+          if (!followerAcc) continue;
+          const scaledLots = computeProportionalCopyLots(
+            payload.lots,
+            active.startingBalance,
+            followerAcc.startingBalance,
+          );
+          const copyRes = placeSimulatedOrder({
+            ...payload,
+            accountId: fid,
+            lots: scaledLots,
+            comment: `[Own-Account Copier ← ${active.id}] ${payload.comment ?? ""}`.trim(),
+            overrideWarnings: true,
+          });
+          if (copyRes.ok) replicatedCount += 1;
+        }
+      }
       toast({
         title: `${label} routed`,
-        description: `Ticket ${res.id} confirmed on ${active.id}.`,
+        description:
+          replicatedCount > 0
+            ? `Ticket ${res.id} confirmed on ${active.id} + proportionally copied to ${replicatedCount} follower account(s).`
+            : `Ticket ${res.id} confirmed on ${active.id}.`,
       });
     },
-    [active.id, prefs.soundEnabled, toast],
+    [
+      active.id,
+      active.startingBalance,
+      activeCopierFollowers,
+      copierEnabled,
+      followerAccounts,
+      prefs.soundEnabled,
+      toast,
+    ],
   );
 
   const handleOneClickExecute = useCallback(
@@ -556,6 +605,21 @@ export function WebTerminalPage() {
         </div>
       ) : null}
 
+      {/* Cross-Account Hedging Pre-Trade Warning Banner */}
+      {hedgeWarning.detected ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-500/50 bg-amber-500/10 px-3 py-1.5 text-[11px]">
+          <div className="flex items-center gap-2">
+            <ShieldAlert className="h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
+            <span>
+              <strong>Cross-Account Hedging Risk:</strong> {hedgeWarning.message}
+            </span>
+          </div>
+          <Link href="/account-merge" className="font-semibold text-primary hover:underline">
+            Consolidate Accounts →
+          </Link>
+        </div>
+      ) : null}
+
       {/* Risk Calculator Prefill Notice */}
       {hasCalcPrefill && !prefillBannerDismissed ? (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-500/35 bg-emerald-500/[0.07] px-3 py-1.5 text-[11px]">
@@ -707,6 +771,24 @@ export function WebTerminalPage() {
               onOneClickExecute={(execSide) => handleOneClickExecute(execSide)}
               onSubmitOrder={handleSubmitOrder}
               onPlaceDomOrder={handlePlaceDomOrder}
+              hedgeWarning={hedgeWarning}
+              copierEnabled={copierEnabled}
+              copierFollowers={activeCopierFollowers}
+              followerAccounts={followerAccounts}
+              onToggleCopier={() => {
+                setCopierEnabled((prev) => {
+                  const next = !prev;
+                  if (next && activeCopierFollowers.length === 0 && followerAccounts.length > 0) {
+                    setCopierFollowers([followerAccounts[0].id]);
+                  }
+                  return next;
+                });
+              }}
+              onToggleCopierFollower={(fid) =>
+                setCopierFollowers((prev) =>
+                  prev.includes(fid) ? prev.filter((id) => id !== fid) : [...prev, fid],
+                )
+              }
             />
           </div>
         ) : null}

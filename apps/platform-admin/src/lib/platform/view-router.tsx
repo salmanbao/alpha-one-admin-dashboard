@@ -890,6 +890,41 @@ export const viewRegistry: Record<string, ViewComponent> = {
       })),
     { loading: ViewSkeleton },
   ),
+  "rev-share-margin": dynamic(
+    () =>
+      import("@/modules/super-admin/rev-share-margin-page").then((m) => ({
+        default: m.RevShareMarginPage,
+      })),
+    { loading: ViewSkeleton },
+  ),
+  "broker-sharding": dynamic(
+    () =>
+      import("@/modules/super-admin/broker-sharding-page").then((m) => ({
+        default: m.BrokerShardingPage,
+      })),
+    { loading: ViewSkeleton },
+  ),
+  "fraud-consortium": dynamic(
+    () =>
+      import("@/modules/super-admin/fraud-consortium-page").then((m) => ({
+        default: m.FraudConsortiumPage,
+      })),
+    { loading: ViewSkeleton },
+  ),
+  "tenant-sandbox": dynamic(
+    () =>
+      import("@/modules/super-admin/tenant-sandbox-page").then((m) => ({
+        default: m.TenantSandboxPage,
+      })),
+    { loading: ViewSkeleton },
+  ),
+  "mobile-releases": dynamic(
+    () =>
+      import("@/modules/super-admin/mobile-releases-page").then((m) => ({
+        default: m.MobileReleasesPage,
+      })),
+    { loading: ViewSkeleton },
+  ),
 };
 
 export function resolveView(viewId: string): ViewComponent | null {

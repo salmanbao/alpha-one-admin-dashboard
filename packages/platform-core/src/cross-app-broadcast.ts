@@ -349,7 +349,12 @@ export type CrossAppEventType =
   | "tenant.suspended"
   | "tenant.reactivated"
   | "kyb.submitted"
-  | "incident.published";
+  | "incident.published"
+  | "contract.signed"
+  | "graduation.invited"
+  | "chargeback.alert"
+  | "saas.upgrade-requested"
+  | "consortium.flagged";
 
 export interface CrossAppEventRecord {
   id: string;

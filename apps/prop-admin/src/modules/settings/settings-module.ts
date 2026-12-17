@@ -16,7 +16,7 @@
  * agent's batched edit.
  */
 
-import { Settings as SettingsIcon, Palette, Users, Award, UsersRound, KeyRound, Gauge, Share2, Fingerprint, ShieldCheck, Webhook, HeartPulse, Scale, Files, Megaphone, Store, Vault } from "lucide-react";
+import { Settings as SettingsIcon, Palette, Users, Award, UsersRound, KeyRound, Gauge, Share2, Fingerprint, ShieldCheck, Webhook, HeartPulse, Scale, Files, Megaphone, Store, Vault, Receipt } from "lucide-react";
 import type { FrontendModule, NavigationItem, RouteDefinition } from "@/lib/platform/types";
 
 const navigation: NavigationItem[] = [
@@ -60,6 +60,7 @@ const navigation: NavigationItem[] = [
       { id: "settings.general", label: "General", href: "settings?tab=general", icon: SettingsIcon, permission: "settings.manage", group: "System" },
       { id: "settings.system-health", label: "System Health", href: "system-health", icon: HeartPulse, permission: "settings.manage", group: "System" },
       { id: "settings.terms", label: "Terms & Policies", href: "terms-policies", icon: Scale, permission: "settings.manage", group: "System" },
+      { id: "settings.saas-billing", label: "Platform SaaS Billing", href: "saas-billing", icon: Receipt, permission: "settings.manage", group: "System" },
     ],
   },
 ];
@@ -99,6 +100,7 @@ const routes: RouteDefinition[] = [
   { path: "webhooks", viewId: "webhooks", label: "Webhooks & Events", permission: ["settings.webhooks.manage", "settings.manage"], module: "settings" },
   // R10 W1 — operator security policy pack (route-only; nav cap is 150/150)
   { path: "operator-security", viewId: "operator-security", label: "Operator Security", permission: "settings.manage", module: "settings" },
+  { path: "saas-billing", viewId: "saas-billing", label: "Platform SaaS Billing & Usage", permission: "settings.manage", module: "settings" },
 ];
 
 export const settingsModule: FrontendModule = {

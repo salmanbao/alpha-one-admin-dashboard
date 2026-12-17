@@ -75,7 +75,15 @@ export type LifecycleEntityKind =
   | "support"
   | "affiliate"
   | "coupon"
-  | "certificate";
+  | "certificate"
+  // Audit remediation workflows
+  | "contract"
+  | "futures"
+  | "graduation"
+  | "chargeback"
+  | "saas-billing"
+  | "consortium"
+  | "sandbox";
 
 export interface EntityRef {
   kind: LifecycleEntityKind;
@@ -266,6 +274,26 @@ export const LIFECYCLE_EVENT_NAMES = [
   "account.reset",
   "account.manual-pass",
   "account.balance-adjusted",
+  // Audit remediation typed transitions
+  "contract.signed",
+  "tax-form.submitted",
+  "futures.attestation-signed",
+  "futures.activation-paid",
+  "futures.subscription-updated",
+  "account.merge-requested",
+  "account.merged",
+  "account.addon-upgraded",
+  "graduation.invited",
+  "graduation.interview-scheduled",
+  "graduation.activated",
+  "chargeback.alert-received",
+  "chargeback.auto-banned",
+  "chargeback.representment-generated",
+  "saas-billing.upgrade-requested",
+  "saas-billing.invoice-paid",
+  "consortium.signal-published",
+  "consortium.match-flagged",
+  "sandbox.promoted",
 ] as const;
 
 export type LifecycleEventName = (typeof LIFECYCLE_EVENT_NAMES)[number];
@@ -349,12 +377,37 @@ function currentLog(): LifecycleEvent[] {
   return cache;
 }
 
+let lifecycleBc: BroadcastChannel | null = null;
+
+function ensureBroadcastChannel(): BroadcastChannel | null {
+  if (typeof window === "undefined" || typeof BroadcastChannel === "undefined") return null;
+  if (!lifecycleBc) {
+    try {
+      lifecycleBc = new BroadcastChannel("pfaas-lifecycle-bus");
+      lifecycleBc.onmessage = (msg) => {
+        if (msg.data?.key === LIFECYCLE_LOG_KEY) {
+          cache = readLogFromStorage();
+          notify();
+        }
+      };
+    } catch {
+      lifecycleBc = null;
+    }
+  }
+  return lifecycleBc;
+}
+
 function persist(events: LifecycleEvent[]): void {
   if (typeof window === "undefined") return;
   try {
     window.localStorage.setItem(LIFECYCLE_LOG_KEY, JSON.stringify(events));
   } catch {
     /* storage full / private mode — demo persistence is best-effort */
+  }
+  try {
+    ensureBroadcastChannel()?.postMessage({ key: LIFECYCLE_LOG_KEY, ts: Date.now() });
+  } catch {
+    /* ignore */
   }
 }
 
@@ -364,9 +417,9 @@ function notify(): void {
 
 function subscribe(cb: () => void): () => void {
   listeners.add(cb);
-  // Cross-window/cross-app sync: `storage` fires in OTHER documents on the
-  // same origin — this is what carries trader events into prop-admin when
-  // both are served by the demo gateway (:81).
+  ensureBroadcastChannel();
+  // Cross-window/cross-app sync: `storage` + BroadcastChannel carry writes
+  // across same-origin windows cleanly.
   window.addEventListener("storage", onStorage);
   return () => {
     listeners.delete(cb);
@@ -575,6 +628,26 @@ const STAGE_LABEL: Record<LifecycleEventName, string> = {
   "account.reset": "Account reset",
   "account.manual-pass": "Account manually passed",
   "account.balance-adjusted": "Account balance adjusted",
+  // Audit remediation typed transitions
+  "contract.signed": "Funded contract signed",
+  "tax-form.submitted": "Tax form submitted",
+  "futures.attestation-signed": "CME attestation signed",
+  "futures.activation-paid": "Futures activation paid",
+  "futures.subscription-updated": "Futures subscription updated",
+  "account.merge-requested": "Account merge requested",
+  "account.merged": "Accounts merged",
+  "account.addon-upgraded": "Add-on upgraded",
+  "graduation.invited": "Live graduation invited",
+  "graduation.interview-scheduled": "Desk interview scheduled",
+  "graduation.activated": "Live A-Book activated",
+  "chargeback.alert-received": "Chargeback alert received",
+  "chargeback.auto-banned": "Chargeback auto-ban applied",
+  "chargeback.representment-generated": "Representment dossier generated",
+  "saas-billing.upgrade-requested": "SaaS upgrade requested",
+  "saas-billing.invoice-paid": "SaaS invoice paid",
+  "consortium.signal-published": "Consortium fraud hash published",
+  "consortium.match-flagged": "Consortium match flagged",
+  "sandbox.promoted": "Sandbox promoted to production",
 };
 
 /**

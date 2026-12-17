@@ -41,6 +41,7 @@ const navigation: NavigationItem[] = [
       { id: "trading.server-catalog", label: "Server Catalog", href: "server-catalog", icon: Server, permission: "account.read", group: "Operations" },
       { id: "trading.bridge-sync-log", label: "Bridge Sync Log", href: "bridge-sync-log", icon: RefreshCw, permission: "account.read", group: "Operations" },
       { id: "trading.migration-center", label: "Migration Center", href: "tenant-migration-center", icon: History, permission: "account.write", group: "Operations" },
+      { id: "trading.instrument-specs", label: "Instrument Specs & Markups", href: "instrument-specs", icon: CandlestickChart, permission: "account.write", group: "Operations" },
     ],
   },
 ];
@@ -74,6 +75,7 @@ const routes: RouteDefinition[] = [
   // R9 W5 UC-T9 — route-only (NAV_CHILDREN_MAX is at cap): reached from
   // the Pending Tasks card, not the sidebar.
   { path: "account-pauses", viewId: "account-pauses", label: "Account Pause Requests", permission: "account.write", module: "trading" },
+  { path: "instrument-specs", viewId: "instrument-specs", label: "Instrument Specs & Markups", permission: "account.write", module: "trading" },
 ];
 
 const widgets: WidgetDefinition[] = [

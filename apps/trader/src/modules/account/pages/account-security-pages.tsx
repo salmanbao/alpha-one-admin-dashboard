@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
@@ -32,7 +32,12 @@ import {
   Terminal,
   Trash2,
 } from "lucide-react";
-import { validateProfileUpdate } from "@pfaas/platform-core";
+import {
+  getSignedAgreementsVersion,
+  readSignedAgreements,
+  subscribeSignedAgreements,
+  validateProfileUpdate,
+} from "@pfaas/platform-core";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -1178,6 +1183,15 @@ export function TradingCredentialsPage() {
 
   const acc =
     store.accounts.find((a) => a.id === params.get("id")) ?? getActiveAccount(store);
+  const agreementsVersion = useSyncExternalStore(
+    subscribeSignedAgreements,
+    getSignedAgreementsVersion,
+    () => 0,
+  );
+  const signedContract = useMemo(() => {
+    void agreementsVersion;
+    return readSignedAgreements()[acc.id];
+  }, [acc.id, agreementsVersion]);
   const masterPwd = acc.credentials?.masterPassword ?? `ApX#${acc.loginId.slice(-4)}!Trd`;
   const investorPwd = acc.credentials?.investorPassword ?? `Inv#${acc.loginId.slice(-4)}!Obs`;
   const downloads = PLATFORM_DOWNLOADS[acc.platform] ?? PLATFORM_DOWNLOADS["MetaTrader 5"];
@@ -1234,6 +1248,41 @@ export function TradingCredentialsPage() {
       />
 
       <AccountContextBar />
+
+      {acc.phase === "funded" ? (
+        <div
+          className={`flex flex-wrap items-center justify-between gap-3 rounded-lg border px-4 py-3 text-xs ${
+            signedContract
+              ? "border-emerald-500/35 bg-emerald-500/5"
+              : "border-amber-500/40 bg-amber-500/10"
+          }`}
+        >
+          <div className="flex items-start gap-2.5">
+            {signedContract ? (
+              <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+            ) : (
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+            )}
+            <div>
+              <div className="font-semibold text-foreground">
+                {signedContract
+                  ? `Funded Agreement & ${signedContract.taxFormType} Verified`
+                  : "Pre-Funding Contract E-Sign & Tax Form Recommended Before First Payout"}
+              </div>
+              <p className="text-muted-foreground">
+                {signedContract
+                  ? `Signed by ${signedContract.signerFullName} · Audit hash ${signedContract.auditHash.slice(0, 14)}…`
+                  : `Complete the Funded Trader Agreement and W-9/W-8BEN tax attestation for ${acc.id} to seal your credentials and unlock payouts.`}
+              </p>
+            </div>
+          </div>
+          <Button size="sm" variant={signedContract ? "outline" : "default"} asChild>
+            <Link href="/funded-agreement">
+              {signedContract ? "View Signed Contract" : "Complete Contract & Tax Gate"}
+            </Link>
+          </Button>
+        </div>
+      ) : null}
 
       {/* Account Spec Strip */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">

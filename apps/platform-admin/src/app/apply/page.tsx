@@ -460,12 +460,14 @@ export default function ApplyForOnboardingPage() {
       customDomain.trim(),
     );
 
+  const missingRequiredDocs = DOC_REQUIREMENTS.filter((req) => !documents[req.kind]);
+
   const canAdvanceStep3 =
     legalEntity.trim().length >= 3 &&
     registrationNumber.trim().length >= 3 &&
     uboName.trim().length >= 2 &&
     contactEmail.includes("@") &&
-    uploadedDocsList.length >= 1;
+    missingRequiredDocs.length === 0;
 
   const handleSubmit = () => {
     try {

@@ -53,6 +53,14 @@ const navigation: NavigationItem[] = [
       { id: "risk.unprofitable", label: "Unprofitable Countries", href: "risk-unprofitable-countries", icon: Globe2, permission: "risk.read", group: "Geographic & IP Risk" },
       { id: "risk.ip-addresses", label: "Account IP Addresses", href: "account-ip-addresses", icon: MapPin, permission: "risk.read", group: "Geographic & IP Risk" },
 
+      // ───────── Risk Engine, Appeals & Sim-to-Live ─────────
+      { id: "risk.rule-engine", label: "Risk Rule Engine", href: "risk-rule-engine", icon: ShieldCheck, permission: "risk.read", group: "Risk Engine & Governance" },
+      { id: "risk.drawdown-model", label: "Drawdown Model", href: "drawdown-model", icon: TrendingDown, permission: "risk.read", group: "Risk Engine & Governance" },
+      { id: "risk.pre-trade", label: "Pre-Trade Restrictions", href: "pre-trade-restrictions", icon: ShieldAlert, permission: "risk.read", group: "Risk Engine & Governance" },
+      { id: "risk.appeals-queue", label: "Breach Appeals Queue", href: "appeals-queue", icon: FileText, permission: ["risk.read", "breach.self"], group: "Risk Engine & Governance" },
+      { id: "risk.correlation-clusters", label: "Correlation Clusters", href: "correlation-clusters", icon: Radar, permission: "risk.read", group: "Risk Engine & Governance" },
+      { id: "risk.sim-to-live", label: "Sim-to-Live A-Book Desk", href: "sim-to-live-desk", icon: Landmark, permission: "risk.read", group: "Risk Engine & Governance" },
+
       // ───────── AML & Compliance (R2-07 / R3-01 / R3-02) ─────────
       { id: "risk.aml-alerts", label: "AML Monitoring", href: "aml-alerts", icon: Landmark, permission: ["compliance.aml.read", "risk.read"], group: "AML & Compliance" },
       { id: "risk.str-filings", label: "STR / SAR Filings", href: "str-filings", icon: FileText, permission: ["compliance.str.manage", "compliance.aml.read"], group: "AML & Compliance" },
@@ -106,6 +114,7 @@ const routes: RouteDefinition[] = [
   // R10 W1 — gap-closure operator pages (route-only; nav cap is 150/150)
   { path: "drawdown-model", viewId: "drawdown-model", label: "Drawdown Model", permission: "risk.read", module: "risk" },
   { path: "pre-trade-restrictions", viewId: "pre-trade-restrictions", label: "Pre-Trade Restrictions", permission: "risk.read", module: "risk" },
+  { path: "sim-to-live-desk", viewId: "sim-to-live-desk", label: "Sim-to-Live Graduation Desk", permission: "risk.read", module: "risk" },
 ];
 
 const widgets: WidgetDefinition[] = [
