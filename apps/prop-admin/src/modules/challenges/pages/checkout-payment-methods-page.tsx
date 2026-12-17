@@ -17,11 +17,14 @@
 import { useMemo, useState } from "react";
 import {
   CHECKOUT_METHOD_CATALOG,
+  DEFAULT_CRYPTO_PARTIAL_CASES,
+  evaluateSoftDeclineCascade,
   moveFirmMethodOrder,
   submitCheckoutMethodAccessRequest,
   toggleFirmMethodEnabled,
   updateFirmMethodPresentation,
   type CheckoutMethodId,
+  type CryptoPartialPayCase,
   type TenantCheckoutMethodConfig,
 } from "@pfaas/platform-core";
 import { usePlatform } from "@/lib/platform/platform-context";
@@ -33,13 +36,21 @@ import {
 import { recordAudit } from "@/lib/audit";
 import { Page, PageContent, PageHeader, MetricCard } from "@/components/platform/page";
 import { StatusBadge } from "@/components/platform/status";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import {
   Dialog,
   DialogContent,
@@ -55,7 +66,9 @@ import {
   ArrowRight,
   ArrowUp,
   CheckCircle2,
+  Coins,
   CreditCard,
+  GitBranch,
   Lock,
   Pencil,
   PlusCircle,
@@ -95,6 +108,49 @@ export function CheckoutPaymentMethodsPage() {
   // Request Access Dialog
   const [requestTarget, setRequestTarget] = useState<CheckoutMethodId | null>(null);
   const [justification, setJustification] = useState("");
+
+  // BridgerPay Soft-Decline Cascading & Crypto Partial-Pay Triage State
+  const [cascadeEnabled, setCascadeEnabled] = useState(true);
+  const [simDeclineCode, setSimDeclineCode] = useState("do_not_honor");
+  const [cryptoCases, setCryptoCases] = useState<CryptoPartialPayCase[]>(
+    DEFAULT_CRYPTO_PARTIAL_CASES,
+  );
+
+  const cascadePreview = useMemo(
+    () =>
+      evaluateSoftDeclineCascade({
+        declineCode: simDeclineCode,
+        cascadeEnabled,
+        primaryMidName: "Checkout.com EU Primary (MID-CKO-EU)",
+        fallbackMidName: "Nuvei High-Risk US / Global (MID-NUVEI-US)",
+      }),
+    [simDeclineCode, cascadeEnabled],
+  );
+
+  const handleResolveCryptoCase = (
+    item: CryptoPartialPayCase,
+    resolution: "provisioned" | "refunded" | "credited",
+  ) => {
+    setCryptoCases((prev) =>
+      prev.map((c) => (c.id === item.id ? { ...c, status: resolution } : c)),
+    );
+    recordAudit({
+      action: `crypto.triage.${resolution}`,
+      entity: "crypto_checkout_case",
+      entityId: item.id,
+      summary: `Resolved ${item.issueType} (${item.orderId}, ${item.traderName}) via ${resolution}.`,
+      severity: "info",
+    });
+    toast({
+      title: `Crypto Case ${item.id} Resolved`,
+      description:
+        resolution === "provisioned"
+          ? `Provisioned ${item.challengePlan} for ${item.traderName} (${item.orderId}).`
+          : resolution === "credited"
+            ? `Credited $${Math.abs(item.expectedUsd - item.receivedUsd).toFixed(2)} difference and unlocked challenge.`
+            : `Issued overpayment refund of $${Math.abs(item.receivedUsd - item.expectedUsd).toFixed(2)} to source wallet.`,
+    });
+  };
 
   const stats = useMemo(() => {
     const provisioned = methods.filter((m) => m.platformProvisioned);
@@ -355,6 +411,16 @@ export function CheckoutPaymentMethodsPage() {
           </Card>
         )}
 
+        <Tabs defaultValue="methods" className="space-y-4">
+          <TabsList>
+            <TabsTrigger value="methods">Payment Methods ({methods.length})</TabsTrigger>
+            <TabsTrigger value="bridgerpay">BridgerPay Soft-Decline Cascading</TabsTrigger>
+            <TabsTrigger value="crypto-triage">
+              Crypto Partial-Pay Triage ({cryptoCases.filter((c) => c.status === "open").length})
+            </TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="methods" className="mt-0 space-y-4">
         {/* Search & Filter Toolbar */}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Filter payment methods">
@@ -624,6 +690,192 @@ export function CheckoutPaymentMethodsPage() {
             </CardContent>
           </Card>
         )}
+          </TabsContent>
+
+          {/* TAB 2: BRIDGERPAY / PRAXIS SOFT-DECLINE CASCADING & BIN ROUTER */}
+          <TabsContent value="bridgerpay" className="mt-0 space-y-4">
+            <Card>
+              <CardHeader className="pb-3">
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <CardTitle className="flex items-center gap-2 text-base">
+                      <GitBranch className="h-4 w-4 text-primary" />
+                      <span>BridgerPay / Praxis Smart Soft-Decline Cascading</span>
+                    </CardTitle>
+                    <CardDescription>
+                      Automatically retry soft declines (do_not_honor, issuer_timeout) on secondary MIDs within 1.5s while strictly halting hard declines (stolen_card, fraud_suspected).
+                    </CardDescription>
+                  </div>
+                  <div className="flex items-center gap-2 rounded-md border px-3 py-1.5 text-xs">
+                    <span className="font-medium">Auto-Cascade Enabled</span>
+                    <Switch checked={cascadeEnabled} onCheckedChange={setCascadeEnabled} />
+                  </div>
+                </div>
+              </CardHeader>
+              <CardContent className="space-y-4 text-xs">
+                <div className="grid gap-3 md:grid-cols-3">
+                  <div className="rounded-lg border bg-muted/20 p-3">
+                    <p className="text-[10px] uppercase tracking-wide text-muted-foreground">Primary Acquirer (Tier 1)</p>
+                    <p className="mt-1 font-semibold">Checkout.com EU / UK</p>
+                    <p className="mt-0.5 font-mono text-[11px] text-emerald-700 dark:text-emerald-400">
+                      91.4% Approval · 3DS2 Frictionless 74%
+                    </p>
+                  </div>
+                  <div className="rounded-lg border bg-muted/20 p-3">
+                    <p className="text-[10px] uppercase tracking-wide text-muted-foreground">Cascade Fallback #1</p>
+                    <p className="mt-1 font-semibold">Nuvei High-Risk Global</p>
+                    <p className="mt-0.5 font-mono text-[11px] text-sky-700 dark:text-sky-400">
+                      +11.2% Soft-Decline Recovery Rate
+                    </p>
+                  </div>
+                  <div className="rounded-lg border bg-muted/20 p-3">
+                    <p className="text-[10px] uppercase tracking-wide text-muted-foreground">Cascade Fallback #2</p>
+                    <p className="mt-1 font-semibold">NMI / PayOp Failover</p>
+                    <p className="mt-0.5 font-mono text-[11px] text-muted-foreground">
+                      Hard-Decline Circuit Halt Enforced
+                    </p>
+                  </div>
+                </div>
+
+                <div className="rounded-lg border p-3.5 space-y-3">
+                  <p className="font-semibold text-sm">Interactive Soft vs. Hard Decline Cascade Simulator</p>
+                  <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                    <Select value={simDeclineCode} onValueChange={setSimDeclineCode}>
+                      <SelectTrigger className="h-9 sm:w-72 font-mono text-xs">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="do_not_honor">do_not_honor (Soft Decline)</SelectItem>
+                        <SelectItem value="issuer_timeout">issuer_timeout (Soft Decline)</SelectItem>
+                        <SelectItem value="try_again_later">try_again_later (Soft Decline)</SelectItem>
+                        <SelectItem value="stolen_card">stolen_card (Hard Decline — Halt)</SelectItem>
+                        <SelectItem value="fraud_suspected">fraud_suspected (Hard Decline — Halt)</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <Badge
+                      variant={cascadePreview.shouldCascade ? "default" : "destructive"}
+                      className="w-fit text-[11px]"
+                    >
+                      {cascadePreview.shouldCascade ? "CASCADE TO FALLBACK MID" : "HALT — DO NOT RETRY"}
+                    </Badge>
+                  </div>
+                  <p className="rounded-md bg-muted/40 p-2.5 text-muted-foreground">
+                    <strong className="text-foreground">Routed Target:</strong> {cascadePreview.targetMid} —{" "}
+                    {cascadePreview.reason}
+                  </p>
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          {/* TAB 3: CRYPTO PARTIAL-PAYMENT & LATE-CONFIRMATION TRIAGE QUEUE */}
+          <TabsContent value="crypto-triage" className="mt-0">
+            <Card>
+              <CardHeader className="pb-3">
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <Coins className="h-4 w-4 text-primary" />
+                  <span>Crypto Partial-Payment &amp; Late-Confirmation Triage Queue</span>
+                </CardTitle>
+                <CardDescription>
+                  Resolve Confirmo / NOWPayments / Match2Pay edge cases where traders underpay network gas fees, overpay invoices, or confirm after quote expiry.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="p-0">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-xs">
+                    <thead>
+                      <tr className="border-y bg-muted/40 text-left text-[11px] uppercase tracking-wider text-muted-foreground">
+                        <th className="px-4 py-2.5">Case &amp; Order</th>
+                        <th className="px-4 py-2.5">Trader &amp; Plan</th>
+                        <th className="px-4 py-2.5">Asset / Issue</th>
+                        <th className="px-4 py-2.5 text-right">Expected vs. Received</th>
+                        <th className="px-4 py-2.5">Status</th>
+                        <th className="px-4 py-2.5 text-right">1-Click Resolution</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y">
+                      {cryptoCases.map((c) => (
+                        <tr key={c.id} className="hover:bg-muted/20">
+                          <td className="px-4 py-2.5">
+                            <p className="font-mono font-semibold">{c.id}</p>
+                            <p className="font-mono text-[10px] text-muted-foreground">
+                              {c.orderId} · {c.txHash}
+                            </p>
+                          </td>
+                          <td className="px-4 py-2.5">
+                            <p className="font-medium">{c.traderName}</p>
+                            <p className="text-[11px] text-muted-foreground">{c.challengePlan}</p>
+                          </td>
+                          <td className="px-4 py-2.5">
+                            <Badge variant="outline" className="font-mono text-[10px]">
+                              {c.asset}
+                            </Badge>
+                            <p className="mt-0.5 capitalize text-[11px] text-amber-700 dark:text-amber-400">
+                              {c.issueType.replace(/_/g, " ")} · {c.detectedAt}
+                            </p>
+                          </td>
+                          <td className="px-4 py-2.5 text-right font-mono tabular-nums">
+                            <div>Expected: ${c.expectedUsd.toFixed(2)}</div>
+                            <div
+                              className={
+                                c.receivedUsd < c.expectedUsd
+                                  ? "text-rose-600 font-semibold"
+                                  : "text-emerald-600 font-semibold"
+                              }
+                            >
+                              Received: ${c.receivedUsd.toFixed(2)}
+                            </div>
+                          </td>
+                          <td className="px-4 py-2.5">
+                            <StatusBadge tone={c.status === "open" ? "warning" : "success"}>
+                              {c.status}
+                            </StatusBadge>
+                          </td>
+                          <td className="px-4 py-2.5 text-right">
+                            {c.status === "open" ? (
+                              <div className="inline-flex flex-wrap justify-end gap-1.5">
+                                {c.issueType === "underpayment" && (
+                                  <Button
+                                    size="sm"
+                                    className="h-7 text-[11px]"
+                                    onClick={() => handleResolveCryptoCase(c, "credited")}
+                                  >
+                                    Waive Diff &amp; Provision
+                                  </Button>
+                                )}
+                                {c.issueType === "overpayment" && (
+                                  <Button
+                                    size="sm"
+                                    variant="secondary"
+                                    className="h-7 text-[11px]"
+                                    onClick={() => handleResolveCryptoCase(c, "refunded")}
+                                  >
+                                    Refund Overpay + Provision
+                                  </Button>
+                                )}
+                                {c.issueType === "late_confirmation" && (
+                                  <Button
+                                    size="sm"
+                                    className="h-7 text-[11px]"
+                                    onClick={() => handleResolveCryptoCase(c, "provisioned")}
+                                  >
+                                    Force-Provision Login
+                                  </Button>
+                                )}
+                              </div>
+                            ) : (
+                              <span className="text-muted-foreground">Resolved</span>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+        </Tabs>
       </PageContent>
 
       {/* Customize Trader Presentation Dialog */}

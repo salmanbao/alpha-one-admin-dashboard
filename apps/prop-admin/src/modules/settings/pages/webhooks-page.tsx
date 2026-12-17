@@ -28,6 +28,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "@/hooks/use-toast";
 import { relativeTime, absoluteTime } from "@/modules/integrations/format";
+import { WebhookDlqInspector } from "@/modules/integrations/components/webhook-dlq-inspector";
 import { recordAudit } from "@/lib/audit";
 import { loadDemoState, saveDemoState } from "@/lib/platform/demo-persistence";
 import {
@@ -635,6 +636,10 @@ export function WebhooksPage() {
             emptyTitle="No endpoints"
           />
         )}
+
+        <div className="pt-2">
+          <WebhookDlqInspector />
+        </div>
       </PageContent>
 
       {/* Event catalog with live subscriber counts */}

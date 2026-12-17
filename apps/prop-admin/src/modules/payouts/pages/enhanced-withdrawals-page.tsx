@@ -22,10 +22,14 @@
 
 import { useMemo, useState, useSyncExternalStore } from "react";
 import {
+  DEFAULT_RISE_TREASURY_STATE,
   getFraudConsortiumVersion,
+  getRiseTreasuryVersion,
   matchFraudConsortiumIdentifier,
   readFraudConsortium,
+  readRiseTreasuryState,
   subscribeFraudConsortium,
+  subscribeRiseTreasury,
   type FraudConsortiumSignal,
 } from "@pfaas/platform-core";
 import { usePlatform } from "@/lib/platform/platform-context";
@@ -230,7 +234,7 @@ function countryForPayout(p: Payout, traderCountry?: string): string {
  */
 
 export function EnhancedWithdrawalsPage() {
-  const { runtime, user, pushNotification } = usePlatform();
+  const { runtime, user, pushNotification, navigate } = usePlatform();
   const { openPanel } = useDetailOverlay();
   const tid = runtime.tenant?.id ?? "platform";
   const currency = runtime.tenant?.currency ?? "USD";
@@ -248,6 +252,19 @@ export function EnhancedWithdrawalsPage() {
   // all reflect instantly — Round 3 wired the other surfaces; Round 4
   // closes the loop here so two payout surfaces never diverge.
   const payoutV = usePayoutVersion();
+  const isHydrated = useSyncExternalStore(() => () => {}, () => true, () => false);
+  const riseTreasuryVersion = useSyncExternalStore(
+    subscribeRiseTreasury,
+    getRiseTreasuryVersion,
+    () => 0,
+  );
+  const riseTreasury = useMemo(() => {
+    void riseTreasuryVersion;
+    return isHydrated ? readRiseTreasuryState() : DEFAULT_RISE_TREASURY_STATE;
+  }, [isHydrated, riseTreasuryVersion]);
+  const riseAwaitingCount = riseTreasury.invites.filter(
+    (inv) => inv.stage === "awaiting_rise_invite",
+  ).length;
   const payouts = useMemo(() => {
     void payoutV;
     return (trader ? getTraderPayouts(trader.id) : getTenantPayouts(tid)).map((p) => ({
@@ -792,6 +809,44 @@ export function EnhancedWithdrawalsPage() {
               )}
             </div>
           ) : null}
+        </div>
+
+        {/* Riseworks Prefunded Escrow & Invite Readiness Strip */}
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card px-3.5 py-2.5 text-xs">
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="flex items-center gap-1.5 font-semibold text-foreground">
+              <Banknote className="h-4 w-4 text-emerald-600" />
+              <span>Riseworks Prefunded Escrow:</span>
+              <span className="font-mono text-emerald-700 dark:text-emerald-400">
+                ${riseTreasury.escrowBalanceUsd.toLocaleString()}
+              </span>
+            </div>
+            <Badge
+              variant="outline"
+              className={
+                riseTreasury.escrowBalanceUsd < pendingAmount
+                  ? "border-rose-500/40 text-rose-600 text-[10px]"
+                  : "border-emerald-500/40 text-emerald-700 dark:text-emerald-400 text-[10px]"
+              }
+            >
+              {riseTreasury.escrowBalanceUsd < pendingAmount
+                ? "Escrow below pending queue — top up Rise"
+                : "Escrow covers 100% of pending queue"}
+            </Badge>
+            {riseAwaitingCount > 0 && (
+              <Badge variant="outline" className="border-amber-500/40 text-amber-700 dark:text-amber-400 text-[10px]">
+                {riseAwaitingCount} Awaiting RiseID Onboarding
+              </Badge>
+            )}
+          </div>
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-7 text-xs"
+            onClick={() => navigate("payout-provider-status")}
+          >
+            Manage Riseworks Rail &amp; Invites
+          </Button>
         </div>
 
         {/* Summary stat cards */}

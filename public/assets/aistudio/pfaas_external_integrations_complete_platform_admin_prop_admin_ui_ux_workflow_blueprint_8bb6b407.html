@@ -1,0 +1,1165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PFaaS External Integrations — Complete Platform Admin & Prop Admin UI/UX Workflow Blueprint</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Utilitarian / Deep Research · Answer-first compact hero · Verdict -> Two-Tier Control Plane SVG -> Master 10-Domain Table -> Canonical 5-Stage UX Flow SVG -> 10 Industry Workflow Blueprints -> Full-Bleed Repo Gaps Band -> Platform vs Prop Responsibility Matrix -> Webhook & Failure Contract Table · Space Grotesk + IBM Plex Sans + IBM Plex Mono · Crisp White #FFFFFF + Deep Teal #0F766E/#115E59 + Indigo #4338CA · 0px radius · Emphasis KPI strip · Signature two-tier control plane diagram · Architecture flow SVGs */
+
+:root {
+  --paper: #FFFFFF;
+  --ink: #0F172A;
+  --ink2: #334155;
+  --mute: #475569;
+  --hair: #CBD5E1;
+  --accent: #0F766E;
+  --accent-text: #115E59;
+  --accent-2: #4338CA;
+  --accent-2-text: #3730A3;
+  --band-bg: #F1F5F9;
+  --pad-x: clamp(24px, 10.4vw, 112px);
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 16px;
+  line-height: 1.62;
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  margin: 0;
+  padding: 56px var(--pad-x) 88px;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+main {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  column-gap: 24px;
+}
+
+.span-12 { grid-column: 1 / -1; }
+.measure { max-width: 70ch; }
+
+h1, h2, h3, h4 {
+  font-family: 'Space Grotesk', sans-serif;
+  color: var(--ink);
+  margin: 0;
+  text-wrap: pretty;
+}
+
+h1 {
+  font-size: clamp(34px, 3.8vw, 50px);
+  line-height: 1.09;
+  letter-spacing: -0.025em;
+  font-weight: 700;
+}
+
+h2 {
+  font-size: clamp(24px, 2.3vw, 31px);
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  font-weight: 700;
+  margin-bottom: 14px;
+}
+
+h3 {
+  font-size: 19px;
+  line-height: 1.28;
+  letter-spacing: -0.01em;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+
+p {
+  margin: 0 0 14px;
+  color: var(--ink2);
+}
+
+p:last-child {
+  margin-bottom: 0;
+}
+
+strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+code {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 13.5px;
+  color: var(--accent-text);
+}
+
+.deck {
+  font-size: 18px;
+  line-height: 1.56;
+  color: var(--ink2);
+  margin-top: 16px;
+  max-width: 74ch;
+}
+
+.sec-first {
+  margin-top: 44px;
+  padding-top: 28px;
+  border-top: 2px solid var(--ink);
+}
+
+.sec-s {
+  margin-top: 64px;
+  padding-top: 28px;
+  border-top: 1px solid var(--hair);
+}
+
+/* Emphasis KPI Strip (0 Cards) */
+.kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 24px;
+  margin-top: 32px;
+  padding-top: 20px;
+  border-top: 1px solid var(--hair);
+}
+
+.kpi-num {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: clamp(32px, 3.4vw, 46px);
+  line-height: 1.05;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  color: var(--accent-text);
+  white-space: nowrap;
+}
+
+.kpi-num.alt { color: var(--ink); }
+.kpi-num.ind { color: var(--accent-2-text); }
+
+.kpi-desc {
+  margin-top: 6px;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--mute);
+}
+
+/* Figures & SVGs */
+figure {
+  margin: 28px 0 0;
+  padding: 0;
+}
+
+.fig-title {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 20px;
+  line-height: 1.3;
+  font-weight: 700;
+  color: var(--ink);
+  margin-bottom: 14px;
+  text-wrap: pretty;
+}
+
+figcaption {
+  margin-top: 10px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--mute);
+}
+
+svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* Open Tables (max 3) */
+.table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  margin-top: 20px;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  line-height: 1.48;
+}
+
+thead th {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+  color: var(--ink);
+  padding: 10px 12px 10px 0;
+  border-bottom: 2px solid var(--ink);
+  vertical-align: bottom;
+}
+
+tbody td {
+  padding: 12px 12px 12px 0;
+  border-bottom: 1px solid var(--hair);
+  color: var(--ink2);
+  vertical-align: top;
+}
+
+tbody tr:last-child td {
+  border-bottom: 1px solid var(--ink);
+}
+
+.tag-pool {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent-text);
+  white-space: nowrap;
+}
+
+.tag-byok {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent-2-text);
+  white-space: nowrap;
+}
+
+/* Domain Workflow Blueprints (Asymmetric Split + Open Hairline Rows) */
+.domain-block {
+  margin-top: 36px;
+  padding-top: 22px;
+  border-top: 1px solid var(--hair);
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 20px 28px;
+}
+
+.domain-head {
+  grid-column: 1 / span 4;
+}
+
+.domain-body {
+  grid-column: 5 / -1;
+}
+
+.domain-providers {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--accent-text);
+  margin-top: 6px;
+}
+
+.domain-anchor {
+  font-size: 13.5px;
+  color: var(--mute);
+  margin-top: 10px;
+}
+
+.wf-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px 28px;
+}
+
+.wf-col h4 {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink);
+  margin-bottom: 6px;
+}
+
+.wf-col p, .wf-col li {
+  font-size: 14.5px;
+  line-height: 1.54;
+}
+
+ul.steps {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+ul.steps li {
+  position: relative;
+  padding-left: 14px;
+  margin-bottom: 7px;
+  color: var(--ink2);
+}
+
+ul.steps li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 9px;
+  width: 5px;
+  height: 2px;
+  background: var(--accent);
+}
+
+.edge-note {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--hair);
+  font-size: 14px;
+  color: var(--ink2);
+}
+
+/* Open Multi-Column Columns */
+.cols-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px 28px;
+  margin-top: 20px;
+}
+
+.col-item {
+  padding-top: 14px;
+  border-top: 1px solid var(--hair);
+}
+
+/* Single Full-Bleed Band */
+.band {
+  grid-column: 1 / -1;
+  margin-top: 64px;
+  margin-inline: calc(-1 * var(--pad-x));
+  padding: 44px var(--pad-x);
+  background: var(--band-bg);
+  border-top: 1px solid var(--hair);
+  border-bottom: 1px solid var(--hair);
+}
+
+blockquote.verdict {
+  margin: 36px 0 0;
+  padding: 0 0 0 24px;
+  border-left: 3px solid var(--accent);
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: clamp(21px, 2.1vw, 27px);
+  line-height: 1.34;
+  font-weight: 600;
+  color: var(--ink);
+  max-width: 58ch;
+}
+
+@media screen and (max-width: 900px) {
+  .kpi-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .domain-head, .domain-body { grid-column: 1 / -1; }
+  .cols-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media screen and (max-width: 640px) {
+  .kpi-strip, .wf-grid, .cols-3 { grid-template-columns: 1fr; }
+}
+
+@media print {
+  @page { size: A4; margin: 12mm 8mm; background: var(--paper, #fff); }
+  :root { --pad-x: 4mm; }
+  html, body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { margin: 0 !important; padding: 0 var(--pad-x) !important; }
+  *:not(.img-wrap) { overflow: visible !important; }
+  * { white-space: normal !important; }
+  section, .sec, .sec-s { margin-top: 32px !important; }
+  table { display: table !important; width: 100% !important; max-width: 100% !important; table-layout: auto !important; border-collapse: collapse; font-size: 12px; }
+  thead { display: table-header-group; }
+  tfoot { display: table-row-group; }
+  th, td { overflow-wrap: break-word; padding: 6px 8px !important; }
+  img, svg { max-width: 100% !important; max-height: 185mm; height: auto; }
+  pre, code { white-space: pre-wrap !important; overflow-wrap: break-word; }
+  tr, li, dt, dd, img, svg, figure, blockquote, pre, article, section > div > div, section > div:has(> h2:last-child, > h3:last-child) { break-inside: avoid; }
+  .kpi-strip, .wf-grid, .cols-3, .domain-block { break-inside: avoid; }
+  h1, h2, h3, h4, h5, h6, dt, :first-child:has(+ h2, + h3, + h4) { break-after: avoid; break-inside: avoid; }
+  p { orphans: 3; widows: 3; }
+  main > :last-child, section:last-child, ol:last-child, ul:last-child, li:last-child { margin-bottom: 0 !important; }
+}
+</style>
+</head>
+<body>
+<main>
+
+  <!-- HERO: ANSWER-FIRST VERDICT -->
+  <header class="span-12">
+    <h1>Ten external integration workflows power every production PFaaS deployment—and require a unified Pool vs. BYOK control plane</h1>
+    <p class="deck">
+      Architectural and UI/UX audit of external-provider workflows across <strong>Platform Admin</strong> (<code>apps/platform-admin</code>) and <strong>Prop Firm Admin</strong> (<code>apps/prop-admin</code>) as of December 17, 2026. In real prop-tech operations, 10 core capabilities—from KYC (Sumsub/Veriff) and payouts (Riseworks/Wise/crypto) to trading bridges (MT5/cTrader/TradeLocker/Rithmic), payment cascading (BridgerPay/Checkout.com), and chargeback RDR (Ethoca/Verifi)—are delegated to third-party APIs. Today the monorepo scatters these providers across 7 separate pages with inconsistent setup wizards, missing market-standard vendors (notably Riseworks, BridgerPay, DocuSign, and ComplyAdvantage), and no unified <strong>Platform Shared Pool vs. Tenant BYOK</strong> toggle.
+    </p>
+
+    <div class="kpi-strip">
+      <div class="kpi-item">
+        <div class="kpi-num">10</div>
+        <div class="kpi-desc">Distinct external integration domains spanning KYC, payouts, PSPs, chargebacks, bridges, e-sign, comms, CRM, attribution, and infra</div>
+      </div>
+      <div class="kpi-item">
+        <div class="kpi-num ind">2-Tier</div>
+        <div class="kpi-desc">PFaaS ownership model: Platform-Managed Shared Pool (wholesale pass-through) vs. Tenant BYOK (direct firm credentials)</div>
+      </div>
+      <div class="kpi-item">
+        <div class="kpi-num alt">5-Step</div>
+        <div class="kpi-desc">Canonical integration UX required across all domains: Mode &amp; Vendor → Auth Vault → Webhook Verify → Routing/Fallback → Live Dry-Run</div>
+      </div>
+      <div class="kpi-item">
+        <div class="kpi-num">6</div>
+        <div class="kpi-desc">Critical industry-standard integration UX gaps in the current repo (Riseworks, PSP orchestration, live webhook harness, Discord/Zendesk)</div>
+      </div>
+    </div>
+  </header>
+
+  <!-- SECTION 1: TWO-TIER PFAAS CONTROL PLANE DIAGRAM -->
+  <section class="span-12 sec-first">
+    <div class="measure">
+      <h2>Why PFaaS integrations require a two-tier control plane between Platform Admin and Prop Admin</h2>
+      <p>
+        Single-tenant prop firms wire API keys directly into their own back office. A multi-tenant <strong>Prop Firm as a Service (PFaaS)</strong> platform cannot work that way: new prop firms want turnkey, 1-click activation using the platform's pre-negotiated wholesale accounts (<strong>Platform Shared Pool</strong>—where the platform bills per-check or per-seat markup), while enterprise firms with existing contracts demand <strong>Bring Your Own Key (BYOK)</strong> isolation for their own Sumsub, Riseworks, Checkout.com, or MT5 servers.
+      </p>
+      <p>
+        Designing both dashboards around one shared control plane prevents the fragmentation currently visible in the monorepo—where <code>provider-pool-page.tsx</code>, <code>provider-registry-page.tsx</code>, <code>integrations-page.tsx</code>, <code>kyc-providers-page.tsx</code>, and <code>add-connector-wizard.tsx</code> each invent different connection flows.
+      </p>
+    </div>
+
+    <figure>
+      <div class="fig-title">Platform Admin governs wholesale pools and circuit breakers while Prop Admin controls routing, fallback, and BYOK vaults</div>
+      <svg viewBox="0 0 720 385" width="100%" role="img" aria-label="Two-tier PFaaS external integration architecture diagram connecting Platform Admin, Prop Firm Admin, External Vendors, and Trader Runtime">
+        <defs>
+          <marker id="arr-teal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#0F766E"/>
+          </marker>
+          <marker id="arr-ind" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#4338CA"/>
+          </marker>
+        </defs>
+
+        <!-- Tier 1: Platform Admin -->
+        <line x1="20" y1="30" x2="700" y2="30" stroke="#0F172A" stroke-width="2"/>
+        <text x="20" y="20" font-family="Space Grotesk, sans-serif" font-size="14" font-weight="700" fill="#0F172A">TIER 1 · PLATFORM ADMIN (Wholesale Contracts, Governance &amp; Ingress)</text>
+
+        <rect x="20" y="44" width="155" height="58" fill="#F0FDFA" stroke="#0F766E" stroke-width="1.5"/>
+        <text x="97" y="68" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="13" font-weight="600" fill="#115E59">Provider Registry</text>
+        <text x="97" y="87" text-anchor="middle" font-family="IBM Plex Mono, sans-serif" font-size="12" fill="#334155">adapters &amp; schemas</text>
+
+        <rect x="195" y="44" width="155" height="58" fill="#F0FDFA" stroke="#0F766E" stroke-width="1.5"/>
+        <text x="272" y="68" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="13" font-weight="600" fill="#115E59">Shared Pool Vault</text>
+        <text x="272" y="87" text-anchor="middle" font-family="IBM Plex Mono, sans-serif" font-size="12" fill="#334155">master keys &amp; markup</text>
+
+        <rect x="370" y="44" width="155" height="58" fill="#F0FDFA" stroke="#0F766E" stroke-width="1.5"/>
+        <text x="447" y="68" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="13" font-weight="600" fill="#115E59">Webhook Ingress</text>
+        <text x="447" y="87" text-anchor="middle" font-family="IBM Plex Mono, sans-serif" font-size="12" fill="#334155">HMAC verify &amp; DLQ</text>
+
+        <rect x="545" y="44" width="155" height="58" fill="#F0FDFA" stroke="#0F766E" stroke-width="1.5"/>
+        <text x="622" y="68" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="13" font-weight="600" fill="#115E59">SLA &amp; Kill Switch</text>
+        <text x="622" y="87" text-anchor="middle" font-family="IBM Plex Mono, sans-serif" font-size="12" fill="#334155">circuit breakers</text>
+
+        <!-- Tier 2: Prop Firm Admin -->
+        <line x1="20" y1="158" x2="700" y2="158" stroke="#0F172A" stroke-width="2"/>
+        <text x="20" y="148" font-family="Space Grotesk, sans-serif" font-size="14" font-weight="700" fill="#0F172A">TIER 2 · PROP FIRM ADMIN (Mode Selection, Routing &amp; Operations)</text>
+
+        <rect x="20" y="172" width="155" height="58" fill="#EEF2FF" stroke="#4338CA" stroke-width="1.5"/>
+        <text x="97" y="196" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="13" font-weight="600" fill="#3730A3">Pool vs. BYOK</text>
+        <text x="97" y="215" text-anchor="middle" font-family="IBM Plex Mono, sans-serif" font-size="12" fill="#334155">1-click or own key</text>
+
+        <rect x="195" y="172" width="155" height="58" fill="#EEF2FF" stroke="#4338CA" stroke-width="1.5"/>
+        <text x="272" y="196" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="13" font-weight="600" fill="#3730A3">Waterfall Routing</text>
+        <text x="272" y="215" text-anchor="middle" font-family="IBM Plex Mono, sans-serif" font-size="12" fill="#334155">geo / BIN / fallback</text>
+
+        <rect x="370" y="172" width="155" height="58" fill="#EEF2FF" stroke="#4338CA" stroke-width="1.5"/>
+        <text x="447" y="196" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="13" font-weight="600" fill="#3730A3">Sandbox Dry-Run</text>
+        <text x="447" y="215" text-anchor="middle" font-family="IBM Plex Mono, sans-serif" font-size="12" fill="#334155">live ping &amp; payload</text>
+
+        <rect x="545" y="172" width="155" height="58" fill="#EEF2FF" stroke="#4338CA" stroke-width="1.5"/>
+        <text x="622" y="196" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="13" font-weight="600" fill="#3730A3">Ops Queues</text>
+        <text x="622" y="215" text-anchor="middle" font-family="IBM Plex Mono, sans-serif" font-size="12" fill="#334155">KYC / payouts / risk</text>
+
+        <!-- Tier 3: External Industry Vendors -->
+        <line x1="20" y1="286" x2="700" y2="286" stroke="#0F172A" stroke-width="2"/>
+        <text x="20" y="276" font-family="Space Grotesk, sans-serif" font-size="14" font-weight="700" fill="#0F172A">EXTERNAL INDUSTRY PROVIDERS (Runtime SDKs, REST APIs &amp; Webhooks)</text>
+
+        <rect x="20" y="300" width="128" height="52" fill="#FFFFFF" stroke="#475569" stroke-width="1.5"/>
+        <text x="84" y="322" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="13" font-weight="600" fill="#0F172A">KYC / AML</text>
+        <text x="84" y="340" text-anchor="middle" font-family="IBM Plex Mono, sans-serif" font-size="12" fill="#475569">Sumsub · Veriff</text>
+
+        <rect x="160" y="300" width="128" height="52" fill="#FFFFFF" stroke="#475569" stroke-width="1.5"/>
+        <text x="224" y="322" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="13" font-weight="600" fill="#0F172A">Payouts</text>
+        <text x="224" y="340" text-anchor="middle" font-family="IBM Plex Mono, sans-serif" font-size="12" fill="#475569">Rise · Wise · USDC</text>
+
+        <rect x="300" y="300" width="128" height="52" fill="#FFFFFF" stroke="#475569" stroke-width="1.5"/>
+        <text x="364" y="322" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="13" font-weight="600" fill="#0F172A">PSPs &amp; RDR</text>
+        <text x="364" y="340" text-anchor="middle" font-family="IBM Plex Mono, sans-serif" font-size="12" fill="#475569">Bridger · Ethoca</text>
+
+        <rect x="440" y="300" width="128" height="52" fill="#FFFFFF" stroke="#475569" stroke-width="1.5"/>
+        <text x="504" y="322" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="13" font-weight="600" fill="#0F172A">Bridges</text>
+        <text x="504" y="340" text-anchor="middle" font-family="IBM Plex Mono, sans-serif" font-size="12" fill="#475569">MT5 · TradeLocker</text>
+
+        <rect x="580" y="300" width="120" height="52" fill="#FFFFFF" stroke="#475569" stroke-width="1.5"/>
+        <text x="640" y="322" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="13" font-weight="600" fill="#0F172A">Docs &amp; Comms</text>
+        <text x="640" y="340" text-anchor="middle" font-family="IBM Plex Mono, sans-serif" font-size="12" fill="#475569">DocuSign · Discord</text>
+
+        <!-- Vertical connectors -->
+        <line x1="97" y1="102" x2="97" y2="168" stroke="#0F766E" stroke-width="1.6" marker-end="url(#arr-teal)"/>
+        <line x1="272" y1="102" x2="272" y2="168" stroke="#0F766E" stroke-width="1.6" marker-end="url(#arr-teal)"/>
+        <line x1="447" y1="102" x2="447" y2="168" stroke="#0F766E" stroke-width="1.6" marker-end="url(#arr-teal)" marker-start="url(#arr-teal)"/>
+        <line x1="622" y1="102" x2="622" y2="168" stroke="#0F766E" stroke-width="1.6" marker-end="url(#arr-teal)"/>
+
+        <line x1="97" y1="230" x2="97" y2="296" stroke="#4338CA" stroke-width="1.6" marker-end="url(#arr-ind)"/>
+        <line x1="272" y1="230" x2="272" y2="296" stroke="#4338CA" stroke-width="1.6" marker-end="url(#arr-ind)"/>
+        <line x1="447" y1="230" x2="447" y2="296" stroke="#4338CA" stroke-width="1.6" marker-end="url(#arr-ind)" marker-start="url(#arr-ind)"/>
+        <line x1="622" y1="230" x2="622" y2="296" stroke="#4338CA" stroke-width="1.6" marker-end="url(#arr-ind)" marker-start="url(#arr-ind)"/>
+      </svg>
+      <figcaption>Control-plane separation synthesized from <code>apps/platform-admin/src/modules/super-admin/provider-pool-page.tsx</code>, <code>provider-registry-page.tsx</code>, and <code>apps/prop-admin/src/modules/integrations/</code>.</figcaption>
+    </figure>
+  </section>
+
+  <!-- SECTION 2: MASTER 10-DOMAIN MAP (TABLE 1 OF 3) -->
+  <section class="span-12 sec-s">
+    <div class="measure">
+      <h2>Master catalog of all 10 external integration domains in the monorepo</h2>
+      <p>
+        Auditing every catalog, store, and settings module across both admin apps identifies 10 functional areas that rely on external SaaS/financial APIs. Several domains (KYC, checkout methods, marketing connectors) already have rich scaffolding, while high-impact prop-firm standards (Riseworks payouts, BridgerPay cascading, DocuSign e-sign, Ethoca/Verifi RDR, and Discord/Zendesk runtime widgets) are either missing or represented only as static stubs.
+      </p>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th># &amp; Integration Domain</th>
+            <th>Mode</th>
+            <th>Current Repo Anchor (Platform / Prop Admin)</th>
+            <th>Industry-Standard Providers</th>
+            <th>Key UX / Coverage Gap Today</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>1. KYC, KYB &amp; AML Screening</strong></td>
+            <td class="tag-pool">Pool + BYOK</td>
+            <td><code>provider-registry</code>, <code>platform-kyb-status</code> / <code>kyc-providers-page.tsx</code>, <code>screening-manager</code></td>
+            <td>Sumsub, Veriff, Persona, Onfido, ComplyAdvantage, Chainalysis</td>
+            <td>Prop Admin has 7-vendor geo waterfall, but lacks Sumsub/Veriff WebSDK level mapping, webhook signature tester, and live KYB-to-Sumsub automation in Platform Admin.</td>
+          </tr>
+          <tr>
+            <td><strong>2. Trader Payout Rails</strong></td>
+            <td class="tag-pool">Pool + BYOK</td>
+            <td><code>payout-operations</code>, <code>provider-pool</code> / <code>payout-provider-status</code>, <code>enhanced-withdrawals</code></td>
+            <td><strong>Rise (Riseworks)</strong>, Plane, Deel, Wise Business, Confirmo, NOWPayments, Match2Pay, Fireblocks</td>
+            <td><strong>Riseworks (the #1 prop firm payout rail) is completely absent</strong>; no prefunded treasury balance monitor, Rise invite-status tracker, or batch disbursement preview.</td>
+          </tr>
+          <tr>
+            <td><strong>3. Checkout PSPs &amp; Orchestration</strong></td>
+            <td class="tag-byok">BYOK + Pool</td>
+            <td><code>tenant-checkout-methods</code> / <code>checkout-payment-methods</code>, <code>chargeback-defense</code></td>
+            <td>BridgerPay, Praxis Cashier, Primer, Checkout.com, Stripe, Adyen, Nuvei, Coinbase Commerce</td>
+            <td>Checkout methods toggle per-tenant exists, but lacks a visual Payment Orchestration / BIN-level smart cascading router and 3DS2 frictionless/challenge rule editor.</td>
+          </tr>
+          <tr>
+            <td><strong>4. Chargeback RDR &amp; Pre-Checkout Fraud</strong></td>
+            <td class="tag-byok">BYOK + Pool</td>
+            <td><code>abuse-signals</code>, <code>fraud-consortium</code> / <code>chargeback-defense</code>, <code>vpn-proxy-detection</code></td>
+            <td>Ethoca (Mastercard), Verifi RDR/CDRN (Visa), SEON, Sift, Fingerprint, MaxMind</td>
+            <td><code>chargeback-defense-page.tsx</code> models alerts &amp; representment, but lacks the Ethoca/Verifi descriptor-enrollment wizard and SEON/Fingerprint pre-checkout risk-score threshold slider.</td>
+          </tr>
+          <tr>
+            <td><strong>5. Trading Platforms, Bridges &amp; Futures Feeds</strong></td>
+            <td class="tag-pool">Pool + BYOK</td>
+            <td><code>broker-servers</code>, <code>broker-sharding</code>, <code>bridge-sync-log</code> / <code>bridge-infrastructure</code>, <code>instrument-specs</code></td>
+            <td>MT5 Manager API, MetaApi, cTrader, TradeLocker, Match-Trader, DXtrade; Rithmic, Tradovate, ProjectX; oneZero, PrimeXM</td>
+            <td>Missing visual Group-to-Challenge mapping wizard, live MT5/TradeLocker socket health telemetry, and Futures exchange data-feed license seat sync (CME/Rithmic).</td>
+          </tr>
+          <tr>
+            <td><strong>6. Contract E-Sign &amp; Tax Filing</strong></td>
+            <td class="tag-pool">Pool + BYOK</td>
+            <td><code>tax-currency</code> / <code>terms-policies</code> (Trader: <code>funded-agreement</code>)</td>
+            <td>DocuSign, PandaDoc, Dropbox Sign, Track1099, TaxBit, Stripe Tax</td>
+            <td>No external E-Sign provider connector screen (template ID binding, merge-field mapping, envelope status tracker) or automated IRS TIN-Match / 1099-NEC e-filing sync.</td>
+          </tr>
+          <tr>
+            <td><strong>7. Email, SMS, WhatsApp &amp; Push</strong></td>
+            <td class="tag-pool">Pool + BYOK</td>
+            <td><code>tenant-branding</code> (SMTP), <code>provider-pool</code> / <code>channel-providers</code>, <code>sending-domains</code>, <code>whatsapp-templates</code></td>
+            <td>Postmark, Resend, SendGrid, AWS SES, Twilio, Meta WhatsApp Cloud API, OneSignal, FCM/APNs</td>
+            <td>Strong foundation in marketing/branding, but lacks transactional-vs-marketing stream separation, automated failover (Postmark → SendGrid), and live DNS propagation polling.</td>
+          </tr>
+          <tr>
+            <td><strong>8. CRM, Support Desk &amp; Community Bots</strong></td>
+            <td class="tag-byok">BYOK</td>
+            <td><code>integrations-page</code> / <code>integrations/registry.ts</code>, <code>add-connector-wizard</code>, <code>support-tickets</code></td>
+            <td>Intercom, Zendesk, Crisp, HubSpot, Klaviyo, Discord Bot, Telegram Bot</td>
+            <td><code>registry.ts</code> focuses on email/CRM sync; missing Intercom/Zendesk trader-context sidebar app config and Discord/Telegram automated role-mapping (<code>Evaluation</code> → <code>Funded</code> → <code>VIP</code>).</td>
+          </tr>
+          <tr>
+            <td><strong>9. Affiliate Attribution &amp; Ad CAPI</strong></td>
+            <td class="tag-byok">BYOK</td>
+            <td><code>marketing-api-console</code> / <code>ad-accounts</code>, <code>attribution-settings</code>, <code>affiliate-link-tracking</code></td>
+            <td>Tracknow, Cellxpert, Everflow, Meta CAPI, Google Ads Enhanced Conversions, TikTok Events API, Hyros</td>
+            <td>Missing interactive S2S postback macro tester, Meta CAPI event-match-quality (EMQ) diagnostics, and automated negative/clawback postback on refund or chargeback.</td>
+          </tr>
+          <tr>
+            <td><strong>10. Enterprise SSO, KMS Vault &amp; SIEM</strong></td>
+            <td class="tag-byok">BYOK + Pool</td>
+            <td><code>security-overview</code>, <code>api-keys</code>, <code>webhooks</code> / <code>credential-vault</code>, <code>operator-security</code></td>
+            <td>Okta, Microsoft Entra ID (SAML/OIDC), AWS KMS, HashiCorp Vault, Datadog, Sentry, PagerDuty</td>
+            <td><code>credential-vault-page.tsx</code> is only 78 lines; missing SAML/OIDC IdP metadata wizard, automated 90-day key rotation alerts, and SIEM log-stream destination setup.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- SECTION 3: CANONICAL 5-STEP UX PATTERN SVG -->
+  <section class="span-12 sec-s">
+    <div class="measure">
+      <h2>The canonical 5-step integration UX pattern every connector should enforce</h2>
+      <p>
+        Across industry-leading fintech and prop-tech back offices (Stripe Connect, BridgerPay, Sumsub, Match-Trade CRM), operators should never have to guess how to connect a new vendor. Every external integration in Prop Admin—whether KYC, payouts, bridges, or CRM—should follow one deterministic <strong>5-Step Setup Wizard + Runtime Recovery Loop</strong> backed by Platform Admin's adapter registry.
+      </p>
+    </div>
+
+    <figure>
+      <div class="fig-title">Standardizing setup into five verifiable stages eliminates broken webhooks and silent credential failures</div>
+      <svg viewBox="0 0 720 265" width="100%" role="img" aria-label="Five-step horizontal integration setup workflow with runtime webhook DLQ and automatic failover feedback loop">
+        <defs>
+          <marker id="arr-s" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#0F766E"/>
+          </marker>
+          <marker id="arr-err" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#B91C1C"/>
+          </marker>
+        </defs>
+
+        <!-- 5 Stage Boxes -->
+        <rect x="16" y="34" width="124" height="84" fill="#F0FDFA" stroke="#0F766E" stroke-width="1.5"/>
+        <text x="78" y="56" text-anchor="middle" font-family="IBM Plex Mono, sans-serif" font-size="12" font-weight="600" fill="#115E59">STEP 1</text>
+        <text x="78" y="76" text-anchor="middle" font-family="Space Grotesk, sans-serif" font-size="14" font-weight="700" fill="#0F172A">Mode &amp; Vendor</text>
+        <text x="78" y="96" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="12" fill="#334155">Pool vs. BYOK</text>
+        <text x="78" y="110" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="12" fill="#334155">pricing &amp; region</text>
+
+        <rect x="158" y="34" width="124" height="84" fill="#F0FDFA" stroke="#0F766E" stroke-width="1.5"/>
+        <text x="220" y="56" text-anchor="middle" font-family="IBM Plex Mono, sans-serif" font-size="12" font-weight="600" fill="#115E59">STEP 2</text>
+        <text x="220" y="76" text-anchor="middle" font-family="Space Grotesk, sans-serif" font-size="14" font-weight="700" fill="#0F172A">Auth &amp; Vault</text>
+        <text x="220" y="96" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="12" fill="#334155">OAuth / API key</text>
+        <text x="220" y="110" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="12" fill="#334155">KMS masked</text>
+
+        <rect x="300" y="34" width="124" height="84" fill="#F0FDFA" stroke="#0F766E" stroke-width="1.5"/>
+        <text x="362" y="56" text-anchor="middle" font-family="IBM Plex Mono, sans-serif" font-size="12" font-weight="600" fill="#115E59">STEP 3</text>
+        <text x="362" y="76" text-anchor="middle" font-family="Space Grotesk, sans-serif" font-size="14" font-weight="700" fill="#0F172A">Webhook Bind</text>
+        <text x="362" y="96" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="12" fill="#334155">auto-copy URL</text>
+        <text x="362" y="110" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="12" fill="#334155">HMAC secret</text>
+
+        <rect x="442" y="34" width="124" height="84" fill="#F0FDFA" stroke="#0F766E" stroke-width="1.5"/>
+        <text x="504" y="56" text-anchor="middle" font-family="IBM Plex Mono, sans-serif" font-size="12" font-weight="600" fill="#115E59">STEP 4</text>
+        <text x="504" y="76" text-anchor="middle" font-family="Space Grotesk, sans-serif" font-size="14" font-weight="700" fill="#0F172A">Routing Rules</text>
+        <text x="504" y="96" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="12" fill="#334155">geo / tier / BIN</text>
+        <text x="504" y="110" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="12" fill="#334155">fallback order</text>
+
+        <rect x="584" y="34" width="120" height="84" fill="#EEF2FF" stroke="#4338CA" stroke-width="1.8"/>
+        <text x="644" y="56" text-anchor="middle" font-family="IBM Plex Mono, sans-serif" font-size="12" font-weight="600" fill="#3730A3">STEP 5</text>
+        <text x="644" y="76" text-anchor="middle" font-family="Space Grotesk, sans-serif" font-size="14" font-weight="700" fill="#0F172A">Test &amp; Go-Live</text>
+        <text x="644" y="96" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="12" fill="#334155">sandbox ping</text>
+        <text x="644" y="110" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="12" fill="#334155">enable live traffic</text>
+
+        <!-- Forward arrows -->
+        <line x1="140" y1="76" x2="154" y2="76" stroke="#0F766E" stroke-width="1.8" marker-end="url(#arr-s)"/>
+        <line x1="282" y1="76" x2="296" y2="76" stroke="#0F766E" stroke-width="1.8" marker-end="url(#arr-s)"/>
+        <line x1="424" y1="76" x2="438" y2="76" stroke="#0F766E" stroke-width="1.8" marker-end="url(#arr-s)"/>
+        <line x1="566" y1="76" x2="580" y2="76" stroke="#0F766E" stroke-width="1.8" marker-end="url(#arr-s)"/>
+
+        <!-- Runtime Monitoring & Failover Loop -->
+        <line x1="16" y1="158" x2="704" y2="158" stroke="#CBD5E1" stroke-width="1"/>
+        <text x="16" y="178" font-family="Space Grotesk, sans-serif" font-size="14" font-weight="700" fill="#0F172A">RUNTIME OBSERVABILITY &amp; FAILOVER LOOP</text>
+
+        <rect x="16" y="192" width="214" height="54" fill="#FFFFFF" stroke="#475569" stroke-width="1.5"/>
+        <text x="123" y="214" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="13" font-weight="600" fill="#0F172A">Live Health &amp; Latency</text>
+        <text x="123" y="233" text-anchor="middle" font-family="IBM Plex Mono, sans-serif" font-size="12" fill="#475569">p95 ms · error % · quota</text>
+
+        <rect x="252" y="192" width="214" height="54" fill="#FEF2F2" stroke="#B91C1C" stroke-width="1.5"/>
+        <text x="359" y="214" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="13" font-weight="600" fill="#991B1B">Webhook DLQ &amp; Replay</text>
+        <text x="359" y="233" text-anchor="middle" font-family="IBM Plex Mono, sans-serif" font-size="12" fill="#991B1B">payload diff · 1-click retry</text>
+
+        <rect x="488" y="192" width="216" height="54" fill="#F0FDFA" stroke="#0F766E" stroke-width="1.5"/>
+        <text x="596" y="214" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="13" font-weight="600" fill="#115E59">Auto-Failover Cascade</text>
+        <text x="596" y="233" text-anchor="middle" font-family="IBM Plex Mono, sans-serif" font-size="12" fill="#334155">switch to Fallback #1</text>
+
+        <line x1="230" y1="219" x2="248" y2="219" stroke="#B91C1C" stroke-width="1.6" marker-end="url(#arr-err)"/>
+        <line x1="466" y1="219" x2="484" y2="219" stroke="#0F766E" stroke-width="1.6" marker-end="url(#arr-s)"/>
+      </svg>
+      <figcaption>Recommended universal connector UX replacing the ad-hoc setup flows across <code>add-connector-wizard.tsx</code>, <code>kyc-providers-page.tsx</code>, and <code>integrations-page.tsx</code>.</figcaption>
+    </figure>
+  </section>
+
+  <!-- SECTION 4: COMPLETE UI/UX WORKFLOW BLUEPRINTS (ALL 10 DOMAINS) -->
+  <section class="span-12 sec-s">
+    <div class="measure">
+      <h2>Complete UI/UX workflow blueprints for all 10 external integration domains</h2>
+      <p>
+        Each blueprint below maps how industry-standard prop-firm integrations operate end-to-end across <strong>Platform Admin</strong>, <strong>Prop Firm Admin</strong>, and live runtime webhooks—grounded in real vendor APIs (Sumsub, Veriff, Riseworks, BridgerPay, Ethoca, MT5/TradeLocker/Rithmic, DocuSign, Postmark, Intercom/Discord, and Tracknow/Meta CAPI).
+      </p>
+    </div>
+
+    <!-- DOMAIN 1: KYC / KYB / AML -->
+    <div class="domain-block">
+      <div class="domain-head">
+        <h3>1. KYC, KYB &amp; AML Screening</h3>
+        <div class="domain-providers">Sumsub · Veriff · Persona · Onfido · ComplyAdvantage · Chainalysis</div>
+        <div class="domain-anchor">Repo: <code>provider-registry</code>, <code>platform-kyb-status</code>, <code>kyc-providers-page.tsx</code>, <code>kyc-pages.tsx</code></div>
+      </div>
+      <div class="domain-body">
+        <div class="wf-grid">
+          <div class="wf-col">
+            <h4>Platform Admin UI/UX</h4>
+            <ul class="steps">
+              <li><strong>Master Pool Onboarding:</strong> Connect wholesale Sumsub/Veriff master accounts, configure sub-tenant isolation (Sumsub <code>levelName</code> prefixes per tenant), and set per-verification COGS + markup (e.g., $1.10 cost → $1.85 billed).</li>
+              <li><strong>Applicant KYB Automation:</strong> Wire <code>/apply</code> directly to Sumsub KYB / Persona Business so corporate registry, UBO screening, and director liveness run automatically before human review in <code>platform-kyb-status</code>.</li>
+              <li><strong>Global Sanctions &amp; Circuit Breaker:</strong> Push mandatory OFAC/EU/UN restricted-country blocks down to all tenants and auto-reroute traffic if a vendor's p95 latency exceeds 15s.</li>
+            </ul>
+          </div>
+          <div class="wf-col">
+            <h4>Prop Firm Admin UI/UX</h4>
+            <ul class="steps">
+              <li><strong>Mode &amp; Level Mapping:</strong> Toggle <em>Platform Shared Pool</em> or paste BYOK credentials (Sumsub App Token + Secret Key, Veriff API Key + Shared Secret). Map internal gates (<em>Pre-Funding KYC</em>, <em>First Payout PoA</em>, <em>High-Value $10K+ EDD</em>) to vendor verification levels.</li>
+              <li><strong>Country &amp; Cost Waterfall:</strong> Drag-and-drop Primary → Fallback #1 → Fallback #2 per country (e.g., Veriff for US/EU, Sumsub for APAC/MENA, Prembly for Nigeria) with automatic retry on vendor timeout.</li>
+              <li><strong>Reviewer Queue Sync:</strong> Embed vendor artifact links (ID front/back, liveness score, AML hit breakdown) directly in <code>kyc-pages.tsx</code> with 1-click "Request Resubmission" triggering a fresh WebSDK link.</li>
+            </ul>
+          </div>
+        </div>
+        <div class="edge-note"><strong>Industry Runtime &amp; Edge Cases:</strong> Trader clicks "Verify Identity" → backend mints short-lived Sumsub/Veriff WebSDK token → vendor fires webhook (<code>applicantReviewed</code>). Must distinguish <code>GREEN</code> (auto-approve), <code>RED + RETRY</code> (prompt trader to re-upload blurry PoA without locking account), and <code>RED + FINAL</code> (forged document/sanctions → auto-escalate to AML queue + publish salted hash to Fraud Consortium).</div>
+      </div>
+    </div>
+
+    <!-- DOMAIN 2: PAYOUT RAILS -->
+    <div class="domain-block">
+      <div class="domain-head">
+        <h3>2. Trader Payout Rails &amp; Treasury</h3>
+        <div class="domain-providers">Rise (Riseworks) · Plane · Deel · Wise Business · Confirmo · NOWPayments · Match2Pay · Fireblocks</div>
+        <div class="domain-anchor">Repo: <code>payout-operations</code>, <code>provider-pool</code>, <code>payout-provider-status</code>, <code>enhanced-withdrawals</code></div>
+      </div>
+      <div class="domain-body">
+        <div class="wf-grid">
+          <div class="wf-col">
+            <h4>Platform Admin UI/UX</h4>
+            <ul class="steps">
+              <li><strong>Rail Catalog &amp; Compliance Caps:</strong> Enable/disable payout rails per jurisdiction (e.g., disallow direct crypto in restricted regions, require Riseworks for payouts &gt; $2,000) and monitor cross-tenant rail uptime in <code>payout-provider-health-board</code>.</li>
+              <li><strong>Treasury &amp; FX Exposure:</strong> Track aggregate pending payout liability across currencies (USD, EUR, GBP, USDC/USDT) in <code>payout-currency-exposure</code> with low-balance alerts.</li>
+            </ul>
+          </div>
+          <div class="wf-col">
+            <h4>Prop Firm Admin UI/UX</h4>
+            <ul class="steps">
+              <li><strong>Riseworks Onboarding &amp; Sync:</strong> Connect Riseworks Company ID + API Key + Webhook Secret. Show live <strong>Prefunded Treasury Balance</strong> widget (e.g., "$184,200 available in Rise Escrow") directly inside <code>enhanced-withdrawals</code> so Finance never approves a batch that will bounce.</li>
+              <li><strong>Batch Approval &amp; Smart Rail Routing:</strong> Auto-route payouts &lt; $1,000 to instant USDC/Confirmo and ≥ $1,000 to Riseworks/Wise; require four-eyes 2FA confirmation before dispatching batch API calls.</li>
+              <li><strong>Exception Triage:</strong> Dedicated <code>failed-payouts-queue</code> surfacing vendor error codes (<code>rise_invite_unaccepted</code>, <code>beneficiary_name_mismatch</code>, <code>chain_congestion</code>) with 1-click "Re-send Rise Invite" or "Switch Rail &amp; Retry".</li>
+            </ul>
+          </div>
+        </div>
+        <div class="edge-note"><strong>Industry Runtime &amp; Edge Cases:</strong> On first Riseworks payout, Prop Admin fires an API invite → Trader creates/links RiseID and completes Rise's independent contractor onboarding → webhook <code>contractor.onboarded</code> unlocks disbursement. Payout state machine must track <code>approved → awaiting_rise_invite → batch_dispatched → settled</code> (not just paid/rejected).</div>
+      </div>
+    </div>
+
+    <!-- DOMAIN 3: CHECKOUT PSPs & ORCHESTRATION -->
+    <div class="domain-block">
+      <div class="domain-head">
+        <h3>3. Checkout PSPs &amp; Smart Cascading</h3>
+        <div class="domain-providers">BridgerPay · Praxis Cashier · Primer · Checkout.com · Stripe · Adyen · Nuvei · Coinbase Commerce</div>
+        <div class="domain-anchor">Repo: <code>tenant-checkout-methods</code>, <code>checkout-payment-methods.ts</code>, <code>chargeback-defense</code></div>
+      </div>
+      <div class="domain-body">
+        <div class="wf-grid">
+          <div class="wf-col">
+            <h4>Platform Admin UI/UX</h4>
+            <ul class="steps">
+              <li><strong>Preset Stacks &amp; Access Approvals:</strong> Maintain curated stacks (<em>Global Standard</em>, <em>EU/UK Regulated</em>, <em>Crypto-First</em>) and review tenant requests to unlock high-risk card MIDs in <code>tenant-checkout-methods</code>.</li>
+              <li><strong>Hosted Cashier Abstraction:</strong> Enforce tokenized card entry (Stripe Elements / Checkout Frames / BridgerPay Embedded Cashier) so neither Platform Admin nor Prop Admin ever touches raw PAN/CVV (PCI-DSS SAQ-A).</li>
+            </ul>
+          </div>
+          <div class="wf-col">
+            <h4>Prop Firm Admin UI/UX</h4>
+            <ul class="steps">
+              <li><strong>MID &amp; Cascading Rule Builder:</strong> Connect multiple card MIDs (Primary Checkout.com, Secondary Nuvei, Tertiary NMI) + Crypto (Confirmo/NOWPayments) + Local APMs (PIX, SEPA, UPI). Define routing by <strong>Card BIN, Country, Currency, and Ticket Size</strong>.</li>
+              <li><strong>Soft-Decline Auto-Cascade:</strong> Toggle automatic invisible retry on soft declines (<code>do_not_honor</code>, <code>processor_timeout</code>) to MID #2 within 1.5s while never cascading hard declines (<code>stolen_card</code>, <code>fraud_suspected</code>).</li>
+              <li><strong>Approval-Rate Telemetry:</strong> Live dashboard comparing acceptance rate %, 3DS2 challenge drop-off, and effective MDR fee across every connected MID.</li>
+            </ul>
+          </div>
+        </div>
+        <div class="edge-note"><strong>Industry Runtime &amp; Edge Cases:</strong> Crypto payments require handling <strong>underpayments, overpayments, and late confirmations</strong> (tx confirmed after 15-min quote expiry) via a "Crypto Partial-Payment Triage" queue rather than silently failing the trader's challenge purchase.</div>
+      </div>
+    </div>
+
+    <!-- DOMAIN 4: CHARGEBACK RDR & PRE-CHECKOUT FRAUD -->
+    <div class="domain-block">
+      <div class="domain-head">
+        <h3>4. Chargeback RDR &amp; Pre-Checkout Fraud</h3>
+        <div class="domain-providers">Ethoca (Mastercard) · Verifi RDR / CDRN (Visa) · Chargebacks911 · SEON · Sift · Fingerprint</div>
+        <div class="domain-anchor">Repo: <code>abuse-signals</code>, <code>fraud-consortium</code>, <code>chargeback-defense-page.tsx</code>, <code>vpn-proxy-detection</code></div>
+      </div>
+      <div class="domain-body">
+        <div class="wf-grid">
+          <div class="wf-col">
+            <h4>Platform Admin UI/UX</h4>
+            <ul class="steps">
+              <li><strong>Fleet VAMP / ECP Ratio Guardrail:</strong> Monitor every tenant's rolling 30-day chargeback ratio against Visa's VAMP (0.9% warning / 1.5% enforcement) and auto-throttle card checkout if a firm breaches threshold.</li>
+              <li><strong>Cross-Tenant Consortium Feed:</strong> Ingest verified chargeback BINs, device hashes, and emails from opted-in tenants into <code>fraud-consortium-page.tsx</code>.</li>
+            </ul>
+          </div>
+          <div class="wf-col">
+            <h4>Prop Firm Admin UI/UX</h4>
+            <ul class="steps">
+              <li><strong>Ethoca / Verifi Descriptor Enrollment:</strong> Register billing descriptors and MIDs inside <code>chargeback-defense</code>; configure <strong>RDR Auto-Refund Rules</strong> (e.g., auto-refund any dispute alert ≤ $250 within 24h to prevent a formal chargeback strike).</li>
+              <li><strong>1-Click Representment &amp; Kill Switch:</strong> For high-ticket disputes, auto-compile PDF evidence (Sumsub KYC receipt + checkout IP/device hash + signed T&amp;C timestamp + MT5/TradeLocker trade execution log proving service delivery) and auto-breach/ban all active accounts of the disputing trader.</li>
+              <li><strong>Pre-Checkout Scoring (SEON/Fingerprint):</strong> Configure risk-score thresholds (0–40 allow, 41–75 force 3DS2/KYC-first, 76–100 block checkout).</li>
+            </ul>
+          </div>
+        </div>
+        <div class="edge-note"><strong>Industry Runtime &amp; Edge Cases:</strong> Friendly fraud ("I failed my challenge so I disputed the card charge") is the #1 existential threat to prop firms. RDR webhooks must resolve inside the 24-hour Ethoca window, and auto-refunds must trigger an immediate negative affiliate commission clawback.</div>
+      </div>
+    </div>
+
+    <!-- DOMAIN 5: TRADING PLATFORMS, BRIDGES & FUTURES -->
+    <div class="domain-block">
+      <div class="domain-head">
+        <h3>5. Trading Platforms, Bridges &amp; Futures Feeds</h3>
+        <div class="domain-providers">MT5 Manager API · MetaApi · cTrader · TradeLocker · Match-Trader · DXtrade · Rithmic · Tradovate · ProjectX · oneZero · PrimeXM</div>
+        <div class="domain-anchor">Repo: <code>broker-servers</code>, <code>broker-sharding</code>, <code>bridge-sync-log</code>, <code>bridge-infrastructure</code>, <code>instrument-specs</code></div>
+      </div>
+      <div class="domain-body">
+        <div class="wf-grid">
+          <div class="wf-col">
+            <h4>Platform Admin UI/UX</h4>
+            <ul class="steps">
+              <li><strong>Server Pool &amp; Login-Range Allocation:</strong> Provision shared/dedicated MT5, cTrader, TradeLocker, and Match-Trader servers in <code>broker-sharding-page.tsx</code>, allocate non-overlapping login ranges per tenant, and rotate encrypted Manager API credentials.</li>
+              <li><strong>Bridge Heartbeat &amp; Tick Lag Monitor:</strong> Real-time socket connection indicator, tick-ingestion lag (ms), and automated reconnect/alerting in <code>bridge-sync-log</code>.</li>
+            </ul>
+          </div>
+          <div class="wf-col">
+            <h4>Prop Firm Admin UI/UX</h4>
+            <ul class="steps">
+              <li><strong>Group-to-Challenge Mapping:</strong> Map each Challenge Tier (e.g., <em>$100K 2-Step Evaluation</em>, <em>$100K Funded</em>, <em>$100K Islamic Swap-Free</em>) to exact broker server groups, leverage profiles, and spread/commission templates in <code>instrument-specs</code>.</li>
+              <li><strong>Automated Risk Actions:</strong> Configure real-time bridge commands on hard breach: <code>cancel_pending_orders → close_all_positions → set_read_only → disable_login</code> with sub-second execution audit logs.</li>
+              <li><strong>LP Hedging &amp; Futures Seats:</strong> Bind A-Book cohorts in <code>firm-exposure</code> to oneZero/PrimeXM LP routes, and sync Rithmic/Tradovate CME Non-Professional data-feed seats per active Futures trader.</li>
+            </ul>
+          </div>
+        </div>
+        <div class="edge-note"><strong>Industry Runtime &amp; Edge Cases:</strong> Account creation on checkout must be <strong>strictly idempotent</strong> (keyed by <code>order_id</code>) so webhook retries never mint duplicate $100K trading logins. Daily drawdown resets must honor broker server timezone rollover (typically 00:00 EET/Server Time or 17:00 EST for Futures).</div>
+      </div>
+    </div>
+
+    <!-- DOMAIN 6: CONTRACT E-SIGN & TAX -->
+    <div class="domain-block">
+      <div class="domain-head">
+        <h3>6. Contract E-Signature &amp; Tax Filing</h3>
+        <div class="domain-providers">DocuSign · PandaDoc · Dropbox Sign · Track1099 · TaxBit · Stripe Tax</div>
+        <div class="domain-anchor">Repo: <code>tax-currency</code>, <code>terms-policies</code> (Trader: <code>funded-agreement-page.tsx</code>)</div>
+      </div>
+      <div class="domain-body">
+        <div class="wf-grid">
+          <div class="wf-col">
+            <h4>Platform Admin UI/UX</h4>
+            <ul class="steps">
+              <li><strong>Master E-Sign Pool &amp; Envelope Metering:</strong> Provide turnkey DocuSign/Dropbox Sign envelopes billed per signature, plus global legal template starters (Independent Contractor Agreement, NDA, Live Capital Addendum).</li>
+              <li><strong>Global Tax Engine:</strong> Configure VAT/GST/Sales Tax rules by buyer jurisdiction (Stripe Tax / Avalara) for challenge checkout invoices.</li>
+            </ul>
+          </div>
+          <div class="wf-col">
+            <h4>Prop Firm Admin UI/UX</h4>
+            <ul class="steps">
+              <li><strong>Template &amp; Merge-Field Mapper:</strong> Paste DocuSign/PandaDoc Template ID, map platform tokens (<code>{{trader_full_name}}</code>, <code>{{kyc_address}}</code>, <code>{{account_size}}</code>, <code>{{profit_split}}</code>), and preview rendered PDF before publishing.</li>
+              <li><strong>Envelope Lifecycle Tracker:</strong> View <code>sent → viewed → completed → voided</code> status per funded trader with 1-click "Void &amp; Re-send" if a trader's legal name changes after KYC.</li>
+              <li><strong>IRS TIN-Match &amp; 1099-NEC Export:</strong> Validate US W-9 TINs via Track1099 API, track 3-year W-8BEN expiry alerts for non-US traders, and trigger one-click year-end 1099-NEC e-filing for traders paid ≥ $600.</li>
+            </ul>
+          </div>
+        </div>
+        <div class="edge-note"><strong>Industry Runtime &amp; Edge Cases:</strong> Embedded signing inside Trader's <code>/funded-agreement</code> reduces drop-off by ~40% vs. email-only links. Webhook <code>envelope.completed</code> must atomically store the tamper-evident Certificate of Completion PDF and release funded trading credentials.</div>
+      </div>
+    </div>
+
+    <!-- DOMAIN 7: EMAIL, SMS, WHATSAPP & PUSH -->
+    <div class="domain-block">
+      <div class="domain-head">
+        <h3>7. Transactional Email, SMS, WhatsApp &amp; Push</h3>
+        <div class="domain-providers">Postmark · Resend · SendGrid · AWS SES · Twilio · Meta WhatsApp Cloud · OneSignal · FCM / APNs</div>
+        <div class="domain-anchor">Repo: <code>tenant-branding</code> (SMTP), <code>provider-pool</code>, <code>channel-providers</code>, <code>sending-domains</code>, <code>whatsapp-templates</code></div>
+      </div>
+      <div class="domain-body">
+        <div class="wf-grid">
+          <div class="wf-col">
+            <h4>Platform Admin UI/UX</h4>
+            <ul class="steps">
+              <li><strong>Shared IP Pools &amp; Reputation Guard:</strong> Isolate transactional streams (2FA, credentials, breach alerts via Postmark/Resend) from bulk marketing blasts (SendGrid/SES) so one noisy tenant never blacklists another's login OTPs.</li>
+              <li><strong>Mobile Push Certs:</strong> Manage tenant APNs (.p8) and FCM service-account JSON inside <code>mobile-releases-page.tsx</code>.</li>
+            </ul>
+          </div>
+          <div class="wf-col">
+            <h4>Prop Firm Admin UI/UX</h4>
+            <ul class="steps">
+              <li><strong>Guided DNS Verification Wizard:</strong> Display exact SPF, DKIM, DMARC, and Return-Path CNAME records with 1-click copy and live DNS polling badges (<code>Pending → Verified</code>).</li>
+              <li><strong>Failover &amp; Suppression Sync:</strong> Configure Primary (Postmark) + Fallback (SendGrid) for critical trading alerts; automatically sync hard bounces and spam complaints into <code>bounce-queue-page.tsx</code> and Trader's <code>/comms-history</code>.</li>
+            </ul>
+          </div>
+        </div>
+        <div class="edge-note"><strong>Industry Runtime &amp; Edge Cases:</strong> WhatsApp Business templates require Meta pre-approval (Utility vs. Marketing categories)—the UI must poll Meta template status (<code>PENDING → APPROVED / REJECTED</code>) before allowing campaign activation.</div>
+      </div>
+    </div>
+
+    <!-- DOMAIN 8: CRM, HELPDESK & COMMUNITY BOTS -->
+    <div class="domain-block">
+      <div class="domain-head">
+        <h3>8. CRM, Support Desk &amp; Community Bots</h3>
+        <div class="domain-providers">Intercom · Zendesk · Crisp · HubSpot · Klaviyo · Discord OAuth/Bot · Telegram Bot</div>
+        <div class="domain-anchor">Repo: <code>integrations-page</code>, <code>integrations/registry.ts</code>, <code>add-connector-wizard</code>, <code>support-tickets</code></div>
+      </div>
+      <div class="domain-body">
+        <div class="wf-grid">
+          <div class="wf-col">
+            <h4>Platform Admin UI/UX</h4>
+            <ul class="steps">
+              <li><strong>Official App Store Connectors:</strong> Publish verified OAuth apps for HubSpot, Intercom, and Zendesk so tenants connect via 1-click OAuth instead of fragile manual API keys.</li>
+              <li><strong>Rate-Limit &amp; Sync Governance:</strong> Cap CRM contact-sync frequency per plan tier to prevent webhook storms during large competitions.</li>
+            </ul>
+          </div>
+          <div class="wf-col">
+            <h4>Prop Firm Admin UI/UX</h4>
+            <ul class="steps">
+              <li><strong>Support Sidebar Context Widget:</strong> Configure Intercom/Zendesk Canvas App so support agents immediately see the trader's active logins, equity/drawdown %, last breach reason, and payout status inside the chat window without switching tabs.</li>
+              <li><strong>Discord &amp; Telegram Role-Sync Matrix:</strong> Connect Discord Guild ID + Bot Token and map lifecycle stages to Discord roles (e.g., <code>account.funded → @Funded-Trader</code>, <code>payout.paid → @Verified-Payout</code>, <code>trader.suspended → revoke all</code>).</li>
+              <li><strong>Abandoned Checkout Trigger:</strong> Stream checkout-abandon events directly to Klaviyo/HubSpot with dynamic recovery coupon links.</li>
+            </ul>
+          </div>
+        </div>
+        <div class="edge-note"><strong>Industry Runtime &amp; Edge Cases:</strong> Prop firm communities live on Discord. Automated role revocation on chargeback/ban and instant <code>#payout-proof</code> webhook announcements (posting anonymized certificate cards) are major trust and retention drivers.</div>
+      </div>
+    </div>
+
+    <!-- DOMAIN 9: AFFILIATE ATTRIBUTION & AD CAPI -->
+    <div class="domain-block">
+      <div class="domain-head">
+        <h3>9. Affiliate Attribution, S2S Postbacks &amp; Ad CAPI</h3>
+        <div class="domain-providers">Tracknow · Cellxpert · Everflow · Meta CAPI · Google Ads Enhanced Conversions · TikTok Events API · Hyros</div>
+        <div class="domain-anchor">Repo: <code>marketing-api-console</code>, <code>ad-accounts</code>, <code>attribution-settings</code>, <code>affiliate-link-tracking</code>, <code>partner-portal</code></div>
+      </div>
+      <div class="domain-body">
+        <div class="wf-grid">
+          <div class="wf-col">
+            <h4>Platform Admin UI/UX</h4>
+            <ul class="steps">
+              <li><strong>Server-Side Event Pipeline:</strong> Relay verified checkout conversion events server-to-server (avoiding iOS/ad-blocker pixel loss) with SHA-256 hashed PII matching Meta CAPI &amp; Google Enhanced Conversion specs.</li>
+              <li><strong>Webhook Reliability:</strong> Track S2S postback delivery success across external affiliate networks with automatic exponential backoff.</li>
+            </ul>
+          </div>
+          <div class="wf-col">
+            <h4>Prop Firm Admin UI/UX</h4>
+            <ul class="steps">
+              <li><strong>Ad Pixel &amp; CAPI Diagnostics:</strong> Connect Meta Pixel + CAPI Access Token + Test Event Code; show live <strong>Event Match Quality (EMQ)</strong> score and deduplication status (<code>event_id</code> match between browser pixel and server CAPI).</li>
+              <li><strong>S2S Postback Builder &amp; Tester:</strong> Let affiliates or external networks register postback URLs with macros (<code>{click_id}</code>, <code>{order_id}</code>, <code>{net_revenue}</code>, <code>{coupon}</code>) and fire a live test ping from the UI.</li>
+              <li><strong>Attribution Precedence &amp; Clawbacks:</strong> Configure Coupon-Overrides-Cookie vs. Last-Click rules and fire automatic negative postbacks when a challenge is refunded or charged back.</li>
+            </ul>
+          </div>
+        </div>
+        <div class="edge-note"><strong>Industry Runtime &amp; Edge Cases:</strong> Coupon-stealing browser extensions (Honey/Capital One Shopping) cannibalize affiliate attribution unless Prop Admin supports locking vanity coupons exclusively to their owning IB and blocking self-referral IP/card matches.</div>
+      </div>
+    </div>
+
+    <!-- DOMAIN 10: ENTERPRISE SSO, KMS VAULT & SIEM -->
+    <div class="domain-block">
+      <div class="domain-head">
+        <h3>10. Enterprise SSO, KMS Vault &amp; SIEM</h3>
+        <div class="domain-providers">Okta · Microsoft Entra ID (SAML 2.0 / OIDC) · AWS KMS · HashiCorp Vault · Datadog · Sentry · PagerDuty</div>
+        <div class="domain-anchor">Repo: <code>security-overview</code>, <code>api-keys</code>, <code>webhooks</code>, <code>credential-vault-page.tsx</code>, <code>operator-security</code></div>
+      </div>
+      <div class="domain-body">
+        <div class="wf-grid">
+          <div class="wf-col">
+            <h4>Platform Admin UI/UX</h4>
+            <ul class="steps">
+              <li><strong>Envelope Encryption &amp; Secret Custody:</strong> Store all master and tenant BYOK API secrets in AWS KMS/Vault with write-only UI inputs (show last 4 chars only), key-age badges, and mandatory 90-day rotation reminders.</li>
+              <li><strong>Incident Escalation:</strong> Wire <code>incident-center</code> and <code>kill-switch-verification</code> to PagerDuty/Slack Ops channels with severity routing.</li>
+            </ul>
+          </div>
+          <div class="wf-col">
+            <h4>Prop Firm Admin UI/UX</h4>
+            <ul class="steps">
+              <li><strong>SAML / OIDC SSO Wizard:</strong> Upload IdP metadata XML (Okta/Entra), map IdP groups to Prop Admin roles (<code>Risk-Desk</code>, <code>Finance-Checker</code>), test SSO login before enforcing "SSO-Only" mode, and retain a break-glass recovery admin.</li>
+              <li><strong>SIEM Log Streaming:</strong> Configure real-time JSON audit log export (S3 bucket, Datadog HEC, or Splunk webhook) for regulated or enterprise prop firms.</li>
+            </ul>
+          </div>
+        </div>
+        <div class="edge-note"><strong>Industry Runtime &amp; Edge Cases:</strong> Never expose full third-party API secrets back to the browser after initial save; every credential reveal or rotation must emit an immutable audit log entry with operator ID and 2FA verification.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FULL-BLEED BAND (1 MAX): 6 BIGGEST INTEGRATION UX GAPS IN CURRENT REPO -->
+  <section class="band">
+    <div class="measure">
+      <h2>Six highest-priority external-integration UX gaps in the current monorepo</h2>
+      <p>
+        Comparing the current codebase (<code>87b314f1</code>) against the 10 industry workflows above exposes six specific UX upgrades that will make the platform immediately credible to real prop firm founders and technical buyers.
+      </p>
+    </div>
+
+    <div class="cols-3">
+      <div class="col-item">
+        <h3>1. Add Rise (Riseworks) as a First-Class Payout Rail</h3>
+        <p>
+          Riseworks is the de facto payout standard across top prop firms, yet it does not appear in <code>provider-catalog.ts</code> or <code>payout-provider-status</code>. Add Rise onboarding, live prefunded treasury balance, invite-acceptance status tracking, and contractor-ID sync.
+        </p>
+      </div>
+      <div class="col-item">
+        <h3>2. Unify Pool vs. BYOK Across All Connectors</h3>
+        <p>
+          Replace the fragmented setup UX across <code>kyc-providers-page</code>, <code>channel-providers</code>, and <code>add-connector-wizard</code> with one consistent 5-step wizard offering an explicit <strong>Platform Shared Pool (per-unit pricing)</strong> vs. <strong>Tenant BYOK</strong> toggle.
+        </p>
+      </div>
+      <div class="col-item">
+        <h3>3. Build a Live Webhook Inspector &amp; DLQ Replay UI</h3>
+        <p>
+          Every external integration breaks first at webhooks. Add a shared Webhook Diagnostics drawer showing incoming signature verification (HMAC pass/fail), raw JSON payload diff, latency, and 1-click dead-letter queue (DLQ) replay in both admin apps.
+        </p>
+      </div>
+      <div class="col-item">
+        <h3>4. Add DocuSign / PandaDoc &amp; Track1099 Connectors</h3>
+        <p>
+          Trader's <code>/funded-agreement</code> now handles e-sign and W-8/W-9 locally, but Prop Admin still lacks a dedicated E-Sign &amp; Tax Provider settings screen to bind external DocuSign template IDs, map merge tokens, and export IRS 1099-NEC batches.
+        </p>
+      </div>
+      <div class="col-item">
+        <h3>5. Add Payment Orchestration &amp; Crypto Partial-Pay Triage</h3>
+        <p>
+          Extend <code>checkout-payment-methods</code> and <code>chargeback-defense</code> with BridgerPay/Praxis-style visual cascading rules (soft-decline failover), Ethoca/Verifi descriptor enrollment, and a crypto underpayment/late-confirmation resolution queue.
+        </p>
+      </div>
+      <div class="col-item">
+        <h3>6. Upgrade Credential Vault &amp; Community/Helpdesk Sync</h3>
+        <p>
+          Expand <code>credential-vault-page.tsx</code> (currently 78 lines) into a true KMS-style secret &amp; SAML SSO console, and add Discord role-sync mapping + Intercom/Zendesk trader-context sidebar configuration inside Prop Admin Integrations.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 5: PLATFORM VS PROP ADMIN CONTROL MATRIX (TABLE 2 OF 3) -->
+  <section class="span-12 sec-s">
+    <div class="measure">
+      <h2>Platform Admin vs. Prop Firm Admin control-plane responsibility matrix</h2>
+      <p>
+        Clear separation of duties prevents tenant misconfiguration from causing cross-tenant outages while giving prop firm owners full commercial autonomy over their own vendors.
+      </p>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Integration Domain</th>
+            <th>Platform Admin Controls (<code>apps/platform-admin</code>)</th>
+            <th>Prop Firm Admin Controls (<code>apps/prop-admin</code>)</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>KYC / KYB / AML</strong></td>
+            <td>Wholesale master keys, sub-tenant isolation, per-check markup pricing, global sanctions list, vendor circuit breaker.</td>
+            <td>Pool vs. BYOK toggle, country/cost waterfall order, verification-level mapping, reviewer queue &amp; re-submission triggers.</td>
+          </tr>
+          <tr>
+            <td><strong>Payout Rails</strong></td>
+            <td>Approved rail catalog, jurisdiction caps, fleet payout liquidity/FX exposure, global rail health board.</td>
+            <td>Rise/Wise/crypto credentials, prefunded treasury balance, batch approval + 2FA, auto-routing rules, failed-payout retry queue.</td>
+          </tr>
+          <tr>
+            <td><strong>Checkout &amp; RDR</strong></td>
+            <td>PCI-DSS hosted cashier adapters, preset payment stacks, high-risk MID access approvals, fleet VAMP ratio monitor.</td>
+            <td>MID credentials, BIN/geo/currency cascading rules, Ethoca/Verifi RDR auto-refund thresholds, representment PDF builder.</td>
+          </tr>
+          <tr>
+            <td><strong>Trading Bridges</strong></td>
+            <td>MT5/cTrader/TradeLocker/Rithmic server pool, tenant login-range sharding, manager key rotation, tick-lag SLA.</td>
+            <td>Challenge-to-broker-group mapping, spread/commission/swap-free specs, automated breach close-all rules, A/B-book LP routing.</td>
+          </tr>
+          <tr>
+            <td><strong>E-Sign &amp; Tax</strong></td>
+            <td>Shared DocuSign/Dropbox Sign envelope pool, per-envelope metering, global checkout VAT/GST tax engine.</td>
+            <td>Template ID &amp; merge-field mapping, envelope void/resend, W-9 TIN-match &amp; W-8BEN expiry alerts, annual 1099-NEC export.</td>
+          </tr>
+          <tr>
+            <td><strong>Comms, CRM &amp; Ads</strong></td>
+            <td>Shared transactional IP pools, mobile APNs/FCM certs, official OAuth apps, server-side CAPI relay &amp; rate limits.</td>
+            <td>SPF/DKIM/DMARC domain setup, email failover, Intercom/Zendesk context widget, Discord role-sync, S2S postbacks &amp; CAPI tokens.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- SECTION 6: WEBHOOK & FAILURE-STATE CONTRACT (TABLE 3 OF 3) -->
+  <section class="span-12 sec-s">
+    <div class="measure">
+      <h2>Webhook and failure-state handling contract for resilient UX</h2>
+      <p>
+        Every external integration fails asynchronously. Defining explicit UI states and automated recovery paths for the highest-frequency webhook failures eliminates silent stuck accounts and manual engineering intervention.
+      </p>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Provider Event / Failure</th>
+            <th>Incoming Webhook / Trigger</th>
+            <th>UI State Across Dashboards</th>
+            <th>Automated Recovery &amp; Operator Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>KYC Blurry / Resubmittable</strong></td>
+            <td>Sumsub <code>RED + RETRY</code> / Veriff <code>resubmission_requested</code></td>
+            <td>Trader: inline banner with specific missing doc reason; Prop Admin: stays in <code>Needs Info</code> (not Rejected).</td>
+            <td>Auto-mint fresh WebSDK link; send transactional email/SMS; do not ban or forfeit funded eligibility.</td>
+          </tr>
+          <tr>
+            <td><strong>Riseworks Invite Pending</strong></td>
+            <td>Rise <code>invite.sent</code> without <code>contractor.onboarded</code> after 72h</td>
+            <td>Prop Admin: <code>Awaiting Trader Onboarding</code> chip in <code>enhanced-withdrawals</code>; Trader: action card in <code>/payouts</code>.</td>
+            <td>Automated 48h/72h reminder; 1-click "Re-send Rise Invite" or "Switch to Crypto/Wise" button for operator.</td>
+          </tr>
+          <tr>
+            <td><strong>Card Soft Decline</strong></td>
+            <td>Checkout.com / Stripe <code>do_not_honor</code> or <code>issuer_unavailable</code></td>
+            <td>Trader: seamless single checkout attempt (no visible error if cascade succeeds); Prop Admin: logged in MID analytics.</td>
+            <td>Orchestrator invisibly retries on Fallback MID #2 within 1.5s; alerts Platform Admin if MID #1 approval drops &gt; 15%.</td>
+          </tr>
+          <tr>
+            <td><strong>Ethoca / Verifi RDR Alert</strong></td>
+            <td>Real-time dispute alert webhook (24h SLA window)</td>
+            <td>Prop Admin: P0 banner in <code>chargeback-defense</code> with countdown timer; Platform Admin: VAMP ratio ticker.</td>
+            <td>If amount ≤ RDR threshold, auto-refund &amp; auto-ban trader + clawback affiliate commission; else freeze accounts &amp; generate representment PDF.</td>
+          </tr>
+          <tr>
+            <td><strong>Bridge Provisioning Timeout</strong></td>
+            <td>MT5 / TradeLocker API <code>504</code> or socket disconnect during checkout</td>
+            <td>Trader: <code>/account-provisioning</code> shows "Queued — retrying automatically"; Prop Admin: amber row in <code>provisioning-queue</code>.</td>
+            <td>Idempotent retry (keyed by <code>order_id</code>) with exponential backoff (5s, 30s, 2m); after 3 failures, alert Platform Admin <code>bridge-sync-log</code> &amp; allow 1-click manual retry.</td>
+          </tr>
+          <tr>
+            <td><strong>Webhook Signature / DLQ Failure</strong></td>
+            <td>Invalid HMAC signature or tenant endpoint <code>5xx</code></td>
+            <td>Platform Admin: red badge in <code>webhooks</code> DLQ; Prop Admin: "Webhook Delivery Degraded" banner in connector drawer.</td>
+            <td>Quarantine payload in encrypted DLQ for 14 days; allow operator to rotate signing secret and replay quarantined events in chronological order.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <blockquote class="verdict">
+      Great PFaaS platforms win prop firm owners on day one by turning 10 complex external vendor integrations—Sumsub, Riseworks, BridgerPay, Ethoca, TradeLocker, DocuSign, and Discord—into one predictable Pool-vs-BYOK workflow with live webhook testing and zero silent failures.
+    </blockquote>
+  </section>
+
+</main>
+</body>
+</html>

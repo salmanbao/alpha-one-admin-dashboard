@@ -16,7 +16,7 @@
  * agent's batched edit.
  */
 
-import { Settings as SettingsIcon, Palette, Users, Award, UsersRound, KeyRound, Gauge, Share2, Fingerprint, ShieldCheck, Webhook, HeartPulse, Scale, Files, Megaphone, Store, Vault, Receipt } from "lucide-react";
+import { Settings as SettingsIcon, Palette, Users, Award, UsersRound, KeyRound, Gauge, Share2, Fingerprint, ShieldCheck, Webhook, HeartPulse, Scale, Files, Megaphone, Store, Vault, Receipt, FileSignature } from "lucide-react";
 import type { FrontendModule, NavigationItem, RouteDefinition } from "@/lib/platform/types";
 
 const navigation: NavigationItem[] = [
@@ -55,6 +55,7 @@ const navigation: NavigationItem[] = [
       { id: "settings.marketplace", label: "Marketplace", href: "marketplace", icon: Store, permission: ["settings.marketplace.manage", "settings.manage"], group: "Integrations" },
       { id: "settings.marketing-governance", label: "Marketing Governance", href: "marketing-governance", icon: Gauge, permission: "settings.manage", group: "Integrations" },
       { id: "settings.webhooks", label: "Webhooks & Events", href: "webhooks", icon: Webhook, permission: ["settings.webhooks.manage", "settings.manage"], group: "Integrations" },
+      { id: "settings.esign-tax", label: "E-Sign & Tax (DocuSign)", href: "esign-tax-integrations", icon: FileSignature, permission: "settings.manage", group: "Integrations" },
 
       // ───────── System ─────────
       { id: "settings.general", label: "General", href: "settings?tab=general", icon: SettingsIcon, permission: "settings.manage", group: "System" },
@@ -101,6 +102,7 @@ const routes: RouteDefinition[] = [
   // R10 W1 — operator security policy pack (route-only; nav cap is 150/150)
   { path: "operator-security", viewId: "operator-security", label: "Operator Security", permission: "settings.manage", module: "settings" },
   { path: "saas-billing", viewId: "saas-billing", label: "Platform SaaS Billing & Usage", permission: "settings.manage", module: "settings" },
+  { path: "esign-tax-integrations", viewId: "esign-tax-integrations", label: "Contract E-Sign & Tax Filing", permission: "settings.manage", module: "settings" },
 ];
 
 export const settingsModule: FrontendModule = {

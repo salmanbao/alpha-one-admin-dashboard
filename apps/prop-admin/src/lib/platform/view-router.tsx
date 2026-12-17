@@ -184,6 +184,7 @@ const VIEWS: Record<string, ViewComponent> = {
   "email-template-edit": dynamic(() => import("@/modules/settings/pages/email-template-edit-page").then((m) => ({ default: m.EmailTemplateEditPage })), { loading: ViewSkeleton }),
   "email-templates": dynamic(() => import("@/modules/settings/pages/email-templates-page").then((m) => ({ default: m.EmailTemplatesPage })), { loading: ViewSkeleton }),
   "enhanced-user-events": dynamic(() => import("@/modules/audit/enhanced-user-events-page").then((m) => ({ default: m.EnhancedUserEventsPage })), { loading: ViewSkeleton }),
+  "esign-tax-integrations": dynamic(() => import("@/modules/settings/pages/esign-tax-integrations-page").then((m) => ({ default: m.EsignTaxIntegrationsPage })), { loading: ViewSkeleton }),
   "evaluation-detail": dynamic(() => import("@/modules/trading/pages/evaluation-detail-page").then((m) => ({ default: m.EvaluationDetailPage })), { loading: ViewSkeleton }),
   "evaluation-queue": dynamic(() => import("@/modules/trading/pages/evaluation-queue-page").then((m) => ({ default: m.EvaluationQueuePage })), { loading: ViewSkeleton }),
   "events-manager": dynamic(() => import("@/modules/marketing/pages/events-manager-page").then((m) => ({ default: m.EventsManagerPage })), { loading: ViewSkeleton }),

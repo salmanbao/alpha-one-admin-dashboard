@@ -7,7 +7,7 @@
  * Tier 1 — Endpoint registry, event subscriptions, test/retry/pause, delivery log.
  */
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useSyncExternalStore } from "react";
 import { useAsyncMock, mockAsync } from "@/lib/platform/async-mock";
 import { PageAsyncBoundary } from "@/components/platform/guards";
 import { usePlatform } from "@/lib/platform/platform-context";
@@ -59,6 +59,17 @@ import {
   type Webhook as WebhookRecord,
 } from "@/lib/platform/webhooks-store";
 import {
+  DEFAULT_WEBHOOK_DIAGNOSTICS,
+  readWebhookDiagnostics,
+  subscribeWebhookDiagnostics,
+  getWebhookDiagnosticsVersion,
+  replayWebhookDiagnosticEvent,
+  replayAllQuarantinedWebhooks,
+  computeWebhookHmacSeal,
+  verifyWebhookHmacSignature,
+  type WebhookDiagnosticEvent,
+} from "@pfaas/platform-core";
+import {
   Webhook,
   Search,
   Plus,
@@ -74,6 +85,9 @@ import {
   Eye,
   EyeOff,
   SlidersHorizontal,
+  ShieldAlert,
+  RotateCcw,
+  KeyRound,
 } from "lucide-react";
 
 const eventColors: Record<string, string> = {
@@ -130,6 +144,40 @@ export function WebhooksPage() {
   const [editTenant, setEditTenant] = useState("");
   const [revealSecret, setRevealSecret] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<WebhookRecord | null>(null);
+  const [inspectedDlq, setInspectedDlq] = useState<WebhookDiagnosticEvent | null>(null);
+  const [testHmacSecret, setTestHmacSecret] = useState("whsec_docusign_live_2026");
+
+  const isHydrated = useSyncExternalStore(() => () => {}, () => true, () => false);
+  const dlqVersion = useSyncExternalStore(
+    subscribeWebhookDiagnostics,
+    getWebhookDiagnosticsVersion,
+    () => 0,
+  );
+  const dlqEvents = useMemo(() => {
+    void dlqVersion;
+    return isHydrated ? readWebhookDiagnostics() : DEFAULT_WEBHOOK_DIAGNOSTICS;
+  }, [isHydrated, dlqVersion]);
+
+  const quarantinedCount = dlqEvents.filter((e) => e.status === "quarantined_dlq").length;
+  const hmacFailCount = dlqEvents.filter((e) => e.hmacStatus === "fail").length;
+
+  const handleReplayDlqEvent = (ev: WebhookDiagnosticEvent) => {
+    const updated = replayWebhookDiagnosticEvent(ev.id);
+    const refreshed = updated.find((x) => x.id === ev.id) ?? null;
+    if (inspectedDlq?.id === ev.id) setInspectedDlq(refreshed);
+    toast({
+      title: `Replayed ${ev.id} (${ev.providerName})`,
+      description: `HMAC signature re-verified and state reconciled chronologically.`,
+    });
+  };
+
+  const handleReplayAllDlq = () => {
+    replayAllQuarantinedWebhooks();
+    toast({
+      title: "Chronological DLQ Replay Complete",
+      description: `Replayed ${quarantinedCount} quarantined provider webhook event(s) in sequence.`,
+    });
+  };
 
   const selectedWebhook = useMemo(
     () => webhooks.find((w) => w.id === selectedId) ?? null,
@@ -487,6 +535,203 @@ export function WebhooksPage() {
             </CardContent>
           </Card>
         )}
+        {/* Live Provider Webhook Diagnostics & DLQ Replay (6 Failure Contracts) */}
+        <Card className="mt-4">
+          <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between pb-3">
+            <div>
+              <div className="flex items-center gap-2">
+                <ShieldAlert className="h-4 w-4 text-amber-600" />
+                <h2 className="text-base font-semibold">
+                  External Provider Webhook Diagnostics &amp; DLQ Replay
+                </h2>
+                {quarantinedCount > 0 && (
+                  <Badge variant="destructive" className="text-[10px]">
+                    {quarantinedCount} Quarantined DLQ
+                  </Badge>
+                )}
+                {hmacFailCount > 0 && (
+                  <Badge variant="outline" className="border-rose-500/40 text-rose-600 text-[10px]">
+                    {hmacFailCount} HMAC Mismatch
+                  </Badge>
+                )}
+              </div>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                Inspect inbound Sumsub, Riseworks, BridgerPay, Ethoca RDR, MT5 Bridge, and DocuSign webhook contracts, verify HMAC-SHA256 signatures, and replay quarantined DLQ events chronologically.
+              </p>
+            </div>
+            <Button
+              size="sm"
+              variant={quarantinedCount > 0 ? "default" : "outline"}
+              disabled={quarantinedCount === 0}
+              onClick={handleReplayAllDlq}
+              className="gap-1.5"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              Replay All Quarantined ({quarantinedCount})
+            </Button>
+          </CardHeader>
+          <CardContent className="p-0">
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs">
+                <thead>
+                  <tr className="border-b bg-muted/50 text-left text-[11px] uppercase tracking-wider text-muted-foreground">
+                    <th className="px-4 py-2.5">Event ID &amp; Provider</th>
+                    <th className="px-4 py-2.5">Failure Contract</th>
+                    <th className="px-4 py-2.5">HMAC-SHA256</th>
+                    <th className="px-4 py-2.5">HTTP / Latency</th>
+                    <th className="px-4 py-2.5">DLQ State</th>
+                    <th className="px-4 py-2.5">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y">
+                  {dlqEvents.map((ev) => (
+                    <tr key={ev.id} className="hover:bg-muted/20 transition-colors">
+                      <td className="px-4 py-2.5">
+                        <p className="font-mono font-semibold">{ev.id}</p>
+                        <p className="text-[11px] text-muted-foreground">{ev.providerName}</p>
+                      </td>
+                      <td className="px-4 py-2.5">
+                        <p className="font-medium text-foreground">{ev.contractLabel}</p>
+                        <p className="font-mono text-[10px] text-muted-foreground">{ev.eventType}</p>
+                      </td>
+                      <td className="px-4 py-2.5">
+                        <StatusBadge tone={ev.hmacStatus === "pass" ? "success" : "danger"}>
+                          {ev.hmacStatus === "pass" ? "HMAC PASS" : "HMAC FAIL"}
+                        </StatusBadge>
+                      </td>
+                      <td className="px-4 py-2.5 font-mono">
+                        <span className={ev.httpCode >= 400 ? "text-rose-600 font-semibold" : "text-emerald-600"}>
+                          {ev.httpCode}
+                        </span>{" "}
+                        <span className="text-muted-foreground">· {ev.latencyMs}ms</span>
+                      </td>
+                      <td className="px-4 py-2.5">
+                        <StatusBadge
+                          tone={
+                            ev.status === "quarantined_dlq"
+                              ? "danger"
+                              : ev.status === "replayed"
+                                ? "info"
+                                : "success"
+                          }
+                        >
+                          {ev.status.replace(/_/g, " ")}
+                        </StatusBadge>
+                      </td>
+                      <td className="px-4 py-2.5">
+                        <div className="flex items-center gap-1.5">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-7 text-[11px]"
+                            onClick={() => setInspectedDlq(ev)}
+                          >
+                            Inspect Payload
+                          </Button>
+                          {ev.status === "quarantined_dlq" && (
+                            <Button
+                              size="sm"
+                              className="h-7 text-[11px] gap-1"
+                              onClick={() => handleReplayDlqEvent(ev)}
+                            >
+                              <RotateCcw className="h-3 w-3" /> Replay
+                            </Button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* DLQ Payload & HMAC Inspector Dialog */}
+        <Dialog open={inspectedDlq !== null} onOpenChange={(open) => !open && setInspectedDlq(null)}>
+          <DialogContent className="max-w-2xl">
+            {inspectedDlq && (() => {
+              const expectedSig = computeWebhookHmacSeal(inspectedDlq.rawPayloadJson, testHmacSecret);
+              const verifyRes = verifyWebhookHmacSignature(
+                inspectedDlq.rawPayloadJson,
+                testHmacSecret,
+                expectedSig,
+              );
+              return (
+                <>
+                  <DialogHeader>
+                    <DialogTitle className="flex items-center gap-2">
+                      <span>{inspectedDlq.id}</span>
+                      <Badge variant="outline">{inspectedDlq.providerName}</Badge>
+                      <StatusBadge tone={inspectedDlq.hmacStatus === "pass" ? "success" : "danger"}>
+                        {inspectedDlq.hmacStatus === "pass" ? "HMAC PASS" : "HMAC FAIL (401)"}
+                      </StatusBadge>
+                    </DialogTitle>
+                    <DialogDescription>
+                      {inspectedDlq.contractLabel} — {inspectedDlq.eventType}
+                    </DialogDescription>
+                  </DialogHeader>
+                  <div className="space-y-3 text-xs">
+                    <div className="rounded-md border bg-muted/30 p-3 space-y-1">
+                      <p className="font-semibold text-foreground">Cross-App UI Surface Impact</p>
+                      <p className="text-muted-foreground">{inspectedDlq.uiSurfaceImpact}</p>
+                      <p className="font-semibold text-foreground pt-1">Recommended Recovery</p>
+                      <p className="text-muted-foreground">{inspectedDlq.recommendedRecovery}</p>
+                    </div>
+                    <div className="grid gap-3 md:grid-cols-2">
+                      <div>
+                        <p className="mb-1 font-semibold uppercase tracking-wide text-[10px] text-muted-foreground">
+                          Raw Inbound JSON Payload
+                        </p>
+                        <pre className="max-h-44 overflow-auto rounded-md border bg-muted/40 p-2.5 font-mono text-[11px]">
+                          {inspectedDlq.rawPayloadJson}
+                        </pre>
+                      </div>
+                      <div>
+                        <p className="mb-1 font-semibold uppercase tracking-wide text-[10px] text-muted-foreground">
+                          Normalized PFaaS State Diff
+                        </p>
+                        <pre className="max-h-44 overflow-auto rounded-md border bg-muted/40 p-2.5 font-mono text-[11px]">
+                          {inspectedDlq.normalizedDiffJson}
+                        </pre>
+                      </div>
+                    </div>
+                    <div className="rounded-md border p-3 space-y-2">
+                      <div className="flex items-center gap-1.5 font-semibold">
+                        <KeyRound className="h-3.5 w-3.5 text-primary" />
+                        <span>Live HMAC-SHA256 Secret Rotation &amp; Signature Verifier</span>
+                      </div>
+                      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                        <Input
+                          value={testHmacSecret}
+                          onChange={(e) => setTestHmacSecret(e.target.value)}
+                          placeholder="Paste rotated signing secret..."
+                          className="h-8 font-mono text-xs"
+                        />
+                        <Badge variant="outline" className="shrink-0 font-mono text-[10px] border-emerald-500/40 text-emerald-700 dark:text-emerald-400">
+                          {verifyRes.valid ? `Verified: ${expectedSig.slice(0, 20)}…` : "Mismatch"}
+                        </Badge>
+                      </div>
+                    </div>
+                  </div>
+                  <DialogFooter>
+                    <Button variant="outline" size="sm" onClick={() => setInspectedDlq(null)}>
+                      Close
+                    </Button>
+                    <Button
+                      size="sm"
+                      onClick={() => handleReplayDlqEvent(inspectedDlq)}
+                      className="gap-1.5"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" />
+                      Replay Event Chronologically
+                    </Button>
+                  </DialogFooter>
+                </>
+              );
+            })()}
+          </DialogContent>
+        </Dialog>
         </PageAsyncBoundary>
 
         {/* Endpoint Inspector Sheet */}

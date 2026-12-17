@@ -15,12 +15,17 @@ import {
 } from "lucide-react";
 import { emitLifecycle } from "@pfaas/lifecycle";
 import {
+  DEFAULT_ESIGN_TAX_STATE,
   computeSaltedAuditHash,
+  getEsignTaxVersion,
   getSignedAgreementsVersion,
   publishCrossAppEvent,
+  readEsignTaxState,
   readSignedAgreements,
   saveSignedAgreement,
+  subscribeEsignTax,
   subscribeSignedAgreements,
+  syncTraderAgreementToEsignEnvelope,
   validateTaxSubmission,
   type SignedAgreementRecord,
 } from "@pfaas/platform-core";
@@ -71,6 +76,22 @@ export function FundedAgreementPage() {
     void agreementsVersion;
     return readSignedAgreements();
   }, [agreementsVersion, isHydrated]);
+
+  const esignVersion = useSyncExternalStore(
+    subscribeEsignTax,
+    getEsignTaxVersion,
+    () => 0,
+  );
+  const esignConfig = useMemo(() => {
+    void esignVersion;
+    return isHydrated ? readEsignTaxState() : DEFAULT_ESIGN_TAX_STATE;
+  }, [esignVersion, isHydrated]);
+  const esignProviderLabel =
+    esignConfig.provider === "docusign"
+      ? "DocuSign"
+      : esignConfig.provider === "pandadoc"
+        ? "PandaDoc"
+        : "Dropbox Sign";
 
   const eligibleAccounts = useMemo(() => {
     const funded = store.accounts.filter(
@@ -151,6 +172,12 @@ export function FundedAgreementPage() {
     };
 
     saveSignedAgreement(record);
+    syncTraderAgreementToEsignEnvelope({
+      accountId: selectedAccount.id,
+      traderName: record.signerFullName,
+      traderEmail: record.signerEmail,
+      taxFormType: record.taxFormType,
+    });
 
     emitLifecycle({
       entity: { kind: "contract", id: selectedAccount.id },
@@ -264,9 +291,17 @@ export function FundedAgreementPage() {
           <div className="flex flex-wrap items-center gap-3">
             <div className="rounded-lg border border-border/80 bg-muted/30 px-3 py-2 text-xs">
               <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                E-Sign Connector
+              </div>
+              <div className="font-mono font-semibold text-foreground">
+                {esignProviderLabel} · {esignConfig.templateId}
+              </div>
+            </div>
+            <div className="rounded-lg border border-border/80 bg-muted/30 px-3 py-2 text-xs">
+              <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
                 Contract Version
               </div>
-              <div className="font-mono font-semibold text-foreground">{CONTRACT_VERSION}</div>
+              <div className="font-mono font-semibold text-foreground">{esignConfig.templateVersion}</div>
             </div>
             <div className="rounded-lg border border-border/80 bg-muted/30 px-3 py-2 text-xs">
               <div className="text-[10px] uppercase tracking-wider text-muted-foreground">

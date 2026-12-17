@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
@@ -27,7 +27,14 @@ import {
   Trash2,
   Wallet,
 } from "lucide-react";
-import { evaluateConsistencyRule } from "@pfaas/platform-core";
+import {
+  DEFAULT_RISE_TREASURY_STATE,
+  evaluateConsistencyRule,
+  getRiseTreasuryVersion,
+  mutateRiseInvite,
+  readRiseTreasuryState,
+  subscribeRiseTreasury,
+} from "@pfaas/platform-core";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -568,6 +575,30 @@ export function PayoutRequestPage() {
     ? store.payouts.find((p) => p.id === submittedPayoutId) ?? null
     : null;
 
+  const isHydrated = useSyncExternalStore(() => () => {}, () => true, () => false);
+  const riseVersion = useSyncExternalStore(
+    subscribeRiseTreasury,
+    getRiseTreasuryVersion,
+    () => 0,
+  );
+  const riseTreasury = useMemo(() => {
+    void riseVersion;
+    return isHydrated ? readRiseTreasuryState() : DEFAULT_RISE_TREASURY_STATE;
+  }, [isHydrated, riseVersion]);
+  const traderRiseInvite =
+    riseTreasury.invites.find((inv) => inv.id === "RIS-INV-7721") ??
+    riseTreasury.invites[0] ??
+    null;
+
+  const handleCompleteRiseOnboarding = () => {
+    if (!traderRiseInvite) return;
+    mutateRiseInvite(traderRiseInvite.id, "mark_onboarded");
+    toast({
+      title: "RiseID Contractor Onboarding Verified",
+      description: `contractor.onboarded synced to Prop Admin treasury for ${traderRiseInvite.payoutRef}.`,
+    });
+  };
+
   const handleOpenOtpConfirm = (e: React.FormEvent) => {
     e.preventDefault();
     if (isBlocked) return;
@@ -717,6 +748,52 @@ export function PayoutRequestPage() {
                   <Button size="sm" variant="outline" asChild>
                     <Link href="/tax-documents">Complete Tax Form</Link>
                   </Button>
+                </CardContent>
+              </Card>
+            ) : null}
+
+            {traderRiseInvite ? (
+              <Card
+                className={
+                  traderRiseInvite.stage === "awaiting_rise_invite"
+                    ? "border-amber-500/40 bg-amber-500/10"
+                    : "border-emerald-500/40 bg-emerald-500/5"
+                }
+              >
+                <CardContent className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="flex items-start gap-2.5 text-sm">
+                    {traderRiseInvite.stage === "awaiting_rise_invite" ? (
+                      <Clock className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
+                    ) : (
+                      <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
+                    )}
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2 font-semibold text-foreground">
+                        <span>
+                          {traderRiseInvite.stage === "awaiting_rise_invite"
+                            ? "Riseworks Contractor Invite Action Required"
+                            : "Riseworks RiseID Verified"}
+                        </span>
+                        <Badge variant="outline" className="font-mono text-[10px]">
+                          {traderRiseInvite.payoutRef} · ${traderRiseInvite.amountUsd.toLocaleString()}
+                        </Badge>
+                      </div>
+                      <p className="text-xs text-muted-foreground mt-0.5">
+                        {traderRiseInvite.stage === "awaiting_rise_invite"
+                          ? `Accept your Riseworks email invite (${traderRiseInvite.traderEmail}) to verify your RiseID and unlock payroll disbursement.`
+                          : `Verified RiseID ${traderRiseInvite.riseId ?? "RISE-ID-99412"} — eligible for instant Riseworks batch settlement.`}
+                      </p>
+                    </div>
+                  </div>
+                  {traderRiseInvite.stage === "awaiting_rise_invite" ? (
+                    <Button size="sm" onClick={handleCompleteRiseOnboarding}>
+                      Complete RiseID Onboarding
+                    </Button>
+                  ) : (
+                    <Badge className="bg-emerald-600 text-white shrink-0">
+                      contractor.onboarded
+                    </Badge>
+                  )}
                 </CardContent>
               </Card>
             ) : null}

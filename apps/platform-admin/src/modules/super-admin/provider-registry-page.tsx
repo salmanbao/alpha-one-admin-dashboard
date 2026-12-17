@@ -25,7 +25,7 @@
  *    EmptyState + per-provider derived open-incident badge.
  */
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useAsyncMock, mockAsync } from "@/lib/platform/async-mock";
 import { PageAsyncBoundary } from "@/components/platform/guards";
 import { usePlatform } from "@/lib/platform/platform-context";
@@ -34,11 +34,22 @@ import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { StatusBadge } from "@/components/platform/status";
 import { recordAudit } from "@/lib/platform/console-store";
 import { hasPermission } from "@/lib/platform/permission-engine";
 import { useEscapeKey } from "@/hooks/use-escape-key";
+import { toast } from "@/hooks/use-toast";
+import {
+  DEFAULT_EXTERNAL_PROVIDERS,
+  INTEGRATION_DOMAINS,
+  readExternalProviders,
+  subscribeExternalIntegrations,
+  getExternalIntegrationsVersion,
+  updatePlatformPoolGovernance,
+  type IntegrationDomainId,
+} from "@pfaas/platform-core";
 import {
   Globe,
   ShieldCheck,
@@ -54,6 +65,8 @@ import {
   ArrowRight,
   MessageSquare,
   Search,
+  Power,
+  Layers,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -106,6 +119,70 @@ export function ProviderRegistryPage() {
   const [statusFilter, setStatusFilter] = useState<string | undefined>(undefined);
   const [selected, setSelected] = useState<Provider | null>(null);
   const [query, setQuery] = useState("");
+  const [domainFilter, setDomainFilter] = useState<IntegrationDomainId | "all">("all");
+
+  const isHydrated = useSyncExternalStore(() => () => {}, () => true, () => false);
+  const poolVersion = useSyncExternalStore(
+    subscribeExternalIntegrations,
+    getExternalIntegrationsVersion,
+    () => 0,
+  );
+  const externalProviders = useMemo(() => {
+    void poolVersion;
+    return isHydrated ? readExternalProviders() : DEFAULT_EXTERNAL_PROVIDERS;
+  }, [isHydrated, poolVersion]);
+
+  const filteredPoolProviders = useMemo(
+    () =>
+      domainFilter === "all"
+        ? externalProviders
+        : externalProviders.filter((p) => p.domain === domainFilter),
+    [externalProviders, domainFilter],
+  );
+
+  const handleTogglePool = (providerId: string, nextPool: boolean, name: string) => {
+    updatePlatformPoolGovernance(providerId, { poolEnabled: nextPool });
+    recordAudit({
+      actor: user.name,
+      action: "console.provider_pool_toggle",
+      target: providerId,
+      severity: "info",
+      detail: `${name} Shared Pool ${nextPool ? "enabled" : "disabled"} for tenants`,
+    });
+    toast({
+      title: `${name} Shared Pool ${nextPool ? "Enabled" : "Disabled"}`,
+      description: nextPool
+        ? "Tenants can now launch on PFaaS wholesale credentials without BYOK setup."
+        : "Tenants must supply their own BYOK credentials for this vendor.",
+    });
+  };
+
+  const handleToggleBreaker = (providerId: string, trip: boolean, name: string) => {
+    updatePlatformPoolGovernance(providerId, {
+      circuitBreakerTripped: trip,
+      status: trip ? "down" : "operational",
+    });
+    recordAudit({
+      actor: user.name,
+      action: trip ? "console.circuit_breaker_tripped" : "console.circuit_breaker_cleared",
+      target: providerId,
+      severity: trip ? "critical" : "info",
+      detail: `Global circuit breaker ${trip ? "TRIPPED" : "CLEARED"} for ${name}`,
+    });
+    toast({
+      title: trip ? `Circuit Breaker Tripped: ${name}` : `Circuit Breaker Cleared: ${name}`,
+      description: trip
+        ? "Traffic automatically shifted to fallback vendors across all tenant Prop Admin hubs."
+        : `${name} restored to operational traffic routing.`,
+      variant: trip ? "destructive" : "default",
+    });
+  };
+
+  const handleUpdatePricing = (providerId: string, field: "wholesaleUnitCostUsd" | "tenantBilledPriceUsd", raw: string) => {
+    const val = Number(raw);
+    if (!Number.isFinite(val) || val < 0) return;
+    updatePlatformPoolGovernance(providerId, { [field]: Number(val.toFixed(4)) });
+  };
 
   useEffect(() => {
     if (bootedFromUrl.current) return;
@@ -391,6 +468,181 @@ export function ProviderRegistryPage() {
               </div>
             )}
           </div>
+
+          {/* Two-Tier Control Plane: Platform Shared Pool vs. Tenant BYOK Governance */}
+          <Card className="mt-4">
+            <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between pb-3">
+              <div>
+                <div className="flex items-center gap-2">
+                  <Layers className="h-4 w-4 text-primary" />
+                  <h2 className="text-base font-semibold">
+                    Two-Tier Control Plane — Shared Pool vs. BYOK Governance
+                  </h2>
+                </div>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  Govern wholesale platform-managed vendor pools, unit COGS vs. tenant markup pricing, and emergency circuit breakers across all 10 integration domains. Changes sync live to Prop Firm Admin.
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                <Button
+                  size="sm"
+                  variant={domainFilter === "all" ? "default" : "outline"}
+                  className="h-7 text-xs"
+                  onClick={() => setDomainFilter("all")}
+                >
+                  All 10 Domains ({externalProviders.length})
+                </Button>
+                {INTEGRATION_DOMAINS.slice(0, 6).map((dom) => (
+                  <Button
+                    key={dom.id}
+                    size="sm"
+                    variant={domainFilter === dom.id ? "default" : "outline"}
+                    className="h-7 text-xs"
+                    onClick={() => setDomainFilter(dom.id)}
+                  >
+                    {dom.shortLabel}
+                  </Button>
+                ))}
+              </div>
+            </CardHeader>
+            <CardContent className="p-0">
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs">
+                  <thead>
+                    <tr className="border-b bg-muted/40 text-left text-[11px] uppercase tracking-wider text-muted-foreground">
+                      <th className="px-4 py-2.5">Provider & Domain</th>
+                      <th className="px-4 py-2.5">Active Tenant Mode</th>
+                      <th className="px-4 py-2.5">Shared Pool</th>
+                      <th className="px-4 py-2.5">Wholesale COGS</th>
+                      <th className="px-4 py-2.5">Tenant Billed</th>
+                      <th className="px-4 py-2.5">Gross Margin</th>
+                      <th className="px-4 py-2.5">Circuit Breaker</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y">
+                    {filteredPoolProviders.map((prov) => {
+                      const domainMeta = INTEGRATION_DOMAINS.find((d) => d.id === prov.domain);
+                      const margin =
+                        prov.tenantBilledPriceUsd > 0
+                          ? (((prov.tenantBilledPriceUsd - prov.wholesaleUnitCostUsd) / prov.tenantBilledPriceUsd) * 100).toFixed(0)
+                          : null;
+                      return (
+                        <tr
+                          key={prov.id}
+                          className={cn(
+                            "transition-colors hover:bg-muted/20",
+                            prov.circuitBreakerTripped && "bg-rose-50/40 dark:bg-rose-950/15",
+                          )}
+                        >
+                          <td className="px-4 py-2.5">
+                            <div className="font-medium text-foreground flex items-center gap-1.5">
+                              <span>{prov.name}</span>
+                              {prov.circuitBreakerTripped && (
+                                <Badge variant="destructive" className="text-[10px]">
+                                  BREAKER OPEN
+                                </Badge>
+                              )}
+                            </div>
+                            <p className="text-[11px] text-muted-foreground">
+                              {domainMeta?.shortLabel} · {prov.categoryLabel}
+                            </p>
+                          </td>
+                          <td className="px-4 py-2.5">
+                            <Badge
+                              variant="outline"
+                              className={cn(
+                                "text-[10px]",
+                                prov.mode === "platform_pool"
+                                  ? "border-emerald-500/40 text-emerald-700 dark:text-emerald-400"
+                                  : "border-sky-500/40 text-sky-700 dark:text-sky-400",
+                              )}
+                            >
+                              {prov.mode === "platform_pool" ? "Platform Pool" : "Tenant BYOK"}
+                            </Badge>
+                          </td>
+                          <td className="px-4 py-2.5">
+                            {prov.poolSupported ? (
+                              <Button
+                                size="sm"
+                                variant={prov.poolEnabled ? "default" : "outline"}
+                                className="h-7 text-[11px]"
+                                onClick={() => handleTogglePool(prov.id, !prov.poolEnabled, prov.name)}
+                              >
+                                {prov.poolEnabled ? "Pool Enabled" : "BYOK Only"}
+                              </Button>
+                            ) : (
+                              <span className="text-muted-foreground">BYOK-only domain</span>
+                            )}
+                          </td>
+                          <td className="px-4 py-2.5">
+                            {prov.poolSupported && prov.wholesaleUnitCostUsd > 0 ? (
+                              <div className="flex items-center gap-1">
+                                <span className="text-muted-foreground">$</span>
+                                <Input
+                                  type="number"
+                                  step="0.05"
+                                  min="0"
+                                  aria-label={`${prov.name} wholesale cost`}
+                                  defaultValue={prov.wholesaleUnitCostUsd}
+                                  onBlur={(e) => handleUpdatePricing(prov.id, "wholesaleUnitCostUsd", e.target.value)}
+                                  className="h-7 w-20 font-mono text-xs"
+                                />
+                                <span className="text-[10px] text-muted-foreground">{prov.unitLabel}</span>
+                              </div>
+                            ) : (
+                              <span className="text-muted-foreground">—</span>
+                            )}
+                          </td>
+                          <td className="px-4 py-2.5">
+                            {prov.poolSupported && prov.tenantBilledPriceUsd > 0 ? (
+                              <div className="flex items-center gap-1">
+                                <span className="text-muted-foreground">$</span>
+                                <Input
+                                  type="number"
+                                  step="0.05"
+                                  min="0"
+                                  aria-label={`${prov.name} tenant price`}
+                                  defaultValue={prov.tenantBilledPriceUsd}
+                                  onBlur={(e) => handleUpdatePricing(prov.id, "tenantBilledPriceUsd", e.target.value)}
+                                  className="h-7 w-20 font-mono text-xs"
+                                />
+                                <span className="text-[10px] text-muted-foreground">{prov.unitLabel}</span>
+                              </div>
+                            ) : (
+                              <span className="text-muted-foreground">—</span>
+                            )}
+                          </td>
+                          <td className="px-4 py-2.5 font-mono font-medium">
+                            {margin !== null ? (
+                              <span className={Number(margin) >= 30 ? "text-emerald-600 dark:text-emerald-400" : "text-amber-600"}>
+                                {margin}%
+                              </span>
+                            ) : (
+                              <span className="text-muted-foreground">Pass-through</span>
+                            )}
+                          </td>
+                          <td className="px-4 py-2.5">
+                            <Button
+                              size="sm"
+                              variant={prov.circuitBreakerTripped ? "default" : "outline"}
+                              className={cn(
+                                "h-7 gap-1 text-[11px]",
+                                !prov.circuitBreakerTripped && "text-rose-600 hover:text-rose-700",
+                              )}
+                              onClick={() => handleToggleBreaker(prov.id, !prov.circuitBreakerTripped, prov.name)}
+                            >
+                              <Power className="h-3 w-3" />
+                              {prov.circuitBreakerTripped ? "Restore Traffic" : "Trip Breaker"}
+                            </Button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </CardContent>
+          </Card>
 
           {/* Selected provider detail — Sheet so it is always in view (P1-4) */}
           <Sheet open={selected !== null} onOpenChange={(open) => !open && setSelected(null)}>

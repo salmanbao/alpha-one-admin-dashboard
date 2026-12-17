@@ -5,6 +5,7 @@ import { emitLifecycle } from "@pfaas/lifecycle";
 import {
   computeChargebackRatios,
   computeSaltedAuditHash,
+  evaluatePreCheckoutRisk,
   publishCrossAppEvent,
   readFraudConsortium,
   selectCascadingMid,
@@ -44,6 +45,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "@/hooks/use-toast";
 import { recordAudit } from "@/lib/audit";
@@ -190,6 +192,40 @@ export function ChargebackDefensePage() {
   const [simRegion, setSimRegion] = useState("EU");
   const [simNetwork, setSimNetwork] = useState<"VISA" | "MASTERCARD" | "AMEX" | "CRYPTO">("VISA");
   const [simAmount, setSimAmount] = useState("549");
+
+  // Ethoca / Verifi RDR Descriptor Enrollment & SEON Pre-Checkout Risk State
+  const [rdrDescriptor, setRdrDescriptor] = useState("APEXMARKETS*EVAL");
+  const [rdrAutoRefundMax, setRdrAutoRefundMax] = useState("250");
+  const [rdrAutoClawback, setRdrAutoClawback] = useState(true);
+  const [enrolledDescriptors, setEnrolledDescriptors] = useState<string[]>([
+    "APEXMARKETS*EVAL",
+    "APEXCAPITAL*FUNDED",
+  ]);
+  const [seonAllowMax, setSeonAllowMax] = useState(40);
+  const [seonChallengeMax, setSeonChallengeMax] = useState(75);
+  const [seonTestScore, setSeonTestScore] = useState(58);
+
+  const seonDecision = useMemo(
+    () => evaluatePreCheckoutRisk(seonTestScore, seonAllowMax, seonChallengeMax),
+    [seonTestScore, seonAllowMax, seonChallengeMax],
+  );
+
+  const handleEnrollDescriptor = () => {
+    const clean = rdrDescriptor.trim().toUpperCase();
+    if (!clean) return;
+    if (!enrolledDescriptors.includes(clean)) {
+      setEnrolledDescriptors((prev) => [clean, ...prev]);
+    }
+    recordAudit({
+      action: "rdr.descriptor.enrolled",
+      target: clean,
+      detail: `Enrolled billing descriptor ${clean} on Ethoca + Verifi RDR (auto-refund ≤ $${rdrAutoRefundMax}, IB clawback: ${rdrAutoClawback}).`,
+    });
+    toast({
+      title: `Descriptor Enrolled: ${clean}`,
+      description: `Verifi RDR & Ethoca alerts bound with ≤ $${rdrAutoRefundMax} auto-refund rule.`,
+    });
+  };
 
   const ratios = useMemo(() => {
     const deflected = alerts.filter((a) => a.status === "rdr_deflected").length + 14;
@@ -368,6 +404,7 @@ export function ChargebackDefensePage() {
           <TabsList>
             <TabsTrigger value="alerts">Ethoca / Verifi RDR Alert Queue</TabsTrigger>
             <TabsTrigger value="cascading">Smart PSP / MID Cascading Router</TabsTrigger>
+            <TabsTrigger value="rdr-seon">RDR Enrollment &amp; SEON Risk Thresholds</TabsTrigger>
           </TabsList>
 
           {/* TAB 1: DISPUTE ALERTS & 1-CLICK EVIDENCE / AUTO-BAN */}
@@ -617,6 +654,138 @@ export function ChargebackDefensePage() {
                       No eligible MID available (all matching routes paused, capped, or above VAMP limit).
                     </div>
                   )}
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          {/* TAB 3: ETHOCA / VERIFI RDR ENROLLMENT & SEON PRE-CHECKOUT RISK */}
+          <TabsContent value="rdr-seon" className="grid gap-6 lg:grid-cols-2">
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <ShieldCheck className="h-4 w-4 text-emerald-600" />
+                  <span>Ethoca &amp; Verifi RDR Descriptor Enrollment</span>
+                </CardTitle>
+                <CardDescription>
+                  Register billing descriptors so pre-dispute alerts resolve automatically within 24h before counting against Visa VAMP.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4 text-xs">
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="space-y-1">
+                    <Label htmlFor="rdr-desc" className="text-xs">Billing Descriptor</Label>
+                    <Input
+                      id="rdr-desc"
+                      value={rdrDescriptor}
+                      onChange={(e) => setRdrDescriptor(e.target.value)}
+                      className="font-mono text-xs"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="rdr-cap" className="text-xs">Auto-Refund Threshold ($ USD)</Label>
+                    <Input
+                      id="rdr-cap"
+                      type="number"
+                      min={25}
+                      value={rdrAutoRefundMax}
+                      onChange={(e) => setRdrAutoRefundMax(e.target.value)}
+                      className="font-mono text-xs"
+                    />
+                  </div>
+                </div>
+                <div className="flex items-center justify-between rounded-md border bg-muted/25 px-3 py-2.5">
+                  <div>
+                    <p className="font-medium">Auto-Ban Trader + Affiliate Clawback on RDR</p>
+                    <p className="text-[11px] text-muted-foreground">
+                      Instantly breaches evaluation login and triggers negative Tracknow S2S clawback.
+                    </p>
+                  </div>
+                  <Switch checked={rdrAutoClawback} onCheckedChange={setRdrAutoClawback} />
+                </div>
+                <Button size="sm" onClick={handleEnrollDescriptor}>
+                  Enroll / Update RDR Descriptor
+                </Button>
+                <div className="space-y-1.5 border-t pt-3">
+                  <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                    Active Enrolled Descriptors ({enrolledDescriptors.length})
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {enrolledDescriptors.map((d) => (
+                      <Badge key={d} variant="secondary" className="font-mono text-[10px]">
+                        {d} · Auto-Refund ≤ ${rdrAutoRefundMax}
+                      </Badge>
+                    ))}
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <ShieldAlert className="h-4 w-4 text-amber-600" />
+                  <span>SEON / Fingerprint Pre-Checkout Risk Thresholds</span>
+                </CardTitle>
+                <CardDescription>
+                  Score checkout sessions before card authorization to block serial chargebackers and multi-account VPN farms.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4 text-xs">
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <Label htmlFor="seon-allow" className="text-xs">Allow Max (0–N)</Label>
+                    <Input
+                      id="seon-allow"
+                      type="number"
+                      min={10}
+                      max={65}
+                      value={seonAllowMax}
+                      onChange={(e) => setSeonAllowMax(Number(e.target.value) || 40)}
+                      className="font-mono text-xs"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="seon-chal" className="text-xs">Force 3DS2 / KYC Max</Label>
+                    <Input
+                      id="seon-chal"
+                      type="number"
+                      min={45}
+                      max={95}
+                      value={seonChallengeMax}
+                      onChange={(e) => setSeonChallengeMax(Number(e.target.value) || 75)}
+                      className="font-mono text-xs"
+                    />
+                  </div>
+                </div>
+                <div className="space-y-2 rounded-lg border bg-muted/20 p-3">
+                  <div className="flex items-center justify-between">
+                    <Label htmlFor="seon-slider" className="text-xs font-semibold">
+                      Simulate Checkout Risk Score: <span className="font-mono">{seonTestScore} / 100</span>
+                    </Label>
+                    <Badge
+                      variant={
+                        seonDecision.action === "allow"
+                          ? "default"
+                          : seonDecision.action === "force_3ds2_kyc"
+                            ? "secondary"
+                            : "destructive"
+                      }
+                      className="text-[10px] uppercase"
+                    >
+                      {seonDecision.action.replace(/_/g, " ")}
+                    </Badge>
+                  </div>
+                  <input
+                    id="seon-slider"
+                    type="range"
+                    min={0}
+                    max={100}
+                    value={seonTestScore}
+                    onChange={(e) => setSeonTestScore(Number(e.target.value))}
+                    className="w-full accent-primary"
+                  />
+                  <p className="text-muted-foreground">{seonDecision.reason}</p>
                 </div>
               </CardContent>
             </Card>

@@ -41,6 +41,7 @@ import {
 import { cn } from "@/lib/utils";
 
 const PayoutCapabilityIcon: Record<string, ComponentType<{ className?: string }>> = {
+  riseworks: ShieldCheck,
   crypto: DollarSign,
   paypal: DollarSign,
   skrill: DollarSign,
@@ -53,6 +54,7 @@ const PayoutCapabilityIcon: Record<string, ComponentType<{ className?: string }>
  * tenants served (an edge sum double-counts a tenant using two rails).
  */
 const PROVIDER_TENANT_SETS: Record<string, string[]> = {
+  riseworks: ["tenant-alpha", "tenant-beta", "tenant-gamma", "tenant-delta"],
   nowpayments: ["tenant-alpha", "tenant-beta"],
   match2pay: ["tenant-beta"],
   "paypal-payouts": ["tenant-alpha", "tenant-beta", "tenant-gamma"],

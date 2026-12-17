@@ -90,8 +90,11 @@ import {
   toggleConnectorEventLogging,
   useConnectorVersion,
 } from "../connector-store";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ConnectorDrawer } from "../connector-drawer";
 import { AddConnectorWizard } from "../add-connector-wizard";
+import { ExternalIntegrationsSuite } from "../components/external-integrations-suite";
+import { WebhookDlqInspector } from "../components/webhook-dlq-inspector";
 import { absoluteTime, relativeTime } from "../format";
 import {
   Activity,
@@ -750,6 +753,22 @@ export function IntegrationsHubPage() {
             </ErrorAlert>
           ) : null}
 
+          <Tabs defaultValue="control-plane" className="space-y-4">
+            <TabsList>
+              <TabsTrigger value="control-plane">10-Domain Pool vs. BYOK &amp; Bots</TabsTrigger>
+              <TabsTrigger value="dlq-inspector">Live Webhook Diagnostics &amp; DLQ</TabsTrigger>
+              <TabsTrigger value="connectors">Connector Inventory ({records.length})</TabsTrigger>
+            </TabsList>
+
+            <TabsContent value="control-plane" className="mt-0">
+              <ExternalIntegrationsSuite />
+            </TabsContent>
+
+            <TabsContent value="dlq-inspector" className="mt-0">
+              <WebhookDlqInspector />
+            </TabsContent>
+
+            <TabsContent value="connectors" className="mt-0 space-y-4">
           {/* Empty state — no connectors configured at all */}
           {records.length === 0 ? (
             <EmptyState
@@ -1002,6 +1021,8 @@ export function IntegrationsHubPage() {
               )}
             </TooltipProvider>
           )}
+            </TabsContent>
+          </Tabs>
         </PageContent>
       </PageAsyncBoundary>
 
