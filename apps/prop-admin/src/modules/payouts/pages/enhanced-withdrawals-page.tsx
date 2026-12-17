@@ -20,7 +20,14 @@
  * Terra palette — emerald/amber/rose, no blue/indigo.
  */
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
+import {
+  getFraudConsortiumVersion,
+  matchFraudConsortiumIdentifier,
+  readFraudConsortium,
+  subscribeFraudConsortium,
+  type FraudConsortiumSignal,
+} from "@pfaas/platform-core";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { hasPermission } from "@/lib/platform/permission-engine";
 import {
@@ -108,6 +115,7 @@ import {
   Bitcoin,
   ArrowLeftRight,
   Filter,
+  ShieldAlert,
 } from "lucide-react";
 
 type DateRange = "24h" | "7d" | "30d" | "90d" | "all";
@@ -268,12 +276,31 @@ export function EnhancedWithdrawalsPage() {
   // be approved blind.
   const [riskAcknowledged, setRiskAcknowledged] = useState(false);
 
-  // Build trader lookup for name + country + performance metrics
+  const consortiumVersion = useSyncExternalStore(
+    subscribeFraudConsortium,
+    getFraudConsortiumVersion,
+    () => 0,
+  );
+  const consortiumState = useMemo(() => {
+    void consortiumVersion;
+    return readFraudConsortium();
+  }, [consortiumVersion]);
+  const [consortiumQuery, setConsortiumQuery] = useState("");
+  const consortiumHit = useMemo(
+    () =>
+      consortiumQuery.trim()
+        ? matchFraudConsortiumIdentifier(consortiumQuery, consortiumState)
+        : null,
+    [consortiumQuery, consortiumState],
+  );
+
+  // Build trader lookup for name + email + country + performance metrics
   const traderById = useMemo(() => {
-    const m = new Map<string, { name: string; country: string; fullName: string; totalPnl: number; accountBalance: number; winRate: number; trades: number; challengePhase?: string }>();
+    const m = new Map<string, { name: string; email: string; country: string; fullName: string; totalPnl: number; accountBalance: number; winRate: number; trades: number; challengePhase?: string }>();
     for (const t of traders) {
       m.set(t.id, { 
         name: t.name, 
+        email: t.email,
         country: t.country, 
         fullName: t.name,
         totalPnl: t.totalPnl,
@@ -285,6 +312,23 @@ export function EnhancedWithdrawalsPage() {
     }
     return m;
   }, [traders]);
+
+  const matchPayoutConsortium = (p: Payout): FraudConsortiumSignal | null => {
+    const traderMeta = traderById.get(p.traderId);
+    const candidates = [traderMeta?.email, p.traderName, p.reference, p.accountName];
+    for (const candidate of candidates) {
+      if (!candidate) continue;
+      const hit = matchFraudConsortiumIdentifier(candidate, consortiumState);
+      if (hit) return hit;
+    }
+    return null;
+  };
+
+  const consortiumFlaggedCount = useMemo(
+    () => payouts.filter((p) => Boolean(matchPayoutConsortium(p))).length,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [payouts, traderById, consortiumState],
+  );
 
   // KYC status per trader
   const kycByTrader = useMemo(() => {
@@ -499,6 +543,12 @@ export function EnhancedWithdrawalsPage() {
       if (bl.matched) {
         blacklistFailures.push(`${p.traderName}: ${bl.reason ?? "Sanctions / Blacklist Match"}`);
       }
+      const consortiumMatch = matchPayoutConsortium(p);
+      if (consortiumMatch) {
+        blacklistFailures.push(
+          `${p.traderName}: Fraud Consortium Match (${consortiumMatch.id} · ${consortiumMatch.category.replace(/_/g, " ")})`,
+        );
+      }
       const aml = payoutAmlBlock(p.reference);
       if (aml) {
         toast({
@@ -515,7 +565,7 @@ export function EnhancedWithdrawalsPage() {
     }
     if (blacklistFailures.length > 0) {
       toast({
-        title: "Batch approve blocked — Sanctions / Blacklist Match",
+        title: "Batch approve blocked — Sanctions / Fraud Consortium Match",
         description: blacklistFailures.join("; "),
         variant: "destructive",
       });
@@ -692,6 +742,58 @@ export function EnhancedWithdrawalsPage() {
           </TabsContent>
 
           <TabsContent value="withdrawals" className="space-y-4">
+        {/* Cross-Tenant Fraud Consortium Instant Screening Strip */}
+        <div className="rounded-lg border border-border bg-card p-3.5 text-xs">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-2.5">
+              <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+              <div>
+                <div className="flex flex-wrap items-center gap-2 font-semibold text-foreground">
+                  <span>
+                    PFaaS Fraud Consortium Active ({consortiumState.signals.length} Salted Hashes)
+                  </span>
+                  {consortiumFlaggedCount > 0 ? (
+                    <Badge variant="destructive" className="px-1.5 py-0 text-[10px]">
+                      {consortiumFlaggedCount} withdrawal match{consortiumFlaggedCount === 1 ? "" : "es"}
+                    </Badge>
+                  ) : null}
+                </div>
+                <p className="text-[11px] text-muted-foreground">
+                  Screen trader emails, withdrawal wallets, or references against opt-in cross-firm fraud hashes before disbursing funds.
+                </p>
+              </div>
+            </div>
+            <div className="flex w-full items-center gap-2 sm:w-80">
+              <Input
+                value={consortiumQuery}
+                onChange={(e) => setConsortiumQuery(e.target.value)}
+                placeholder="Check email, TRC-20 wallet, or PASS-UK-99812044..."
+                className="h-8 font-mono text-xs"
+              />
+            </div>
+          </div>
+          {consortiumQuery.trim() ? (
+            <div
+              className={`mt-2.5 rounded-md border px-3 py-2 text-[11px] ${
+                consortiumHit
+                  ? "border-destructive/50 bg-destructive/10 text-destructive"
+                  : "border-emerald-500/35 bg-emerald-500/5 text-emerald-700 dark:text-emerald-400"
+              }`}
+            >
+              {consortiumHit ? (
+                <span>
+                  <strong>HIGH-RISK CONSORTIUM MATCH ({consortiumHit.id}):</strong>{" "}
+                  {consortiumHit.category.replace(/_/g, " ")} reported by{" "}
+                  {consortiumHit.reportedByTenantLabel} ({consortiumHit.confirmedIncidents} incidents) —{" "}
+                  {consortiumHit.notes}
+                </span>
+              ) : (
+                <span>No salted hash match found in PFaaS Fraud Consortium registry.</span>
+              )}
+            </div>
+          ) : null}
+        </div>
+
         {/* Summary stat cards */}
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <MetricCard label="Pending" value={pendingCount} icon={Clock} tone="warning" />
@@ -885,6 +987,7 @@ export function EnhancedWithdrawalsPage() {
                   const MethodIcon = methodIcon(p.method);
                   const kycStatus = kycByTrader.get(p.traderId) ?? "pending";
                   const isSelected = selected.has(p.id);
+                  const consortiumMatch = matchPayoutConsortium(p);
                   return (
                     <TableRow
                       key={p.id}
@@ -900,7 +1003,20 @@ export function EnhancedWithdrawalsPage() {
                         />
                       </TableCell>
                       <TableCell className="px-3 py-2.5 font-mono text-xs">{loginForPayout(p)}</TableCell>
-                      <TableCell className="px-3 py-2.5 font-medium">{fullName}</TableCell>
+                      <TableCell className="px-3 py-2.5 font-medium">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span>{fullName}</span>
+                          {consortiumMatch ? (
+                            <Badge
+                              variant="destructive"
+                              className="px-1.5 py-0 text-[10px]"
+                              title={`${consortiumMatch.category.replace(/_/g, " ")} — reported by ${consortiumMatch.reportedByTenantLabel} (${consortiumMatch.confirmedIncidents} incidents)`}
+                            >
+                              Consortium Match ({consortiumMatch.id})
+                            </Badge>
+                          ) : null}
+                        </div>
+                      </TableCell>
                       <TableCell className="px-3 py-2.5">
                         <Badge variant="outline" className="text-[10px]">{country}</Badge>
                       </TableCell>
@@ -1106,10 +1222,18 @@ export function EnhancedWithdrawalsPage() {
               const traderShare = Math.round((p.amount * p.profitSplit) / 100);
               const firmShare = p.amount - traderShare;
               const rowRisk = riskByTrader.get(p.traderId);
+              const consortiumMatch = matchPayoutConsortium(p);
               return (
                 <div key={p.id} className="rounded-lg border p-3 text-sm">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-medium">{p.reference} · {p.traderName}</span>
+                    <span className="flex flex-wrap items-center gap-1.5 font-medium">
+                      <span>{p.reference} · {p.traderName}</span>
+                      {consortiumMatch ? (
+                        <Badge variant="destructive" className="px-1.5 py-0 text-[10px]">
+                          Consortium Match ({consortiumMatch.id})
+                        </Badge>
+                      ) : null}
+                    </span>
                     <span className="tabular-nums font-semibold">{formatCurrency(p.amount, p.currency)}</span>
                   </div>
                   {/* Performance snapshot (audit X #5) — same chip as the

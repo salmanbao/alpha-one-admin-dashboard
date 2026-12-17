@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import {
   Activity,
   AlertTriangle,
@@ -16,10 +16,19 @@ import {
 } from "lucide-react";
 import { emitLifecycle } from "@pfaas/lifecycle";
 import {
+  DEFAULT_FUTURES_BILLING_STATE,
   DEFAULT_FUTURES_SCALING_LADDER,
+  computeCmeMonthlyFeeUsd,
   computeFuturesTrailingDrawdown,
+  getFuturesBillingVersion,
+  mutateFuturesSubscription,
+  publishCrossAppEvent,
+  readFuturesBillingState,
+  recordFuturesCmeAttestation,
   resolveFuturesContractCap,
+  subscribeFuturesBilling,
   type FuturesDrawdownMode,
+  type FuturesSubscriberType,
 } from "@pfaas/platform-core";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -37,90 +46,50 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
 import { KpiMetricCard, PageHeader, formatUsd } from "@/components/trader/shared";
 
-interface FuturesSub {
-  id: string;
-  planName: string;
-  platform: "Rithmic" | "Tradovate" | "ProjectX";
-  monthlyFeeUsd: number;
-  status: "active" | "paused" | "dunning_grace" | "passed_awaiting_activation";
-  nextRebillDate: string;
-  activationFeeUsd: number;
-  activationPaid: boolean;
-  realizedProfitUsd: number;
-  balanceUsd: number;
-  equityUsd: number;
-  eodHwmUsd: number;
-  intradayHwmUsd: number;
-  startingBalanceUsd: number;
-  maxDdUsd: number;
-}
-
-const INITIAL_FUTURES_SUBS: FuturesSub[] = [
-  {
-    id: "FUT-50K-8821",
-    planName: "$50K E-Mini Combine (CME)",
-    platform: "Tradovate",
-    monthlyFeeUsd: 49,
-    status: "passed_awaiting_activation",
-    nextRebillDate: "Waived on activation",
-    activationFeeUsd: 149,
-    activationPaid: false,
-    realizedProfitUsd: 3180,
-    balanceUsd: 53180,
-    equityUsd: 53180,
-    eodHwmUsd: 53180,
-    intradayHwmUsd: 53420,
-    startingBalanceUsd: 50000,
-    maxDdUsd: 2500,
-  },
-  {
-    id: "FUT-150K-9012",
-    planName: "$150K Pro Combine (CME/COMEX)",
-    platform: "Rithmic",
-    monthlyFeeUsd: 149,
-    status: "active",
-    nextRebillDate: "Jan 04, 2027",
-    activationFeeUsd: 149,
-    activationPaid: false,
-    realizedProfitUsd: 4820,
-    balanceUsd: 154820,
-    equityUsd: 155410,
-    eodHwmUsd: 154900,
-    intradayHwmUsd: 156150,
-    startingBalanceUsd: 150000,
-    maxDdUsd: 4500,
-  },
-  {
-    id: "FUT-25K-7704",
-    planName: "$25K Micro Starter",
-    platform: "ProjectX",
-    monthlyFeeUsd: 35,
-    status: "dunning_grace",
-    nextRebillDate: "Grace expires in 36h",
-    activationFeeUsd: 129,
-    activationPaid: false,
-    realizedProfitUsd: 940,
-    balanceUsd: 25940,
-    equityUsd: 25940,
-    eodHwmUsd: 26100,
-    intradayHwmUsd: 26280,
-    startingBalanceUsd: 25000,
-    maxDdUsd: 1500,
-  },
-];
+const DEMO_TRADER_ID = "TR-1001";
+const DEMO_TRADER_NAME = "Alex Rivera";
+const DEMO_TRADER_EMAIL = "alex.rivera@apexmarkets.io";
 
 export function FuturesHubPage() {
   const { toast } = useToast();
-  const [subs, setSubs] = useState<FuturesSub[]>(INITIAL_FUTURES_SUBS);
-  const [ddMode, setDdMode] = useState<FuturesDrawdownMode>("eod");
-  const [selectedSubId, setSelectedSubId] = useState<string>(INITIAL_FUTURES_SUBS[1].id);
-
-  // CME / Exchange Market Data Attestation
-  const [subscriberType, setSubscriberType] = useState<"non_professional" | "professional">(
-    "non_professional",
+  const isHydrated = useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false,
   );
-  const [exchanges, setExchanges] = useState<string[]>(["CME", "CBOT", "NYMEX", "COMEX"]);
-  const [attestationSigned, setAttestationSigned] = useState(false);
+  const billingVersion = useSyncExternalStore(
+    subscribeFuturesBilling,
+    getFuturesBillingVersion,
+    () => 0,
+  );
+
+  const sharedBilling = useMemo(() => {
+    void billingVersion;
+    return isHydrated ? readFuturesBillingState() : DEFAULT_FUTURES_BILLING_STATE;
+  }, [isHydrated, billingVersion]);
+
+  const subs = useMemo(() => {
+    const traderSubs = sharedBilling.subscriptions.filter(
+      (s) => s.traderId === DEMO_TRADER_ID,
+    );
+    return traderSubs.length > 0 ? traderSubs : sharedBilling.subscriptions;
+  }, [sharedBilling.subscriptions]);
+
+  const savedAttestation =
+    sharedBilling.attestations[DEMO_TRADER_ID] ??
+    DEFAULT_FUTURES_BILLING_STATE.attestations[DEMO_TRADER_ID];
+
+  const [ddMode, setDdMode] = useState<FuturesDrawdownMode>("eod");
+  const [selectedSubId, setSelectedSubId] = useState<string>("FUT-150K-9012");
+
+  // Local draft overrides while trader edits CME attestation before certifying
+  const [draftSubscriberType, setDraftSubscriberType] =
+    useState<FuturesSubscriberType | null>(null);
+  const [draftExchanges, setDraftExchanges] = useState<string[] | null>(null);
+
+  const subscriberType = draftSubscriberType ?? savedAttestation.subscriberType;
+  const exchanges = draftExchanges ?? savedAttestation.exchanges;
+  const attestationSigned = savedAttestation.signed;
 
   const selectedSub = subs.find((s) => s.id === selectedSubId) ?? subs[0];
 
@@ -145,7 +114,10 @@ export function FuturesHubPage() {
   );
 
   const toggleExchange = (ex: string) => {
-    setExchanges((prev) => (prev.includes(ex) ? prev.filter((x) => x !== ex) : [...prev, ex]));
+    const current = draftExchanges ?? savedAttestation.exchanges;
+    setDraftExchanges(
+      current.includes(ex) ? current.filter((x) => x !== ex) : [...current, ex],
+    );
   };
 
   const handleSignAttestation = () => {
@@ -157,53 +129,87 @@ export function FuturesHubPage() {
       });
       return;
     }
-    setAttestationSigned(true);
+    recordFuturesCmeAttestation({
+      traderId: DEMO_TRADER_ID,
+      traderName: DEMO_TRADER_NAME,
+      traderEmail: DEMO_TRADER_EMAIL,
+      subscriberType,
+      exchanges,
+    });
+    setDraftSubscriberType(null);
+    setDraftExchanges(null);
+
+    const fee = computeCmeMonthlyFeeUsd(subscriberType, exchanges);
     emitLifecycle({
       entity: { kind: "futures", id: "cme-attestation" },
       name: "futures.attestation-signed",
       actor: "trader",
-      payload: { subscriberType, exchanges },
+      payload: { traderId: DEMO_TRADER_ID, subscriberType, exchanges, monthlyExchangeFeeUsd: fee },
       key: `${subscriberType}:${exchanges.join(",")}`,
+    });
+    publishCrossAppEvent({
+      type: "futures.billing-updated",
+      source: "trader",
+      tenantId: "tenant-alpha",
+      actor: DEMO_TRADER_NAME,
+      severity: "info",
+      title: `CME Attestation Filed (${subscriberType === "non_professional" ? "Non-Pro" : "Pro"})`,
+      detail: `${DEMO_TRADER_NAME} certified ${exchanges.join(", ")} market data ($${fee}/mo pass-through).`,
+      targetView: "futures-billing",
     });
     toast({
       title: "CME Group Market Data Attestation Filed",
-      description: `Certified as ${subscriberType === "non_professional" ? "Non-Professional ($0/mo bundled)" : "Professional ($135/mo per exchange)"} for ${exchanges.join(", ")}.`,
+      description: `Certified as ${subscriberType === "non_professional" ? "Non-Professional ($0/mo bundled)" : `Professional ($${fee}/mo)`} for ${exchanges.join(", ")} — synced live with Prop Admin.`,
     });
   };
 
   const handlePayActivation = (subId: string) => {
-    setSubs((prev) =>
-      prev.map((s) =>
-        s.id === subId ? { ...s, activationPaid: true, status: "active" } : s,
-      ),
-    );
+    const target = subs.find((s) => s.id === subId);
+    const amountUsd = target?.activationFeeUsd ?? 149;
+    mutateFuturesSubscription(subId, "pay_activation");
     emitLifecycle({
       entity: { kind: "futures", id: subId },
       name: "futures.activation-paid",
       actor: "trader",
-      payload: { subId, amountUsd: 149 },
+      payload: { subId, amountUsd, traderId: DEMO_TRADER_ID },
       key: `act:${subId}`,
     });
+    publishCrossAppEvent({
+      type: "futures.billing-updated",
+      source: "trader",
+      tenantId: "tenant-alpha",
+      actor: DEMO_TRADER_NAME,
+      severity: "info",
+      title: `$${amountUsd} Futures Activation Paid (${subId})`,
+      detail: `${DEMO_TRADER_NAME} unlocked Funded Futures status; monthly eval rebill auto-cancelled.`,
+      targetView: "futures-billing",
+    });
     toast({
-      title: "Funded Activation Fee Paid ($149)",
+      title: `Funded Activation Fee Paid ($${amountUsd})`,
       description: `${subId} upgraded to Funded Futures status — monthly evaluation rebill automatically cancelled.`,
     });
   };
 
-  const handleSubscriptionAction = (subId: string, action: "pause" | "resume" | "retry_dunning") => {
-    setSubs((prev) =>
-      prev.map((s) => {
-        if (s.id !== subId) return s;
-        if (action === "pause") return { ...s, status: "paused", nextRebillDate: "Paused by trader" };
-        if (action === "resume") return { ...s, status: "active", nextRebillDate: "Jan 18, 2027" };
-        return { ...s, status: "active", nextRebillDate: "Jan 17, 2027 (Paid)" };
-      }),
-    );
+  const handleSubscriptionAction = (
+    subId: string,
+    action: "pause" | "resume" | "retry_dunning",
+  ) => {
+    mutateFuturesSubscription(subId, action);
     emitLifecycle({
       entity: { kind: "futures", id: subId },
       name: "futures.subscription-updated",
       actor: "trader",
-      payload: { subId, action },
+      payload: { subId, action, traderId: DEMO_TRADER_ID },
+    });
+    publishCrossAppEvent({
+      type: "futures.billing-updated",
+      source: "trader",
+      tenantId: "tenant-alpha",
+      actor: DEMO_TRADER_NAME,
+      severity: "info",
+      title: `Futures Subscription ${action === "retry_dunning" ? "Dunning Recovered" : action === "pause" ? "Paused" : "Resumed"} (${subId})`,
+      detail: `${DEMO_TRADER_NAME} updated billing status for ${subId}.`,
+      targetView: "futures-billing",
     });
     toast({
       title:
@@ -212,12 +218,11 @@ export function FuturesHubPage() {
           : action === "pause"
             ? "Subscription Paused"
             : "Subscription Resumed",
-      description: `Billing state updated for ${subId}.`,
+      description: `Billing state updated for ${subId} and synced with Prop Admin.`,
     });
   };
 
-  const monthlyExchangeFee =
-    subscriberType === "non_professional" ? 0 : exchanges.length * 135;
+  const monthlyExchangeFee = computeCmeMonthlyFeeUsd(subscriberType, exchanges);
 
   return (
     <div className="space-y-6">
@@ -236,7 +241,11 @@ export function FuturesHubPage() {
         <KpiMetricCard
           label="CME Data Status"
           value={attestationSigned ? "Certified" : "Action Needed"}
-          hint={subscriberType === "non_professional" ? "Non-Pro ($0/mo)" : `Pro ($${monthlyExchangeFee}/mo)`}
+          hint={
+            subscriberType === "non_professional"
+              ? "Non-Pro ($0/mo)"
+              : `Pro ($${monthlyExchangeFee}/mo)`
+          }
           icon={<ShieldCheck className="h-4 w-4 text-emerald-500" />}
         />
         <KpiMetricCard
@@ -248,7 +257,11 @@ export function FuturesHubPage() {
         <KpiMetricCard
           label={`${ddMode.toUpperCase()} DD Buffer`}
           value={formatUsd(ddResult.remainingBufferUsd)}
-          hint={ddResult.lockedAtOrigin ? "Locked at Starting Balance" : `Floor ${formatUsd(ddResult.liquidationThresholdUsd)}`}
+          hint={
+            ddResult.lockedAtOrigin
+              ? "Locked at Starting Balance"
+              : `Floor ${formatUsd(ddResult.liquidationThresholdUsd)}`
+          }
           icon={<Activity className="h-4 w-4 text-amber-500" />}
         />
       </div>
@@ -410,7 +423,7 @@ export function FuturesHubPage() {
                       <Badge variant="outline" className="text-[10px]">
                         {sub.platform}
                       </Badge>
-                      {sub.status === "passed_awaiting_activation" ? (
+                      {sub.status === "passed_awaiting_activation" && !sub.activationPaid ? (
                         <Badge className="bg-amber-600 text-white text-[10px]">
                           Passed · Activation Fee Due
                         </Badge>
@@ -510,7 +523,7 @@ export function FuturesHubPage() {
               <div className="grid gap-3 sm:grid-cols-2">
                 <button
                   type="button"
-                  onClick={() => setSubscriberType("non_professional")}
+                  onClick={() => setDraftSubscriberType("non_professional")}
                   className={`rounded-xl border p-4 text-left transition ${
                     subscriberType === "non_professional"
                       ? "border-primary bg-primary/10"
@@ -528,7 +541,7 @@ export function FuturesHubPage() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setSubscriberType("professional")}
+                  onClick={() => setDraftSubscriberType("professional")}
                   className={`rounded-xl border p-4 text-left transition ${
                     subscriberType === "professional"
                       ? "border-primary bg-primary/10"
@@ -589,7 +602,7 @@ export function FuturesHubPage() {
               {attestationSigned ? (
                 <div className="flex items-center gap-2 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-800 dark:text-emerald-300">
                   <CheckCircle2 className="h-4 w-4 shrink-0" />
-                  CME Group attestation is active and synchronized with your Rithmic &amp; Tradovate logins.
+                  CME Group attestation is active and synchronized with your Rithmic &amp; Tradovate logins (and live in Prop Admin).
                 </div>
               ) : (
                 <div className="flex items-center gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-900 dark:text-amber-300">

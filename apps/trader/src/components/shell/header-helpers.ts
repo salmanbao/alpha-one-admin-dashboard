@@ -97,3 +97,38 @@ export function resolveTraderScenarioPersona(
   }
   return null;
 }
+
+export interface TraderCommandItem {
+  kind: "Page" | "Tool" | "Instrument" | "Account";
+  title: string;
+  subtitle: string;
+  href: string;
+  accountId?: string;
+  keywords?: string[];
+}
+
+export function filterTraderCommandItems(
+  items: ReadonlyArray<TraderCommandItem>,
+  query: string,
+  limit = 16,
+): TraderCommandItem[] {
+  const q = query.trim().toLowerCase();
+  if (!q) return items.slice(0, Math.min(14, limit));
+  const tokens = q.split(/\s+/).filter(Boolean);
+  return items
+    .filter((item) => {
+      const haystack = [
+        item.title,
+        item.subtitle,
+        item.kind,
+        item.href,
+        item.href.replace(/[/-]+/g, " "),
+        ...(item.keywords ?? []),
+      ]
+        .join(" ")
+        .toLowerCase();
+      return tokens.every((token) => haystack.includes(token));
+    })
+    .slice(0, limit);
+}
+

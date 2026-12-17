@@ -935,3 +935,394 @@ export function submitSaasUpgradeRequest(
   saasReqChannel.notify();
   return created;
 }
+
+/* -------------------------------------------------------------------------- */
+/* 9. Shared Futures Billing, Subscriptions & CME Attestation Bridge          */
+/* -------------------------------------------------------------------------- */
+
+export const FUTURES_BILLING_STORAGE_KEY = "pfaas:demo:futures-billing";
+export const FUTURES_BILLING_EVENT = "pfaas:futures-billing-updated";
+
+export type FuturesPlatformVenue = "Rithmic" | "Tradovate" | "ProjectX";
+export type FuturesBillingStatus =
+  | "active"
+  | "paused"
+  | "dunning_grace"
+  | "passed_awaiting_activation";
+export type FuturesSubscriberType = "non_professional" | "professional";
+export type FuturesSubscriptionAction =
+  | "pause"
+  | "resume"
+  | "retry_dunning"
+  | "pay_activation";
+
+export interface SharedFuturesSubscription {
+  id: string;
+  tenantId: string;
+  traderId: string;
+  traderName: string;
+  traderEmail: string;
+  planName: string;
+  platform: FuturesPlatformVenue;
+  monthlyFeeUsd: number;
+  status: FuturesBillingStatus;
+  nextRebillDate: string;
+  activationFeeUsd: number;
+  activationPaid: boolean;
+  realizedProfitUsd: number;
+  balanceUsd: number;
+  equityUsd: number;
+  eodHwmUsd: number;
+  intradayHwmUsd: number;
+  startingBalanceUsd: number;
+  maxDdUsd: number;
+  exchangeFeedLabel: string;
+  updatedAt: string;
+}
+
+export interface SharedCmeAttestation {
+  traderId: string;
+  traderName: string;
+  traderEmail: string;
+  subscriberType: FuturesSubscriberType;
+  exchanges: string[];
+  signed: boolean;
+  signedAt?: string;
+  monthlyExchangeFeeUsd: number;
+}
+
+export interface SharedFuturesBillingState {
+  subscriptions: SharedFuturesSubscription[];
+  attestations: Record<string, SharedCmeAttestation>;
+}
+
+export function computeCmeMonthlyFeeUsd(
+  subscriberType: FuturesSubscriberType,
+  exchanges: string[],
+): number {
+  return subscriberType === "non_professional" ? 0 : exchanges.length * 135;
+}
+
+export function formatCmeFeedLabel(
+  subscriberType: FuturesSubscriberType,
+  exchanges: string[],
+): string {
+  const list = exchanges.length > 0 ? exchanges.join("/") : "CME";
+  if (subscriberType === "non_professional") {
+    return `${list} Non-Pro ($0/mo bundled)`;
+  }
+  const fee = computeCmeMonthlyFeeUsd(subscriberType, exchanges);
+  return `${list} Pro ($${fee}/mo)`;
+}
+
+export const DEFAULT_FUTURES_BILLING_STATE: SharedFuturesBillingState = {
+  subscriptions: [
+    {
+      id: "FUT-50K-8821",
+      tenantId: "tenant-alpha",
+      traderId: "TR-1001",
+      traderName: "Alex Rivera",
+      traderEmail: "alex.rivera@apexmarkets.io",
+      planName: "$50K E-Mini Combine (CME)",
+      platform: "Tradovate",
+      monthlyFeeUsd: 49,
+      status: "passed_awaiting_activation",
+      nextRebillDate: "Auto-stops upon $149 Funded Activation",
+      activationFeeUsd: 149,
+      activationPaid: false,
+      realizedProfitUsd: 3180,
+      balanceUsd: 53180,
+      equityUsd: 53180,
+      eodHwmUsd: 53180,
+      intradayHwmUsd: 53420,
+      startingBalanceUsd: 50000,
+      maxDdUsd: 2500,
+      exchangeFeedLabel: "CME/CBOT/NYMEX/COMEX Non-Pro ($0/mo bundled)",
+      updatedAt: "2026-12-16T10:15:00.000Z",
+    },
+    {
+      id: "FUT-150K-9012",
+      tenantId: "tenant-alpha",
+      traderId: "TR-1001",
+      traderName: "Alex Rivera",
+      traderEmail: "alex.rivera@apexmarkets.io",
+      planName: "$150K Pro Combine (CME/COMEX)",
+      platform: "Rithmic",
+      monthlyFeeUsd: 149,
+      status: "active",
+      nextRebillDate: "Jan 04, 2027",
+      activationFeeUsd: 149,
+      activationPaid: false,
+      realizedProfitUsd: 4820,
+      balanceUsd: 154820,
+      equityUsd: 155410,
+      eodHwmUsd: 154900,
+      intradayHwmUsd: 156150,
+      startingBalanceUsd: 150000,
+      maxDdUsd: 4500,
+      exchangeFeedLabel: "CME/CBOT/NYMEX/COMEX Non-Pro ($0/mo bundled)",
+      updatedAt: "2026-12-16T09:00:00.000Z",
+    },
+    {
+      id: "FUT-25K-7704",
+      tenantId: "tenant-alpha",
+      traderId: "TR-1001",
+      traderName: "Alex Rivera",
+      traderEmail: "alex.rivera@apexmarkets.io",
+      planName: "$25K Micro Starter",
+      platform: "ProjectX",
+      monthlyFeeUsd: 35,
+      status: "dunning_grace",
+      nextRebillDate: "48h Grace · Expires in 36h",
+      activationFeeUsd: 129,
+      activationPaid: false,
+      realizedProfitUsd: 940,
+      balanceUsd: 25940,
+      equityUsd: 25940,
+      eodHwmUsd: 26100,
+      intradayHwmUsd: 26280,
+      startingBalanceUsd: 25000,
+      maxDdUsd: 1500,
+      exchangeFeedLabel: "CME/CBOT/NYMEX/COMEX Non-Pro ($0/mo bundled)",
+      updatedAt: "2026-12-16T08:30:00.000Z",
+    },
+    {
+      id: "FUT-150K-0904",
+      tenantId: "tenant-alpha",
+      traderId: "TR-1044",
+      traderName: "Claire Beaumont",
+      traderEmail: "claire.beaumont@propdesk.co",
+      planName: "$150K Intraday Futures Pro",
+      platform: "Rithmic",
+      monthlyFeeUsd: 325,
+      status: "dunning_grace",
+      nextRebillDate: "48h Grace · Retry 2/3 in 6h",
+      activationFeeUsd: 149,
+      activationPaid: false,
+      realizedProfitUsd: 2640,
+      balanceUsd: 152640,
+      equityUsd: 152910,
+      eodHwmUsd: 153100,
+      intradayHwmUsd: 153600,
+      startingBalanceUsd: 150000,
+      maxDdUsd: 4500,
+      exchangeFeedLabel: "CME/CBOT Full Bundle ($39/mo)",
+      updatedAt: "2026-12-15T18:20:00.000Z",
+    },
+    {
+      id: "FUT-100K-1412",
+      tenantId: "tenant-alpha",
+      traderId: "TR-1088",
+      traderName: "Kenji Takahashi",
+      traderEmail: "kenji.t@quantflow.jp",
+      planName: "$100K EOD Futures Combine",
+      platform: "Tradovate",
+      monthlyFeeUsd: 245,
+      status: "active",
+      nextRebillDate: "Funded · $0 Monthly Eval Fee",
+      activationFeeUsd: 149,
+      activationPaid: true,
+      realizedProfitUsd: 6420,
+      balanceUsd: 106420,
+      equityUsd: 106420,
+      eodHwmUsd: 106420,
+      intradayHwmUsd: 106950,
+      startingBalanceUsd: 100000,
+      maxDdUsd: 3000,
+      exchangeFeedLabel: "CME/NYMEX Non-Pro ($0/mo bundled)",
+      updatedAt: "2026-12-14T11:45:00.000Z",
+    },
+  ],
+  attestations: {
+    "TR-1001": {
+      traderId: "TR-1001",
+      traderName: "Alex Rivera",
+      traderEmail: "alex.rivera@apexmarkets.io",
+      subscriberType: "non_professional",
+      exchanges: ["CME", "CBOT", "NYMEX", "COMEX"],
+      signed: false,
+      monthlyExchangeFeeUsd: 0,
+    },
+    "TR-1044": {
+      traderId: "TR-1044",
+      traderName: "Claire Beaumont",
+      traderEmail: "claire.beaumont@propdesk.co",
+      subscriberType: "non_professional",
+      exchanges: ["CME", "CBOT"],
+      signed: true,
+      signedAt: "2026-12-11T14:00:00.000Z",
+      monthlyExchangeFeeUsd: 0,
+    },
+    "TR-1088": {
+      traderId: "TR-1088",
+      traderName: "Kenji Takahashi",
+      traderEmail: "kenji.t@quantflow.jp",
+      subscriberType: "non_professional",
+      exchanges: ["CME", "NYMEX"],
+      signed: true,
+      signedAt: "2026-12-09T09:15:00.000Z",
+      monthlyExchangeFeeUsd: 0,
+    },
+  },
+};
+
+export function applyCmeAttestationToState(
+  state: SharedFuturesBillingState,
+  input: {
+    traderId: string;
+    traderName: string;
+    traderEmail: string;
+    subscriberType: FuturesSubscriberType;
+    exchanges: string[];
+    nowIso?: string;
+  },
+): SharedFuturesBillingState {
+  const nowIso = input.nowIso ?? new Date().toISOString();
+  const normalizedExchanges = Array.from(new Set(input.exchanges));
+  const monthlyExchangeFeeUsd = computeCmeMonthlyFeeUsd(
+    input.subscriberType,
+    normalizedExchanges,
+  );
+  const feedLabel = formatCmeFeedLabel(input.subscriberType, normalizedExchanges);
+
+  const nextAttestation: SharedCmeAttestation = {
+    traderId: input.traderId,
+    traderName: input.traderName,
+    traderEmail: input.traderEmail,
+    subscriberType: input.subscriberType,
+    exchanges: normalizedExchanges,
+    signed: true,
+    signedAt: nowIso,
+    monthlyExchangeFeeUsd,
+  };
+
+  return {
+    subscriptions: state.subscriptions.map((sub) =>
+      sub.traderId === input.traderId
+        ? { ...sub, exchangeFeedLabel: feedLabel, updatedAt: nowIso }
+        : sub,
+    ),
+    attestations: {
+      ...state.attestations,
+      [input.traderId]: nextAttestation,
+    },
+  };
+}
+
+export function applyFuturesSubscriptionActionToState(
+  state: SharedFuturesBillingState,
+  subId: string,
+  action: FuturesSubscriptionAction,
+  nowIso = new Date().toISOString(),
+): SharedFuturesBillingState {
+  return {
+    ...state,
+    subscriptions: state.subscriptions.map((sub) => {
+      if (sub.id !== subId) return sub;
+      if (action === "pay_activation") {
+        return {
+          ...sub,
+          activationPaid: true,
+          status: "active",
+          nextRebillDate: "Funded · Monthly Rebill Cancelled",
+          updatedAt: nowIso,
+        };
+      }
+      if (action === "pause") {
+        return {
+          ...sub,
+          status: "paused",
+          nextRebillDate: "Paused (data seat held)",
+          updatedAt: nowIso,
+        };
+      }
+      if (action === "resume") {
+        return {
+          ...sub,
+          status: "active",
+          nextRebillDate: "Jan 18, 2027",
+          updatedAt: nowIso,
+        };
+      }
+      // retry_dunning
+      return {
+        ...sub,
+        status: "active",
+        nextRebillDate: "Recovered · Next rebill +30d",
+        updatedAt: nowIso,
+      };
+    }),
+  };
+}
+
+const futuresBillingChannel = makeSyncedChannel(
+  FUTURES_BILLING_STORAGE_KEY,
+  FUTURES_BILLING_EVENT,
+);
+export const subscribeFuturesBilling = futuresBillingChannel.subscribe;
+export const getFuturesBillingVersion = futuresBillingChannel.getVersion;
+
+export function readFuturesBillingState(): SharedFuturesBillingState {
+  if (typeof window === "undefined") return DEFAULT_FUTURES_BILLING_STATE;
+  try {
+    const raw = window.localStorage.getItem(FUTURES_BILLING_STORAGE_KEY);
+    if (!raw) return DEFAULT_FUTURES_BILLING_STATE;
+    const parsed = JSON.parse(raw) as SharedFuturesBillingState;
+    if (
+      parsed &&
+      Array.isArray(parsed.subscriptions) &&
+      parsed.subscriptions.length > 0 &&
+      parsed.attestations &&
+      typeof parsed.attestations === "object"
+    ) {
+      return parsed;
+    }
+    return DEFAULT_FUTURES_BILLING_STATE;
+  } catch {
+    return DEFAULT_FUTURES_BILLING_STATE;
+  }
+}
+
+export function writeFuturesBillingState(next: SharedFuturesBillingState): void {
+  if (typeof window !== "undefined") {
+    try {
+      window.localStorage.setItem(FUTURES_BILLING_STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      // ignore
+    }
+  }
+  futuresBillingChannel.notify();
+}
+
+export function recordFuturesCmeAttestation(input: {
+  traderId: string;
+  traderName: string;
+  traderEmail: string;
+  subscriberType: FuturesSubscriberType;
+  exchanges: string[];
+}): SharedFuturesBillingState {
+  const next = applyCmeAttestationToState(readFuturesBillingState(), input);
+  writeFuturesBillingState(next);
+  return next;
+}
+
+export function mutateFuturesSubscription(
+  subId: string,
+  action: FuturesSubscriptionAction,
+): SharedFuturesBillingState {
+  const next = applyFuturesSubscriptionActionToState(readFuturesBillingState(), subId, action);
+  writeFuturesBillingState(next);
+  return next;
+}
+
+export function resetFuturesBillingState(): void {
+  if (typeof window !== "undefined") {
+    try {
+      window.localStorage.removeItem(FUTURES_BILLING_STORAGE_KEY);
+    } catch {
+      // ignore
+    }
+  }
+  futuresBillingChannel.notify();
+}
+

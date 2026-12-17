@@ -1,7 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  DEFAULT_FUTURES_BILLING_STATE,
+  applyCmeAttestationToState,
+  applyFuturesSubscriptionActionToState,
   computeChargebackRatios,
+  computeCmeMonthlyFeeUsd,
   computeFuturesTrailingDrawdown,
   computeProportionalCopyLots,
   computeSaltedAuditHash,
@@ -9,6 +13,7 @@ import {
   detectCrossAccountHedge,
   detectLoginRangeCollision,
   evaluateLoginRangeCapacity,
+  formatCmeFeedLabel,
   matchFraudConsortiumIdentifier,
   mergeCustomTenants,
   resolveFuturesContractCap,
@@ -208,4 +213,49 @@ test("PFaaS GMV rev-share & COGS margin + broker sharding + fraud consortium has
   );
   assert.equal(merged.length, 2);
   assert.equal(merged.find((t) => t.id === "t-a")?.name, "Updated");
+});
+
+test("shared Futures Billing state syncs CME attestations, subscription toggles, dunning, and activation fees", () => {
+  assert.equal(computeCmeMonthlyFeeUsd("non_professional", ["CME", "CBOT"]), 0);
+  assert.equal(computeCmeMonthlyFeeUsd("professional", ["CME", "CBOT", "NYMEX"]), 405);
+  assert.equal(formatCmeFeedLabel("professional", ["CME", "COMEX"]), "CME/COMEX Pro ($270/mo)");
+
+  const attested = applyCmeAttestationToState(DEFAULT_FUTURES_BILLING_STATE, {
+    traderId: "TR-1001",
+    traderName: "Alex Rivera",
+    traderEmail: "alex.rivera@apexmarkets.io",
+    subscriberType: "professional",
+    exchanges: ["CME", "COMEX"],
+    nowIso: "2026-12-17T10:00:00.000Z",
+  });
+  assert.equal(attested.attestations["TR-1001"].signed, true);
+  assert.equal(attested.attestations["TR-1001"].monthlyExchangeFeeUsd, 270);
+  assert.equal(
+    attested.subscriptions.find((s) => s.id === "FUT-50K-8821")?.exchangeFeedLabel,
+    "CME/COMEX Pro ($270/mo)",
+  );
+
+  const activated = applyFuturesSubscriptionActionToState(
+    attested,
+    "FUT-50K-8821",
+    "pay_activation",
+    "2026-12-17T10:05:00.000Z",
+  );
+  const sub50k = activated.subscriptions.find((s) => s.id === "FUT-50K-8821");
+  assert.equal(sub50k?.activationPaid, true);
+  assert.equal(sub50k?.status, "active");
+  assert.match(sub50k?.nextRebillDate ?? "", /Cancelled/);
+
+  const paused = applyFuturesSubscriptionActionToState(activated, "FUT-150K-9012", "pause");
+  assert.equal(paused.subscriptions.find((s) => s.id === "FUT-150K-9012")?.status, "paused");
+
+  const resumed = applyFuturesSubscriptionActionToState(paused, "FUT-150K-9012", "resume");
+  assert.equal(resumed.subscriptions.find((s) => s.id === "FUT-150K-9012")?.status, "active");
+
+  const recovered = applyFuturesSubscriptionActionToState(resumed, "FUT-25K-7704", "retry_dunning");
+  assert.equal(recovered.subscriptions.find((s) => s.id === "FUT-25K-7704")?.status, "active");
+  assert.match(
+    recovered.subscriptions.find((s) => s.id === "FUT-25K-7704")?.nextRebillDate ?? "",
+    /Recovered/,
+  );
 });

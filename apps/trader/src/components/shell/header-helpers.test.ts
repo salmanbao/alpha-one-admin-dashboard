@@ -136,3 +136,45 @@ test("resolveTraderScenarioPersona maps all 4 trader DEMO_SCENARIOS and ignores 
     assert.equal(resolveTraderScenarioPersona(spec), null);
   }
 });
+
+test("sidebar.tsx exposes all 9 required routes, points My Challenges to /my-challenges, and command-palette.tsx imports it", async () => {
+  const fs = await import("node:fs");
+  const path = await import("node:path");
+  const shellDir = path.join(process.cwd(), "apps/trader/src/components/shell");
+  const sidebarSrc = fs.readFileSync(path.join(shellDir, "sidebar.tsx"), "utf8");
+  const paletteSrc = fs.readFileSync(path.join(shellDir, "command-palette.tsx"), "utf8");
+
+  assert.match(paletteSrc, /from "\.\/sidebar"/);
+  const requiredRoutes = [
+    "/funded-agreement",
+    "/futures-hub",
+    "/account-merge",
+    "/live-graduation",
+    "/partner-portal",
+    "/my-challenges",
+    "/battle-arena",
+    "/ai-copilot",
+    "/risk-calculator",
+  ];
+  for (const route of requiredRoutes) {
+    assert.ok(sidebarSrc.includes(`href: "${route}"`), `sidebar.tsx must include ${route}`);
+  }
+  assert.match(sidebarSrc, /href:\s*"\/my-challenges",\s*label:\s*"My Challenges"/);
+  assert.doesNotMatch(sidebarSrc, /href:\s*"\/my-accounts",\s*label:\s*"My Challenges"/);
+});
+
+test("filterTraderCommandItems matches by title, slug href, and keywords", async () => {
+  const { filterTraderCommandItems } = await import("./header-helpers");
+  const items = [
+    { kind: "Page" as const, title: "My Challenges", subtitle: "Marketplace", href: "/my-challenges", keywords: ["evaluations"] },
+    { kind: "Page" as const, title: "AI Task Assistant", subtitle: "Overview", href: "/ai-copilot", keywords: ["ai-copilot", "copilot"] },
+    { kind: "Page" as const, title: "Contract & Tax Gate", subtitle: "Payouts", href: "/funded-agreement", keywords: ["w-8ben", "w-9"] },
+    { kind: "Page" as const, title: "Merge & Add-Ons", subtitle: "Overview", href: "/account-merge", keywords: ["copier", "hedge"] },
+  ];
+
+  assert.equal(filterTraderCommandItems(items, "my challenges")[0]?.href, "/my-challenges");
+  assert.equal(filterTraderCommandItems(items, "ai-copilot")[0]?.href, "/ai-copilot");
+  assert.equal(filterTraderCommandItems(items, "w-8ben")[0]?.href, "/funded-agreement");
+  assert.equal(filterTraderCommandItems(items, "Account Merge")[0]?.href, "/account-merge");
+});
+

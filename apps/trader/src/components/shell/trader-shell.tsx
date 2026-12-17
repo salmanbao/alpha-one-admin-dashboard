@@ -1,62 +1,36 @@
 "use client";
 
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  Activity,
   AlertTriangle,
   ArrowLeft,
   ArrowUpRight,
-  Award,
-  BarChart3,
   Bell,
-  BookOpen,
-  Calculator,
-  Calendar,
-  CalendarClock,
-  CandlestickChart,
   Check,
   CheckCheck,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
-  CreditCard,
   ExternalLink,
   Eye,
-  FileSpreadsheet,
-  FileText,
   FlaskConical,
-  Gauge,
-  HelpCircle,
-  History,
   Info,
-  KeyRound,
-  Landmark,
-  Layers,
-  LayoutDashboard,
-  LifeBuoy,
-  ListChecks,
   LogOut,
   Megaphone,
   Menu,
   Moon,
-  Rocket,
   RotateCcw,
-  Scale,
   Search,
   Settings,
   ShieldAlert,
   ShieldCheck,
   ShoppingBag,
-  SlidersHorizontal,
   Sparkles,
   Sun,
-  Swords,
   Target,
-  TrendingUp,
-  Trophy,
   User,
   UserCheck,
   Users,
@@ -86,13 +60,6 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -100,7 +67,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { useToast } from "@/hooks/use-toast";
@@ -126,6 +92,10 @@ import {
   resolveHeaderBreadcrumb,
   resolveTraderScenarioPersona,
 } from "./header-helpers";
+import { NAV_GROUPS, SidebarContent } from "./sidebar";
+import { TraderCommandPalette } from "./command-palette";
+
+export { NAV_GROUPS };
 
 const TraderAiCopilotDrawer = dynamic(
   () =>
@@ -135,171 +105,7 @@ const TraderAiCopilotDrawer = dynamic(
   { ssr: false },
 );
 
-interface NavGroup {
-  label: string;
-  items: Array<{
-    href: string;
-    label: string;
-    icon: React.ComponentType<{ className?: string }>;
-  }>;
-}
 
-export const NAV_GROUPS: NavGroup[] = [
-  {
-    label: "Overview & Accounts",
-    items: [
-      { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-      { href: "/ai-copilot", label: "AI Task Assistant", icon: Sparkles },
-      { href: "/my-accounts", label: "My Accounts", icon: Layers },
-      { href: "/objectives", label: "Objectives", icon: Target },
-      { href: "/scaling-tracker", label: "Scaling Plan", icon: TrendingUp },
-      { href: "/account-merge", label: "Merge & Add-Ons", icon: Layers },
-      { href: "/live-graduation", label: "Live Capital Desk", icon: Rocket },
-      { href: "/rules", label: "Trading Rules", icon: Scale },
-      { href: "/state-adaptive", label: "Lifecycle Hub", icon: Rocket },
-    ],
-  },
-  {
-    label: "Trading & Analytics",
-    items: [
-      { href: "/web-terminal", label: "Web Terminal", icon: CandlestickChart },
-      { href: "/futures-hub", label: "Futures Prop Hub", icon: Activity },
-      { href: "/trading-positions", label: "Open Positions", icon: Activity },
-      { href: "/trade-history", label: "Trade History", icon: History },
-      { href: "/performance-analytics", label: "Performance", icon: BarChart3 },
-      { href: "/trading-patterns", label: "Trading Patterns", icon: Sparkles },
-      { href: "/risk-dashboard", label: "Risk Monitor", icon: Gauge },
-      { href: "/risk-calculator", label: "Risk Calculator", icon: Calculator },
-      { href: "/simulator", label: "Challenge Simulator", icon: SlidersHorizontal },
-      { href: "/trading-journal", label: "Trading Journal", icon: BookOpen },
-      { href: "/trading-plan-builder", label: "Trading Plan", icon: ListChecks },
-      { href: "/trading-calendar", label: "P&L Calendar", icon: Calendar },
-      { href: "/economic-calendar", label: "Economic Calendar", icon: CalendarClock },
-    ],
-  },
-  {
-    label: "Marketplace",
-    items: [
-      { href: "/marketplace", label: "Buy Challenge", icon: ShoppingBag },
-      { href: "/challenge-comparison", label: "Compare Plans", icon: Sparkles },
-      { href: "/my-challenges", label: "My Challenges", icon: Award },
-      { href: "/purchase-history", label: "Purchase History", icon: CreditCard },
-    ],
-  },
-  {
-    label: "Payouts & Finance",
-    items: [
-      { href: "/funded-agreement", label: "Contract & Tax Gate", icon: FileText },
-      { href: "/payout-request", label: "Request Payout", icon: Wallet },
-      { href: "/payout-eligibility", label: "Payout Eligibility", icon: ShieldCheck },
-      { href: "/payout-history", label: "Payout History", icon: Landmark },
-      { href: "/withdrawal-methods", label: "Withdrawal Methods", icon: CreditCard },
-      { href: "/certificates", label: "Certificates", icon: Award },
-      { href: "/account-statement", label: "Statements", icon: FileSpreadsheet },
-      { href: "/documents", label: "Documents & Tax", icon: FileText },
-    ],
-  },
-  {
-    label: "Community",
-    items: [
-      { href: "/competitions", label: "Competitions", icon: Trophy },
-      { href: "/battle-arena", label: "Battle Arena", icon: Swords },
-      { href: "/leaderboard", label: "Leaderboard", icon: BarChart3 },
-      { href: "/referrals", label: "Referrals", icon: Users },
-      { href: "/partner-portal", label: "Partner Portal (IB)", icon: ExternalLink },
-      { href: "/announcements", label: "Announcements", icon: Megaphone },
-    ],
-  },
-  {
-    label: "Identity & Security",
-    items: [
-      { href: "/profile", label: "My Profile", icon: User },
-      { href: "/verification", label: "KYC Verification", icon: UserCheck },
-      { href: "/trading-credentials", label: "Platform Credentials", icon: KeyRound },
-      { href: "/profile-security", label: "Profile & Security", icon: ShieldCheck },
-      { href: "/notification-center", label: "Notifications", icon: Bell },
-      { href: "/notification-preferences", label: "Alert Preferences", icon: SlidersHorizontal },
-      { href: "/account-settings", label: "Account Settings", icon: Settings },
-    ],
-  },
-  {
-    label: "Support",
-    items: [
-      { href: "/support", label: "Support Tickets", icon: LifeBuoy },
-      { href: "/outage-claim", label: "Outage & Exec Claims", icon: ShieldAlert },
-      { href: "/migration-claim", label: "Migration Claim", icon: History },
-      { href: "/help-center", label: "Help Center", icon: HelpCircle },
-      { href: "/risk-consultation", label: "Risk Desk", icon: Gauge },
-    ],
-  },
-];
-
-function SidebarContent({
-  collapsed,
-  pathname,
-  onNavigate,
-}: {
-  collapsed: boolean;
-  pathname: string;
-  onNavigate?: () => void;
-}) {
-  return (
-    <div className="flex h-full flex-col">
-      <div className="flex h-14 items-center gap-2.5 border-b border-sidebar-border px-4">
-        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary font-serif text-sm font-bold text-primary-foreground">
-          A
-        </div>
-        {!collapsed ? (
-          <div className="min-w-0">
-            <div className="truncate font-serif text-sm font-semibold text-foreground">
-              Apex Markets
-            </div>
-            <div className="truncate text-[11px] text-muted-foreground">
-              Trader Workspace
-            </div>
-          </div>
-        ) : null}
-      </div>
-
-      <nav className="flex-1 space-y-5 overflow-y-auto px-2.5 py-4" aria-label="Trader navigation">
-        {NAV_GROUPS.map((group) => (
-          <div key={group.label} className="space-y-1">
-            {!collapsed ? (
-              <div className="px-2.5 pb-1 text-[11px] font-semibold tracking-tight text-muted-foreground">
-                {group.label}
-              </div>
-            ) : null}
-            {group.items.map((item) => {
-              const Icon = item.icon;
-              const active =
-                pathname === item.href ||
-                (item.href === "/dashboard" && pathname === "/") ||
-                (item.href !== "/dashboard" && pathname.startsWith(`${item.href}/`));
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  onClick={onNavigate}
-                  title={collapsed ? item.label : undefined}
-                  className={cn(
-                    "flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium whitespace-nowrap transition-colors",
-                    active
-                      ? "bg-primary text-primary-foreground shadow-sm"
-                      : "text-sidebar-foreground/85 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
-                    collapsed && "justify-center px-2",
-                  )}
-                >
-                  <Icon className="h-4 w-4 shrink-0" />
-                  {!collapsed ? <span className="truncate">{item.label}</span> : null}
-                </Link>
-              );
-            })}
-          </div>
-        ))}
-      </nav>
-    </div>
-  );
-}
 
 type InboxTab = "all" | "risk" | "payout" | "account" | "news";
 
@@ -403,25 +209,6 @@ const PUBLIC_AUTH_ROUTES = new Set([
   "/unsubscribe",
 ]);
 
-const SECONDARY_CMD_ROUTES: Array<{ title: string; subtitle: string; href: string }> = [
-  { title: "Market Watch & Spreads", subtitle: "Trading & Analytics", href: "/market-watch" },
-  { title: "Promo Wallet & Coupons", subtitle: "Marketplace & Rewards", href: "/promos" },
-  { title: "Rewards & Loyalty Catalog", subtitle: "Marketplace & Rewards", href: "/rewards" },
-  { title: "Learning Center", subtitle: "Education & Rules", href: "/learning-center" },
-  { title: "Funded Trader Agreement & W-8BEN/W-9", subtitle: "Pre-Funding Gate", href: "/funded-agreement" },
-  { title: "Futures Prop Hub (CME & Activation)", subtitle: "Futures Trading", href: "/futures-hub" },
-  { title: "Account Merge & Post-Checkout Add-Ons", subtitle: "Capital Scaling", href: "/account-merge" },
-  { title: "Live Capital Graduation Onboarding", subtitle: "A-Book Live Desk", href: "/live-graduation" },
-  { title: "Standalone Affiliate / IB Partner Portal", subtitle: "External Partner Shell", href: "/partner-portal" },
-  { title: "Outage & Execution Claim", subtitle: "Risk & Appeals", href: "/outage-claim" },
-  { title: "Migration Account Claim", subtitle: "Onboarding", href: "/migration-claim" },
-  { title: "2FA Recovery Codes", subtitle: "Identity & Security", href: "/recovery-codes" },
-  { title: "API Tokens (Read-Only)", subtitle: "Identity & Security", href: "/api-tokens" },
-  { title: "Active Sessions", subtitle: "Identity & Security", href: "/sessions" },
-  { title: "Two-Factor Setup (2FA)", subtitle: "Identity & Security", href: "/2fa-setup" },
-  { title: "Public Track Record (Alex Rivera)", subtitle: "Verified Profile", href: "/trader-record/alex-rivera" },
-];
-
 export function TraderShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() || "/dashboard";
   const router = useRouter();
@@ -431,7 +218,6 @@ export function TraderShell({ children }: { children: React.ReactNode }) {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [cmdOpen, setCmdOpen] = useState(false);
-  const [cmdQuery, setCmdQuery] = useState("");
   const [copilotOpen, setCopilotOpen] = useState(false);
   const [inboxOpen, setInboxOpen] = useState(false);
   const [inboxTab, setInboxTab] = useState<InboxTab>("all");
@@ -494,43 +280,7 @@ export function TraderShell({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  const searchResults = useMemo(() => {
-    const q = cmdQuery.trim().toLowerCase();
-    const pages = NAV_GROUPS.flatMap((g) =>
-      g.items.map((i) => ({
-        kind: "Page" as const,
-        title: i.label,
-        subtitle: g.label,
-        href: i.href,
-      })),
-    );
-    const secondary = SECONDARY_CMD_ROUTES.map((r) => ({
-      kind: "Tool" as const,
-      title: r.title,
-      subtitle: r.subtitle,
-      href: r.href,
-    }));
-    const symbols = store.quotes.map((sym) => ({
-      kind: "Instrument" as const,
-      title: `Trade ${sym.symbol}`,
-      subtitle: `Bid ${sym.bid} · Ask ${sym.ask} · ${sym.session}`,
-      href: `/web-terminal?symbol=${sym.symbol}`,
-    }));
-    const accounts = store.accounts.map((a) => ({
-      kind: "Account" as const,
-      title: `${a.id} · ${a.label}`,
-      subtitle: `${phaseLabel(a.phase)} · ${formatUsd(a.equity)}`,
-      accountId: a.id,
-      href: `/account-detail?id=${a.id}`,
-    }));
-    const combined = [...pages, ...secondary, ...symbols, ...accounts];
-    if (!q) return combined.slice(0, 14);
-    return combined
-      .filter((item) =>
-        `${item.title} ${item.subtitle} ${item.kind}`.toLowerCase().includes(q),
-      )
-      .slice(0, 16);
-  }, [cmdQuery, store.accounts, store.quotes]);
+
 
   const isPublicOrAuthRoute =
     PUBLIC_AUTH_ROUTES.has(pathname) ||
@@ -1380,53 +1130,7 @@ export function TraderShell({ children }: { children: React.ReactNode }) {
         )}
       </div>
 
-      <Dialog open={cmdOpen} onOpenChange={setCmdOpen}>
-        <DialogContent className="sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle className="text-base">Quick Jump & Workspace Search</DialogTitle>
-            <DialogDescription>
-              Jump directly to any portal tool, switch active accounts, or open an instrument ticket.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-3">
-            <Input
-              autoFocus
-              placeholder="Search pages, accounts, or symbols (e.g. XAUUSD, payout, simulator)..."
-              value={cmdQuery}
-              onChange={(e) => setCmdQuery(e.target.value)}
-            />
-            <div className="max-h-72 space-y-1 overflow-y-auto pr-1">
-              {searchResults.length === 0 ? (
-                <p className="py-6 text-center text-xs text-muted-foreground">
-                  No matching pages, accounts, or instruments.
-                </p>
-              ) : (
-                searchResults.map((item) => (
-                  <button
-                    key={`${item.kind}-${item.title}`}
-                    type="button"
-                    onClick={() => {
-                      if ("accountId" in item && item.accountId) {
-                        setActiveAccountId(item.accountId);
-                      }
-                      setCmdOpen(false);
-                      setCmdQuery("");
-                      router.push(item.href);
-                    }}
-                    className="flex w-full items-center justify-between rounded-lg border border-transparent px-3 py-2 text-left text-xs transition hover:border-border hover:bg-muted/60"
-                  >
-                    <div>
-                      <div className="font-medium text-foreground">{item.title}</div>
-                      <div className="text-[11px] text-muted-foreground">{item.subtitle}</div>
-                    </div>
-                    <span className="font-mono text-[11px] text-muted-foreground">{item.kind}</span>
-                  </button>
-                ))
-              )}
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
+      <TraderCommandPalette open={cmdOpen} onOpenChange={setCmdOpen} />
 
       {copilotOpen ? (
         <TraderAiCopilotDrawer open={copilotOpen} onOpenChange={setCopilotOpen} />

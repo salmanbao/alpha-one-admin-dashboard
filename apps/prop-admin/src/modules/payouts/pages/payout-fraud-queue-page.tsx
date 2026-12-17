@@ -21,10 +21,19 @@
  * payouts manifest + registered in view-router (R9).
  */
 
-import { useState } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
+import { ShieldAlert } from "lucide-react";
+import {
+  getFraudConsortiumVersion,
+  matchFraudConsortiumIdentifier,
+  readFraudConsortium,
+  subscribeFraudConsortium,
+  type FraudConsortiumSignal,
+} from "@pfaas/platform-core";
 import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import {
   Dialog,
@@ -35,7 +44,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { toast } from "@/hooks/use-toast";
-import { useRouter } from "@/lib/platform/platform-context";
+import { usePlatform, useRouter } from "@/lib/platform/platform-context";
+import { getTenantTraders } from "@/lib/platform/mock-data";
 import { useDetailOverlay } from "@/components/platform/detail-overlay";
 import {
   setPayoutFraudVerdict,
@@ -97,9 +107,56 @@ function fmt(v: string): string {
 
 export function PayoutFraudQueuePage() {
   // ?view= shell — cross-view links use navigate() (no physical routes).
+  const { runtime } = usePlatform();
   const { navigate } = useRouter();
   const { openPanel } = useDetailOverlay();
   const flags = usePayoutFraudFlags();
+  const tid = runtime.tenant?.id ?? "platform";
+
+  const consortiumVersion = useSyncExternalStore(
+    subscribeFraudConsortium,
+    getFraudConsortiumVersion,
+    () => 0,
+  );
+  const consortiumState = useMemo(() => {
+    void consortiumVersion;
+    return readFraudConsortium();
+  }, [consortiumVersion]);
+  const [consortiumQuery, setConsortiumQuery] = useState("");
+  const consortiumHit = useMemo(
+    () =>
+      consortiumQuery.trim()
+        ? matchFraudConsortiumIdentifier(consortiumQuery, consortiumState)
+        : null,
+    [consortiumQuery, consortiumState],
+  );
+
+  const traderEmailById = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const t of getTenantTraders(tid)) {
+      map.set(t.id, t.email);
+    }
+    return map;
+  }, [tid]);
+
+  const matchFlagConsortium = (
+    flag: FraudFlag,
+    forensics: ReturnType<typeof deriveForensics>,
+  ): FraudConsortiumSignal | null => {
+    const candidates = [
+      traderEmailById.get(flag.traderId),
+      flag.traderName,
+      flag.reference,
+      forensics.methodFp,
+      forensics.deviceFp,
+    ];
+    for (const candidate of candidates) {
+      if (!candidate) continue;
+      const hit = matchFraudConsortiumIdentifier(candidate, consortiumState);
+      if (hit) return hit;
+    }
+    return null;
+  };
 
   const [filter, setFilter] = useState<"all" | "open" | "decided">("all");
   const [deciding, setDeciding] = useState<{ flag: FraudFlag; verdict: FraudVerdict } | null>(null);
@@ -111,6 +168,9 @@ export function PayoutFraudQueuePage() {
   );
   const openCount = flags.filter((f) => f.status === "open").length;
   const blockedCount = flags.filter((f) => f.status === "blocked").length;
+  const consortiumMatchesCount = flags.filter((f) =>
+    Boolean(matchFlagConsortium(f, deriveForensics(f))),
+  ).length;
 
   function confirmVerdict(): void {
     if (!deciding) return;
@@ -151,6 +211,58 @@ export function PayoutFraudQueuePage() {
         description="Payout-abuse signals from intake with their evidence — method reuse, rapid cycles, threshold structuring (UC-O5). (Demo)"
       />
       <PageContent className="space-y-4">
+        {/* Cross-Tenant Fraud Consortium Instant Screening Strip */}
+        <div className="rounded-lg border border-border bg-card p-3.5 text-xs">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-2.5">
+              <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+              <div>
+                <div className="flex flex-wrap items-center gap-2 font-semibold text-foreground">
+                  <span>
+                    PFaaS Fraud Consortium Screening ({consortiumState.signals.length} Salted Hashes)
+                  </span>
+                  {consortiumMatchesCount > 0 ? (
+                    <Badge variant="destructive" className="px-1.5 py-0 text-[10px]">
+                      {consortiumMatchesCount} queue match{consortiumMatchesCount === 1 ? "" : "es"}
+                    </Badge>
+                  ) : null}
+                </div>
+                <p className="text-[11px] text-muted-foreground">
+                  Payout flags are automatically checked against opt-in cross-firm chargeback, wallet cluster, and KYC forgery hashes.
+                </p>
+              </div>
+            </div>
+            <div className="flex w-full items-center gap-2 sm:w-80">
+              <Input
+                value={consortiumQuery}
+                onChange={(e) => setConsortiumQuery(e.target.value)}
+                placeholder="Screen email, TRC-20 wallet, or doc ID..."
+                className="h-8 font-mono text-xs"
+              />
+            </div>
+          </div>
+          {consortiumQuery.trim() ? (
+            <div
+              className={`mt-2.5 rounded-md border px-3 py-2 text-[11px] ${
+                consortiumHit
+                  ? "border-destructive/50 bg-destructive/10 text-destructive"
+                  : "border-emerald-500/35 bg-emerald-500/5 text-emerald-700 dark:text-emerald-400"
+              }`}
+            >
+              {consortiumHit ? (
+                <span>
+                  <strong>HIGH-RISK CONSORTIUM MATCH ({consortiumHit.id}):</strong>{" "}
+                  {consortiumHit.category.replace(/_/g, " ")} reported by{" "}
+                  {consortiumHit.reportedByTenantLabel} ({consortiumHit.confirmedIncidents} incidents) —{" "}
+                  {consortiumHit.notes}
+                </span>
+              ) : (
+                <span>No salted hash match found in PFaaS Fraud Consortium registry.</span>
+              )}
+            </div>
+          ) : null}
+        </div>
+
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
           <MetricCard label="Total flags" value={String(flags.length)} />
           <MetricCard label="Open" value={String(openCount)} />
@@ -189,6 +301,7 @@ export function PayoutFraudQueuePage() {
             const isOpenRow = expanded === f.id;
             const riskScore = computeFraudScore(f.signals);
             const forensics = deriveForensics(f);
+            const consortiumMatch = matchFlagConsortium(f, forensics);
             return (
               <div key={f.id} className="rounded-lg border p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -198,6 +311,14 @@ export function PayoutFraudQueuePage() {
                       <Badge key={s} variant="secondary">{SIGNAL_LABEL[s]}</Badge>
                     ))}
                     <Badge variant={STATUS_BADGE[f.status].variant}>{STATUS_BADGE[f.status].label}</Badge>
+                    {consortiumMatch && (
+                      <Badge
+                        variant="destructive"
+                        title={`${consortiumMatch.category.replace(/_/g, " ")} — reported by ${consortiumMatch.reportedByTenantLabel} (${consortiumMatch.confirmedIncidents} incidents)`}
+                      >
+                        Consortium Match ({consortiumMatch.id})
+                      </Badge>
+                    )}
                     {isBlocked && (
                       <Badge variant="destructive">Approve removed in queue</Badge>
                     )}
@@ -222,6 +343,17 @@ export function PayoutFraudQueuePage() {
                         <span>{line}</span>
                       </li>
                     ))}
+                    {consortiumMatch ? (
+                      <li className="flex items-start gap-2 text-destructive">
+                        <span className="mt-0.5" aria-hidden>•</span>
+                        <span>
+                          <strong>PFaaS Fraud Consortium ({consortiumMatch.id}):</strong>{" "}
+                          {consortiumMatch.category.replace(/_/g, " ")} reported by{" "}
+                          {consortiumMatch.reportedByTenantLabel} ({consortiumMatch.confirmedIncidents} incidents) —{" "}
+                          {consortiumMatch.notes}
+                        </span>
+                      </li>
+                    ) : null}
                   </ul>
                   {f.verdictReason && (
                     <div className="mt-2 border-t pt-2">

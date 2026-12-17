@@ -1,220 +1,133 @@
 "use client";
 
-/**
- * Terra Trader — Command Palette (⌘K / Ctrl+K)
- *
- * Global fuzzy-search palette over the trader's navigation, quick
- * actions, trading accounts and theme. The ⌘K keypress itself is
- * handled by the platform context (PlatformProvider) which owns the
- * `commandOpen` state — this component just renders the dialog and
- * the action list.
- *
- * Groups:
- *   • Navigation  — every sidebar entry (direct + section children),
- *     labeled "Section › Page" so fuzzy match works from either side
- *   • Quick actions — order ticket, payout, statement, theme toggle
- *   • Accounts    — switch the active trading account (same source of
- *     truth as the header switcher) with toast confirmation
- */
-
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { usePlatform } from "@pfaas/platform-core";
 import {
-  CommandDialog,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-  CommandSeparator,
-} from "@/components/ui/command";
-import { directItems, sections } from "./sidebar";
-import { useActiveAccount } from "@/lib/platform/account-context";
-import { toast } from "@/hooks/use-toast";
-import {
-  ArrowLeftRight,
-  ArrowDownToLine,
-  FileSpreadsheet,
-  Keyboard,
-  Moon,
-  Sun,
-  Wallet,
-  type LucideIcon,
-} from "lucide-react";
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { setActiveAccountId, useTraderStore } from "@/lib/trader-store";
+import { formatUsd, phaseLabel } from "@/components/trader/shared";
+import { NAV_GROUPS, SECONDARY_CMD_ROUTES } from "./sidebar";
+import { filterTraderCommandItems, type TraderCommandItem } from "./header-helpers";
 
-interface PaletteAction {
-  id: string;
-  label: string;
-  group: string;
-  icon: LucideIcon;
-  /** Extra words that should match in fuzzy search. */
-  keywords?: string;
-  run: () => void;
-}
-
-export function CommandPalette({ onToggleTheme, dark }: { onToggleTheme: () => void; dark: boolean }) {
+export function TraderCommandPalette({
+  open,
+  onOpenChange,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
   const router = useRouter();
-  const { commandOpen, setCommandOpen } = usePlatform();
-  const { accounts, activeAccountId, setActiveAccountId } = useActiveAccount();
+  const store = useTraderStore();
+  const [query, setQuery] = useState("");
 
-  const actions = useMemo<PaletteAction[]>(() => {
-    const go = (href: string) => () => {
-      setCommandOpen(false);
-      router.push(href);
-    };
-
-    const out: PaletteAction[] = [];
-
-    // Navigation — direct items first, then section children.
-    for (const item of directItems) {
-      out.push({
-        id: `nav-${item.href}`,
-        label: item.label,
-        group: "Navigation",
-        icon: item.icon,
-        keywords: item.href,
-        run: go(item.href),
-      });
-    }
-    for (const section of sections) {
-      for (const child of section.children) {
-        out.push({
-          id: `nav-${child.href}`,
-          label: `${section.label} › ${child.label}`,
-          group: "Navigation",
-          icon: child.icon,
-          keywords: `${child.href} ${section.label}`,
-          run: go(child.href),
+  const allItems = useMemo<TraderCommandItem[]>(() => {
+    const seenHrefs = new Set<string>();
+    const pages: TraderCommandItem[] = [];
+    for (const group of NAV_GROUPS) {
+      for (const item of group.items) {
+        if (seenHrefs.has(item.href)) continue;
+        seenHrefs.add(item.href);
+        pages.push({
+          kind: "Page",
+          title: item.label,
+          subtitle: group.label,
+          href: item.href,
+          keywords: item.keywords,
         });
       }
     }
 
-    // Quick actions — the moves traders make most.
-    out.push(
-      {
-        id: "qa-order",
-        label: "Place a new order",
-        group: "Quick actions",
-        icon: ArrowLeftRight,
-        keywords: "trade ticket buy sell",
-        run: go("/order-ticket"),
-      },
-      {
-        id: "qa-payout",
-        label: "Request a payout",
-        group: "Quick actions",
-        icon: ArrowDownToLine,
-        keywords: "withdraw money",
-        run: go("/payout-request"),
-      },
-      {
-        id: "qa-statement",
-        label: "View account statement",
-        group: "Quick actions",
-        icon: FileSpreadsheet,
-        keywords: "balance pdf",
-        run: go("/account-statement"),
-      },
-      {
-        id: "qa-theme",
-        label: `Switch to ${dark ? "light" : "dark"} mode`,
-        group: "Quick actions",
-        icon: dark ? Sun : Moon,
-        run: () => {
-          setCommandOpen(false);
-          onToggleTheme();
-        },
-      },
-      {
-        id: "qa-shortcuts",
-        label: "Show keyboard shortcuts",
-        group: "Quick actions",
-        icon: Keyboard,
-        keywords: "help keys ? accessibility",
-        run: () => {
-          setCommandOpen(false);
-          (window as unknown as { __openShortcutsHelp?: () => void }).__openShortcutsHelp?.();
-        },
-      },
-    );
-
-    // Accounts — same source of truth as the header switcher.
-    for (const acc of accounts) {
-      out.push({
-        id: `acc-${acc.id}`,
-        label: `Switch account → #${acc.login} · ${acc.name}`,
-        group: "Accounts",
-        icon: Wallet,
-        keywords: `${acc.login} ${acc.program} ${acc.phase}`,
-        run: () => {
-          setCommandOpen(false);
-          setActiveAccountId(acc.id);
-          toast({
-            title: "Active account switched",
-            description: `#${acc.login} · ${acc.name} (${acc.phase})`,
-          });
-        },
+    const secondary: TraderCommandItem[] = [];
+    for (const r of SECONDARY_CMD_ROUTES) {
+      if (seenHrefs.has(r.href)) continue;
+      seenHrefs.add(r.href);
+      secondary.push({
+        kind: "Tool",
+        title: r.title,
+        subtitle: r.subtitle,
+        href: r.href,
+        keywords: r.keywords,
       });
     }
 
-    return out;
-  }, [accounts, dark, onToggleTheme, router, setActiveAccountId, setCommandOpen]);
+    const symbols: TraderCommandItem[] = store.quotes.map((sym) => ({
+      kind: "Instrument",
+      title: `Trade ${sym.symbol}`,
+      subtitle: `Bid ${sym.bid} · Ask ${sym.ask} · ${sym.session}`,
+      href: `/web-terminal?symbol=${sym.symbol}`,
+      keywords: [sym.symbol, "chart", "order"],
+    }));
 
-  // Group in display order (Map preserves insertion order).
-  const groups = useMemo(() => {
-    const map = new Map<string, PaletteAction[]>();
-    for (const a of actions) {
-      const list = map.get(a.group) ?? [];
-      list.push(a);
-      map.set(a.group, list);
-    }
-    return Array.from(map.entries());
-  }, [actions]);
+    const accounts: TraderCommandItem[] = store.accounts.map((a) => ({
+      kind: "Account",
+      title: `${a.id} · ${a.label}`,
+      subtitle: `${phaseLabel(a.phase)} · ${formatUsd(a.equity)}`,
+      accountId: a.id,
+      href: `/account-detail?id=${a.id}`,
+      keywords: [a.id, a.programName, a.phase],
+    }));
 
-  // Mark the active account's row for a subtle highlight via keywords.
+    return [...pages, ...secondary, ...symbols, ...accounts];
+  }, [store.accounts, store.quotes]);
+
+  const results = useMemo(
+    () => filterTraderCommandItems(allItems, query),
+    [allItems, query],
+  );
+
   return (
-    <CommandDialog
-      open={commandOpen}
-      onOpenChange={setCommandOpen}
-      title="Command palette"
-      description="Search pages, actions and trading accounts"
-    >
-      <CommandInput placeholder="Search pages, actions, accounts… (⌘K)" />
-      <CommandList>
-        <CommandEmpty>No results found.</CommandEmpty>
-        {groups.map(([group, list]) => (
-          <CommandGroup key={group} heading={group}>
-            {list.map((a) => {
-              const Icon = a.icon;
-              const isActiveAccount = a.id === `acc-${activeAccountId}`;
-              return (
-                <CommandItem
-                  key={a.id}
-                  value={`${a.label} ${a.keywords ?? ""} ${group}`}
-                  onSelect={a.run}
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle className="text-base">Quick Jump &amp; Workspace Search</DialogTitle>
+          <DialogDescription>
+            Jump directly to any portal tool, switch active accounts, or open an instrument ticket.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="space-y-3">
+          <Input
+            autoFocus
+            placeholder="Search pages, accounts, or symbols (e.g. XAUUSD, futures, battle arena, challenges)..."
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+          <div className="max-h-72 space-y-1 overflow-y-auto pr-1">
+            {results.length === 0 ? (
+              <p className="py-6 text-center text-xs text-muted-foreground">
+                No matching pages, accounts, or instruments.
+              </p>
+            ) : (
+              results.map((item) => (
+                <button
+                  key={`${item.kind}-${item.href}-${item.title}`}
+                  type="button"
+                  onClick={() => {
+                    if (item.accountId) {
+                      setActiveAccountId(item.accountId);
+                    }
+                    onOpenChange(false);
+                    setQuery("");
+                    router.push(item.href);
+                  }}
+                  className="flex w-full items-center justify-between rounded-lg border border-transparent px-3 py-2 text-left text-xs transition hover:border-border hover:bg-muted/60"
                 >
-                  <Icon className="mr-2 h-4 w-4" />
-                  <span className="flex-1 truncate">{a.label}</span>
-                  {isActiveAccount && (
-                    <kbd className="rounded border bg-muted px-1.5 text-[10px] font-bold">
-                      active
-                    </kbd>
-                  )}
-                </CommandItem>
-              );
-            })}
-          </CommandGroup>
-        ))}
-        <CommandSeparator />
-        <CommandGroup heading="Tips">
-          <CommandItem value="tips navigate escape close" disabled>
-            <span className="text-muted-foreground text-xs">
-              ↑↓ to navigate · Enter to run · Esc to close
-            </span>
-          </CommandItem>
-        </CommandGroup>
-      </CommandList>
-    </CommandDialog>
+                  <div>
+                    <div className="font-medium text-foreground">{item.title}</div>
+                    <div className="text-[11px] text-muted-foreground">{item.subtitle}</div>
+                  </div>
+                  <span className="font-mono text-[11px] text-muted-foreground">{item.kind}</span>
+                </button>
+              ))
+            )}
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }

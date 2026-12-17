@@ -354,7 +354,8 @@ export type CrossAppEventType =
   | "graduation.invited"
   | "chargeback.alert"
   | "saas.upgrade-requested"
-  | "consortium.flagged";
+  | "consortium.flagged"
+  | "futures.billing-updated";
 
 export interface CrossAppEventRecord {
   id: string;
