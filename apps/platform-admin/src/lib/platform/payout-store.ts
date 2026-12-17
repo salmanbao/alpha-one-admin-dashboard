@@ -11,7 +11,8 @@
 
 import { useSyncExternalStore } from "react";
 import { recordAudit } from "@/lib/platform/console-store";
-import { tenants as allTenants, payouts as seedPayouts, type Payout } from "@/lib/platform/mock-data";
+import { payouts as seedPayouts, type Payout } from "@/lib/platform/mock-data";
+import { readTenants } from "@/lib/platform/tenant-store";
 
 const STORAGE_KEY = "pfaas:platform-admin:payouts";
 
@@ -114,6 +115,20 @@ export interface PlatformPayout extends Omit<Payout, "status"> {
   notes?: string;
   /** Enriched tenant display name (resolved on read) */
   tenantName?: string;
+}
+
+export type PayoutOperationAction =
+  | "approve"
+  | "hold"
+  | "reject"
+  | "release"
+  | "cancel"
+  | "compliance-hold";
+
+export interface PayoutMutationResult {
+  ok: boolean;
+  payout?: PlatformPayout;
+  error?: string;
 }
 
 /**
@@ -245,16 +260,16 @@ function subscribe(cb: () => void) {
   };
 }
 function getSnapshot() {
-  return JSON.stringify(readRaw());
+  return JSON.stringify(readPayouts());
 }
 function getServerSnapshot() {
-  return JSON.stringify(SEED_PAYOUTS);
+  return JSON.stringify(readPayouts());
 }
 
 /** Read all payouts with tenant names enriched */
 export function readPayouts(): PlatformPayout[] {
   const raw = readRaw();
-  const tenantMap = new Map(allTenants.map((t) => [t.id, t.name]));
+  const tenantMap = new Map(readTenants().map((t) => [t.id, t.name]));
   return raw.map((p) => ({
     ...p,
     tenantName: p.tenantName ?? tenantMap.get(p.tenantId) ?? p.tenantId,
@@ -597,6 +612,28 @@ export function cancelPayout(id: string, actor: string, reason: string): { ok: b
   });
   
   return { ok: true, payout: updated };
+}
+
+/** Dispatch exactly one operator-selected payout transition. */
+export function runPayoutOperation(
+  action: PayoutOperationAction,
+  id: string,
+  actor: string,
+  reason: string,
+): PayoutMutationResult {
+  switch (action) {
+    case "approve":
+      return approvePayout(id, actor, reason);
+    case "hold":
+    case "compliance-hold":
+      return holdPayout(id, actor, reason);
+    case "reject":
+      return rejectPayout(id, actor, reason);
+    case "release":
+      return releasePayout(id, actor, reason);
+    case "cancel":
+      return cancelPayout(id, actor, reason);
+  }
 }
 
 /** Clawback a paid payout (R10: PW-04) */

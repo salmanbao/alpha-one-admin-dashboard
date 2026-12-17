@@ -13,7 +13,7 @@ import { PageAsyncBoundary } from "@/components/platform/guards";
 import { DestructiveActionDialog } from "@/components/platform/destructive-action-dialog";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
-import { StatusBadge, formatCurrency, formatCompact } from "@/components/platform/status";
+import { StatusBadge, formatCurrency } from "@/components/platform/status";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -30,6 +30,7 @@ import {
 import { toast } from "@/hooks/use-toast";
 import { readTenants } from "@/lib/platform/tenant-store";
 import { readTransactions, useTransactions, retryTransaction, refundTransaction, type Transaction } from "@/lib/platform/transaction-store";
+import { exportToCsv } from "@/lib/platform/export-utils";
 import { cn } from "@/lib/utils";
 import {
   DollarSign,
@@ -58,14 +59,21 @@ const statusTones: Record<string, "success" | "info" | "warning" | "danger"> = {
   processing: "info",
   pending: "warning",
   failed: "danger",
+  refunded: "success",
 };
 
+function formatCurrencyTotals(totals: Record<string, number>): string {
+  return Object.entries(totals)
+    .sort(([currencyA], [currencyB]) => currencyA.localeCompare(currencyB))
+    .map(([currency, amount]) => formatCurrency(amount, currency))
+    .join(" · ") || "—";
+}
+
 export function PlatformTransactionsPage() {
-  const { navigate } = usePlatform();
+  const { navigate, user } = usePlatform();
   const platformTransactions = useTransactions();
 
-  // Refund confirmation (audit finding #1): refunds were fire-and-forget
-  // toasts — now they require a typed reason before the money moves.
+  // Demo refunds require an operator reason and create a linked ledger entry.
   const [refundTarget, setRefundTarget] = useState<Transaction | null>(null);
   const [inspectedTx, setInspectedTx] = useState<Transaction | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -86,43 +94,45 @@ export function PlatformTransactionsPage() {
   }, [platformTransactions, search, typeFilter, statusFilter]);
 
   const stats = useMemo(() => ({
-    totalVolume: platformTransactions.reduce((s, tx) => s + tx.amount, 0),
-    totalFees: platformTransactions.reduce((s, tx) => s + tx.fee, 0),
+    totalVolumeByCurrency: platformTransactions.reduce<Record<string, number>>((totals, tx) => {
+      totals[tx.currency] = (totals[tx.currency] ?? 0) + tx.amount;
+      return totals;
+    }, {}),
+    totalFeesByCurrency: platformTransactions.reduce<Record<string, number>>((totals, tx) => {
+      totals[tx.currency] = (totals[tx.currency] ?? 0) + tx.fee;
+      return totals;
+    }, {}),
     completed: platformTransactions.filter((tx) => tx.status === "completed").length,
     processing: platformTransactions.filter((tx) => tx.status === "processing").length,
     pending: platformTransactions.filter((tx) => tx.status === "pending").length,
     byType: platformTransactions.reduce((acc, tx) => {
-      acc[tx.type] = (acc[tx.type] ?? 0) + tx.amount;
+      const byCurrency = acc[tx.type] ?? (acc[tx.type] = {});
+      byCurrency[tx.currency] = (byCurrency[tx.currency] ?? 0) + tx.amount;
       return acc;
-    }, {} as Record<string, number>),
+    }, {} as Record<string, Record<string, number>>),
   }), [platformTransactions]);
 
   const handleExport = () => {
-    const csv = [
-      ["ID", "Tenant", "Type", "Amount", "Fee", "Method", "Date", "Status"],
-      ...filtered.map((tx) => [
-        tx.id,
-        tx.tenant,
-        tx.type,
-        tx.amount.toString(),
-        tx.fee.toString(),
-        tx.method,
-        tx.date,
-        tx.status,
-      ]),
-    ]
-      .map((row) => row.map((c) => `"${c}"`).join(","))
-      .join("\n");
-    const blob = new Blob([csv], { type: "text/csv" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `platform-transactions-${new Date().toISOString().slice(0, 10)}.csv`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-    toast({ title: "Export complete", description: `${filtered.length} transaction(s) downloaded.` });
+    exportToCsv(
+      filtered,
+      [
+        { key: "id", header: "ID", value: (tx) => tx.id },
+        { key: "tenant", header: "Tenant", value: (tx) => tx.tenant },
+        { key: "type", header: "Type", value: (tx) => tx.type },
+        { key: "amount", header: "Amount", value: (tx) => tx.amount },
+        { key: "currency", header: "Currency", value: (tx) => tx.currency },
+        { key: "fee", header: "Fee", value: (tx) => tx.fee },
+        { key: "method", header: "Method", value: (tx) => tx.method },
+        { key: "date", header: "Date", value: (tx) => tx.date },
+        { key: "status", header: "Status", value: (tx) => tx.status },
+        {
+          key: "relatedTransactionId",
+          header: "Related transaction",
+          value: (tx) => tx.relatedTransactionId ?? tx.refundTransactionId ?? "",
+        },
+      ],
+      `platform-transactions-${new Date().toISOString().slice(0, 10)}.csv`,
+    );
   };
 
   const handleRefresh = () => {
@@ -130,26 +140,34 @@ export function PlatformTransactionsPage() {
     const latest = readTransactions();
     setTimeout(() => {
       setRefreshing(false);
-      toast({ title: "Transactions synced", description: `${latest.length} ledger records verified.` });
+      toast({ title: "Ledger snapshot refreshed", description: `${latest.length} demo ledger records loaded.` });
     }, 200);
   };
 
   const handleRetry = (tx: Transaction) => {
-    const result = retryTransaction(tx.id);
-    toast({ title: result.title, description: result.description });
+    const result = retryTransaction(tx.id, user.name);
+    toast({
+      title: result.title,
+      description: result.description,
+      ...(!result.ok ? { variant: "destructive" as const } : {}),
+    });
   };
 
   const handleRefundConfirm = (reason: string) => {
     if (!refundTarget) return;
-    const result = refundTransaction(refundTarget.id, reason);
-    toast({ title: result.title, description: result.description });
-    setRefundTarget(null);
+    const result = refundTransaction(refundTarget.id, user.name, reason);
+    toast({
+      title: result.title,
+      description: result.description,
+      ...(!result.ok ? { variant: "destructive" as const } : {}),
+    });
+    if (result.ok) setRefundTarget(null);
   };
 
   const openTenantForTx = (tenantName: string) => {
     const match = readTenants().find((t) => t.name.toLowerCase() === tenantName.toLowerCase());
     if (match) {
-      navigate("tenant-detail", { tenant: match.id });
+      navigate("tenant-detail", { id: match.id });
     } else {
       navigate("tenants");
     }
@@ -159,7 +177,7 @@ export function PlatformTransactionsPage() {
     <Page>
       <PageHeader
         title="Platform Transactions"
-        description="Cross-tenant transaction oversight and monitoring."
+        description="Cross-tenant ledger oversight with currency-separated totals and linked refund entries."
         icon={DollarSign}
         actions={
           <>
@@ -183,8 +201,8 @@ export function PlatformTransactionsPage() {
         >
         {/* Stats */}
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <MetricCard label="Total Volume (24h)" value={formatCurrency(stats.totalVolume)} delta={12} icon={TrendingUp} tone="positive" />
-          <MetricCard label="Processing Fees" value={formatCurrency(stats.totalFees)} icon={CreditCard} />
+          <MetricCard label="Recorded Volume (all-time)" value={formatCurrencyTotals(stats.totalVolumeByCurrency)} icon={TrendingUp} />
+          <MetricCard label="Recorded Fees (all-time)" value={formatCurrencyTotals(stats.totalFeesByCurrency)} icon={CreditCard} />
           <MetricCard label="Completed" value={stats.completed} icon={ArrowUpRight} tone="positive" />
           <MetricCard label="Pending" value={stats.pending + stats.processing} icon={Clock} tone="warning" />
         </div>
@@ -192,11 +210,11 @@ export function PlatformTransactionsPage() {
         {/* Volume by type */}
         <Card>
           <CardHeader className="pb-2">
-            <h2 className="text-base font-semibold">Volume by Type</h2>
+            <h2 className="text-base font-semibold">Signed ledger volume by type</h2>
           </CardHeader>
           <CardContent>
-            <div className="grid gap-4 sm:grid-cols-3">
-              {Object.entries(stats.byType).map(([type, amount]) => (
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              {Object.entries(stats.byType).map(([type, totals]) => (
                 <div
                   key={type}
                   className="flex items-center justify-between rounded-lg bg-muted/50 p-4"
@@ -210,7 +228,7 @@ export function PlatformTransactionsPage() {
                     </div>
                     <span className="text-sm capitalize">{type}</span>
                   </div>
-                  <span className="text-lg font-bold">{formatCurrency(amount)}</span>
+                  <span className="text-right text-sm font-bold">{formatCurrencyTotals(totals)}</span>
                 </div>
               ))}
             </div>
@@ -303,13 +321,13 @@ export function PlatformTransactionsPage() {
                       </td>
                       <td className="px-4 py-3 text-sm font-semibold tabular-nums">
                         {tx.type === "revenue" ? (
-                          <span className="text-emerald-700 dark:text-emerald-400">+{formatCurrency(tx.amount)}</span>
+                          <span className="text-emerald-700 dark:text-emerald-400">+{formatCurrency(tx.amount, tx.currency)}</span>
                         ) : (
-                          formatCurrency(tx.amount)
+                          formatCurrency(tx.amount, tx.currency)
                         )}
                       </td>
                       <td className="px-4 py-3 text-sm text-muted-foreground tabular-nums">
-                        {tx.fee > 0 ? formatCurrency(tx.fee) : "—"}
+                        {tx.fee > 0 ? formatCurrency(tx.fee, tx.currency) : "—"}
                       </td>
                       <td className="px-4 py-3">
                         <Badge variant="secondary" className="text-[10px]">
@@ -327,8 +345,8 @@ export function PlatformTransactionsPage() {
                         <Button size="sm" variant="ghost" className="h-7 w-7 p-0 text-[11px]" aria-label={`Inspect transaction ${tx.id}`} onClick={() => setInspectedTx(tx)}>
                           <Eye className="h-3.5 w-3.5" />
                         </Button>
-                        {/* Refund (for completed/refund/revenue/chargeback) */}
-                        {(tx.type === "refund" || tx.type === "revenue" || tx.type === "chargeback") && (
+                        {/* Refunds are supported only for completed revenue entries. */}
+                        {tx.type === "revenue" && tx.status === "completed" && (
                           <Button size="sm" variant="destructive" className="h-7 px-2 text-[10px] gap-1" onClick={() => setRefundTarget(tx)}>
                             Refund
                           </Button>
@@ -356,7 +374,7 @@ export function PlatformTransactionsPage() {
         </Card>
         </PageAsyncBoundary>
 
-        {/* Refund confirmation — reason required (audit finding #1) */}
+        {/* Refund confirmation — only completed revenue entries can be refunded. */}
         <DestructiveActionDialog
           dialogId="tx-refund-reason"
           open={refundTarget !== null}
@@ -365,7 +383,7 @@ export function PlatformTransactionsPage() {
           title={`Refund ${refundTarget ? formatCurrency(refundTarget.amount, refundTarget.currency) : ""}?`}
           consequence={
             refundTarget
-              ? `${formatCurrency(refundTarget.amount, refundTarget.currency)} will be returned to ${refundTarget.tenant}'s original payment method for transaction ${refundTarget.id}. This posts a compensating entry in the financial ledger and cannot be reversed.`
+              ? `Demo mode: record a completed ${formatCurrency(refundTarget.amount, refundTarget.currency)} refund entry linked to ${refundTarget.id}. No payment provider is contacted; the ledger entry cannot be removed.`
               : ""
           }
           context={
@@ -387,7 +405,7 @@ export function PlatformTransactionsPage() {
                 <span>Transaction</span>
                 {inspectedTx ? <Badge variant="outline" className="font-mono text-xs">{inspectedTx.id}</Badge> : null}
               </SheetTitle>
-              <SheetDescription>Settlement breakdown, payment rail metadata, and tenant link.</SheetDescription>
+              <SheetDescription>Ledger entry, payment-rail metadata, and tenant link.</SheetDescription>
             </SheetHeader>
             {inspectedTx ? (
               <div className="mt-5 space-y-4">
@@ -401,7 +419,7 @@ export function PlatformTransactionsPage() {
 
                 <div className="rounded-lg border bg-card p-3 space-y-2 text-sm">
                   <div className="flex items-center justify-between">
-                    <span className="text-muted-foreground">Gross Amount</span>
+                    <span className="text-muted-foreground">Ledger Amount</span>
                     <span className="font-semibold tabular-nums">{formatCurrency(inspectedTx.amount, inspectedTx.currency)}</span>
                   </div>
                   <div className="flex items-center justify-between">
@@ -411,7 +429,7 @@ export function PlatformTransactionsPage() {
                   <Separator />
                   <div className="flex items-center justify-between font-semibold">
                     <span>Net Settlement</span>
-                    <span className="tabular-nums">{formatCurrency(Math.max(0, inspectedTx.amount - inspectedTx.fee), inspectedTx.currency)}</span>
+                    <span className="tabular-nums">{formatCurrency(inspectedTx.amount - inspectedTx.fee, inspectedTx.currency)}</span>
                   </div>
                 </div>
 
@@ -432,6 +450,14 @@ export function PlatformTransactionsPage() {
                     <p className="text-muted-foreground">Timestamp</p>
                     <p className="mt-0.5 font-mono tabular-nums">{new Date(inspectedTx.date).toLocaleString()}</p>
                   </div>
+                  {(inspectedTx.relatedTransactionId || inspectedTx.refundTransactionId) && (
+                    <div className="col-span-2">
+                      <p className="text-muted-foreground">
+                        {inspectedTx.relatedTransactionId ? "Reverses transaction" : "Refund transaction"}
+                      </p>
+                      <p className="mt-0.5 font-mono">{inspectedTx.relatedTransactionId ?? inspectedTx.refundTransactionId}</p>
+                    </div>
+                  )}
                 </div>
 
                 <SheetFooter className="flex-col sm:flex-row gap-2 pt-2">
@@ -449,7 +475,7 @@ export function PlatformTransactionsPage() {
                       <RefreshCw className="mr-1 h-3.5 w-3.5" /> Retry Settlement
                     </Button>
                   )}
-                  {(inspectedTx.type === "refund" || inspectedTx.type === "revenue" || inspectedTx.type === "chargeback") && (
+                  {inspectedTx.type === "revenue" && inspectedTx.status === "completed" && (
                     <Button
                       size="sm"
                       variant="destructive"

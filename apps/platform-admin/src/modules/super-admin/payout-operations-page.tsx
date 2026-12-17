@@ -51,16 +51,14 @@ import { toast } from "@/hooks/use-toast";
 import { exportToCsv } from "@/lib/platform/export-utils";
 import {
   usePayouts,
-  approvePayout,
   holdPayout,
-  releasePayout,
-  rejectPayout,
-  cancelPayout,
+  runPayoutOperation,
   type PlatformPayout,
+  type PayoutOperationAction,
   type PlatformPayoutStatus,
 } from "@/lib/platform/payout-store";
-import { tenants as allTenants } from "@/lib/platform/mock-data";
 import { filterPayoutOperations } from "@/lib/platform/payout-filters";
+import { useTenants } from "@/lib/platform/tenant-store";
 import {
   Shield,
   Wallet,
@@ -117,44 +115,53 @@ function ageBucket(iso: string): "0-24h" | "24-72h" | "72h-7d" | "7d+" {
   return "7d+";
 }
 
-type DialogAction = "approve" | "hold" | "reject" | "release" | "cancel" | "compliance-hold";
-
 const ACTION_META: Record<
-  DialogAction,
-  { label: string; variant: "reject-payout" | "custom"; consequence: (p: PlatformPayout) => string }
+  PayoutOperationAction,
+  {
+    label: string;
+    successTitle: (p: PlatformPayout) => string;
+    variant: "reject-payout" | "custom";
+    consequence: (p: PlatformPayout) => string;
+  }
 > = {
   approve: {
     label: "Approve",
+    successTitle: (p) => `Payout ${p.reference} approved`,
     variant: "custom",
     consequence: (p) =>
       `${formatCurrency(p.amount, p.currency)} for ${p.traderName} moves to approved and becomes eligible for execution. The transition is written to the payout history and the Platform Audit Log.`,
   },
   hold: {
     label: "Hold",
+    successTitle: (p) => `Payout ${p.reference} placed on hold`,
     variant: "custom",
     consequence: (p) =>
       `Payout ${p.reference} (${formatCurrency(p.amount, p.currency)}) is frozen in place — it will not execute until released. Use this for a compliance query, a PSP incident or a flagged trader without suspending the whole tenant.`,
   },
   reject: {
     label: "Reject",
+    successTitle: (p) => `Payout ${p.reference} rejected`,
     variant: "reject-payout",
     consequence: (p) =>
       `Payout ${p.reference} (${formatCurrency(p.amount, p.currency)}) is rejected as an approval decision. The trader's withdrawable balance is unaffected and they must re-request.`,
   },
   release: {
     label: "Release",
+    successTitle: (p) => `Payout ${p.reference} released`,
     variant: "custom",
     consequence: (p) =>
       `Payout ${p.reference} returns to the queue it was held from and becomes executable again. The release is audited with your reason.`,
   },
   cancel: {
     label: "Cancel",
+    successTitle: (p) => `Payout ${p.reference} cancelled`,
     variant: "custom",
     consequence: (p) =>
       `Payout ${p.reference} (${formatCurrency(p.amount, p.currency)}) is cancelled permanently. This is an operator decision, distinct from a rail failure — the distinction is preserved for SLA reporting.`,
   },
   "compliance-hold": {
     label: "Compliance Hold",
+    successTitle: (p) => `Compliance hold placed for ${p.reference}`,
     variant: "custom",
     consequence: (p) =>
       `Payout ${p.reference} (${formatCurrency(p.amount, p.currency)}) is placed under compliance hold. The trader will need to resolve compliance queries before this payout can proceed. This is a payout-scoped hold — it does not suspend the whole tenant.`,
@@ -168,6 +175,7 @@ const ACTION_META: Record<
 export function PayoutOperationsPage() {
   const { navigate, user } = usePlatform();
   const payouts = usePayouts();
+  const tenants = useTenants();
 
   // Filters (PS-01 minimum scope: tenant / status / method / age)
   const [tenantFilter, setTenantFilter] = useState("all");
@@ -185,7 +193,7 @@ export function PayoutOperationsPage() {
   const [detail, setDetail] = useState<PlatformPayout | null>(null);
 
   // Typed-reason action dialog (PW-01)
-  const [dialog, setDialog] = useState<{ action: DialogAction; payout: PlatformPayout } | null>(null);
+  const [dialog, setDialog] = useState<{ action: PayoutOperationAction; payout: PlatformPayout } | null>(null);
 
   const filtered = useMemo(() => {
     return filterPayoutOperations(payouts, {
@@ -222,19 +230,11 @@ export function PayoutOperationsPage() {
 
   const actor = user.name;
 
-  function runAction(action: DialogAction, p: PlatformPayout, reason: string) {
-    const results: Record<DialogAction, { ok: boolean; error?: string }> = {
-      approve: approvePayout(p.id, actor, reason),
-      hold: holdPayout(p.id, actor, reason),
-      reject: rejectPayout(p.id, actor, reason),
-      release: releasePayout(p.id, actor, reason),
-      cancel: cancelPayout(p.id, actor, reason),
-      "compliance-hold": holdPayout(p.id, actor, reason),
-    };
-    const res = results[action];
+  function runAction(action: PayoutOperationAction, p: PlatformPayout, reason: string) {
+    const res = runPayoutOperation(action, p.id, actor, reason);
     if (res.ok) {
       toast({
-        title: `${ACTION_META[action].label}d payout ${p.reference}`,
+        title: ACTION_META[action].successTitle(p),
         description: `${formatCurrency(p.amount, p.currency)} · ${p.traderName} — audited with reason.`,
       });
       setDetail(null);
@@ -490,7 +490,7 @@ export function PayoutOperationsPage() {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All tenants</SelectItem>
-              {allTenants
+              {tenants
                 .filter((t) => t.id !== "platform")
                 .map((t) => (
                   <SelectItem key={t.id} value={t.id}>

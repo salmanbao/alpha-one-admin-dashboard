@@ -3,9 +3,8 @@
 /**
  * Transaction entity store — P0-3.
  *
- * Persisted cross-tenant transaction ledger under
- * pfaas:platform-admin:transactions. Real create/refund/retry mutations
- * with audit rows. Acceptance test: action → reload → state + audit row + toast agree.
+ * Persisted mock transaction ledger under pfaas:platform-admin:transactions.
+ * Create/refund/retry mutations append audit rows and survive reloads.
  */
 
 import { useSyncExternalStore } from "react";
@@ -15,7 +14,12 @@ const STORAGE_KEY = "pfaas:platform-admin:transactions";
 
 export type TransactionType = "payout" | "refund" | "revenue" | "chargeback";
 
-export type TransactionStatus = "completed" | "processing" | "pending" | "failed";
+export type TransactionStatus =
+  | "completed"
+  | "processing"
+  | "pending"
+  | "failed"
+  | "refunded";
 
 export interface Transaction {
   id: string;
@@ -27,20 +31,26 @@ export interface Transaction {
   date: string;
   fee: number;
   method: string;
+  relatedTransactionId?: string;
+  refundTransactionId?: string;
 }
+
+export type TransactionActionResult =
+  | { ok: true; title: string; description: string }
+  | { ok: false; title: string; description: string };
 
 /** Seed fixtures — deterministic transaction ledger per cycle. */
 const SEED_TRANSACTIONS: Transaction[] = [
   { id: "tx-001", tenant: "Alpha Capital", type: "payout", amount: 42500, currency: "USD", status: "completed", date: "2026-10-08T14:30:00Z", fee: 127.50, method: "wire" },
   { id: "tx-002", tenant: "Beta Trading", type: "payout", amount: 28900, currency: "USD", status: "processing", date: "2026-10-08T13:15:00Z", fee: 86.70, method: "wire" },
-  { id: "tx-003", tenant: "Gamma Futures", type: "refund", amount: 1500, currency: "USD", status: "completed", date: "2026-10-08T11:45:00Z", fee: 0, method: "credit" },
+  { id: "tx-003", tenant: "Gamma Futures", type: "refund", amount: -1500, currency: "USD", status: "completed", date: "2026-10-08T11:45:00Z", fee: 0, method: "credit" },
   { id: "tx-004", tenant: "Alpha Capital", type: "payout", amount: 56000, currency: "USD", status: "pending", date: "2026-10-08T10:00:00Z", fee: 168, method: "wire" },
   { id: "tx-005", tenant: "Alpha Capital", type: "revenue", amount: 125000, currency: "USD", status: "completed", date: "2026-10-08T09:30:00Z", fee: 0, method: "platform" },
   { id: "tx-006", tenant: "Beta Trading", type: "payout", amount: 18750, currency: "USD", status: "completed", date: "2026-10-07T16:45:00Z", fee: 56.25, method: "wire" },
   { id: "tx-007", tenant: "Gamma Futures", type: "chargeback", amount: 3200, currency: "USD", status: "processing", date: "2026-10-07T15:20:00Z", fee: 96, method: "credit" },
   { id: "tx-008", tenant: "Beta Trading", type: "payout", amount: 34200, currency: "USD", status: "completed", date: "2026-10-07T14:00:00Z", fee: 102.60, method: "wire" },
   { id: "tx-009", tenant: "Gamma Futures", type: "revenue", amount: 89000, currency: "USD", status: "completed", date: "2026-10-07T11:00:00Z", fee: 0, method: "platform" },
-  { id: "tx-010", tenant: "Alpha Capital", type: "refund", amount: 2500, currency: "USD", status: "completed", date: "2026-10-07T09:15:00Z", fee: 0, method: "credit" },
+  { id: "tx-010", tenant: "Alpha Capital", type: "refund", amount: -2500, currency: "USD", status: "completed", date: "2026-10-07T09:15:00Z", fee: 0, method: "credit" },
   { id: "tx-011", tenant: "Alpha Capital", type: "payout", amount: 67800, currency: "USD", status: "processing", date: "2026-10-07T08:30:00Z", fee: 203.40, method: "wire" },
   { id: "tx-012", tenant: "Beta Trading", type: "payout", amount: 45300, currency: "USD", status: "pending", date: "2026-10-06T17:00:00Z", fee: 135.90, method: "wire" },
 ];
@@ -74,11 +84,7 @@ function readRaw(): Transaction[] {
 
 function writeRaw(next: Transaction[]): void {
   if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-  } catch {
-    /* ignore */
-  }
+  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
   notify();
 }
 
@@ -139,47 +145,135 @@ export function createTransaction(
 }
 
 /** Retry a pending or failed transaction. */
-export function retryTransaction(id: string): { title: string; description: string } {
+export function retryTransaction(
+  id: string,
+  actor: string,
+): TransactionActionResult {
   const transactions = readRaw();
   const idx = transactions.findIndex((t) => t.id === id);
   if (idx < 0) {
-    return { title: "(Demo)", description: "Transaction not found." };
+    return {
+      ok: false,
+      title: "Transaction not found",
+      description: "Refresh the ledger and select an existing transaction.",
+    };
+  }
+  if (transactions[idx].status !== "pending" && transactions[idx].status !== "failed") {
+    return {
+      ok: false,
+      title: "Retry not available",
+      description: "Only pending or failed transactions can be retried.",
+    };
   }
   const next = [...transactions];
   next[idx] = { ...next[idx], status: "processing" };
-  writeRaw(next);
+  try {
+    writeRaw(next);
+  } catch (error) {
+    return {
+      ok: false,
+      title: "Retry could not be saved",
+      description: error instanceof Error ? error.message : "The ledger could not be updated.",
+    };
+  }
   recordAudit({
-    actor: "Console operator",
+    actor,
     action: "transactions.retried",
     target: next[idx].tenant,
     severity: "info",
     detail: `Transaction ${next[idx].id} retried (status → processing).`,
   });
   return {
+    ok: true,
     title: "Transaction retried",
     description: `Transaction ${next[idx].id} queued for retry.`,
   };
 }
 
-/** Refund a transaction (money-moving action — requires reason). */
-export function refundTransaction(id: string, reason: string): { title: string; description: string } {
+/** Record a completed refund as a linked, signed ledger entry. */
+export function refundTransaction(
+  id: string,
+  actor: string,
+  reason: string,
+): TransactionActionResult {
   const transactions = readRaw();
   const idx = transactions.findIndex((t) => t.id === id);
   if (idx < 0) {
-    return { title: "(Demo)", description: "Transaction not found." };
+    return {
+      ok: false,
+      title: "Transaction not found",
+      description: "Refresh the ledger and select an existing transaction.",
+    };
   }
+  const original = transactions[idx];
+  if (original.type !== "revenue" || original.status !== "completed") {
+    return {
+      ok: false,
+      title: "Refund not available",
+      description: "Only completed revenue transactions can be refunded.",
+    };
+  }
+  if (reason.trim().length < 5) {
+    return {
+      ok: false,
+      title: "Refund reason required",
+      description: "Enter a reason of at least five characters.",
+    };
+  }
+  if (
+    original.refundTransactionId ||
+    transactions.some((transaction) => transaction.relatedTransactionId === id)
+  ) {
+    return {
+      ok: false,
+      title: "Refund already recorded",
+      description: "This transaction already has a linked refund entry.",
+    };
+  }
+
+  const refundId = `tx-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+  const refund: Transaction = {
+    id: refundId,
+    tenant: original.tenant,
+    type: "refund",
+    amount: -Math.abs(original.amount),
+    currency: original.currency,
+    status: "completed",
+    date: new Date().toISOString(),
+    fee: 0,
+    method: `refund · ${original.method}`,
+    relatedTransactionId: original.id,
+  };
   const next = [...transactions];
-  next[idx] = { ...next[idx], status: "refunded" as TransactionStatus };
-  writeRaw(next);
+  next[idx] = {
+    ...original,
+    status: "refunded",
+    refundTransactionId: refundId,
+  };
+  next.push(refund);
+  try {
+    writeRaw(next);
+  } catch (error) {
+    return {
+      ok: false,
+      title: "Refund could not be saved",
+      description: error instanceof Error ? error.message : "The ledger could not be updated.",
+    };
+  }
   recordAudit({
-    actor: "Console operator",
+    actor,
     action: "transactions.refunded",
-    target: next[idx].tenant,
+    target: original.tenant,
     severity: "warning",
-    detail: `Transaction ${next[idx].id} refunded. Reason: ${reason}.`,
+    detail: `Transaction ${original.id} refunded via ${refundId}. Reason: ${reason.trim()}.`,
   });
   return {
+    ok: true,
     title: "Transaction refunded",
-    description: `Refund recorded for ${next[idx].tenant} (${next[idx].id}): ${next[idx].currency} ${next[idx].amount}.`,
+    description: `Linked refund ${refundId} recorded for ${original.id}: ${formatCurrencyForAudit(original.amount, original.currency)}.`,
   };
+}
+
+function formatCurrencyForAudit(amount: number, currency: string): string {
+  return `${currency} ${Math.abs(amount).toFixed(2)}`;
 }

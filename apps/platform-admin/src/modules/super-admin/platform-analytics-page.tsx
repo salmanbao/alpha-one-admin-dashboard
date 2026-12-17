@@ -9,14 +9,13 @@ import { DataTable, type Column } from "@/components/platform/data-table";
 import { formatCurrency, formatCompact } from "@/components/platform/status";
 import { usePlatform } from "@/lib/platform/platform-context";
 import {
-  tenants as allTenants,
   getTenantTraders,
   getTenantAccounts,
-  getTenantPayouts,
   hashStr,
 } from "@/lib/platform/mock-data";
 import type { TenantContext } from "@/lib/platform/types";
 import { useAsyncMock, mockAsync } from "@/lib/platform/async-mock";
+import { usePayouts } from "@/lib/platform/payout-store";
 import { PageAsyncBoundary } from "@/components/platform/guards";
 import { useRuns, FLOW_STAGES, type OnboardingFlow } from "@/lib/platform/onboarding-runs-store";
 import { useTenants } from "@/lib/platform/tenant-store";
@@ -27,11 +26,25 @@ interface TenantMetric {
   traders: number;
   accounts: number;
   fundedAccounts: number;
-  payoutVolume: number;
+  payoutVolumeByCurrency: Record<string, number>;
+}
+
+function formatCurrencyTotals(totals: Record<string, number>): string {
+  return Object.entries(totals)
+    .sort(([currencyA], [currencyB]) => currencyA.localeCompare(currencyB))
+    .map(([currency, amount]) => formatCurrency(amount, currency))
+    .join(" · ") || "—";
 }
 
 export function PlatformAnalyticsPage() {
   const { navigate } = usePlatform();
+  const tenants = useTenants();
+  const payouts = usePayouts();
+  const payoutRevision = payouts
+    .map((payout) =>
+      [payout.id, payout.tenantId, payout.status, payout.amount, payout.currency].join(":"),
+    )
+    .join("|");
   // Async seam (frontend-first): cross-tenant metrics resolve via the mock layer.
   const {
     data: rows = [],
@@ -42,26 +55,44 @@ export function PlatformAnalyticsPage() {
     () =>
       mockAsync(
         () =>
-          allTenants
+          tenants
             .filter((t) => t.id !== "platform")
             .map((t): TenantMetric => {
               const traders = getTenantTraders(t.id).length;
               const accounts = getTenantAccounts(t.id).length;
               const fundedAccounts = getTenantAccounts(t.id).filter((a) => a.phase === "funded").length;
-              const payoutVolume = getTenantPayouts(t.id)
-                .filter((p) => p.status === "paid")
-                .reduce((s, p) => s + p.amount, 0);
-              return { tenant: t, traders, accounts, fundedAccounts, payoutVolume };
+              const payoutVolumeByCurrency = payouts
+                .filter((p) => p.tenantId === t.id && p.status === "paid")
+                .reduce<Record<string, number>>((totals, payout) => {
+                  totals[payout.currency] =
+                    (totals[payout.currency] ?? 0) + payout.amount;
+                  return totals;
+                }, {});
+              return {
+                tenant: t,
+                traders,
+                accounts,
+                fundedAccounts,
+                payoutVolumeByCurrency,
+              };
             }),
         { delayMs: 450 },
       ),
-    [],
+    [tenants, payoutRevision],
   );
 
   const totalTraders = rows.reduce((s, r) => s + r.traders, 0);
   const totalAccounts = rows.reduce((s, r) => s + r.accounts, 0);
   const totalFunded = rows.reduce((s, r) => s + r.fundedAccounts, 0);
-  const totalPayouts = rows.reduce((s, r) => s + r.payoutVolume, 0);
+  const totalPayoutsByCurrency = rows.reduce<Record<string, number>>(
+    (totals, row) => {
+      for (const [currency, amount] of Object.entries(row.payoutVolumeByCurrency)) {
+        totals[currency] = (totals[currency] ?? 0) + amount;
+      }
+      return totals;
+    },
+    {},
+  );
 
   // Monthly revenue trend (deterministic)
   const monthlyRevenue = Array.from({ length: 12 }, (_, i) => {
@@ -81,7 +112,7 @@ export function PlatformAnalyticsPage() {
     { key: "traders", header: "Traders", cell: (r) => <span className="tabular-nums">{r.traders}</span>, sortValue: (r) => r.traders, numeric: true },
     { key: "accounts", header: "Accounts", cell: (r) => <span className="tabular-nums">{r.accounts}</span>, sortValue: (r) => r.accounts, numeric: true },
     { key: "funded", header: "Funded", cell: (r) => <span className="tabular-nums">{r.fundedAccounts}</span>, sortValue: (r) => r.fundedAccounts, numeric: true },
-    { key: "payoutVolume", header: "Payout Volume", cell: (r) => <span className="tabular-nums text-xs">{formatCurrency(r.payoutVolume)}</span>, sortValue: (r) => r.payoutVolume, numeric: true },
+    { key: "payoutVolume", header: "Paid Payouts (all-time)", cell: (r) => <span className="tabular-nums text-xs">{formatCurrencyTotals(r.payoutVolumeByCurrency)}</span> },
     { key: "conversion", header: "Funded %", cell: (r) => <span className="tabular-nums text-xs">{r.accounts > 0 ? Math.round((r.fundedAccounts / r.accounts) * 100) : 0}%</span>, sortValue: (r) => r.accounts > 0 ? (r.fundedAccounts / r.accounts) * 100 : 0, numeric: true },
   ];
 
@@ -89,7 +120,7 @@ export function PlatformAnalyticsPage() {
     <Page>
       <PageHeader
         title="Platform Analytics"
-        description="Cross-tenant comparisons — growth, usage, revenue, and provider consumption."
+        description="Cross-tenant comparisons from current demo stores. The historical revenue chart is illustrative."
         icon={BarChart3}
         actions={
           <>
@@ -114,12 +145,15 @@ export function PlatformAnalyticsPage() {
           <MetricCard label="Total Traders" value={formatCompact(totalTraders)} icon={Users} tone="positive" />
           <MetricCard label="Total Accounts" value={formatCompact(totalAccounts)} icon={Activity} />
           <MetricCard label="Funded Accounts" value={formatCompact(totalFunded)} icon={TrendingUp} tone="positive" />
-          <MetricCard label="Payout Volume" value={formatCurrency(totalPayouts)} icon={Wallet} />
+          <MetricCard label="Paid Payouts (all-time)" value={formatCurrencyTotals(totalPayoutsByCurrency)} icon={Wallet} />
         </div>
 
         <div className="grid gap-4 lg:grid-cols-2">
           <Card>
-            <CardHeader className="pb-2"><span className="text-sm font-medium">Monthly revenue (12 months)</span></CardHeader>
+            <CardHeader className="flex flex-row items-center justify-between pb-2">
+              <span className="text-sm font-medium">Illustrative monthly revenue</span>
+              <Badge variant="outline" className="text-[10px]">Demo data</Badge>
+            </CardHeader>
             <CardContent>
               <AreaSeries data={monthlyRevenue} xKey="date" yKey="value" color="#0f766e" height={220} formatValue={(v) => formatCurrency(v)} />
             </CardContent>
