@@ -12,7 +12,7 @@
  * that array via reduce/filter.
  */
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { z } from "zod";
 import { loadDemoState, saveDemoState } from "@/lib/platform/demo-persistence";
 import { recordAudit } from "@/lib/audit";
@@ -59,8 +59,9 @@ import {
   AlertTriangle,
   Wallet,
   CalendarClock,
-  Receipt,
   ExternalLink,
+  Printer,
+  Trash2,
 } from "lucide-react";
 
 /* ---------------------------------------------------------------- */
@@ -82,12 +83,21 @@ export interface Invoice {
   email: string;
   issueDate: string;
   dueDate: string;
+  paidAt?: string;
   amount: number;
   tax: number;
   total: number;
   status: InvoiceStatus;
   lineItems: LineItem[];
   notes?: string;
+}
+
+interface DraftLineItem {
+  id: string;
+  desc: string;
+  qty: number;
+  unit: number;
+  taxPct: number;
 }
 
 /* ---------------------------------------------------------------- */
@@ -113,6 +123,7 @@ function buildInvoices(): Invoice[] {
       email: "liam@example.com",
       issueDate: isoDaysAgo(24),
       dueDate: isoDaysAgo(10),
+      paidAt: isoDaysAgo(17),
       amount: 1200,
       tax: 120,
       total: 1320,
@@ -159,6 +170,7 @@ function buildInvoices(): Invoice[] {
       email: "emma@example.com",
       issueDate: isoDaysAgo(20),
       dueDate: isoDaysAgo(6),
+      paidAt: isoDaysAgo(15),
       amount: 1500,
       tax: 150,
       total: 1650,
@@ -188,6 +200,7 @@ function buildInvoices(): Invoice[] {
       email: "sophia@example.com",
       issueDate: isoDaysAgo(28),
       dueDate: isoDaysAgo(14),
+      paidAt: isoDaysAgo(18),
       amount: 3200,
       tax: 320,
       total: 3520,
@@ -284,11 +297,108 @@ export function invoiceStatusTone(s: InvoiceStatus) {
  */
 const INVOICES_SLOT = "accounting-invoices";
 const invoicesSchema = z.array(z.any()) as unknown as z.ZodType<Invoice[]>;
+const invoiceListeners = new Set<() => void>();
+let invoiceStoreVersion = 0;
+
+function notifyInvoiceStore() {
+  invoiceStoreVersion += 1;
+  invoiceListeners.forEach((l) => l());
+}
+
+export function useInvoicesVersion(): number {
+  const [v, setV] = useState(invoiceStoreVersion);
+  useEffect(() => {
+    const l = () => setV(invoiceStoreVersion);
+    invoiceListeners.add(l);
+    return () => {
+      invoiceListeners.delete(l);
+    };
+  }, []);
+  return v;
+}
+
+export function loadPersistedInvoices(): Invoice[] {
+  const persisted = loadDemoState<Invoice[]>(INVOICES_SLOT, invoicesSchema, []);
+  return persisted.length > 0 ? persisted : buildInvoices();
+}
+
+export function savePersistedInvoices(next: Invoice[]): void {
+  saveDemoState(INVOICES_SLOT, next);
+  notifyInvoiceStore();
+}
+
+export function updatePersistedInvoice(
+  id: string,
+  updater: (inv: Invoice) => Invoice,
+): Invoice | null {
+  const current = loadPersistedInvoices();
+  let updated: Invoice | null = null;
+  const next = current.map((i) => {
+    if (i.id !== id) return i;
+    updated = updater(i);
+    return updated;
+  });
+  if (updated) {
+    savePersistedInvoices(next);
+  }
+  return updated;
+}
 
 export function getInvoice(id: string): Invoice | undefined {
-  const persisted = loadDemoState<Invoice[]>(INVOICES_SLOT, invoicesSchema, []);
-  const list = persisted.length > 0 ? persisted : buildInvoices();
-  return list.find((i) => i.id === id);
+  return loadPersistedInvoices().find((i) => i.id === id);
+}
+
+export function printInvoiceHtml(invoice: Invoice, currency: string, brandName = "Platform"): void {
+  if (typeof window === "undefined") return;
+  const w = window.open("", "_blank", "width=820,height=920");
+  if (!w) {
+    window.print();
+    return;
+  }
+  const rowsHtml = invoice.lineItems
+    .map(
+      (li) => `<tr>
+        <td style="padding:8px;border-bottom:1px solid #e5e7eb;">${li.desc}</td>
+        <td style="padding:8px;border-bottom:1px solid #e5e7eb;text-align:right;">${li.qty}</td>
+        <td style="padding:8px;border-bottom:1px solid #e5e7eb;text-align:right;">${formatCurrency(li.unit, currency)}</td>
+        <td style="padding:8px;border-bottom:1px solid #e5e7eb;text-align:right;">${formatCurrency(li.tax, currency)}</td>
+        <td style="padding:8px;border-bottom:1px solid #e5e7eb;text-align:right;font-weight:600;">${formatCurrency(li.qty * li.unit + li.tax, currency)}</td>
+      </tr>`,
+    )
+    .join("");
+  w.document.write(`<!doctype html><html><head><title>${invoice.id}</title></head>
+    <body style="font-family:system-ui,sans-serif;padding:32px;color:#111827;">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #111827;padding-bottom:16px;">
+        <div><h1 style="margin:0;font-size:22px;">${brandName}</h1><p style="margin:4px 0 0;color:#6b7280;font-size:12px;">INVOICE ${invoice.id}</p></div>
+        <div style="text-align:right;font-size:12px;">
+          <div><strong>Status:</strong> ${invoice.status.toUpperCase()}</div>
+          <div><strong>Issued:</strong> ${fmtDate(invoice.issueDate)}</div>
+          <div><strong>Due:</strong> ${fmtDate(invoice.dueDate)}</div>
+        </div>
+      </div>
+      <div style="margin:20px 0;font-size:13px;">
+        <strong>Bill To:</strong> ${invoice.trader} (${invoice.email})
+      </div>
+      <table style="width:100%;border-collapse:collapse;font-size:13px;">
+        <thead><tr style="background:#f3f4f6;">
+          <th style="padding:8px;text-align:left;">Description</th>
+          <th style="padding:8px;text-align:right;">Qty</th>
+          <th style="padding:8px;text-align:right;">Unit</th>
+          <th style="padding:8px;text-align:right;">Tax</th>
+          <th style="padding:8px;text-align:right;">Total</th>
+        </tr></thead>
+        <tbody>${rowsHtml}</tbody>
+      </table>
+      <div style="margin-top:20px;margin-left:auto;max-width:260px;font-size:13px;">
+        <div style="display:flex;justify-content:space-between;padding:4px 0;"><span>Subtotal</span><span>${formatCurrency(invoice.amount, currency)}</span></div>
+        <div style="display:flex;justify-content:space-between;padding:4px 0;"><span>Tax / VAT</span><span>${formatCurrency(invoice.tax, currency)}</span></div>
+        <div style="display:flex;justify-content:space-between;padding:8px 0;border-top:2px solid #111827;font-weight:700;font-size:15px;"><span>Total</span><span>${formatCurrency(invoice.total, currency)}</span></div>
+      </div>
+      ${invoice.notes ? `<p style="margin-top:24px;font-size:12px;color:#4b5563;"><strong>Notes:</strong> ${invoice.notes}</p>` : ""}
+    </body></html>`);
+  w.document.close();
+  w.focus();
+  w.print();
 }
 
 export function fmtDate(iso: string): string {
@@ -340,19 +450,58 @@ export function AccountingInvoicesPage() {
     new Date(Date.now() + 14 * 86_400_000).toISOString().slice(0, 10),
   );
   const [draftNotes, setDraftNotes] = useState("");
+  const [draftItems, setDraftItems] = useState<DraftLineItem[]>([
+    { id: "li-1", desc: `2-Step ${term("challenge")}`, qty: 1, unit: 1000, taxPct: 10 },
+    { id: "li-2", desc: "Addon: Reset Token", qty: 2, unit: 100, taxPct: 10 },
+  ]);
   const [cancelTarget, setCancelTarget] = useState<Invoice | null>(null);
+  const storeV = useInvoicesVersion();
 
-  const [invoices, setInvoices] = useState<Invoice[]>(() => {
-    const saved = loadDemoState<Invoice[]>(INVOICES_SLOT, invoicesSchema, []);
-    return saved.length > 0 ? saved : buildInvoices();
-  });
+  const invoices = useMemo(() => {
+    void storeV;
+    return loadPersistedInvoices();
+  }, [storeV]);
 
   const commitInvoices = (updater: (prev: Invoice[]) => Invoice[]) => {
-    setInvoices((prev) => {
-      const next = updater(prev);
-      saveDemoState(INVOICES_SLOT, next);
-      return next;
+    const next = updater(loadPersistedInvoices());
+    savePersistedInvoices(next);
+  };
+
+  const computedDraft = useMemo(() => {
+    const lineItems: LineItem[] = draftItems.map((d) => {
+      const qty = Math.max(1, Number(d.qty) || 1);
+      const unit = Math.max(0, Number(d.unit) || 0);
+      const taxPct = Math.max(0, Math.min(100, Number(d.taxPct) || 0));
+      const tax = Math.round(((qty * unit * taxPct) / 100) * 100) / 100;
+      return { desc: d.desc.trim() || "Line Item", qty, unit, tax };
     });
+    const amount = Math.round(lineItems.reduce((s, li) => s + li.qty * li.unit, 0) * 100) / 100;
+    const tax = Math.round(lineItems.reduce((s, li) => s + li.tax, 0) * 100) / 100;
+    const total = Math.round((amount + tax) * 100) / 100;
+    return { lineItems, amount, tax, total };
+  }, [draftItems]);
+
+  const buildDraftInvoice = (status: InvoiceStatus): Invoice => ({
+    id: `INV-${new Date().getFullYear()}-${String(invoices.length + 101).padStart(3, "0")}`,
+    trader: draftTrader.trim() || "Draft Recipient",
+    email: draftEmail.trim() || "trader@example.com",
+    issueDate: draftIssue,
+    dueDate: draftDue,
+    amount: computedDraft.amount,
+    tax: computedDraft.tax,
+    total: computedDraft.total,
+    status,
+    lineItems: computedDraft.lineItems,
+    notes: draftNotes.trim() || undefined,
+  });
+
+  const resetDraft = () => {
+    setDraftTrader("");
+    setDraftEmail("");
+    setDraftNotes("");
+    setDraftItems([
+      { id: `li-${Date.now()}-1`, desc: `2-Step ${term("challenge")}`, qty: 1, unit: 1000, taxPct: 10 },
+    ]);
   };
 
   // ----- Derived KPIs (deterministic — pure reduce over the array) -----
@@ -360,21 +509,25 @@ export function AccountingInvoicesPage() {
     const outstanding = invoices
       .filter((i) => i.status === "sent" || i.status === "overdue")
       .reduce((s, i) => s + i.total, 0);
-    // "Paid This Month" — only invoices issued in the current calendar month.
+    // "Paid This Month" — only invoices issued or paid in the current calendar month.
     const now = new Date();
     const isThisMonth = (iso: string) => {
       const d = new Date(iso);
       return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
     };
     const paidThisMonth = invoices
-      .filter((i) => i.status === "paid" && isThisMonth(i.issueDate))
+      .filter((i) => i.status === "paid" && isThisMonth(i.paidAt ?? i.issueDate))
       .reduce((s, i) => s + i.total, 0);
     const overdue = invoices.filter((i) => i.status === "overdue");
+    // Real avgDaysToPay: days between issueDate and actual paidAt date (not static dueDate payment terms!).
     const avgDaysToPay = (() => {
       const paid = invoices.filter((i) => i.status === "paid");
       if (!paid.length) return 0;
-      const total = paid.reduce((s, i) => s + daysBetween(i.issueDate, i.dueDate), 0);
-      return Math.round(total / paid.length);
+      const totalDays = paid.reduce((s, i) => {
+        const settledDate = i.paidAt ?? i.dueDate;
+        return s + Math.max(0, daysBetween(i.issueDate, settledDate));
+      }, 0);
+      return Math.round(totalDays / paid.length);
     })();
     return { outstanding, paidThisMonth, overdueCount: overdue.length, avgDaysToPay };
   }, [invoices]);
@@ -414,14 +567,15 @@ export function AccountingInvoicesPage() {
     });
   }
   function handleMarkPaid(invoice: Invoice) {
+    const paidAt = new Date().toISOString().slice(0, 10);
     commitInvoices((prev) =>
-      prev.map((i) => (i.id === invoice.id ? { ...i, status: "paid" as const } : i)),
+      prev.map((i) => (i.id === invoice.id ? { ...i, status: "paid" as const, paidAt } : i)),
     );
     recordAudit({
       action: "Marked invoice paid",
       entity: "invoice",
       entityId: invoice.id,
-      summary: `Marked ${invoice.id} (${formatCurrency(invoice.total, currency)}) paid.`,
+      summary: `Marked ${invoice.id} (${formatCurrency(invoice.total, currency)}) paid on ${paidAt}.`,
       module: "accounting",
     });
     toast({
@@ -430,27 +584,10 @@ export function AccountingInvoicesPage() {
     });
   }
   function handleDownloadPdf(invoice: Invoice) {
-    const body = [
-      `INVOICE ${invoice.id}`,
-      `Trader: ${invoice.trader} <${invoice.email}>`,
-      `Issue Date: ${invoice.issueDate}   Due Date: ${invoice.dueDate}`,
-      `Status: ${invoice.status.toUpperCase()}`,
-      "",
-      ...invoice.lineItems.map((li) => `${li.desc} | qty=${li.qty} | unit=${formatCurrency(li.unit, currency)} | tax=${formatCurrency(li.tax, currency)}`),
-      "",
-      `Total: ${formatCurrency(invoice.total, currency)}`,
-      invoice.notes ? `Notes: ${invoice.notes}` : "",
-    ].join("\n");
-    const blob = new Blob([body], { type: "text/plain;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${invoice.id}.txt`;
-    a.click();
-    URL.revokeObjectURL(url);
+    printInvoiceHtml(invoice, currency, tenant?.branding?.name ?? "Platform");
     toast({
-      title: "Invoice downloaded",
-      description: `${invoice.id}.txt saved.`,
+      title: "Printable invoice ready",
+      description: `Opened formatted PDF / print view for ${invoice.id}.`,
     });
   }
   function confirmCancel(reason: string) {
@@ -488,22 +625,15 @@ export function AccountingInvoicesPage() {
       });
       return;
     }
-    const created: Invoice = {
-      id: `INV-${new Date().getFullYear()}-${String(invoices.length + 101).padStart(3, "0")}`,
-      trader: draftTrader.trim(),
-      email: draftEmail.trim() || "trader@example.com",
-      issueDate: draftIssue,
-      dueDate: draftDue,
-      amount: 1200,
-      tax: 120,
-      total: 1320,
-      status: "draft",
-      lineItems: [
-        { desc: "2-Step Challenge", qty: 1, unit: 1000, tax: 100 },
-        { desc: "Addon: Reset Token", qty: 2, unit: 100, tax: 20 },
-      ],
-      notes: draftNotes.trim() || undefined,
-    };
+    if (draftItems.length === 0) {
+      toast({
+        title: "Line item required",
+        description: "Add at least one invoice line item.",
+        variant: "destructive",
+      });
+      return;
+    }
+    const created = buildDraftInvoice("draft");
     commitInvoices((prev) => [created, ...prev]);
     recordAudit({
       action: "Created invoice draft",
@@ -517,9 +647,7 @@ export function AccountingInvoicesPage() {
       description: `${created.id} for ${created.trader} persisted to ledger.`,
     });
     setCreating(false);
-    setDraftTrader("");
-    setDraftEmail("");
-    setDraftNotes("");
+    resetDraft();
   }
 
   // ----- Export CSV -----
@@ -827,44 +955,125 @@ export function AccountingInvoicesPage() {
               </div>
             </div>
 
-            {/* Default template line items (read-only preview) */}
-            <div className="rounded-lg border">
-              <div className="grid grid-cols-[1fr_60px_90px_80px_90px] gap-2 border-b bg-muted/40 px-3 py-2 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-                <span>Description</span>
-                <span className="text-right">Qty</span>
-                <span className="text-right">Unit</span>
-                <span className="text-right">Tax</span>
-                <span className="text-right">Total</span>
+            {/* Fully editable line items */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <Label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  Line Items ({draftItems.length})
+                </Label>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="h-7 px-2 text-xs"
+                  onClick={() =>
+                    setDraftItems((prev) => [
+                      ...prev,
+                      { id: `li-${Date.now()}`, desc: "Evaluation / Add-On Fee", qty: 1, unit: 250, taxPct: 10 },
+                    ])
+                  }
+                >
+                  <Plus className="mr-1 h-3 w-3" /> Add Item
+                </Button>
               </div>
-              <div className="grid grid-cols-[1fr_60px_90px_80px_90px] gap-2 px-3 py-2 text-sm tabular-nums">
-                <span className="truncate text-foreground">2-Step {term("challenge")}</span>
-                <span className="text-right">1</span>
-                <span className="text-right text-muted-foreground">{formatCurrency(1000, currency)}</span>
-                <span className="text-right text-muted-foreground">{formatCurrency(100, currency)}</span>
-                <span className="text-right font-medium">{formatCurrency(1100, currency)}</span>
-              </div>
-              <div className="grid grid-cols-[1fr_60px_90px_80px_90px] gap-2 border-t px-3 py-2 text-sm tabular-nums">
-                <span className="truncate text-foreground">Addon: Reset Token</span>
-                <span className="text-right">2</span>
-                <span className="text-right text-muted-foreground">{formatCurrency(100, currency)}</span>
-                <span className="text-right text-muted-foreground">{formatCurrency(20, currency)}</span>
-                <span className="text-right font-medium">{formatCurrency(220, currency)}</span>
+              <div className="rounded-lg border divide-y">
+                <div className="grid grid-cols-[1fr_54px_76px_58px_72px_28px] gap-1.5 bg-muted/40 px-2.5 py-2 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+                  <span>Description</span>
+                  <span className="text-right">Qty</span>
+                  <span className="text-right">Unit</span>
+                  <span className="text-right">VAT %</span>
+                  <span className="text-right">Total</span>
+                  <span />
+                </div>
+                {draftItems.map((item) => {
+                  const lineSub = (Number(item.qty) || 0) * (Number(item.unit) || 0);
+                  const lineTax = (lineSub * (Number(item.taxPct) || 0)) / 100;
+                  const lineTot = lineSub + lineTax;
+                  return (
+                    <div
+                      key={item.id}
+                      className="grid grid-cols-[1fr_54px_76px_58px_72px_28px] items-center gap-1.5 px-2.5 py-2 text-xs"
+                    >
+                      <Input
+                        value={item.desc}
+                        onChange={(e) =>
+                          setDraftItems((prev) =>
+                            prev.map((x) => (x.id === item.id ? { ...x, desc: e.target.value } : x)),
+                          )
+                        }
+                        placeholder="Item description"
+                        className="h-7 text-xs px-2"
+                      />
+                      <Input
+                        type="number"
+                        min={1}
+                        value={item.qty}
+                        onChange={(e) =>
+                          setDraftItems((prev) =>
+                            prev.map((x) => (x.id === item.id ? { ...x, qty: Number(e.target.value) } : x)),
+                          )
+                        }
+                        className="h-7 text-xs px-1.5 text-right font-mono"
+                      />
+                      <Input
+                        type="number"
+                        min={0}
+                        step={10}
+                        value={item.unit}
+                        onChange={(e) =>
+                          setDraftItems((prev) =>
+                            prev.map((x) => (x.id === item.id ? { ...x, unit: Number(e.target.value) } : x)),
+                          )
+                        }
+                        className="h-7 text-xs px-1.5 text-right font-mono"
+                      />
+                      <Input
+                        type="number"
+                        min={0}
+                        max={100}
+                        value={item.taxPct}
+                        onChange={(e) =>
+                          setDraftItems((prev) =>
+                            prev.map((x) => (x.id === item.id ? { ...x, taxPct: Number(e.target.value) } : x)),
+                          )
+                        }
+                        className="h-7 text-xs px-1.5 text-right font-mono"
+                      />
+                      <span className="text-right font-mono font-medium tabular-nums">
+                        {formatCurrency(lineTot, currency)}
+                      </span>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        disabled={draftItems.length <= 1}
+                        aria-label="Remove line item"
+                        className="h-7 w-7 p-0 text-muted-foreground hover:text-rose-600"
+                        onClick={() =>
+                          setDraftItems((prev) => prev.filter((x) => x.id !== item.id))
+                        }
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
+                    </div>
+                  );
+                })}
               </div>
             </div>
 
             <div className="ml-auto w-full max-w-xs space-y-1.5 text-sm">
               <div className="flex items-center justify-between">
-                <LabelWithHelp help="Sum of (Qty × Unit Price) before tax.">Subtotal</LabelWithHelp>
-                <span className="tabular-nums">{formatCurrency(1200, currency)}</span>
+                <LabelWithHelp help="Sum of (Qty × Unit Price) before VAT/tax.">Subtotal</LabelWithHelp>
+                <span className="tabular-nums">{formatCurrency(computedDraft.amount, currency)}</span>
               </div>
               <div className="flex items-center justify-between">
-                <LabelWithHelp help="10% applied to each line item.">Tax</LabelWithHelp>
-                <span className="tabular-nums">{formatCurrency(120, currency)}</span>
+                <LabelWithHelp help="Calculated per line item from VAT/Tax %.">Tax / VAT</LabelWithHelp>
+                <span className="tabular-nums">{formatCurrency(computedDraft.tax, currency)}</span>
               </div>
               <Separator />
               <div className="flex items-center justify-between text-base font-semibold">
                 <span>Grand Total</span>
-                <span className="tabular-nums">{formatCurrency(1320, currency)}</span>
+                <span className="tabular-nums">{formatCurrency(computedDraft.total, currency)}</span>
               </div>
             </div>
 
@@ -880,25 +1089,25 @@ export function AccountingInvoicesPage() {
             </div>
 
             <SheetFooter className="flex-row flex-wrap gap-2 border-t pt-4">
-              <Button size="sm" variant="outline" onClick={() => handleDownloadPdf({ ...invoices[0], id: "INV-DRAFT" })}>
-                <Download className="mr-1 h-4 w-4" /> Download PDF
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={draftItems.length === 0}
+                onClick={() => handleDownloadPdf(buildDraftInvoice("draft"))}
+              >
+                <Printer className="mr-1 h-4 w-4" /> Print / PDF
               </Button>
-              <Button size="sm" variant="outline" disabled={!draftTrader.trim()} onClick={() => {
-                handleSend({
-                  ...invoices[0],
-                  id: `INV-NEW-${Date.now().toString().slice(-4)}`,
-                  trader: draftTrader.trim(),
-                  email: draftEmail.trim() || "trader@example.com",
-                  issueDate: draftIssue,
-                  dueDate: draftDue,
-                  notes: draftNotes,
-                  status: "sent",
-                });
-                setCreating(false);
-                setDraftTrader("");
-                setDraftEmail("");
-                setDraftNotes("");
-              }}>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={!draftTrader.trim() || draftItems.length === 0}
+                onClick={() => {
+                  const created = buildDraftInvoice("sent");
+                  handleSend(created);
+                  setCreating(false);
+                  resetDraft();
+                }}
+              >
                 <Send className="mr-1 h-4 w-4" /> Send Email
               </Button>
               <Button size="sm" onClick={handleSaveDraft} className="ml-auto">

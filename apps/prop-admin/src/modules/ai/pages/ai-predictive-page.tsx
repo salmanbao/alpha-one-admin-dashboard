@@ -13,15 +13,21 @@
  * File ownership: impl-ai-predictive-anomaly-cost
  */
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { makeTermResolver, plural } from "@/lib/platform/terminology";
 import { hashStr, getTenantTraders, getTenantPayouts } from "@/lib/platform/mock-data";
 import type { Trader, Payout } from "@/lib/platform/mock-data";
+import {
+  applyPayoutDecision,
+  effectivePayoutStatus,
+  usePayoutVersion,
+} from "@/modules/payouts/payout-store";
+import { recordAudit } from "@/lib/audit";
 import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
 import { DataTable, type Column } from "@/components/platform/data-table";
 import { StatusBadge, formatCurrency } from "@/components/platform/status";
-import { AreaSeries, BarSeries } from "@/components/platform/charts";
+import { BarSeries } from "@/components/platform/charts";
 import { LabelWithHelp } from "@/components/platform/contextual-help";
 import { exportToCsv } from "@/lib/platform/export-utils";
 import { toast } from "@/hooks/use-toast";
@@ -39,12 +45,18 @@ import {
   Crown,
   Award,
   Medal,
+  Send,
+  CheckCircle2,
+  Ban,
 } from "lucide-react";
 import {
+  Area,
   Bar,
   BarChart,
   CartesianGrid,
   Cell,
+  ComposedChart,
+  Line,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -196,6 +208,7 @@ function buildChurnRows(traders: Trader[]): ChurnRow[] {
 function buildPayoutRiskRows(payouts: Payout[]): PayoutRiskRow[] {
   const reviewers = ["Sarah Chen", "Marcus Webb", "Priya Nair", "Elena Rossi"];
   return payouts
+    .filter((p) => effectivePayoutStatus(p) === "pending")
     .map((p) => {
       const score = payoutRisk(p);
       return {
@@ -346,7 +359,11 @@ export function AiPredictivePage() {
   const currency = runtime.tenant?.currency ?? "USD";
 
   const traders = useMemo(() => getTenantTraders(tid), [tid]);
+  const payoutVersion = usePayoutVersion();
   const payouts = useMemo(() => getTenantPayouts(tid), [tid]);
+
+  const [actionedChurnIds, setActionedChurnIds] = useState<Set<string>>(new Set());
+  const [heldPayoutIds, setHeldPayoutIds] = useState<Set<string>>(new Set());
 
   // ---- KPI computations (deterministic) ---------------------------------
   const predictions30d = 240 + (hashStr(tid + "predictions") % 80); // 240–319
@@ -356,10 +373,52 @@ export function AiPredictivePage() {
 
   // ---- Tables + chart data ---------------------------------------------
   const churnRows = useMemo(() => buildChurnRows(traders), [traders]);
-  const payoutRows = useMemo(() => buildPayoutRiskRows(payouts), [payouts]);
+  const payoutRows = useMemo(() => buildPayoutRiskRows(payouts), [payouts, payoutVersion]);
   const successRows = useMemo(() => buildSuccessRows(traders), [traders]);
   const churnBuckets = useMemo(() => buildChurnBuckets(traders), [traders]);
-  const signupForecast = useMemo(() => buildSignupForecast(tid), [tid]);
+  const signupForecast = useMemo(
+    () =>
+      buildSignupForecast(tid).map((d) => ({
+        ...d,
+        band: [d.low, d.high] as [number, number],
+      })),
+    [tid],
+  );
+
+  const handleTriggerRetention = (r: ChurnRow) => {
+    setActionedChurnIds((prev) => new Set(prev).add(r.id));
+    recordAudit({
+      action: "Triggered AI churn retention playbook",
+      entity: "trader",
+      entityId: r.id,
+      module: "ai",
+      summary: `Executed "${r.action}" for ${r.name} (${r.email}) · churn risk ${r.churnScore}`,
+      severity: "info",
+    });
+    toast({
+      title: "Retention action dispatched",
+      description: `${r.action} triggered for ${r.name} (risk score ${r.churnScore}).`,
+    });
+  };
+
+  const handleHoldFraudPayout = (r: PayoutRiskRow) => {
+    const res = applyPayoutDecision(r.payoutId, "escalated", {
+      reason: `AI Fraud Risk Hold (score ${r.riskScore}: ${r.riskFactors.join(", ")})`,
+    });
+    setHeldPayoutIds((prev) => new Set(prev).add(r.payoutId));
+    recordAudit({
+      action: "Held high-risk payout from AI Predictive",
+      entity: "payout",
+      entityId: r.payoutId,
+      module: "payouts",
+      summary: `Held ${formatCurrency(r.amount, r.currency)} payout for ${r.traderName} (fraud score ${r.riskScore})`,
+      severity: "warning",
+    });
+    toast({
+      title: res.ok ? "Payout placed on risk hold" : "Payout flagged for review",
+      description: `${r.payoutId} (${r.traderName}) escalated to ${r.reviewer}.`,
+    });
+  };
 
   // ---- CSV export -------------------------------------------------------
   const handleExportChurn = () =>
@@ -588,12 +647,35 @@ export function AiPredictivePage() {
               },
               {
                 key: "action",
-                header: "Recommended Action",
-                cell: (r) => (
-                  <Badge variant="outline" className="border-border bg-muted/60 font-medium">
-                    {r.action}
-                  </Badge>
-                ),
+                header: "Retention Action",
+                width: "220px",
+                cell: (r) => {
+                  const done = actionedChurnIds.has(r.id);
+                  return (
+                    <Button
+                      size="sm"
+                      variant={done ? "secondary" : "outline"}
+                      className="h-7 gap-1.5 px-2.5 text-xs"
+                      disabled={done}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleTriggerRetention(r);
+                      }}
+                    >
+                      {done ? (
+                        <>
+                          <CheckCircle2 className="h-3 w-3 text-emerald-600" />
+                          <span>Actioned</span>
+                        </>
+                      ) : (
+                        <>
+                          <Send className="h-3 w-3" />
+                          <span>{r.action}</span>
+                        </>
+                      )}
+                    </Button>
+                  );
+                },
               },
             ]}
           />
@@ -704,19 +786,38 @@ export function AiPredictivePage() {
               {
                 key: "actions",
                 header: "Actions",
-                width: "120px",
-                cell: (r) => (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      navigate("payouts-pending", { id: r.payoutId });
-                    }}
-                  >
-                    Review
-                  </Button>
-                ),
+                width: "195px",
+                cell: (r) => {
+                  const isHeld = heldPayoutIds.has(r.payoutId);
+                  return (
+                    <div className="flex items-center gap-1.5">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-7 gap-1 px-2 text-xs text-rose-700 hover:text-rose-800 dark:text-rose-400"
+                        disabled={isHeld}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleHoldFraudPayout(r);
+                        }}
+                      >
+                        <Ban className="h-3 w-3" />
+                        <span>{isHeld ? "Held" : "Hold Payout"}</span>
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="h-7 px-2 text-xs"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          navigate("payouts-pending", { id: r.payoutId });
+                        }}
+                      >
+                        Review
+                      </Button>
+                    </div>
+                  );
+                },
               },
             ]}
           />
@@ -764,26 +865,57 @@ export function AiPredictivePage() {
         {/* Section 5: 30-day Forecast */}
         <ChartCard
           title="Forecast — Next 30 Days"
-          subtitle="Predicted new trader signups per day (with confidence band)"
+          subtitle="Predicted new trader signups per day with shaded ±22% confidence interval"
           help={
             <p>
-              Daily forecast with a ±22% confidence band driven by model uncertainty. The shaded area
-              represents the expected range; the solid line is the median prediction. Values use
-              deterministic seasonality — no live data is consumed.
+              Daily forecast with a ±22% confidence band driven by model uncertainty. The shaded band
+              shows the lower-to-upper expected range; the solid line is the median prediction.
             </p>
           }
         >
-          <AreaSeries
-            data={signupForecast}
-            xKey="day"
-            yKey="predicted"
-            color={TERRA.emerald}
-            height={240}
-            formatValue={(v) => `${v} signups`}
-          />
-          <p className="mt-1 text-[10px] text-muted-foreground">
-            Confidence band: ±22% of predicted value · model uncertainty seeded by tenant ID
-          </p>
+          <div style={{ width: "100%", height: 240 }}>
+            <ResponsiveContainer width="100%" height="100%">
+              <ComposedChart data={signupForecast} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
+                <XAxis dataKey="day" tick={AXIS_STYLE} tickLine={false} axisLine={false} interval={4} />
+                <YAxis tick={AXIS_STYLE} tickLine={false} axisLine={false} width={34} />
+                <Tooltip
+                  contentStyle={tooltipStyle}
+                  formatter={(value: unknown, name: string) => {
+                    if (name === "band" && Array.isArray(value)) {
+                      return [`${value[0]} – ${value[1]} signups`, "Confidence Range"];
+                    }
+                    return [`${String(value)} signups`, "Predicted"];
+                  }}
+                />
+                <Area
+                  type="monotone"
+                  dataKey="band"
+                  stroke="none"
+                  fill={TERRA.emerald}
+                  fillOpacity={0.18}
+                  isAnimationActive={false}
+                />
+                <Line
+                  type="monotone"
+                  dataKey="predicted"
+                  stroke={TERRA.emerald}
+                  strokeWidth={2}
+                  dot={false}
+                />
+              </ComposedChart>
+            </ResponsiveContainer>
+          </div>
+          <div className="mt-2 flex flex-wrap items-center gap-4 text-[10px] text-muted-foreground">
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-0.5 w-3.5 rounded" style={{ background: TERRA.emerald }} />
+              Median prediction
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2.5 w-3.5 rounded-sm" style={{ background: TERRA.emerald, opacity: 0.25 }} />
+              Confidence band (±22%)
+            </span>
+          </div>
         </ChartCard>
 
         {/* Methodology card */}

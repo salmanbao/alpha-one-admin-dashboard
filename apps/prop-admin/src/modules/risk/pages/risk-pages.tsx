@@ -35,6 +35,18 @@ import { cn } from "@/lib/utils";
 /* Helpers                                                             */
 /* ------------------------------------------------------------------ */
 
+function estimatePositionNotionalUsd(symbol: string, volume: number, price: number): number {
+  const sym = symbol.toUpperCase();
+  const safePrice = Number.isFinite(price) && price > 0 ? price : 1;
+  const lots = Math.abs(volume);
+  if (sym.includes("XAU") || sym.includes("GOLD")) return lots * 100 * safePrice;
+  if (sym.includes("XAG") || sym.includes("SILVER")) return lots * 5_000 * safePrice;
+  if (/(US30|NAS100|NDX|SPX|US500|GER40|DAX|UK100)/.test(sym)) return lots * 10 * safePrice;
+  if (/(BTC|ETH|SOL|XRP|LTC|ADA|DOGE)/.test(sym)) return lots * safePrice;
+  if (sym.includes("JPY")) return lots * 100_000;
+  return lots * 100_000 * (sym.endsWith("USD") ? safePrice : 1);
+}
+
 function formatBreachType(t: string): string {
   return t
     .split("-")
@@ -110,8 +122,12 @@ export function RiskOverviewPage() {
   const breachAccountEquity = accounts
     .filter((a) => openBreachAccountIds.has(a.id))
     .reduce((s, a) => s + a.equity, 0);
-  const activePosExposure = positions.reduce((s, p) => s + Math.abs(p.pnl) * 12, 0);
-  const exposure = breachAccountEquity + activePosExposure;
+  const openFloatingLoss = positions.reduce((s, p) => s + (p.pnl < 0 ? Math.abs(p.pnl) : 0), 0);
+  const grossPositionNotional = positions.reduce(
+    (s, p) => s + estimatePositionNotionalUsd(p.symbol, p.volume, p.currentPrice),
+    0,
+  );
+  const exposure = breachAccountEquity + openFloatingLoss;
 
   // Finding #3 — 'Escalate' for critical risk: pushes every OPEN critical
   // breach into the risk-case queue as a real escalated case.
@@ -262,7 +278,7 @@ export function RiskOverviewPage() {
             value={formatCurrency(exposure, currency)}
             icon={DollarSign}
             tone="warning"
-            deltaLabel={`across ${accounts.length} active accounts`}
+            deltaLabel={`${formatCurrency(grossPositionNotional, currency)} gross notional · ${positions.length} open pos`}
             action={
               <Button
                 size="sm"
@@ -322,6 +338,7 @@ export function RiskOverviewPage() {
             <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Queue &amp; Scoring</p>
             <div className="flex flex-wrap gap-1.5">
               <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => navigate("breaches")}>Breach queue</Button>
+              <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => navigate("appeals-queue")}>Breach appeals</Button>
               <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => navigate("risk-cases")}>Risk cases</Button>
               <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => navigate("trader-risk-scoring")}>Trader scoring</Button>
               <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => navigate("risk-statistics")}>Statistics</Button>
@@ -851,6 +868,16 @@ function BreachesTable({
               onClick={(e) => {
                 e.stopPropagation();
                 const r = escalateBreach(tid, b);
+                if (r.created) {
+                  recordAudit({
+                    action: "Escalated breach to risk case",
+                    entity: "breach",
+                    entityId: b.id,
+                    summary: `${b.id} (${b.traderName} · ${b.type}) escalated to risk case ${r.id}.`,
+                    severity: "warning",
+                    module: "risk",
+                  });
+                }
                 toast(
                   r.created
                     ? {
@@ -877,7 +904,15 @@ function BreachesTable({
               onClick={(e) => {
                 e.stopPropagation();
                 resolveBreach(b.id);
-                toast({ title: "Breach resolved", description: `${b.traderName}'s breach marked resolved.` });
+                recordAudit({
+                  action: "Resolved breach",
+                  entity: "breach",
+                  entityId: b.id,
+                  summary: `${b.id} (${b.traderName} · ${b.type}) marked resolved from breach queue.`,
+                  severity: "info",
+                  module: "risk",
+                });
+                toast({ title: "Breach resolved", description: `${b.traderName}'s breach marked resolved and audited.` });
               }}
             >
               Resolve

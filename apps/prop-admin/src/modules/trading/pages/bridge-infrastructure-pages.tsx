@@ -35,6 +35,10 @@ import {
   Download,
   Gauge,
   ArrowLeftRight,
+  Pencil,
+  Trash2,
+  PauseCircle,
+  PlayCircle,
 } from "lucide-react";
 
 type BookRoutingMode = "A-Book (STP)" | "B-Book (Internal)" | "Hybrid Threshold";
@@ -44,7 +48,7 @@ type SyncStatus = "completed" | "partial" | "failed";
 const serverSchema = z.object({
   id: z.string(),
   name: z.string(),
-  platform: z.enum(["MT5", "MT4", "DXTrade", "cTrader"]),
+  platform: z.enum(["MT5", "MT4", "DXTrade", "cTrader", "TradeLocker", "Match-Trader"]),
   region: z.string(),
   endpoint: z.string(),
   status: z.enum(["online", "degraded", "offline"]),
@@ -54,6 +58,9 @@ const serverSchema = z.object({
   routingMode: z.enum(["A-Book (STP)", "B-Book (Internal)", "Hybrid Threshold"]),
   spreadMarkupPips: z.number(),
   lpProvider: z.string(),
+  draining: z.boolean().optional(),
+  hybridThresholdLots: z.number().optional(),
+  hybridThresholdBalanceUsd: z.number().optional(),
 });
 
 const syncRunSchema = z.object({
@@ -66,6 +73,7 @@ const syncRunSchema = z.object({
   latencyMs: z.number(),
   rows: z.number(),
   detail: z.string(),
+  equityDriftUsd: z.number().optional(),
 });
 
 const infraSchema = z.object({
@@ -84,7 +92,7 @@ const brokerGroupSchema = z.object({
   id: z.string(),
   challenge: z.string(),
   phase: z.enum(["Phase 1", "Phase 2", "Funded"]),
-  platform: z.enum(["MT5", "cTrader", "TradeLocker", "DXTrade"]),
+  platform: z.enum(["MT5", "MT4", "cTrader", "TradeLocker", "DXTrade", "Match-Trader"]),
   server: z.string(),
   groupName: z.string(),
   spreadMarkupPips: z.number(),
@@ -173,6 +181,8 @@ const DEFAULT_INFRA: InfraStore = {
       routingMode: "Hybrid Threshold",
       spreadMarkupPips: 0.2,
       lpProvider: "LMAX Digital / PrimeXM",
+      hybridThresholdLots: 5,
+      hybridThresholdBalanceUsd: 100000,
     },
     {
       id: "srv-ny4-02",
@@ -228,6 +238,7 @@ const DEFAULT_INFRA: InfraStore = {
       latencyMs: 24,
       rows: 312,
       detail: "Open position snapshot reconciled with zero equity drift.",
+      equityDriftUsd: 0,
     },
     {
       id: "sync-8841",
@@ -239,6 +250,7 @@ const DEFAULT_INFRA: InfraStore = {
       latencyMs: 19,
       rows: 48,
       detail: "Floating P&L watermark updated cleanly.",
+      equityDriftUsd: 0,
     },
     {
       id: "sync-8840",
@@ -250,6 +262,7 @@ const DEFAULT_INFRA: InfraStore = {
       latencyMs: 0,
       rows: 0,
       detail: "FIX gateway socket reset during overnight rollover batch.",
+      equityDriftUsd: -412.5,
     },
     {
       id: "sync-8839",
@@ -261,6 +274,7 @@ const DEFAULT_INFRA: InfraStore = {
       latencyMs: 295,
       rows: 141,
       detail: "Batch timed out at 141/190 closed deals; replay recommended.",
+      equityDriftUsd: 84.2,
     },
     {
       id: "sync-8838",
@@ -272,6 +286,7 @@ const DEFAULT_INFRA: InfraStore = {
       latencyMs: 31,
       rows: 12,
       detail: "Deposit & swap accruals synchronized.",
+      equityDriftUsd: 0,
     },
   ],
 };
@@ -303,6 +318,7 @@ export function ServerCatalogPage() {
     saveDemoState(BROKER_GROUPS_SLOT, next);
   };
   const [groupOpen, setGroupOpen] = useState(false);
+  const [editingGroupId, setEditingGroupId] = useState<string | null>(null);
   const [bgChallenge, setBgChallenge] = useState("$100K 2-Step Pro");
   const [bgPhase, setBgPhase] = useState<BrokerGroupMapping["phase"]>("Funded");
   const [bgPlatform, setBgPlatform] = useState<BrokerGroupMapping["platform"]>("TradeLocker");
@@ -313,13 +329,40 @@ export function ServerCatalogPage() {
   const [bgLev, setBgLev] = useState("1:100");
   const [bgSwapFree, setBgSwapFree] = useState(false);
 
-  const handleAddBrokerGroup = () => {
+  const openEditBrokerGroup = (g: BrokerGroupMapping) => {
+    setEditingGroupId(g.id);
+    setBgChallenge(g.challenge);
+    setBgPhase(g.phase);
+    setBgPlatform(g.platform);
+    setBgServer(g.server);
+    setBgGroupName(g.groupName);
+    setBgMarkup(String(g.spreadMarkupPips));
+    setBgComm(String(g.commissionPerLot));
+    setBgLev(g.leverage);
+    setBgSwapFree(g.swapFree);
+    setGroupOpen(true);
+  };
+
+  const handleDeleteBrokerGroup = (g: BrokerGroupMapping) => {
+    persistGroups(brokerGroups.filter((row) => row.id !== g.id));
+    recordAudit({
+      action: "Deleted broker group mapping",
+      entity: "broker-group",
+      entityId: g.id,
+      summary: `Removed ${g.groupName} (${g.challenge} · ${g.phase}) by ${operatorName}`,
+      severity: "warning",
+      module: "trading",
+    });
+    toast({ title: "Broker group removed", description: `${g.groupName} deleted.` });
+  };
+
+  const handleSaveBrokerGroup = () => {
     if (!bgGroupName.trim()) {
       toast({ title: "Group name required", description: "Enter a broker group path.", variant: "destructive" });
       return;
     }
-    const created: BrokerGroupMapping = {
-      id: `bg-${Date.now().toString(36)}`,
+    const payload: BrokerGroupMapping = {
+      id: editingGroupId ?? `bg-${Date.now().toString(36)}`,
       challenge: bgChallenge.trim() || "$100K 2-Step Pro",
       phase: bgPhase,
       platform: bgPlatform,
@@ -330,35 +373,55 @@ export function ServerCatalogPage() {
       leverage: bgLev.trim() || "1:100",
       swapFree: bgSwapFree,
     };
-    persistGroups([created, ...brokerGroups]);
+    const next = editingGroupId
+      ? brokerGroups.map((row) => (row.id === editingGroupId ? payload : row))
+      : [payload, ...brokerGroups];
+    persistGroups(next);
     recordAudit({
-      action: "Created broker group mapping",
+      action: editingGroupId ? "Updated broker group mapping" : "Created broker group mapping",
       entity: "broker-group",
-      entityId: created.id,
-      summary: `${created.challenge} (${created.phase} · ${created.platform}) → ${created.server} / ${created.groupName}`,
+      entityId: payload.id,
+      summary: `${payload.challenge} (${payload.phase} · ${payload.platform}) → ${payload.server} / ${payload.groupName}`,
       module: "trading",
     });
     setBgGroupName("");
+    setEditingGroupId(null);
     setGroupOpen(false);
-    toast({ title: "Broker group mapped", description: `${created.groupName} saved for ${created.platform}.` });
+    toast({ title: editingGroupId ? "Broker group updated" : "Broker group mapped", description: `${payload.groupName} saved for ${payload.platform}.` });
   };
 
   const [addOpen, setAddOpen] = useState(false);
+  const [editingServerId, setEditingServerId] = useState<string | null>(null);
   const [diagServer, setDiagServer] = useState<BridgeServer | null>(null);
   const [routingTarget, setRoutingTarget] = useState<BridgeServer | null>(null);
   const [routingMode, setRoutingMode] = useState<BookRoutingMode>("Hybrid Threshold");
   const [markupPips, setMarkupPips] = useState("0.2");
   const [lpInput, setLpInput] = useState("");
+  const [hybridLots, setHybridLots] = useState("5");
+  const [hybridBalUsd, setHybridBalUsd] = useState("100000");
 
-  // New server form
+  // New/Edit server form
   const [srvName, setSrvName] = useState("");
   const [srvPlatform, setSrvPlatform] = useState<BridgeServer["platform"]>("MT5");
   const [srvRegion, setSrvRegion] = useState("London Equinix LD4");
   const [srvEndpoint, setSrvEndpoint] = useState("");
   const [srvMaxAccounts, setSrvMaxAccounts] = useState("500");
   const [srvRouting, setSrvRouting] = useState<BookRoutingMode>("Hybrid Threshold");
+  const [srvStatus, setSrvStatus] = useState<ServerStatus>("online");
 
-  const handleAddServer = () => {
+  const openEditServer = (s: BridgeServer) => {
+    setEditingServerId(s.id);
+    setSrvName(s.name);
+    setSrvPlatform(s.platform);
+    setSrvRegion(s.region);
+    setSrvEndpoint(s.endpoint);
+    setSrvMaxAccounts(String(s.maxAccounts));
+    setSrvRouting(s.routingMode);
+    setSrvStatus(s.status);
+    setAddOpen(true);
+  };
+
+  const handleSaveServer = () => {
     if (!srvName.trim() || !srvEndpoint.trim()) {
       toast({
         variant: "destructive",
@@ -367,38 +430,124 @@ export function ServerCatalogPage() {
       });
       return;
     }
-    const created: BridgeServer = {
-      id: `srv-${Date.now()}`,
-      name: srvName.trim(),
-      platform: srvPlatform,
-      region: srvRegion.trim() || "London LD4",
-      endpoint: srvEndpoint.trim(),
-      status: "online",
-      latencyMs: 11,
-      accounts: 0,
-      maxAccounts: Math.max(50, Number(srvMaxAccounts) || 500),
-      routingMode: srvRouting,
-      spreadMarkupPips: 0.2,
-      lpProvider: srvRouting === "B-Book (Internal)" ? "Internal Dealing Desk" : "LMAX / oneZero STP",
-    };
-    setStore({ ...store, servers: [...store.servers, created] });
-    recordAudit({
-      action: "Provisioned trading bridge server",
-      entity: "bridge-server",
-      entityId: created.id,
-      summary: `${created.name} (${created.platform} · ${created.routingMode}) registered by ${operatorName}`,
-      severity: "info",
-    });
+    if (editingServerId) {
+      const updated = store.servers.map((s) =>
+        s.id === editingServerId
+          ? {
+              ...s,
+              name: srvName.trim(),
+              platform: srvPlatform,
+              region: srvRegion.trim() || s.region,
+              endpoint: srvEndpoint.trim(),
+              maxAccounts: Math.max(50, Number(srvMaxAccounts) || s.maxAccounts),
+              routingMode: srvRouting,
+              status: srvStatus,
+            }
+          : s,
+      );
+      setStore({ ...store, servers: updated });
+      recordAudit({
+        action: "Updated trading bridge server",
+        entity: "bridge-server",
+        entityId: editingServerId,
+        summary: `${srvName.trim()} (${srvPlatform} · ${srvStatus}) edited by ${operatorName}`,
+        severity: "info",
+      });
+      toast({ title: "Bridge Server Updated", description: `${srvName.trim()} configuration saved.` });
+    } else {
+      const created: BridgeServer = {
+        id: `srv-${Date.now()}`,
+        name: srvName.trim(),
+        platform: srvPlatform,
+        region: srvRegion.trim() || "London LD4",
+        endpoint: srvEndpoint.trim(),
+        status: srvStatus,
+        latencyMs: srvStatus === "offline" ? 0 : srvStatus === "degraded" ? 88 : 11,
+        accounts: 0,
+        maxAccounts: Math.max(50, Number(srvMaxAccounts) || 500),
+        routingMode: srvRouting,
+        spreadMarkupPips: 0.2,
+        lpProvider: srvRouting === "B-Book (Internal)" ? "Internal Dealing Desk" : "LMAX / oneZero STP",
+        draining: false,
+        hybridThresholdLots: srvRouting === "Hybrid Threshold" ? 5 : undefined,
+        hybridThresholdBalanceUsd: srvRouting === "Hybrid Threshold" ? 100000 : undefined,
+      };
+      setStore({ ...store, servers: [...store.servers, created] });
+      recordAudit({
+        action: "Provisioned trading bridge server",
+        entity: "bridge-server",
+        entityId: created.id,
+        summary: `${created.name} (${created.platform} · ${created.routingMode}) registered by ${operatorName}`,
+        severity: "info",
+      });
+      toast({ title: "Bridge Server Added", description: `${created.name} registered (${created.status}).` });
+    }
     setSrvName("");
     setSrvEndpoint("");
+    setEditingServerId(null);
     setAddOpen(false);
-    toast({ title: "Bridge Server Added", description: `${created.name} is online for provisioning.` });
+  };
+
+  const handleToggleDrain = (srv: BridgeServer) => {
+    const nextDrain = !srv.draining;
+    const updatedServers = store.servers.map((s) =>
+      s.id === srv.id ? { ...s, draining: nextDrain } : s,
+    );
+    setStore({ ...store, servers: updatedServers });
+    recordAudit({
+      action: nextDrain ? "Enabled bridge drain / maintenance mode" : "Resumed bridge provisioning",
+      entity: "bridge-server",
+      entityId: srv.id,
+      summary: `${srv.name} ${nextDrain ? "placed in Drain/Maintenance mode (new provisioning blocked)" : "resumed accepting new accounts"} by ${operatorName}`,
+      severity: nextDrain ? "warning" : "info",
+    });
+    toast({
+      title: nextDrain ? "Server Draining (Maintenance)" : "Server Active for Provisioning",
+      description: `${srv.name} ${nextDrain ? "will not accept new accounts while draining." : "is accepting new accounts again."}`,
+    });
+  };
+
+  const handleDeleteServer = (srv: BridgeServer) => {
+    if (srv.accounts > 0 && !srv.draining) {
+      toast({
+        title: "Drain server before removal",
+        description: `${srv.name} has ${srv.accounts} active accounts. Enable Drain mode first.`,
+        variant: "destructive",
+      });
+      return;
+    }
+    setStore({ ...store, servers: store.servers.filter((s) => s.id !== srv.id) });
+    recordAudit({
+      action: "Decommissioned bridge server",
+      entity: "bridge-server",
+      entityId: srv.id,
+      summary: `${srv.name} (${srv.platform}) removed from catalog by ${operatorName}`,
+      severity: "warning",
+    });
+    toast({ title: "Bridge server removed", description: `${srv.name} decommissioned.` });
   };
 
   const handleRunDiagnostics = (srv: BridgeServer) => {
-    const measuredMs = srv.status === "degraded" ? 21 : Math.max(4, srv.latencyMs - 1);
+    // Never magically heal an offline server on ping — report actual state!
+    if (srv.status === "offline") {
+      setDiagServer(srv);
+      recordAudit({
+        action: "Bridge connectivity probe failed",
+        entity: "bridge-server",
+        entityId: srv.id,
+        summary: `${srv.name} unreachable (offline — TCP timeout) probed by ${operatorName}`,
+        severity: "warning",
+      });
+      toast({
+        title: `Probe Failed: ${srv.name}`,
+        description: "Server is offline (FIX/TCP handshake timed out). Inspect node health or failover.",
+        variant: "destructive",
+      });
+      return;
+    }
+    const measuredMs = srv.status === "degraded" ? Math.max(62, srv.latencyMs - 4) : Math.max(4, srv.latencyMs);
     const updatedServers = store.servers.map((s) =>
-      s.id === srv.id ? { ...s, status: "online" as ServerStatus, latencyMs: measuredMs } : s,
+      s.id === srv.id ? { ...s, latencyMs: measuredMs } : s,
     );
     const nextSrv = updatedServers.find((s) => s.id === srv.id) ?? srv;
     setStore({ ...store, servers: updatedServers });
@@ -407,14 +556,16 @@ export function ServerCatalogPage() {
       action: "Ran bridge connectivity probe",
       entity: "bridge-server",
       entityId: srv.id,
-      summary: `${srv.name} probe passed (${measuredMs}ms RTT) by ${operatorName}`,
-      severity: "info",
+      summary: `${srv.name} probe ${nextSrv.status} (${measuredMs}ms RTT) by ${operatorName}`,
+      severity: nextSrv.status === "degraded" ? "warning" : "info",
     });
   };
 
   const handleSaveRouting = () => {
     if (!routingTarget) return;
     const pipVal = Math.max(0, Number(markupPips) || 0);
+    const parsedLots = Math.max(0.1, Number(hybridLots) || 5);
+    const parsedBal = Math.max(1000, Number(hybridBalUsd) || 100000);
     const updatedServers = store.servers.map((s) =>
       s.id === routingTarget.id
         ? {
@@ -422,6 +573,8 @@ export function ServerCatalogPage() {
             routingMode,
             spreadMarkupPips: pipVal,
             lpProvider: lpInput.trim() || s.lpProvider,
+            hybridThresholdLots: routingMode === "Hybrid Threshold" ? parsedLots : undefined,
+            hybridThresholdBalanceUsd: routingMode === "Hybrid Threshold" ? parsedBal : undefined,
           }
         : s,
     );
@@ -430,7 +583,7 @@ export function ServerCatalogPage() {
       action: "Updated A/B-Book LP routing policy",
       entity: "bridge-server",
       entityId: routingTarget.id,
-      summary: `${routingTarget.name} set to ${routingMode} (markup +${pipVal} pips) by ${operatorName}`,
+      summary: `${routingTarget.name} set to ${routingMode} (markup +${pipVal} pips${routingMode === "Hybrid Threshold" ? `, STP ≥ ${parsedLots}L or $${parsedBal.toLocaleString()}` : ""}) by ${operatorName}`,
       severity: "warning",
     });
     toast({
@@ -470,6 +623,9 @@ export function ServerCatalogPage() {
           </Badge>
           <div className="text-[11px] text-muted-foreground mt-0.5">
             {s.lpProvider} · +{s.spreadMarkupPips} pips
+            {s.routingMode === "Hybrid Threshold" && s.hybridThresholdLots
+              ? ` · ≥${s.hybridThresholdLots}L / $${(s.hybridThresholdBalanceUsd ?? 100000).toLocaleString()}`
+              : ""}
           </div>
         </div>
       ),
@@ -478,9 +634,16 @@ export function ServerCatalogPage() {
       key: "status",
       header: "Health",
       cell: (s) => (
-        <StatusBadge tone={s.status === "online" ? "success" : s.status === "degraded" ? "warning" : "danger"} className="capitalize">
-          {s.status} ({s.latencyMs}ms)
-        </StatusBadge>
+        <div className="flex flex-wrap items-center gap-1">
+          <StatusBadge tone={s.status === "online" ? "success" : s.status === "degraded" ? "warning" : "danger"} className="capitalize">
+            {s.status} ({s.latencyMs}ms)
+          </StatusBadge>
+          {s.draining ? (
+            <Badge variant="outline" className="border-amber-500/40 text-[10px] text-amber-600">
+              Draining
+            </Badge>
+          ) : null}
+        </div>
       ),
       sortValue: (s) => s.latencyMs,
     },
@@ -494,7 +657,7 @@ export function ServerCatalogPage() {
       key: "actions",
       header: "Actions",
       cell: (s) => (
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1">
           <Button
             size="sm"
             variant="outline"
@@ -504,12 +667,30 @@ export function ServerCatalogPage() {
               setRoutingMode(s.routingMode);
               setMarkupPips(String(s.spreadMarkupPips));
               setLpInput(s.lpProvider);
+              setHybridLots(String(s.hybridThresholdLots ?? 5));
+              setHybridBalUsd(String(s.hybridThresholdBalanceUsd ?? 100000));
             }}
           >
             <ArrowLeftRight className="mr-1 h-3 w-3" /> A/B Route
           </Button>
           <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => handleRunDiagnostics(s)}>
             <Gauge className="mr-1 h-3 w-3" /> Ping
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            className="h-7 px-2 text-xs"
+            title={s.draining ? "Resume provisioning" : "Drain / Maintenance mode"}
+            onClick={() => handleToggleDrain(s)}
+          >
+            {s.draining ? <PlayCircle className="mr-1 h-3 w-3 text-emerald-600" /> : <PauseCircle className="mr-1 h-3 w-3 text-amber-600" />}
+            {s.draining ? "Resume" : "Drain"}
+          </Button>
+          <Button size="sm" variant="ghost" className="h-7 w-7 p-0" aria-label={`Edit ${s.name}`} onClick={() => openEditServer(s)}>
+            <Pencil className="h-3.5 w-3.5" />
+          </Button>
+          <Button size="sm" variant="ghost" className="h-7 w-7 p-0 text-rose-600 hover:text-rose-700" aria-label={`Delete ${s.name}`} onClick={() => handleDeleteServer(s)}>
+            <Trash2 className="h-3.5 w-3.5" />
           </Button>
         </div>
       ),
@@ -567,6 +748,7 @@ export function ServerCatalogPage() {
                     <th className="px-3 py-2 font-medium">Spread / Comm</th>
                     <th className="px-3 py-2 font-medium">Leverage</th>
                     <th className="px-3 py-2 font-medium">Swap-Free</th>
+                    <th className="px-3 py-2 font-medium text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y">
@@ -596,6 +778,16 @@ export function ServerCatalogPage() {
                           }}
                         />
                       </td>
+                      <td className="px-3 py-2.5 text-right">
+                        <div className="inline-flex items-center gap-1">
+                          <Button size="sm" variant="ghost" className="h-7 w-7 p-0" aria-label={`Edit ${g.groupName}`} onClick={() => openEditBrokerGroup(g)}>
+                            <Pencil className="h-3.5 w-3.5" />
+                          </Button>
+                          <Button size="sm" variant="ghost" className="h-7 w-7 p-0 text-rose-600 hover:text-rose-700" aria-label={`Delete ${g.groupName}`} onClick={() => handleDeleteBrokerGroup(g)}>
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </Button>
+                        </div>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -604,11 +796,11 @@ export function ServerCatalogPage() {
           </TabsContent>
         </Tabs>
 
-        {/* Add Broker Group Modal */}
-        <Dialog open={groupOpen} onOpenChange={setGroupOpen}>
+        {/* Add / Edit Broker Group Modal */}
+        <Dialog open={groupOpen} onOpenChange={(o) => { setGroupOpen(o); if (!o) setEditingGroupId(null); }}>
           <DialogContent className="max-w-md">
             <DialogHeader>
-              <DialogTitle>Map Broker Group &amp; Execution Profile</DialogTitle>
+              <DialogTitle>{editingGroupId ? "Edit Broker Group Mapping" : "Map Broker Group & Execution Profile"}</DialogTitle>
               <DialogDescription>
                 Bind Challenge × Phase × Platform to a concrete server group, spread markup, commission, and leverage.
               </DialogDescription>
@@ -633,8 +825,10 @@ export function ServerCatalogPage() {
                   <Label className="text-xs">Platform</Label>
                   <select value={bgPlatform} onChange={(e) => setBgPlatform(e.target.value as BrokerGroupMapping["platform"])} className="h-8 w-full rounded-md border bg-background px-2 text-xs">
                     <option value="MT5">MT5</option>
+                    <option value="MT4">MT4</option>
                     <option value="cTrader">cTrader</option>
                     <option value="TradeLocker">TradeLocker</option>
+                    <option value="Match-Trader">Match-Trader</option>
                     <option value="DXTrade">DXTrade</option>
                   </select>
                 </div>
@@ -671,18 +865,18 @@ export function ServerCatalogPage() {
               </label>
             </div>
             <DialogFooter>
-              <Button variant="outline" size="sm" onClick={() => setGroupOpen(false)}>Cancel</Button>
-              <Button size="sm" onClick={handleAddBrokerGroup}>Save Group Mapping</Button>
+              <Button variant="outline" size="sm" onClick={() => { setGroupOpen(false); setEditingGroupId(null); }}>Cancel</Button>
+              <Button size="sm" onClick={handleSaveBrokerGroup}>Save Group Mapping</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
 
-        {/* Add server modal */}
-        <Dialog open={addOpen} onOpenChange={setAddOpen}>
+        {/* Add / Edit server modal */}
+        <Dialog open={addOpen} onOpenChange={(o) => { setAddOpen(o); if (!o) setEditingServerId(null); }}>
           <DialogContent className="max-w-md">
             <DialogHeader>
-              <DialogTitle>Register Bridge Server Endpoint</DialogTitle>
-              <DialogDescription>Add a new trading server pool to account provisioning.</DialogDescription>
+              <DialogTitle>{editingServerId ? "Edit Bridge Server" : "Register Bridge Server Endpoint"}</DialogTitle>
+              <DialogDescription>Configure trading bridge node pool, platform type, and operational status.</DialogDescription>
             </DialogHeader>
             <div className="space-y-3 py-1">
               <div className="grid grid-cols-2 gap-3">
@@ -697,6 +891,8 @@ export function ServerCatalogPage() {
                     <option value="MT4">MT4</option>
                     <option value="DXTrade">DXTrade</option>
                     <option value="cTrader">cTrader</option>
+                    <option value="TradeLocker">TradeLocker</option>
+                    <option value="Match-Trader">Match-Trader</option>
                   </select>
                 </div>
               </div>
@@ -714,18 +910,28 @@ export function ServerCatalogPage() {
                   <Input id="srv-max" type="number" value={srvMaxAccounts} onChange={(e) => setSrvMaxAccounts(e.target.value)} className="h-8 text-xs" />
                 </div>
               </div>
-              <div className="space-y-1">
-                <Label htmlFor="srv-route" className="text-xs">Initial Book Routing</Label>
-                <select id="srv-route" value={srvRouting} onChange={(e) => setSrvRouting(e.target.value as BookRoutingMode)} className="h-8 w-full rounded-md border bg-background px-2 text-xs">
-                  <option value="A-Book (STP)">A-Book (STP)</option>
-                  <option value="B-Book (Internal)">B-Book (Internal)</option>
-                  <option value="Hybrid Threshold">Hybrid Threshold</option>
-                </select>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <Label htmlFor="srv-route" className="text-xs">Book Routing</Label>
+                  <select id="srv-route" value={srvRouting} onChange={(e) => setSrvRouting(e.target.value as BookRoutingMode)} className="h-8 w-full rounded-md border bg-background px-2 text-xs">
+                    <option value="A-Book (STP)">A-Book (STP)</option>
+                    <option value="B-Book (Internal)">B-Book (Internal)</option>
+                    <option value="Hybrid Threshold">Hybrid Threshold</option>
+                  </select>
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="srv-status" className="text-xs">Node Status</Label>
+                  <select id="srv-status" value={srvStatus} onChange={(e) => setSrvStatus(e.target.value as ServerStatus)} className="h-8 w-full rounded-md border bg-background px-2 text-xs">
+                    <option value="online">Online</option>
+                    <option value="degraded">Degraded</option>
+                    <option value="offline">Offline</option>
+                  </select>
+                </div>
               </div>
             </div>
             <DialogFooter>
-              <Button variant="outline" size="sm" onClick={() => setAddOpen(false)}>Cancel</Button>
-              <Button size="sm" onClick={handleAddServer}>Provision Server</Button>
+              <Button variant="outline" size="sm" onClick={() => { setAddOpen(false); setEditingServerId(null); }}>Cancel</Button>
+              <Button size="sm" onClick={handleSaveServer}>{editingServerId ? "Save Changes" : "Provision Server"}</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
@@ -735,7 +941,7 @@ export function ServerCatalogPage() {
           <DialogContent className="max-w-md">
             <DialogHeader>
               <DialogTitle>Execution Routing Policy: {routingTarget?.name}</DialogTitle>
-              <DialogDescription>Configure A-Book STP hedging vs internal B-Book warehousing and spread markup.</DialogDescription>
+              <DialogDescription>Configure A-Book STP hedging vs internal B-Book warehousing and hybrid auto-STP thresholds.</DialogDescription>
             </DialogHeader>
             <div className="space-y-3 py-1">
               <div className="space-y-1">
@@ -756,6 +962,18 @@ export function ServerCatalogPage() {
                   <Input id="route-lp" value={lpInput} onChange={(e) => setLpInput(e.target.value)} className="h-8 text-xs" />
                 </div>
               </div>
+              {routingMode === "Hybrid Threshold" ? (
+                <div className="grid grid-cols-2 gap-3 rounded-md border bg-muted/20 p-2.5">
+                  <div className="space-y-1">
+                    <Label htmlFor="hybrid-lots" className="text-xs">Auto-STP Lot Threshold</Label>
+                    <Input id="hybrid-lots" type="number" step="0.5" min="0.1" value={hybridLots} onChange={(e) => setHybridLots(e.target.value)} className="h-8 font-mono text-xs" />
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="hybrid-bal" className="text-xs">Auto-STP Balance ($)</Label>
+                    <Input id="hybrid-bal" type="number" step="5000" min="1000" value={hybridBalUsd} onChange={(e) => setHybridBalUsd(e.target.value)} className="h-8 font-mono text-xs" />
+                  </div>
+                </div>
+              ) : null}
             </div>
             <DialogFooter>
               <Button variant="outline" size="sm" onClick={() => setRoutingTarget(null)}>Cancel</Button>
@@ -769,20 +987,36 @@ export function ServerCatalogPage() {
           <DialogContent className="max-w-md">
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2 text-base">
-                <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-                Connection Probe Passed: {diagServer?.name}
+                {diagServer?.status === "offline" ? (
+                  <XCircle className="h-4 w-4 text-rose-600" />
+                ) : diagServer?.status === "degraded" ? (
+                  <AlertTriangle className="h-4 w-4 text-amber-600" />
+                ) : (
+                  <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                )}
+                {diagServer?.status === "offline"
+                  ? `Connection Probe Failed: ${diagServer?.name}`
+                  : diagServer?.status === "degraded"
+                    ? `Degraded Latency Detected: ${diagServer?.name}`
+                    : `Connection Probe Passed: ${diagServer?.name}`}
               </DialogTitle>
               <DialogDescription>{diagServer?.endpoint}</DialogDescription>
             </DialogHeader>
             {diagServer && (
               <div className="space-y-2 text-xs py-2">
                 <div className="flex justify-between rounded border p-2">
-                  <span className="text-muted-foreground">DNS & TLS 1.3 Handshake</span>
-                  <span className="font-mono font-semibold text-emerald-600">Verified (4ms)</span>
+                  <span className="text-muted-foreground">DNS &amp; TLS 1.3 Handshake</span>
+                  <span className={`font-mono font-semibold ${diagServer.status === "offline" ? "text-rose-600" : "text-emerald-600"}`}>
+                    {diagServer.status === "offline" ? "Timed Out (5000ms)" : "Verified (4ms)"}
+                  </span>
                 </div>
                 <div className="flex justify-between rounded border p-2">
                   <span className="text-muted-foreground">Bridge FIX Session Probe</span>
-                  <span className="font-mono font-semibold text-emerald-600">Authenticated ({diagServer.latencyMs}ms RTT)</span>
+                  <span className={`font-mono font-semibold ${diagServer.status === "offline" ? "text-rose-600" : diagServer.status === "degraded" ? "text-amber-600" : "text-emerald-600"}`}>
+                    {diagServer.status === "offline"
+                      ? "Socket Refused — Node Offline"
+                      : `Authenticated (${diagServer.latencyMs}ms RTT)`}
+                  </span>
                 </div>
                 <div className="flex justify-between rounded border p-2">
                   <span className="text-muted-foreground">Active Book Policy</span>
@@ -808,53 +1042,6 @@ export function BridgeSyncLogPage() {
   const { runtime, navigate } = usePlatform();
   const operatorName = runtime.user?.name ?? "infra-admin";
   const [store, setStore] = useInfraStore();
-  const [brokerGroups, setBrokerGroups] = useState<BrokerGroupMapping[]>(() =>
-    loadDemoState(BROKER_GROUPS_SLOT, brokerGroupsSchema, DEFAULT_BROKER_GROUPS),
-  );
-  const persistGroups = (next: BrokerGroupMapping[]) => {
-    setBrokerGroups(next);
-    saveDemoState(BROKER_GROUPS_SLOT, next);
-  };
-  const [groupOpen, setGroupOpen] = useState(false);
-  const [bgChallenge, setBgChallenge] = useState("$100K 2-Step Pro");
-  const [bgPhase, setBgPhase] = useState<BrokerGroupMapping["phase"]>("Funded");
-  const [bgPlatform, setBgPlatform] = useState<BrokerGroupMapping["platform"]>("TradeLocker");
-  const [bgServer, setBgServer] = useState(() => store.servers[0]?.name ?? "Terra-LD4-01");
-  const [bgGroupName, setBgGroupName] = useState("");
-  const [bgMarkup, setBgMarkup] = useState("0.2");
-  const [bgComm, setBgComm] = useState("3.5");
-  const [bgLev, setBgLev] = useState("1:100");
-  const [bgSwapFree, setBgSwapFree] = useState(false);
-
-  const handleAddBrokerGroup = () => {
-    if (!bgGroupName.trim()) {
-      toast({ title: "Group name required", description: "Enter a broker group path.", variant: "destructive" });
-      return;
-    }
-    const created: BrokerGroupMapping = {
-      id: `bg-${Date.now().toString(36)}`,
-      challenge: bgChallenge.trim() || "$100K 2-Step Pro",
-      phase: bgPhase,
-      platform: bgPlatform,
-      server: bgServer,
-      groupName: bgGroupName.trim(),
-      spreadMarkupPips: Number(bgMarkup) || 0,
-      commissionPerLot: Number(bgComm) || 0,
-      leverage: bgLev.trim() || "1:100",
-      swapFree: bgSwapFree,
-    };
-    persistGroups([created, ...brokerGroups]);
-    recordAudit({
-      action: "Created broker group mapping",
-      entity: "broker-group",
-      entityId: created.id,
-      summary: `${created.challenge} (${created.phase} · ${created.platform}) → ${created.server} / ${created.groupName}`,
-      module: "trading",
-    });
-    setBgGroupName("");
-    setGroupOpen(false);
-    toast({ title: "Broker group mapped", description: `${created.groupName} saved for ${created.platform}.` });
-  };
   const [statusFilter, setStatusFilter] = useState<"all" | SyncStatus>("all");
   const [detailRun, setDetailRun] = useState<BridgeSyncRun | null>(null);
 
@@ -866,6 +1053,36 @@ export function BridgeSyncLogPage() {
   const completedCount = store.syncRuns.filter((r) => r.status === "completed").length;
   const partialCount = store.syncRuns.filter((r) => r.status === "partial").length;
   const failedCount = store.syncRuns.filter((r) => r.status === "failed").length;
+  const netEquityDrift = store.syncRuns.reduce((s, r) => s + Math.abs(r.equityDriftUsd ?? 0), 0);
+
+  const handleManualFullSync = () => {
+    const primaryServer = store.servers.find((s) => s.status === "online")?.name ?? store.servers[0]?.name ?? "Terra-LD4-01";
+    const totalAccounts = store.servers.reduce((s, x) => s + x.accounts, 0);
+    const created: BridgeSyncRun = {
+      id: `sync-${Date.now().toString(36).slice(-4).toUpperCase()}`,
+      at: new Date().toISOString(),
+      type: "EQUITY_SYNC",
+      server: primaryServer,
+      account: `ALL (${totalAccounts} accts)`,
+      status: "completed",
+      latencyMs: 34,
+      rows: Math.max(1, totalAccounts),
+      detail: `Manual full cluster reconciliation executed by ${operatorName} — 0 equity drift across ${store.servers.length} server pools.`,
+      equityDriftUsd: 0,
+    };
+    setStore({ ...store, syncRuns: [created, ...store.syncRuns] });
+    recordAudit({
+      action: "Triggered manual full bridge sync",
+      entity: "bridge-sync",
+      entityId: created.id,
+      summary: `${operatorName} ran full equity & position sync across ${totalAccounts} accounts (0 drift)`,
+      severity: "info",
+    });
+    toast({
+      title: "Manual Full Sync Completed",
+      description: `Reconciled ${totalAccounts} accounts on ${primaryServer} with $0.00 equity drift.`,
+    });
+  };
 
   const handleReplaySync = (run: BridgeSyncRun) => {
     const now = new Date().toISOString();
@@ -878,6 +1095,7 @@ export function BridgeSyncLogPage() {
             rows: r.rows > 0 ? r.rows + 49 : 184,
             at: now,
             detail: `Replayed cleanly by ${operatorName} — zero equity/position drift.`,
+            equityDriftUsd: 0,
           }
         : r,
     );
@@ -914,6 +1132,19 @@ export function BridgeSyncLogPage() {
       sortValue: (r) => r.status,
     },
     { key: "latency", header: "Latency", cell: (r) => <span className="font-mono text-xs">{r.latencyMs > 0 ? `${r.latencyMs}ms` : "—"}</span>, sortValue: (r) => r.latencyMs },
+    {
+      key: "drift",
+      header: "Equity Drift",
+      cell: (r) => {
+        const drift = r.equityDriftUsd ?? 0;
+        return (
+          <span className={`font-mono text-xs font-semibold ${drift === 0 ? "text-emerald-600" : "text-rose-600"}`}>
+            {drift === 0 ? "$0.00" : `${drift > 0 ? "+" : "-"}$${Math.abs(drift).toFixed(2)}`}
+          </span>
+        );
+      },
+      sortValue: (r) => Math.abs(r.equityDriftUsd ?? 0),
+    },
     { key: "rows", header: "Rows", cell: (r) => <span className="font-mono text-xs">{r.rows}</span>, sortValue: (r) => r.rows },
     {
       key: "actions",
@@ -940,7 +1171,10 @@ export function BridgeSyncLogPage() {
         description="Audit broker bridge position, equity, balance, and deal-history sync batches with replay recovery."
         icon={RefreshCw}
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <Button size="sm" onClick={handleManualFullSync}>
+              <RefreshCw className="mr-1 h-3.5 w-3.5" /> Run Full Sync
+            </Button>
             <Button size="sm" variant="outline" onClick={() => navigate("server-catalog")}>
               <Server className="mr-1 h-3.5 w-3.5" /> Server Catalog
             </Button>
@@ -971,11 +1205,12 @@ export function BridgeSyncLogPage() {
       />
 
       <PageContent>
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
           <MetricCard label="Sync Batches" value={store.syncRuns.length} icon={RefreshCw} />
           <MetricCard label="Completed" value={completedCount} icon={CheckCircle2} tone="positive" />
           <MetricCard label="Partial" value={partialCount} icon={AlertTriangle} tone={partialCount > 0 ? "warning" : "default"} />
           <MetricCard label="Failed" value={failedCount} icon={XCircle} tone={failedCount > 0 ? "negative" : "positive"} />
+          <MetricCard label="Unreconciled Drift" value={`$${netEquityDrift.toFixed(2)}`} icon={Gauge} tone={netEquityDrift > 0 ? "warning" : "positive"} />
         </div>
 
         <div className="flex flex-wrap gap-1.5">
@@ -1011,6 +1246,14 @@ export function BridgeSyncLogPage() {
                 <div className="flex justify-between rounded border p-2">
                   <span className="text-muted-foreground">Rows Processed</span>
                   <span className="font-mono font-semibold">{detailRun.rows}</span>
+                </div>
+                <div className="flex justify-between rounded border p-2">
+                  <span className="text-muted-foreground">Equity Drift Diff</span>
+                  <span className={`font-mono font-semibold ${(detailRun.equityDriftUsd ?? 0) === 0 ? "text-emerald-600" : "text-rose-600"}`}>
+                    {(detailRun.equityDriftUsd ?? 0) === 0
+                      ? "$0.00 (Matched)"
+                      : `${(detailRun.equityDriftUsd ?? 0) > 0 ? "+" : "-"}$${Math.abs(detailRun.equityDriftUsd ?? 0).toFixed(2)}`}
+                  </span>
                 </div>
                 <div className="rounded border p-2">
                   <div className="text-muted-foreground mb-1">Diagnostics Detail</div>

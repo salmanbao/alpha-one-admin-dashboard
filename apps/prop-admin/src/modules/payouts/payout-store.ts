@@ -26,6 +26,7 @@ import { findCrossAppPayout } from "@/lib/platform/cross-app-intake";
  */
 export type PayoutDecision =
   | "approved"
+  | "pending-checker"
   | "rejected"
   | "info-requested"
   | "processing"
@@ -95,6 +96,7 @@ type StoredDecision = {
   providerTransactionId: string;
   statusHistory: string[];
   operatorName: string;
+  makerOperatorName?: string;
   clientIdempotencyKey?: string;
 };
 const decisions = new Map<string, StoredDecision>(
@@ -107,6 +109,7 @@ const decisions = new Map<string, StoredDecision>(
         providerTransactionId: d.providerTransactionId ?? "",
         statusHistory: d.statusHistory ?? [],
         operatorName: d.operatorName ?? "unknown-operator",
+        ...(d.makerOperatorName ? { makerOperatorName: d.makerOperatorName } : {}),
         ...(d.clientIdempotencyKey ? { clientIdempotencyKey: d.clientIdempotencyKey } : {}),
       },
     ],
@@ -244,18 +247,41 @@ export function applyPayoutDecision(
 
   // Record decision with provider tracking and four-eyes audit trail
   const existingDecision = decisions.get(reference);
-  const statusHistory = existingDecision?.statusHistory 
-    ? [...existingDecision.statusHistory, `${new Date().toISOString()} - ${decision}`]
-    : [`${new Date().toISOString()} - ${decision}`];
-  
+  if (
+    decision === "approved" &&
+    existingDecision?.status === "pending-checker" &&
+    existingDecision.makerOperatorName &&
+    existingDecision.makerOperatorName.toLowerCase() === operatorName.toLowerCase()
+  ) {
+    const reason = `4-Eyes Violation: ${operatorName} staged Stage-1 approval; a different senior operator must sign Stage-2.`;
+    recordAudit({
+      action: "Payout 4-eyes self-approval blocked",
+      entity: "payout",
+      entityId: reference,
+      summary: `${who} — ${amount}: ${reason}`,
+      severity: "warning",
+    });
+    return { ok: false, reason, caseId: "four-eyes-violation" };
+  }
+
+  const statusHistory = existingDecision?.statusHistory
+    ? [...existingDecision.statusHistory, `${new Date().toISOString()} - ${decision} (${operatorName})`]
+    : [`${new Date().toISOString()} - ${decision} (${operatorName})`];
+
+  const makerOperatorName =
+    decision === "pending-checker"
+      ? operatorName
+      : existingDecision?.makerOperatorName;
+
   // R7 — idempotency key support (stored under the type's field name)
   const idempotencyKey = opts?.clientIdempotencyKey;
-  decisions.set(reference, { 
-    status: decision, 
+  decisions.set(reference, {
+    status: decision,
     at: new Date().toISOString(),
     providerTransactionId,
     statusHistory,
     operatorName,
+    ...(makerOperatorName ? { makerOperatorName } : {}),
     ...(idempotencyKey ? { clientIdempotencyKey: idempotencyKey } : {}),
   });
   
@@ -341,7 +367,7 @@ export function effectivePayoutStatus(
   if (d.status === "rejected") return "rejected";
   if (d.status === "processing") return "processing";
   if (d.status === "paid") return "paid";
-  if (d.status === "escalated") return "pending";
+  if (d.status === "escalated" || d.status === "pending-checker") return "pending";
   if (d.status === "failed") return "failed";
   return p.status;
 }
@@ -349,6 +375,18 @@ export function effectivePayoutStatus(
 /** True when the payout was escalated for senior/multi-level approval. */
 export function payoutEscalated(reference: string): boolean {
   return decisions.get(reference)?.status === "escalated";
+}
+
+/** Non-null when Stage-1 Maker approved and awaiting distinct Checker sign-off. */
+export function payoutPendingChecker(
+  reference: string,
+): { makerOperatorName: string; at: string } | null {
+  const d = decisions.get(reference);
+  if (!d || d.status !== "pending-checker") return null;
+  return {
+    makerOperatorName: d.makerOperatorName ?? d.operatorName,
+    at: d.at,
+  };
 }
 
 /** Subscribe the calling component to store mutations (re-renders on change). */

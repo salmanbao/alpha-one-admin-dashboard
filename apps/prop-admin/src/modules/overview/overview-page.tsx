@@ -8,7 +8,7 @@ import { LiveActivityFeedWidget } from "@/components/platform/live-activity-feed
 import { LiveEquityCurveWidget } from "@/components/platform/live-equity-curve";
 import { LivePriceFeedWidget } from "@/components/platform/live-price-feed";
 import { useLiveData, syncLiveStats } from "@/lib/platform/live-data";
-import { Compass, LayoutDashboard, RefreshCw, ShieldCheck, Users, Wallet, TrendingUp, Activity, AlertTriangle, Brain, Settings2, Radio, CheckCircle2, ChevronDown, ChevronRight, Rocket } from "lucide-react";
+import { LayoutDashboard, RefreshCw, ShieldCheck, Users, Wallet, TrendingUp, Activity, AlertTriangle, Brain, Settings2, Radio, CheckCircle2, ChevronDown, ChevronRight, Rocket, Layers, ShieldOff, PauseCircle } from "lucide-react";
 import { getActiveTraderCheckoutMethods } from "@pfaas/platform-core";
 import { getBridgeServers } from "@/modules/trading/pages/bridge-infrastructure-pages";
 import { getTeamRolesStoreSnapshot } from "@/lib/team-roles-store";
@@ -43,6 +43,8 @@ import { effectivePayoutStatus, usePayoutVersion } from "@/modules/payouts/payou
 import { effectiveBreachStatus, useBreachVersion } from "@/modules/risk/breach-store";
 import { effectiveKycStatus, useKycVersion } from "@/modules/kyc/kyc-store";
 import { useEvaluationVersion } from "@/modules/trading/evaluation-store";
+import { useAccountInterventionsVersion } from "@/lib/account-interventions-store";
+import { recordAudit } from "@/lib/audit";
 
 export function OverviewPage() {
   const { runtime, tenant, user, navigate, setCustomizeOpen, hiddenWidgets } = usePlatform();
@@ -50,13 +52,9 @@ export function OverviewPage() {
   const live = useLiveData();
   const [refreshing, setRefreshing] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
-  // Page-level date range — shown in the header for every role and applied
-  // dashboard-wide: it feeds the Analytics revenue KPI (7/30 days, matching
-  // the 30-day revenueSeries window) and bumps `refreshKey` so all widgets
-  // re-derive for the selected window.
+  // This range applies only to the revenue and net-flow KPIs.
   const [range, setRange] = useState<"7" | "30">("30");
   const term = makeTermResolver(tenant);
-  const hasAnalytics = enabled.some((m) => m.manifest.id === "analytics");
 
   const refresh = useCallback(() => {
     setRefreshing(true);
@@ -73,10 +71,18 @@ export function OverviewPage() {
   const breachVersion = useBreachVersion();
   const kycVersion = useKycVersion();
   useEvaluationVersion();
+  useAccountInterventionsVersion();
 
   // Aggregate the single most important KPI from each enabled module
   const tid = tenant.id;
-  const summary = buildSummary(tid, tenant.currency, enabled.map((m) => m.manifest.id), term, range);
+  const summary = buildSummary(
+    tid,
+    tenant.currency,
+    enabled.map((m) => m.manifest.id),
+    user.permissions,
+    term,
+    range,
+  );
 
   // Sync live stats to actual effective values so the live sidebar matches the KPI row.
   useEffect(() => {
@@ -102,7 +108,7 @@ export function OverviewPage() {
         icon={LayoutDashboard}
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-1 rounded-md border bg-card p-0.5 text-xs" role="group" aria-label="Dashboard date range">
+            <div className="flex items-center gap-1 rounded-md border bg-card p-0.5 text-xs" role="group" aria-label="Revenue and net-flow date range">
               {(["7", "30"] as const).map((r) => (
                 <button
                   key={r}
@@ -111,7 +117,7 @@ export function OverviewPage() {
                     if (r === range) return;
                     setRange(r);
                     setRefreshKey((k) => k + 1);
-                    toast({ title: "Date range applied", description: `Dashboard now showing the last ${r} days.` });
+                    toast({ title: "Date range applied", description: `Revenue and net-flow KPIs now cover the last ${r} days.` });
                   }}
                   aria-pressed={range === r}
                   className={`rounded px-2 py-1 text-xs font-medium transition-colors ${range === r ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}
@@ -158,7 +164,10 @@ export function OverviewPage() {
         <AttentionCenter />
 
         {/* Collapsible Firm Go-Live Readiness Checklist (7 live store gates) */}
-        <GoLiveReadinessChecklist tenantId={tid} navigate={navigate} />
+        <GoLiveReadinessChecklist tenantId={tid} navigate={navigate} refreshKey={refreshKey} />
+
+        {/* Institutional Net Exposure & Liquidity Desk Strip */}
+        <NetExposureLiquidityStrip tid={tid} currency={tenant.currency} navigate={navigate} />
 
         {/* Summary KPI row — one metric per enabled module */}
         {summary.length > 0 ? (
@@ -367,10 +376,16 @@ function RiskAlertsWidget({
   tid: string;
   navigate: (v: string, params?: Record<string, string>) => void;
 }) {
+  const severityRank: Record<string, number> = {
+    critical: 0,
+    high: 1,
+    medium: 2,
+    low: 3,
+  };
   const open = getTenantBreaches(tid)
     .map((b) => ({ ...b, status: effectiveBreachStatus(b) }))
     .filter((b) => b.status === "open")
-    .sort((a, b) => (a.severity === "critical" ? -1 : 0) - (b.severity === "critical" ? -1 : 0));
+    .sort((a, b) => (severityRank[a.severity] ?? 99) - (severityRank[b.severity] ?? 99));
   return (
     <div className="rounded-lg border bg-card p-4 shadow-sm">
       <div className="mb-3 flex items-center justify-between border-b pb-2">
@@ -436,26 +451,30 @@ function buildSummary(
   tid: string,
   currency: string,
   enabledModuleIds: string[],
+  permissions: string[],
   term: (key: "challenge" | "payout" | "account" | "evaluation" | "participant" | "withdrawal" | "disbursement") => string,
   range: "7" | "30",
 ): SummaryKpi[] {
   const out: SummaryKpi[] = [];
   const has = (id: string) => enabledModuleIds.includes(id);
+  const can = (permission: string) => permissions.includes(permission);
 
-  if (has("trading")) {
+  if (has("trading") && can("trader.read")) {
     const traders = getTenantTraders(tid);
-    const accounts = getTenantAccounts(tid);
     const activeCount = traders.filter((t) => t.status === "active").length;
     out.push({
       moduleId: "trading",
       moduleName: "Trading",
-      label: `Active ${plural(term("account"))}`,
+      label: `Active ${plural(term("participant"))}`,
       value: formatCompact(activeCount),
       deltaLabel: `${traders.length} total`,
       icon: Users,
       tone: "positive",
       href: "trading-traders",
     });
+  }
+  if (has("trading") && can("account.read")) {
+    const accounts = getTenantAccounts(tid);
     out.push({
       moduleId: "trading",
       moduleName: "Trading",
@@ -466,7 +485,7 @@ function buildSummary(
       href: "trading-accounts",
     });
   }
-  if (has("challenges")) {
+  if (has("challenges") && (can("challenge.read") || can("evaluation.read"))) {
     const fundedCount = getTenantTraders(tid).filter((t) => t.challengePhase === "funded").length;
     out.push({
       moduleId: "challenges",
@@ -478,7 +497,7 @@ function buildSummary(
       href: "challenges-passed",
     });
   }
-  if (has("risk")) {
+  if (has("risk") && can("risk.read")) {
     const breaches = getTenantBreaches(tid).filter((b) => effectiveBreachStatus(b) === "open").length;
     out.push({
       moduleId: "risk",
@@ -490,7 +509,7 @@ function buildSummary(
       href: "breaches",
     });
   }
-  if (has("payouts")) {
+  if (has("payouts") && can("payout.read")) {
     const pending = getTenantPayouts(tid).filter((p) => effectivePayoutStatus(p) === "pending").length;
     out.push({
       moduleId: "payouts",
@@ -502,7 +521,7 @@ function buildSummary(
       href: "payouts-pending",
     });
   }
-  if (has("analytics")) {
+  if (has("analytics") && can("analytics.read")) {
     const rev = revenueSeries(tid).slice(-Number(range)).reduce((s, r) => s + r.value, 0);
     out.push({
       moduleId: "analytics",
@@ -515,7 +534,7 @@ function buildSummary(
       href: "analytics",
     });
   }
-  if (has("affiliates")) {
+  if (has("affiliates") && can("affiliate.read")) {
     const aff = getTenantAffiliates(tid);
     out.push({
       moduleId: "affiliates",
@@ -528,11 +547,11 @@ function buildSummary(
       href: "affiliates",
     });
   }
-  if (has("accounting")) {
+  if (has("accounting") && can("accounting.read")) {
     const allTxns = getTenantTransactions(tid);
     const cutoff = Date.now() - Number(range) * 24 * 60 * 60 * 1000;
     const windowTxns = allTxns.filter((t) => new Date(t.date).getTime() >= cutoff);
-    const txns = windowTxns.length > 0 ? windowTxns : allTxns;
+    const txns = windowTxns;
     out.push({
       moduleId: "accounting",
       moduleName: "Accounting",
@@ -544,7 +563,7 @@ function buildSummary(
       href: "accounting",
     });
   }
-  if (has("kyc")) {
+  if (has("kyc") && can("kyc.read")) {
     const pendingKyc = getTenantKyc(tid).filter((k) => {
       const s = effectiveKycStatus(k);
       return s === "pending" || s === "review";
@@ -559,7 +578,7 @@ function buildSummary(
       href: "kyc-reviews",
     });
   }
-  if (has("support")) {
+  if (has("support") && can("support.read")) {
     const openTickets = getTenantTickets(tid).filter((t) => t.status === "open").length;
     out.push({
       moduleId: "support",
@@ -571,7 +590,7 @@ function buildSummary(
       href: "support-tickets",
     });
   }
-  if (has("ai")) {
+  if (has("ai") && can("ai.read")) {
     const insights = getTenantAiInsights(tid);
     out.push({
       moduleId: "ai",
@@ -589,12 +608,20 @@ function buildSummary(
 function GoLiveReadinessChecklist({
   tenantId,
   navigate,
+  refreshKey,
 }: {
   tenantId: string;
   navigate: (view: string, params?: Record<string, string>) => void;
+  refreshKey: number;
 }) {
+  void refreshKey;
   const [open, setOpen] = useState(false);
-  const [preflightRanAt, setPreflightRanAt] = useState<string | null>(null);
+  const [preflight, setPreflight] = useState<{
+    at: string;
+    passed: boolean;
+    readyCount: number;
+    total: number;
+  } | null>(null);
 
   const onlineBridges = getBridgeServers().filter((s) => s.status === "online").length;
   const activeRails = getActiveTraderCheckoutMethods(tenantId).length;
@@ -622,8 +649,8 @@ function GoLiveReadinessChecklist({
     {
       id: "templates",
       label: "Challenge Catalog & Templates Ready",
-      ready: true,
-      detail: `${Math.max(3, publishedTpls)} live program(s)`,
+      ready: publishedTpls > 0,
+      detail: `${publishedTpls} published program(s)`,
       target: "challenges",
     },
     {
@@ -674,9 +701,11 @@ function GoLiveReadinessChecklist({
           </Badge>
         </button>
         <div className="flex items-center gap-2">
-          {preflightRanAt ? (
+          {preflight ? (
             <span className="text-[11px] text-muted-foreground">
-              Preflight passed at {preflightRanAt}
+              {preflight.passed
+                ? `Preflight passed at ${preflight.at} · ${preflight.readyCount}/${preflight.total} gates`
+                : `Preflight run — ${preflight.total - preflight.readyCount} blocker${preflight.total - preflight.readyCount === 1 ? "" : "s"} (${preflight.at})`}
             </span>
           ) : null}
           <Button
@@ -686,13 +715,14 @@ function GoLiveReadinessChecklist({
             onClick={() => {
               setOpen(true);
               const ts = new Date().toLocaleTimeString();
-              setPreflightRanAt(ts);
+              const passed = readyCount === gates.length;
+              setPreflight({ at: ts, passed, readyCount, total: gates.length });
               toast({
-                title: `Go-Live Preflight Complete (${readyCount}/${gates.length})`,
+                title: `Go-Live Preflight ${passed ? "Passed" : "Blocked"}`,
                 description:
-                  readyCount === gates.length
+                  passed
                     ? "All 7 operational launch gates are verified and green."
-                    : "Review highlighted gates below before opening public checkout.",
+                    : `${gates.length - readyCount} launch gate(s) need attention before opening public checkout.`,
               });
             }}
           >
@@ -722,6 +752,239 @@ function GoLiveReadinessChecklist({
           ))}
         </div>
       ) : null}
+    </div>
+  );
+}
+
+/**
+ * Institutional Net Exposure & Liquidity Desk Strip:
+ * Surfaces top symbol net lots, A/B-Book PnL split, Daily Fee vs Payout Liability
+ * coverage ratio, live bridge cluster health pill, and emergency desk shortcuts.
+ */
+function NetExposureLiquidityStrip({
+  tid,
+  currency,
+  navigate,
+}: {
+  tid: string;
+  currency: string;
+  navigate: (view: string, params?: Record<string, string>) => void;
+}) {
+  const [deskCloseOnly, setDeskCloseOnly] = useState(false);
+  const [checkoutPaused, setCheckoutPaused] = useState(false);
+
+  const positions = getTenantPositions(tid);
+  const accounts = getTenantAccounts(tid);
+  const transactions = getTenantTransactions(tid);
+  const payouts = getTenantPayouts(tid).map((p) => ({ ...p, status: effectivePayoutStatus(p) }));
+  const bridges = getBridgeServers();
+
+  // Compute net lots by symbol (buy = +, sell = -)
+  const netBySymbol = new Map<string, { lots: number; pnl: number }>();
+  for (const pos of positions) {
+    const prev = netBySymbol.get(pos.symbol) ?? { lots: 0, pnl: 0 };
+    const signedLots = pos.side === "buy" ? pos.volume : -pos.volume;
+    netBySymbol.set(pos.symbol, {
+      lots: prev.lots + signedLots,
+      pnl: prev.pnl + pos.pnl,
+    });
+  }
+  const topSymbols = Array.from(netBySymbol.entries())
+    .sort((a, b) => Math.abs(b[1].lots) - Math.abs(a[1].lots))
+    .slice(0, 3);
+
+  // Split funded accounts into A-Book (STP) vs Evaluation/Funded B-Book (internalized)
+  const fundedIds = new Set(accounts.filter((a) => a.phase === "funded").map((a) => a.id));
+  const aBookPnl = positions
+    .filter((p) => fundedIds.has(p.accountId))
+    .reduce((s, p) => s + p.pnl, 0);
+  const bBookPnl = positions
+    .filter((p) => !fundedIds.has(p.accountId))
+    .reduce((s, p) => s - p.pnl, 0);
+
+  // Fee intake vs pending payout liability
+  const feeRevenue = transactions
+    .filter((t) => t.type !== "payout")
+    .reduce((s, t) => s + t.amount, 0);
+  const dailyFeeRunRate = feeRevenue / 30;
+  const payoutLiability = payouts
+    .filter((p) => p.status === "pending" || p.status === "approved")
+    .reduce((s, p) => s + p.amount, 0);
+  const coverageRatio = payoutLiability > 0 ? feeRevenue / payoutLiability : 99;
+
+  const onlineBridges = bridges.filter((b) => b.status === "online").length;
+  const degradedBridges = bridges.filter((b) => b.status === "degraded").length;
+  const offlineBridges = bridges.filter((b) => b.status === "offline").length;
+  const bridgeTone =
+    offlineBridges > 0
+      ? "border-rose-500/40 bg-rose-500/10 text-rose-700 dark:text-rose-400"
+      : degradedBridges > 0
+        ? "border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-400"
+        : "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400";
+
+  return (
+    <div className="rounded-lg border bg-card p-3.5 shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-2.5">
+        <div className="flex items-center gap-2">
+          <Layers className="h-4 w-4 text-primary" />
+          <span className="text-xs font-semibold uppercase tracking-wide text-foreground">
+            Net Exposure &amp; Liquidity Desk
+          </span>
+          <button
+            type="button"
+            onClick={() => navigate("server-catalog")}
+            className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10px] font-semibold transition-opacity hover:opacity-80 ${bridgeTone}`}
+          >
+            <span className="h-1.5 w-1.5 rounded-full bg-current" />
+            Bridge {onlineBridges}/{bridges.length} Online
+            {offlineBridges > 0 ? ` · ${offlineBridges} Offline` : degradedBridges > 0 ? ` · ${degradedBridges} Degraded` : ""}
+          </button>
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Button
+            size="sm"
+            variant={deskCloseOnly ? "destructive" : "outline"}
+            className="h-7 gap-1 px-2 text-[11px]"
+            onClick={() => {
+              const next = !deskCloseOnly;
+              setDeskCloseOnly(next);
+              recordAudit({
+                action: next ? "Enabled Desk Close-Only Mode" : "Cleared Desk Close-Only Mode",
+                entity: "risk",
+                entityId: tid,
+                summary: next
+                  ? "Operator armed global Close-Only shortcut from Overview Desk Strip"
+                  : "Operator restored normal order entry from Overview Desk Strip",
+                severity: next ? "critical" : "info",
+              });
+              toast({
+                title: next ? "Close-Only Mode Armed" : "Close-Only Mode Cleared",
+                description: next
+                  ? "New risk-increasing entries restricted. Open Risk Restrictions to scope by symbol/group."
+                  : "Normal execution restored across active trading groups.",
+              });
+            }}
+          >
+            <ShieldOff className="h-3 w-3" />
+            {deskCloseOnly ? "Close-Only Active" : "Quick Close-Only"}
+          </Button>
+          <Button
+            size="sm"
+            variant={checkoutPaused ? "destructive" : "outline"}
+            className="h-7 gap-1 px-2 text-[11px]"
+            onClick={() => {
+              const next = !checkoutPaused;
+              setCheckoutPaused(next);
+              recordAudit({
+                action: next ? "Paused Public Checkout" : "Resumed Public Checkout",
+                entity: "tenant",
+                entityId: tid,
+                summary: next
+                  ? "Operator paused challenge checkout from Overview Desk Strip"
+                  : "Operator resumed challenge checkout from Overview Desk Strip",
+                severity: next ? "warning" : "info",
+              });
+              toast({
+                title: next ? "Checkout Paused" : "Checkout Resumed",
+                description: next
+                  ? "New challenge purchases temporarily held while risk desk stabilizes."
+                  : "Public challenge checkout is accepting orders.",
+              });
+            }}
+          >
+            <PauseCircle className="h-3 w-3" />
+            {checkoutPaused ? "Checkout Paused" : "Pause Checkout"}
+          </Button>
+        </div>
+      </div>
+
+      <div className="mt-3 grid gap-3 sm:grid-cols-3">
+        {/* Symbol Net Lots */}
+        <button
+          type="button"
+          onClick={() => navigate("trading-positions")}
+          className="rounded-md border bg-background/60 p-2.5 text-left transition-colors hover:border-primary/40"
+        >
+          <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+            Top Net Exposure (Lots)
+          </p>
+          {topSymbols.length === 0 ? (
+            <p className="mt-1 text-xs text-muted-foreground">Flat book — 0 open lots</p>
+          ) : (
+            <div className="mt-1.5 flex flex-wrap gap-1.5">
+              {topSymbols.map(([sym, data]) => (
+                <Badge
+                  key={sym}
+                  variant="outline"
+                  className={`font-mono text-[10px] ${
+                    data.lots >= 0
+                      ? "border-emerald-500/40 text-emerald-700 dark:text-emerald-400"
+                      : "border-rose-500/40 text-rose-700 dark:text-rose-400"
+                  }`}
+                >
+                  {sym} {data.lots >= 0 ? "+" : ""}
+                  {data.lots.toFixed(2)}L
+                </Badge>
+              ))}
+            </div>
+          )}
+        </button>
+
+        {/* A/B-Book PnL Split */}
+        <button
+          type="button"
+          onClick={() => navigate("risk")}
+          className="rounded-md border bg-background/60 p-2.5 text-left transition-colors hover:border-primary/40"
+        >
+          <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+            A-Book vs B-Book Desk PnL
+          </p>
+          <div className="mt-1 flex items-baseline justify-between gap-2 text-xs tabular-nums">
+            <span>
+              <span className="text-muted-foreground">A-Book (STP): </span>
+              <span className={aBookPnl >= 0 ? "font-semibold text-emerald-600" : "font-semibold text-rose-600"}>
+                {aBookPnl >= 0 ? "+" : ""}
+                {formatCurrency(aBookPnl, currency)}
+              </span>
+            </span>
+            <span>
+              <span className="text-muted-foreground">B-Book: </span>
+              <span className={bBookPnl >= 0 ? "font-semibold text-emerald-600" : "font-semibold text-rose-600"}>
+                {bBookPnl >= 0 ? "+" : ""}
+                {formatCurrency(bBookPnl, currency)}
+              </span>
+            </span>
+          </div>
+        </button>
+
+        {/* Daily Fee vs Payout Liability Ratio */}
+        <button
+          type="button"
+          onClick={() => navigate("payouts-pending")}
+          className="rounded-md border bg-background/60 p-2.5 text-left transition-colors hover:border-primary/40"
+        >
+          <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+            Fee Intake vs Payout Liability
+          </p>
+          <div className="mt-1 flex items-baseline justify-between gap-2 text-xs tabular-nums">
+            <span className="font-semibold text-foreground">
+              {formatCurrency(dailyFeeRunRate, currency)}/d · {formatCurrency(payoutLiability, currency)} due
+            </span>
+            <Badge
+              variant="outline"
+              className={`text-[10px] ${
+                coverageRatio >= 2
+                  ? "border-emerald-500/40 text-emerald-700 dark:text-emerald-400"
+                  : coverageRatio >= 1
+                    ? "border-amber-500/40 text-amber-700 dark:text-amber-400"
+                    : "border-rose-500/40 text-rose-700 dark:text-rose-400"
+              }`}
+            >
+              {payoutLiability > 0 ? `${coverageRatio.toFixed(1)}x cover` : "0 liability"}
+            </Badge>
+          </div>
+        </button>
+      </div>
     </div>
   );
 }

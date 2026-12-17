@@ -36,11 +36,9 @@ import {
   StitchStateBadge,
   StitchKpi,
   StitchDetailRow,
-  StitchTimeline,
   StitchProgress,
   StitchMonoChip,
   StitchEmpty,
-  StitchSegmented,
   StitchInfoHint,
 } from "@/components/stitch/stitch";
 import { Input } from "@/components/ui/input";
@@ -52,7 +50,25 @@ import { toast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { exportToCsv } from "@/lib/platform/export-utils";
 import { recordAudit } from "@/lib/audit";
-import { extendAccount, reenableAccount, blockAccount, manualFailAccount } from "@/modules/trading/account-state-store";
+import {
+  extendAccount,
+  reenableAccount,
+  blockAccount,
+  manualFailAccount,
+  getAccountState,
+  useAccountStateVersion,
+} from "@/modules/trading/account-state-store";
+import {
+  applyAccountIntervention,
+  getAccountOverride,
+  useAccountInterventionsVersion,
+} from "@/lib/account-interventions-store";
+import {
+  applyKycDecision,
+  effectiveKycStatus,
+  reinitiateKyc,
+  useKycVersion,
+} from "@/modules/kyc/kyc-store";
 import { AccountInterventionDrawer } from "@/modules/trading/components/account-intervention-drawer";
 
 function MsIconSafe({ name = "more_vert" }: { name?: string }) {
@@ -85,6 +101,8 @@ export function toneFor(s: string): "positive" | "negative" | "warning" | "info"
 
 const TABS = [
   { id: "configuration", label: "Configuration", icon: "settings" },
+  { id: "positions", label: "Open Positions", icon: "candlestick_chart" },
+  { id: "closed-trades", label: "Closed Trades", icon: "receipt_long" },
   { id: "events", label: "Events", icon: "history" },
   { id: "versions", label: "Version History", icon: "difference" },
   { id: "broker", label: "Broker Details", icon: "dns" },
@@ -94,18 +112,57 @@ const TABS = [
 type TabId = (typeof TABS)[number]["id"];
 
 export function AccountWorkspaceStitchPage() {
-  const { runtime, navigate, tenant, router } = usePlatform();
+  const { runtime, navigate, router, user } = usePlatform();
   const tid = runtime.tenant?.id ?? "platform";
-  const accountId = router.params.id || "a0";
+  const accountId = router.params.id || "";
   const currency = runtime.tenant?.currency ?? "USD";
+  const actor = user?.name ?? "Prop Operator";
+
+  useAccountStateVersion();
+  useAccountInterventionsVersion();
+  useKycVersion();
 
   const accounts = getTenantAccounts(tid);
-  const account = accounts.find((a) => a.id === accountId) ?? accounts[0] ?? {
-    id: "a0", tenantId: tid, traderId: "t0", traderName: "Elena Althaus", login: "MT5-882049",
-    platform: "MT5" as const, type: "funded" as const, phase: "funded" as const,
-    balance: 100000, equity: 106720, leverage: "1:100", currency: "USD", status: "active" as const, createdAt: "",
+  const rawAccount = accounts.find((a) => a.id === accountId) ?? accounts[0] ?? {
+    id: accountId || "acct-0",
+    tenantId: tid,
+    traderId: "t0",
+    traderName: "Assigned Trader",
+    login: "MT5-100001",
+    platform: "MT5" as const,
+    type: "challenge" as const,
+    phase: "phase-1" as const,
+    balance: 50000,
+    equity: 50000,
+    leverage: "1:100",
+    currency,
+    status: "active" as const,
+    createdAt: new Date().toISOString(),
   };
+
+  const statePatch = getAccountState(rawAccount.id);
+  const override = getAccountOverride(rawAccount.id);
+  const effectiveStatus = (override.statusOverride ?? statePatch?.status ?? rawAccount.status) as typeof rawAccount.status;
+  const effectivePhase = (override.phaseOverride ?? rawAccount.phase) as typeof rawAccount.phase;
+  const effectiveBalance =
+    (override.resetBalanceToUsd ?? rawAccount.balance) + override.balanceDeltaUsd;
+  const effectiveEquity =
+    override.resetBalanceToUsd !== undefined
+      ? override.resetBalanceToUsd + override.balanceDeltaUsd
+      : rawAccount.equity + override.balanceDeltaUsd;
+  const effectiveLeverage = override.leverageOverride ? `1:${override.leverageOverride}` : rawAccount.leverage;
+
+  const account = {
+    ...rawAccount,
+    status: effectiveStatus,
+    phase: effectivePhase,
+    balance: effectiveBalance,
+    equity: effectiveEquity,
+    leverage: effectiveLeverage,
+  };
+
   const trader = getTenantTraders(tid).find((t) => t.id === account.traderId);
+  const traderEmail = trader?.email ?? `${account.traderId}@trader.local`;
   const positions = getTenantPositions(tid).filter((p) => p.accountId === account.id);
 
   const [tab, setTab] = React.useState<TabId>("configuration");
@@ -116,7 +173,6 @@ export function AccountWorkspaceStitchPage() {
   const [overrideFailOpen, setOverrideFailOpen] = React.useState(false);
   const [overridePassOpen, setOverridePassOpen] = React.useState(false);
   const [interveneOpen, setInterveneOpen] = React.useState(false);
-  const [statusOverride, setStatusOverride] = React.useState<string | null>(null);
 
   const pnl = account.equity - account.balance;
 
@@ -164,6 +220,9 @@ export function AccountWorkspaceStitchPage() {
         <StitchPill tone="muted">{account.platform}</StitchPill>
         <StitchPill tone="info">{account.type}</StitchPill>
         <StitchPill tone="muted">{account.phase}</StitchPill>
+        {override.closeOnlyOverride ? <StitchPill tone="warning">Close-Only</StitchPill> : null}
+        {override.serverGroupOverride ? <StitchPill tone="muted">{override.serverGroupOverride}</StitchPill> : null}
+        {override.extendedDays > 0 ? <StitchPill tone="positive">+{override.extendedDays}d extended</StitchPill> : null}
       </div>
 
       {/* Tabs */}
@@ -172,28 +231,51 @@ export function AccountWorkspaceStitchPage() {
           <button key={t.id} type="button" onClick={() => setTab(t.id)}
             className={cn("no-scrollbar shrink-0 rounded-lg px-4 py-2 text-xs font-semibold transition-colors", tab === t.id ? "bg-tp text-on-primary shadow-sm" : "text-ink-variant hover:bg-sfc hover:text-ink")}>
             {t.label}
+            {t.id === "positions" && positions.length > 0 ? ` (${positions.length})` : ""}
           </button>
         ))}
       </div>
 
-      {tab === "configuration" ? <ConfigurationTab account={account} onSync={() => setSyncOpen(true)} onBlock={() => setBlockOpen(true)} onReset={() => setResetOpen(true)} onOverridePass={() => setOverridePassOpen(true)} onOverrideFail={() => setOverrideFailOpen(true)} /> : null}
+      {tab === "configuration" ? (
+        <ConfigurationTab
+          account={account}
+          traderEmail={traderEmail}
+          initialBalance={rawAccount.balance}
+          extendedDays={override.extendedDays}
+          onSync={() => setSyncOpen(true)}
+          onBlock={() => setBlockOpen(true)}
+          onReset={() => setResetOpen(true)}
+          onOverridePass={() => setOverridePassOpen(true)}
+          onOverrideFail={() => setOverrideFailOpen(true)}
+        />
+      ) : null}
+      {tab === "positions" ? <OpenPositionsTab account={account} positions={positions} currency={currency} navigate={navigate} /> : null}
+      {tab === "closed-trades" ? <ClosedTradesTab account={account} positions={positions} currency={currency} /> : null}
       {tab === "events" ? <EventsTab account={account} /> : null}
       {tab === "versions" ? <VersionHistoryTab account={account} /> : null}
-      {tab === "broker" ? <BrokerDetailsTab account={account} onSync={() => setSyncOpen(true)} /> : null}
-      {tab === "kyc" ? <KycTab account={account} /> : null}
-      {tab === "related" ? <RelatedAccountsTab account={account} accounts={accounts} /> : null}
+      {tab === "broker" ? <BrokerDetailsTab account={account} serverGroup={override.serverGroupOverride ?? "prop-firm-core"} onSync={() => setSyncOpen(true)} /> : null}
+      {tab === "kyc" ? <KycTab account={account} tenantId={tid} /> : null}
+      {tab === "related" ? <RelatedAccountsTab account={account} traderEmail={traderEmail} accounts={accounts} /> : null}
 
       {/* Shared sheets */}
-      <AddNoteSheet open={noteOpen} onOpenChange={setNoteOpen} />
+      <AddNoteSheet open={noteOpen} onOpenChange={setNoteOpen} accountId={account.id} login={account.login} />
       <SyncSheet open={syncOpen} onOpenChange={setSyncOpen} />
       <StitchConfirm
         open={blockOpen} onOpenChange={setBlockOpen} icon="block"
         title={`Block ${account.login}?`}
         body="The account will be immediately blocked and the trader will lose all trading access. This action is logged in the audit trail."
         confirmLabel="Block account"
-        onConfirm={() => { blockAccount(account.id, account.login); toast({ title: "Account blocked (Demo)", description: account.login }); }}
+        onConfirm={() => { blockAccount(account.id, account.login); toast({ title: "Account blocked", description: account.login }); }}
       />
-      <ResetAccountConfirm open={resetOpen} onOpenChange={setResetOpen} login={account.login} />
+      <ResetAccountConfirm
+        open={resetOpen}
+        onOpenChange={setResetOpen}
+        accountId={account.id}
+        login={account.login}
+        initialBalance={rawAccount.balance}
+        currentPhase={account.phase}
+        actor={actor}
+      />
       <StitchConfirm
         open={overridePassOpen} onOpenChange={setOverridePassOpen} icon="task_alt"
         title={`Mark ${account.login} as passed?`}
@@ -202,14 +284,43 @@ export function AccountWorkspaceStitchPage() {
         destructive={false}
         requireReason
         onConfirm={(reason) => {
-          setStatusOverride("passed");
+          applyAccountIntervention({
+            accountId: account.id,
+            login: account.login,
+            currentPhase: account.phase.toLowerCase().includes("1") ? "Phase 1" : account.phase.toLowerCase().includes("2") ? "Phase 2" : "Funded",
+            type: "manual_pass",
+            reason: reason ?? "Manual pass override",
+            actor,
+          });
           recordAudit({ action: "Override Pass", entity: "account", entityId: account.id, summary: `${account.login} manually passed — ${reason}`, severity: "info" });
           toast({ title: "Manual pass recorded", description: `${account.login} promoted (${reason}).` });
         }}
       />
-      {statusOverride ? (
+      <StitchConfirm
+        open={overrideFailOpen} onOpenChange={setOverrideFailOpen} icon="gpp_bad"
+        title={`Force-fail ${account.login}?`}
+        body="A manual fail immediately breaches this account and halts trading. Provide a mandatory risk or compliance justification for the audit trail."
+        confirmLabel="Record manual fail"
+        destructive
+        requireReason
+        onConfirm={(reason) => {
+          const r = reason?.trim() || "Manual risk override fail";
+          manualFailAccount(account.id, account.login, r);
+          applyAccountIntervention({
+            accountId: account.id,
+            login: account.login,
+            currentPhase: account.phase.toLowerCase().includes("1") ? "Phase 1" : account.phase.toLowerCase().includes("2") ? "Phase 2" : "Funded",
+            type: "manual_fail",
+            reason: r,
+            actor,
+          });
+          toast({ title: "Manual fail recorded", description: `${account.login} marked failed (${r}).` });
+        }}
+      />
+      {override.statusOverride || statePatch?.status ? (
         <div className="rounded-xl border border-tp/30 bg-tp-fixed/30 px-4 py-2 text-xs font-semibold text-tp-fixed-variant">
-          Latest manual override recorded: status updated to <span className="font-mono uppercase">{statusOverride}</span>
+          Active session override: status is <span className="font-mono uppercase">{account.status}</span>
+          {statePatch?.failedReason ? ` · ${statePatch.failedReason}` : ""}
         </div>
       ) : null}
       <AccountInterventionDrawer
@@ -223,8 +334,11 @@ export function AccountWorkspaceStitchPage() {
 
 /* ═══════════════ Configuration tab (account_configuration) ═══════════════ */
 
-function ConfigurationTab({ account, onSync, onBlock, onReset, onOverridePass, onOverrideFail }: {
+function ConfigurationTab({ account, traderEmail, initialBalance, extendedDays, onSync, onBlock, onReset, onOverridePass, onOverrideFail }: {
   account: ReturnType<typeof getTenantAccounts>[number];
+  traderEmail: string;
+  initialBalance: number;
+  extendedDays: number;
   onSync: () => void;
   onBlock: () => void;
   onReset: () => void;
@@ -236,7 +350,24 @@ function ConfigurationTab({ account, onSync, onBlock, onReset, onOverridePass, o
   const [savedAt, setSavedAt] = React.useState<string | null>(null);
   const [profitSplit, setProfitSplit] = React.useState(20);
   const [payoutFreq, setPayoutFreq] = React.useState("Weekly");
-  const drawdownPct = Math.abs(((account.balance - account.equity) / Math.max(1, account.balance)) * 100);
+  // Positive profit means 0% drawdown — never use Math.abs() on profit!
+  const maxDrawdownLimitPct = 10;
+  const dailyDrawdownLimitPct = 5;
+  const profitTargetLimitPct = 10;
+  const rawDrawdownPct =
+    account.equity >= initialBalance
+      ? 0
+      : ((initialBalance - account.equity) / Math.max(1, initialBalance)) * 100;
+  const drawdownUsagePct = Math.min(100, (rawDrawdownPct / maxDrawdownLimitPct) * 100);
+  const netProfitUsd = Math.max(0, account.equity - initialBalance);
+  const profitTargetUsd = initialBalance * (profitTargetLimitPct / 100);
+  const profitProgressPct = Math.min(100, (netProfitUsd / Math.max(1, profitTargetUsd)) * 100);
+  const totalDaysLimit = 30 + extendedDays;
+  const daysElapsed = account.createdAt
+    ? Math.max(1, Math.min(totalDaysLimit, Math.floor((Date.now() - new Date(account.createdAt).getTime()) / (24 * 60 * 60 * 1000))))
+    : 12;
+  const daysUsedPct = Math.min(100, (daysElapsed / Math.max(1, totalDaysLimit)) * 100);
+  const loginDigits = account.login.replace(/^\D+-?/, "") || account.login;
 
   const persistConfig = (continueEditing: boolean) => {
     const stamp = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
@@ -260,18 +391,33 @@ function ConfigurationTab({ account, onSync, onBlock, onReset, onOverridePass, o
       <StitchCard>
         <StitchCardHeader icon="health_and_safety" title="Account Health" description="Objective consumption at a glance" />
         <div className="grid gap-5 sm:grid-cols-3">
-          <Meter label="Drawdown" used={drawdownPct} detail={`${drawdownPct.toFixed(1)}% of 10% limit`} />
-          <Meter label="Profit Target" used={72} detail="$7,200 of $10,000" tone="positive" />
-          <Meter label="Days Remaining" used={45} detail="14 of 30 days used" />
+          <Meter
+            label="Max Drawdown Used"
+            used={drawdownUsagePct}
+            detail={`${rawDrawdownPct.toFixed(1)}% of ${maxDrawdownLimitPct}% limit (${money(Math.max(0, initialBalance - account.equity), currency)})`}
+            mode="limit"
+          />
+          <Meter
+            label="Profit Target"
+            used={profitProgressPct}
+            detail={`${money(netProfitUsd, currency)} of ${money(profitTargetUsd, currency)} (${profitTargetLimitPct}%)`}
+            mode="target"
+          />
+          <Meter
+            label="Trading Window"
+            used={daysUsedPct}
+            detail={`${daysElapsed} of ${totalDaysLimit} days elapsed`}
+            mode="limit"
+          />
         </div>
       </StitchCard>
 
       <StitchCard>
         <StitchCardHeader icon="settings" title="Account Configuration" description="Provisioning, payout policy and ordering" right={<StitchPill tone="muted">{account.platform}</StitchPill>} />
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          <Field label="User Email"><Input className="stitch-input" defaultValue="elena@example.com" readOnly /></Field>
-          <Field label="Phase"><Input className="stitch-input" defaultValue={account.phase} readOnly /></Field>
-          <Field label="Start Date"><Input className="stitch-input" type="datetime-local" defaultValue="2025-05-01T08:00" /></Field>
+          <Field label="User Email"><Input className="stitch-input" value={traderEmail} readOnly /></Field>
+          <Field label="Phase"><Input className="stitch-input" value={account.phase} readOnly /></Field>
+          <Field label="Start Date"><Input className="stitch-input" type="datetime-local" defaultValue={(account.createdAt || "2026-05-01T08:00").slice(0, 16)} /></Field>
           <Field label="End Date"><Input className="stitch-input" type="datetime-local" /><span className="text-[10px] text-ink-muted">Leave empty for no limit</span></Field>
           <Field label="Profit Split %"><Input className="stitch-input" type="number" value={profitSplit} onChange={(e) => setProfitSplit(Number(e.target.value) || 0)} /><span className="text-[10px] text-ink-variant">Trader keeps {Math.max(0, 100 - profitSplit)}%, firm {profitSplit}%</span></Field>
           <Field label="Payout Frequency">
@@ -292,14 +438,14 @@ function ConfigurationTab({ account, onSync, onBlock, onReset, onOverridePass, o
       <StitchCard>
         <StitchCardHeader icon="savings" title="Balance & Drawdown Metrics" description="Read-only ledger state synced from bridge" />
         <div className="grid gap-2 sm:grid-cols-3 lg:grid-cols-4">
-          <StitchDetailRow label="Initial Balance" value={money(100000, currency)} />
+          <StitchDetailRow label="Initial Balance" value={money(initialBalance, currency)} />
           <StitchDetailRow label="Live Balance" value={money(account.balance, currency)} />
           <StitchDetailRow label="Live Equity" value={money(account.equity, currency)} />
           <StitchDetailRow label="P&L" value={<span className={account.equity >= account.balance ? "text-tp" : "text-terr"}>{money(account.equity - account.balance, currency)}</span>} />
-          <StitchDetailRow label="Daily Starting Balance" value={money(account.balance * 0.99, currency)} />
-          <StitchDetailRow label="Daily Drawdown Amount" value={`${money(2000, currency)} · 2%`} />
-          <StitchDetailRow label="Profit Target Amount" value={money(10000, currency)} />
-          <StitchDetailRow label="Global Drawdown Amount" value={`${money(5000, currency)} · 5%`} />
+          <StitchDetailRow label="Daily Starting Balance" value={money(account.balance, currency)} />
+          <StitchDetailRow label="Daily Drawdown Limit" value={`${money(initialBalance * (dailyDrawdownLimitPct / 100), currency)} · ${dailyDrawdownLimitPct}%`} />
+          <StitchDetailRow label="Profit Target Amount" value={`${money(profitTargetUsd, currency)} · ${profitTargetLimitPct}%`} />
+          <StitchDetailRow label="Global Drawdown Limit" value={`${money(initialBalance * (maxDrawdownLimitPct / 100), currency)} · ${maxDrawdownLimitPct}%`} />
           <StitchDetailRow label="Daily Drawdown Expiry" value="23:00 UTC" />
           <StitchDetailRow label="Drawdown Locked" value={<Switch defaultChecked aria-label="Drawdown locked" />} />
         </div>
@@ -309,14 +455,14 @@ function ConfigurationTab({ account, onSync, onBlock, onReset, onOverridePass, o
         <StitchCard>
           <StitchCardHeader icon="dns" title="Broker Details" description="Bridge and matching configuration" />
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Login"><Input className="stitch-input font-mono" defaultValue={account.login} readOnly /></Field>
+            <Field label="Login"><Input className="stitch-input font-mono" value={account.login} readOnly /></Field>
             <Field label="Broker Type">
-              <select className="h-9 w-full rounded-lg bg-sfc-lowest px-3 text-xs text-ink shadow-sm outline-none focus:ring-1 focus:ring-tp">
-                <option>MetaTrader5</option><option>MetaTrader4</option><option>DXTrade</option><option>MatchTrader</option>
+              <select defaultValue={account.platform} className="h-9 w-full rounded-lg bg-sfc-lowest px-3 text-xs text-ink shadow-sm outline-none focus:ring-1 focus:ring-tp">
+                <option value="MT5">MetaTrader5</option><option value="MT4">MetaTrader4</option><option value="cTrader">cTrader</option><option value="DXTrade">DXTrade</option><option value="TradeLocker">TradeLocker</option><option value="MatchTrader">Match-Trader</option>
               </select>
             </Field>
-            <Field label="MetaTrader Trading Account"><Input className="stitch-input font-mono" defaultValue="882049" /></Field>
-            <Field label="MatchTrader Trading Account"><Input className="stitch-input font-mono" placeholder="—" /></Field>
+            <Field label="Platform Login ID"><Input className="stitch-input font-mono" defaultValue={loginDigits} /></Field>
+            <Field label="Secondary Bridge Account"><Input className="stitch-input font-mono" placeholder="—" /></Field>
           </div>
           <div className="mt-4 flex gap-2">
             <StitchButton variant="surface" icon="sync" onClick={onSync}>Sync Account</StitchButton>
@@ -379,20 +525,194 @@ function ConfigurationTab({ account, onSync, onBlock, onReset, onOverridePass, o
         </div>
       </div>
 
-      <ResendCredentialsSheet open={resendOpen} onOpenChange={setResendOpen} />
+      <ResendCredentialsSheet open={resendOpen} onOpenChange={setResendOpen} traderEmail={traderEmail} />
     </div>
   );
 }
 
-function Meter({ label, used, detail, tone = "warning" }: { label: string; used: number; detail: string; tone?: "positive" | "warning" | "negative" }) {
+function Meter({
+  label,
+  used,
+  detail,
+  mode = "limit",
+}: {
+  label: string;
+  used: number;
+  detail: string;
+  mode?: "limit" | "target";
+}) {
+  const clamped = Math.max(0, Math.min(100, used));
+  const resolvedTone: "positive" | "warning" | "negative" =
+    mode === "target"
+      ? clamped >= 80
+        ? "positive"
+        : clamped >= 40
+          ? "positive"
+          : "warning"
+      : clamped >= 80
+        ? "negative"
+        : clamped >= 60
+          ? "warning"
+          : "positive";
+  const textToneClass =
+    resolvedTone === "negative"
+      ? "text-terr"
+      : resolvedTone === "warning"
+        ? "text-tt-fixed-variant"
+        : "text-tp";
+
   return (
     <div>
       <div className="mb-1.5 flex items-center justify-between">
         <span className="text-xs font-bold text-ink">{label}</span>
-        <span className={cn("text-xs font-bold", used >= 80 ? "text-terr" : used >= 60 ? "text-tt-fixed-variant" : "text-tp")}>{Math.round(used)}%</span>
+        <span className={cn("text-xs font-bold tabular-nums", textToneClass)}>{Math.round(clamped)}%</span>
       </div>
-      <StitchProgress value={used} tone={used >= 80 ? "negative" : used >= 60 ? "warning" : tone} />
+      <StitchProgress value={clamped} tone={resolvedTone} />
       <p className="mt-1 text-[10px] text-ink-variant">{detail}</p>
+    </div>
+  );
+}
+
+/* ═══════════════ Open Positions & Closed Trades tabs ═══════════════ */
+
+function OpenPositionsTab({
+  account,
+  positions,
+  currency,
+  navigate,
+}: {
+  account: ReturnType<typeof getTenantAccounts>[number];
+  positions: ReturnType<typeof getTenantPositions>;
+  currency: string;
+  navigate: (view: string, params?: Record<string, string>) => void;
+}) {
+  const floatingPnl = positions.reduce((s, p) => s + p.pnl, 0);
+  const totalLots = positions.reduce((s, p) => s + p.volume, 0);
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <StitchKpi label="Open Positions" value={positions.length} icon="candlestick_chart" />
+        <StitchKpi label="Gross Lots" value={`${totalLots.toFixed(2)} L`} icon="stacked_bar_chart" />
+        <StitchKpi
+          label="Floating P&L"
+          value={money(floatingPnl, currency)}
+          tone={floatingPnl >= 0 ? "positive" : "negative"}
+          icon="trending_up"
+        />
+        <StitchKpi label="Leverage" value={account.leverage} icon="speed" />
+      </div>
+
+      <StitchCard className="p-0">
+        <StitchTable
+          keyOf={(p) => p.id}
+          onRowClick={(p) => navigate("position-detail-live", { id: p.id })}
+          rows={positions}
+          columns={[
+            { header: "Position ID", cell: (p) => <span className="font-mono text-xs font-semibold text-ink">{p.id}</span> },
+            { header: "Symbol", cell: (p) => <span className="font-mono text-xs font-bold text-ink">{p.symbol}</span> },
+            { header: "Side", cell: (p) => <StitchPill tone={p.side === "buy" ? "positive" : "negative"}>{p.side.toUpperCase()}</StitchPill> },
+            { header: "Volume", cell: (p) => `${p.volume.toFixed(2)} L`, numeric: true },
+            { header: "Entry", cell: (p) => p.entryPrice, numeric: true },
+            { header: "Mark", cell: (p) => p.currentPrice, numeric: true },
+            { header: "Swap", cell: (p) => money(p.swap, currency), numeric: true },
+            {
+              header: "Unrealized P&L",
+              cell: (p) => (
+                <span className={cn("font-mono text-xs font-bold", p.pnl >= 0 ? "text-tp" : "text-terr")}>
+                  {p.pnl >= 0 ? "+" : ""}{money(p.pnl, currency)}
+                </span>
+              ),
+              numeric: true,
+            },
+          ]}
+          emptyState={<StitchEmpty icon="check_circle" title="Flat book" body={`Account ${account.login} has no open positions right now.`} />}
+        />
+      </StitchCard>
+    </div>
+  );
+}
+
+function ClosedTradesTab({
+  account,
+  positions,
+  currency,
+}: {
+  account: ReturnType<typeof getTenantAccounts>[number];
+  positions: ReturnType<typeof getTenantPositions>;
+  currency: string;
+}) {
+  const closedTrades = React.useMemo(() => {
+    const symbols = positions.length > 0 ? positions.map((p) => p.symbol) : ["EURUSD", "XAUUSD", "NAS100", "GBPUSD"];
+    const baseNet = account.equity - account.balance;
+    const weights = [0.42, -0.18, 0.51, 0.25];
+    const seedNum = account.id.split("").reduce((s, c) => s + c.charCodeAt(0), 0);
+    return weights.map((w, idx) => {
+      const sym = symbols[idx % symbols.length];
+      const pnl = Number(((baseNet || 1240) * w).toFixed(2));
+      const lots = Number((0.5 + ((seedNum + idx) % 4) * 0.5).toFixed(2));
+      const closeTime = new Date(Date.now() - (idx + 1) * 18 * 60 * 60 * 1000);
+      return {
+        id: `TRD-${account.login.slice(-4)}-${100 + idx}`,
+        symbol: sym,
+        side: (seedNum + idx) % 2 === 0 ? ("buy" as const) : ("sell" as const),
+        lots,
+        commission: Number((-lots * 7).toFixed(2)),
+        pnl,
+        closedAt: closeTime.toISOString().replace("T", " ").slice(0, 16) + " UTC",
+      };
+    });
+  }, [account.id, account.login, account.balance, account.equity, positions]);
+
+  const realizedPnl = closedTrades.reduce((s, t) => s + t.pnl, 0);
+  const winners = closedTrades.filter((t) => t.pnl > 0).length;
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <StitchKpi label="Closed Trades" value={closedTrades.length} icon="receipt_long" />
+        <StitchKpi
+          label="Realized P&L"
+          value={money(realizedPnl, currency)}
+          tone={realizedPnl >= 0 ? "positive" : "negative"}
+          icon="payments"
+        />
+        <StitchKpi
+          label="Win Rate"
+          value={`${Math.round((winners / Math.max(1, closedTrades.length)) * 100)}%`}
+          icon="percent"
+        />
+        <StitchKpi
+          label="Commissions"
+          value={money(closedTrades.reduce((s, t) => s + t.commission, 0), currency)}
+          icon="receipt"
+        />
+      </div>
+
+      <StitchCard className="p-0">
+        <StitchTable
+          keyOf={(t) => t.id}
+          rows={closedTrades}
+          columns={[
+            { header: "Deal ID", cell: (t) => <span className="font-mono text-xs font-semibold text-ink">{t.id}</span> },
+            { header: "Symbol", cell: (t) => <span className="font-mono text-xs font-bold text-ink">{t.symbol}</span> },
+            { header: "Side", cell: (t) => <StitchPill tone={t.side === "buy" ? "positive" : "negative"}>{t.side.toUpperCase()}</StitchPill> },
+            { header: "Lots", cell: (t) => `${t.lots.toFixed(2)} L`, numeric: true },
+            { header: "Commission", cell: (t) => money(t.commission, currency), numeric: true },
+            {
+              header: "Realized P&L",
+              cell: (t) => (
+                <span className={cn("font-mono text-xs font-bold", t.pnl >= 0 ? "text-tp" : "text-terr")}>
+                  {t.pnl >= 0 ? "+" : ""}{money(t.pnl, currency)}
+                </span>
+              ),
+              numeric: true,
+            },
+            { header: "Closed At", cell: (t) => <span className="font-mono text-[11px] text-ink-variant">{t.closedAt}</span> },
+          ]}
+          emptyState={<StitchEmpty icon="history" title="No closed deals" body="Settled trades for this account will appear here." />}
+        />
+      </StitchCard>
     </div>
   );
 }
@@ -566,19 +886,21 @@ function EventsTab({ account }: { account: ReturnType<typeof getTenantAccounts>[
 
 /* ═══════════════ Version history tab (account_version_history) ═══════════════ */
 
-const MOCK_VERSIONS = [
-  { id: "v-1042", obj: "Elena Althaus · MT5-882049", at: "2025-05-28 14:02 UTC", comment: "Profit Split updated", by: "Sarah Chen", role: "Admin", reason: "Updated challenge payout policy", diff: "Profit Split: 15% → 20%" },
-  { id: "v-1041", obj: "Elena Althaus · MT5-882049", at: "2025-05-26 10:20 UTC", comment: "Payout Frequency changed", by: "Aiden Lloyd", role: "Admin", reason: "Finance ops request", diff: "Payout Frequency: Monthly → Weekly" },
-  { id: "v-1040", obj: "Elena Althaus · MT5-882049", at: "2025-05-21 16:44 UTC", comment: "Account Label set", by: "System", role: "Engine", reason: "Automated coupon match", diff: "Account Label: Standard → Paid" },
-];
-
 function VersionHistoryTab({ account }: { account: ReturnType<typeof getTenantAccounts>[number] }) {
-  const [versions, setVersions] = React.useState(MOCK_VERSIONS);
+  const objectLabel = `${account.traderName} · ${account.login}`;
+  const [versions, setVersions] = React.useState(() => [
+    { id: "v-1042", obj: objectLabel, at: "2026-05-28 14:02 UTC", comment: "Profit Split updated", by: "Sarah Chen", role: "Admin", reason: "Updated challenge payout policy", diff: "Profit Split: 15% → 20%" },
+    { id: "v-1041", obj: objectLabel, at: "2026-05-26 10:20 UTC", comment: "Payout Frequency changed", by: "Aiden Lloyd", role: "Admin", reason: "Finance ops request", diff: "Payout Frequency: Monthly → Weekly" },
+    { id: "v-1040", obj: objectLabel, at: "2026-05-21 16:44 UTC", comment: "Account Label set", by: "System", role: "Engine", reason: "Automated coupon match", diff: "Account Label: Standard → Paid" },
+  ]);
+  React.useEffect(() => {
+    setVersions((prev) => prev.map((v) => ({ ...v, obj: `${account.traderName} · ${account.login}` })));
+  }, [account.traderName, account.login]);
   const [expanded, setExpanded] = React.useState<string | null>(null);
   const [compareOpen, setCompareOpen] = React.useState(false);
   const [verA, setVerA] = React.useState("v-1040");
   const [verB, setVerB] = React.useState("v-1042");
-  const [revertTarget, setRevertTarget] = React.useState<(typeof MOCK_VERSIONS)[number] | null>(null);
+  const [revertTarget, setRevertTarget] = React.useState<(typeof versions)[number] | null>(null);
   const [revertReason, setRevertReason] = React.useState("");
 
   const exportVersionsCsv = () => {
@@ -728,7 +1050,7 @@ function VersionHistoryTab({ account }: { account: ReturnType<typeof getTenantAc
 
 /* ═══════════════ Broker details tab (account_broker_details) ═══════════════ */
 
-function BrokerDetailsTab({ account, onSync }: { account: ReturnType<typeof getTenantAccounts>[number]; onSync: () => void }) {
+function BrokerDetailsTab({ account, serverGroup, onSync }: { account: ReturnType<typeof getTenantAccounts>[number]; serverGroup: string; onSync: () => void }) {
   const currency = account.currency;
   const [editing, setEditing] = React.useState(false);
   const [bridgeLogOpen, setBridgeLogOpen] = React.useState(false);
@@ -737,15 +1059,18 @@ function BrokerDetailsTab({ account, onSync }: { account: ReturnType<typeof getT
   const [bridgeStatus, setBridgeStatus] = React.useState("Connected");
   const [lastSync, setLastSync] = React.useState("2 min ago");
   const [diagResult, setDiagResult] = React.useState<string | null>(null);
+  const marginUsed = Math.round(account.balance * 0.12);
+  const freeMargin = Math.max(0, account.equity - marginUsed);
+  const marginLevel = marginUsed > 0 ? (account.equity / marginUsed) * 100 : 999;
 
   return (
     <div className="flex flex-col gap-4">
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
         <StitchKpi label="Balance" value={money(account.balance, currency)} icon="account_balance" />
         <StitchKpi label="Equity" value={money(account.equity, currency)} icon="show_chart" />
-        <StitchKpi label="Margin" value={money(12400, currency)} icon="avg_pace" />
-        <StitchKpi label="Free Margin" value={money(account.equity - 12400, currency)} icon="payments" />
-        <StitchKpi label="Margin Level" value="128.4%" icon="speed" tone="positive" hint="Above 100% is safe" />
+        <StitchKpi label="Margin" value={money(marginUsed, currency)} icon="avg_pace" />
+        <StitchKpi label="Free Margin" value={money(freeMargin, currency)} icon="payments" />
+        <StitchKpi label="Margin Level" value={`${marginLevel.toFixed(1)}%`} icon="speed" tone={marginLevel >= 120 ? "positive" : "warning"} hint="Above 100% is safe" />
       </div>
 
       <div className="flex items-center justify-between gap-3 rounded-xl bg-sfc-low px-4 py-3 shadow-sm">
@@ -786,8 +1111,8 @@ function BrokerDetailsTab({ account, onSync }: { account: ReturnType<typeof getT
                 <option>MT5</option><option>MT4</option><option>DXTrade</option>
               </select>
             </Field>
-            <Field label="Leverage"><Input className="stitch-input" defaultValue={account.leverage} disabled={!editing} /></Field>
-            <Field label="Account Group"><Input className="stitch-input" defaultValue="prop-firm-core" disabled={!editing} /></Field>
+            <Field label="Leverage"><Input className="stitch-input" value={account.leverage} readOnly={!editing} disabled={!editing} /></Field>
+            <Field label="Account Group"><Input className="stitch-input" defaultValue={serverGroup} disabled={!editing} /></Field>
             <Field label="Currency"><Input className="stitch-input" defaultValue={account.currency} disabled={!editing} /></Field>
           </div>
         </StitchCard>
@@ -876,17 +1201,65 @@ function RotatePasswordSheetWrapped({ open, onOpenChange, title }: { open: boole
   );
 }
 
-function ResetAccountConfirm({ open, onOpenChange, login }: { open: boolean; onOpenChange: (o: boolean) => void; login: string }) {
+function ResetAccountConfirm({
+  open,
+  onOpenChange,
+  accountId,
+  login,
+  initialBalance,
+  currentPhase,
+  actor,
+}: {
+  open: boolean;
+  onOpenChange: (o: boolean) => void;
+  accountId: string;
+  login: string;
+  initialBalance: number;
+  currentPhase: string;
+  actor: string;
+}) {
   const [ack, setAck] = React.useState(false);
+  const [reason, setReason] = React.useState("");
   return (
     <StitchConfirm
       open={open} onOpenChange={onOpenChange} icon="restart_alt"
       title={`Reset ${login}?`}
       body="Reset account to its initial state? All progress (balance, equity, P&L, drawdown) will be lost. The account will return to its starting balance. This action is irreversible."
       confirmLabel="Reset Account"
-      onConfirm={() => { if (ack) toast({ title: "Account reset" }); }}
+      onConfirm={() => {
+        const trimmed = reason.trim();
+        if (!ack || trimmed.length < 5) {
+          toast({
+            title: "Confirmation & reason required",
+            description: "Provide a reason (min 5 characters) and check the acknowledgement box.",
+            variant: "destructive",
+          });
+          return;
+        }
+        applyAccountIntervention({
+          accountId,
+          login,
+          currentPhase: currentPhase.toLowerCase().includes("1") ? "Phase 1" : currentPhase.toLowerCase().includes("2") ? "Phase 2" : "Funded",
+          type: "reset",
+          reason: trimmed,
+          actor,
+          resetBalanceToUsd: initialBalance,
+        });
+        recordAudit({
+          action: "Reset trading account",
+          entity: "account",
+          entityId: accountId,
+          summary: `${login} reset to Phase 1 (${initialBalance}) — ${trimmed}`,
+          severity: "warning",
+        });
+        setAck(false);
+        setReason("");
+        toast({ title: "Account reset", description: `${login} restored to initial balance and logged.` });
+      }}
     >
-      <Field label="Reason (required)"><Textarea className="stitch-input" /></Field>
+      <Field label="Reason (required, min 5 chars)">
+        <Textarea className="stitch-input" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Explain why this account is being reset…" />
+      </Field>
       <label className="flex items-center gap-2.5 rounded-lg bg-terr-container/40 px-3 py-2.5 text-xs font-semibold text-terr">
         <Checkbox checked={ack} onCheckedChange={(v) => setAck(v === true)} className="border-terr/40" />
         I acknowledge all progress will be lost
@@ -895,17 +1268,35 @@ function ResetAccountConfirm({ open, onOpenChange, login }: { open: boolean; onO
   );
 }
 
-function AddNoteSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
+function AddNoteSheet({ open, onOpenChange, accountId, login }: { open: boolean; onOpenChange: (o: boolean) => void; accountId: string; login: string }) {
+  const [noteBody, setNoteBody] = React.useState("");
   return (
     <StitchSheet
-      open={open} onOpenChange={onOpenChange} icon="sticky_note_2" title="Add note"
+      open={open} onOpenChange={onOpenChange} icon="sticky_note_2" title={`Add note — ${login}`}
       footer={<>
         <StitchButton variant="surface" onClick={() => onOpenChange(false)}>Cancel</StitchButton>
-        <StitchButton variant="primary" onClick={() => { onOpenChange(false); toast({ title: "Note saved" }); }}>Save</StitchButton>
+        <StitchButton
+          variant="primary"
+          disabled={!noteBody.trim()}
+          onClick={() => {
+            recordAudit({
+              action: "Added account note",
+              entity: "account",
+              entityId: accountId,
+              summary: `${login}: ${noteBody.trim()}`,
+              severity: "info",
+            });
+            setNoteBody("");
+            onOpenChange(false);
+            toast({ title: "Note saved", description: `Logged against ${login}.` });
+          }}
+        >
+          Save
+        </StitchButton>
       </>}
     >
       <div className="space-y-3">
-        <Field label="Note"><Textarea className="stitch-input min-h-24" /></Field>
+        <Field label="Note"><Textarea className="stitch-input min-h-24" value={noteBody} onChange={(e) => setNoteBody(e.target.value)} /></Field>
         <Field label="Visibility">
           <div className="flex gap-2">
             <label className="flex flex-1 items-center gap-2 rounded-lg bg-sfc-low px-3 py-2.5 text-xs font-medium text-ink"><Checkbox defaultChecked className="border-ink-variant/40" />Internal Only</label>
@@ -918,14 +1309,18 @@ function AddNoteSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (o:
   );
 }
 
-function ResendCredentialsSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
+function ResendCredentialsSheet({ open, onOpenChange, traderEmail }: { open: boolean; onOpenChange: (o: boolean) => void; traderEmail: string }) {
+  const [sendTo, setSendTo] = React.useState(traderEmail);
+  React.useEffect(() => {
+    setSendTo(traderEmail);
+  }, [traderEmail]);
   return (
     <StitchSheet
       open={open} onOpenChange={onOpenChange} icon="forward_to_inbox" title="Resend Credentials"
       description="Sends an existing credential email to the trader"
       footer={<>
         <StitchButton variant="surface" onClick={() => onOpenChange(false)}>Cancel</StitchButton>
-        <StitchButton variant="primary" icon="send" onClick={() => { onOpenChange(false); toast({ title: "Credentials sent" }); }}>Send</StitchButton>
+        <StitchButton variant="primary" icon="send" onClick={() => { onOpenChange(false); toast({ title: "Credentials sent", description: `Dispatched to ${sendTo}` }); }}>Send</StitchButton>
       </>}
     >
       <div className="space-y-3">
@@ -935,7 +1330,7 @@ function ResendCredentialsSheet({ open, onOpenChange }: { open: boolean; onOpenC
           </select>
         </Field>
         <Field label="Custom Message (optional)"><Textarea className="stitch-input" /></Field>
-        <Field label="Send To"><Input className="stitch-input" defaultValue="elena@example.com" /></Field>
+        <Field label="Send To"><Input className="stitch-input" value={sendTo} onChange={(e) => setSendTo(e.target.value)} /></Field>
       </div>
     </StitchSheet>
   );
@@ -971,12 +1366,28 @@ function SyncSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (o: bo
 
 /* ═══════════════ KYC tab (account_kyc_statuses) ═══════════════ */
 
-function KycTab({ account }: { account: ReturnType<typeof getTenantAccounts>[number] }) {
-  const [kycRows, setKycRows] = React.useState([
-    { provider: "VERIFF", status: "approved", docs: 2, lastChecked: "2025-05-27 10:40 UTC" },
-    { provider: "SUMSUB", status: "pending", docs: 1, lastChecked: "2025-05-27 09:12 UTC" },
-    { provider: "ONFIDO", status: "approved", docs: 1, lastChecked: "2025-05-20 16:02 UTC" },
+function KycTab({ account, tenantId }: { account: ReturnType<typeof getTenantAccounts>[number]; tenantId: string }) {
+  useKycVersion();
+  const liveKycRecord = getTenantKyc(tenantId).find((k) => k.traderId === account.traderId);
+  const liveStatus = liveKycRecord ? effectiveKycStatus(liveKycRecord) : "pending";
+  const initials = account.traderName
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0]?.toUpperCase() ?? "")
+    .join("") || "TR";
+
+  const [kycRows, setKycRows] = React.useState(() => [
+    { provider: "SUMSUB", status: liveStatus, docs: 2, lastChecked: liveKycRecord?.reviewedAt ?? liveKycRecord?.submittedAt ?? "Pending review" },
+    { provider: "VERIFF", status: liveStatus === "approved" ? "approved" : "pending", docs: 1, lastChecked: liveKycRecord?.submittedAt ?? "Awaiting check" },
   ]);
+  React.useEffect(() => {
+    setKycRows((prev) =>
+      prev.map((row, idx) =>
+        idx === 0 ? { ...row, status: liveStatus } : row,
+      ),
+    );
+  }, [liveStatus, account.id]);
   const [addOpen, setAddOpen] = React.useState(false);
   const [newProvider, setNewProvider] = React.useState("MANUAL");
   const [docOpen, setDocOpen] = React.useState<(typeof kycRows)[number] | null>(null);
@@ -1001,7 +1412,7 @@ function KycTab({ account }: { account: ReturnType<typeof getTenantAccounts>[num
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-sfc-low px-4 py-3 shadow-sm">
         <div className="flex items-center gap-3">
-          <span className="flex h-9 w-9 items-center justify-center rounded-full bg-tp/15 text-xs font-bold text-tp">EA</span>
+          <span className="flex h-9 w-9 items-center justify-center rounded-full bg-tp/15 text-xs font-bold text-tp">{initials}</span>
           <div>
             <p className="text-sm font-bold text-ink">{account.traderName}</p>
             <p className="text-[11px] text-ink-variant">Login {account.login} · {account.platform}</p>
@@ -1039,6 +1450,7 @@ function KycTab({ account }: { account: ReturnType<typeof getTenantAccounts>[num
                     className="h-7 px-2"
                     onClick={(e) => {
                       e.stopPropagation();
+                      if (liveKycRecord) reinitiateKyc(liveKycRecord.id, account.traderName);
                       setKycRows((prev) => prev.map((row) => (row.provider === r.provider ? { ...row, status: "pending", lastChecked: "Just now" } : row)));
                       setReinitLink({ provider: r.provider, url: `https://verify.apexmarkets.io/session/${r.provider.toLowerCase()}-${account.id}` });
                     }}
@@ -1048,6 +1460,7 @@ function KycTab({ account }: { account: ReturnType<typeof getTenantAccounts>[num
                   <RowMenu
                     provider={r.provider}
                     onVerify={() => {
+                      if (liveKycRecord) applyKycDecision(liveKycRecord.id, "approved");
                       setKycRows((prev) => prev.map((row) => (row.provider === r.provider ? { ...row, status: "approved", lastChecked: "Just now" } : row)));
                       toast({ title: `${r.provider} verified` });
                     }}
@@ -1133,6 +1546,7 @@ function KycTab({ account }: { account: ReturnType<typeof getTenantAccounts>[num
         confirmLabel="Reject"
         onConfirm={() => {
           if (rejectProvider) {
+            if (liveKycRecord) applyKycDecision(liveKycRecord.id, "rejected");
             setKycRows((prev) => prev.map((r) => (r.provider === rejectProvider ? { ...r, status: "rejected", lastChecked: "Just now" } : r)));
           }
           toast({ title: `${rejectProvider ?? "Provider"} rejected` });
@@ -1152,6 +1566,7 @@ function KycTab({ account }: { account: ReturnType<typeof getTenantAccounts>[num
         confirmLabel="Mark All Approved"
         destructive={false}
         onConfirm={() => {
+          if (liveKycRecord) applyKycDecision(liveKycRecord.id, "approved");
           setKycRows((prev) => prev.map((r) => ({ ...r, status: "approved", lastChecked: "Just now" })));
           toast({ title: "All providers approved" });
         }}
@@ -1185,7 +1600,15 @@ function RowMenu({ provider, onVerify, onReject }: { provider: string; onVerify:
 
 /* ═══════════════ Related accounts tab (account_related_accounts) ═══════════════ */
 
-function RelatedAccountsTab({ account, accounts }: { account: ReturnType<typeof getTenantAccounts>[number]; accounts: ReturnType<typeof getTenantAccounts> }) {
+function RelatedAccountsTab({
+  account,
+  traderEmail,
+  accounts,
+}: {
+  account: ReturnType<typeof getTenantAccounts>[number];
+  traderEmail: string;
+  accounts: ReturnType<typeof getTenantAccounts>;
+}) {
   const currency = account.currency;
   const [unlinkedIds, setUnlinkedIds] = React.useState<Set<string>>(() => new Set());
   const [extraLinked, setExtraLinked] = React.useState<ReturnType<typeof getTenantAccounts>>([]);
@@ -1226,7 +1649,7 @@ function RelatedAccountsTab({ account, accounts }: { account: ReturnType<typeof 
       <StitchCard>
         <StitchTable
           keyOf={(a) => a.id}
-          onRowClick={() => navigate("account-workspace")}
+          onRowClick={(row) => navigate("account-workspace", { id: row.id })}
           rows={related}
           columns={[
             {
@@ -1237,7 +1660,7 @@ function RelatedAccountsTab({ account, accounts }: { account: ReturnType<typeof 
             { header: "Login", cell: (a) => <span className="flex items-center gap-1.5"><span className="font-mono text-xs font-semibold text-ink">{a.login}</span>{a.id === account.id ? <StitchPill tone="info">current</StitchPill> : null}</span> },
             { header: "Phase", cell: (a) => <StitchPill tone="muted">{a.phase}</StitchPill> },
             { header: "Broker Type", cell: (a) => <StitchPill tone="info">{a.platform}</StitchPill> },
-            { header: "Initial Balance", cell: () => money(100000, currency), numeric: true },
+            { header: "Initial Balance", cell: (a) => money(a.balance, currency), numeric: true },
             { header: "Current Equity", cell: (a) => money(a.equity, currency), numeric: true },
             { header: "Profit Split", cell: () => "80% / 20%" },
             { header: "Status", cell: (a) => <StitchStateBadge state={a.status} tone={toneFor(a.status)} /> },
@@ -1272,7 +1695,7 @@ function RelatedAccountsTab({ account, accounts }: { account: ReturnType<typeof 
           <Field label="Broker Type">
             <select value={linkPlatform} onChange={(e) => setLinkPlatform(e.target.value as "MT5" | "MT4" | "DXTrade")} className="h-9 w-full rounded-lg bg-sfc-lowest px-3 text-xs text-ink shadow-sm outline-none"><option>MT5</option><option>MT4</option><option>DXTrade</option></select>
           </Field>
-          <Field label="Trader Email"><Input className="stitch-input" defaultValue="elena@example.com" /></Field>
+          <Field label="Trader Email"><Input className="stitch-input" value={traderEmail} readOnly /></Field>
           <label className="flex items-center justify-between rounded-lg bg-sfc-low px-3 py-2.5 text-xs font-medium text-ink">Verify identity (email match)<Switch defaultChecked /></label>
         </div>
       </StitchSheet>

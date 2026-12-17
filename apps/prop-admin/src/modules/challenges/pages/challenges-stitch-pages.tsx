@@ -770,7 +770,59 @@ export function ChallengeWizardStitchPage() {
   const updateRow = <T extends { id: string }>(rows: T[], id: string, patch: Partial<T>, set: (v: T[]) => void) =>
     set(rows.map((r) => (r.id === id ? { ...r, ...patch } : r)));
 
+  const handleChallengeTypeChange = (nextType: "1-step" | "2-step" | "3-step" | "instant") => {
+    setChallengeType(nextType);
+    if (nextType === "1-step") {
+      setPhases([
+        { id: "p1", label: "Phase 1 (Evaluation)", target: 10, daily: 4, overall: 6, minDays: 3, timeLimited: false },
+      ]);
+    } else if (nextType === "2-step") {
+      setPhases([
+        { id: "p1", label: "Phase 1", target: 8, daily: 5, overall: 10, minDays: 5, timeLimited: true },
+        { id: "p2", label: "Phase 2", target: 5, daily: 5, overall: 10, minDays: 5, timeLimited: true },
+      ]);
+    } else if (nextType === "3-step") {
+      setPhases([
+        { id: "p1", label: "Phase 1", target: 6, daily: 4, overall: 8, minDays: 5, timeLimited: true },
+        { id: "p2", label: "Phase 2", target: 6, daily: 4, overall: 8, minDays: 5, timeLimited: true },
+        { id: "p3", label: "Phase 3", target: 6, daily: 4, overall: 8, minDays: 5, timeLimited: true },
+      ]);
+    } else {
+      setPhases([
+        { id: "p1", label: "Instant Funded", target: 0, daily: 4, overall: 6, minDays: 0, timeLimited: false },
+      ]);
+    }
+  };
+
+  const stepValidationError = React.useMemo(() => {
+    if (step === 0) {
+      if (!challengeName.trim()) return "Challenge name is required.";
+      if (description.trim().length < 8) return "Add a brief description (at least 8 characters).";
+    }
+    if (step === 1) {
+      if (sizes.length === 0) return "Add at least one account size tier.";
+      if (sizes.some((s) => s.size <= 0 || s.price <= 0 || s.split <= 0 || s.split > 100)) {
+        return "Every size tier must have positive size, price, and split (1–100%).";
+      }
+    }
+    if (step === 2) {
+      if (phases.length === 0) return "Configure at least one phase.";
+      if (phases.some((p) => p.daily <= 0 || p.overall <= 0 || p.daily > p.overall)) {
+        return "Daily loss must be positive and cannot exceed max overall drawdown.";
+      }
+    }
+    return null;
+  }, [step, challengeName, description, sizes, phases]);
+
   const handlePublish = () => {
+    if (!challengeName.trim() || sizes.length === 0 || phases.length === 0) {
+      toast({
+        title: "Incomplete challenge configuration",
+        description: "Complete required name, sizes, and phase rules before publishing.",
+        variant: "destructive",
+      });
+      return;
+    }
     const saved = publishChallengeTemplate({
       name: challengeName.trim() || "Untitled Challenge",
       description: description.trim(),
@@ -881,7 +933,7 @@ export function ChallengeWizardStitchPage() {
                 <Select_
                   value={challengeType}
                   onChange={(e) =>
-                    setChallengeType(e.target.value as "1-step" | "2-step" | "3-step" | "instant")
+                    handleChallengeTypeChange(e.target.value as "1-step" | "2-step" | "3-step" | "instant")
                   }
                 >
                   <option value="1-step">1-step</option>
@@ -1008,9 +1060,8 @@ export function ChallengeWizardStitchPage() {
               ))}
             </div>
 
-            {/* Embedded What-If Drawdown Stress-Tester synced to Phase 1 */}
+            {/* Embedded What-If Drawdown Stress-Tester synced to Phase 1 without resetting rows on input change */}
             <DrawdownStressTester
-              key={`${primarySize}-${primaryPhase.daily}-${primaryPhase.overall}-${primaryPhase.target}`}
               initialStartingBalance={primarySize}
               initialDailyLossPct={primaryPhase.daily}
               initialMaxDrawdownPct={primaryPhase.overall}
@@ -1185,11 +1236,17 @@ export function ChallengeWizardStitchPage() {
       </StitchCard>
       </div>
 
+      {stepValidationError ? (
+        <p role="alert" className="rounded-xl border border-terr/30 bg-terr-container/30 px-4 py-2 text-xs font-semibold text-terr">
+          {stepValidationError}
+        </p>
+      ) : null}
+
       <div className="flex items-center justify-between rounded-xl bg-sfc-low px-4 py-3 shadow-sm">
         <StitchButton variant="ghost" icon="arrow_back" disabled={step === 0} onClick={() => setStep((s) => Math.max(0, s - 1))}>Back</StitchButton>
         <span className="text-xs font-semibold text-ink-variant">Step {step + 1} of {STEPS.length}</span>
-        {step < STEPS.length - 1 ? <StitchButton variant="primary" onClick={() => setStep((s) => Math.min(STEPS.length - 1, s + 1))}>Next</StitchButton>
-          : <StitchButton variant="primary" icon="publish" onClick={handlePublish}>Publish Template</StitchButton>}
+        {step < STEPS.length - 1 ? <StitchButton variant="primary" disabled={Boolean(stepValidationError)} onClick={() => setStep((s) => Math.min(STEPS.length - 1, s + 1))}>Next</StitchButton>
+          : <StitchButton variant="primary" icon="publish" disabled={Boolean(stepValidationError)} onClick={handlePublish}>Publish Template</StitchButton>}
       </div>
 
       {/* Trader preview sheet — reflects live controlled wizard state */}
@@ -1391,6 +1448,12 @@ function RuleSimulatorSheet({
   const [maxDd, setMaxDd] = React.useState(10);
   const [timeLimit, setTimeLimit] = React.useState(30);
   const [cohort, setCohort] = React.useState(200);
+  // Institutional unit-economics parameters (per 100 attempts)
+  const [entryFeeUsd, setEntryFeeUsd] = React.useState(500);
+  const [fundedPayoutRatePct, setFundedPayoutRatePct] = React.useState(35);
+  const [avgFundedPayoutUsd, setAvgFundedPayoutUsd] = React.useState(3200);
+  const [affiliateDragPct, setAffiliateDragPct] = React.useState(12);
+  const [pspDragPct, setPspDragPct] = React.useState(3.5);
 
   const result = React.useMemo(
     () =>
@@ -1409,32 +1472,34 @@ function RuleSimulatorSheet({
   const maxBucket = Math.max(1, ...result.distribution.map((b) => b.count));
   const failTotal = Math.max(1, result.failed);
 
-  // Pass-rate guidance bands — challenge industry heuristics for a
-  // healthy funnel (most attempts fail; too-high = rules too loose).
+  // Pass-rate guidance bands — industry heuristics (8–18% realistic target band)
   const verdict =
     result.passRatePct < 5
       ? { label: "Very hard", tone: "text-terr", note: "Under 5% pass — most buyers never reach payout and won't retry." }
-      : result.passRatePct < 12
-        ? { label: "Standard", tone: "text-tp", note: "5–12% pass — the typical prop-firm band; conversion and payout costs stay balanced." }
+      : result.passRatePct <= 18
+        ? { label: "Healthy Band (8–18%)", tone: "text-tp", note: "Balanced prop-firm funnel — fee intake covers funded payouts & acquisition drag." }
         : result.passRatePct < 25
-          ? { label: "Lenient", tone: "text-tt", note: "12–25% pass — expect heavier payout load; consider tightening drawdown or target." }
-          : { label: "Too easy", tone: "text-terr", note: "Above 25% pass — the challenge won't screen risk effectively at these rules." };
+          ? { label: "Lenient", tone: "text-tt", note: "18–25% pass — monitor payout liability closely; consider tightening drawdown." }
+          : { label: "Too easy", tone: "text-terr", note: "Above 25% pass — risk screening is too loose; unit margin degrades." };
 
-  // Enhanced projections (audit #9) — project firm economics from pass rate
-  const avgAccountSize = 100000; // $100K typical challenge
-  const avgPayoutSplit = 80; // 80% to trader
-  const projectedPassers = Math.round((result.passRatePct / 100) * cohort);
-  const projectedPayoutCost = projectedPassers * avgAccountSize * (avgPayoutSplit / 100);
-  const projectedRevenue = cohort * avgAccountSize * 0.05; // 5% entry fee assumption
-  const projectedNetMargin = projectedRevenue - projectedPayoutCost;
-  const marginPct = projectedRevenue > 0 ? Math.round((projectedNetMargin / projectedRevenue) * 100) : 0;
+  // Realistic Unit Economics & Break-Even Calculator (normalized per 100 attempts)
+  const grossFeePer100 = 100 * Math.max(0, entryFeeUsd);
+  const acquisitionDragPer100 = grossFeePer100 * ((Math.max(0, affiliateDragPct) + Math.max(0, pspDragPct)) / 100);
+  const netFeePer100 = grossFeePer100 - acquisitionDragPer100;
+  const expectedPassersPer100 = result.passRatePct; // out of 100
+  const expectedFundedPayoutCostPer100 =
+    expectedPassersPer100 * (Math.max(0, fundedPayoutRatePct) / 100) * Math.max(0, avgFundedPayoutUsd);
+  const netMarginPer100 = netFeePer100 - expectedFundedPayoutCostPer100;
+  const marginPct = grossFeePer100 > 0 ? Math.round((netMarginPer100 / grossFeePer100) * 100) : 0;
+  const costPerPasser = (Math.max(0, fundedPayoutRatePct) / 100) * Math.max(0, avgFundedPayoutUsd);
+  const breakEvenPassRatePct = costPerPasser > 0 ? Math.min(100, (netFeePer100 / costPerPasser)) : 100;
 
   // Scenario presets for quick comparison
   const scenarios = [
-    { name: "Current", profitTarget, dailyDd, maxDd, timeLimit },
     { name: "Conservative", profitTarget: 8, dailyDd: 4, maxDd: 8, timeLimit: 30 },
+    { name: "Standard 2-Step", profitTarget: 10, dailyDd: 5, maxDd: 10, timeLimit: 30 },
     { name: "Aggressive", profitTarget: 12, dailyDd: 6, maxDd: 12, timeLimit: 45 },
-    { name: "Scalper", profitTarget: 5, dailyDd: 3, maxDd: 5, timeLimit: 15 },
+    { name: "Scalper", profitTarget: 6, dailyDd: 3, maxDd: 6, timeLimit: 20 },
   ];
 
   return (
@@ -1516,6 +1581,80 @@ function RuleSimulatorSheet({
               <div className="flex justify-between"><dt className="text-ink-variant">Median final equity</dt><dd className={cn("font-bold tabular-nums", result.medianFinalEquityPct >= 0 ? "text-tp" : "text-terr")}>{result.medianFinalEquityPct >= 0 ? "+" : ""}{result.medianFinalEquityPct}%</dd></div>
               <div className="flex justify-between"><dt className="text-ink-variant">Passed / failed</dt><dd className="font-bold tabular-nums text-ink">{result.passed} / {result.failed}</dd></div>
             </dl>
+          </div>
+        </div>
+
+        {/* Quick Scenario Presets */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="text-[10px] font-bold uppercase tracking-wide text-ink-variant">Presets:</span>
+          {scenarios.map((sc) => (
+            <StitchButton
+              key={sc.name}
+              variant="surface"
+              className="h-7 px-2.5 text-[11px]"
+              onClick={() => {
+                setProfitTarget(sc.profitTarget);
+                setDailyDd(sc.dailyDd);
+                setMaxDd(sc.maxDd);
+                setTimeLimit(sc.timeLimit);
+              }}
+            >
+              {sc.name} ({sc.profitTarget}% / {sc.dailyDd}%)
+            </StitchButton>
+          ))}
+        </div>
+
+        {/* Unit Economics & Break-Even Calculator (per 100 attempts) */}
+        <div className="rounded-xl border border-outline-variant/60 bg-sfc p-3.5 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="text-[10px] font-bold uppercase tracking-wide text-ink-variant">
+                Unit Economics &amp; Break-Even Calculator (per 100 attempts)
+              </p>
+              <p className="text-[11px] text-ink-variant">
+                Models realistic fee intake minus affiliate &amp; PSP drag vs expected funded payout liability.
+              </p>
+            </div>
+            <StitchPill tone={netMarginPer100 >= 0 ? "positive" : "negative"}>
+              {marginPct}% net margin · Break-even ≤ {breakEvenPassRatePct.toFixed(1)}% pass
+            </StitchPill>
+          </div>
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-5">
+            <Field label="Entry Fee ($)">
+              <Input className="stitch-input h-8 font-mono text-xs" type="number" min={50} value={entryFeeUsd} onChange={(e) => setEntryFeeUsd(Number(e.target.value) || 0)} />
+            </Field>
+            <Field label="Funded Payout %">
+              <Input className="stitch-input h-8 font-mono text-xs" type="number" min={0} max={100} value={fundedPayoutRatePct} onChange={(e) => setFundedPayoutRatePct(Number(e.target.value) || 0)} />
+            </Field>
+            <Field label="Avg Payout ($)">
+              <Input className="stitch-input h-8 font-mono text-xs" type="number" min={0} value={avgFundedPayoutUsd} onChange={(e) => setAvgFundedPayoutUsd(Number(e.target.value) || 0)} />
+            </Field>
+            <Field label="Affiliate Drag %">
+              <Input className="stitch-input h-8 font-mono text-xs" type="number" min={0} max={50} value={affiliateDragPct} onChange={(e) => setAffiliateDragPct(Number(e.target.value) || 0)} />
+            </Field>
+            <Field label="PSP Fee Drag %">
+              <Input className="stitch-input h-8 font-mono text-xs" type="number" step="0.5" min={0} max={15} value={pspDragPct} onChange={(e) => setPspDragPct(Number(e.target.value) || 0)} />
+            </Field>
+          </div>
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 text-xs">
+            <div className="rounded-lg bg-sfc-low p-2.5">
+              <p className="text-[10px] text-ink-variant">Gross Fee Intake / 100</p>
+              <p className="mt-0.5 font-mono font-bold text-ink">{money(grossFeePer100)}</p>
+            </div>
+            <div className="rounded-lg bg-sfc-low p-2.5">
+              <p className="text-[10px] text-ink-variant">Affil + PSP Drag / 100</p>
+              <p className="mt-0.5 font-mono font-bold text-tt">-{money(acquisitionDragPer100)}</p>
+            </div>
+            <div className="rounded-lg bg-sfc-low p-2.5">
+              <p className="text-[10px] text-ink-variant">Est. Payout Cost / 100</p>
+              <p className="mt-0.5 font-mono font-bold text-terr">-{money(expectedFundedPayoutCostPer100)}</p>
+            </div>
+            <div className="rounded-lg bg-sfc-low p-2.5">
+              <p className="text-[10px] text-ink-variant">Net Margin / 100</p>
+              <p className={cn("mt-0.5 font-mono font-bold", netMarginPer100 >= 0 ? "text-tp" : "text-terr")}>
+                {netMarginPer100 >= 0 ? "+" : ""}{money(netMarginPer100)}
+              </p>
+            </div>
           </div>
         </div>
 

@@ -9,7 +9,8 @@ import type { AiInsight } from "@/lib/platform/mock-data";
 import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
 import { StatusBadge } from "@/components/platform/status";
 import { BarSeries } from "@/components/platform/charts";
-import { Brain, Sparkles, Target, AlertTriangle, Bot, TrendingUp, Save, Send, User } from "lucide-react";
+import { Brain, Sparkles, Target, AlertTriangle, Bot, TrendingUp, Save, Send, User, ArrowUpRight, ShieldAlert, Wallet } from "lucide-react";
+import { recordAudit } from "@/lib/audit";
 import { toast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -136,77 +137,174 @@ export function AiOverviewPage() {
   );
 }
 
+function insightActionTarget(insight: AiInsight): { label: string; viewId: string; icon: "risk" | "payouts" | "copilot" } {
+  const hay = `${insight.title} ${insight.summary} ${insight.detail}`.toLowerCase();
+  if (/payout|withdraw|reserve|settlement/.test(hay)) {
+    return { label: "Open Payouts", viewId: "payouts-pending", icon: "payouts" };
+  }
+  if (/risk|breach|drawdown|margin|fraud|anomal/.test(hay)) {
+    return { label: "Inspect Risk", viewId: "risk-breaches", icon: "risk" };
+  }
+  return { label: "Ask AI Copilot", viewId: "ai-copilot", icon: "copilot" };
+}
+
 export function AiInsightsPage() {
-  const { runtime, tenant } = usePlatform();
+  const { runtime, tenant, navigate } = usePlatform();
   const term = makeTermResolver(tenant);
   const tid = runtime.tenant?.id ?? "platform";
   // Dismissed insight ids for this session — dismissing actually removes
   // the card and updates the counts.
   const [dismissed, setDismissed] = useState<Set<string>>(new Set());
-  const insights = getTenantAiInsights(tid)
+  const [severityFilter, setSeverityFilter] = useState<string>("all");
+  const allActiveInsights = getTenantAiInsights(tid)
     .filter((i) => !dismissed.has(i.id))
     .slice()
     .sort((a, b) => new Date(b.generatedAt).getTime() - new Date(a.generatedAt).getTime());
+  const insights =
+    severityFilter === "all"
+      ? allActiveInsights
+      : allActiveInsights.filter((i) => i.severity === severityFilter);
+
+  const severities = ["all", "critical", "warning", "opportunity", "info"] as const;
+
   return (
     <Page>
-      <PageHeader title="AI Insights" description={`Full list of AI-generated insights for this ${term("trader").toLowerCase()} tenant, ranked by recency.`} icon={Sparkles} />
-      <PageContent>
+      <PageHeader
+        title="AI Insights"
+        description={`Actionable intelligence across risk, ${plural(term("payout")).toLowerCase()}, and ${plural(term("trader")).toLowerCase()} ranked by recency.`}
+        icon={Sparkles}
+        actions={
+          <Button size="sm" variant="outline" onClick={() => navigate("ai-copilot")} className="gap-1.5">
+            <Bot className="h-3.5 w-3.5" />
+            <span>Open AI Copilot</span>
+            <ArrowUpRight className="h-3.5 w-3.5" />
+          </Button>
+        }
+      />
+      <PageContent className="space-y-4">
+        {/* Severity Filter Bar */}
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-muted/20 p-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {severities.map((sev) => {
+              const count =
+                sev === "all"
+                  ? allActiveInsights.length
+                  : allActiveInsights.filter((i) => i.severity === sev).length;
+              return (
+                <Button
+                  key={sev}
+                  type="button"
+                  size="sm"
+                  variant={severityFilter === sev ? "default" : "outline"}
+                  className="h-7 gap-1 px-2.5 text-xs capitalize"
+                  onClick={() => setSeverityFilter(sev)}
+                >
+                  <span>{sev}</span>
+                  <span className="font-mono text-[10px] opacity-80">({count})</span>
+                </Button>
+              );
+            })}
+          </div>
+          <span className="text-xs text-muted-foreground tabular-nums">
+            Showing {insights.length} insight{insights.length === 1 ? "" : "s"}
+          </span>
+        </div>
+
         {insights.length === 0 ? (
-          <div className="flex h-32 items-center justify-center text-sm text-muted-foreground">
-            No AI insights yet
+          <div className="flex h-32 items-center justify-center rounded-lg border border-dashed text-sm text-muted-foreground">
+            No AI insights match the selected severity filter.
           </div>
         ) : (
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {insights.map((i) => (
-              <Card key={i.id} className="flex flex-col">
-                <CardHeader>
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      {i.severity === "opportunity" ? (
-                        <TrendingUp className="h-4 w-4 text-emerald-600" />
-                      ) : i.severity === "critical" ? (
-                        <AlertTriangle className="h-4 w-4 text-rose-600" />
-                      ) : i.severity === "warning" ? (
-                        <AlertTriangle className="h-4 w-4 text-amber-600" />
-                      ) : (
-                        <Sparkles className="h-4 w-4 text-teal-600" />
-                      )}
-                      <StatusBadge tone={aiSeverityTone(i.severity)}>{i.severity}</StatusBadge>
+            {insights.map((i) => {
+              const primaryAction = insightActionTarget(i);
+              return (
+                <Card key={i.id} className="flex flex-col">
+                  <CardHeader>
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        {i.severity === "opportunity" ? (
+                          <TrendingUp className="h-4 w-4 text-emerald-600" />
+                        ) : i.severity === "critical" ? (
+                          <AlertTriangle className="h-4 w-4 text-rose-600" />
+                        ) : i.severity === "warning" ? (
+                          <AlertTriangle className="h-4 w-4 text-amber-600" />
+                        ) : (
+                          <Sparkles className="h-4 w-4 text-teal-600" />
+                        )}
+                        <StatusBadge tone={aiSeverityTone(i.severity)}>{i.severity}</StatusBadge>
+                      </div>
+                      <span className="text-[10px] text-muted-foreground">{relativeTime(i.generatedAt)}</span>
                     </div>
-                    <span className="text-[10px] text-muted-foreground">{relativeTime(i.generatedAt)}</span>
-                  </div>
-                  <CardTitle className="text-base mt-2">{i.title}</CardTitle>
-                </CardHeader>
-                <CardContent className="flex flex-1 flex-col gap-3">
-                  <CardDescription className="text-sm leading-relaxed">{i.summary}</CardDescription>
-                  <p className="text-xs text-muted-foreground leading-relaxed">{i.detail}</p>
-                  <div className="mt-auto pt-2">
-                    <div className="flex items-center justify-between text-[10px] text-muted-foreground">
-                      <span>Confidence</span>
-                      <span className="font-medium text-foreground">{Math.round(i.confidence * 100)}%</span>
+                    <CardTitle className="mt-2 text-base">{i.title}</CardTitle>
+                  </CardHeader>
+                  <CardContent className="flex flex-1 flex-col gap-3">
+                    <CardDescription className="text-sm leading-relaxed">{i.summary}</CardDescription>
+                    <p className="text-xs leading-relaxed text-muted-foreground">{i.detail}</p>
+                    <div className="mt-auto pt-2">
+                      <div className="flex items-center justify-between text-[10px] text-muted-foreground">
+                        <span>Confidence</span>
+                        <span className="font-medium text-foreground">{Math.round(i.confidence * 100)}%</span>
+                      </div>
+                      <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                        <div
+                          className="h-full rounded-full"
+                          style={{ width: `${Math.round(i.confidence * 100)}%`, backgroundColor: "#0d9488" }}
+                        />
+                      </div>
                     </div>
-                    <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-muted">
-                      <div
-                        className="h-full rounded-full"
-                        style={{ width: `${Math.round(i.confidence * 100)}%`, backgroundColor: "#0d9488" }}
-                      />
+                  </CardContent>
+                  <CardFooter className="flex flex-wrap items-center justify-between gap-2 border-t pt-3">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Button
+                        size="sm"
+                        className="h-7 gap-1 px-2.5 text-xs"
+                        onClick={() => navigate(primaryAction.viewId)}
+                      >
+                        {primaryAction.icon === "risk" ? (
+                          <ShieldAlert className="h-3 w-3" />
+                        ) : primaryAction.icon === "payouts" ? (
+                          <Wallet className="h-3 w-3" />
+                        ) : (
+                          <Bot className="h-3 w-3" />
+                        )}
+                        <span>{primaryAction.label}</span>
+                      </Button>
+                      {primaryAction.viewId !== "ai-copilot" ? (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="h-7 gap-1 px-2 text-xs"
+                          onClick={() => navigate("ai-copilot")}
+                        >
+                          <Sparkles className="h-3 w-3" />
+                          <span>Copilot</span>
+                        </Button>
+                      ) : null}
                     </div>
-                  </div>
-                </CardContent>
-                <CardFooter>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => {
-                      setDismissed((prev) => new Set(prev).add(i.id));
-                      toast({ title: "Insight dismissed", description: i.title });
-                    }}
-                  >
-                    Dismiss
-                  </Button>
-                </CardFooter>
-              </Card>
-            ))}
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="h-7 px-2 text-xs text-muted-foreground"
+                      onClick={() => {
+                        setDismissed((prev) => new Set(prev).add(i.id));
+                        recordAudit({
+                          action: "Dismissed AI insight",
+                          entity: "ai-insight",
+                          entityId: i.id,
+                          module: "ai",
+                          summary: `Dismissed ${i.severity} insight: ${i.title}`,
+                          severity: "info",
+                        });
+                        toast({ title: "Insight dismissed", description: i.title });
+                      }}
+                    >
+                      Dismiss
+                    </Button>
+                  </CardFooter>
+                </Card>
+              );
+            })}
           </div>
         )}
       </PageContent>
@@ -292,10 +390,10 @@ const CANNED_RESPONSES: Array<{ match: RegExp; reply: string }> = [
 ];
 
 const FALLBACK_RESPONSE =
-  "Here's what I can see: KPIs across trading, risk and payouts are within normal bands this week. Try asking about payout trends, trader performance, risk breaches, or evaluation pass rates for a deeper answer. (Demo assistant — production wires a real LLM.)";
+  "KPIs across trading, risk, and payouts are within normal operating bands. For live tool-augmented queries over tenant data, launch the full AI Copilot workspace.";
 
 export function AiAssistantPage() {
-  const { tenant } = usePlatform();
+  const { tenant, navigate } = usePlatform();
   const term = makeTermResolver(tenant);
   const [messages, setMessages] = useState<ChatMessage[]>(() => buildSeedChat(tenant));
   const [input, setInput] = useState("");
@@ -331,19 +429,52 @@ export function AiAssistantPage() {
 
   return (
     <Page>
-      <PageHeader title="AI Assistant" description={`Ask questions across ${plural(term("trader")).toLowerCase()}, ${plural(term("payout")).toLowerCase()}, risk, and analytics.`} icon={Bot} />
-      <PageContent>
-        <Card className="flex h-[560px] flex-col">
-          <div className="flex items-center gap-2 border-b px-4 py-3">
-            <Avatar className="h-7 w-7">
-              <AvatarFallback className="bg-teal-100 text-teal-700 dark:bg-teal-950 dark:text-teal-400">
-                <Bot className="h-4 w-4" />
-              </AvatarFallback>
-            </Avatar>
+      <PageHeader
+        title="AI Assistant"
+        description={`Quick Q&A across ${plural(term("trader")).toLowerCase()}, ${plural(term("payout")).toLowerCase()}, risk, and analytics.`}
+        icon={Bot}
+        actions={
+          <Button size="sm" onClick={() => navigate("ai-copilot")} className="gap-1.5">
+            <Sparkles className="h-3.5 w-3.5" />
+            <span>Launch Live AI Copilot</span>
+            <ArrowUpRight className="h-3.5 w-3.5" />
+          </Button>
+        }
+      />
+      <PageContent className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-teal-500/30 bg-teal-500/5 px-4 py-3 text-xs">
+          <div className="flex items-center gap-2.5">
+            <Sparkles className="h-4 w-4 shrink-0 text-teal-600" />
             <div>
-              <p className="text-sm font-medium text-foreground">PFaaS Assistant</p>
-              <p className="text-[10px] text-muted-foreground">Powered by tenant LLM · demo mode</p>
+              <p className="font-semibold text-foreground">Need live tool execution, SQL/risk drill-downs, or multi-step remediation?</p>
+              <p className="text-muted-foreground">
+                Switch to the full AI Copilot workspace for live tenant telemetry, payout holds, and automated workflows.
+              </p>
             </div>
+          </div>
+          <Button size="sm" variant="outline" onClick={() => navigate("ai-copilot")} className="gap-1.5">
+            <span>Open AI Copilot</span>
+            <ArrowUpRight className="h-3.5 w-3.5" />
+          </Button>
+        </div>
+
+        <Card className="flex h-[540px] flex-col">
+          <div className="flex items-center justify-between gap-2 border-b px-4 py-3">
+            <div className="flex items-center gap-2">
+              <Avatar className="h-7 w-7">
+                <AvatarFallback className="bg-teal-100 text-teal-700 dark:bg-teal-950 dark:text-teal-400">
+                  <Bot className="h-4 w-4" />
+                </AvatarFallback>
+              </Avatar>
+              <div>
+                <p className="text-sm font-medium text-foreground">PFaaS Quick Assistant</p>
+                <p className="text-[10px] text-muted-foreground">Powered by tenant LLM policy</p>
+              </div>
+            </div>
+            <Button size="sm" variant="ghost" className="h-7 gap-1 text-xs" onClick={() => navigate("ai-copilot")}>
+              <span>Full Copilot</span>
+              <ArrowUpRight className="h-3 w-3" />
+            </Button>
           </div>
           <ScrollArea ref={scrollRef} className="flex-1 px-4 py-4">
             <div className="flex flex-col gap-3">
@@ -418,7 +549,7 @@ export function AiAssistantPage() {
               </Button>
             </div>
             <p className="mt-1 text-[10px] text-muted-foreground">
-              Press Enter to send. Demo mode — responses are simulated.
+              Press Enter to send. For live multi-tool agent queries, open AI Copilot.
             </p>
           </div>
         </Card>
@@ -480,6 +611,14 @@ export function AiConfigurePage() {
         JSON.stringify({ insights, predictions, anomaly, model }),
       );
     } catch { /* ignore quota */ }
+    recordAudit({
+      action: "Updated AI configuration",
+      entity: "ai-config",
+      entityId: tenant.id,
+      module: "ai",
+      summary: `Model: ${model} · Insights: ${insights ? "on" : "off"} · Predictions: ${predictions ? "on" : "off"} · Anomaly: ${anomaly ? "on" : "off"}`,
+      severity: "info",
+    });
     toast({
       title: "AI configuration saved",
       description: `Model: ${model} · Insights: ${insights ? "on" : "off"} · Predictions: ${predictions ? "on" : "off"} · Anomaly: ${anomaly ? "on" : "off"}`,

@@ -20,8 +20,11 @@
 import { useMemo, useState } from "react";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { makeTermResolver, plural } from "@/lib/platform/terminology";
-import { hashStr, getTenantAccounts, getTenantTraders } from "@/lib/platform/mock-data";
+import { hashStr, getTenantAccounts, getTenantTraders, getTenantPayouts } from "@/lib/platform/mock-data";
 import type { TradingAccount, Trader } from "@/lib/platform/mock-data";
+import { createSupportTicket } from "@/modules/support/support-store";
+import { applyPayoutDecision, effectivePayoutStatus } from "@/modules/payouts/payout-store";
+import { recordAudit } from "@/lib/audit";
 import { Page, PageHeader, PageContent } from "@/components/platform/page";
 import { DataTable, type Column } from "@/components/platform/data-table";
 import { StatusBadge } from "@/components/platform/status";
@@ -41,6 +44,8 @@ import {
   Ticket,
   Search,
   EyeOff,
+  ShieldAlert,
+  Ban,
 } from "lucide-react";
 
 /* ------------------------------------------------------------------ */
@@ -389,36 +394,136 @@ export function AiAnomalyPage() {
 
   const accounts = useMemo(() => getTenantAccounts(tid), [tid]);
   const traders = useMemo(() => getTenantTraders(tid), [tid]);
+  const payouts = useMemo(() => getTenantPayouts(tid), [tid]);
 
-  // Track anomalies marked as false-positive in-session so they actually
-  // leave the visible list (previously toast-only — the row stayed in
-  // the table after clicking "False positive"). Round 4 fix.
+  // Real audited triage state
   const [falsePositiveIds, setFalsePositiveIds] = useState<Set<string>>(new Set());
-  const [ticketedIds, setTicketedIds] = useState<Set<string>>(new Set());
+  const [confirmedIds, setConfirmedIds] = useState<Set<string>>(new Set());
+  const [heldTraderIds, setHeldTraderIds] = useState<Set<string>>(new Set());
+  const [ticketedMap, setTicketedMap] = useState<Record<string, string>>({});
+  const [severityFilter, setSeverityFilter] = useState<string>("all");
 
-  const anomalies = useMemo(
-    () => buildRecentAnomalies(accounts, traders, tid)
-      .filter((a) => !falsePositiveIds.has(a.id)),
-    [accounts, traders, tid, falsePositiveIds],
+  const allAnomalies = useMemo(
+    () => buildRecentAnomalies(accounts, traders, tid),
+    [accounts, traders, tid],
   );
-  const typeDist = useMemo(() => buildTypeDistribution(anomalies), [anomalies]);
+  const activeAnomalies = useMemo(
+    () => allAnomalies.filter((a) => !falsePositiveIds.has(a.id)),
+    [allAnomalies, falsePositiveIds],
+  );
+  const filteredAnomalies = useMemo(
+    () =>
+      severityFilter === "all"
+        ? activeAnomalies
+        : activeAnomalies.filter((a) => a.severity === severityFilter),
+    [activeAnomalies, severityFilter],
+  );
+  const typeDist = useMemo(() => buildTypeDistribution(activeAnomalies), [activeAnomalies]);
   const hourly = useMemo(() => buildHourlyTrend(tid), [tid]);
   const heatmap = useMemo(() => buildHeatmap(tid), [tid]);
   const affected = useMemo(
-    () => buildAffectedAccounts(accounts, traders, anomalies),
-    [accounts, traders, anomalies],
+    () => buildAffectedAccounts(accounts, traders, activeAnomalies),
+    [accounts, traders, activeAnomalies],
   );
 
-  // ---- KPI computations (deterministic) ---------------------------------
-  const anomalies24h = anomalies.length;
-  const confirmed = Math.floor(anomalies.length * 0.65);
-  const falsePositiveRate = 8 + (hashStr(tid + "fp") % 6); // 8–13%
+  // ---- KPI computations (dynamically reflect real triage actions) -------
+  const anomalies24h = activeAnomalies.length;
+  const baselineConfirmed = Math.floor(allAnomalies.length * 0.45);
+  const confirmed = Math.min(allAnomalies.length, baselineConfirmed + confirmedIds.size);
+  const baselineFpCount = Math.max(1, Math.round(allAnomalies.length * 0.08));
+  const totalReviewed = Math.max(1, allAnomalies.length + baselineFpCount);
+  const falsePositiveRate = Math.round(((baselineFpCount + falsePositiveIds.size) / totalReviewed) * 100);
   const avgDetectionMin = 3 + (hashStr(tid + "detection") % 4); // 3–6 min
+
+  const handleConfirmThreat = (r: AnomalyRow) => {
+    setConfirmedIds((prev) => new Set(prev).add(r.id));
+    recordAudit({
+      action: "Confirmed AI anomaly threat & escalated",
+      entity: "anomaly",
+      entityId: r.id,
+      module: "ai",
+      summary: `Confirmed ${r.severity} ${r.typeLabel} on ${r.traderName} (${r.accountLogin}) · confidence ${r.confidence}%`,
+      severity: r.severity === "critical" ? "critical" : "warning",
+    });
+    toast({
+      title: "Threat confirmed & escalated",
+      description: `${r.typeLabel} on ${r.traderName} (${r.accountLogin}) escalated to Risk Ops and audit-logged.`,
+    });
+  };
+
+  const handleHoldPayouts = (r: AnomalyRow) => {
+    const traderPending = payouts.filter(
+      (p) => p.traderId === r.traderId && effectivePayoutStatus(p) === "pending",
+    );
+    for (const p of traderPending) {
+      applyPayoutDecision(p.reference, "escalated", {
+        reason: `AI Anomaly Hold: ${r.typeLabel} (${r.id})`,
+      });
+    }
+    setHeldTraderIds((prev) => new Set(prev).add(r.traderId));
+    recordAudit({
+      action: "Placed AI anomaly payout hold",
+      entity: "trader",
+      entityId: r.traderId,
+      module: "payouts",
+      summary: `Held ${traderPending.length} pending payout(s) for ${r.traderName} (${r.accountLogin}) due to ${r.typeLabel}`,
+      severity: "warning",
+    });
+    toast({
+      title: "Payouts placed on hold",
+      description:
+        traderPending.length > 0
+          ? `Escalated ${traderPending.length} pending payout(s) for ${r.traderName} to Risk Hold.`
+          : `Flagged ${r.traderName} for payout hold on next withdrawal request.`,
+    });
+  };
+
+  const handleCreateRealTicket = (r: AnomalyRow) => {
+    const priority =
+      r.severity === "critical" ? "urgent" : r.severity === "high" ? "high" : "medium";
+    const created = createSupportTicket({
+      tenantId: tid,
+      subject: `[AI Anomaly · ${r.severity.toUpperCase()}] ${r.typeLabel} — ${r.accountLogin}`,
+      traderName: r.traderName,
+      accountName: r.accountLogin,
+      category: "trading",
+      priority,
+    });
+    setTicketedMap((prev) => ({ ...prev, [r.id]: created.id }));
+    recordAudit({
+      action: "Created support ticket from AI anomaly",
+      entity: "support-ticket",
+      entityId: created.id,
+      module: "support",
+      summary: `Opened ${created.id} (${priority}) for ${r.traderName} (${r.accountLogin}) — ${r.typeLabel}`,
+      severity: "info",
+    });
+    toast({
+      title: `Ticket ${created.id} created`,
+      description: `Real Risk ticket filed for ${r.traderName} (${r.accountLogin}). Click to view in Support.`,
+    });
+  };
+
+  const handleDismissFalsePositive = (r: AnomalyRow) => {
+    setFalsePositiveIds((prev) => new Set(prev).add(r.id));
+    recordAudit({
+      action: "Dismissed AI anomaly as false positive",
+      entity: "anomaly",
+      entityId: r.id,
+      module: "ai",
+      summary: `Marked ${r.typeLabel} on ${r.traderName} (${r.accountLogin}) as false positive (model feedback logged)`,
+      severity: "info",
+    });
+    toast({
+      title: "Marked as false positive",
+      description: `${r.typeLabel} on ${r.traderName} removed from queue · FP rate updated.`,
+    });
+  };
 
   // ---- CSV export -------------------------------------------------------
   const handleExport = () =>
     exportToCsv(
-      anomalies,
+      filteredAnomalies,
       [
         { key: "id", header: "Anomaly ID", value: (r) => r.id },
         { key: "detected", header: "Detected", value: (r) => r.detected },
@@ -549,20 +654,41 @@ export function AiAnomalyPage() {
               </p>
               <p className="text-xs text-muted-foreground">Investigate, mark as false positive, or create a support ticket</p>
             </div>
-            <div className="flex flex-wrap gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Button
+                type="button"
+                size="sm"
+                variant={severityFilter === "all" ? "default" : "outline"}
+                className="h-7 px-2 text-xs"
+                onClick={() => setSeverityFilter("all")}
+              >
+                All ({activeAnomalies.length})
+              </Button>
               {(["critical", "high", "medium", "low"] as const).map((s) => (
-                <StatusBadge key={s} tone={SEVERITY_TONE[s]}>{anomalies.filter((a) => a.severity === s).length} {s}</StatusBadge>
+                <Button
+                  key={s}
+                  type="button"
+                  size="sm"
+                  variant={severityFilter === s ? "default" : "outline"}
+                  className="h-7 gap-1 px-2 text-xs capitalize"
+                  onClick={() => setSeverityFilter(s)}
+                >
+                  <span>{s}</span>
+                  <span className="font-mono text-[10px] opacity-80">
+                    ({activeAnomalies.filter((a) => a.severity === s).length})
+                  </span>
+                </Button>
               ))}
             </div>
           </div>
           <DataTable
-            data={anomalies}
+            data={filteredAnomalies}
             rowKey={(r) => r.id}
             pageSize={6}
             searchableText={(r) => `${r.traderName} ${r.typeLabel} ${r.accountLogin} ${r.description}`}
             searchPlaceholder="Search trader / type / account…"
-            emptyTitle="No anomalies detected"
-            emptyDescription="No anomalies have been flagged in the last 24 hours for this tenant."
+            emptyTitle="No anomalies match filter"
+            emptyDescription="No anomalies match the selected severity filter in the last 24 hours."
             columns={[
               {
                 key: "detected",
@@ -627,58 +753,83 @@ export function AiAnomalyPage() {
               },
               {
                 key: "actions",
-                header: "Actions",
-                width: "240px",
-                cell: (r) => (
-                  <div className="flex flex-wrap gap-1">
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        navigate("trader-detail", { id: r.traderId });
-                      }}
-                    >
-                      <Search className="mr-1 h-3 w-3" />
-                      Investigate
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setFalsePositiveIds((prev) => {
-                          const next = new Set(prev);
-                          next.add(r.id);
-                          return next;
-                        });
-                        toast({
-                          title: "Marked as false positive",
-                          description: `${r.typeLabel} on ${r.traderName} (${r.accountLogin}) removed from the anomaly queue.`,
-                        });
-                      }}
-                    >
-                      <EyeOff className="mr-1 h-3 w-3" />
-                      False positive
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      disabled={ticketedIds.has(r.id)}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setTicketedIds((prev) => new Set(prev).add(r.id));
-                        // Round 4: navigate to support-tickets with the
-                        // trader pre-selected so the operator can compose
-                        // a real ticket (previously toast-only).
-                        navigate("support-tickets", { focus: r.traderId });
-                      }}
-                    >
-                      <Ticket className="mr-1 h-3 w-3" />
-                      {ticketedIds.has(r.id) ? "Ticket filed" : "Create ticket"}
-                    </Button>
-                  </div>
-                ),
+                header: "Triage Actions",
+                width: "340px",
+                cell: (r) => {
+                  const isConfirmed = confirmedIds.has(r.id);
+                  const isHeld = heldTraderIds.has(r.traderId);
+                  const ticketId = ticketedMap[r.id];
+                  return (
+                    <div className="flex flex-wrap gap-1">
+                      <Button
+                        size="sm"
+                        variant={isConfirmed ? "secondary" : "default"}
+                        className="h-7 px-2 text-xs"
+                        disabled={isConfirmed}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleConfirmThreat(r);
+                        }}
+                      >
+                        <ShieldAlert className="mr-1 h-3 w-3" />
+                        {isConfirmed ? "Escalated" : "Confirm & Escalate"}
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-7 px-2 text-xs text-rose-700 hover:text-rose-800 dark:text-rose-400"
+                        disabled={isHeld}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleHoldPayouts(r);
+                        }}
+                      >
+                        <Ban className="mr-1 h-3 w-3" />
+                        {isHeld ? "Payouts Held" : "Hold Payouts"}
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-7 px-2 text-xs"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (ticketId) {
+                            navigate("support-tickets", { focus: ticketId });
+                          } else {
+                            handleCreateRealTicket(r);
+                          }
+                        }}
+                      >
+                        <Ticket className="mr-1 h-3 w-3" />
+                        {ticketId ? `View ${ticketId}` : "Create Ticket"}
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="h-7 px-2 text-xs"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          navigate("trader-detail", { id: r.traderId });
+                        }}
+                      >
+                        <Search className="mr-1 h-3 w-3" />
+                        Inspect
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="h-7 px-2 text-xs text-muted-foreground"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleDismissFalsePositive(r);
+                        }}
+                      >
+                        <EyeOff className="mr-1 h-3 w-3" />
+                        Dismiss FP
+                      </Button>
+                    </div>
+                  );
+                },
               },
             ]}
           />
@@ -773,6 +924,7 @@ export function AiAnomalyPage() {
             pageSize={5}
             searchableText={(r) => `${r.login} ${r.traderName}`}
             searchPlaceholder="Search account / trader…"
+            onRowClick={(r) => navigate("trader-detail", { id: r.traderId })}
             emptyTitle="No affected accounts"
             emptyDescription="No accounts have been linked to anomalies in the last 24 hours."
             columns={[
@@ -780,10 +932,19 @@ export function AiAnomalyPage() {
                 key: "account",
                 header: "Account",
                 cell: (r) => (
-                  <div className="flex flex-col">
-                    <span className="font-mono text-xs text-foreground">{r.login}</span>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      navigate("trader-detail", { id: r.traderId });
+                    }}
+                    className="flex flex-col text-left hover:underline"
+                  >
+                    <span className="font-mono text-xs font-medium text-emerald-700 dark:text-emerald-400">
+                      {r.login}
+                    </span>
                     <span className="text-[10px] text-muted-foreground">{r.accountId}</span>
-                  </div>
+                  </button>
                 ),
               },
               {

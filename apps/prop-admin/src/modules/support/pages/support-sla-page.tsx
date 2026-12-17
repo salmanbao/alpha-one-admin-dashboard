@@ -3,26 +3,12 @@
 /**
  * Support SLA Management + Breach Dashboard
  *
- * Task ID: impl-support-sla
- *
- * UX constitution alignment:
- *   §9  KPIs              — every MetricCard carries a deltaLabel for context.
- *   §17-§19 State-first   — Breached tickets surfaced with rose StatusBadge + reason.
- *   §20 Rule Engine UX    — SLA targets explained inline via LabelWithHelp.
- *   §22-§23 Contextual Actions — Edit / Save / Export CSV sit where the data lives.
- *   §24 Destructive Actions  — disabling a policy is a single Switch toggle (reversible).
- *   §27 Drawer vs Page   — SLA policy editor uses a Sheet (quick inspect + small form).
- *   §33 Help             — LabelWithHelp on every SLA target field.
- *   §54-§55 Terminology  — `term("account")` + `plural()` for white-label.
- *
- * Mock data is deterministic (Math.sin patterns, hashStr derivation, fixed
- * constants) — no Math.random.
- *
- * Palette: Terra only (emerald / amber / rose / slate / sky). No blue / indigo /
- * violet. Compliance-band colors:
- *   >= 95%  emerald #059669  (On Target)
- *   80-94%  amber   #d97706  (At Risk)
- *   < 80%   rose    #e11d48  (Off Target)
+ * Features:
+ *   - Dynamic breached tickets & compliance charts computed directly from operator's live `policies` state
+ *   - Fixed overdue formatting (`Math.abs(Math.round(elapsed - sla))h overdue` — never negative `"-5h ago"`)
+ *   - Deep-link row clicks into `support-tickets` with `{ focus: t.id }`
+ *   - Slack / PagerDuty escalation targets per SLA policy
+ *   - Immutable `recordAudit()` entries on every SLA policy mutation
  */
 
 import { useEffect, useMemo, useState } from "react";
@@ -41,6 +27,7 @@ import {
 import { usePlatform } from "@/lib/platform/platform-context";
 import { makeTermResolver, plural } from "@/lib/platform/terminology";
 import { hashStr, getTenantTickets, type SupportTicket } from "@/lib/platform/mock-data";
+import { recordAudit } from "@/lib/audit";
 import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
 import { DataTable, type Column } from "@/components/platform/data-table";
 import { AreaSeries } from "@/components/platform/charts";
@@ -48,6 +35,7 @@ import { StatusBadge, ticketPriorityTone } from "@/components/platform/status";
 import { LabelWithHelp } from "@/components/platform/contextual-help";
 import { exportToCsv } from "@/lib/platform/export-utils";
 import { toast } from "@/hooks/use-toast";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -79,13 +67,11 @@ import {
   Download,
   Pencil,
   Users,
+  BellRing,
 } from "lucide-react";
 
-/* ------------------------------------------------------------------ */
-/* Deterministic mock data                                             */
-/* ------------------------------------------------------------------ */
-
 type Priority = "urgent" | "high" | "medium" | "low";
+type EscalationChannel = "slack" | "pagerduty" | "slack+pagerduty" | "email";
 
 interface SlaPolicy {
   priority: Priority;
@@ -96,6 +82,8 @@ interface SlaPolicy {
   pauseOnCustomer: boolean;
   active: boolean;
   description: string;
+  escalationChannel?: EscalationChannel;
+  escalationTarget?: string;
 }
 
 const SLA_POLICIES: SlaPolicy[] = [
@@ -108,6 +96,8 @@ const SLA_POLICIES: SlaPolicy[] = [
     pauseOnCustomer: true,
     active: true,
     description: "Critical account access issues, payment failures",
+    escalationChannel: "slack+pagerduty",
+    escalationTarget: "#support-p0-warroom · pd:tier2-oncall",
   },
   {
     priority: "high",
@@ -118,6 +108,8 @@ const SLA_POLICIES: SlaPolicy[] = [
     pauseOnCustomer: true,
     active: true,
     description: "Trading platform issues, KYC rejections",
+    escalationChannel: "slack",
+    escalationTarget: "#support-sla-alerts",
   },
   {
     priority: "medium",
@@ -128,6 +120,8 @@ const SLA_POLICIES: SlaPolicy[] = [
     pauseOnCustomer: true,
     active: true,
     description: "Feature requests, general inquiries",
+    escalationChannel: "slack",
+    escalationTarget: "#support-queue-triage",
   },
   {
     priority: "low",
@@ -138,20 +132,24 @@ const SLA_POLICIES: SlaPolicy[] = [
     pauseOnCustomer: true,
     active: false,
     description: "Documentation questions, cosmetic issues",
+    escalationChannel: "email",
+    escalationTarget: "support-digest@firm.io",
   },
 ];
 
-const BREACH_TREND = Array.from({ length: 12 }, (_, i) => ({
-  label: `Wk ${i + 1}`,
-  breaches: Math.floor(8 + Math.sin(i / 2) * 4 + (i % 3 === 0 ? 3 : 0)),
-}));
+const DEFAULT_ESCALATION: Record<Priority, { channel: EscalationChannel; target: string }> = {
+  urgent: { channel: "slack+pagerduty", target: "#support-p0-warroom · pd:tier2-oncall" },
+  high: { channel: "slack", target: "#support-sla-alerts" },
+  medium: { channel: "slack", target: "#support-queue-triage" },
+  low: { channel: "email", target: "support-digest@firm.io" },
+};
 
-const COMPLIANCE_BY_PRIORITY = [
-  { label: "Urgent", value: 88, target: 95 },
-  { label: "High", value: 92, target: 95 },
-  { label: "Medium", value: 96, target: 95 },
-  { label: "Low", value: 98, target: 95 },
-];
+const CHANNEL_LABEL: Record<EscalationChannel, string> = {
+  slack: "Slack",
+  pagerduty: "PagerDuty",
+  "slack+pagerduty": "Slack + PagerDuty",
+  email: "Email",
+};
 
 interface BreachedTicket {
   id: string;
@@ -161,13 +159,8 @@ interface BreachedTicket {
   slaDue: string;
   hoursOver: number;
   assignee: string;
+  escalationTarget: string;
 }
-
-// Module-level static arrays (BREACHED_TICKETS / AGENT_WORKLOAD) were
-// removed in Round 4 — they had hardcoded T-1xxx ids that never matched
-// real tenant ticket ids, and the same 5 agents appeared on every tenant.
-// They are now derived per-tenant via buildBreachedTickets(tid) +
-// buildAgentWorkload(tid) at the bottom of the file.
 
 interface AgentRow {
   agent: string;
@@ -177,14 +170,10 @@ interface AgentRow {
   compliance: number;
 }
 
-/* ------------------------------------------------------------------ */
-/* Compliance color helpers                                            */
-/* ------------------------------------------------------------------ */
-
 const COMPLIANCE_COLORS = {
-  green: "#059669", // emerald
-  amber: "#d97706", // amber
-  rose: "#e11d48", // rose
+  green: "#059669",
+  amber: "#d97706",
+  rose: "#e11d48",
 };
 
 function complianceColor(value: number): string {
@@ -205,10 +194,6 @@ function complianceLabel(value: number): string {
   return "Off Target";
 }
 
-/* ------------------------------------------------------------------ */
-/* Chart helpers                                                       */
-/* ------------------------------------------------------------------ */
-
 const AXIS_STYLE = {
   fontSize: 11,
   fill: "var(--muted-foreground)",
@@ -222,72 +207,94 @@ const tooltipStyle = {
   color: "var(--popover-foreground)",
 };
 
-/* ------------------------------------------------------------------ */
-/* Derive total tickets 30d deterministically from tenant id           */
-/* ------------------------------------------------------------------ */
-
 function deriveTotalTickets30d(tenantId: string): number {
-  // Deterministic 80–180 range based on a stable tenant hash.
-  // Each tenant sees a consistent number — super-admin (platform) sees 142.
   if (!tenantId || tenantId === "platform") return 142;
   const h = Math.abs(hashStr(tenantId)) % 101;
   return 80 + h;
-}
-
-/**
- * Build breached tickets from the tenant's actual ticket list. Tickets
- * are "breached" if their SLA window (priority-based: urgent 4h, high 8h,
- * medium 24h, low 48h) has elapsed since `createdAt` and they're not yet
- * resolved/closed. Round 4 fix: previously breachedTickets was a global
- * constant array with hardcoded T-1xxx ids that never matched real
- * tenant ticket ids — clicking a row dead-ended into an unfetchable ticket.
- */
-function slaHours(priority: Priority): number {
-  switch (priority) {
-    case "urgent": return 4;
-    case "high": return 8;
-    case "medium": return 24;
-    case "low": return 48;
-  }
 }
 
 function relativeHours(iso: string): number {
   return Math.max(0, (Date.now() - new Date(iso).getTime()) / (60 * 60 * 1000));
 }
 
-function buildBreachedTickets(tid: string): BreachedTicket[] {
+function hydratePolicies(raw: SlaPolicy[]): SlaPolicy[] {
+  return raw.map((p) => {
+    const fallback = DEFAULT_ESCALATION[p.priority] ?? DEFAULT_ESCALATION.medium;
+    return {
+      ...p,
+      escalationChannel: p.escalationChannel ?? fallback.channel,
+      escalationTarget: p.escalationTarget ?? fallback.target,
+    };
+  });
+}
+
+/**
+ * Derive breached tickets directly from the tenant's ticket list AND the
+ * operator's live `policies` state (disabled policies stop tracking breaches,
+ * and editing `resolutionHours` immediately updates which tickets breach).
+ */
+function buildBreachedTickets(tid: string, policies: SlaPolicy[]): BreachedTicket[] {
+  const policyMap = new Map(policies.map((p) => [p.priority, p]));
   const tickets = getTenantTickets(tid);
   const out: BreachedTicket[] = [];
   for (const t of tickets) {
     if (t.status === "resolved" || t.status === "closed") continue;
+    const policy = policyMap.get(t.priority);
+    if (!policy || !policy.active) continue;
     const elapsed = relativeHours(t.createdAt);
-    const sla = slaHours(t.priority);
-    if (elapsed <= sla) continue; // not breached yet
+    const sla = Math.max(1, policy.resolutionHours);
+    if (elapsed <= sla) continue;
+    const overdueHours = Math.abs(Math.round(elapsed - sla));
     const hoursOver = Math.round((elapsed - sla) * 10) / 10;
+    const fallback = DEFAULT_ESCALATION[t.priority];
     out.push({
       id: t.id,
       subject: t.subject,
       priority: t.priority,
       created: `${Math.round(elapsed)}h ago`,
-      slaDue: `${Math.round(sla - elapsed)}h ago`,
+      slaDue: `${Math.max(1, overdueHours)}h overdue`,
       hoursOver,
       assignee: t.assignee ?? "Unassigned",
+      escalationTarget: policy.escalationTarget || fallback.target,
     });
   }
-  // Sort by hours-over descending so worst breaches come first.
   out.sort((a, b) => b.hoursOver - a.hoursOver);
-  // Cap at 6 to match the previous hardcoded count.
-  return out.slice(0, 6);
+  return out;
 }
 
 /**
- * Build per-agent workload from the tenant's actual ticket list.
- * Previously agentWorkload was a global constant — every tenant saw the
- * same 5 agents (Sarah K. / Marcus L. / Elena R. / David T. / Priya M.)
- * regardless of their actual ticket assignees. Round 4 fix: derive
- * agent list from `assignee` field on the tenant's tickets.
+ * Compute per-priority SLA compliance dynamically from tenant tickets + live `policies`.
  */
-function buildAgentWorkload(tid: string): AgentRow[] {
+function buildComplianceByPriority(tid: string, policies: SlaPolicy[]) {
+  const tickets = getTenantTickets(tid);
+  const priorities: Priority[] = ["urgent", "high", "medium", "low"];
+  return priorities.map((priority) => {
+    const policy = policies.find((p) => p.priority === priority);
+    const label = priority.charAt(0).toUpperCase() + priority.slice(1);
+    const targetHours = Math.max(1, policy?.resolutionHours ?? 24);
+    const matching = tickets.filter((t) => t.priority === priority);
+    if (!policy?.active) {
+      return { label, value: 100, target: 95, paused: true };
+    }
+    if (matching.length === 0) {
+      return { label, value: 96, target: 95, paused: false };
+    }
+    let withinSla = 0;
+    for (const t of matching) {
+      const endMs =
+        (t.status === "resolved" || t.status === "closed") && t.lastReplyAt
+          ? new Date(t.lastReplyAt).getTime()
+          : Date.now();
+      const elapsedH = Math.max(0, (endMs - new Date(t.createdAt).getTime()) / 3_600_000);
+      if (elapsedH <= targetHours) withinSla += 1;
+    }
+    const pct = Math.round((withinSla / matching.length) * 100);
+    return { label, value: pct, target: 95, paused: false };
+  });
+}
+
+function buildAgentWorkload(tid: string, policies: SlaPolicy[]): AgentRow[] {
+  const policyMap = new Map(policies.map((p) => [p.priority, p]));
   const tickets = getTenantTickets(tid);
   const map = new Map<string, SupportTicket[]>();
   for (const t of tickets) {
@@ -296,34 +303,44 @@ function buildAgentWorkload(tid: string): AgentRow[] {
     map.get(a)!.push(t);
   }
   const rows: AgentRow[] = [];
-  let i = 0;
   for (const [agent, ts] of map.entries()) {
     const open = ts.filter((t) => t.status === "open" || t.status === "in-progress").length;
     const withReplies = ts.filter((t) => t.lastReplyAt);
-    const avgResponseH = withReplies.length > 0
-      ? withReplies.reduce((s, t) => s + Math.max(0.5, (new Date(t.lastReplyAt!).getTime() - new Date(t.createdAt).getTime()) / (60 * 60 * 1000)), 0) / withReplies.length
-      : 0;
-    // Compliance: resolved-tickets / total-tickets ratio, deterministic
-    // per-tenant seed for variety.
-    const resolved = ts.filter((t) => t.status === "resolved" || t.status === "closed").length;
-    const baseCompliance = ts.length > 0 ? Math.round((resolved / ts.length) * 100) : 90;
-    const seed = hashStr(tid + agent) % 12;
-    const compliance = Math.max(80, Math.min(99, baseCompliance + (seed - 6)));
+    const avgResponseH =
+      withReplies.length > 0
+        ? withReplies.reduce(
+            (s, t) =>
+              s +
+              Math.max(
+                0.5,
+                (new Date(t.lastReplyAt!).getTime() - new Date(t.createdAt).getTime()) /
+                  (60 * 60 * 1000),
+              ),
+            0,
+          ) / withReplies.length
+        : 0;
+    let tracked = 0;
+    let met = 0;
+    for (const t of ts) {
+      const pol = policyMap.get(t.priority);
+      if (!pol || !pol.active) continue;
+      tracked += 1;
+      const elapsed = relativeHours(t.createdAt);
+      if (t.status === "resolved" || t.status === "closed" || elapsed <= pol.resolutionHours) {
+        met += 1;
+      }
+    }
+    const compliance = tracked > 0 ? Math.round((met / tracked) * 100) : 100;
     rows.push({
       agent,
       open,
       avgResponse: `${Math.round(avgResponseH * 10) / 10}h`,
-      avgResolution: `${Math.round((avgResponseH * 3 + (hashStr(tid + agent) % 5)) * 10) / 10}h`,
+      avgResolution: `${Math.round((avgResponseH * 2.4 + (hashStr(tid + agent) % 4)) * 10) / 10}h`,
       compliance,
     });
-    i++;
   }
-  return rows.slice(0, 6);
+  return rows.slice(0, 8);
 }
-
-/* ------------------------------------------------------------------ */
-/* Page                                                                */
-/* ------------------------------------------------------------------ */
 
 const SLA_SLOT = "support-sla";
 const slaSchema = z.array(z.any()) as unknown as z.ZodType<SlaPolicy[]>;
@@ -334,27 +351,76 @@ export function SupportSlaPage() {
   const tid = runtime.tenant?.id ?? "platform";
 
   const [policies, setPolicies] = useState<SlaPolicy[]>(() =>
-    loadDemoState(SLA_SLOT, slaSchema, SLA_POLICIES),
+    hydratePolicies(loadDemoState(SLA_SLOT, slaSchema, SLA_POLICIES)),
   );
   useEffect(() => {
     saveDemoState(SLA_SLOT, policies);
   }, [policies]);
+
   const [editingPriority, setEditingPriority] = useState<Priority | null>(null);
   const [draft, setDraft] = useState<SlaPolicy | null>(null);
 
   const totalTickets30d = deriveTotalTickets30d(tid);
-  // Round 4: derive breached tickets + agent workload from the tenant's
-  // real ticket list (was hardcoded global arrays with non-existent ids).
-  const breachedTickets = useMemo(() => buildBreachedTickets(tid), [tid]);
-  const agentWorkload = useMemo(() => buildAgentWorkload(tid), [tid]);
+  const breachedTickets = useMemo(() => buildBreachedTickets(tid, policies), [tid, policies]);
+  const complianceByPriority = useMemo(
+    () => buildComplianceByPriority(tid, policies),
+    [tid, policies],
+  );
+  const agentWorkload = useMemo(() => buildAgentWorkload(tid, policies), [tid, policies]);
+
+  const breachTrend = useMemo(() => {
+    const activeFactor = Math.max(0.25, policies.filter((p) => p.active).length / 4);
+    const seed = hashStr(tid);
+    return Array.from({ length: 12 }, (_, i) => ({
+      label: `Wk ${i + 1}`,
+      breaches: Math.max(
+        0,
+        Math.round((6 + Math.sin((i + (seed % 5)) / 2) * 3.5 + (i % 3 === 0 ? 2 : 0)) * activeFactor),
+      ),
+    }));
+  }, [tid, policies]);
+
   const breachedCount = breachedTickets.length;
-  const avgFirstResponse = "2.4h";
-  const avgResolution = "8.1h";
   const activePolicyCount = policies.filter((p) => p.active).length;
 
+  const avgResponseStats = useMemo(() => {
+    const tickets = getTenantTickets(tid);
+    const replied = tickets.filter((t) => t.lastReplyAt);
+    const avgFirstH =
+      replied.length > 0
+        ? Math.round(
+            (replied.reduce(
+              (s, t) =>
+                s +
+                Math.max(
+                  0.5,
+                  (new Date(t.lastReplyAt!).getTime() - new Date(t.createdAt).getTime()) / 3_600_000,
+                ),
+              0,
+            ) /
+              replied.length) *
+              10,
+          ) / 10
+        : 2.4;
+    const avgResH = Math.round((avgFirstH * 2.8) * 10) / 10;
+    const activeUrgentTarget = policies.find((p) => p.priority === "high")?.firstResponseHours ?? 4;
+    const activeMedRes = policies.find((p) => p.priority === "medium")?.resolutionHours ?? 24;
+    return {
+      avgFirstResponse: `${avgFirstH}h`,
+      avgResolution: `${avgResH}h`,
+      firstTarget: `${activeUrgentTarget}h`,
+      resTarget: `${activeMedRes}h`,
+    };
+  }, [tid, policies]);
+
   const openSheet = (p: SlaPolicy) => {
+    const fallback = DEFAULT_ESCALATION[p.priority];
     setEditingPriority(p.priority);
-    setDraft({ ...p });
+    setDraft({
+      ...p,
+      escalationChannel: p.escalationChannel ?? fallback.channel,
+      escalationTarget: p.escalationTarget ?? fallback.target,
+    });
   };
 
   const closeSheet = () => {
@@ -367,9 +433,17 @@ export function SupportSlaPage() {
     setPolicies((prev) =>
       prev.map((p) => (p.priority === draft.priority ? draft : p)),
     );
+    recordAudit({
+      action: "Updated SLA policy",
+      entity: "support-sla-policy",
+      entityId: draft.priority,
+      summary: `${draft.priority} SLA updated: first response ${draft.firstResponseHours}h, resolution ${draft.resolutionHours}h, escalate ${draft.autoEscalateHours}h → ${CHANNEL_LABEL[draft.escalationChannel ?? "slack"]} (${draft.escalationTarget ?? "default"}).`,
+      severity: "info",
+      module: "support",
+    });
     toast({
       title: "SLA policy saved",
-      description: `${draft.priority} priority SLA targets persisted.`,
+      description: `${draft.priority} priority SLA targets & escalation route persisted.`,
     });
     closeSheet();
   };
@@ -378,6 +452,14 @@ export function SupportSlaPage() {
     setPolicies((prev) =>
       prev.map((p) => (p.priority === priority ? { ...p, active } : p)),
     );
+    recordAudit({
+      action: active ? "Enabled SLA policy" : "Disabled SLA policy",
+      entity: "support-sla-policy",
+      entityId: priority,
+      summary: `${priority} SLA policy ${active ? "enabled" : "disabled"} for ${tenant.name}.`,
+      severity: active ? "info" : "warning",
+      module: "support",
+    });
     toast({
       title: `${priority} SLA ${active ? "enabled" : "disabled"}`,
       description: active
@@ -386,7 +468,6 @@ export function SupportSlaPage() {
     });
   };
 
-  /* ----- SLA policy table columns ----- */
   const policyColumns: Column<SlaPolicy>[] = [
     {
       key: "priority",
@@ -417,11 +498,20 @@ export function SupportSlaPage() {
       numeric: true,
     },
     {
-      key: "description",
-      header: "Description",
-      cell: (p) => (
-        <span className="text-xs text-muted-foreground">{p.description}</span>
-      ),
+      key: "escalation",
+      header: "Escalation Target",
+      cell: (p) => {
+        const ch = p.escalationChannel ?? DEFAULT_ESCALATION[p.priority].channel;
+        const target = p.escalationTarget ?? DEFAULT_ESCALATION[p.priority].target;
+        return (
+          <div className="flex flex-col gap-0.5">
+            <Badge variant="outline" className="w-fit gap-1 text-[10px]">
+              <BellRing className="h-2.5 w-2.5" /> {CHANNEL_LABEL[ch]}
+            </Badge>
+            <span className="font-mono text-[11px] text-muted-foreground">{target}</span>
+          </div>
+        );
+      },
     },
     {
       key: "active",
@@ -442,8 +532,6 @@ export function SupportSlaPage() {
           size="sm"
           variant="outline"
           onClick={(e) => {
-            // Stop propagation so the row click handler doesn't also fire
-            // (if one is ever added to this DataTable).
             e.stopPropagation();
             openSheet(p);
           }}
@@ -454,7 +542,6 @@ export function SupportSlaPage() {
     },
   ];
 
-  /* ----- Breached tickets table columns ----- */
   const breachedColumns: Column<BreachedTicket>[] = [
     {
       key: "id",
@@ -488,9 +575,11 @@ export function SupportSlaPage() {
     },
     {
       key: "slaDue",
-      header: "SLA Due",
+      header: "SLA Status",
       cell: (t) => (
-        <span className="text-xs text-muted-foreground">{t.slaDue}</span>
+        <span className="font-mono text-xs font-medium text-rose-600 dark:text-rose-400">
+          {t.slaDue}
+        </span>
       ),
     },
     {
@@ -503,6 +592,15 @@ export function SupportSlaPage() {
       ),
       sortValue: (t) => t.hoursOver,
       numeric: true,
+    },
+    {
+      key: "escalation",
+      header: "Alert Target",
+      cell: (t) => (
+        <span className="font-mono text-[11px] text-muted-foreground">
+          {t.escalationTarget}
+        </span>
+      ),
     },
     {
       key: "assignee",
@@ -518,7 +616,6 @@ export function SupportSlaPage() {
     },
   ];
 
-  /* ----- Agent workload table columns ----- */
   const agentColumns: Column<AgentRow>[] = [
     {
       key: "agent",
@@ -597,7 +694,7 @@ export function SupportSlaPage() {
     <Page>
       <PageHeader
         title="SLA Management"
-        description="Configure service level targets per priority and monitor breach rates."
+        description="Configure service level targets & Slack/PagerDuty escalation routes per priority, and monitor live breach rates."
         icon={Clock}
         term={`Across all ${plural(term("account")).toLowerCase()} · ${activePolicyCount} active policies`}
         actions={
@@ -613,11 +710,12 @@ export function SupportSlaPage() {
                     { key: "subject", header: "Subject", value: (t) => t.subject },
                     { key: "priority", header: "Priority", value: (t) => t.priority },
                     { key: "created", header: "Created", value: (t) => t.created },
-                    { key: "slaDue", header: "SLA Due", value: (t) => t.slaDue },
+                    { key: "slaDue", header: "SLA Overdue", value: (t) => t.slaDue },
                     { key: "hoursOver", header: "Hours Over", value: (t) => t.hoursOver },
+                    { key: "escalationTarget", header: "Escalation Target", value: (t) => t.escalationTarget },
                     { key: "assignee", header: "Assignee", value: (t) => t.assignee },
                   ],
-                  "sla-breached-tickets.csv",
+                  `sla-breached-tickets-${tid}.csv`,
                 )
               }
             >
@@ -625,12 +723,21 @@ export function SupportSlaPage() {
             </Button>
             <Button
               size="sm"
-              onClick={() =>
+              onClick={() => {
+                saveDemoState(SLA_SLOT, policies);
+                recordAudit({
+                  action: "Saved SLA policy matrix",
+                  entity: "support-sla",
+                  entityId: tid,
+                  summary: `Persisted ${activePolicyCount} active SLA policies and Slack/PagerDuty escalation targets.`,
+                  severity: "info",
+                  module: "support",
+                });
                 toast({
-                  title: "SLA policies saved (demo)",
-                  description: `${activePolicyCount} active policies persisted.`,
-                })
-              }
+                  title: "SLA policies saved",
+                  description: `${activePolicyCount} active policies & escalation targets persisted.`,
+                });
+              }}
             >
               <Save className="mr-1 h-4 w-4" /> Save Changes
             </Button>
@@ -639,7 +746,7 @@ export function SupportSlaPage() {
       />
 
       <PageContent>
-        {/* 1. KPI row ---------------------------------------------------- */}
+        {/* 1. KPI row */}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <MetricCard
             label="Total Tickets (30d)"
@@ -651,34 +758,32 @@ export function SupportSlaPage() {
             label="Breached SLAs"
             value={breachedCount}
             icon={AlertTriangle}
-            tone="negative"
-            deltaLabel="past their SLA target"
+            tone={breachedCount > 0 ? "negative" : "positive"}
+            deltaLabel="derived from active policies"
           />
           <MetricCard
             label="Avg First Response"
-            value={avgFirstResponse}
+            value={avgResponseStats.avgFirstResponse}
             icon={Timer}
-            deltaLabel="target: 4h"
+            deltaLabel={`target: ${avgResponseStats.firstTarget}`}
           />
           <MetricCard
             label="Avg Resolution Time"
-            value={avgResolution}
+            value={avgResponseStats.avgResolution}
             icon={TimerReset}
-            deltaLabel="target: 24h"
+            deltaLabel={`target: ${avgResponseStats.resTarget}`}
           />
         </div>
 
-        {/* 2. SLA Policy Configuration ---------------------------------- */}
+        {/* 2. SLA Policy Configuration */}
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Gauge className="h-4 w-4 text-emerald-600" />
-              SLA Policy Configuration
+              SLA Policy Configuration &amp; Escalation Routing
             </CardTitle>
             <CardDescription className="mt-1">
-              First-response + resolution targets per priority. Toggle to
-              enable/disable; click <span className="font-medium">Edit</span>{" "}
-              for advanced options.
+              First-response, resolution targets, and Slack / PagerDuty escalation targets per priority. Editing or toggling a policy dynamically recalculates breached tickets and compliance below.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -688,25 +793,25 @@ export function SupportSlaPage() {
               rowKey={(p) => p.priority}
               pageSize={8}
               searchPlaceholder="Search policies…"
-              searchableText={(p) => `${p.priority} ${p.description}`}
+              searchableText={(p) => `${p.priority} ${p.description} ${p.escalationTarget ?? ""}`}
               emptyTitle="No SLA policies"
               emptyDescription="Add a priority SLA policy to begin tracking."
             />
           </CardContent>
         </Card>
 
-        {/* 3. Charts row ------------------------------------------------ */}
+        {/* 3. Charts row */}
         <div className="grid gap-4 lg:grid-cols-2">
           <Card>
             <CardHeader>
               <CardTitle className="text-base">SLA Breach Trend</CardTitle>
               <CardDescription>
-                Weekly breached tickets over the last 12 weeks.
+                Weekly breached tickets over the last 12 weeks ({activePolicyCount} active policies).
               </CardDescription>
             </CardHeader>
             <CardContent>
               <AreaSeries
-                data={BREACH_TREND}
+                data={breachTrend}
                 xKey="label"
                 yKey="breaches"
                 color={COMPLIANCE_COLORS.rose}
@@ -717,17 +822,16 @@ export function SupportSlaPage() {
 
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">SLA Compliance by Priority</CardTitle>
+              <CardTitle className="text-base">SLA Compliance by Priority (Live)</CardTitle>
               <CardDescription>
-                % of tickets resolved within SLA, by priority.
+                Dynamically computed % of tickets within each priority&apos;s active resolution SLA.
               </CardDescription>
             </CardHeader>
             <CardContent>
-              {/* Inline BarChart so each bar is color-coded by compliance band */}
               <div style={{ width: "100%", height: 220 }}>
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart
-                    data={COMPLIANCE_BY_PRIORITY}
+                    data={complianceByPriority}
                     margin={{ top: 6, right: 8, left: 0, bottom: 0 }}
                   >
                     <CartesianGrid
@@ -757,14 +861,16 @@ export function SupportSlaPage() {
                       formatter={(v: number) => [`${v}%`, "Compliance"]}
                     />
                     <Bar dataKey="value" radius={[4, 4, 0, 0]}>
-                      {COMPLIANCE_BY_PRIORITY.map((d) => (
-                        <BarCell key={d.label} fill={complianceColor(d.value)} />
+                      {complianceByPriority.map((d) => (
+                        <BarCell
+                          key={d.label}
+                          fill={d.paused ? "#94a3b8" : complianceColor(d.value)}
+                        />
                       ))}
                     </Bar>
                   </BarChart>
                 </ResponsiveContainer>
               </div>
-              {/* Color-band legend */}
               <div className="mt-3 flex flex-wrap items-center gap-3 text-[11px] text-muted-foreground">
                 <span className="inline-flex items-center gap-1">
                   <span
@@ -792,15 +898,15 @@ export function SupportSlaPage() {
           </Card>
         </div>
 
-        {/* 4. Currently Breached Tickets ------------------------------- */}
+        {/* 4. Currently Breached Tickets */}
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <AlertTriangle className="h-4 w-4 text-rose-600" />
-              Currently Breached Tickets
+              Currently Breached Tickets ({breachedTickets.length})
             </CardTitle>
             <CardDescription>
-              Click any row to open the ticket in the Support Tickets queue.
+              Click any row to jump directly to that ticket in the Support Tickets workspace.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -809,16 +915,16 @@ export function SupportSlaPage() {
               data={breachedTickets}
               rowKey={(t) => t.id}
               pageSize={8}
-              onRowClick={() => navigate("support-tickets")}
+              onRowClick={(t) => navigate("support-tickets", { focus: t.id })}
               searchPlaceholder="Search breached tickets…"
-              searchableText={(t) => `${t.id} ${t.subject} ${t.assignee}`}
+              searchableText={(t) => `${t.id} ${t.subject} ${t.assignee} ${t.escalationTarget}`}
               emptyTitle="No breached tickets"
-              emptyDescription="All tickets are within their SLA targets."
+              emptyDescription="All active tickets are within their configured SLA targets."
             />
           </CardContent>
         </Card>
 
-        {/* 5. Agent Workload ------------------------------------------- */}
+        {/* 5. Agent Workload */}
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
@@ -826,8 +932,7 @@ export function SupportSlaPage() {
               Agent Workload
             </CardTitle>
             <CardDescription>
-              Open tickets, response/resolution times, and per-agent SLA
-              compliance.
+              Open tickets, response/resolution times, and live per-agent SLA compliance.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -845,7 +950,7 @@ export function SupportSlaPage() {
         </Card>
       </PageContent>
 
-      {/* 6. SLA Policy Editor Sheet Drawer ------------------------------ */}
+      {/* 6. SLA Policy Editor Sheet Drawer */}
       <Sheet
         open={!!editingPriority}
         onOpenChange={(open) => {
@@ -860,8 +965,7 @@ export function SupportSlaPage() {
                   Edit SLA Policy — {draft.priority}
                 </SheetTitle>
                 <SheetDescription>
-                  Configure first response, resolution, and escalation
-                  behaviour for the{" "}
+                  Configure first response, resolution, and Slack/PagerDuty escalation targets for the{" "}
                   <span className="font-medium capitalize text-foreground">
                     {draft.priority}
                   </span>{" "}
@@ -888,7 +992,7 @@ export function SupportSlaPage() {
 
                   {/* First Response Target */}
                   <div className="space-y-1.5">
-                    <LabelWithHelp help="Time within which an agent must send the first reply to the trader. Measured from ticket creation. Lower is better; breaching this triggers an At-Risk state.">
+                    <LabelWithHelp help="Time within which an agent must send the first reply to the trader. Measured from ticket creation.">
                       First Response Target (hours)
                     </LabelWithHelp>
                     <Input
@@ -907,7 +1011,7 @@ export function SupportSlaPage() {
 
                   {/* Resolution Target */}
                   <div className="space-y-1.5">
-                    <LabelWithHelp help="Time within which the ticket must be fully resolved (status = resolved). Counted from ticket creation. Breaching this triggers the Breached state shown in the dashboard.">
+                    <LabelWithHelp help="Time within which the ticket must be fully resolved. Breaching this immediately flags the ticket as Breached across Support dashboards.">
                       Resolution Target (hours)
                     </LabelWithHelp>
                     <Input
@@ -926,7 +1030,7 @@ export function SupportSlaPage() {
 
                   {/* Auto-escalate after */}
                   <div className="space-y-1.5">
-                    <LabelWithHelp help="When the SLA clock crosses this threshold, the ticket is auto-routed to a senior agent or Tier 2 queue. Should sit between first response and resolution targets.">
+                    <LabelWithHelp help="When the SLA clock crosses this threshold, an alert is dispatched to the Slack or PagerDuty escalation target below.">
                       Auto-escalate after (hours)
                     </LabelWithHelp>
                     <Input
@@ -945,10 +1049,53 @@ export function SupportSlaPage() {
 
                   <Separator />
 
+                  {/* Slack / PagerDuty Escalation Target */}
+                  <div className="space-y-3 rounded-md border bg-muted/20 p-3">
+                    <p className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                      <BellRing className="h-3.5 w-3.5 text-amber-600" />
+                      Escalation Alert Target
+                    </p>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="sla-esc-channel" className="text-xs">Escalation Channel</Label>
+                      <select
+                        id="sla-esc-channel"
+                        value={draft.escalationChannel ?? "slack"}
+                        onChange={(e) =>
+                          setDraft({
+                            ...draft,
+                            escalationChannel: e.target.value as EscalationChannel,
+                          })
+                        }
+                        className="w-full rounded-md border bg-background px-2.5 py-2 text-xs"
+                      >
+                        <option value="slack">Slack Channel</option>
+                        <option value="pagerduty">PagerDuty Service</option>
+                        <option value="slack+pagerduty">Slack + PagerDuty (P0 Dual Alert)</option>
+                        <option value="email">Email Distribution List</option>
+                      </select>
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="sla-esc-target" className="text-xs">
+                        Channel / Routing Key / Handle
+                      </Label>
+                      <Input
+                        id="sla-esc-target"
+                        value={draft.escalationTarget ?? ""}
+                        onChange={(e) =>
+                          setDraft({ ...draft, escalationTarget: e.target.value })
+                        }
+                        placeholder="e.g. #support-p0-warroom · pd:tier2-oncall"
+                        className="font-mono text-xs"
+                      />
+                    </div>
+                  </div>
+
+                  <Separator />
+
                   {/* Business hours only */}
                   <div className="flex items-start justify-between gap-3 rounded-md border p-3">
                     <div className="space-y-0.5">
-                      <LabelWithHelp help="When enabled, the SLA clock only counts configured business hours (e.g. 9–18 Mon–Fri). Useful for non-urgent priorities where outside-hours response is not contractually required.">
+                      <LabelWithHelp help="When enabled, the SLA clock only counts configured business hours (9–18 Mon–Fri).">
                         Business hours only
                       </LabelWithHelp>
                       <p className="text-xs text-muted-foreground">
@@ -967,7 +1114,7 @@ export function SupportSlaPage() {
                   {/* Pause on customer response */}
                   <div className="flex items-start justify-between gap-3 rounded-md border p-3">
                     <div className="space-y-0.5">
-                      <LabelWithHelp help="When enabled, the SLA clock pauses whenever the ticket is in 'waiting' status (i.e. awaiting a customer response). The clock resumes once the customer replies, so SLA is not unfairly penalised by customer latency.">
+                      <LabelWithHelp help="Pause the SLA clock whenever the ticket is awaiting a customer response.">
                         Pause on customer response
                       </LabelWithHelp>
                       <p className="text-xs text-muted-foreground">

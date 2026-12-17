@@ -12,7 +12,15 @@
 
 import { useMemo, useState } from "react";
 import { usePlatform } from "@/lib/platform/platform-context";
-import { getTenantBreaches, getTenantAccounts, type Breach } from "@/lib/platform/mock-data";
+import {
+  getTenantBreaches,
+  getTenantAccounts,
+  getTenantPositions,
+  type Breach,
+} from "@/lib/platform/mock-data";
+import { recordAudit } from "@/lib/audit";
+import { applyAccountIntervention } from "@/lib/account-interventions-store";
+import { manualFailAccount, reenableAccount } from "@/modules/trading/account-state-store";
 import {
   effectiveBreachStatus,
   resolveBreach,
@@ -47,7 +55,7 @@ function escalateBreach(
   return { id: created.id, created: true };
 }
 import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
-import { StatusBadge, breachSeverityTone } from "@/components/platform/status";
+import { StatusBadge, breachSeverityTone, formatCurrency } from "@/components/platform/status";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
@@ -78,35 +86,33 @@ import {
   User,
   DollarSign,
   Activity,
-  History,
-  Send,
   FileCheck2,
   TrendingDown,
-  Lock,
   Layers,
 } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 
 export function BreachDetailPage() {
-  const { router, navigate, runtime } = usePlatform();
+  const { router, navigate, runtime, user } = usePlatform();
   const tid = runtime.tenant?.id ?? "platform";
-  const breachId = (router.params.id as string) || "BR-84920";
+  const currency = runtime.tenant?.currency ?? "USD";
+  const breachId = (router.params.id as string) || "";
   useBreachVersion();
 
   const allBreaches = getTenantBreaches(tid);
-  const foundBreach = allBreaches.find((b) => b.id === breachId);
+  const foundBreach = allBreaches.find((b) => b.id === breachId) ?? allBreaches[0];
 
-  // Fallback breach if requested ID is not in seed
+  // Fallback breach only if the tenant has zero seeded breaches
   const breach: Breach = useMemo(() => {
     if (foundBreach) return foundBreach;
     return {
-      id: breachId,
+      id: breachId || "BR-NEW",
       tenantId: tid,
-      traderId: "TR-1049",
-      traderName: "Elena Althaus",
-      accountId: "ACC-882049",
+      traderId: "TR-0001",
+      traderName: "Unassigned Trader",
+      accountId: "ACC-0001",
       type: "daily-drawdown",
-      rule: "Max Daily Drawdown exceeded (-5.15% vs -5.00% max permitted)",
+      rule: "Max Daily Drawdown exceeded (5.00% daily limit)",
       triggeredAt: new Date(Date.now() - 3600000 * 4).toISOString(),
       severity: "critical",
       status: "open",
@@ -122,14 +128,78 @@ export function BreachDetailPage() {
   const [isConfirmingResolve, setIsConfirmingResolve] = useState(false);
 
   const accounts = getTenantAccounts(tid);
-  const account = accounts.find((a) => a.id === breach.accountId || a.login === breach.accountId);
+  const account = accounts.find(
+    (a) =>
+      a.id === breach.accountId ||
+      a.login === breach.accountId ||
+      a.traderId === breach.traderId,
+  );
+  const accountPositions = useMemo(() => {
+    const allPos = getTenantPositions(tid);
+    const byAcc = allPos.filter(
+      (p) => p.accountId === (account?.id ?? breach.accountId) || p.traderId === breach.traderId,
+    );
+    return byAcc;
+  }, [tid, account?.id, breach.accountId, breach.traderId]);
+
+  const limitPct = breach.type === "max-drawdown" ? 10 : 5;
+  const dayStartEquity = account?.balance ?? 100_000;
+  const breachEquity = account?.equity ?? Math.round(dayStartEquity * (1 - (limitPct + 0.15) / 100));
+  const floatingPnlSum = accountPositions.reduce((s, p) => s + p.pnl, 0);
+  const drawdownDeltaUsd = breachEquity - dayStartEquity;
+  const drawdownPct = dayStartEquity > 0 ? (drawdownDeltaUsd / dayStartEquity) * 100 : 0;
+  const dailyLimitFloor = Math.round(dayStartEquity * (1 - limitPct / 100));
+  const dailyLossAllowance = Math.round(dayStartEquity * (limitPct / 100));
+  const dayHighWaterMark = Math.max(dayStartEquity, breachEquity, Math.round(dayStartEquity * 1.012));
+  const excessPct = Math.max(0, Math.abs(Math.min(0, drawdownPct)) - limitPct);
+  const platformDisplay = account
+    ? `${account.platform}${account.login ? ` · ${account.login}` : ""}`
+    : "Trading Bridge";
 
   const handleResolve = () => {
+    if (justification.trim().length < 5) {
+      toast({
+        title: "Compliance justification required",
+        description: "Enter at least 5 characters explaining the adjudication verdict.",
+        variant: "destructive",
+      });
+      return;
+    }
+    const targetAccId = account?.id ?? breach.accountId;
+    const targetLogin = account?.login ?? breach.accountId;
     resolveBreach(breach.id);
+
+    if (outcome === "upheld") {
+      manualFailAccount(targetAccId, targetLogin, `Breach ${breach.id} upheld: ${justification.trim()}`);
+    } else if (outcome === "exception" || outcome === "warning") {
+      reenableAccount(targetAccId, targetLogin);
+    } else if (outcome === "reset") {
+      applyAccountIntervention({
+        accountId: targetAccId,
+        login: targetLogin,
+        currentPhase: account?.phase ?? "Phase 1",
+        type: "reset",
+        reason: `Breach ${breach.id} courtesy reset: ${justification.trim()}`,
+        actor: user?.name ?? "Compliance Officer",
+        resetBalanceToUsd: dayStartEquity,
+      });
+    }
+
+    recordAudit({
+      action: `Adjudicated breach (${outcome})`,
+      entity: "breach",
+      entityId: breach.id,
+      summary: `${breach.id} (${breach.traderName} · ${targetLogin}) resolved as ${outcome.toUpperCase()}. ${justification.trim()}${
+        notifyTrader ? " [Trader notified]" : ""
+      }`,
+      severity: outcome === "upheld" ? "warning" : "info",
+      module: "risk",
+    });
+
     toast({
       title: "Breach Adjudicated & Resolved",
-      description: `Outcome "${outcome.toUpperCase()}" committed to audit log. ${
-        notifyTrader ? "Trader notification dispatched." : ""
+      description: `Outcome "${outcome.toUpperCase()}" synced to account state & audit log.${
+        notifyTrader ? " Trader notification dispatched." : ""
       }`,
     });
     setIsConfirmingResolve(false);
@@ -137,6 +207,14 @@ export function BreachDetailPage() {
 
   const handleReopen = () => {
     reopenBreach(breach.id);
+    recordAudit({
+      action: "Reopened breach incident",
+      entity: "breach",
+      entityId: breach.id,
+      summary: `${breach.id} (${breach.traderName}) reopened for secondary compliance review.`,
+      severity: "warning",
+      module: "risk",
+    });
     toast({
       title: "Breach Reopened",
       description: `Breach incident ${breach.id} status returned to OPEN.`,
@@ -145,6 +223,16 @@ export function BreachDetailPage() {
 
   const handleEscalate = () => {
     const res = escalateBreach(tid, breach);
+    if (res.created) {
+      recordAudit({
+        action: "Escalated breach to risk case",
+        entity: "breach",
+        entityId: breach.id,
+        summary: `${breach.id} (${breach.traderName}) escalated to risk case ${res.id}.`,
+        severity: "warning",
+        module: "risk",
+      });
+    }
     toast(
       res.created
         ? {
@@ -223,17 +311,21 @@ export function BreachDetailPage() {
           />
           <MetricCard
             label="Breach Delta"
-            value="-5.15%"
-            deltaLabel="Exceeded 5.00% daily threshold by 0.15%"
+            value={`${drawdownPct >= 0 ? "+" : ""}${drawdownPct.toFixed(2)}%`}
+            deltaLabel={
+              excessPct > 0
+                ? `Exceeded ${limitPct.toFixed(2)}% limit by ${excessPct.toFixed(2)}%`
+                : `Configured ${limitPct.toFixed(2)}% drawdown threshold`
+            }
             icon={TrendingDown}
-            tone="negative"
+            tone={drawdownPct < 0 ? "negative" : "warning"}
           />
           <MetricCard
-            label="Total Drawdown Amount"
-            value="-$5,150.00"
-            deltaLabel="Equity dropped below $95,000 threshold"
+            label="Equity vs Start Balance"
+            value={`${drawdownDeltaUsd >= 0 ? "+" : "-"}${formatCurrency(Math.abs(drawdownDeltaUsd), currency)}`}
+            deltaLabel={`Floor ${formatCurrency(dailyLimitFloor, currency)} · Open PnL ${floatingPnlSum >= 0 ? "+" : "-"}${formatCurrency(Math.abs(floatingPnlSum), currency)}`}
             icon={DollarSign}
-            tone="negative"
+            tone={drawdownDeltaUsd < 0 ? "negative" : "warning"}
           />
         </div>
 
@@ -258,11 +350,11 @@ export function BreachDetailPage() {
             <div className="flex items-center gap-4 text-xs font-mono">
               <div className="border-l pl-3">
                 <div className="text-muted-foreground text-[10px] uppercase">Account</div>
-                <div className="font-semibold text-foreground">{breach.accountId}</div>
+                <div className="font-semibold text-foreground">{account?.login ?? breach.accountId}</div>
               </div>
               <div className="border-l pl-3">
                 <div className="text-muted-foreground text-[10px] uppercase">Platform</div>
-                <div className="font-semibold text-foreground">MT5 Bridge Server #2</div>
+                <div className="font-semibold text-foreground">{platformDisplay}</div>
               </div>
               <div className="border-l pl-3">
                 <div className="text-muted-foreground text-[10px] uppercase">Timestamp</div>
@@ -286,27 +378,34 @@ export function BreachDetailPage() {
               </h3>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
                 <div className="p-2.5 rounded border bg-muted/30">
-                  <span className="text-[10px] text-muted-foreground block uppercase font-medium">Day Start Equity</span>
-                  <span className="text-xs font-mono font-bold">$100,000.00</span>
+                  <span className="text-[10px] text-muted-foreground block uppercase font-medium">Starting / Day Balance</span>
+                  <span className="text-xs font-mono font-bold">{formatCurrency(dayStartEquity, currency)}</span>
                 </div>
                 <div className="p-2.5 rounded border bg-muted/30">
-                  <span className="text-[10px] text-muted-foreground block uppercase font-medium">Day High Water Mark</span>
-                  <span className="text-xs font-mono font-bold text-emerald-600">$102,450.00</span>
+                  <span className="text-[10px] text-muted-foreground block uppercase font-medium">High Water Mark</span>
+                  <span className="text-xs font-mono font-bold text-emerald-600">{formatCurrency(dayHighWaterMark, currency)}</span>
                 </div>
                 <div className="p-2.5 rounded border bg-muted/30">
-                  <span className="text-[10px] text-muted-foreground block uppercase font-medium">Daily Limit Floor</span>
-                  <span className="text-xs font-mono font-bold text-amber-600">$95,000.00</span>
+                  <span className="text-[10px] text-muted-foreground block uppercase font-medium">Rule Limit Floor ({limitPct}%)</span>
+                  <span className="text-xs font-mono font-bold text-amber-600">{formatCurrency(dailyLimitFloor, currency)}</span>
                 </div>
                 <div className="p-2.5 rounded border bg-rose-500/10 border-rose-500/30">
-                  <span className="text-[10px] text-rose-700 dark:text-rose-300 block uppercase font-medium">Breach Equity</span>
-                  <span className="text-xs font-mono font-bold text-rose-600">$94,850.00</span>
+                  <span className="text-[10px] text-rose-700 dark:text-rose-300 block uppercase font-medium">Current / Breach Equity</span>
+                  <span className="text-xs font-mono font-bold text-rose-600">{formatCurrency(breachEquity, currency)}</span>
                 </div>
               </div>
 
               <div className="text-xs text-muted-foreground pt-1 border-t space-y-1">
-                <p>• Daily Loss Allowance: <strong>$5,000.00</strong> based on 00:00 UTC server equity.</p>
-                <p>• Maximum Daily Drawdown exceeded at 14:32:08 UTC following US CPI release volatility.</p>
-                <p>• Bridge execution latency: <strong>18ms</strong>. Slippage registered: <strong>0.8 pips</strong>.</p>
+                <p>
+                  • Permitted Loss Allowance: <strong>{formatCurrency(dailyLossAllowance, currency)}</strong> ({limitPct}% of starting balance).
+                </p>
+                <p>
+                  • Triggered at <strong>{new Date(breach.triggeredAt).toLocaleString()}</strong> on{" "}
+                  <strong>{account?.phase ?? "Evaluation"}</strong> account ({platformDisplay}).
+                </p>
+                <p>
+                  • Rule citation: <strong>{breach.rule}</strong>
+                </p>
               </div>
             </div>
 
@@ -314,45 +413,61 @@ export function BreachDetailPage() {
             <div className="rounded-lg border bg-card p-4 space-y-3">
               <h3 className="text-sm font-semibold flex items-center gap-2 text-foreground">
                 <TrendingDown className="h-4 w-4 text-rose-600" />
-                Open Positions at Liquidation Trigger
+                Positions Linked to Account ({accountPositions.length})
               </h3>
-              <div className="overflow-x-auto">
-                <table className="w-full text-xs text-left">
-                  <thead className="bg-muted/40 text-muted-foreground border-b font-medium">
-                    <tr>
-                      <th className="p-2">Ticket</th>
-                      <th className="p-2">Symbol</th>
-                      <th className="p-2">Type</th>
-                      <th className="p-2">Lots</th>
-                      <th className="p-2">Open Price</th>
-                      <th className="p-2">Breach Price</th>
-                      <th className="p-2 text-right">Floating PnL</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y font-mono">
-                    <tr>
-                      <td className="p-2 text-foreground">#7829104</td>
-                      <td className="p-2 font-bold text-foreground">XAUUSD</td>
-                      <td className="p-2"><span className="text-rose-600 font-semibold">SELL</span></td>
-                      <td className="p-2">4.00</td>
-                      <td className="p-2">2,642.10</td>
-                      <td className="p-2">2,654.80</td>
-                      <td className="p-2 text-right text-rose-600 font-bold">-$5,080.00</td>
-                    </tr>
-                    <tr>
-                      <td className="p-2 text-foreground">#7829112</td>
-                      <td className="p-2 font-bold text-foreground">EURUSD</td>
-                      <td className="p-2"><span className="text-emerald-600 font-semibold">BUY</span></td>
-                      <td className="p-2">1.50</td>
-                      <td className="p-2">1.0845</td>
-                      <td className="p-2">1.0840</td>
-                      <td className="p-2 text-right text-rose-600 font-bold">-$75.00</td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
+              {accountPositions.length > 0 ? (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-xs text-left">
+                    <thead className="bg-muted/40 text-muted-foreground border-b font-medium">
+                      <tr>
+                        <th className="p-2">Ticket</th>
+                        <th className="p-2">Symbol</th>
+                        <th className="p-2">Side</th>
+                        <th className="p-2">Lots</th>
+                        <th className="p-2">Entry Price</th>
+                        <th className="p-2">Mark Price</th>
+                        <th className="p-2 text-right">Floating PnL</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y font-mono">
+                      {accountPositions.map((pos) => (
+                        <tr key={pos.id}>
+                          <td className="p-2 text-foreground">{pos.id}</td>
+                          <td className="p-2 font-bold text-foreground">{pos.symbol}</td>
+                          <td className="p-2">
+                            <span
+                              className={
+                                pos.side === "buy"
+                                  ? "text-emerald-600 font-semibold uppercase"
+                                  : "text-rose-600 font-semibold uppercase"
+                              }
+                            >
+                              {pos.side}
+                            </span>
+                          </td>
+                          <td className="p-2">{pos.volume.toFixed(2)}</td>
+                          <td className="p-2">{pos.entryPrice}</td>
+                          <td className="p-2">{pos.currentPrice}</td>
+                          <td
+                            className={`p-2 text-right font-bold ${
+                              pos.pnl >= 0 ? "text-emerald-600" : "text-rose-600"
+                            }`}
+                          >
+                            {pos.pnl >= 0 ? "+" : "-"}
+                            {formatCurrency(Math.abs(pos.pnl), currency)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <div className="rounded-md border border-dashed p-4 text-center text-xs text-muted-foreground">
+                  No open positions currently held on {account?.login ?? breach.accountId} — all positions were already closed or flattened by the bridge.
+                </div>
+              )}
               <p className="text-[11px] text-muted-foreground italic">
-                All open positions automatically squared off by the LP bridge upon hitting the -5.00% daily loss boundary.
+                Breach adjudication syncs directly to the account state ledger and compliance audit trail.
               </p>
             </div>
           </div>
@@ -408,7 +523,17 @@ export function BreachDetailPage() {
                   </div>
 
                   <Button
-                    onClick={() => setIsConfirmingResolve(true)}
+                    onClick={() => {
+                      if (justification.trim().length < 5) {
+                        toast({
+                          title: "Compliance justification required",
+                          description: "Enter at least 5 characters before committing an adjudication verdict.",
+                          variant: "destructive",
+                        });
+                        return;
+                      }
+                      setIsConfirmingResolve(true);
+                    }}
                     className="w-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs h-8 mt-2"
                   >
                     Commit Adjudication Decision

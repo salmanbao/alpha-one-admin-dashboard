@@ -341,6 +341,7 @@ export {
   subscribeCrossAppEvents,
   getCrossAppEventsVersion,
   readCrossAppEvents,
+  getCrossAppEventsForTenant,
   publishCrossAppEvent,
   clearCrossAppEvents,
   type DemoSurfaceId,

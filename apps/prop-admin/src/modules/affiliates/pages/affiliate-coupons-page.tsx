@@ -92,6 +92,7 @@ import {
   Coins,
   Tag,
   ExternalLink,
+  RotateCcw,
 } from "lucide-react";
 
 /* ------------------------------------------------------------------ */
@@ -100,7 +101,7 @@ import {
 
 type CouponStatus = "active" | "expired" | "disabled" | "scheduled";
 type DiscountType = "Percentage" | "Flat" | "Free Trial" | "Bonus Credit";
-type PlanName = "Starter" | "Growth" | "Scale" | "Enterprise";
+type PlanName = "$10K" | "$25K" | "$50K" | "$100K" | "$200K";
 
 export type { CouponStatus, DiscountType, PlanName };
 
@@ -117,8 +118,11 @@ export interface Coupon {
   expires: string;
   status: CouponStatus;
   applicablePlans: PlanName[];
+  perTraderCap?: boolean;
+  firstOrderOnly?: boolean;
   affiliateId: string;
   affiliateName: string;
+  affiliateCode?: string;
   redemptions30d: number;
   discountGiven30d: number;
   revenueAttributed30d: number;
@@ -126,15 +130,76 @@ export interface Coupon {
   topAffiliate: string;
 }
 
-const ALL_PLANS: PlanName[] = ["Starter", "Growth", "Scale", "Enterprise"];
+interface CouponMetaOverride {
+  discountType: DiscountType;
+  discountValue: number;
+  minPurchase: number;
+  validFrom: string;
+  expires: string;
+  applicablePlans: PlanName[];
+  perTraderCap: boolean;
+  firstOrderOnly: boolean;
+  affiliateId: string;
+  affiliateName: string;
+  affiliateCode?: string;
+}
+
+const ALL_PLANS: PlanName[] = ["$10K", "$25K", "$50K", "$100K", "$200K"];
 
 export { ALL_PLANS };
+
+const OWNING_AFFILIATES = [
+  { id: "AFF-001", name: "Alex Trader", code: "ACME24" },
+  { id: "AFF-002", name: "Sarah Marketing", code: "BETA50" },
+  { id: "AFF-003", name: "Maria Lopez", code: "GAMMA77" },
+  { id: "AFF-004", name: "David Chen", code: "DELTA12" },
+  { id: "AFF-005", name: "Emma Wilson", code: "ECHO88" },
+] as const;
+
+function getOwningAffiliateById(id: string) {
+  return OWNING_AFFILIATES.find((a) => a.id === id);
+}
+
+function getOwningAffiliateByCode(code?: string) {
+  if (!code) return undefined;
+  const norm = code.trim().toUpperCase();
+  return OWNING_AFFILIATES.find((a) => a.code.toUpperCase() === norm);
+}
+
+function loadCouponMetaMap(): Record<string, CouponMetaOverride> {
+  if (typeof window === "undefined") return {};
+  try {
+    const raw = window.localStorage.getItem("pfaas:demo:affiliate-coupon-meta");
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as Record<string, CouponMetaOverride>;
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveCouponMeta(code: string, meta: CouponMetaOverride): void {
+  if (typeof window === "undefined") return;
+  try {
+    const current = loadCouponMetaMap();
+    current[code.trim().toUpperCase()] = meta;
+    window.localStorage.setItem("pfaas:demo:affiliate-coupon-meta", JSON.stringify(current));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function couponDiscountPct(c: Pick<Coupon, "discountType" | "discountValue">): number {
+  return c.discountType === "Percentage"
+    ? Math.min(80, Math.max(1, Number(c.discountValue) || 10))
+    : Math.min(50, Math.max(5, Math.round(((Number(c.discountValue) || 10) / 500) * 100)));
+}
 
 const COUPONS: Coupon[] = [
   {
     id: "CPN-001",
     code: "WELCOME20",
-    description: "20% off first challenge — welcome offer",
+    description: "20% off first evaluation challenge — welcome offer",
     discountType: "Percentage",
     discountValue: 20,
     minPurchase: 100,
@@ -143,9 +208,12 @@ const COUPONS: Coupon[] = [
     validFrom: "2026-01-01",
     expires: "2026-12-31",
     status: "active",
-    applicablePlans: ["Starter", "Growth"],
+    applicablePlans: ["$10K", "$25K", "$50K"],
+    perTraderCap: true,
+    firstOrderOnly: true,
     affiliateId: "AFF-001",
     affiliateName: "Alex Trader",
+    affiliateCode: "ACME24",
     redemptions30d: 47,
     discountGiven30d: 940,
     revenueAttributed30d: 4700,
@@ -155,7 +223,7 @@ const COUPONS: Coupon[] = [
   {
     id: "CPN-002",
     code: "SUMMER50",
-    description: "$50 off any plan — summer promo",
+    description: "$50 off mid & high-tier challenges — summer promo",
     discountType: "Flat",
     discountValue: 50,
     minPurchase: 200,
@@ -164,9 +232,12 @@ const COUPONS: Coupon[] = [
     validFrom: "2026-06-01",
     expires: "2026-09-30",
     status: "active",
-    applicablePlans: ["Starter", "Growth", "Scale"],
+    applicablePlans: ["$50K", "$100K", "$200K"],
+    perTraderCap: true,
+    firstOrderOnly: false,
     affiliateId: "AFF-002",
     affiliateName: "Sarah Marketing",
+    affiliateCode: "BETA50",
     redemptions30d: 23,
     discountGiven30d: 1150,
     revenueAttributed30d: 2300,
@@ -176,7 +247,7 @@ const COUPONS: Coupon[] = [
   {
     id: "CPN-003",
     code: "FREETRIAL",
-    description: "Free 14-day trial — no credit card required",
+    description: "Free 14-day practice evaluation — no card required",
     discountType: "Free Trial",
     discountValue: 14,
     minPurchase: 0,
@@ -185,9 +256,12 @@ const COUPONS: Coupon[] = [
     validFrom: "2026-03-01",
     expires: "2026-12-31",
     status: "active",
-    applicablePlans: ["Starter"],
+    applicablePlans: ["$10K", "$25K"],
+    perTraderCap: true,
+    firstOrderOnly: true,
     affiliateId: "AFF-003",
     affiliateName: "Maria Lopez",
+    affiliateCode: "GAMMA77",
     redemptions30d: 12,
     discountGiven30d: 0,
     revenueAttributed30d: 980,
@@ -197,7 +271,7 @@ const COUPONS: Coupon[] = [
   {
     id: "CPN-004",
     code: "BONUS100",
-    description: "$100 bonus credit on funded account",
+    description: "$100 reset credit on $100K & $200K evaluations",
     discountType: "Bonus Credit",
     discountValue: 100,
     minPurchase: 500,
@@ -206,9 +280,12 @@ const COUPONS: Coupon[] = [
     validFrom: "2026-04-15",
     expires: "2026-12-31",
     status: "active",
-    applicablePlans: ["Scale", "Enterprise"],
+    applicablePlans: ["$100K", "$200K"],
+    perTraderCap: true,
+    firstOrderOnly: false,
     affiliateId: "AFF-004",
     affiliateName: "David Chen",
+    affiliateCode: "DELTA12",
     redemptions30d: 8,
     discountGiven30d: 800,
     revenueAttributed30d: 4000,
@@ -218,7 +295,7 @@ const COUPONS: Coupon[] = [
   {
     id: "CPN-005",
     code: "SPRING15",
-    description: "15% off — spring promo (ended)",
+    description: "15% off entry challenges — spring promo (ended)",
     discountType: "Percentage",
     discountValue: 15,
     minPurchase: 0,
@@ -227,9 +304,12 @@ const COUPONS: Coupon[] = [
     validFrom: "2026-03-01",
     expires: "2026-06-30",
     status: "expired",
-    applicablePlans: ["Starter", "Growth"],
+    applicablePlans: ["$10K", "$25K", "$50K"],
+    perTraderCap: true,
+    firstOrderOnly: false,
     affiliateId: "AFF-005",
     affiliateName: "Emma Wilson",
+    affiliateCode: "ECHO88",
     redemptions30d: 0,
     discountGiven30d: 0,
     revenueAttributed30d: 0,
@@ -239,7 +319,7 @@ const COUPONS: Coupon[] = [
   {
     id: "CPN-006",
     code: "FALL25",
-    description: "25% off — fall launch (scheduled)",
+    description: "25% off evaluation checkout — fall launch (scheduled)",
     discountType: "Percentage",
     discountValue: 25,
     minPurchase: 150,
@@ -248,9 +328,12 @@ const COUPONS: Coupon[] = [
     validFrom: "2026-10-01",
     expires: "2026-11-30",
     status: "scheduled",
-    applicablePlans: ["Starter", "Growth", "Scale"],
+    applicablePlans: ["$25K", "$50K", "$100K"],
+    perTraderCap: true,
+    firstOrderOnly: true,
     affiliateId: "AFF-001",
     affiliateName: "Alex Trader",
+    affiliateCode: "ACME24",
     redemptions30d: 0,
     discountGiven30d: 0,
     revenueAttributed30d: 0,
@@ -260,7 +343,7 @@ const COUPONS: Coupon[] = [
   {
     id: "CPN-007",
     code: "VIP40",
-    description: "40% off — VIP offer (manually disabled)",
+    description: "40% off institutional challenges — VIP offer (disabled)",
     discountType: "Percentage",
     discountValue: 40,
     minPurchase: 1000,
@@ -269,9 +352,12 @@ const COUPONS: Coupon[] = [
     validFrom: "2026-02-01",
     expires: "2026-12-31",
     status: "disabled",
-    applicablePlans: ["Scale", "Enterprise"],
+    applicablePlans: ["$100K", "$200K"],
+    perTraderCap: true,
+    firstOrderOnly: false,
     affiliateId: "AFF-002",
     affiliateName: "Sarah Marketing",
+    affiliateCode: "BETA50",
     redemptions30d: 0,
     discountGiven30d: 0,
     revenueAttributed30d: 0,
@@ -281,7 +367,7 @@ const COUPONS: Coupon[] = [
   {
     id: "CPN-008",
     code: "WELCOME10",
-    description: "$10 off — entry tier",
+    description: "$10 off $10K & $25K starter evaluations",
     discountType: "Flat",
     discountValue: 10,
     minPurchase: 50,
@@ -290,9 +376,12 @@ const COUPONS: Coupon[] = [
     validFrom: "2026-01-15",
     expires: "2026-12-31",
     status: "active",
-    applicablePlans: ["Starter"],
+    applicablePlans: ["$10K", "$25K"],
+    perTraderCap: true,
+    firstOrderOnly: true,
     affiliateId: "AFF-003",
     affiliateName: "Maria Lopez",
+    affiliateCode: "GAMMA77",
     redemptions30d: 88,
     discountGiven30d: 880,
     revenueAttributed30d: 1760,
@@ -301,26 +390,85 @@ const COUPONS: Coupon[] = [
   },
 ];
 
-/* Top performing coupons — separate panel for marketing leads */
-const TOP_PERF: Coupon[] = [...COUPONS]
-  .filter((c) => c.status === "active")
-  .sort((a, b) => b.revenueAttributed30d - a.revenueAttributed30d)
-  .slice(0, 5);
-
-const AFFILIATE_NAMES = Array.from(
-  new Set(COUPONS.map((c) => c.affiliateName)),
-);
-
 /* ------------------------------------------------------------------ */
 /* Helpers                                                            */
 /* ------------------------------------------------------------------ */
 
+function buildMergedCoupons(): Coupon[] {
+  const shared = listSharedPromoCoupons();
+  const metaMap = loadCouponMetaMap();
+  const byCode = new Map<string, Coupon>(COUPONS.map((c) => [c.code.toUpperCase(), c]));
+  for (const sp of shared) {
+    const code = sp.code.toUpperCase();
+    const existing = byCode.get(code);
+    const meta = metaMap[code];
+    const matchedAffiliate = getOwningAffiliateByCode(sp.affiliateCode ?? meta?.affiliateCode);
+    if (existing) {
+      byCode.set(code, {
+        ...existing,
+        description: sp.description || existing.description,
+        discountType: meta?.discountType ?? existing.discountType,
+        discountValue: meta?.discountValue ?? existing.discountValue,
+        minPurchase: meta?.minPurchase ?? existing.minPurchase,
+        used: Math.max(existing.used, sp.redemptions),
+        limit: sp.maxRedemptions ?? existing.limit,
+        validFrom: meta?.validFrom ?? existing.validFrom,
+        expires: meta?.expires ?? existing.expires,
+        applicablePlans: meta?.applicablePlans ?? existing.applicablePlans,
+        perTraderCap: meta?.perTraderCap ?? existing.perTraderCap,
+        firstOrderOnly: meta?.firstOrderOnly ?? existing.firstOrderOnly,
+        affiliateId: meta?.affiliateId ?? matchedAffiliate?.id ?? existing.affiliateId,
+        affiliateName: meta?.affiliateName ?? matchedAffiliate?.name ?? existing.affiliateName,
+        affiliateCode: sp.affiliateCode ?? meta?.affiliateCode ?? existing.affiliateCode,
+        status: sp.active ? (existing.status === "disabled" ? "active" : existing.status) : "disabled",
+      });
+    } else {
+      const affId = meta?.affiliateId ?? matchedAffiliate?.id ?? (sp.affiliateCode ? "AFF-001" : "any");
+      const affName =
+        meta?.affiliateName ??
+        matchedAffiliate?.name ??
+        sp.affiliateCode ??
+        (sp.source === "affiliate" ? "Partner Promo" : "Firm Promo");
+      byCode.set(code, {
+        id: `SH-${code}`,
+        code,
+        description: sp.description,
+        discountType: meta?.discountType ?? "Percentage",
+        discountValue: meta?.discountValue ?? sp.discountPct,
+        minPurchase: meta?.minPurchase ?? 0,
+        used: sp.redemptions,
+        limit: sp.maxRedemptions ?? 500,
+        validFrom: meta?.validFrom ?? sp.createdAt.slice(0, 10),
+        expires: meta?.expires ?? "2026-12-31",
+        status: sp.active ? "active" : "disabled",
+        applicablePlans: meta?.applicablePlans ?? ["$25K", "$50K", "$100K"],
+        perTraderCap: meta?.perTraderCap ?? true,
+        firstOrderOnly: meta?.firstOrderOnly ?? false,
+        affiliateId: affId,
+        affiliateName: affName,
+        affiliateCode: sp.affiliateCode ?? meta?.affiliateCode ?? matchedAffiliate?.code,
+        redemptions30d: sp.redemptions,
+        discountGiven30d: sp.redemptions * sp.discountPct * 3,
+        revenueAttributed30d: sp.redemptions * 299,
+        conversionRate: 11.2,
+        topAffiliate: affName,
+      });
+    }
+  }
+  return [...byCode.values()];
+}
+
 /**
- * Look up a single coupon by id (shared with
- * affiliate-coupon-detail-page — same pattern as getChangeHistoryEntry).
+ * Look up a single coupon by id or code (shared with
+ * affiliate-coupon-detail-page — resolves both seed and newly created coupons).
  */
 export function getCoupon(id: string): Coupon | undefined {
-  return COUPONS.find((c) => c.id === id);
+  const norm = id.trim();
+  if (!norm) return undefined;
+  const merged = buildMergedCoupons();
+  return merged.find(
+    (c) => c.id === norm || c.code.toUpperCase() === norm.toUpperCase(),
+  );
 }
 
 export function couponStatusTone(status: CouponStatus): "success" | "muted" | "danger" | "info" {
@@ -415,43 +563,17 @@ export function AffiliateCouponsPage() {
 
   const allCoupons = useMemo<Coupon[]>(() => {
     void sharedPromosVersion;
-    const shared = listSharedPromoCoupons();
-    const byCode = new Map<string, Coupon>(COUPONS.map((c) => [c.code.toUpperCase(), c]));
-    for (const sp of shared) {
-      const code = sp.code.toUpperCase();
-      const existing = byCode.get(code);
-      if (existing) {
-        byCode.set(code, {
-          ...existing,
-          used: Math.max(existing.used, sp.redemptions),
-          status: sp.active ? (existing.status === "disabled" ? "active" : existing.status) : "disabled",
-        });
-      } else {
-        byCode.set(code, {
-          id: `SH-${code}`,
-          code,
-          description: sp.description,
-          discountType: "Percentage",
-          discountValue: sp.discountPct,
-          minPurchase: 0,
-          used: sp.redemptions,
-          limit: sp.maxRedemptions ?? 500,
-          validFrom: sp.createdAt.slice(0, 10),
-          expires: "2026-12-31",
-          status: sp.active ? "active" : "disabled",
-          applicablePlans: ["Starter", "Growth", "Scale"],
-          affiliateId: sp.affiliateCode ? "AFF-001" : "any",
-          affiliateName: sp.affiliateCode ?? (sp.source === "affiliate" ? "Partner Promo" : "Firm Promo"),
-          redemptions30d: sp.redemptions,
-          discountGiven30d: sp.redemptions * sp.discountPct * 3,
-          revenueAttributed30d: sp.redemptions * 299,
-          conversionRate: 11.2,
-          topAffiliate: sp.affiliateCode ?? "Firm Direct",
-        });
-      }
-    }
-    return [...byCode.values()];
+    return buildMergedCoupons();
   }, [sharedPromosVersion]);
+
+  const topPerf = useMemo(
+    () =>
+      [...allCoupons]
+        .filter((c) => c.status === "active")
+        .sort((a, b) => b.revenueAttributed30d - a.revenueAttributed30d)
+        .slice(0, 5),
+    [allCoupons],
+  );
 
   const filtered = useMemo(() => {
     return allCoupons.filter((c) => {
@@ -463,10 +585,87 @@ export function AffiliateCouponsPage() {
 
   // KPI roll-ups (30-day window for the active coupons)
   const activeCount = allCoupons.filter((c) => c.status === "active").length;
+  const scheduledCount = allCoupons.filter((c) => c.status === "scheduled").length;
   const totalRedemptions = allCoupons.reduce((s, c) => s + c.redemptions30d, 0);
   const totalDiscountGiven = allCoupons.reduce((s, c) => s + c.discountGiven30d, 0);
   const totalRevenue = allCoupons.reduce((s, c) => s + c.revenueAttributed30d, 0);
-  const topPerformer = TOP_PERF[0]?.code ?? "—";
+  const topPerformer = topPerf[0]?.code ?? "—";
+
+  const handleSetCouponActive = (c: Coupon, nextActive: boolean) => {
+    const owner = getOwningAffiliateById(c.affiliateId);
+    const resolvedAffiliateCode =
+      c.affiliateId === "any" ? undefined : c.affiliateCode ?? owner?.code;
+    saveCouponMeta(c.code, {
+      discountType: c.discountType,
+      discountValue: c.discountValue,
+      minPurchase: c.minPurchase,
+      validFrom: c.validFrom,
+      expires: c.expires,
+      applicablePlans: c.applicablePlans,
+      perTraderCap: c.perTraderCap ?? true,
+      firstOrderOnly: c.firstOrderOnly ?? false,
+      affiliateId: c.affiliateId,
+      affiliateName: c.affiliateName,
+      affiliateCode: resolvedAffiliateCode,
+    });
+    upsertSharedPromoCoupon({
+      code: c.code,
+      discountPct: couponDiscountPct(c),
+      source: c.affiliateId === "any" ? "prop-admin" : "affiliate",
+      description: c.description,
+      affiliateCode: resolvedAffiliateCode,
+      active: nextActive,
+      maxRedemptions: c.limit > 0 ? c.limit : undefined,
+      redemptions: c.used,
+    });
+    toast({
+      title: nextActive ? "Coupon re-enabled" : "Coupon disabled",
+      description: nextActive
+        ? `${c.code} is active again and synced to checkout.`
+        : `${c.code} no longer accepts redemptions.`,
+      variant: nextActive ? "default" : "destructive",
+    });
+  };
+
+  const handleDuplicateRow = (c: Coupon) => {
+    const existingCodes = new Set(allCoupons.map((x) => x.code.toUpperCase()));
+    let dupCode = `${c.code.toUpperCase()}-COPY`;
+    let suffix = 2;
+    while (existingCodes.has(dupCode)) {
+      dupCode = `${c.code.toUpperCase()}-COPY${suffix}`;
+      suffix += 1;
+    }
+    const owner = getOwningAffiliateById(c.affiliateId);
+    const resolvedAffiliateCode =
+      c.affiliateId === "any" ? undefined : c.affiliateCode ?? owner?.code;
+    saveCouponMeta(dupCode, {
+      discountType: c.discountType,
+      discountValue: c.discountValue,
+      minPurchase: c.minPurchase,
+      validFrom: c.validFrom,
+      expires: c.expires,
+      applicablePlans: c.applicablePlans,
+      perTraderCap: c.perTraderCap ?? true,
+      firstOrderOnly: c.firstOrderOnly ?? false,
+      affiliateId: c.affiliateId,
+      affiliateName: c.affiliateName,
+      affiliateCode: resolvedAffiliateCode,
+    });
+    upsertSharedPromoCoupon({
+      code: dupCode,
+      discountPct: couponDiscountPct(c),
+      source: c.affiliateId === "any" ? "prop-admin" : "affiliate",
+      description: `${c.description} (copy)`,
+      affiliateCode: resolvedAffiliateCode,
+      active: false,
+      maxRedemptions: c.limit > 0 ? c.limit : undefined,
+      redemptions: 0,
+    });
+    toast({
+      title: "Coupon duplicated",
+      description: `${dupCode} created as an inactive draft in the Coupons catalog.`,
+    });
+  };
 
   const handleExport = () => {
     exportToCsv(
@@ -483,6 +682,9 @@ export function AffiliateCouponsPage() {
         { key: "validFrom", header: "Valid From", value: (c) => c.validFrom },
         { key: "expires", header: "Expires", value: (c) => c.expires },
         { key: "status", header: "Status", value: (c) => c.status },
+        { key: "applicablePlans", header: "Challenge Tiers", value: (c) => c.applicablePlans.join(" | ") },
+        { key: "perTraderCap", header: "Per-Trader 1x Cap", value: (c) => (c.perTraderCap ? "Yes" : "No") },
+        { key: "firstOrderOnly", header: "First Order Only", value: (c) => (c.firstOrderOnly ? "Yes" : "No") },
         { key: "affiliate", header: "Affiliate", value: (c) => c.affiliateName },
         { key: "redemptions30d", header: "Redemptions (30d)", value: (c) => c.redemptions30d },
         { key: "discountGiven30d", header: "Discount Given (30d)", value: (c) => c.discountGiven30d },
@@ -519,7 +721,29 @@ export function AffiliateCouponsPage() {
       key: "description",
       header: "Description",
       cell: (c) => (
-        <span className="line-clamp-1 text-xs text-muted-foreground">{c.description}</span>
+        <div className="space-y-0.5">
+          <span className="line-clamp-1 text-xs text-muted-foreground">{c.description}</span>
+          <div className="flex flex-wrap items-center gap-1">
+            {c.applicablePlans.slice(0, 3).map((tier) => (
+              <Badge key={tier} variant="outline" className="h-4 px-1 font-mono text-[9px]">
+                {tier}
+              </Badge>
+            ))}
+            {c.applicablePlans.length > 3 ? (
+              <span className="text-[10px] text-muted-foreground">+{c.applicablePlans.length - 3}</span>
+            ) : null}
+            {c.perTraderCap ? (
+              <Badge variant="secondary" className="h-4 px-1 text-[9px]">
+                1×/trader
+              </Badge>
+            ) : null}
+            {c.firstOrderOnly ? (
+              <Badge variant="secondary" className="h-4 px-1 text-[9px]">
+                1st order
+              </Badge>
+            ) : null}
+          </div>
+        </div>
       ),
       sortValue: (c) => c.description,
     },
@@ -618,16 +842,22 @@ export function AffiliateCouponsPage() {
               <Ban className="mr-1 h-3 w-3" /> Disable
             </Button>
           )}
+          {c.status === "disabled" && (
+            <Button
+              size="sm"
+              variant="ghost"
+              className="h-7 px-2 text-xs text-emerald-700 hover:text-emerald-800 dark:text-emerald-400"
+              onClick={() => handleSetCouponActive(c, true)}
+              aria-label={`Re-enable coupon ${c.code}`}
+            >
+              <RotateCcw className="mr-1 h-3 w-3" /> Re-enable
+            </Button>
+          )}
           <Button
             size="sm"
             variant="ghost"
             className="h-7 px-2 text-xs"
-            onClick={() =>
-              toast({
-                title: "Coupon duplicated",
-                description: `${c.code} → ${c.code}-COPY draft created.`,
-              })
-            }
+            onClick={() => handleDuplicateRow(c)}
             aria-label={`Duplicate coupon ${c.code}`}
           >
             <Files className="h-3 w-3" />
@@ -744,7 +974,7 @@ export function AffiliateCouponsPage() {
             value={activeCount}
             icon={Ticket}
             tone="positive"
-            deltaLabel={`${COUPONS.length} total · ${COUPONS.filter((c) => c.status === "scheduled").length} scheduled`}
+            deltaLabel={`${allCoupons.length} total · ${scheduledCount} scheduled`}
           />
           <MetricCard
             label="Total Redemptions (30d)"
@@ -831,7 +1061,7 @@ export function AffiliateCouponsPage() {
           </div>
           <DataTable
             columns={topPerfColumns}
-            data={TOP_PERF}
+            data={topPerf}
             rowKey={(c) => c.id}
             pageSize={5}
             emptyTitle="No active coupons"
@@ -873,11 +1103,7 @@ export function AffiliateCouponsPage() {
               className="bg-rose-600 text-white hover:bg-rose-700"
               onClick={() => {
                 if (disableTarget) {
-                  toast({
-                    title: "Coupon disabled",
-                    description: `${disableTarget.code} no longer accepts redemptions.`,
-                    variant: "destructive",
-                  });
+                  handleSetCouponActive(disableTarget, false);
                 }
                 setDisableTarget(null);
               }}
@@ -920,7 +1146,9 @@ function CouponSheet({
   const [unlimited, setUnlimited] = useState(false);
   const [validFrom, setValidFrom] = useState(() => new Date().toISOString().slice(0, 10));
   const [validUntil, setValidUntil] = useState("");
-  const [plans, setPlans] = useState<PlanName[]>(["Starter"]);
+  const [plans, setPlans] = useState<PlanName[]>(["$10K", "$25K", "$50K"]);
+  const [perTraderCap, setPerTraderCap] = useState(true);
+  const [firstOrderOnly, setFirstOrderOnly] = useState(false);
   const [affiliate, setAffiliate] = useState<string>("AFF-001");
   const [active, setActive] = useState(true);
   const [seed, setSeed] = useState(1);
@@ -941,40 +1169,68 @@ function CouponSheet({
       toast({ title: "Code required", description: "Generate or type a coupon code first.", variant: "destructive" });
       return;
     }
-    const pct =
-      discountType === "Percentage"
-        ? Math.min(80, Math.max(1, Number(discountValue) || 10))
-        : Math.min(50, Math.max(5, Math.round(((Number(discountValue) || 10) / 500) * 100)));
+    const owner = affiliate === "any" ? undefined : getOwningAffiliateById(affiliate);
+    const pct = couponDiscountPct({ discountType, discountValue: Number(discountValue) || 0 });
+    const desc =
+      description.trim() ||
+      `${formatDiscountValue(discountType, Number(discountValue) || 0, currency)} off evaluation checkout`;
+    saveCouponMeta(cleanCode, {
+      discountType,
+      discountValue: Number(discountValue) || 0,
+      minPurchase: Math.max(0, Number(minPurchase) || 0),
+      validFrom: validFrom || new Date().toISOString().slice(0, 10),
+      expires: validUntil || "2026-12-31",
+      applicablePlans: plans,
+      perTraderCap,
+      firstOrderOnly,
+      affiliateId: affiliate,
+      affiliateName: owner?.name ?? "Any affiliate",
+      affiliateCode: owner?.code,
+    });
     upsertSharedPromoCoupon({
       code: cleanCode,
       discountPct: pct,
       source: affiliate === "any" ? "prop-admin" : "affiliate",
-      description:
-        description.trim() ||
-        `${formatDiscountValue(discountType, Number(discountValue) || 0, currency)} off challenge checkout`,
-      affiliateCode: affiliate === "any" ? undefined : cleanCode,
+      description: desc,
+      affiliateCode: owner?.code,
       active,
       maxRedemptions: unlimited ? undefined : Math.max(1, Number(limit) || 100),
     });
     toast({
       title: "Coupon created & synced to Trader Checkout",
-      description: `${cleanCode} — ${discountType} ${formatDiscountValue(discountType, Number(discountValue) || 0, currency)}${plans.length ? ` · ${plans.length} plan${plans.length === 1 ? "" : "s"}` : ""}.`,
+      description: `${cleanCode} — ${discountType} ${formatDiscountValue(discountType, Number(discountValue) || 0, currency)}${plans.length ? ` · ${plans.join(", ")}` : " · All tiers"}.`,
     });
     onClose();
   };
 
   const handleDuplicate = () => {
-    const dupCode = `${codeValue.trim().toUpperCase()}-COPY`;
-    const pct =
-      discountType === "Percentage"
-        ? Math.min(80, Math.max(1, Number(discountValue) || 10))
-        : 10;
+    const baseCode = codeValue.trim().toUpperCase();
+    if (!baseCode) {
+      toast({ title: "Code required", description: "Generate or type a coupon code first.", variant: "destructive" });
+      return;
+    }
+    const dupCode = `${baseCode}-COPY`;
+    const owner = affiliate === "any" ? undefined : getOwningAffiliateById(affiliate);
+    const pct = couponDiscountPct({ discountType, discountValue: Number(discountValue) || 0 });
+    saveCouponMeta(dupCode, {
+      discountType,
+      discountValue: Number(discountValue) || 0,
+      minPurchase: Math.max(0, Number(minPurchase) || 0),
+      validFrom: validFrom || new Date().toISOString().slice(0, 10),
+      expires: validUntil || "2026-12-31",
+      applicablePlans: plans,
+      perTraderCap,
+      firstOrderOnly,
+      affiliateId: affiliate,
+      affiliateName: owner?.name ?? "Any affiliate",
+      affiliateCode: owner?.code,
+    });
     upsertSharedPromoCoupon({
       code: dupCode,
       discountPct: pct,
       source: affiliate === "any" ? "prop-admin" : "affiliate",
-      description: description.trim() || `Duplicated from ${codeValue}`,
-      affiliateCode: affiliate === "any" ? undefined : dupCode,
+      description: description.trim() || `Duplicated from ${baseCode}`,
+      affiliateCode: owner?.code,
       active: false,
       maxRedemptions: unlimited ? undefined : Math.max(1, Number(limit) || 100),
     });
@@ -996,7 +1252,7 @@ function CouponSheet({
             Create Coupon
           </SheetTitle>
           <SheetDescription>
-            Configure the discount, redemption caps, and which plans this code applies to.
+            Configure the discount, redemption caps, eligibility guards, and eligible challenge account tiers.
           </SheetDescription>
         </SheetHeader>
 
@@ -1106,6 +1362,7 @@ function CouponSheet({
                 type="number"
                 min={0}
                 value={limit}
+                onChange={(e) => setLimit(e.target.value)}
                 disabled={unlimited}
                 aria-label="Maximum redemptions"
                 className={unlimited ? "opacity-50" : ""}
@@ -1141,27 +1398,57 @@ function CouponSheet({
             </div>
           </div>
 
-          {/* Applicable Plans — multi-select */}
+          {/* Applicable Challenge Tiers — multi-select */}
           <div className="space-y-1.5">
             <Label className="text-xs">
-              <LabelWithHelp help="Restricts the coupon to specific plans at checkout. Leave all unchecked for any plan.">
-                Applicable Plans
+              <LabelWithHelp help="Restricts the coupon to specific funded evaluation tiers at checkout. Leave all unchecked to allow any challenge size.">
+                Applicable Challenge Tiers
               </LabelWithHelp>
             </Label>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
               {ALL_PLANS.map((p) => (
                 <label
                   key={p}
-                  className="flex items-center gap-2 rounded-md border bg-background px-2 py-1.5 text-xs"
+                  className="flex items-center gap-2 rounded-md border bg-background px-2 py-1.5 text-xs font-mono"
                 >
                   <Checkbox
                     checked={plans.includes(p)}
                     onCheckedChange={() => togglePlan(p)}
-                    aria-label={`Apply to ${p} plan`}
+                    aria-label={`Apply to ${p} challenge tier`}
                   />
                   <span>{p}</span>
                 </label>
               ))}
+            </div>
+          </div>
+
+          {/* Redemption Abuse Guards */}
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <div className="flex items-center justify-between rounded-md border bg-muted/30 px-3 py-2">
+              <div className="flex flex-col pr-2">
+                <span className="text-xs font-medium">Per-Trader 1× Cap</span>
+                <span className="text-[11px] text-muted-foreground">
+                  Limit each KYC trader to one use
+                </span>
+              </div>
+              <Switch
+                checked={perTraderCap}
+                onCheckedChange={setPerTraderCap}
+                aria-label="Per-trader 1x redemption cap"
+              />
+            </div>
+            <div className="flex items-center justify-between rounded-md border bg-muted/30 px-3 py-2">
+              <div className="flex flex-col pr-2">
+                <span className="text-xs font-medium">First-Order Only</span>
+                <span className="text-[11px] text-muted-foreground">
+                  New challenge buyers only
+                </span>
+              </div>
+              <Switch
+                checked={firstOrderOnly}
+                onCheckedChange={setFirstOrderOnly}
+                aria-label="First-order only restriction"
+              />
             </div>
           </div>
 
@@ -1177,11 +1464,11 @@ function CouponSheet({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="AFF-001">Alex Trader</SelectItem>
-                <SelectItem value="AFF-002">Sarah Marketing</SelectItem>
-                <SelectItem value="AFF-003">Maria Lopez</SelectItem>
-                <SelectItem value="AFF-004">David Chen</SelectItem>
-                <SelectItem value="AFF-005">Emma Wilson</SelectItem>
+                {OWNING_AFFILIATES.map((a) => (
+                  <SelectItem key={a.id} value={a.id}>
+                    {a.name} ({a.code})
+                  </SelectItem>
+                ))}
                 <SelectItem value="any">Any affiliate</SelectItem>
               </SelectContent>
             </Select>

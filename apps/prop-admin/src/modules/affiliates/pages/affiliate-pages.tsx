@@ -215,6 +215,7 @@ export function AffiliatesListPage() {
     "ib-sub-1": true,
   });
 
+  const openFraudAlerts = ibState.fraudAlerts.filter((f) => f.status !== "cleared");
   const openFraudCount = ibState.fraudAlerts.filter(
     (f) => f.status === "open" || f.status === "investigating",
   ).length;
@@ -291,22 +292,27 @@ export function AffiliatesListPage() {
 
   const handleSaveTier = () => {
     if (!editingTier) return;
+    const cleanLabel =
+      editingTier.label.trim() ||
+      `${editingTier.id.charAt(0).toUpperCase()}${editingTier.id.slice(1)} Tier`;
+    const cleanMinConv = Math.max(0, Math.round(Number(editingTier.minMonthlyConversions) || 0));
+    const cleanWindow = Math.max(1, Math.min(90, Math.round(Number(editingTier.payoutWindowDays) || 7)));
     updateIbTierConfig(
       editingTier.id,
       {
-        label: editingTier.label,
+        label: cleanLabel,
         model: editingTier.model,
-        cpaUsd: editingTier.cpaUsd,
-        recurringRevSharePct: editingTier.recurringRevSharePct,
-        subIbOverridePct: editingTier.subIbOverridePct,
-        minMonthlyConversions: editingTier.minMonthlyConversions,
-        payoutWindowDays: editingTier.payoutWindowDays,
+        cpaUsd: Math.max(0, Number(editingTier.cpaUsd) || 0),
+        recurringRevSharePct: Math.min(60, Math.max(0, Number(editingTier.recurringRevSharePct) || 0)),
+        subIbOverridePct: Math.min(25, Math.max(0, Number(editingTier.subIbOverridePct) || 0)),
+        minMonthlyConversions: cleanMinConv,
+        payoutWindowDays: cleanWindow,
       },
       actor,
     );
     toast({
-      title: `${editingTier.label} updated`,
-      description: `Model: ${editingTier.model.toUpperCase()} · CPA $${editingTier.cpaUsd} · Rev-Share ${editingTier.recurringRevSharePct}% · Sub-IB Override ${editingTier.subIbOverridePct}%.`,
+      title: `${cleanLabel} updated`,
+      description: `Model: ${editingTier.model.toUpperCase()} · CPA $${editingTier.cpaUsd} · Rev-Share ${editingTier.recurringRevSharePct}% · Min ${cleanMinConv}/mo · ${cleanWindow}d cycle.`,
     });
     setEditingTier(null);
   };
@@ -510,22 +516,34 @@ export function AffiliatesListPage() {
                                         </tr>
                                       </thead>
                                       <tbody className="divide-y">
-                                        {sub.traders.map((tr) => (
-                                          <tr key={tr.id}>
-                                            <td className="py-1.5 pr-3 font-medium text-foreground">{tr.name}</td>
-                                            <td className="py-1.5 pr-3 text-muted-foreground">{tr.challengeTier}</td>
-                                            <td className="py-1.5 pr-3 font-mono text-[11px]">
-                                              {tr.signupIp}
-                                              {tr.signupIp === "203.0.113.42" ? (
-                                                <Badge variant="destructive" className="ml-1.5 h-4 px-1 text-[9px]">
-                                                  IP Match
-                                                </Badge>
-                                              ) : null}
-                                            </td>
-                                            <td className="py-1.5 pr-3 text-right font-mono">{formatCurrency(tr.volumeUsd, currency)}</td>
-                                            <td className="py-1.5 text-right font-mono text-emerald-600">{formatCurrency(tr.commissionUsd, currency)}</td>
-                                          </tr>
-                                        ))}
+                                        {sub.traders.map((tr) => {
+                                          const matchedFraud = openFraudAlerts.find(
+                                            (f) =>
+                                              f.referredTraderIp === tr.signupIp ||
+                                              f.affiliateLoginIp === tr.signupIp ||
+                                              (f.affiliateId === sub.id && f.referredTraderName === tr.name),
+                                          );
+                                          return (
+                                            <tr key={tr.id}>
+                                              <td className="py-1.5 pr-3 font-medium text-foreground">{tr.name}</td>
+                                              <td className="py-1.5 pr-3 text-muted-foreground">{tr.challengeTier}</td>
+                                              <td className="py-1.5 pr-3 font-mono text-[11px]">
+                                                {tr.signupIp}
+                                                {matchedFraud ? (
+                                                  <Badge
+                                                    variant="destructive"
+                                                    className="ml-1.5 h-4 px-1 text-[9px]"
+                                                    title={`${matchedFraud.id} (${matchedFraud.severity}) · ${matchedFraud.status.replace("_", " ")}`}
+                                                  >
+                                                    IP Match · {matchedFraud.id}
+                                                  </Badge>
+                                                ) : null}
+                                              </td>
+                                              <td className="py-1.5 pr-3 text-right font-mono">{formatCurrency(tr.volumeUsd, currency)}</td>
+                                              <td className="py-1.5 text-right font-mono text-emerald-600">{formatCurrency(tr.commissionUsd, currency)}</td>
+                                            </tr>
+                                          );
+                                        })}
                                       </tbody>
                                     </table>
                                   </div>
@@ -721,11 +739,22 @@ export function AffiliatesListPage() {
             <DialogHeader>
               <DialogTitle>Configure {editingTier?.label}</DialogTitle>
               <DialogDescription>
-                Tune CPA, recurring revenue-share %, and Tier-2 Sub-IB override percentages.
+                Tune tier label, CPA, recurring revenue-share %, Tier-2 Sub-IB override, qualification threshold, and payout window.
               </DialogDescription>
             </DialogHeader>
             {editingTier ? (
               <div className="space-y-3 py-1">
+                <div className="space-y-1.5">
+                  <Label htmlFor="tier-label" className="text-xs font-semibold">Tier Display Label</Label>
+                  <Input
+                    id="tier-label"
+                    value={editingTier.label}
+                    onChange={(e) =>
+                      setEditingTier((t) => (t ? { ...t, label: e.target.value } : null))
+                    }
+                    placeholder="e.g. Gold IB"
+                  />
+                </div>
                 <div className="space-y-1.5">
                   <Label className="text-xs font-semibold">Commission Model</Label>
                   <Select
@@ -746,8 +775,9 @@ export function AffiliatesListPage() {
                 </div>
                 <div className="grid grid-cols-3 gap-3">
                   <div className="space-y-1.5">
-                    <Label className="text-xs font-semibold">CPA ($)</Label>
+                    <Label htmlFor="tier-cpa" className="text-xs font-semibold">CPA ($)</Label>
                     <Input
+                      id="tier-cpa"
                       type="number"
                       min={0}
                       value={editingTier.cpaUsd}
@@ -757,8 +787,9 @@ export function AffiliatesListPage() {
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <Label className="text-xs font-semibold">Rev-Share (%)</Label>
+                    <Label htmlFor="tier-revshare" className="text-xs font-semibold">Rev-Share (%)</Label>
                     <Input
+                      id="tier-revshare"
                       type="number"
                       min={0}
                       max={60}
@@ -771,8 +802,9 @@ export function AffiliatesListPage() {
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <Label className="text-xs font-semibold">Sub-IB Override (%)</Label>
+                    <Label htmlFor="tier-subib" className="text-xs font-semibold">Sub-IB Override (%)</Label>
                     <Input
+                      id="tier-subib"
                       type="number"
                       min={0}
                       max={25}
@@ -781,6 +813,37 @@ export function AffiliatesListPage() {
                       onChange={(e) =>
                         setEditingTier((t) =>
                           t ? { ...t, subIbOverridePct: Number(e.target.value) || 0 } : null,
+                        )
+                      }
+                    />
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="tier-min-conv" className="text-xs font-semibold">Min Monthly Conversions</Label>
+                    <Input
+                      id="tier-min-conv"
+                      type="number"
+                      min={0}
+                      value={editingTier.minMonthlyConversions}
+                      onChange={(e) =>
+                        setEditingTier((t) =>
+                          t ? { ...t, minMonthlyConversions: Math.max(0, Number(e.target.value) || 0) } : null,
+                        )
+                      }
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="tier-payout-window" className="text-xs font-semibold">Payout Window (Days)</Label>
+                    <Input
+                      id="tier-payout-window"
+                      type="number"
+                      min={1}
+                      max={90}
+                      value={editingTier.payoutWindowDays}
+                      onChange={(e) =>
+                        setEditingTier((t) =>
+                          t ? { ...t, payoutWindowDays: Math.max(1, Number(e.target.value) || 1) } : null,
                         )
                       }
                     />
@@ -876,6 +939,7 @@ export function AffiliateCommissionsPage() {
   } | null>(null);
   const [decisionNote, setDecisionNote] = React.useState("");
   const [fraudOverrideAck, setFraudOverrideAck] = React.useState(false);
+  const [selectedBatchIds, setSelectedBatchIds] = React.useState<string[]>([]);
 
   const pendingWithdrawalsCount = ibState.withdrawals.filter(
     (w) => w.status === "pending" || w.status === "under_review",
@@ -884,7 +948,101 @@ export function AffiliateCommissionsPage() {
   const linkedAlertFor = (w: AffiliateWithdrawalRequest) =>
     w.linkedFraudAlertId
       ? ibState.fraudAlerts.find((f) => f.id === w.linkedFraudAlertId)
-      : undefined;
+      : ibState.fraudAlerts.find(
+          (f) => f.affiliateId === w.affiliateId && f.status !== "cleared",
+        );
+
+  const isCleanPending = (w: AffiliateWithdrawalRequest) => {
+    const fraud = linkedAlertFor(w);
+    const fraudOpen = Boolean(fraud && fraud.status !== "cleared");
+    return (w.status === "pending" || w.status === "under_review") && !fraudOpen;
+  };
+
+  const cleanPendingWithdrawals = ibState.withdrawals.filter(isCleanPending);
+  const validSelectedIds = selectedBatchIds.filter((id) =>
+    cleanPendingWithdrawals.some((w) => w.id === id),
+  );
+  const batchApprovalTargets =
+    validSelectedIds.length > 0
+      ? cleanPendingWithdrawals.filter((w) => validSelectedIds.includes(w.id))
+      : cleanPendingWithdrawals;
+  const batchApprovalTotal = batchApprovalTargets.reduce((s, w) => s + w.amountUsd, 0);
+
+  const railExportTargets =
+    validSelectedIds.length > 0
+      ? cleanPendingWithdrawals.filter((w) => validSelectedIds.includes(w.id))
+      : ibState.withdrawals.filter((w) => {
+          const fraud = linkedAlertFor(w);
+          const fraudOpen = Boolean(fraud && fraud.status !== "cleared");
+          return !fraudOpen && (w.status === "approved" || w.status === "pending" || w.status === "under_review");
+        });
+
+  const allCleanSelected =
+    cleanPendingWithdrawals.length > 0 &&
+    validSelectedIds.length === cleanPendingWithdrawals.length;
+
+  const toggleCleanSelection = (id: string, checked: boolean) => {
+    setSelectedBatchIds((prev) => {
+      const next = prev.filter((x) => cleanPendingWithdrawals.some((w) => w.id === x));
+      if (checked) return next.includes(id) ? next : [...next, id];
+      return next.filter((x) => x !== id);
+    });
+  };
+
+  const toggleSelectAllClean = (checked: boolean) => {
+    setSelectedBatchIds(checked ? cleanPendingWithdrawals.map((w) => w.id) : []);
+  };
+
+  const handleBatchApproveClean = () => {
+    if (batchApprovalTargets.length === 0) return;
+    const count = batchApprovalTargets.length;
+    const total = batchApprovalTotal;
+    for (const w of batchApprovalTargets) {
+      decideAffiliateWithdrawal(
+        w.id,
+        "approved",
+        "Batch approved — zero unresolved self-referral or compliance holds.",
+        actor,
+      );
+    }
+    setSelectedBatchIds([]);
+    toast({
+      title: `Batch approved ${count} clean withdrawal${count === 1 ? "" : "s"}`,
+      description: `${formatCurrency(total, currency)} cleared for payout rail dispatch.`,
+    });
+  };
+
+  const handleExportRailCsv = () => {
+    if (railExportTargets.length === 0) {
+      toast({
+        title: "No clean withdrawals to export",
+        description: "Clear fraud alerts or wait for clean partner requests before exporting a payout rail file.",
+        variant: "destructive",
+      });
+      return;
+    }
+    exportToCsv(
+      railExportTargets,
+      [
+        { key: "reference", header: "Reference", value: (w) => w.id },
+        { key: "affiliate", header: "Affiliate", value: (w) => w.affiliateName },
+        { key: "affiliateCode", header: "Affiliate Code", value: (w) => w.affiliateCode },
+        { key: "tier", header: "Tier", value: (w) => w.tier },
+        { key: "amount", header: "Amount", value: (w) => w.amountUsd },
+        { key: "currency", header: "Currency", value: () => currency },
+        { key: "rail", header: "Payout Rail", value: (w) => w.method },
+        { key: "address", header: "Destination Address / Account", value: (w) => w.walletOrBank },
+        { key: "status", header: "Status", value: (w) => w.status },
+        { key: "requestedAt", header: "Requested At", value: (w) => w.requestedAt },
+        { key: "decidedBy", header: "Approved By", value: (w) => w.decidedBy ?? "Pending Batch" },
+      ],
+      `affiliate-payout-rail-${new Date().toISOString().slice(0, 10)}.csv`,
+    );
+    toast({
+      title: "Payout rail CSV exported",
+      description: `${railExportTargets.length} clean partner payout${railExportTargets.length === 1 ? "" : "s"} (${formatCurrency(railExportTargets.reduce((s, w) => s + w.amountUsd, 0), currency)}) ready for treasury dispatch.`,
+    });
+  };
 
   const activeFraudAlert = decisionTarget ? linkedAlertFor(decisionTarget.withdrawal) : undefined;
   const hasUnresolvedFraud =
@@ -1003,38 +1161,100 @@ export function AffiliateCommissionsPage() {
           </TabsList>
 
           <TabsContent value="withdrawals" className="space-y-3">
+            {/* Batch Payout Approval & Rail Export Bar */}
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-muted/30 px-4 py-3">
+              <div className="flex flex-wrap items-center gap-3">
+                <label className="flex items-center gap-2 text-xs font-medium text-foreground">
+                  <Checkbox
+                    checked={allCleanSelected}
+                    disabled={cleanPendingWithdrawals.length === 0}
+                    onCheckedChange={(v) => toggleSelectAllClean(v === true)}
+                    aria-label="Select all clean pending withdrawals"
+                  />
+                  <span>
+                    Select all clean ({cleanPendingWithdrawals.length})
+                  </span>
+                </label>
+                <span className="text-xs text-muted-foreground">
+                  {cleanPendingWithdrawals.length > 0
+                    ? `${formatCurrency(cleanPendingWithdrawals.reduce((s, w) => s + w.amountUsd, 0), currency)} ready for batch release · held & fraud-flagged items excluded`
+                    : "No clean pending withdrawals awaiting batch approval"}
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-8 gap-1.5 text-xs"
+                  onClick={handleExportRailCsv}
+                  disabled={railExportTargets.length === 0}
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  Export Rail CSV ({railExportTargets.length})
+                </Button>
+                <Button
+                  size="sm"
+                  className="h-8 gap-1.5 text-xs"
+                  onClick={handleBatchApproveClean}
+                  disabled={batchApprovalTargets.length === 0}
+                >
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                  {validSelectedIds.length > 0
+                    ? `Approve Selected (${batchApprovalTargets.length} · ${formatCurrency(batchApprovalTotal, currency)})`
+                    : `Approve Clean Batch (${batchApprovalTargets.length} · ${formatCurrency(batchApprovalTotal, currency)})`}
+                </Button>
+              </div>
+            </div>
+
             {ibState.withdrawals.map((w) => {
               const fraud = linkedAlertFor(w);
               const fraudOpen = fraud && fraud.status !== "cleared";
               const actionable = w.status === "pending" || w.status === "under_review" || w.status === "held";
+              const cleanBatchable = isCleanPending(w);
+              const isSelected = validSelectedIds.includes(w.id);
               return (
                 <div
                   key={w.id}
-                  className={`rounded-xl border bg-card p-4 shadow-xs space-y-2.5 ${fraudOpen ? "border-rose-500/40" : ""}`}
+                  className={`rounded-xl border bg-card p-4 shadow-xs space-y-2.5 ${fraudOpen ? "border-rose-500/40" : isSelected ? "border-emerald-500/50 bg-emerald-500/5" : ""}`}
                 >
                   <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div className="space-y-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-mono text-xs font-bold">{w.id}</span>
-                        <StatusBadge tone={withdrawalTone(w.status)} className="capitalize">
-                          {w.status.replace("_", " ")}
-                        </StatusBadge>
-                        <StatusBadge tone={tierTone(w.tier)} className="capitalize">
-                          {w.tier}
-                        </StatusBadge>
-                        {fraudOpen ? (
-                          <Badge variant="destructive" className="gap-1 text-[10px]">
-                            <ShieldAlert className="h-3 w-3" /> Self-Referral Fraud Warning ({fraud.id})
-                          </Badge>
-                        ) : null}
+                    <div className="flex items-start gap-2.5">
+                      {cleanBatchable ? (
+                        <Checkbox
+                          checked={isSelected}
+                          onCheckedChange={(v) => toggleCleanSelection(w.id, v === true)}
+                          aria-label={`Select withdrawal ${w.id} for batch payout`}
+                          className="mt-1"
+                        />
+                      ) : null}
+                      <div className="space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-mono text-xs font-bold">{w.id}</span>
+                          <StatusBadge tone={withdrawalTone(w.status)} className="capitalize">
+                            {w.status.replace("_", " ")}
+                          </StatusBadge>
+                          <StatusBadge tone={tierTone(w.tier)} className="capitalize">
+                            {w.tier}
+                          </StatusBadge>
+                          {cleanBatchable ? (
+                            <Badge variant="outline" className="border-emerald-500/40 text-emerald-700 dark:text-emerald-400 text-[10px]">
+                              Clean · Batch Eligible
+                            </Badge>
+                          ) : null}
+                          {fraudOpen ? (
+                            <Badge variant="destructive" className="gap-1 text-[10px]">
+                              <ShieldAlert className="h-3 w-3" /> Self-Referral Fraud Warning ({fraud.id})
+                            </Badge>
+                          ) : null}
+                        </div>
+                        <p className="text-sm font-semibold text-foreground">
+                          {w.affiliateName} <span className="font-mono text-xs font-normal text-muted-foreground">({w.affiliateCode})</span>
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          {w.method} · <span className="font-mono">{w.walletOrBank}</span> · Requested{" "}
+                          {new Date(w.requestedAt).toLocaleString()}
+                        </p>
                       </div>
-                      <p className="text-sm font-semibold text-foreground">
-                        {w.affiliateName} <span className="font-mono text-xs font-normal text-muted-foreground">({w.affiliateCode})</span>
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        {w.method} · <span className="font-mono">{w.walletOrBank}</span> · Requested{" "}
-                        {new Date(w.requestedAt).toLocaleString()}
-                      </p>
                     </div>
                     <div className="text-right">
                       <p className="font-mono text-base font-bold text-foreground">
@@ -1289,6 +1509,205 @@ export function AffiliatePerformancePage() {
     `Referral conversion is ${convRate.toFixed(1)}% (${conversions} of ${referrals} referrals); ${activeReferrals} referrals are still active in the window.`,
   ];
 
+  // ── Traffic Quality & Net Margin by Affiliate ──
+  interface AffiliateQualityRow {
+    id: string;
+    name: string;
+    code: string;
+    tier: Affiliate["tier"];
+    status: Affiliate["status"];
+    conversions: number;
+    grossRevenue: number;
+    commissionCost: number;
+    fundedPassRatePct: number;
+    chargebackRatePct: number;
+    chargebackLoss: number;
+    netMarginUsd: number;
+    netMarginPct: number;
+    qualityGrade: "institutional" | "healthy" | "watchlist";
+  }
+
+  const qualityRows: AffiliateQualityRow[] = top.map((a) => {
+    let hash = 17;
+    const key = `${a.id}:${a.code}`;
+    for (let i = 0; i < key.length; i++) {
+      hash = (hash * 31 + key.charCodeAt(i)) & 0x7fffffff;
+    }
+    const matchedCampaignRev = camps
+      .filter((c) => c.affiliateName === a.name)
+      .reduce((s, c) => s + c.revenue, 0);
+    const tierRevMult =
+      a.tier === "platinum" ? 4.3 : a.tier === "gold" ? 4.6 : a.tier === "silver" ? 4.9 : 5.2;
+    const grossRevenue = Math.max(
+      matchedCampaignRev,
+      Math.round(a.commissionEarned * tierRevMult),
+    );
+    const tierPassBase =
+      a.tier === "platinum" ? 14.8 : a.tier === "gold" ? 12.2 : a.tier === "silver" ? 9.6 : 7.4;
+    const rawPass = tierPassBase + ((hash % 29) - 10) * 0.15;
+    const fundedPassRatePct = Number(
+      Math.min(22.5, Math.max(4.2, a.status === "suspended" ? rawPass * 0.65 : rawPass)).toFixed(1),
+    );
+    const tierCbBase =
+      a.tier === "platinum" ? 0.45 : a.tier === "gold" ? 0.85 : a.tier === "silver" ? 1.35 : 1.85;
+    const rawCb = tierCbBase + (hash % 17) * 0.08 + (a.status === "suspended" ? 1.8 : 0);
+    const chargebackRatePct = Number(Math.min(4.9, Math.max(0.2, rawCb)).toFixed(2));
+    const chargebackLoss = Math.round(grossRevenue * (chargebackRatePct / 100));
+    const netMarginUsd = grossRevenue - a.commissionEarned - chargebackLoss;
+    const netMarginPct = grossRevenue > 0 ? (netMarginUsd / grossRevenue) * 100 : 0;
+    const qualityGrade: AffiliateQualityRow["qualityGrade"] =
+      chargebackRatePct >= 2.0 || netMarginPct < 55 || a.status === "suspended"
+        ? "watchlist"
+        : fundedPassRatePct >= 11.5 && chargebackRatePct < 1.0 && netMarginPct >= 68
+          ? "institutional"
+          : "healthy";
+
+    return {
+      id: a.id,
+      name: a.name,
+      code: a.code,
+      tier: a.tier,
+      status: a.status,
+      conversions: a.conversions,
+      grossRevenue,
+      commissionCost: a.commissionEarned,
+      fundedPassRatePct,
+      chargebackRatePct,
+      chargebackLoss,
+      netMarginUsd,
+      netMarginPct,
+      qualityGrade,
+    };
+  });
+
+  const qualityById = new Map(qualityRows.map((q) => [q.id, q]));
+  const totalGrossRevQuality = qualityRows.reduce((s, q) => s + q.grossRevenue, 0);
+  const totalNetMarginUsd = qualityRows.reduce((s, q) => s + q.netMarginUsd, 0);
+  const blendedNetMarginPct =
+    totalGrossRevQuality > 0 ? (totalNetMarginUsd / totalGrossRevQuality) * 100 : 0;
+  const totalQualityConv = qualityRows.reduce((s, q) => s + q.conversions, 0);
+  const blendedFundedPassPct =
+    totalQualityConv > 0
+      ? qualityRows.reduce((s, q) => s + q.fundedPassRatePct * q.conversions, 0) / totalQualityConv
+      : 0;
+  const blendedChargebackPct =
+    totalGrossRevQuality > 0
+      ? (qualityRows.reduce((s, q) => s + q.chargebackLoss, 0) / totalGrossRevQuality) * 100
+      : 0;
+
+  const qualityColumns: Column<AffiliateQualityRow>[] = [
+    {
+      key: "name",
+      header: "Affiliate",
+      cell: (q) => (
+        <div className="min-w-0">
+          <p className="truncate font-medium">{q.name}</p>
+          <p className="truncate font-mono text-xs text-muted-foreground">{q.code}</p>
+        </div>
+      ),
+      sortValue: (q) => q.name,
+    },
+    {
+      key: "tier",
+      header: "Tier",
+      cell: (q) => (
+        <StatusBadge tone={tierTone(q.tier)} className="capitalize">
+          {q.tier}
+        </StatusBadge>
+      ),
+      sortValue: (q) => q.tier,
+    },
+    {
+      key: "fundedPassRatePct",
+      header: "Funded Pass Rate",
+      cell: (q) => (
+        <span
+          className={`tabular-nums font-medium ${
+            q.fundedPassRatePct >= 12
+              ? "text-emerald-600"
+              : q.fundedPassRatePct >= 8
+                ? "text-foreground"
+                : "text-amber-600"
+          }`}
+        >
+          {q.fundedPassRatePct.toFixed(1)}%
+        </span>
+      ),
+      sortValue: (q) => q.fundedPassRatePct,
+      numeric: true,
+    },
+    {
+      key: "chargebackRatePct",
+      header: "Chargeback Rate",
+      cell: (q) => (
+        <span
+          className={`tabular-nums font-medium ${
+            q.chargebackRatePct >= 2.0
+              ? "text-rose-600"
+              : q.chargebackRatePct >= 1.0
+                ? "text-amber-600"
+                : "text-emerald-600"
+          }`}
+        >
+          {q.chargebackRatePct.toFixed(2)}%
+        </span>
+      ),
+      sortValue: (q) => q.chargebackRatePct,
+      numeric: true,
+    },
+    {
+      key: "grossRevenue",
+      header: "Gross Revenue",
+      cell: (q) => <span className="tabular-nums">{formatCurrency(q.grossRevenue, currency)}</span>,
+      sortValue: (q) => q.grossRevenue,
+      numeric: true,
+    },
+    {
+      key: "commissionCost",
+      header: "Commission",
+      cell: (q) => (
+        <span className="tabular-nums text-muted-foreground">
+          {formatCurrency(q.commissionCost, currency)}
+        </span>
+      ),
+      sortValue: (q) => q.commissionCost,
+      numeric: true,
+    },
+    {
+      key: "netMarginUsd",
+      header: "Net Margin",
+      cell: (q) => (
+        <div className="text-right tabular-nums">
+          <p className={`font-semibold ${q.netMarginUsd >= 0 ? "text-emerald-600" : "text-rose-600"}`}>
+            {formatCurrency(q.netMarginUsd, currency)}
+          </p>
+          <p className="text-[11px] text-muted-foreground">{q.netMarginPct.toFixed(1)}%</p>
+        </div>
+      ),
+      sortValue: (q) => q.netMarginUsd,
+      numeric: true,
+    },
+    {
+      key: "qualityGrade",
+      header: "Traffic Quality",
+      cell: (q) => (
+        <StatusBadge
+          tone={
+            q.qualityGrade === "institutional"
+              ? "success"
+              : q.qualityGrade === "healthy"
+                ? "info"
+                : "danger"
+          }
+          className="capitalize"
+        >
+          {q.qualityGrade}
+        </StatusBadge>
+      ),
+      sortValue: (q) => q.qualityGrade,
+    },
+  ];
+
   const handleExport = () => {
     exportToCsv(
       top,
@@ -1305,6 +1724,21 @@ export function AffiliatePerformancePage() {
         },
         { key: "commissionEarned", header: "Commission Earned", value: (a) => a.commissionEarned },
         { key: "commissionPending", header: "Commission Pending", value: (a) => a.commissionPending },
+        {
+          key: "fundedPassRatePct",
+          header: "Funded Pass Rate %",
+          value: (a) => (qualityById.get(a.id)?.fundedPassRatePct ?? 0).toFixed(1),
+        },
+        {
+          key: "chargebackRatePct",
+          header: "Chargeback Rate %",
+          value: (a) => (qualityById.get(a.id)?.chargebackRatePct ?? 0).toFixed(2),
+        },
+        {
+          key: "netMarginUsd",
+          header: "Net Margin",
+          value: (a) => qualityById.get(a.id)?.netMarginUsd ?? 0,
+        },
         { key: "status", header: "Status", value: (a) => a.status },
       ],
       `affiliate-performance-${tid}-${new Date().toISOString().slice(0, 10)}.csv`,
@@ -1747,8 +2181,8 @@ export function AffiliatePerformancePage() {
                   </span>
                 </div>
                 <p className="mb-3 text-xs text-muted-foreground">
-                  Least-squares slope over the trailing 12-month commission trend, extended six
-                  months forward — arithmetic on the fixture, no random draws.
+                  Least-squares linear projection over the trailing 12-month commission trend,
+                  extended six months forward.
                 </p>
                 <div className="grid grid-cols-3 gap-3">
                   <div className="rounded-lg bg-muted/30 p-3">
@@ -1802,18 +2236,17 @@ export function AffiliatePerformancePage() {
                 <p className="mt-3 border-t pt-3 text-[11px] text-muted-foreground">
                   Projection holds the trailing trend constant: {formatCurrency(recent6, currency)} over
                   the last 6 months → {formatCurrency(projected6, currency)} over the next 6 if the
-                  current slope persists. Recomputed from the chart data on every render.
+                  current slope persists.
                 </p>
               </div>
             </div>
 
-            {/* Custom KPIs (audit #5) — operator-defined targets on the
-                same derived metrics, persisted to the demo session. */}
+            {/* Custom KPIs — operator-defined targets on derived metrics */}
             <div className="rounded-lg border bg-card p-4">
               <p className="mb-1 text-sm font-medium">Custom KPIs</p>
               <p className="mb-3 text-xs text-muted-foreground">
-                Set your own targets against the metrics on this page — progress is saved to this
-                demo session and survives a reload.
+                Set partner team targets against live performance metrics — saved targets persist
+                across reloads.
               </p>
 
               {kpis.length === 0 ? (
@@ -1924,6 +2357,69 @@ export function AffiliatePerformancePage() {
                   </li>
                 ))}
               </ul>
+            </div>
+
+            {/* Traffic Quality & Net Margin by Affiliate */}
+            <div className="rounded-lg border bg-card p-4">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-sm font-medium">Traffic Quality &amp; Net Margin by Affiliate</p>
+                  <p className="text-xs text-muted-foreground">
+                    Funded pass rate, payment chargeback ratio, and net firm margin after commission and dispute losses.
+                  </p>
+                </div>
+                <Badge variant="outline" className="font-mono text-[10px]">
+                  Blended Margin {blendedNetMarginPct.toFixed(1)}%
+                </Badge>
+              </div>
+              <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <div className="rounded-lg bg-muted/30 p-3">
+                  <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                    Blended Funded Pass Rate
+                  </p>
+                  <p className="mt-1 text-lg font-bold tabular-nums text-emerald-600">
+                    {blendedFundedPassPct.toFixed(1)}%
+                  </p>
+                </div>
+                <div className="rounded-lg bg-muted/30 p-3">
+                  <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                    Blended Chargeback Rate
+                  </p>
+                  <p
+                    className={`mt-1 text-lg font-bold tabular-nums ${
+                      blendedChargebackPct >= 1.5 ? "text-rose-600" : "text-amber-600"
+                    }`}
+                  >
+                    {blendedChargebackPct.toFixed(2)}%
+                  </p>
+                </div>
+                <div className="rounded-lg bg-muted/30 p-3">
+                  <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                    Gross Partner Revenue
+                  </p>
+                  <p className="mt-1 text-lg font-bold tabular-nums">
+                    {formatCurrency(totalGrossRevQuality, currency)}
+                  </p>
+                </div>
+                <div className="rounded-lg bg-muted/30 p-3">
+                  <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                    Net Partner Margin
+                  </p>
+                  <p className="mt-1 text-lg font-bold tabular-nums text-emerald-600">
+                    {formatCurrency(totalNetMarginUsd, currency)}
+                  </p>
+                </div>
+              </div>
+              <DataTable
+                columns={qualityColumns}
+                data={qualityRows}
+                rowKey={(q) => q.id}
+                searchableText={(q) => `${q.name} ${q.code} ${q.tier} ${q.qualityGrade}`}
+                searchPlaceholder="Filter affiliates by quality or tier…"
+                emptyTitle="No traffic quality data"
+                emptyDescription="Partner traffic quality and net margin metrics appear once referred traders enter evaluations."
+                pageSize={10}
+              />
             </div>
 
             {/* Top affiliates */}

@@ -36,11 +36,11 @@ import {
   Key,
   CheckCircle2,
   AlertTriangle,
-  ArrowRight,
 } from "lucide-react";
 import {
   useCrossAppProvisioning,
   type ProvisioningRecord,
+  type PurchaseRecord,
 } from "@/lib/platform/cross-app-intake";
 import {
   retryStage,
@@ -48,7 +48,6 @@ import {
   markActivated,
   failWithReason,
 } from "@/modules/challenges/provisioning-operator-store";
-import { formatCurrency } from "@/components/platform/status";
 
 /* ------------------------------------------------------------------ */
 /* Dialog state                                                         */
@@ -79,65 +78,75 @@ export function ProvisioningQueuePage() {
 
   /* ----- Action handlers ----- */
 
+  const toOperatorRecord = (record: ProvisioningRecord): PurchaseRecord => ({
+    id: record.id,
+    tenantId: record.tenantId,
+    traderId: record.traderId,
+    traderName: record.traderName,
+    accountName: record.accountName,
+    status: "awaiting-provisioning",
+    orderId: record.accountName,
+    amount: 0,
+    currency: runtime.tenant?.currency ?? "USD",
+    createdAt: record.createdAt,
+    source: record.source,
+  });
+
   const handleRetry = (record: ProvisioningRecord, reason?: string) => {
     setSubmitting(true);
-    const rec: any = {
-      orderId: record.accountName,
-      traderName: record.traderName,
-      createdAt: record.createdAt,
-    };
-    retryStage(rec, reason);
-    toast({
-      title: "Stage retried",
-      description: `Provisioning retry queued for ${record.traderName}`,
-    });
-    closeDialog();
+    try {
+      retryStage(toOperatorRecord(record), reason);
+      toast({
+        title: "Stage retried",
+        description: `Provisioning retry queued for ${record.traderName}`,
+      });
+      closeDialog();
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const handleDeliverCredentials = (record: ProvisioningRecord) => {
     setSubmitting(true);
-    const rec: any = {
-      orderId: record.accountName,
-      traderName: record.traderName,
-      createdAt: record.createdAt,
-    };
-    deliverCredentials(rec);
-    toast({
-      title: "Credentials delivered",
-      description: `${record.traderName} credentials sent to trader inbox`,
-    });
-    closeDialog();
+    try {
+      deliverCredentials(toOperatorRecord(record));
+      toast({
+        title: "Credentials delivered",
+        description: `${record.traderName} credentials sent to trader inbox`,
+      });
+      closeDialog();
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const handleActivate = (record: ProvisioningRecord) => {
     setSubmitting(true);
-    const rec: any = {
-      orderId: record.accountName,
-      traderName: record.traderName,
-      createdAt: record.createdAt,
-    };
-    markActivated(rec);
-    toast({
-      title: "Account activated",
-      description: `${record.traderName} account is now live`,
-    });
-    closeDialog();
+    try {
+      markActivated(toOperatorRecord(record));
+      toast({
+        title: "Account activated",
+        description: `${record.traderName} account is now live`,
+      });
+      closeDialog();
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const handleFail = (record: ProvisioningRecord, reason: string) => {
     setSubmitting(true);
-    const rec: any = {
-      orderId: record.accountName,
-      traderName: record.traderName,
-      createdAt: record.createdAt,
-    };
-    failWithReason(rec, reason);
-    toast({
-      title: "Provisioning failed",
-      description: `${record.traderName} — ${reason}`,
-      variant: "destructive",
-    });
-    closeDialog();
+    try {
+      failWithReason(toOperatorRecord(record), reason);
+      toast({
+        title: "Provisioning failed",
+        description: `${record.traderName} — ${reason}`,
+        variant: "destructive",
+      });
+      closeDialog();
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   /* ----- Render ----- */

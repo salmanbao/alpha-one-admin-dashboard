@@ -28,6 +28,9 @@ import {
 } from "@/components/ui/dialog";
 import { toast } from "@/hooks/use-toast";
 import { usePlatform, useRouter } from "@/lib/platform/platform-context";
+import { getTenantAccounts } from "@/lib/platform/mock-data";
+import { recordAudit } from "@/lib/audit";
+import { applyAccountIntervention } from "@/lib/account-interventions-store";
 import {
   breachToReverse,
   decideAppeal,
@@ -40,9 +43,11 @@ import {
   Activity,
   AlertTriangle,
   CheckCircle2,
+  Clock,
   FileText,
   Gauge,
   Paperclip,
+  RotateCcw,
   Scale,
   XCircle,
 } from "lucide-react";
@@ -68,27 +73,56 @@ function fmt(v: string): string {
 }
 
 export function AppealsQueuePage() {
-  const { runtime } = usePlatform();
+  const { runtime, user } = usePlatform();
   const { navigate } = useRouter();
   const tid = runtime.tenant?.id ?? "platform";
+  const currency = runtime.tenant?.currency ?? "USD";
   const appeals = useAppeals();
+  const accounts = getTenantAccounts(tid);
 
   const [filter, setFilter] = useState<"all" | "open" | "decided">("all");
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [deciding, setDeciding] = useState<{ appeal: Appeal; verdict: AppealVerdict } | null>(null);
+  const [underReviewMap, setUnderReviewMap] = useState<Record<string, boolean>>({});
+  const [deciding, setDeciding] = useState<{
+    appeal: Appeal;
+    verdict: AppealVerdict;
+    remedy?: "reverse" | "courtesy-reset";
+  } | null>(null);
   const [reason, setReason] = useState("");
 
-  const rows = appeals.filter((a) =>
-    filter === "all"
+  const effectiveStatus = (a: Appeal): Appeal["status"] =>
+    a.status === "open" && underReviewMap[a.id] ? "under-review" : a.status;
+  const isActionable = (s: Appeal["status"]): boolean => s === "open" || s === "under-review";
+
+  const rows = appeals.filter((a) => {
+    const st = effectiveStatus(a);
+    return filter === "all"
       ? true
       : filter === "open"
-        ? a.status === "open" || a.status === "under-review"
-        : a.status === "accepted" || a.status === "rejected",
-  );
-  const openCount = appeals.filter((a) => a.status === "open").length;
+        ? isActionable(st)
+        : st === "accepted" || st === "rejected";
+  });
+  const openCount = appeals.filter((a) => isActionable(effectiveStatus(a))).length;
 
   const selected: Appeal | null =
     (selectedId ? rows.find((r) => r.id === selectedId) : undefined) ?? rows[0] ?? null;
+  const selectedStatus = selected ? effectiveStatus(selected) : null;
+
+  function markUnderReview(a: Appeal): void {
+    setUnderReviewMap((prev) => ({ ...prev, [a.id]: true }));
+    recordAudit({
+      action: "Moved appeal to under-review",
+      entity: "appeal",
+      entityId: a.id,
+      summary: `${a.id} (${a.traderId} · ${a.accountId}) moved to Under Review by ${user?.name ?? "Risk Desk"}.`,
+      severity: "info",
+      module: "risk",
+    });
+    toast({
+      title: "Appeal moved to Under Review",
+      description: `${a.id} is now assigned for forensic verification. You can still Approve, Courtesy Reset, or Uphold.`,
+    });
+  }
 
   function confirmVerdict(): void {
     if (!deciding) return;
@@ -100,26 +134,59 @@ export function AppealsQueuePage() {
       });
       return;
     }
-    const done = decideAppeal(tid, deciding.appeal.id, deciding.verdict, reason);
+    const isCourtesyReset = deciding.verdict === "accepted" && deciding.remedy === "courtesy-reset";
+    const verdictText = isCourtesyReset
+      ? `[Courtesy Reset Granted] ${reason.trim()}`
+      : reason.trim();
+    const done = decideAppeal(tid, deciding.appeal.id, deciding.verdict, verdictText);
     if (done) {
+      if (isCourtesyReset) {
+        const matchedAccount = accounts.find(
+          (acc) => acc.id === deciding.appeal.accountId || acc.login === deciding.appeal.accountId,
+        );
+        applyAccountIntervention({
+          accountId: matchedAccount?.id ?? deciding.appeal.accountId,
+          login: matchedAccount?.login ?? deciding.appeal.accountId,
+          currentPhase: matchedAccount?.phase ?? "Phase 1",
+          type: "reset",
+          reason: `Appeal ${done.id} courtesy reset: ${reason.trim()}`,
+          actor: user?.name ?? "Risk Officer",
+          resetBalanceToUsd: matchedAccount?.balance,
+        });
+        recordAudit({
+          action: "Granted courtesy reset on appeal",
+          entity: "appeal",
+          entityId: done.id,
+          summary: `${done.id} (${done.traderId} · ${done.accountId}) approved with Courtesy Reset. ${reason.trim()}`,
+          severity: "info",
+          module: "risk",
+        });
+      }
       const reversed = deciding.verdict === "accepted" ? breachToReverse(done) : undefined;
       toast({
-        title:
-          deciding.verdict === "accepted"
+        title: isCourtesyReset
+          ? "Appeal approved — courtesy reset issued"
+          : deciding.verdict === "accepted"
             ? "Appeal approved — breach reversed"
             : "Breach upheld — appeal rejected",
-        description: reversed
-          ? `${done.id} decided — breach ${reversed.id} reversed; trader notified.`
-          : `${done.id} decided — trader notified with your reason.`,
+        description: isCourtesyReset
+          ? `${done.id} decided — account reset to initial balance & breach cleared; trader notified.`
+          : reversed
+            ? `${done.id} decided — breach ${reversed.id} reversed; trader notified.`
+            : `${done.id} decided — trader notified with your reason.`,
       });
     }
     setDeciding(null);
     setReason("");
   }
 
-  function openVerdict(a: Appeal, verdict: AppealVerdict): void {
+  function openVerdict(
+    a: Appeal,
+    verdict: AppealVerdict,
+    remedy: "reverse" | "courtesy-reset" = "reverse",
+  ): void {
     setReason("");
-    setDeciding({ appeal: a, verdict });
+    setDeciding({ appeal: a, verdict, remedy });
   }
 
   const pendingBreach = deciding?.verdict === "accepted" ? breachToReverse(deciding.appeal) : undefined;
@@ -182,6 +249,7 @@ export function AppealsQueuePage() {
             <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
               {rows.map((a) => {
                 const isSelected = selected?.id === a.id;
+                const st = effectiveStatus(a);
                 return (
                   <button
                     key={a.id}
@@ -195,8 +263,8 @@ export function AppealsQueuePage() {
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-mono text-xs font-bold text-foreground">{a.id}</span>
-                      <Badge variant={STATUS_BADGE[a.status].variant} className="text-[10px]">
-                        {STATUS_BADGE[a.status].label}
+                      <Badge variant={STATUS_BADGE[st].variant} className="text-[10px]">
+                        {STATUS_BADGE[st].label}
                       </Badge>
                     </div>
                     <p className="mt-1 truncate text-xs font-semibold text-foreground">
@@ -231,8 +299,8 @@ export function AppealsQueuePage() {
                           <Badge variant="secondary" className="text-[10px]">
                             {KIND_LABEL[selected.kind]}
                           </Badge>
-                          <Badge variant={STATUS_BADGE[selected.status].variant} className="text-[10px]">
-                            {STATUS_BADGE[selected.status].label}
+                          <Badge variant={STATUS_BADGE[selectedStatus ?? selected.status].variant} className="text-[10px]">
+                            {STATUS_BADGE[selectedStatus ?? selected.status].label}
                           </Badge>
                         </div>
                         <p className="mt-1 text-xs text-muted-foreground">
@@ -328,12 +396,22 @@ export function AppealsQueuePage() {
                   {/* Verdict Action Controls */}
                   <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-4">
                     <span className="text-[11px] text-muted-foreground">
-                      {selected.status === "open"
+                      {isActionable(selectedStatus ?? selected.status)
                         ? "Decision writes to audit trail & trader inbox."
                         : "Appeal adjudication complete."}
                     </span>
-                    {selected.status === "open" ? (
-                      <div className="flex items-center gap-2">
+                    {isActionable(selectedStatus ?? selected.status) ? (
+                      <div className="flex flex-wrap items-center gap-2">
+                        {(selectedStatus ?? selected.status) === "open" ? (
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            className="gap-1.5 text-xs"
+                            onClick={() => markUnderReview(selected)}
+                          >
+                            <Clock className="h-3.5 w-3.5" /> Move to Under Review
+                          </Button>
+                        ) : null}
                         <Button
                           size="sm"
                           variant="outline"
@@ -344,8 +422,16 @@ export function AppealsQueuePage() {
                         </Button>
                         <Button
                           size="sm"
+                          variant="outline"
+                          className="gap-1.5 text-xs text-amber-700 hover:bg-amber-500/10 dark:text-amber-400"
+                          onClick={() => openVerdict(selected, "accepted", "courtesy-reset")}
+                        >
+                          <RotateCcw className="h-3.5 w-3.5" /> Courtesy Reset
+                        </Button>
+                        <Button
+                          size="sm"
                           className="gap-1.5 text-xs"
-                          onClick={() => openVerdict(selected, "accepted")}
+                          onClick={() => openVerdict(selected, "accepted", "reverse")}
                         >
                           <CheckCircle2 className="h-3.5 w-3.5" /> Approve &amp; Reverse Breach
                         </Button>
@@ -382,7 +468,7 @@ export function AppealsQueuePage() {
                             Equity at Breach
                           </span>
                           <p className="mt-0.5 font-mono text-xs font-bold text-rose-600 dark:text-rose-400">
-                            {formatCurrencyValue(snapshot.equityAtBreach, "USD")}
+                            {formatCurrencyValue(snapshot.equityAtBreach, currency)}
                           </p>
                         </div>
                         <div className="rounded-lg border bg-muted/25 p-2.5">
@@ -390,7 +476,7 @@ export function AppealsQueuePage() {
                             Drawdown Floor
                           </span>
                           <p className="mt-0.5 font-mono text-xs font-bold text-foreground">
-                            {formatCurrencyValue(snapshot.drawdownFloor, "USD")}
+                            {formatCurrencyValue(snapshot.drawdownFloor, currency)}
                           </p>
                         </div>
                         <div className="rounded-lg border bg-muted/25 p-2.5">
@@ -468,7 +554,7 @@ export function AppealsQueuePage() {
                                     {pos.entryPrice} → {pos.liquidationPrice}
                                   </td>
                                   <td className="px-2.5 py-2 text-right font-mono font-semibold text-rose-600 dark:text-rose-400">
-                                    {formatCurrencyValue(pos.pnlUsd, "USD")}
+                                    {formatCurrencyValue(pos.pnlUsd, currency)}
                                   </td>
                                 </tr>
                               ))}
@@ -501,13 +587,17 @@ export function AppealsQueuePage() {
           <DialogHeader>
             <DialogTitle>
               {deciding?.verdict === "accepted"
-                ? "Approve Appeal & Reverse Breach"
+                ? deciding.remedy === "courtesy-reset"
+                  ? "Approve Appeal & Grant Courtesy Reset"
+                  : "Approve Appeal & Reverse Breach"
                 : "Uphold Breach & Reject Appeal"}{" "}
               — {deciding?.appeal.id}
             </DialogTitle>
             <DialogDescription>
               {deciding?.verdict === "accepted"
-                ? "The trader receives your explanation in their inbox and the disputed breach is reversed."
+                ? deciding.remedy === "courtesy-reset"
+                  ? "The disputed breach is cleared, the account is reset to its starting balance via account interventions, and the trader is notified."
+                  : "The trader receives your explanation in their inbox and the disputed breach is reversed."
                 : "The trader receives your explanation in their inbox; the breach remains in effect."}
             </DialogDescription>
           </DialogHeader>
@@ -550,7 +640,11 @@ export function AppealsQueuePage() {
               variant={deciding?.verdict === "rejected" ? "destructive" : "default"}
               onClick={confirmVerdict}
             >
-              {deciding?.verdict === "accepted" ? "Confirm Reversal" : "Confirm Uphold Breach"}
+              {deciding?.verdict === "accepted"
+                ? deciding.remedy === "courtesy-reset"
+                  ? "Confirm Courtesy Reset"
+                  : "Confirm Reversal"
+                : "Confirm Uphold Breach"}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -561,6 +655,13 @@ export function AppealsQueuePage() {
 
 function BreachSnapshotChart({ snapshot }: { snapshot: BreachTelemetrySnapshot }) {
   const pts = snapshot.tickSeries;
+  if (!pts || pts.length === 0) {
+    return (
+      <p className="py-6 text-center text-xs text-muted-foreground">
+        No tick series telemetry captured for this breach.
+      </p>
+    );
+  }
   const w = 520;
   const h = 165;
   const padL = 56;

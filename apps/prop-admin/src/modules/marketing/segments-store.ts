@@ -122,9 +122,9 @@ export function saveSegment(input:{id?:string;name:string;description:string;con
   persist();
   return {ok:true,segment};
 }
-export function deleteSegment(id:string){ const seg=SEGMENTS.find(s=>s.id===id); if(!seg) return {ok:false as const, blockedBy:[] as SegmentUsage[]}; const blockers=seg.usedBy.filter(u=>u.status==="active"); if(blockers.length>0) return {ok:false as const, blockedBy:blockers}; SEGMENTS=SEGMENTS.filter(s=>s.id!==id); return {ok:true as const, blockedBy:[] as SegmentUsage[]}; persist(); }
-export function recomputeSegment(id:string){ const seg=SEGMENTS.find(s=>s.id===id); if(!seg) return undefined; const est=estimateSegment(seg.conditions); const u:Segment={...seg,size:est.size,consentCoverage:est.consentCoverage,computedAt:new Date().toISOString(),status:"active"}; SEGMENTS=SEGMENTS.map(s=>s.id===id?u:s); return u; persist(); }
-export function duplicateSegment(id:string){ const seg=SEGMENTS.find(s=>s.id===id); if(!seg) return undefined; let name=`${seg.name} (copy)`; let i=2; while(isDuplicateSegmentName(name)) name=`${seg.name} (copy ${i++})`; const copy:Segment={...seg,id:`seg-${Math.random().toString(36).slice(2,9)}`,name,owner:"You",usedBy:[],computedAt:new Date().toISOString()}; SEGMENTS=[copy,...SEGMENTS]; return copy; persist(); }
+export function deleteSegment(id:string){ const seg=SEGMENTS.find(s=>s.id===id); if(!seg) return {ok:false as const, blockedBy:[] as SegmentUsage[]}; const blockers=seg.usedBy.filter(u=>u.status==="active"); if(blockers.length>0) return {ok:false as const, blockedBy:blockers}; SEGMENTS=SEGMENTS.filter(s=>s.id!==id); persist(); return {ok:true as const, blockedBy:[] as SegmentUsage[]}; }
+export function recomputeSegment(id:string){ const seg=SEGMENTS.find(s=>s.id===id); if(!seg) return undefined; const est=estimateSegment(seg.conditions); const u:Segment={...seg,size:est.size,consentCoverage:est.consentCoverage,computedAt:new Date().toISOString(),status:"active"}; SEGMENTS=SEGMENTS.map(s=>s.id===id?u:s); persist(); return u; }
+export function duplicateSegment(id:string){ const seg=SEGMENTS.find(s=>s.id===id); if(!seg) return undefined; let name=`${seg.name} (copy)`; let i=2; while(isDuplicateSegmentName(name)) name=`${seg.name} (copy ${i++})`; const copy:Segment={...seg,id:`seg-${Math.random().toString(36).slice(2,9)}`,name,owner:"You",usedBy:[],computedAt:new Date().toISOString()}; SEGMENTS=[copy,...SEGMENTS]; persist(); return copy; }
 
 /* Consent & suppression */
 export type ConsentChannel = "email"|"sms"|"whatsapp"|"push"|"in-app";
@@ -157,9 +157,9 @@ const SEED_SUPPRESSION: SuppressionEntry[] = [
 let SUPPRESSION: SuppressionEntry[] = SEED_SUPPRESSION;
 export function listConsent(){ return CONSENT; }
 export function listSuppression(){ return SUPPRESSION; }
-export function addConsent(r:Omit<ConsentRecord,"id"|"timestamp">){ const rec:ConsentRecord={...r,id:`cr-${Math.random().toString(36).slice(2,9)}`,timestamp:new Date().toISOString()}; CONSENT=[rec,...CONSENT]; return rec; persist(); }
-export function addSuppression(e:Omit<SuppressionEntry,"id"|"date">){ const rec:SuppressionEntry={...e,id:`sup-${Math.random().toString(36).slice(2,9)}`,date:new Date().toISOString()}; SUPPRESSION=[rec,...SUPPRESSION]; return rec; persist(); }
-export function removeSuppression(id:string){ const b=SUPPRESSION.length; SUPPRESSION=SUPPRESSION.filter(s=>s.id!==id); return SUPPRESSION.length<b; persist(); }
+export function addConsent(r:Omit<ConsentRecord,"id"|"timestamp">){ const rec:ConsentRecord={...r,id:`cr-${Math.random().toString(36).slice(2,9)}`,timestamp:new Date().toISOString()}; CONSENT=[rec,...CONSENT]; persist(); return rec; }
+export function addSuppression(e:Omit<SuppressionEntry,"id"|"date">){ const rec:SuppressionEntry={...e,id:`sup-${Math.random().toString(36).slice(2,9)}`,date:new Date().toISOString()}; SUPPRESSION=[rec,...SUPPRESSION]; persist(); return rec; }
+export function removeSuppression(id:string){ const b=SUPPRESSION.length; SUPPRESSION=SUPPRESSION.filter(s=>s.id!==id); const removed=SUPPRESSION.length<b; if(removed) persist(); return removed; }
 export function consentStats(){ const granted=CONSENT.filter(c=>c.status==="granted").length; const coverage=CONSENT.length?Math.round((granted/CONSENT.length)*100):0; const now=Date.now(); const w=now-30*86_400_000; return { coverage, withdrawals30d: CONSENT.filter(c=>c.status==="withdrawn"&&new Date(c.timestamp).getTime()>w).length, suppressions30d: SUPPRESSION.filter(s=>new Date(s.date).getTime()>w).length, pendingScans:2 }; }
 
 /* Contact sync (7.4) */
@@ -200,11 +200,11 @@ export function listSyncDestinations(){ return DESTINATIONS; }
 export function listSyncMappings(id:string){ return MAPPINGS[id] ?? []; }
 export function saveSyncMappings(id:string, rows:SyncMappingRow[]){ MAPPINGS[id]=rows; persist(); }
 export function listSyncErrors(){ return ERRORS; }
-export function startSync(id:string){ const d=DESTINATIONS.find(x=>x.id===id); if(!d) return undefined; const u:SyncDestination={...d,status:"syncing",progress:8,error:undefined}; DESTINATIONS=DESTINATIONS.map(x=>x.id===id?u:x); return u; persist(); }
-export function completeSync(id:string){ const d=DESTINATIONS.find(x=>x.id===id); if(!d) return undefined; const u:SyncDestination={...d,status:"ok",progress:100,lastSync:new Date().toISOString(),synced:d.synced+140,failed:0}; DESTINATIONS=DESTINATIONS.map(x=>x.id===id?u:x); return u; persist(); }
-export function toggleDestinationPause(id:string){ const d=DESTINATIONS.find(x=>x.id===id); if(!d) return undefined; const u:SyncDestination={...d,status:d.status==="paused"?"ok":"paused"}; DESTINATIONS=DESTINATIONS.map(x=>x.id===id?u:x); return u; persist(); }
-export function retrySyncError(id:string){ const row=ERRORS.find(e=>e.id===id); if(!row) return false; ERRORS=ERRORS.filter(e=>e.id!==id); DESTINATIONS=DESTINATIONS.map(d=>d.id===row.destinationId?{...d,synced:d.synced+1,failed:Math.max(0,d.failed-1)}:d); return true; persist(); }
-export function skipSyncError(id:string){ const b=ERRORS.length; ERRORS=ERRORS.filter(e=>e.id!==id); return ERRORS.length<b; persist(); }
+export function startSync(id:string){ const d=DESTINATIONS.find(x=>x.id===id); if(!d) return undefined; const u:SyncDestination={...d,status:"syncing",progress:8,error:undefined}; DESTINATIONS=DESTINATIONS.map(x=>x.id===id?u:x); persist(); return u; }
+export function completeSync(id:string){ const d=DESTINATIONS.find(x=>x.id===id); if(!d) return undefined; const u:SyncDestination={...d,status:"ok",progress:100,lastSync:new Date().toISOString(),synced:d.synced+140,failed:0}; DESTINATIONS=DESTINATIONS.map(x=>x.id===id?u:x); persist(); return u; }
+export function toggleDestinationPause(id:string){ const d=DESTINATIONS.find(x=>x.id===id); if(!d) return undefined; const u:SyncDestination={...d,status:d.status==="paused"?"ok":"paused"}; DESTINATIONS=DESTINATIONS.map(x=>x.id===id?u:x); persist(); return u; }
+export function retrySyncError(id:string){ const row=ERRORS.find(e=>e.id===id); if(!row) return false; ERRORS=ERRORS.filter(e=>e.id!==id); DESTINATIONS=DESTINATIONS.map(d=>d.id===row.destinationId?{...d,synced:d.synced+1,failed:Math.max(0,d.failed-1)}:d); persist(); return true; }
+export function skipSyncError(id:string){ const b=ERRORS.length; ERRORS=ERRORS.filter(e=>e.id!==id); const removed=ERRORS.length<b; if(removed) persist(); return removed; }
 
 /* Composer helper */
 export function excludedByConsent(segment:Segment){ return Math.max(0, Math.round((segment.size*(100-segment.consentCoverage))/100)); }

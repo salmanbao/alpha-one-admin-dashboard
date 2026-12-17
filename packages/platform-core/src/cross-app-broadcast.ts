@@ -364,6 +364,13 @@ export interface CrossAppEventRecord {
   timestamp: string;
 }
 
+export function getCrossAppEventsForTenant(
+  events: CrossAppEventRecord[],
+  tenantId: string,
+): CrossAppEventRecord[] {
+  return events.filter((event) => event.tenantId === tenantId);
+}
+
 let crossAppEventsVersion = 0;
 const crossAppEventListeners = new Set<() => void>();
 let crossAppEventsStorageBound = false;

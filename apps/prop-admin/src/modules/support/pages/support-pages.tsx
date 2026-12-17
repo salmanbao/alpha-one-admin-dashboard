@@ -13,6 +13,7 @@ import { resolveTicket, escalateTicket, appendTicketReply, effectiveTicketStatus
 import { escalateTicketToAppeal, useAppeals } from "@/lib/appeals-store";
 import { useRiskAlerts } from "@/lib/risk-rules-store";
 import type { SupportTicket } from "@/lib/platform/mock-data";
+import { recordAudit } from "@/lib/audit";
 import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
 import { DataTable, type Column } from "@/components/platform/data-table";
 import { StatusBadge, ticketPriorityTone, ticketStatusTone } from "@/components/platform/status";
@@ -33,6 +34,11 @@ import {
   AlertCircle,
   ChevronUp,
   ChevronDown,
+  Search,
+  Plus,
+  Pencil,
+  Trash2,
+  ArrowRight,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -260,7 +266,7 @@ function internalNotesFor(t: SupportTicket): InternalNote[] {
 /* ------------------------------------------------------------------ */
 
 export function SupportOverviewPage() {
-  const { runtime, tenant, user } = usePlatform();
+  const { runtime, tenant, user, navigate } = usePlatform();
   const term = makeTermResolver(tenant);
   const tid = runtime.tenant?.id ?? "platform";
   const trader = getTraderForUser(user);
@@ -331,7 +337,17 @@ export function SupportOverviewPage() {
         </div>
         <div className="grid gap-4 lg:grid-cols-3">
           <div className="lg:col-span-2 rounded-lg border bg-card p-4">
-            <p className="mb-3 text-sm font-medium">Recent tickets</p>
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <p className="text-sm font-medium">Recent tickets</p>
+              <Button
+                size="sm"
+                variant="ghost"
+                className="h-7 px-2 text-xs"
+                onClick={() => navigate("support-tickets")}
+              >
+                View all tickets <ArrowRight className="ml-1 h-3 w-3" />
+              </Button>
+            </div>
             <DataTable
               columns={[
                 { key: "subject", header: "Subject", cell: (t) => <span className="font-medium text-foreground">{t.subject}</span> },
@@ -342,6 +358,7 @@ export function SupportOverviewPage() {
               ]}
               data={recent}
               rowKey={(t) => t.id}
+              onRowClick={(t) => navigate("support-tickets", { focus: t.id })}
               emptyTitle="No recent tickets"
               emptyDescription="New support tickets will surface here as traders reach out."
               pageSize={6}
@@ -1118,85 +1135,423 @@ export function SupportTicketsPage() {
   );
 }
 
-/* Knowledge base — static FAQ cards */
+/* Knowledge base — searchable, filterable, editable articles persisted per tenant */
 
-interface FaqItem {
+interface KbArticle {
   id: string;
   question: string;
   answer: string;
   category: string;
-  icon: React.ComponentType<{ className?: string }>;
+  audience: "public" | "internal";
+  updatedAt: string;
+  isDefault?: boolean;
 }
 
-const faqItems: FaqItem[] = [
+const KB_CATEGORIES = [
+  "Getting Started",
+  "Trading",
+  "Payouts",
+  "Account",
+  "Technical",
+  "Billing",
+] as const;
+
+const DEFAULT_KB_ARTICLES: KbArticle[] = [
   {
     id: "faq-1",
     category: "Getting Started",
     question: "How do I start a challenge?",
-    answer: "After verifying your KYC, navigate to Challenges and select an available plan. Funded status is reached after passing both Phase 1 and Phase 2 profit targets.",
-    icon: BookOpen,
+    answer:
+      "After verifying your KYC, navigate to Challenges and select an available plan. Funded status is reached after passing both Phase 1 and Phase 2 profit targets.",
+    audience: "public",
+    updatedAt: "2026-08-12",
+    isDefault: true,
   },
   {
     id: "faq-2",
     category: "Trading",
     question: "What is the max daily drawdown?",
-    answer: "Most plans enforce a 5% daily drawdown limit. Breaches are flagged automatically and the affected account is moved to breached status with payout eligibility reviewed.",
-    icon: FileText,
+    answer:
+      "Most plans enforce a 5% daily drawdown limit. Breaches are flagged automatically and the affected account is moved to breached status with payout eligibility reviewed.",
+    audience: "public",
+    updatedAt: "2026-08-15",
+    isDefault: true,
   },
   {
     id: "faq-3",
     category: "Payouts",
     question: "How long do payouts take?",
-    answer: "Payouts are processed within 1-3 business days after approval. Bank holidays may extend processing. You will receive email confirmation once funds are released.",
-    icon: FileText,
+    answer:
+      "Payouts are processed within 1-3 business days after approval. Bank holidays may extend processing. You will receive email confirmation once funds are released.",
+    audience: "public",
+    updatedAt: "2026-08-18",
+    isDefault: true,
   },
   {
     id: "faq-4",
     category: "Account",
     question: "Can I reset my challenge account?",
-    answer: "Yes, resets are available from the account detail page. Each plan includes one free reset per month; additional resets may incur a fee depending on your tier.",
-    icon: BookOpen,
+    answer:
+      "Yes, resets are available from the account detail page. Each plan includes one free reset per month; additional resets may incur a fee depending on your tier.",
+    audience: "public",
+    updatedAt: "2026-08-20",
+    isDefault: true,
   },
   {
     id: "faq-5",
     category: "Technical",
     question: "Why can I not log in to MT5?",
-    answer: "Ensure your MT5 credentials were issued from the Accounts page. If login still fails, verify your server matches the account platform (MT5 vs DXTrade) and contact support.",
-    icon: FileText,
+    answer:
+      "Ensure your MT5 credentials were issued from the Accounts page. If login still fails, verify your server matches the account platform (MT5 vs DXTrade) and contact support.",
+    audience: "public",
+    updatedAt: "2026-08-22",
+    isDefault: true,
   },
   {
     id: "faq-6",
     category: "Billing",
     question: "How do refunds work for failed challenges?",
-    answer: "Refunds are issued for technical failures on our side. Failed trades are non-refundable. To request a refund, open a ticket under the billing category.",
-    icon: BookOpen,
+    answer:
+      "Refunds are issued for technical failures on our side. Failed trades are non-refundable. To request a refund, open a ticket under the billing category.",
+    audience: "public",
+    updatedAt: "2026-08-25",
+    isDefault: true,
   },
 ];
 
+function loadKbArticles(tid: string): KbArticle[] {
+  if (typeof window !== "undefined") {
+    try {
+      const raw = window.localStorage.getItem(`pfaas:demo:support-kb:${tid}`);
+      if (raw) {
+        const parsed = JSON.parse(raw) as KbArticle[];
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch {
+      /* ignore */
+    }
+  }
+  return DEFAULT_KB_ARTICLES;
+}
+
 export function SupportKnowledgePage() {
-  const { tenant } = usePlatform();
+  const { runtime, tenant } = usePlatform();
   const term = makeTermResolver(tenant);
+  const tid = runtime.tenant?.id ?? "platform";
+
+  const [articles, setArticles] = useState<KbArticle[]>(() => loadKbArticles(tid));
+  const [searchQuery, setSearchQuery] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState<string>("all");
+
+  // Create / Edit modal state
+  const [editorOpen, setEditorOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [draftQuestion, setDraftQuestion] = useState("");
+  const [draftAnswer, setDraftAnswer] = useState("");
+  const [draftCategory, setDraftCategory] = useState<string>(KB_CATEGORIES[0]);
+  const [draftAudience, setDraftAudience] = useState<"public" | "internal">("public");
+
+  useEffect(() => {
+    setArticles(loadKbArticles(tid));
+  }, [tid]);
+
+  const persistArticles = (next: KbArticle[]) => {
+    setArticles(next);
+    if (typeof window !== "undefined") {
+      try {
+        window.localStorage.setItem(`pfaas:demo:support-kb:${tid}`, JSON.stringify(next));
+      } catch {
+        /* ignore */
+      }
+    }
+  };
+
+  const categories = useMemo(() => {
+    const set = new Set<string>(KB_CATEGORIES);
+    for (const a of articles) set.add(a.category);
+    return Array.from(set);
+  }, [articles]);
+
+  const filteredArticles = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return articles.filter((a) => {
+      if (categoryFilter !== "all" && a.category !== categoryFilter) return false;
+      if (!q) return true;
+      const resolvedQ = resolveTermsInString(a.question, tenant).toLowerCase();
+      const resolvedA = resolveTermsInString(a.answer, tenant).toLowerCase();
+      return (
+        resolvedQ.includes(q) ||
+        resolvedA.includes(q) ||
+        a.category.toLowerCase().includes(q)
+      );
+    });
+  }, [articles, categoryFilter, searchQuery, tenant]);
+
+  const openCreateModal = () => {
+    setEditingId(null);
+    setDraftQuestion("");
+    setDraftAnswer("");
+    setDraftCategory(KB_CATEGORIES[0]);
+    setDraftAudience("public");
+    setEditorOpen(true);
+  };
+
+  const openEditModal = (article: KbArticle) => {
+    setEditingId(article.id);
+    setDraftQuestion(article.question);
+    setDraftAnswer(article.answer);
+    setDraftCategory(article.category);
+    setDraftAudience(article.audience);
+    setEditorOpen(true);
+  };
+
+  const handleSaveArticle = () => {
+    if (draftQuestion.trim().length < 3 || draftAnswer.trim().length < 10) {
+      toast({
+        title: "Article details incomplete",
+        description: "Provide a title (3+ chars) and article body (10+ chars).",
+        variant: "destructive",
+      });
+      return;
+    }
+    const today = new Date().toISOString().slice(0, 10);
+    if (editingId) {
+      const next = articles.map((a) =>
+        a.id === editingId
+          ? {
+              ...a,
+              question: draftQuestion.trim(),
+              answer: draftAnswer.trim(),
+              category: draftCategory,
+              audience: draftAudience,
+              updatedAt: today,
+            }
+          : a,
+      );
+      persistArticles(next);
+      recordAudit({
+        action: "Updated knowledge base article",
+        entity: "kb-article",
+        entityId: editingId,
+        summary: `Updated "${draftQuestion.trim()}" (${draftCategory} · ${draftAudience}).`,
+        severity: "info",
+        module: "support",
+      });
+      toast({ title: "Article updated", description: `"${draftQuestion.trim()}" saved.` });
+    } else {
+      const id = `kb-${Date.now().toString(36)}`;
+      const created: KbArticle = {
+        id,
+        question: draftQuestion.trim(),
+        answer: draftAnswer.trim(),
+        category: draftCategory,
+        audience: draftAudience,
+        updatedAt: today,
+      };
+      persistArticles([created, ...articles]);
+      recordAudit({
+        action: "Created knowledge base article",
+        entity: "kb-article",
+        entityId: id,
+        summary: `Published "${created.question}" (${created.category} · ${created.audience}).`,
+        severity: "info",
+        module: "support",
+      });
+      toast({ title: "Article created", description: `"${created.question}" added to Knowledge Base.` });
+    }
+    setEditorOpen(false);
+  };
+
+  const handleDeleteArticle = (article: KbArticle) => {
+    const next = articles.filter((a) => a.id !== article.id);
+    persistArticles(next);
+    recordAudit({
+      action: "Deleted knowledge base article",
+      entity: "kb-article",
+      entityId: article.id,
+      summary: `Removed "${article.question}" from Knowledge Base.`,
+      severity: "warning",
+      module: "support",
+    });
+    toast({ title: "Article deleted", description: `"${article.question}" removed.` });
+  };
+
   return (
     <Page>
-      <PageHeader title="Knowledge Base" description={`Self-service guides and FAQs for ${plural(term("account")).toLowerCase()}.`} icon={BookOpen} />
-      <PageContent>
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {faqItems.map((f) => (
-            <Card key={f.id} className="flex flex-col">
-              <CardHeader>
-                <div className="mb-2 flex h-8 w-8 items-center justify-center rounded-lg border bg-muted">
-                  <f.icon className="h-4 w-4 text-foreground" />
-                </div>
-                <span className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">{resolveTermsInString(f.category, tenant)}</span>
-                <CardTitle className="text-base">{resolveTermsInString(f.question, tenant)}</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <CardDescription className="text-sm leading-relaxed">{resolveTermsInString(f.answer, tenant)}</CardDescription>
-              </CardContent>
-            </Card>
-          ))}
+      <PageHeader
+        title="Knowledge Base"
+        description={`Searchable self-service guides, FAQs, and internal SOPs for ${plural(term("account")).toLowerCase()}.`}
+        icon={BookOpen}
+        actions={
+          <Button size="sm" onClick={openCreateModal}>
+            <Plus className="mr-1.5 h-4 w-4" /> New Article
+          </Button>
+        }
+      />
+      <PageContent className="space-y-4">
+        {/* Search & Category Filter Toolbar */}
+        <div className="flex flex-col gap-3 rounded-lg border bg-card p-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="relative flex-1 max-w-md">
+            <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+            <Input
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search guides, drawdown rules, payout timelines…"
+              aria-label="Search knowledge base"
+              className="h-8 pl-8 text-xs"
+            />
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter articles by category">
+            <Button
+              size="sm"
+              variant={categoryFilter === "all" ? "default" : "outline"}
+              className="h-7 px-2.5 text-xs"
+              onClick={() => setCategoryFilter("all")}
+            >
+              All ({articles.length})
+            </Button>
+            {categories.map((cat) => {
+              const count = articles.filter((a) => a.category === cat).length;
+              if (count === 0) return null;
+              return (
+                <Button
+                  key={cat}
+                  size="sm"
+                  variant={categoryFilter === cat ? "default" : "outline"}
+                  className="h-7 px-2.5 text-xs"
+                  onClick={() => setCategoryFilter(cat)}
+                >
+                  {resolveTermsInString(cat, tenant)} ({count})
+                </Button>
+              );
+            })}
+          </div>
         </div>
+
+        {filteredArticles.length === 0 ? (
+          <Card>
+            <CardContent className="p-8 text-center text-sm text-muted-foreground">
+              No knowledge base articles match &ldquo;{searchQuery}&rdquo;. Try clearing your search or create a new article.
+            </CardContent>
+          </Card>
+        ) : (
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+            {filteredArticles.map((f) => (
+              <Card key={f.id} className="flex flex-col">
+                <CardHeader className="pb-2">
+                  <div className="mb-2 flex items-center justify-between gap-2">
+                    <div className="flex h-8 w-8 items-center justify-center rounded-lg border bg-muted">
+                      {f.audience === "internal" ? (
+                        <FileText className="h-4 w-4 text-amber-600" />
+                      ) : (
+                        <BookOpen className="h-4 w-4 text-foreground" />
+                      )}
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <Badge variant={f.audience === "internal" ? "secondary" : "outline"} className="text-[10px] capitalize">
+                        {f.audience === "internal" ? "Internal SOP" : "Public FAQ"}
+                      </Badge>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="h-7 w-7 p-0"
+                        aria-label={`Edit ${f.question}`}
+                        onClick={() => openEditModal(f)}
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="h-7 w-7 p-0 text-destructive"
+                        aria-label={`Delete ${f.question}`}
+                        onClick={() => handleDeleteArticle(f)}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
+                    </div>
+                  </div>
+                  <span className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+                    {resolveTermsInString(f.category, tenant)} · Updated {f.updatedAt}
+                  </span>
+                  <CardTitle className="text-base">{resolveTermsInString(f.question, tenant)}</CardTitle>
+                </CardHeader>
+                <CardContent className="flex-1">
+                  <CardDescription className="text-sm leading-relaxed">
+                    {resolveTermsInString(f.answer, tenant)}
+                  </CardDescription>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        )}
       </PageContent>
+
+      {/* Create / Edit Knowledge Article Dialog */}
+      <Dialog open={editorOpen} onOpenChange={setEditorOpen}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>{editingId ? "Edit Knowledge Article" : "New Knowledge Article"}</DialogTitle>
+            <DialogDescription>
+              Publish a trader-facing FAQ or an internal support SOP persisted for {tenant.name}.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 py-1">
+            <div className="space-y-1.5">
+              <Label htmlFor="kb-title" className="text-xs">Question / Article Title</Label>
+              <Input
+                id="kb-title"
+                value={draftQuestion}
+                onChange={(e) => setDraftQuestion(e.target.value)}
+                placeholder="e.g. How does trailing EOD drawdown calculate?"
+              />
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="kb-category" className="text-xs">Category</Label>
+                <select
+                  id="kb-category"
+                  value={draftCategory}
+                  onChange={(e) => setDraftCategory(e.target.value)}
+                  className="w-full rounded-md border bg-background px-2.5 py-2 text-sm"
+                >
+                  {KB_CATEGORIES.map((cat) => (
+                    <option key={cat} value={cat}>{cat}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="kb-audience" className="text-xs">Visibility</Label>
+                <select
+                  id="kb-audience"
+                  value={draftAudience}
+                  onChange={(e) => setDraftAudience(e.target.value as "public" | "internal")}
+                  className="w-full rounded-md border bg-background px-2.5 py-2 text-sm"
+                >
+                  <option value="public">Public Trader FAQ</option>
+                  <option value="internal">Internal Support SOP</option>
+                </select>
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="kb-body" className="text-xs">Answer / Guidance</Label>
+              <Textarea
+                id="kb-body"
+                value={draftAnswer}
+                onChange={(e) => setDraftAnswer(e.target.value)}
+                placeholder="Write clear step-by-step instructions or policy details…"
+                className="min-h-[120px]"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setEditorOpen(false)}>Cancel</Button>
+            <Button onClick={handleSaveArticle}>
+              {editingId ? "Save Changes" : "Publish Article"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </Page>
   );
 }

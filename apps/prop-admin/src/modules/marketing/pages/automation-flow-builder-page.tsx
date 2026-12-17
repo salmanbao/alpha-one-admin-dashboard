@@ -3,19 +3,14 @@
 /**
  * M4.2 — Automation Flow Builder (spec §8.2).
  *
- * Node-based lifecycle canvas replacing the old platform-admin toast
- * stub: palette (triggers / conditions / actions / flow control),
- * pannable-zoomable grid with ports, right inspector, validation
- * drawer that blocks publish, and a test-run stepper that highlights
- * the traversed path.
- *
- * Deep links: `?view=automation-flows&flow=<id>` opens a flow;
- * without a param a flow picker + Trigger chooser flow is shown.
- *
- * Dummy data only — graphs live in the campaign-studio store.
+ * Node-based lifecycle canvas: palette (triggers / conditions / actions /
+ * flow control — including prop-firm abandoned checkout, challenge failed,
+ * WhatsApp dispatch, and single-use coupon issuance), pannable-zoomable grid
+ * with Yes/No condition branch ports & labels, right inspector, validation
+ * drawer that blocks publish, and a test-run stepper.
  */
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Page, PageHeader, PageContent } from "@/components/platform/page";
 import { EmptyState } from "@/components/platform/guards";
 import { Button } from "@/components/ui/button";
@@ -23,8 +18,6 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { Separator } from "@/components/ui/separator";
-import { Textarea } from "@/components/ui/textarea";
 import {
   Select,
   SelectContent,
@@ -56,6 +49,7 @@ import { upsertSharedPromoCoupon } from "@pfaas/platform-core";
 import { usePlatform } from "@/lib/platform/platform-context";
 import {
   Activity,
+  AlertTriangle,
   BadgeCheck,
   Bell,
   CalendarClock,
@@ -68,17 +62,18 @@ import {
   FileText,
   GitBranch,
   Layers,
+  MessageCircle,
   MoreHorizontal,
-  Pencil,
   Play,
   Plus,
   Rocket,
   Save,
-  Search,
   Send,
   Shield,
+  ShoppingBag,
   Square,
   Tag,
+  Ticket,
   Trash2,
   Trophy,
   UserPlus,
@@ -103,13 +98,155 @@ import {
   nodeMeta,
   publishFlow,
   saveFlow,
-  setFlowStatus,
   validateFlow,
   type Flow,
+  type FlowEdge,
   type FlowNodeType,
   type FlowNode,
   type ValidationIssue,
 } from "../campaign-studio-store";
+
+/* ------------------------------------------------------------------ */
+/* Extended prop-firm palette & node metadata                          */
+/* ------------------------------------------------------------------ */
+
+type PropFirmNodeType =
+  | FlowNodeType
+  | "trigger.abandoned_checkout"
+  | "trigger.challenge_failed"
+  | "action.send_whatsapp"
+  | "action.issue_single_use_coupon";
+
+interface PaletteNodeDef {
+  type: PropFirmNodeType;
+  title: string;
+  hint: string;
+  iconKey: string;
+}
+
+const EXTRA_TRIGGERS: PaletteNodeDef[] = [
+  {
+    type: "trigger.abandoned_checkout",
+    title: "Abandoned checkout",
+    hint: "Trader drops off before completing payment",
+    iconKey: "shopping-bag",
+  },
+  {
+    type: "trigger.challenge_failed",
+    title: "Challenge failed",
+    hint: "Evaluation hits daily or max drawdown",
+    iconKey: "alert-triangle",
+  },
+];
+
+const EXTRA_ACTIONS: PaletteNodeDef[] = [
+  {
+    type: "action.send_whatsapp",
+    title: "Send WhatsApp",
+    hint: "Meta WhatsApp Cloud template message",
+    iconKey: "message-circle",
+  },
+  {
+    type: "action.issue_single_use_coupon",
+    title: "Issue single-use coupon",
+    hint: "Mint unique recovery or reset promo code",
+    iconKey: "ticket",
+  },
+];
+
+const EXTENDED_NODE_GROUPS: Array<{
+  group: "Triggers" | "Conditions" | "Actions" | "Flow control";
+  nodes: PaletteNodeDef[];
+}> = NODE_GROUPS.map((g) => {
+  if (g.group === "Triggers") {
+    return { group: g.group, nodes: [...g.nodes, ...EXTRA_TRIGGERS] };
+  }
+  if (g.group === "Actions") {
+    return { group: g.group, nodes: [...g.nodes, ...EXTRA_ACTIONS] };
+  }
+  return { group: g.group, nodes: [...g.nodes] };
+});
+
+function resolveNodeMeta(type: string): PaletteNodeDef {
+  for (const g of EXTENDED_NODE_GROUPS) {
+    const found = g.nodes.find((n) => n.type === type);
+    if (found) return found;
+  }
+  const fallback = nodeMeta(type as FlowNodeType);
+  return { ...fallback, type: fallback.type as PropFirmNodeType };
+}
+
+function buildExtendedNode(type: PropFirmNodeType, x = 120, y = 120): FlowNode {
+  const extra = [...EXTRA_TRIGGERS, ...EXTRA_ACTIONS].find((n) => n.type === type);
+  if (!extra) {
+    return newNode(type as FlowNodeType, x, y);
+  }
+  const config: FlowNode["config"] = {};
+  if (type === "action.send_whatsapp") {
+    config.template = "";
+    config.overridePolicy = false;
+  }
+  if (type === "action.issue_single_use_coupon") {
+    config.prefix = "RECOVER";
+    config.discountPct = 15;
+    config.expiryHours = 48;
+  }
+  return {
+    id: `n-${Math.random().toString(36).slice(2, 9)}`,
+    type: type as FlowNodeType,
+    title: extra.title,
+    x,
+    y,
+    config,
+  };
+}
+
+function isConditionNode(node: FlowNode): boolean {
+  return node.type.startsWith("cond.");
+}
+
+function resolveEdgeBranch(
+  fromNode: FlowNode,
+  edge: FlowEdge,
+  allEdges: FlowEdge[],
+): "yes" | "no" | null {
+  if (!isConditionNode(fromNode)) return null;
+  if (fromNode.config.yesEdgeId === edge.id) return "yes";
+  if (fromNode.config.noEdgeId === edge.id) return "no";
+  const outgoing = allEdges.filter((e) => e.from === fromNode.id);
+  const idx = outgoing.findIndex((e) => e.id === edge.id);
+  if (idx === 0) return "yes";
+  if (idx === 1) return "no";
+  return idx % 2 === 0 ? "yes" : "no";
+}
+
+function validateExtendedFlow(flow: Flow): ValidationIssue[] {
+  const base = validateFlow(flow);
+  const extra: ValidationIssue[] = [];
+  for (const n of flow.nodes) {
+    const t = n.type as string;
+    if (t === "action.send_whatsapp" && !n.config.template) {
+      extra.push({
+        nodeId: n.id,
+        nodeName: n.title,
+        severity: "error",
+        message: `“${n.title}” has no WhatsApp template selected.`,
+      });
+    }
+    if (t === "action.issue_single_use_coupon") {
+      const pct = Number(n.config.discountPct);
+      if (!Number.isFinite(pct) || pct < 1 || pct > 90) {
+        extra.push({
+          nodeId: n.id,
+          nodeName: n.title,
+          severity: "error",
+          message: `“${n.title}” needs a discount percentage between 1% and 90%.`,
+        });
+      }
+    }
+  }
+  return [...base, ...extra];
+}
 
 /* ------------------------------------------------------------------ */
 /* Icons per node type                                                 */
@@ -118,6 +255,8 @@ import {
 const TYPE_ICON: Record<string, React.ComponentType<{ className?: string }>> = {
   "trigger.form_submitted": FileText,
   "trigger.challenge_passed": Trophy,
+  "trigger.challenge_failed": AlertTriangle,
+  "trigger.abandoned_checkout": ShoppingBag,
   "trigger.payout_requested": Wallet,
   "trigger.payout_approved": BadgeCheck,
   "trigger.kyc_expiring": Shield,
@@ -128,7 +267,9 @@ const TYPE_ICON: Record<string, React.ComponentType<{ className?: string }>> = {
   "cond.consent": Shield,
   "action.send_email": Send,
   "action.send_sms": Send,
+  "action.send_whatsapp": MessageCircle,
   "action.send_push": Bell,
+  "action.issue_single_use_coupon": Ticket,
   "action.wait_duration": Clock,
   "action.wait_window": CalendarClock,
   "action.update_tag": Tag,
@@ -138,8 +279,8 @@ const TYPE_ICON: Record<string, React.ComponentType<{ className?: string }>> = {
   "control.goto": ChevronRight,
 };
 
-const NODE_W = 184;
-const NODE_H = 62;
+const NODE_W = 192;
+const NODE_H = 66;
 
 /** Ordered execution path for a test run — plain helper (no hooks). */
 function computeTestPath(flow: Flow): FlowNode[] {
@@ -153,7 +294,11 @@ function computeTestPath(flow: Flow): FlowNode[] {
     const node = flow.nodes.find((n) => n.id === cursor);
     if (!node) break;
     order.push(node);
-    cursor = flow.edges.find((e) => e.from === cursor)?.to;
+    const outgoing = flow.edges.filter((e) => e.from === cursor);
+    const yesEdge = isConditionNode(node)
+      ? outgoing.find((e) => resolveEdgeBranch(node, e, flow.edges) === "yes") ?? outgoing[0]
+      : outgoing[0];
+    cursor = yesEdge?.to;
   }
   return order;
 }
@@ -162,16 +307,23 @@ export function AutomationFlowBuilderPage() {
   const { router, navigate } = usePlatform();
   const paramFlow = router.params.flow;
 
-  const [flowOrNull, setFlow] = useState<Flow | null>(() => (paramFlow ? (getFlow(paramFlow) ?? null) : null));
+  const [flowOrNull, setFlow] = useState<Flow | null>(() =>
+    paramFlow ? (getFlow(paramFlow) ?? null) : null,
+  );
   const [dirty, setDirty] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [pendingFrom, setPendingFrom] = useState<string | null>(null);
+  const [pendingFrom, setPendingFrom] = useState<{
+    nodeId: string;
+    branch?: "yes" | "no";
+  } | null>(null);
   const [zoom, setZoom] = useState(1);
   const [issues, setIssues] = useState<ValidationIssue[]>([]);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState<FlowNode | null>(null);
   const [confirmDeleteFlow, setConfirmDeleteFlow] = useState(false);
-  const [undoBuffer, setUndoBuffer] = useState<{ label: string; restore: () => void } | null>(null);
+  const [undoBuffer, setUndoBuffer] = useState<{ label: string; restore: () => void } | null>(
+    null,
+  );
   const [newFlowOpen, setNewFlowOpen] = useState(false);
   const [newFlowName, setNewFlowName] = useState("");
   const [status, setStatus] = useState<Flow["status"]>("draft");
@@ -182,10 +334,35 @@ export function AutomationFlowBuilderPage() {
   const [runStep, setRunStep] = useState(-1);
   const [runLog, setRunLog] = useState<string[]>([]);
   const canvasRef = useRef<HTMLDivElement>(null);
+  const undoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     if (flowOrNull) setStatus(flowOrNull.status);
   }, [flowOrNull?.id]);
+
+  // Clean up pending undo timeout on unmount
+  useEffect(() => {
+    return () => {
+      if (undoTimerRef.current) {
+        clearTimeout(undoTimerRef.current);
+        undoTimerRef.current = null;
+      }
+    };
+  }, []);
+
+  const handleCreateNewFlow = (name: string, trigger: PropFirmNodeType) => {
+    const isCustomTrigger =
+      trigger === "trigger.abandoned_checkout" || trigger === "trigger.challenge_failed";
+    let f = createFlow(name, isCustomTrigger ? undefined : (trigger as FlowNodeType));
+    if (isCustomTrigger) {
+      const triggerNode = buildExtendedNode(trigger, 60, 80);
+      f = saveFlow(f.id, { nodes: [triggerNode] }) ?? { ...f, nodes: [triggerNode] };
+    }
+    setNewFlowName("");
+    setNewFlowOpen(false);
+    setFlow(f);
+    navigate("automation-flows", { flow: f.id });
+  };
 
   /* ── Flow picker ── */
   if (!flowOrNull) {
@@ -206,7 +383,8 @@ export function AutomationFlowBuilderPage() {
                     code,
                     discountPct: 15,
                     source: "winback",
-                    description: "15% Automation Flow Win-Back Batch offer — live in Trader Checkout",
+                    description:
+                      "15% Automation Flow Win-Back Batch offer — live in Trader Checkout",
                     active: true,
                     maxRedemptions: 200,
                   });
@@ -241,7 +419,11 @@ export function AutomationFlowBuilderPage() {
             <EmptyState
               title="No flows yet"
               description="Create your first automation or start from a template."
-              action={<Button size="sm" onClick={() => setNewFlowOpen(true)}>New flow</Button>}
+              action={
+                <Button size="sm" onClick={() => setNewFlowOpen(true)}>
+                  New flow
+                </Button>
+              }
               hint="Templates: Marketing → Template Library"
             />
           ) : (
@@ -254,15 +436,29 @@ export function AutomationFlowBuilderPage() {
                   className="rounded-lg border bg-card p-4 text-left transition-shadow hover:shadow-sm"
                 >
                   <div className="flex items-center justify-between">
-                    <span className="text-sm font-semibold truncate">{f.name}</span>
-                    <Badge variant={f.status === "active" ? "default" : f.status === "paused" ? "secondary" : "outline"}>
-                      {f.status === "active" ? "Active" : f.status === "paused" ? "Paused" : "Draft"}
+                    <span className="truncate text-sm font-semibold">{f.name}</span>
+                    <Badge
+                      variant={
+                        f.status === "active"
+                          ? "default"
+                          : f.status === "paused"
+                            ? "secondary"
+                            : "outline"
+                      }
+                    >
+                      {f.status === "active"
+                        ? "Active"
+                        : f.status === "paused"
+                          ? "Paused"
+                          : "Draft"}
                     </Badge>
                   </div>
                   <p className="mt-1 text-xs text-muted-foreground">
                     {f.nodes.length} nodes · v{f.version} · {f.enrolled.toLocaleString()} enrolled
                   </p>
-                  <p className="mt-2 text-[11px] text-muted-foreground">Updated {relativeTime(f.updatedAt)}</p>
+                  <p className="mt-2 text-[11px] text-muted-foreground">
+                    Updated {relativeTime(f.updatedAt)}
+                  </p>
                 </button>
               ))}
             </div>
@@ -273,20 +469,14 @@ export function AutomationFlowBuilderPage() {
           onOpenChange={setNewFlowOpen}
           name={newFlowName}
           onNameChange={setNewFlowName}
-          onCreate={(name, trigger) => {
-            const f = createFlow(name, trigger);
-            setNewFlowName("");
-            setNewFlowOpen(false);
-            setFlow(f);
-            navigate("automation-flows", { flow: f.id });
-          }}
+          onCreate={handleCreateNewFlow}
         />
       </Page>
     );
   }
 
   /* ── Derived ── */
-  const flow: Flow = flowOrNull; // narrowed for the builder body + its closures
+  const flow: Flow = flowOrNull;
   const selected = flow.nodes.find((n) => n.id === selectedId) ?? null;
   const triggerChooser = flow.nodes.length === 0;
 
@@ -296,56 +486,107 @@ export function AutomationFlowBuilderPage() {
   };
 
   const patchNode = (id: string, p: Partial<FlowNode>) => {
-    setFlow((f) => (f ? { ...f, nodes: f.nodes.map((n) => (n.id === id ? { ...n, ...p } : n)) } : f));
+    setFlow((f) =>
+      f ? { ...f, nodes: f.nodes.map((n) => (n.id === id ? { ...n, ...p } : n)) } : f,
+    );
     setDirty(true);
   };
 
   const patchNodeConfig = (id: string, key: string, value: string | boolean | number) => {
     setFlow((f) =>
-      f ? { ...f, nodes: f.nodes.map((n) => (n.id === id ? { ...n, config: { ...n.config, [key]: value } } : n)) } : f,
+      f
+        ? {
+            ...f,
+            nodes: f.nodes.map((n) =>
+              n.id === id ? { ...n, config: { ...n.config, [key]: value } } : n,
+            ),
+          }
+        : f,
     );
     setDirty(true);
   };
 
-  function addNode(type: FlowNodeType, x?: number, y?: number) {
+  function addNode(type: PropFirmNodeType, x?: number, y?: number) {
     const offset = flow.nodes.length * 24;
-    const node = newNode(type, x ?? 80 + (offset % 600), y ?? 80 + (offset % 300));
+    const node = buildExtendedNode(type, x ?? 80 + (offset % 600), y ?? 80 + (offset % 300));
     patch({ nodes: [...flow.nodes, node] });
     setSelectedId(node.id);
     toast({ title: "Node added", description: `“${node.title}” placed on the canvas.` });
   }
 
-  function connectPorts(from: string, to: string) {
-    if (from === to) return;
-    if (flow.edges.some((e) => e.from === from && e.to === to)) {
+  function connectPorts(fromId: string, toId: string, branch?: "yes" | "no") {
+    if (fromId === toId) return;
+    if (flow.edges.some((e) => e.from === fromId && e.to === toId)) {
       toast({ title: "Already connected", description: "These nodes already share an edge." });
+      setPendingFrom(null);
       return;
     }
-    patch({ edges: [...flow.edges, { id: `e-${Date.now()}`, from, to }] });
+    const edgeId = `e-${Date.now()}`;
+    const nextEdges: FlowEdge[] = [...flow.edges, { id: edgeId, from: fromId, to: toId }];
+
+    // If connecting from a condition node's Yes/No port, record the branch edge id on node.config
+    let nextNodes = flow.nodes;
+    const sourceNode = flow.nodes.find((n) => n.id === fromId);
+    if (sourceNode && isConditionNode(sourceNode) && branch) {
+      const configKey = branch === "yes" ? "yesEdgeId" : "noEdgeId";
+      nextNodes = flow.nodes.map((n) =>
+        n.id === fromId ? { ...n, config: { ...n.config, [configKey]: edgeId } } : n,
+      );
+    }
+
+    patch({ nodes: nextNodes, edges: nextEdges });
     setPendingFrom(null);
-    toast({ title: "Connected", description: "Edge created." });
+    toast({
+      title: "Connected",
+      description: branch
+        ? `Connected ${branch === "yes" ? "Yes" : "No"} branch.`
+        : "Edge created.",
+    });
   }
 
   function deleteNode(node: FlowNode) {
-    const removedEdges = flow.edges.filter((e) => e.from === node.id || e.to === node.id);
+    // Capture exact immutable pre-delete snapshot so undo never duplicates nodes or edges
+    const snapshotNodes = flow.nodes.map((n) => ({ ...n, config: { ...n.config } }));
+    const snapshotEdges = flow.edges.map((e) => ({ ...e }));
+
     patch({
       nodes: flow.nodes.filter((n) => n.id !== node.id),
       edges: flow.edges.filter((e) => e.from !== node.id && e.to !== node.id),
     });
     setSelectedId(null);
     setConfirmDelete(null);
+
+    if (undoTimerRef.current) {
+      clearTimeout(undoTimerRef.current);
+    }
+
     setUndoBuffer({
       label: `Deleted “${node.title}”`,
       restore: () => {
-        patch({ nodes: [...flow.nodes, node], edges: [...flow.edges, ...removedEdges] });
+        if (undoTimerRef.current) {
+          clearTimeout(undoTimerRef.current);
+          undoTimerRef.current = null;
+        }
+        patch({ nodes: snapshotNodes, edges: snapshotEdges });
+        setSelectedId(node.id);
         setUndoBuffer(null);
       },
     });
-    setTimeout(() => setUndoBuffer(null), 6000);
+
+    undoTimerRef.current = setTimeout(() => {
+      setUndoBuffer(null);
+      undoTimerRef.current = null;
+    }, 6000);
   }
 
   function duplicateNode(node: FlowNode) {
-    const copy: FlowNode = { ...node, id: `n-${Math.random().toString(36).slice(2, 9)}`, x: node.x + 32, y: node.y + 32, config: { ...node.config } };
+    const copy: FlowNode = {
+      ...node,
+      id: `n-${Math.random().toString(36).slice(2, 9)}`,
+      x: node.x + 32,
+      y: node.y + 32,
+      config: { ...node.config },
+    };
     patch({ nodes: [...flow.nodes, copy] });
     setSelectedId(copy.id);
     toast({ title: "Node duplicated" });
@@ -354,24 +595,39 @@ export function AutomationFlowBuilderPage() {
   function handleSave() {
     saveFlow(flow.id, { name: flow.name, nodes: flow.nodes, edges: flow.edges, status });
     setDirty(false);
-    setIssues(validateFlow(flow));
+    setIssues(validateExtendedFlow(flow));
     toast({ title: "Flow saved", description: `${flow.name} — draft graph persisted.` });
   }
 
   function handleValidate() {
-    const found = validateFlow(flow);
+    const found = validateExtendedFlow(flow);
     setIssues(found);
     setDrawerOpen(true);
-    if (found.length === 0) toast({ title: "Validation passed", description: "No errors or warnings." });
+    if (found.length === 0) {
+      toast({ title: "Validation passed", description: "No errors or warnings." });
+    }
   }
 
   function handlePublish() {
     saveFlow(flow.id, { name: flow.name, nodes: flow.nodes, edges: flow.edges, status });
+    const allIssues = validateExtendedFlow(flow);
+    if (allIssues.some((i) => i.severity === "error")) {
+      setIssues(allIssues);
+      setDrawerOpen(true);
+      toast({
+        title: "Publish blocked",
+        description: `${allIssues.filter((i) => i.severity === "error").length} error(s) must be fixed first.`,
+      });
+      return;
+    }
     const result = publishFlow(flow.id);
     setIssues(result.issues);
     if (!result.ok) {
       setDrawerOpen(true);
-      toast({ title: "Publish blocked", description: `${result.issues.filter((i) => i.severity === "error").length} error(s) must be fixed first.` });
+      toast({
+        title: "Publish blocked",
+        description: `${result.issues.filter((i) => i.severity === "error").length} error(s) must be fixed first.`,
+      });
       return;
     }
     if (result.flow) setFlow(result.flow);
@@ -385,7 +641,11 @@ export function AutomationFlowBuilderPage() {
     setSelectedId(issue.nodeId);
     const node = flow.nodes.find((n) => n.id === issue.nodeId);
     if (node && canvasRef.current) {
-      canvasRef.current.scrollTo({ left: Math.max(0, node.x - 120), top: Math.max(0, node.y - 120), behavior: "smooth" });
+      canvasRef.current.scrollTo({
+        left: Math.max(0, node.x - 120),
+        top: Math.max(0, node.y - 120),
+        behavior: "smooth",
+      });
     }
   }
 
@@ -406,18 +666,21 @@ export function AutomationFlowBuilderPage() {
     }
     const node = testPath[next];
     setRunStep(next);
-    setRunLog((l) => [
-      ...l,
-      `${next + 1}. ${node.title} [${node.type}] → ok${
-        node.type.startsWith("action.send") ? " (simulated dispatch)" : ""
-      }`,
-    ]);
+    const suffix = node.type.startsWith("action.send")
+      ? " (dispatched)"
+      : isConditionNode(node)
+        ? " → evaluated Yes branch"
+        : (node.type as string) === "action.issue_single_use_coupon"
+          ? ` → minted ${String(node.config.prefix || "RECOVER")}-${String(node.config.discountPct || 15)} (${node.config.discountPct || 15}% off)`
+          : "";
+    setRunLog((l) => [...l, `${next + 1}. ${node.title} [${node.type}] → ok${suffix}`]);
   }
 
   function exportJson() {
-    const blob = new Blob([JSON.stringify({ name: flow.name, nodes: flow.nodes, edges: flow.edges }, null, 2)], {
-      type: "application/json",
-    });
+    const blob = new Blob(
+      [JSON.stringify({ name: flow.name, nodes: flow.nodes, edges: flow.edges }, null, 2)],
+      { type: "application/json" },
+    );
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
@@ -429,10 +692,16 @@ export function AutomationFlowBuilderPage() {
 
   const nodeFill = (n: FlowNode) => {
     if (selectedId === n.id) return "border-primary ring-1 ring-primary";
-    if (runStep >= 0 && testPath.findIndex((t) => t.id === n.id) === runStep)
+    if (runStep >= 0 && testPath.findIndex((t) => t.id === n.id) === runStep) {
       return "border-emerald-500 ring-2 ring-emerald-400/60";
-    if (runStep >= 0 && testPath.some((t) => t.id === n.id) && testPath.findIndex((t) => t.id === n.id) < runStep)
+    }
+    if (
+      runStep >= 0 &&
+      testPath.some((t) => t.id === n.id) &&
+      testPath.findIndex((t) => t.id === n.id) < runStep
+    ) {
       return "border-emerald-400/60 bg-emerald-50/50 dark:bg-emerald-950/20";
+    }
     return "bg-card hover:border-primary/40";
   };
 
@@ -444,7 +713,13 @@ export function AutomationFlowBuilderPage() {
         icon={Activity}
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <Select value={status} onValueChange={(v) => { setStatus(v as Flow["status"]); setDirty(true); }}>
+            <Select
+              value={status}
+              onValueChange={(v) => {
+                setStatus(v as Flow["status"]);
+                setDirty(true);
+              }}
+            >
               <SelectTrigger className="h-8 w-[110px] text-xs" aria-label="Flow status">
                 <SelectValue />
               </SelectTrigger>
@@ -457,20 +732,24 @@ export function AutomationFlowBuilderPage() {
             <Select
               value={`v${flow.version}`}
               onValueChange={(v) =>
-                toast({ title: `${v} is immutable`, description: "Restore older versions from Flow Detail → Versions." })
+                toast({
+                  title: `${v} is immutable`,
+                  description: "Restore older versions from Flow Detail → Versions.",
+                })
               }
             >
               <SelectTrigger className="h-8 w-[80px] text-xs" aria-label="Version">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {(flow.versions.length ? flow.versions : [{ version: 0, author: "—", publishedAt: "", summary: "Draft" }]).map(
-                  (v) => (
-                    <SelectItem key={v.version} value={`v${v.version}`}>
-                      v{v.version}
-                    </SelectItem>
-                  ),
-                )}
+                {(flow.versions.length
+                  ? flow.versions
+                  : [{ version: 0, author: "—", publishedAt: "", summary: "Draft" }]
+                ).map((v) => (
+                  <SelectItem key={v.version} value={`v${v.version}`}>
+                    v{v.version}
+                  </SelectItem>
+                ))}
               </SelectContent>
             </Select>
             <Button variant="outline" size="sm" onClick={handleValidate}>
@@ -505,12 +784,22 @@ export function AutomationFlowBuilderPage() {
                   <Download className="mr-2 h-4 w-4" /> Export JSON
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem className="text-destructive" onClick={() => setConfirmDeleteFlow(true)}>
+                <DropdownMenuItem
+                  className="text-destructive"
+                  onClick={() => setConfirmDeleteFlow(true)}
+                >
                   <Trash2 className="mr-2 h-4 w-4" /> Delete
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
-            <Button variant="ghost" size="sm" onClick={() => { setFlow(null); navigate("automation-flows"); }}>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setFlow(null);
+                navigate("automation-flows");
+              }}
+            >
               All flows
             </Button>
           </div>
@@ -518,11 +807,10 @@ export function AutomationFlowBuilderPage() {
       />
 
       <PageContent>
-        {/* Restore notice (from Flow Detail → Restore) */}
         {router.params.restored && (
           <div className="rounded-lg border border-amber-400/60 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
-            Restored from v{router.params.restored} — you are editing a new draft. Live traffic continues on v
-            {flow.version} until you publish.
+            Restored from v{router.params.restored} — you are editing a new draft. Live traffic
+            continues on v{flow.version} until you publish.
           </div>
         )}
 
@@ -530,7 +818,12 @@ export function AutomationFlowBuilderPage() {
         {undoBuffer && (
           <div className="flex items-center justify-between rounded-lg border bg-muted px-3 py-2 text-xs">
             <span>{undoBuffer.label}</span>
-            <Button variant="outline" size="sm" className="h-6 px-2 text-[10px]" onClick={undoBuffer.restore}>
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-6 px-2 text-[10px]"
+              onClick={undoBuffer.restore}
+            >
               Undo
             </Button>
           </div>
@@ -539,14 +832,14 @@ export function AutomationFlowBuilderPage() {
         {/* Trigger chooser for empty flows */}
         {triggerChooser && <TriggerChooser onPick={(t) => addNode(t, 80, 80)} />}
 
-        <div className="grid gap-4 xl:grid-cols-[210px_1fr_300px]">
+        <div className="grid gap-4 xl:grid-cols-[225px_1fr_300px]">
           {/* ── Palette ── */}
           <Card className="xl:sticky xl:top-4 xl:self-start">
             <CardHeader className="pb-2">
               <CardTitle className="text-sm">Node palette</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
-              {NODE_GROUPS.map((g) => (
+              {EXTENDED_NODE_GROUPS.map((g) => (
                 <div key={g.group}>
                   <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
                     {g.group}
@@ -583,21 +876,42 @@ export function AutomationFlowBuilderPage() {
                 {pendingFrom ? (
                   <>
                     <span className="h-2 w-2 animate-pulse rounded-full bg-primary" />
-                    Click an input port to connect from “{flow.nodes.find((n) => n.id === pendingFrom)?.title}”
-                    <Button variant="ghost" size="sm" className="h-5 px-1 text-[10px]" onClick={() => setPendingFrom(null)}>
+                    Click an input port to connect{" "}
+                    {pendingFrom.branch ? (
+                      <strong className="uppercase">{pendingFrom.branch}</strong>
+                    ) : null}{" "}
+                    from “{flow.nodes.find((n) => n.id === pendingFrom.nodeId)?.title}”
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="h-5 px-1 text-[10px]"
+                      onClick={() => setPendingFrom(null)}
+                    >
                       Cancel
                     </Button>
                   </>
                 ) : (
-                  "Drag nodes from the palette · click a right port then a left port to connect"
+                  "Drag nodes from palette · click right port (or Yes/No port on conditions) then left port to connect"
                 )}
               </span>
               <span className="flex items-center gap-1">
-                <Button variant="ghost" size="sm" className="h-6 w-6 p-0" aria-label="Zoom out" onClick={() => setZoom((z) => Math.max(0.5, z - 0.1))}>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-6 w-6 p-0"
+                  aria-label="Zoom out"
+                  onClick={() => setZoom((z) => Math.max(0.5, z - 0.1))}
+                >
                   <ZoomOut className="h-3.5 w-3.5" />
                 </Button>
                 <span className="w-9 text-center">{Math.round(zoom * 100)}%</span>
-                <Button variant="ghost" size="sm" className="h-6 w-6 p-0" aria-label="Zoom in" onClick={() => setZoom((z) => Math.min(1.5, z + 0.1))}>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-6 w-6 p-0"
+                  aria-label="Zoom in"
+                  onClick={() => setZoom((z) => Math.min(1.5, z + 0.1))}
+                >
                   <ZoomIn className="h-3.5 w-3.5" />
                 </Button>
               </span>
@@ -605,7 +919,7 @@ export function AutomationFlowBuilderPage() {
 
             <div
               ref={canvasRef}
-              className="relative h-[480px] overflow-auto rounded-lg border bg-muted/30"
+              className="relative h-[500px] overflow-auto rounded-lg border bg-muted/30"
               onClick={(e) => {
                 if (e.target === e.currentTarget) {
                   setSelectedId(null);
@@ -615,7 +929,7 @@ export function AutomationFlowBuilderPage() {
               onDragOver={(e) => e.preventDefault()}
               onDrop={(e) => {
                 e.preventDefault();
-                const type = e.dataTransfer.getData("text/node-type") as FlowNodeType;
+                const type = e.dataTransfer.getData("text/node-type") as PropFirmNodeType;
                 if (!type) return;
                 const rect = e.currentTarget.getBoundingClientRect();
                 const x = (e.clientX - rect.left + e.currentTarget.scrollLeft) / zoom;
@@ -641,21 +955,74 @@ export function AutomationFlowBuilderPage() {
                     const from = flow.nodes.find((n) => n.id === e.from);
                     const to = flow.nodes.find((n) => n.id === e.to);
                     if (!from || !to) return null;
+                    const branch = resolveEdgeBranch(from, e, flow.edges);
                     const x1 = from.x + NODE_W;
-                    const y1 = from.y + NODE_H / 2;
+                    const y1 =
+                      branch === "yes"
+                        ? from.y + Math.round(NODE_H * 0.28)
+                        : branch === "no"
+                          ? from.y + Math.round(NODE_H * 0.72)
+                          : from.y + NODE_H / 2;
                     const x2 = to.x;
                     const y2 = to.y + NODE_H / 2;
-                    const mid = (x1 + x2) / 2;
+                    const midX = (x1 + x2) / 2;
+                    const midY = (y1 + y2) / 2;
+                    const strokeColor =
+                      branch === "yes"
+                        ? "#10b981"
+                        : branch === "no"
+                          ? "#e11d48"
+                          : "hsl(var(--primary))";
+                    const markerId =
+                      branch === "yes"
+                        ? "url(#arrow-yes)"
+                        : branch === "no"
+                          ? "url(#arrow-no)"
+                          : "url(#arrow)";
+                    const labelX = x1 + (x2 - x1) * 0.28;
+                    const labelY = y1 + (y2 - y1) * 0.28;
+
                     return (
                       <g key={e.id}>
                         <path
-                          d={`M ${x1} ${y1} C ${mid} ${y1}, ${mid} ${y2}, ${x2} ${y2}`}
-                          stroke="hsl(var(--primary))"
-                          strokeWidth={1.5}
+                          d={`M ${x1} ${y1} C ${midX} ${y1}, ${midX} ${y2}, ${x2} ${y2}`}
+                          stroke={strokeColor}
+                          strokeWidth={1.75}
                           fill="none"
-                          markerEnd="url(#arrow)"
+                          markerEnd={markerId}
                         />
-                        <circle cx={mid} cy={(y1 + y2) / 2} r={7} fill="hsl(var(--card))" stroke="hsl(var(--primary))" strokeWidth={1} className="pointer-events-auto cursor-pointer"
+                        {branch && (
+                          <g transform={`translate(${labelX}, ${labelY})`}>
+                            <rect
+                              x={-16}
+                              y={-9}
+                              width={32}
+                              height={18}
+                              rx={9}
+                              fill={branch === "yes" ? "#ecfdf5" : "#fff1f2"}
+                              stroke={strokeColor}
+                              strokeWidth={1}
+                            />
+                            <text
+                              x={0}
+                              y={3.5}
+                              textAnchor="middle"
+                              fontSize={9}
+                              fontWeight={700}
+                              fill={branch === "yes" ? "#047857" : "#be123c"}
+                            >
+                              {branch === "yes" ? "Yes" : "No"}
+                            </text>
+                          </g>
+                        )}
+                        <circle
+                          cx={midX}
+                          cy={midY}
+                          r={7}
+                          fill="hsl(var(--card))"
+                          stroke={strokeColor}
+                          strokeWidth={1}
+                          className="pointer-events-auto cursor-pointer"
                           onClick={() => {
                             patch({ edges: flow.edges.filter((x) => x.id !== e.id) });
                             toast({ title: "Edge removed" });
@@ -667,18 +1034,50 @@ export function AutomationFlowBuilderPage() {
                     );
                   })}
                   <defs>
-                    <marker id="arrow" viewBox="0 0 10 10" refX={8} refY={5} markerWidth={6} markerHeight={6} orient="auto-start-reverse">
+                    <marker
+                      id="arrow"
+                      viewBox="0 0 10 10"
+                      refX={8}
+                      refY={5}
+                      markerWidth={6}
+                      markerHeight={6}
+                      orient="auto-start-reverse"
+                    >
                       <path d="M 0 0 L 10 5 L 0 10 z" fill="hsl(var(--primary))" />
+                    </marker>
+                    <marker
+                      id="arrow-yes"
+                      viewBox="0 0 10 10"
+                      refX={8}
+                      refY={5}
+                      markerWidth={6}
+                      markerHeight={6}
+                      orient="auto-start-reverse"
+                    >
+                      <path d="M 0 0 L 10 5 L 0 10 z" fill="#10b981" />
+                    </marker>
+                    <marker
+                      id="arrow-no"
+                      viewBox="0 0 10 10"
+                      refX={8}
+                      refY={5}
+                      markerWidth={6}
+                      markerHeight={6}
+                      orient="auto-start-reverse"
+                    >
+                      <path d="M 0 0 L 10 5 L 0 10 z" fill="#e11d48" />
                     </marker>
                   </defs>
                 </svg>
 
                 {/* Nodes */}
                 {flow.nodes.map((n) => {
-                  const meta = nodeMeta(n.type);
+                  const meta = resolveNodeMeta(n.type);
                   const Icon = TYPE_ICON[n.type] ?? Circle;
+                  const condNode = isConditionNode(n);
                   const unconfigured =
-                    (n.type.startsWith("action.send") && !n.config.template) || (n.type === "cond.segment" && !n.config.segmentId);
+                    (n.type.startsWith("action.send") && !n.config.template) ||
+                    (n.type === "cond.segment" && !n.config.segmentId);
                   return (
                     <div
                       key={n.id}
@@ -694,12 +1093,18 @@ export function AutomationFlowBuilderPage() {
                         <span className="truncate text-xs font-medium">{n.title}</span>
                         <span
                           className={`ml-auto h-2 w-2 shrink-0 rounded-full ${
-                            unconfigured ? "bg-destructive" : n.type.startsWith("trigger") ? "bg-emerald-500" : "bg-primary/60"
+                            unconfigured
+                              ? "bg-destructive"
+                              : n.type.startsWith("trigger")
+                                ? "bg-emerald-500"
+                                : "bg-primary/60"
                           }`}
                           title={unconfigured ? "Not configured" : "Configured"}
                         />
                       </div>
-                      <p className="mt-0.5 truncate text-[10px] text-muted-foreground">{meta.hint}</p>
+                      <p className="mt-0.5 truncate pr-5 text-[10px] text-muted-foreground">
+                        {meta.hint}
+                      </p>
 
                       {/* Selected affordances */}
                       {selectedId === n.id && (
@@ -708,7 +1113,10 @@ export function AutomationFlowBuilderPage() {
                             type="button"
                             className="rounded border bg-background p-1 text-muted-foreground hover:text-foreground"
                             aria-label="Duplicate node"
-                            onClick={(e) => { e.stopPropagation(); duplicateNode(n); }}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              duplicateNode(n);
+                            }}
                           >
                             <Copy className="h-3 w-3" />
                           </button>
@@ -716,35 +1124,94 @@ export function AutomationFlowBuilderPage() {
                             type="button"
                             className="rounded border bg-background p-1 text-muted-foreground hover:text-destructive"
                             aria-label="Delete node"
-                            onClick={(e) => { e.stopPropagation(); setConfirmDelete(n); }}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setConfirmDelete(n);
+                            }}
                           >
                             <Trash2 className="h-3 w-3" />
                           </button>
                         </div>
                       )}
 
-                      {/* Ports */}
-                      <button
-                        type="button"
-                        aria-label="Output port"
-                        className={`absolute -right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 rounded-full border-2 bg-background transition-transform hover:scale-125 ${
-                          pendingFrom === n.id ? "border-primary bg-primary/30" : "border-primary/60"
-                        }`}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          if (pendingFrom) connectPorts(pendingFrom, n.id);
-                          else setPendingFrom(n.id);
-                        }}
-                      />
+                      {/* Output port(s): Yes/No branch ports for condition nodes */}
+                      {condNode ? (
+                        <>
+                          <button
+                            type="button"
+                            aria-label={`Yes branch output port for ${n.title}`}
+                            title="Connect Yes branch"
+                            className={`absolute -right-2.5 top-[28%] flex h-4 w-4 -translate-y-1/2 items-center justify-center rounded-full border-2 bg-emerald-50 text-[8px] font-bold text-emerald-700 transition-transform hover:scale-125 dark:bg-emerald-950 dark:text-emerald-300 ${
+                              pendingFrom?.nodeId === n.id && pendingFrom.branch === "yes"
+                                ? "border-emerald-600 ring-2 ring-emerald-400/50"
+                                : "border-emerald-500"
+                            }`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              if (pendingFrom) {
+                                connectPorts(pendingFrom.nodeId, n.id, pendingFrom.branch);
+                              } else {
+                                setPendingFrom({ nodeId: n.id, branch: "yes" });
+                              }
+                            }}
+                          >
+                            Y
+                          </button>
+                          <button
+                            type="button"
+                            aria-label={`No branch output port for ${n.title}`}
+                            title="Connect No branch"
+                            className={`absolute -right-2.5 top-[72%] flex h-4 w-4 -translate-y-1/2 items-center justify-center rounded-full border-2 bg-rose-50 text-[8px] font-bold text-rose-700 transition-transform hover:scale-125 dark:bg-rose-950 dark:text-rose-300 ${
+                              pendingFrom?.nodeId === n.id && pendingFrom.branch === "no"
+                                ? "border-rose-600 ring-2 ring-rose-400/50"
+                                : "border-rose-500"
+                            }`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              if (pendingFrom) {
+                                connectPorts(pendingFrom.nodeId, n.id, pendingFrom.branch);
+                              } else {
+                                setPendingFrom({ nodeId: n.id, branch: "no" });
+                              }
+                            }}
+                          >
+                            N
+                          </button>
+                        </>
+                      ) : (
+                        <button
+                          type="button"
+                          aria-label="Output port"
+                          className={`absolute -right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 rounded-full border-2 bg-background transition-transform hover:scale-125 ${
+                            pendingFrom?.nodeId === n.id
+                              ? "border-primary bg-primary/30"
+                              : "border-primary/60"
+                          }`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            if (pendingFrom) {
+                              connectPorts(pendingFrom.nodeId, n.id, pendingFrom.branch);
+                            } else {
+                              setPendingFrom({ nodeId: n.id });
+                            }
+                          }}
+                        />
+                      )}
+
+                      {/* Input port */}
                       <button
                         type="button"
                         aria-label="Input port"
                         className={`absolute -left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 rounded-full border-2 bg-background transition-transform hover:scale-125 ${
-                          pendingFrom && pendingFrom !== n.id ? "border-emerald-500" : "border-primary/60"
+                          pendingFrom && pendingFrom.nodeId !== n.id
+                            ? "border-emerald-500"
+                            : "border-primary/60"
                         }`}
                         onClick={(e) => {
                           e.stopPropagation();
-                          if (pendingFrom) connectPorts(pendingFrom, n.id);
+                          if (pendingFrom) {
+                            connectPorts(pendingFrom.nodeId, n.id, pendingFrom.branch);
+                          }
                         }}
                       />
                     </div>
@@ -757,7 +1224,9 @@ export function AutomationFlowBuilderPage() {
                 {flow.nodes.map((n) => (
                   <span
                     key={n.id}
-                    className={`absolute h-1.5 w-3 rounded-sm ${n.id === selectedId ? "bg-primary" : "bg-muted-foreground/50"}`}
+                    className={`absolute h-1.5 w-3 rounded-sm ${
+                      n.id === selectedId ? "bg-primary" : "bg-muted-foreground/50"
+                    }`}
                     style={{ left: `${(n.x / 2200) * 100}%`, top: `${(n.y / 1100) * 100}%` }}
                   />
                 ))}
@@ -767,7 +1236,12 @@ export function AutomationFlowBuilderPage() {
             {/* Test run controls */}
             <div className="flex flex-wrap items-center gap-2">
               {!testOpen ? (
-                <Button variant="outline" size="sm" onClick={startRun} disabled={flow.nodes.length === 0}>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={startRun}
+                  disabled={flow.nodes.length === 0}
+                >
                   <Play className="mr-1 h-4 w-4" /> Test run
                 </Button>
               ) : (
@@ -777,21 +1251,40 @@ export function AutomationFlowBuilderPage() {
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      {["an***@mail.com", "rk***@proton.me", "+49 •••• 4821", "ps***@gmail.com"].map((c) => (
-                        <SelectItem key={c} value={c}>{c}</SelectItem>
+                      {[
+                        "an***@mail.com",
+                        "rk***@proton.me",
+                        "+49 •••• 4821",
+                        "ps***@gmail.com",
+                      ].map((c) => (
+                        <SelectItem key={c} value={c}>
+                          {c}
+                        </SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
-                  <Button size="sm" onClick={stepRun} disabled={runStep >= testPath.length - 1 && runStep >= 0}>
+                  <Button
+                    size="sm"
+                    onClick={stepRun}
+                    disabled={runStep >= testPath.length - 1 && runStep >= 0}
+                  >
                     Step {Math.max(runStep + 1, 0)}/{testPath.length || 1}
                   </Button>
-                  <Button variant="ghost" size="sm" onClick={() => { setTestOpen(false); setRunStep(-1); setRunLog([]); }}>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      setTestOpen(false);
+                      setRunStep(-1);
+                      setRunLog([]);
+                    }}
+                  >
                     Exit test run
                   </Button>
                 </>
               )}
               {runLog.length > 0 && (
-                <div className="flex-1 rounded-md border bg-muted/50 px-3 py-1.5 font-mono text-[10px] leading-relaxed text-muted-foreground max-h-16 overflow-auto">
+                <div className="max-h-16 flex-1 overflow-auto rounded-md border bg-muted/50 px-3 py-1.5 font-mono text-[10px] leading-relaxed text-muted-foreground">
                   {runLog.map((l, i) => (
                     <div key={i}>{l}</div>
                   ))}
@@ -808,8 +1301,8 @@ export function AutomationFlowBuilderPage() {
             <CardContent>
               {!selected ? (
                 <p className="text-xs text-muted-foreground">
-                  Select a node on the canvas to configure it. Send nodes need a template; segment splits need an
-                  audience — unconfigured nodes block publish.
+                  Select a node on the canvas to configure it. Send nodes need a template; segment
+                  splits need an audience — unconfigured nodes block publish.
                 </p>
               ) : (
                 <NodeInspector
@@ -851,7 +1344,9 @@ export function AutomationFlowBuilderPage() {
                     type="button"
                     onClick={() => jumpToIssue(issue)}
                     className={`flex w-full items-center gap-2 rounded-md border p-2 text-left text-xs transition-colors hover:bg-muted/50 ${
-                      issue.severity === "error" ? "border-destructive/40" : "border-amber-400/50"
+                      issue.severity === "error"
+                        ? "border-destructive/40"
+                        : "border-amber-400/50"
                     }`}
                   >
                     {issue.severity === "error" ? (
@@ -860,7 +1355,11 @@ export function AutomationFlowBuilderPage() {
                       <AlertTriangleIcon />
                     )}
                     <span className="flex-1">{issue.message}</span>
-                    {issue.nodeId && <Badge variant="outline" className="text-[10px]">Jump to node</Badge>}
+                    {issue.nodeId && (
+                      <Badge variant="outline" className="text-[10px]">
+                        Jump to node
+                      </Badge>
+                    )}
                   </button>
                 ))
               )}
@@ -875,12 +1374,15 @@ export function AutomationFlowBuilderPage() {
           <AlertDialogHeader>
             <AlertDialogTitle>Delete node “{confirmDelete?.title}”?</AlertDialogTitle>
             <AlertDialogDescription>
-              The node and its connections are removed. You can undo from the strip above for a few seconds.
+              The node and its connections are removed. You can undo from the strip above for a few
+              seconds.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={() => confirmDelete && deleteNode(confirmDelete)}>Delete</AlertDialogAction>
+            <AlertDialogAction onClick={() => confirmDelete && deleteNode(confirmDelete)}>
+              Delete
+            </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
@@ -916,13 +1418,7 @@ export function AutomationFlowBuilderPage() {
         onOpenChange={setNewFlowOpen}
         name={newFlowName}
         onNameChange={setNewFlowName}
-        onCreate={(name, trigger) => {
-          const f = createFlow(name, trigger);
-          setNewFlowName("");
-          setNewFlowOpen(false);
-          setFlow(f);
-          navigate("automation-flows", { flow: f.id });
-        }}
+        onCreate={handleCreateNewFlow}
       />
     </Page>
   );
@@ -934,14 +1430,20 @@ export function AutomationFlowBuilderPage() {
 
 function AlertTriangleIcon() {
   return (
-    <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 shrink-0 text-amber-600" fill="none" stroke="currentColor" strokeWidth="2">
+    <svg
+      viewBox="0 0 24 24"
+      className="h-3.5 w-3.5 shrink-0 text-amber-600"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+    >
       <path d="M12 9v4m0 4h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z" />
     </svg>
   );
 }
 
-function TriggerChooser({ onPick }: { onPick: (t: FlowNodeType) => void }) {
-  const triggers = NODE_GROUPS.find((g) => g.group === "Triggers")!.nodes;
+function TriggerChooser({ onPick }: { onPick: (t: PropFirmNodeType) => void }) {
+  const triggers = EXTENDED_NODE_GROUPS.find((g) => g.group === "Triggers")!.nodes;
   return (
     <Card className="border-dashed">
       <CardHeader className="pb-2">
@@ -984,32 +1486,36 @@ function NewFlowDialog({
   onOpenChange: (o: boolean) => void;
   name: string;
   onNameChange: (v: string) => void;
-  onCreate: (name: string, trigger: FlowNodeType) => void;
+  onCreate: (name: string, trigger: PropFirmNodeType) => void;
 }) {
-  const [trigger, setTrigger] = useState<FlowNodeType>("trigger.challenge_passed");
-  const triggers = NODE_GROUPS.find((g) => g.group === "Triggers")!.nodes;
+  const [trigger, setTrigger] = useState<PropFirmNodeType>("trigger.challenge_passed");
+  const triggers = EXTENDED_NODE_GROUPS.find((g) => g.group === "Triggers")!.nodes;
   if (!open) return null;
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>New automation flow</AlertDialogTitle>
-          <AlertDialogDescription>Name it and pick the entry trigger — you can change everything later.</AlertDialogDescription>
+          <AlertDialogDescription>
+            Name it and pick the entry trigger — you can change everything later.
+          </AlertDialogDescription>
         </AlertDialogHeader>
         <div className="space-y-3">
           <div>
-            <Label htmlFor="flow-name" className="text-xs">Flow name</Label>
+            <Label htmlFor="flow-name" className="text-xs">
+              Flow name
+            </Label>
             <Input
               id="flow-name"
               value={name}
               onChange={(e) => onNameChange(e.target.value)}
-              placeholder="e.g. Payout celebration loop"
+              placeholder="e.g. Abandoned checkout WhatsApp recovery"
               className="mt-1"
             />
           </div>
           <div>
             <Label className="text-xs">Entry trigger</Label>
-            <Select value={trigger} onValueChange={(v) => setTrigger(v as FlowNodeType)}>
+            <Select value={trigger} onValueChange={(v) => setTrigger(v as PropFirmNodeType)}>
               <SelectTrigger className="mt-1">
                 <SelectValue />
               </SelectTrigger>
@@ -1025,7 +1531,10 @@ function NewFlowDialog({
         </div>
         <AlertDialogFooter>
           <AlertDialogCancel>Cancel</AlertDialogCancel>
-          <AlertDialogAction disabled={!name.trim()} onClick={() => onCreate(name.trim(), trigger)}>
+          <AlertDialogAction
+            disabled={!name.trim()}
+            onClick={() => onCreate(name.trim(), trigger)}
+          >
             Create flow
           </AlertDialogAction>
         </AlertDialogFooter>
@@ -1043,27 +1552,44 @@ function NodeInspector({
   onTitle: (t: string) => void;
   onConfig: (key: string, value: string | boolean | number) => void;
 }) {
-  const isSend = node.type.startsWith("action.send");
+  const nodeType = node.type as string;
+  const isSend = nodeType.startsWith("action.send");
+  const isCoupon = nodeType === "action.issue_single_use_coupon";
+
   return (
     <div className="space-y-3">
       <div className="flex items-center gap-2">
         {(() => {
-          const Icon = TYPE_ICON[node.type] ?? Circle;
+          const Icon = TYPE_ICON[nodeType] ?? Circle;
           return <Icon className="h-4 w-4 text-primary" />;
         })()}
-        <Badge variant="outline" className="text-[10px]">{node.type}</Badge>
+        <Badge variant="outline" className="text-[10px]">
+          {nodeType}
+        </Badge>
       </div>
 
       <div>
-        <Label htmlFor="node-title" className="text-xs">Node label</Label>
-        <Input id="node-title" value={node.title} onChange={(e) => onTitle(e.target.value)} className="mt-1 h-8" />
+        <Label htmlFor="node-title" className="text-xs">
+          Node label
+        </Label>
+        <Input
+          id="node-title"
+          value={node.title}
+          onChange={(e) => onTitle(e.target.value)}
+          className="mt-1 h-8"
+        />
       </div>
 
       {isSend && (
         <>
           <div>
-            <Label className="text-xs">Template</Label>
-            <Select value={(node.config.template as string) || ""} onValueChange={(v) => onConfig("template", v)}>
+            <Label className="text-xs">
+              {nodeType === "action.send_whatsapp" ? "WhatsApp Template" : "Template"}
+            </Label>
+            <Select
+              value={(node.config.template as string) || ""}
+              onValueChange={(v) => onConfig("template", v)}
+            >
               <SelectTrigger className="mt-1 h-8">
                 <SelectValue placeholder="Select a template…" />
               </SelectTrigger>
@@ -1076,13 +1602,19 @@ function NodeInspector({
               </SelectContent>
             </Select>
             {!node.config.template && (
-              <p className="mt-1 text-[11px] text-destructive">Required — publish is blocked until set.</p>
+              <p className="mt-1 text-[11px] text-destructive">
+                Required — publish is blocked until set.
+              </p>
             )}
           </div>
           <div className="flex items-center justify-between">
             <div>
-              <Label htmlFor="override-policy" className="text-xs">Override quiet-hours policy</Label>
-              <p className="text-[10px] text-muted-foreground">Off = M2.4 policy always wins.</p>
+              <Label htmlFor="override-policy" className="text-xs">
+                Override quiet-hours policy
+              </Label>
+              <p className="text-[10px] text-muted-foreground">
+                Off = M2.4 quiet-hours policy always wins.
+              </p>
             </div>
             <Switch
               id="override-policy"
@@ -1093,10 +1625,64 @@ function NodeInspector({
         </>
       )}
 
-      {node.type === "cond.segment" && (
+      {isCoupon && (
+        <div className="space-y-2.5">
+          <div>
+            <Label htmlFor="coupon-prefix" className="text-xs">
+              Code prefix
+            </Label>
+            <Input
+              id="coupon-prefix"
+              value={(node.config.prefix as string) || "RECOVER"}
+              onChange={(e) => onConfig("prefix", e.target.value.toUpperCase())}
+              className="mt-1 h-8 font-mono text-xs"
+              placeholder="RECOVER"
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <div>
+              <Label htmlFor="coupon-pct" className="text-xs">
+                Discount (%)
+              </Label>
+              <Input
+                id="coupon-pct"
+                type="number"
+                min={1}
+                max={90}
+                value={Number(node.config.discountPct ?? 15)}
+                onChange={(e) => onConfig("discountPct", Number(e.target.value))}
+                className="mt-1 h-8 text-xs"
+              />
+            </div>
+            <div>
+              <Label htmlFor="coupon-exp" className="text-xs">
+                Expires (hours)
+              </Label>
+              <Input
+                id="coupon-exp"
+                type="number"
+                min={1}
+                max={720}
+                value={Number(node.config.expiryHours ?? 48)}
+                onChange={(e) => onConfig("expiryHours", Number(e.target.value))}
+                className="mt-1 h-8 text-xs"
+              />
+            </div>
+          </div>
+          <p className="text-[10px] text-muted-foreground">
+            Mints a single-use code (maxRedemptions = 1) per enrolled trader and registers it in
+            Trader Checkout.
+          </p>
+        </div>
+      )}
+
+      {nodeType === "cond.segment" && (
         <div>
           <Label className="text-xs">Segment</Label>
-          <Select value={(node.config.segmentId as string) || ""} onValueChange={(v) => onConfig("segmentId", v)}>
+          <Select
+            value={(node.config.segmentId as string) || ""}
+            onValueChange={(v) => onConfig("segmentId", v)}
+          >
             <SelectTrigger className="mt-1 h-8">
               <SelectValue placeholder="Select a segment…" />
             </SelectTrigger>
@@ -1109,53 +1695,91 @@ function NodeInspector({
             </SelectContent>
           </Select>
           {!node.config.segmentId && (
-            <p className="mt-1 text-[11px] text-destructive">Required — publish is blocked until set.</p>
+            <p className="mt-1 text-[11px] text-destructive">
+              Required — publish is blocked until set.
+            </p>
           )}
+          <p className="mt-1 text-[10px] text-muted-foreground">
+            Member → Yes branch (green), Non-member → No branch (rose).
+          </p>
         </div>
       )}
 
-      {node.type === "cond.consent" && (
+      {nodeType === "cond.consent" && (
         <div>
           <Label className="text-xs">Consent channel</Label>
-          <Select value={(node.config.channel as string) || "email"} onValueChange={(v) => onConfig("channel", v)}>
+          <Select
+            value={(node.config.channel as string) || "email"}
+            onValueChange={(v) => onConfig("channel", v)}
+          >
             <SelectTrigger className="mt-1 h-8">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
               {["email", "sms", "whatsapp", "push", "in-app"].map((c) => (
-                <SelectItem key={c} value={c}>{c}</SelectItem>
+                <SelectItem key={c} value={c}>
+                  {c}
+                </SelectItem>
               ))}
             </SelectContent>
           </Select>
-          <p className="mt-1 text-[10px] text-muted-foreground">Granted → yes branch, Withdrawn → no branch.</p>
+          <p className="mt-1 text-[10px] text-muted-foreground">
+            Granted → Yes branch (green), Withdrawn → No branch (rose).
+          </p>
         </div>
       )}
 
-      {node.type === "cond.attribute" && (
+      {nodeType === "cond.attribute" && (
         <div className="space-y-2">
           <div>
             <Label className="text-xs">Attribute</Label>
-            <Select value={(node.config.attribute as string) || ""} onValueChange={(v) => onConfig("attribute", v)}>
+            <Select
+              value={(node.config.attribute as string) || ""}
+              onValueChange={(v) => onConfig("attribute", v)}
+            >
               <SelectTrigger className="mt-1 h-8">
                 <SelectValue placeholder="Choose attribute…" />
               </SelectTrigger>
               <SelectContent>
-                {["kyc_status", "challenge_phase", "account_type", "country", "ltv_band", "risk_score"].map((a) => (
-                  <SelectItem key={a} value={a}>{a}</SelectItem>
+                {[
+                  "kyc_status",
+                  "challenge_phase",
+                  "account_type",
+                  "country",
+                  "ltv_band",
+                  "risk_score",
+                  "failed_challenges_count",
+                  "days_since_breach",
+                  "abandoned_checkout_24h",
+                  "total_fees_spent",
+                ].map((a) => (
+                  <SelectItem key={a} value={a}>
+                    {a}
+                  </SelectItem>
                 ))}
               </SelectContent>
             </Select>
           </div>
           <div>
             <Label className="text-xs">Value</Label>
-            <Input value={(node.config.value as string) || ""} onChange={(e) => onConfig("value", e.target.value)} className="mt-1 h-8" placeholder="e.g. Approved" />
+            <Input
+              value={(node.config.value as string) || ""}
+              onChange={(e) => onConfig("value", e.target.value)}
+              className="mt-1 h-8"
+              placeholder="e.g. Approved"
+            />
           </div>
+          <p className="text-[10px] text-muted-foreground">
+            Match → Yes branch (green), Otherwise → No branch (rose).
+          </p>
         </div>
       )}
 
-      {node.type === "action.wait_duration" && (
+      {nodeType === "action.wait_duration" && (
         <div>
-          <Label htmlFor="wait-days" className="text-xs">Wait (days)</Label>
+          <Label htmlFor="wait-days" className="text-xs">
+            Wait (days)
+          </Label>
           <Input
             id="wait-days"
             type="number"
@@ -1167,9 +1791,11 @@ function NodeInspector({
         </div>
       )}
 
-      {node.type === "action.wait_window" && (
+      {nodeType === "action.wait_window" && (
         <div>
-          <Label htmlFor="wait-window" className="text-xs">Resume window</Label>
+          <Label htmlFor="wait-window" className="text-xs">
+            Resume window
+          </Label>
           <Input
             id="wait-window"
             value={(node.config.window as string) || ""}
@@ -1180,45 +1806,68 @@ function NodeInspector({
         </div>
       )}
 
-      {node.type === "action.update_tag" && (
+      {nodeType === "action.update_tag" && (
         <div>
-          <Label htmlFor="tag" className="text-xs">Tag</Label>
-          <Input id="tag" value={(node.config.tag as string) || ""} onChange={(e) => onConfig("tag", e.target.value)} className="mt-1 h-8" placeholder="upsell-sent" />
+          <Label htmlFor="tag" className="text-xs">
+            Tag
+          </Label>
+          <Input
+            id="tag"
+            value={(node.config.tag as string) || ""}
+            onChange={(e) => onConfig("tag", e.target.value)}
+            className="mt-1 h-8"
+            placeholder="upsell-sent"
+          />
         </div>
       )}
 
-      {node.type === "action.update_crm" && (
+      {nodeType === "action.update_crm" && (
         <div>
           <Label className="text-xs">CRM stage</Label>
-          <Select value={(node.config.stage as string) || ""} onValueChange={(v) => onConfig("stage", v)}>
+          <Select
+            value={(node.config.stage as string) || ""}
+            onValueChange={(v) => onConfig("stage", v)}
+          >
             <SelectTrigger className="mt-1 h-8">
               <SelectValue placeholder="Choose stage…" />
             </SelectTrigger>
             <SelectContent>
               {["Lead", "Trialing", "Funded", "At risk", "Churned"].map((s) => (
-                <SelectItem key={s} value={s}>{s}</SelectItem>
+                <SelectItem key={s} value={s}>
+                  {s}
+                </SelectItem>
               ))}
             </SelectContent>
           </Select>
         </div>
       )}
 
-      {node.type === "action.webhook" && (
+      {nodeType === "action.webhook" && (
         <div>
-          <Label htmlFor="hook-url" className="text-xs">Endpoint URL</Label>
-          <Input id="hook-url" value={(node.config.url as string) || ""} onChange={(e) => onConfig("url", e.target.value)} className="mt-1 h-8" placeholder="https://hooks.example.com/…" />
+          <Label htmlFor="hook-url" className="text-xs">
+            Endpoint URL
+          </Label>
+          <Input
+            id="hook-url"
+            value={(node.config.url as string) || ""}
+            onChange={(e) => onConfig("url", e.target.value)}
+            className="mt-1 h-8"
+            placeholder="https://hooks.example.com/…"
+          />
         </div>
       )}
 
-      {node.type.startsWith("trigger.") && (
+      {nodeType.startsWith("trigger.") && (
         <p className="text-[11px] text-muted-foreground">
-          Enrolls contacts when this platform event fires. No configuration needed — event payloads flow into
+          Enrolls contacts when this platform event fires. Event payloads flow automatically into
           downstream nodes.
         </p>
       )}
 
-      {node.type === "control.end" && (
-        <p className="text-[11px] text-muted-foreground">Terminates this branch. Every branch should end here.</p>
+      {nodeType === "control.end" && (
+        <p className="text-[11px] text-muted-foreground">
+          Terminates this branch. Every branch should end here.
+        </p>
       )}
     </div>
   );

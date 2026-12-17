@@ -27,7 +27,7 @@
  * No Math.random — deterministic patterns (Math.sin + seeded counters).
  */
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { useDetailOverlay } from "@/components/platform/detail-overlay";
 import { openViewInNewTab } from "@/lib/platform/view-links";
@@ -76,6 +76,7 @@ import {
   Megaphone,
   UserCheck,
   Image as ImageIcon,
+  RotateCcw,
 } from "lucide-react";
 
 /* ------------------------------------------------------------------ */
@@ -101,6 +102,77 @@ export interface AffiliateLink {
   status: LinkStatus;
   createdAt: string;
   utmCampaign: string;
+  utmSource?: string;
+  utmMedium?: string;
+  postbackUrl?: string;
+}
+
+interface PersistedLinkStore {
+  created: AffiliateLink[];
+  statusOverrides: Record<string, LinkStatus>;
+}
+
+const LINK_AFFILIATES = [
+  { id: "AFF-001", name: "Alex Trader" },
+  { id: "AFF-002", name: "Sarah Marketing" },
+  { id: "AFF-003", name: "Maria Lopez" },
+  { id: "AFF-004", name: "David Chen" },
+  { id: "AFF-005", name: "Emma Wilson" },
+] as const;
+
+const linkListeners = new Set<() => void>();
+
+function readPersistedLinks(): PersistedLinkStore {
+  if (typeof window === "undefined") return { created: [], statusOverrides: {} };
+  try {
+    const raw = window.localStorage.getItem("pfaas:demo:affiliate-links");
+    if (!raw) return { created: [], statusOverrides: {} };
+    const parsed = JSON.parse(raw) as Partial<PersistedLinkStore>;
+    return {
+      created: Array.isArray(parsed.created) ? parsed.created : [],
+      statusOverrides:
+        parsed.statusOverrides && typeof parsed.statusOverrides === "object"
+          ? parsed.statusOverrides
+          : {},
+    };
+  } catch {
+    return { created: [], statusOverrides: {} };
+  }
+}
+
+function writePersistedLinks(next: PersistedLinkStore): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem("pfaas:demo:affiliate-links", JSON.stringify(next));
+  } catch {
+    // ignore storage errors
+  }
+  linkListeners.forEach((cb) => cb());
+}
+
+function getMergedAffiliateLinks(): AffiliateLink[] {
+  const { created, statusOverrides } = readPersistedLinks();
+  const merged = [...created, ...LINKS];
+  return merged.map((l) => ({
+    ...l,
+    status: statusOverrides[l.id] ?? l.status,
+  }));
+}
+
+function createPersistedAffiliateLink(link: AffiliateLink): void {
+  const current = readPersistedLinks();
+  writePersistedLinks({
+    ...current,
+    created: [link, ...current.created],
+  });
+}
+
+function setPersistedAffiliateLinkStatus(id: string, status: LinkStatus): void {
+  const current = readPersistedLinks();
+  writePersistedLinks({
+    ...current,
+    statusOverrides: { ...current.statusOverrides, [id]: status },
+  });
 }
 
 interface AffiliateRollup {
@@ -134,10 +206,10 @@ export type { RecentClick };
 
 /**
  * Look up a single tracking link by id (shared with
- * affiliate-link-detail-page — same pattern as getChangeHistoryEntry).
+ * affiliate-link-detail-page — resolves both seed and newly created links).
  */
 export function getAffiliateLink(id: string): AffiliateLink | undefined {
-  return LINKS.find((l) => l.id === id);
+  return getMergedAffiliateLinks().find((l) => l.id === id);
 }
 
 const LINKS: AffiliateLink[] = [
@@ -263,33 +335,32 @@ const LINKS: AffiliateLink[] = [
   },
 ];
 
-const AFFILIATE_NAMES = Array.from(
-  new Set(LINKS.map((l) => l.affiliate)),
-);
+const SERVER_LINKS_SNAPSHOT = JSON.stringify(LINKS);
 
-/* Top Affiliates by Clicks — deterministic roll-up */
-const TOP_AFFILIATES: AffiliateRollup[] = AFFILIATE_NAMES.map((name, i) => {
-  const links = LINKS.filter((l) => l.affiliate === name);
-  const clicks = links.reduce((s, l) => s + l.clicks, 0);
-  const conversions = links.reduce((s, l) => s + l.conversions, 0);
-  const revenue = links.reduce((s, l) => s + l.revenue, 0);
-  // Status: suspended if any link is suspended, else active
-  const anySuspended = links.some((l) => l.status === "suspended");
-  const anyActive = links.some((l) => l.status === "active");
-  const status: LinkStatus = anySuspended ? "suspended" : anyActive ? "active" : "inactive";
-  return {
-    rank: i + 1,
-    name,
-    links: links.length,
-    clicks,
-    conversions,
-    revenue,
-    convRate: clicks === 0 ? 0 : (conversions / clicks) * 100,
-    status,
-  };
-}).sort((a, b) => b.clicks - a.clicks).map((r, i) => ({ ...r, rank: i + 1 }));
+function usePersistedAffiliateLinks(): AffiliateLink[] {
+  const raw = useSyncExternalStore(
+    (cb) => {
+      linkListeners.add(cb);
+      const onStorage = (e: StorageEvent) => {
+        if (e.key === "pfaas:demo:affiliate-links") cb();
+      };
+      if (typeof window !== "undefined") {
+        window.addEventListener("storage", onStorage);
+      }
+      return () => {
+        linkListeners.delete(cb);
+        if (typeof window !== "undefined") {
+          window.removeEventListener("storage", onStorage);
+        }
+      };
+    },
+    () => JSON.stringify(getMergedAffiliateLinks()),
+    () => SERVER_LINKS_SNAPSHOT,
+  );
+  return JSON.parse(raw) as AffiliateLink[];
+}
 
-/* Geo distribution — top 10 countries */
+/* Geo distribution baseline (30d) — top 10 countries */
 const GEO: GeoRow[] = [
   { country: "United States", code: "US", clicks: 3120, conversions: 89, revenue: 8900 },
   { country: "United Kingdom", code: "GB", clicks: 1180, conversions: 34, revenue: 3400 },
@@ -303,15 +374,24 @@ const GEO: GeoRow[] = [
   { country: "India", code: "IN", clicks: 290, conversions: 5, revenue: 500 },
 ];
 
-/* Click trend — 30-day deterministic AreaSeries data */
-const CLICK_TREND_30D = Array.from({ length: 30 }, (_, i) => {
-  const base = 220 + i * 4; // gentle growth
-  const wave = Math.round(Math.sin(i / 3) * 60 + Math.cos(i / 5) * 30);
-  return {
-    date: `D${i + 1}`,
-    value: Math.max(80, base + wave),
-  };
-});
+const DATE_RANGE_CONFIG: Record<string, { label: string; days: number; factor: number }> = {
+  "7": { label: "7d", days: 7, factor: 0.26 },
+  "30": { label: "30d", days: 30, factor: 1.0 },
+  "90": { label: "90d", days: 90, factor: 2.85 },
+};
+
+function buildClickTrendSeries(days: number, totalClicks: number) {
+  const pointCount = days === 7 ? 7 : days === 90 ? 13 : 30;
+  const avgPerBucket = Math.max(20, Math.round(totalClicks / pointCount));
+  return Array.from({ length: pointCount }, (_, i) => {
+    const ramp = 0.85 + (i / Math.max(1, pointCount - 1)) * 0.3;
+    const wave = Math.sin(i / 2.6) * 0.18 + Math.cos(i / 4.2) * 0.08;
+    return {
+      date: days === 90 ? `W${i + 1}` : `D${i + 1}`,
+      value: Math.max(10, Math.round(avgPerBucket * (ramp + wave))),
+    };
+  });
+}
 
 /* Source palette — Terra only */
 const SOURCE_COLORS: Record<LinkSource, string> = {
@@ -340,15 +420,6 @@ function sourceIcon(source: LinkSource) {
       return ImageIcon;
   }
 }
-
-/* Source distribution for DonutSeries */
-const SOURCE_DISTRIBUTION = (Object.keys(SOURCE_COLORS) as LinkSource[])
-  .map((s) => ({
-    label: s,
-    value: LINKS.filter((l) => l.source === s).reduce((sum, l) => sum + l.clicks, 0),
-    color: SOURCE_COLORS[s],
-  }))
-  .filter((d) => d.value > 0);
 
 /* ------------------------------------------------------------------ */
 /* Helpers                                                            */
@@ -441,26 +512,98 @@ export function AffiliateLinkTrackingPage() {
   const currency = runtime.tenant?.currency ?? "USD";
 
   const { openPanel } = useDetailOverlay();
+  const persistedLinks = usePersistedAffiliateLinks();
   const [affiliateFilter, setAffiliateFilter] = useState<string>("all");
   const [sourceFilter, setSourceFilter] = useState<string>("all");
   const [dateRange, setDateRange] = useState<string>("30");
   const [creating, setCreating] = useState(false);
 
+  const rangeCfg = DATE_RANGE_CONFIG[dateRange] ?? DATE_RANGE_CONFIG["30"];
+  const rangeFactor = rangeCfg.factor;
+
+  const scaledLinks = useMemo<AffiliateLink[]>(() => {
+    return persistedLinks.map((l) => ({
+      ...l,
+      clicks: Math.round(l.clicks * rangeFactor),
+      uniqueClicks: Math.round(l.uniqueClicks * rangeFactor),
+      conversions: Math.round(l.conversions * rangeFactor),
+      revenue: Math.round(l.revenue * rangeFactor),
+    }));
+  }, [persistedLinks, rangeFactor]);
+
+  const affiliateNames = useMemo(
+    () => Array.from(new Set(persistedLinks.map((l) => l.affiliate))),
+    [persistedLinks],
+  );
+
   const filtered = useMemo(() => {
-    return LINKS.filter((l) => {
+    return scaledLinks.filter((l) => {
       if (affiliateFilter !== "all" && l.affiliate !== affiliateFilter) return false;
       if (sourceFilter !== "all" && l.source !== sourceFilter) return false;
       return true;
     });
-  }, [affiliateFilter, sourceFilter]);
+  }, [scaledLinks, affiliateFilter, sourceFilter]);
 
-  // KPI roll-ups
-  const totalClicks = LINKS.reduce((s, l) => s + l.clicks, 0);
-  const totalConversions = LINKS.reduce((s, l) => s + l.conversions, 0);
+  const topAffiliates = useMemo<AffiliateRollup[]>(() => {
+    return affiliateNames
+      .map((name, i) => {
+        const links = scaledLinks.filter((l) => l.affiliate === name);
+        const clicks = links.reduce((s, l) => s + l.clicks, 0);
+        const conversions = links.reduce((s, l) => s + l.conversions, 0);
+        const revenue = links.reduce((s, l) => s + l.revenue, 0);
+        const anySuspended = links.some((l) => l.status === "suspended");
+        const anyActive = links.some((l) => l.status === "active");
+        const status: LinkStatus = anySuspended ? "suspended" : anyActive ? "active" : "inactive";
+        return {
+          rank: i + 1,
+          name,
+          links: links.length,
+          clicks,
+          conversions,
+          revenue,
+          convRate: clicks === 0 ? 0 : (conversions / clicks) * 100,
+          status,
+        };
+      })
+      .sort((a, b) => b.clicks - a.clicks)
+      .map((r, i) => ({ ...r, rank: i + 1 }));
+  }, [affiliateNames, scaledLinks]);
+
+  const sourceDistribution = useMemo(
+    () =>
+      (Object.keys(SOURCE_COLORS) as LinkSource[])
+        .map((s) => ({
+          label: s,
+          value: filtered.filter((l) => l.source === s).reduce((sum, l) => sum + l.clicks, 0),
+          color: SOURCE_COLORS[s],
+        }))
+        .filter((d) => d.value > 0),
+    [filtered],
+  );
+
+  const scaledGeo = useMemo<GeoRow[]>(
+    () =>
+      GEO.map((g) => ({
+        ...g,
+        clicks: Math.round(g.clicks * rangeFactor),
+        conversions: Math.round(g.conversions * rangeFactor),
+        revenue: Math.round(g.revenue * rangeFactor),
+      })),
+    [rangeFactor],
+  );
+
+  // KPI roll-ups (scaled by active date range & filters)
+  const totalClicks = filtered.reduce((s, l) => s + l.clicks, 0);
+  const totalUniqueClicks = filtered.reduce((s, l) => s + l.uniqueClicks, 0);
+  const totalConversions = filtered.reduce((s, l) => s + l.conversions, 0);
   const convRatePct = convRate(totalClicks, totalConversions);
-  const topAffiliate = TOP_AFFILIATES[0];
+  const topAffiliate = topAffiliates[0];
   const topAffiliateClicks = topAffiliate?.clicks ?? 0;
-  const totalRevenue = LINKS.reduce((s, l) => s + l.revenue, 0);
+
+  const clickTrendSeries = useMemo(
+    () => buildClickTrendSeries(rangeCfg.days, totalClicks),
+    [rangeCfg.days, totalClicks],
+  );
 
   const handleExport = () => {
     exportToCsv(
@@ -483,8 +626,9 @@ export function AffiliateLinkTrackingPage() {
         { key: "status", header: "Status", value: (l) => l.status },
         { key: "createdAt", header: "Created", value: (l) => l.createdAt },
         { key: "utmCampaign", header: "UTM Campaign", value: (l) => l.utmCampaign },
+        { key: "postbackUrl", header: "S2S Postback URL", value: (l) => l.postbackUrl ?? "" },
       ],
-      `affiliate-link-tracking-${Date.now()}.csv`,
+      `affiliate-link-tracking-${rangeCfg.label}-${Date.now()}.csv`,
     );
   };
 
@@ -494,9 +638,14 @@ export function AffiliateLinkTrackingPage() {
       header: "Link",
       cell: (l) => (
         <div className="flex items-center gap-1.5">
-          <span className="max-w-[260px] truncate font-mono text-xs text-foreground" title={l.url}>
+          <span className="max-w-[240px] truncate font-mono text-xs text-foreground" title={l.url}>
             {l.url}
           </span>
+          {l.postbackUrl ? (
+            <Badge variant="outline" className="h-4 px-1 font-mono text-[9px]" title={l.postbackUrl}>
+              S2S
+            </Badge>
+          ) : null}
           <Button
             size="sm"
             variant="ghost"
@@ -601,21 +750,38 @@ export function AffiliateLinkTrackingPage() {
           >
             View
           </Button>
-          {l.status === "active" && (
+          {l.status === "active" ? (
             <Button
               size="sm"
               variant="ghost"
               className="h-7 px-2 text-xs text-rose-600 hover:text-rose-700"
               onClick={() => {
+                setPersistedAffiliateLinkStatus(l.id, "suspended");
                 toast({
-                  title: "Link suspended (demo)",
-                  description: `${l.refCode} no longer redirects.`,
+                  title: "Link suspended",
+                  description: `${l.refCode} has been suspended and no longer attributes new traffic.`,
                   variant: "destructive",
                 });
               }}
               aria-label={`Suspend link ${l.refCode}`}
             >
               <Ban className="h-3 w-3" />
+            </Button>
+          ) : (
+            <Button
+              size="sm"
+              variant="ghost"
+              className="h-7 px-2 text-xs text-emerald-700 hover:text-emerald-800 dark:text-emerald-400"
+              onClick={() => {
+                setPersistedAffiliateLinkStatus(l.id, "active");
+                toast({
+                  title: "Link reactivated",
+                  description: `${l.refCode} is active again and tracking clicks.`,
+                });
+              }}
+              aria-label={`Reactivate link ${l.refCode}`}
+            >
+              <RotateCcw className="h-3 w-3" />
             </Button>
           )}
           <Button
@@ -763,7 +929,7 @@ export function AffiliateLinkTrackingPage() {
         title="Link Tracking"
         description={`Monitor every affiliate tracking link — clicks, conversions, revenue, and source attribution for ${term("account").toLowerCase()} signups.`}
         icon={LinkIcon}
-        term={`Attributable revenue · 30-day window · ${term("account")} → funded conversion`}
+        term={`Attributable revenue · ${rangeCfg.days}-day window · ${term("account")} → funded conversion`}
         actions={
           <>
             <Button size="sm" variant="outline" onClick={handleExport}>
@@ -782,11 +948,11 @@ export function AffiliateLinkTrackingPage() {
         {/* KPI row — §9 every metric carries context */}
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <MetricCard
-            label="Total Clicks (30d)"
+            label={`Total Clicks (${rangeCfg.label})`}
             value={formatCompact(totalClicks)}
             icon={MousePointerClick}
             tone="positive"
-            deltaLabel={`${formatCompact(LINKS.reduce((s, l) => s + l.uniqueClicks, 0))} unique`}
+            deltaLabel={`${formatCompact(totalUniqueClicks)} unique`}
           />
           <MetricCard
             label="Total Conversions"
@@ -826,7 +992,7 @@ export function AffiliateLinkTrackingPage() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">All affiliates</SelectItem>
-                  {AFFILIATE_NAMES.map((n) => (
+                  {affiliateNames.map((n) => (
                     <SelectItem key={n} value={n}>{n}</SelectItem>
                   ))}
                 </SelectContent>
@@ -877,12 +1043,14 @@ export function AffiliateLinkTrackingPage() {
             <div className="mb-3 flex items-center justify-between">
               <div className="flex items-center gap-2 text-sm font-medium text-foreground">
                 <MousePointerClick className="h-3.5 w-3.5 text-emerald-600" />
-                Click Trend (30d)
+                Click Trend ({rangeCfg.label})
               </div>
-              <span className="text-xs text-muted-foreground">Deterministic — same value on every render</span>
+              <span className="text-xs text-muted-foreground">
+                Tracked partner click volume over the trailing {rangeCfg.days} days
+              </span>
             </div>
             <AreaSeries
-              data={CLICK_TREND_30D}
+              data={clickTrendSeries}
               xKey="date"
               yKey="value"
               color="#059669"
@@ -892,14 +1060,16 @@ export function AffiliateLinkTrackingPage() {
           </div>
 
           <div className="rounded-lg border bg-card p-4">
-            <div className="mb-3 flex items-center gap-2 text-sm font-medium text-foreground">
-              <Share2 className="h-3.5 w-3.5 text-muted-foreground" />
-              <LabelWithHelp help="Distribution of all tracked clicks across the six affiliate sources. Direct = unattributed; Referral = friend-invite; Banner = partner site embeds.">
-                Clicks by Source
-              </LabelWithHelp>
+            <div className="mb-3 flex items-center justify-between">
+              <div className="flex items-center gap-2 text-sm font-medium text-foreground">
+                <Share2 className="h-3.5 w-3.5 text-muted-foreground" />
+                <LabelWithHelp help="Distribution of all tracked clicks across the six affiliate sources. Direct = unattributed; Referral = friend-invite; Banner = partner site embeds.">
+                  Clicks by Source ({rangeCfg.label})
+                </LabelWithHelp>
+              </div>
             </div>
             <DonutSeries
-              data={SOURCE_DISTRIBUTION}
+              data={sourceDistribution}
               height={240}
               formatValue={(v) => formatCompact(v)}
             />
@@ -911,7 +1081,7 @@ export function AffiliateLinkTrackingPage() {
           <div className="mb-3 flex items-center justify-between">
             <div className="flex items-center gap-2 text-sm font-medium text-foreground">
               <Users className="h-3.5 w-3.5 text-emerald-600" />
-              Top Affiliates by Clicks
+              Top Affiliates by Clicks ({rangeCfg.label})
             </div>
             <span className="text-xs text-muted-foreground">
               Ranked by total clicks across all their links.
@@ -919,7 +1089,7 @@ export function AffiliateLinkTrackingPage() {
           </div>
           <DataTable
             columns={topAffiliatesColumns}
-            data={TOP_AFFILIATES}
+            data={topAffiliates}
             rowKey={(r) => r.name}
             pageSize={5}
             emptyTitle="No affiliates"
@@ -933,14 +1103,14 @@ export function AffiliateLinkTrackingPage() {
             <div className="flex items-center gap-2 text-sm font-medium text-foreground">
               <Globe className="h-3.5 w-3.5 text-emerald-600" />
               <LabelWithHelp help="Top 10 countries by click volume. Conversion rate is computed as conversions / clicks for each country.">
-                Geo Distribution
+                Geo Distribution ({rangeCfg.label})
               </LabelWithHelp>
             </div>
             <span className="text-xs text-muted-foreground">Top 10 countries</span>
           </div>
           <DataTable
             columns={geoColumns}
-            data={GEO}
+            data={scaledGeo}
             rowKey={(g) => g.code}
             pageSize={10}
             emptyTitle="No geo data"
@@ -978,19 +1148,75 @@ function LinkAnalyticsSheet({
   // (react-hooks/set-state-in-effect).
   const [affiliate, setAffiliate] = useState("AFF-001");
   const [source, setSource] = useState<LinkSource>("Direct");
-  const [campaign, setCampaign] = useState("");
-  const [created, setCreated] = useState(() => new Date().toISOString().slice(0, 10));
-  const [url, setUrl] = useState("https://propfirm.com/?ref=NEWLINK");
-  const [refCode, setRefCode] = useState("NEWLINK");
+  const [refCode, setRefCode] = useState("PARTNER26");
+  const [utmSource, setUtmSource] = useState("partner");
+  const [utmMedium, setUtmMedium] = useState("affiliate");
+  const [campaign, setCampaign] = useState("q2_prop_launch");
+  const [postbackUrl, setPostbackUrl] = useState(
+    "https://tracker.partner.io/s2s/postback?click_id={click_id}&payout={payout}",
+  );
+  const [created] = useState(() => new Date().toISOString().slice(0, 10));
+
+  const cleanSlug = refCode.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "");
+  const composedUrl = useMemo(() => {
+    const params = new URLSearchParams();
+    params.set("ref", cleanSlug || "NEWLINK");
+    if (utmSource.trim()) params.set("utm_source", utmSource.trim());
+    if (utmMedium.trim()) params.set("utm_medium", utmMedium.trim());
+    if (campaign.trim()) params.set("utm_campaign", campaign.trim());
+    return `https://propfirm.com/?${params.toString()}`;
+  }, [cleanSlug, utmSource, utmMedium, campaign]);
+
+  const appendMacro = (macro: string) => {
+    setPostbackUrl((prev) => {
+      if (prev.includes(macro)) return prev;
+      const sep = prev.includes("?") ? "&" : "?";
+      const key = macro.replace(/[{}]/g, "");
+      return `${prev}${prev ? sep : "https://tracker.partner.io/postback?"}${key}=${macro}`;
+    });
+  };
 
   const handleSave = () => {
-    if (!refCode.trim()) {
-      toast({ title: "Ref code required", description: "Generate or type a ref code first.", variant: "destructive" });
+    if (!cleanSlug) {
+      toast({
+        title: "Slug / ref code required",
+        description: "Enter an alphanumeric tracking slug before creating the link.",
+        variant: "destructive",
+      });
       return;
     }
+    const trimmedPostback = postbackUrl.trim();
+    if (trimmedPostback && !/^https?:\/\//i.test(trimmedPostback)) {
+      toast({
+        title: "Invalid S2S postback URL",
+        description: "Postback URL must start with https:// or http:// (or leave blank).",
+        variant: "destructive",
+      });
+      return;
+    }
+    const affRecord = LINK_AFFILIATES.find((a) => a.id === affiliate);
+    const newLink: AffiliateLink = {
+      id: `LNK-${Date.now().toString().slice(-5)}`,
+      url: composedUrl,
+      refCode: cleanSlug,
+      affiliate: affRecord?.name ?? "Alex Trader",
+      affiliateId: affiliate,
+      source,
+      clicks: 0,
+      uniqueClicks: 0,
+      conversions: 0,
+      revenue: 0,
+      status: "active",
+      createdAt: created,
+      utmCampaign: campaign.trim() || "partner_default",
+      utmSource: utmSource.trim() || undefined,
+      utmMedium: utmMedium.trim() || undefined,
+      postbackUrl: trimmedPostback || undefined,
+    };
+    createPersistedAffiliateLink(newLink);
     toast({
-      title: "Link created",
-      description: `${refCode} — ${source} · ${affiliate}.`,
+      title: "Tracking link created",
+      description: `${newLink.refCode} assigned to ${newLink.affiliate} (${source})${newLink.postbackUrl ? " with S2S postback" : ""}.`,
     });
     onClose();
   };
@@ -1007,37 +1233,37 @@ function LinkAnalyticsSheet({
             Create Tracking Link
           </SheetTitle>
           <SheetDescription>
-            Configure the affiliate, source, and UTM campaign for a new tracking link.
+            Configure partner slug, UTM attribution parameters, and optional S2S conversion postback URL.
           </SheetDescription>
         </SheetHeader>
 
         <div className="flex-1 space-y-4 p-4">
-          {/* Link URL (read-only + Copy) */}
+          {/* Composed Link URL preview (read-only + Copy) */}
           <div className="space-y-1.5">
             <Label htmlFor="lnk-url" className="text-xs">
-              <LabelWithHelp help="The full tracking URL the affiliate shares. The ?ref= parameter is what ties clicks to this affiliate.">
-                Link URL
+              <LabelWithHelp help="The full tracking URL the affiliate shares. Updates automatically as you edit the slug and UTM fields.">
+                Generated Tracking URL
               </LabelWithHelp>
             </Label>
             <div className="flex gap-2">
               <Input
                 id="lnk-url"
-                value={url}
+                value={composedUrl}
                 readOnly
-                className="font-mono text-xs"
-                aria-label="Link URL (read-only)"
+                className="bg-muted/40 font-mono text-xs"
+                aria-label="Generated tracking URL"
               />
               <Button
                 type="button"
                 size="sm"
                 variant="outline"
-                onClick={() => copyToClipboard(url, "Link URL")}
+                onClick={() => copyToClipboard(composedUrl, "Link URL")}
                 aria-label="Copy link URL"
               >
                 <Copy className="mr-1 h-3.5 w-3.5" /> Copy
               </Button>
               <a
-                href={url}
+                href={composedUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex h-9 items-center gap-1 rounded-md border px-3 text-xs text-muted-foreground hover:bg-muted"
@@ -1045,6 +1271,36 @@ function LinkAnalyticsSheet({
               >
                 <ExternalLink className="h-3.5 w-3.5" />
               </a>
+            </div>
+          </div>
+
+          {/* Slug / Ref Code + Created */}
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="lnk-slug" className="text-xs">
+                <LabelWithHelp help="Partner attribution slug passed as ?ref=<slug>. Letters, numbers, hyphens, and underscores only.">
+                  Slug / Ref Code
+                </LabelWithHelp>
+              </Label>
+              <Input
+                id="lnk-slug"
+                value={refCode}
+                onChange={(e) => setRefCode(e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, ""))}
+                placeholder="PARTNER26"
+                className="font-mono text-xs uppercase"
+                aria-label="Tracking link slug"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="lnk-created" className="text-xs">Created</Label>
+              <Input
+                id="lnk-created"
+                type="date"
+                value={created}
+                readOnly
+                aria-label="Link created date"
+                className="bg-muted/40 text-xs"
+              />
             </div>
           </div>
 
@@ -1057,11 +1313,11 @@ function LinkAnalyticsSheet({
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="AFF-001">Alex Trader</SelectItem>
-                  <SelectItem value="AFF-002">Sarah Marketing</SelectItem>
-                  <SelectItem value="AFF-003">Maria Lopez</SelectItem>
-                  <SelectItem value="AFF-004">David Chen</SelectItem>
-                  <SelectItem value="AFF-005">Emma Wilson</SelectItem>
+                  {LINK_AFFILIATES.map((a) => (
+                    <SelectItem key={a.id} value={a.id}>
+                      {a.name}
+                    </SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </div>
@@ -1071,7 +1327,14 @@ function LinkAnalyticsSheet({
                   Source
                 </LabelWithHelp>
               </Label>
-              <Select value={source} onValueChange={(v) => setSource(v as LinkSource)}>
+              <Select
+                value={source}
+                onValueChange={(v) => {
+                  const next = v as LinkSource;
+                  setSource(next);
+                  setUtmSource(next.toLowerCase().replace(/\s+/g, "_"));
+                }}
+              >
                 <SelectTrigger size="sm" className="h-9 text-xs" aria-label="Traffic source">
                   <SelectValue />
                 </SelectTrigger>
@@ -1087,11 +1350,33 @@ function LinkAnalyticsSheet({
             </div>
           </div>
 
-          {/* Campaign + Created */}
-          <div className="grid grid-cols-2 gap-3">
+          {/* UTM parameters */}
+          <div className="grid grid-cols-3 gap-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="lnk-utm-source" className="text-xs">UTM Source</Label>
+              <Input
+                id="lnk-utm-source"
+                value={utmSource}
+                onChange={(e) => setUtmSource(e.target.value.toLowerCase().replace(/\s+/g, "_"))}
+                placeholder="partner"
+                className="font-mono text-xs"
+                aria-label="UTM source"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="lnk-utm-medium" className="text-xs">UTM Medium</Label>
+              <Input
+                id="lnk-utm-medium"
+                value={utmMedium}
+                onChange={(e) => setUtmMedium(e.target.value.toLowerCase().replace(/\s+/g, "_"))}
+                placeholder="affiliate"
+                className="font-mono text-xs"
+                aria-label="UTM medium"
+              />
+            </div>
             <div className="space-y-1.5">
               <Label htmlFor="lnk-campaign" className="text-xs">
-                <LabelWithHelp help="UTM campaign parameter — surfaces in GA4 / Mixpanel alongside the ref code. Lowercase, underscore-separated.">
+                <LabelWithHelp help="UTM campaign parameter — surfaces in analytics alongside the ref code. Lowercase, underscore-separated.">
                   UTM Campaign
                 </LabelWithHelp>
               </Label>
@@ -1099,28 +1384,47 @@ function LinkAnalyticsSheet({
                 id="lnk-campaign"
                 value={campaign}
                 onChange={(e) => setCampaign(e.target.value.toLowerCase().replace(/\s+/g, "_"))}
-                placeholder="q1_direct_push"
+                placeholder="q2_prop_launch"
                 className="font-mono text-xs"
                 aria-label="UTM campaign"
               />
             </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="lnk-created" className="text-xs">Created</Label>
-              <Input
-                id="lnk-created"
-                type="date"
-                value={created}
-                readOnly
-                aria-label="Link created date"
-                className="bg-muted/40 text-xs"
-              />
+          </div>
+
+          {/* S2S Postback URL */}
+          <div className="space-y-1.5">
+            <Label htmlFor="lnk-postback" className="text-xs">
+              <LabelWithHelp help="Server-to-server webhook fired on qualified challenge conversion. Supported macros: {click_id}, {payout}, {status}.">
+                S2S Postback URL (optional)
+              </LabelWithHelp>
+            </Label>
+            <Input
+              id="lnk-postback"
+              value={postbackUrl}
+              onChange={(e) => setPostbackUrl(e.target.value)}
+              placeholder="https://tracker.partner.io/postback?click_id={click_id}&payout={payout}"
+              className="font-mono text-xs"
+              aria-label="S2S postback URL"
+            />
+            <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+              <span className="text-[11px] text-muted-foreground">Insert macro:</span>
+              {["{click_id}", "{payout}", "{status}"].map((macro) => (
+                <button
+                  key={macro}
+                  type="button"
+                  onClick={() => appendMacro(macro)}
+                  className="rounded border bg-muted/50 px-1.5 py-0.5 font-mono text-[10px] text-foreground hover:bg-muted"
+                >
+                  {macro}
+                </button>
+              ))}
             </div>
           </div>
         </div>
 
         <SheetFooter className="mt-auto flex-row gap-2 border-t pt-4">
           <Button size="sm" onClick={handleSave}>
-            <Plus className="mr-1 h-3.5 w-3.5" /> Create
+            <Plus className="mr-1 h-3.5 w-3.5" /> Create Link
           </Button>
           <Button size="sm" variant="ghost" className="ml-auto" onClick={onClose}>
             Cancel

@@ -90,9 +90,104 @@ import {
   X,
   Globe,
   Building2,
+  Download,
+  Clock,
 } from "lucide-react";
 
 type TabId = "staff" | "roles" | "matrix";
+
+const ROLE_DEFAULT_LIMITS: Record<PropRoleType, number | null> = {
+  "super-admin": null,
+  "sub-admin": 10000,
+  "finance-manager": 25000,
+  "risk-manager": 5000,
+  "support-lead": 1000,
+  operator: 500,
+  viewer: 0,
+  custom: 2500,
+};
+
+interface SodConflict {
+  id: string;
+  modules: [string, string];
+  label: string;
+}
+
+function getRoleSodConflicts(role: CustomRole): SodConflict[] {
+  if (role.roleType === "super-admin") return [];
+  const writes = new Set(role.permissions.filter((p) => p.canWrite).map((p) => p.moduleId));
+  const conflicts: SodConflict[] = [];
+  if (writes.has("payouts") && writes.has("risk")) {
+    conflicts.push({
+      id: "payouts-risk",
+      modules: ["payouts", "risk"],
+      label: "Payouts + Risk Write (can clear breach & self-approve payout)",
+    });
+  }
+  if (writes.has("payouts") && writes.has("trading")) {
+    conflicts.push({
+      id: "payouts-trading",
+      modules: ["payouts", "trading"],
+      label: "Payouts + Trading Write (can adjust account state & release funds)",
+    });
+  }
+  if (writes.has("payouts") && writes.has("accounting")) {
+    conflicts.push({
+      id: "payouts-accounting",
+      modules: ["payouts", "accounting"],
+      label: "Payouts + Accounting Write (self-reconciliation risk)",
+    });
+  }
+  if (writes.has("payouts") && writes.has("settings")) {
+    conflicts.push({
+      id: "payouts-settings",
+      modules: ["payouts", "settings"],
+      label: "Payouts + Settings Write (can modify rules & approve payouts)",
+    });
+  }
+  return conflicts;
+}
+
+function formatLastActive(iso: string): string {
+  if (!iso) return "Never";
+  const ts = Date.parse(iso);
+  if (Number.isNaN(ts)) return iso;
+  const diffMin = Math.max(0, Math.round((Date.now() - ts) / 60000));
+  if (diffMin < 2) return "Just now";
+  if (diffMin < 60) return `${diffMin}m ago`;
+  const diffHr = Math.round(diffMin / 60);
+  if (diffHr < 24) return `${diffHr}h ago`;
+  const diffDays = Math.round(diffHr / 24);
+  if (diffDays <= 30) return `${diffDays}d ago`;
+  return new Date(ts).toISOString().slice(0, 10);
+}
+
+function formatApprovalLimit(limit: number | null): string {
+  if (limit === null) return "Unlimited";
+  if (limit === 0) return "$0 (No approval)";
+  return `$${limit.toLocaleString()}`;
+}
+
+function readStoredApprovalLimits(): Record<string, number | null> {
+  if (typeof window === "undefined") return {};
+  try {
+    const raw = window.localStorage.getItem("pfaas:demo:role-approval-limits-v1");
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" ? (parsed as Record<string, number | null>) : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeStoredApprovalLimits(next: Record<string, number | null>): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem("pfaas:demo:role-approval-limits-v1", JSON.stringify(next));
+  } catch {
+    // ignore storage quota failures
+  }
+}
 
 const STATUS_TONE: Record<StaffMemberStatus, "success" | "muted" | "danger" | "warning"> = {
   active: "success",
@@ -154,6 +249,38 @@ export function TeamRolesPage() {
   // Confirmations (Delete Role & Offboard Staff)
   const [pendingDeleteRole, setPendingDeleteRole] = useState<CustomRole | null>(null);
   const [pendingOffboardStaff, setPendingOffboardStaff] = useState<StaffMember | null>(null);
+
+  // Per-role structured approval spending limits (persisted)
+  const [approvalLimits, setApprovalLimits] = useState<Record<string, number | null>>(() =>
+    readStoredApprovalLimits(),
+  );
+
+  // Session revocation & forced password reset timestamps per staff id
+  const [securityEvents, setSecurityEvents] = useState<
+    Record<string, { revokedAt?: string; passwordResetAt?: string }>
+  >({});
+
+  const getRoleApprovalLimit = (role: CustomRole | undefined | null): number | null => {
+    if (!role) return 0;
+    if (Object.prototype.hasOwnProperty.call(approvalLimits, role.id)) {
+      return approvalLimits[role.id] ?? null;
+    }
+    return ROLE_DEFAULT_LIMITS[role.roleType];
+  };
+
+  const rolesSodMap = useMemo(() => {
+    const map = new Map<string, SodConflict[]>();
+    for (const r of store.roles) {
+      map.set(r.id, getRoleSodConflicts(r));
+    }
+    return map;
+  }, [store.roles]);
+
+  const totalSodConflicts = useMemo(() => {
+    let count = 0;
+    for (const list of rolesSodMap.values()) count += list.length;
+    return count;
+  }, [rolesSodMap]);
 
   const rolesById = useMemo(() => {
     const map = new Map<string, CustomRole>();
@@ -251,26 +378,36 @@ export function TeamRolesPage() {
     setRoleEditorOpen(true);
   };
 
-  const handleSaveRole = (input: PropRoleInput, editingRoleId: string | null) => {
+  const handleSaveRole = (
+    input: PropRoleInput,
+    editingRoleId: string | null,
+    approvalLimitUsd: number | null,
+  ) => {
     if (editingRoleId) {
       const updated = updateCustomRole(editingRoleId, input);
       if (updated) {
+        const nextLimits = { ...approvalLimits, [updated.id]: approvalLimitUsd };
+        setApprovalLimits(nextLimits);
+        writeStoredApprovalLimits(nextLimits);
         const cov = computePropRoleCoverage(updated);
         recordAudit({
           action: "Updated prop firm role",
           entity: "role",
           entityId: updated.id,
           module: "settings",
-          summary: `${updated.name} (${PROP_ROLE_TYPE_META[updated.roleType].label}) — ${cov.readCount}R / ${cov.writeCount}W`,
+          summary: `${updated.name} (${PROP_ROLE_TYPE_META[updated.roleType].label}) — ${cov.readCount}R / ${cov.writeCount}W · Limit ${formatApprovalLimit(approvalLimitUsd)}`,
           severity: updated.roleType === "super-admin" ? "warning" : "info",
         });
         toast({
           title: "Role permissions saved",
-          description: `"${updated.name}" updated (${cov.readCount}/${cov.totalModules} Read · ${cov.writeCount}/${cov.totalModules} Write).`,
+          description: `"${updated.name}" updated (${cov.readCount}/${cov.totalModules} Read · ${cov.writeCount}/${cov.totalModules} Write · Cap ${formatApprovalLimit(approvalLimitUsd)}).`,
         });
       }
     } else {
       const created = createCustomRole(input);
+      const nextLimits = { ...approvalLimits, [created.id]: approvalLimitUsd };
+      setApprovalLimits(nextLimits);
+      writeStoredApprovalLimits(nextLimits);
       const cov = computePropRoleCoverage(created);
       setSelectedRoleId(created.id);
       recordAudit({
@@ -278,7 +415,7 @@ export function TeamRolesPage() {
         entity: "role",
         entityId: created.id,
         module: "settings",
-        summary: `${created.name} (${PROP_ROLE_TYPE_META[created.roleType].label}) — ${cov.readCount}R / ${cov.writeCount}W`,
+        summary: `${created.name} (${PROP_ROLE_TYPE_META[created.roleType].label}) — ${cov.readCount}R / ${cov.writeCount}W · Limit ${formatApprovalLimit(approvalLimitUsd)}`,
         severity: created.roleType === "super-admin" ? "warning" : "info",
       });
       toast({
@@ -286,6 +423,168 @@ export function TeamRolesPage() {
         description: `"${created.name}" is now available for staff assignment.`,
       });
     }
+  };
+
+  const handleCycleMatrixCell = (role: CustomRole, moduleId: string, moduleName: string) => {
+    const existing = role.permissions.find((p) => p.moduleId === moduleId);
+    const currentLevel = existing?.canWrite ? "rw" : existing?.canRead ? "read" : "none";
+    const nextLevel = currentLevel === "none" ? "read" : currentLevel === "read" ? "rw" : "none";
+    const nextPerms = PROP_MODULE_RESOURCES.map((m) => {
+      const prev = role.permissions.find((p) => p.moduleId === m.id);
+      if (m.id !== moduleId) {
+        return (
+          prev ?? {
+            moduleId: m.id,
+            moduleName: m.name,
+            canRead: false,
+            canWrite: false,
+          }
+        );
+      }
+      return {
+        moduleId: m.id,
+        moduleName: m.name,
+        canRead: nextLevel === "read" || nextLevel === "rw",
+        canWrite: nextLevel === "rw",
+      };
+    });
+    const updated = updateCustomRole(role.id, {
+      name: role.name,
+      description: role.description,
+      roleType: role.roleType,
+      color: role.color,
+      permissions: nextPerms,
+    });
+    if (updated) {
+      const nextLabel = nextLevel === "rw" ? "R/W" : nextLevel === "read" ? "Read" : "None";
+      const conflicts = getRoleSodConflicts(updated);
+      recordAudit({
+        action: "Toggled role permission in matrix",
+        entity: "role",
+        entityId: role.id,
+        module: "settings",
+        summary: `${role.name} · ${moduleName} → ${nextLabel}${conflicts.length > 0 ? ` (${conflicts.length} SoD warning)` : ""}`,
+        severity: nextLevel === "rw" ? "warning" : "info",
+      });
+      toast({
+        title: `${role.name} — ${moduleName}`,
+        description:
+          conflicts.length > 0 && nextLevel === "rw"
+            ? `Set to ${nextLabel}. Warning: Separation-of-Duties conflict detected.`
+            : `Access updated to ${nextLabel}.`,
+        variant: conflicts.length > 0 && nextLevel === "rw" ? "destructive" : "default",
+      });
+    }
+  };
+
+  const handleRevokeStaffSessions = (member: StaffMember) => {
+    const now = new Date().toISOString();
+    setSecurityEvents((prev) => ({
+      ...prev,
+      [member.id]: { ...prev[member.id], revokedAt: now },
+    }));
+    recordAudit({
+      action: "Revoked staff operator sessions",
+      entity: "staff",
+      entityId: member.id,
+      module: "settings",
+      summary: `Invalidated all active JWT/SSO sessions for ${member.name} (${member.email})`,
+      severity: "warning",
+    });
+    toast({
+      title: "Active sessions revoked",
+      description: `All active console sessions for ${member.name} have been terminated.`,
+    });
+  };
+
+  const handleForcePasswordReset = (member: StaffMember) => {
+    const now = new Date().toISOString();
+    setSecurityEvents((prev) => ({
+      ...prev,
+      [member.id]: { ...prev[member.id], passwordResetAt: now },
+    }));
+    recordAudit({
+      action: "Forced operator password reset",
+      entity: "staff",
+      entityId: member.id,
+      module: "settings",
+      summary: `Enforced mandatory password & MFA re-verification on next sign-in for ${member.name} (${member.email})`,
+      severity: "warning",
+    });
+    toast({
+      title: "Password reset enforced",
+      description: `${member.name} must reset their password and re-verify 2FA on next login.`,
+    });
+  };
+
+  const handleExportSoc2Csv = () => {
+    const exportedAt = new Date().toISOString();
+    const esc = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`;
+    const headers = [
+      "Staff ID",
+      "Operator Name",
+      "Email",
+      "Status",
+      "2FA Enrolled",
+      "Last Active (UTC)",
+      "Assigned Role",
+      "Role Type",
+      "Approval Limit (USD)",
+      "Read Modules",
+      "Write Modules",
+      "SoD Conflicts",
+      "Desk Scope",
+      "Exported At (UTC)",
+    ];
+    const rows = store.staff.map((m) => {
+      const role = rolesById.get(m.roleId);
+      const readMods = role
+        ? role.permissions.filter((p) => p.canRead).map((p) => p.moduleId).join(";")
+        : "";
+      const writeMods = role
+        ? role.permissions.filter((p) => p.canWrite).map((p) => p.moduleId).join(";")
+        : "";
+      const sod = role ? getRoleSodConflicts(role).map((c) => c.id).join(";") : "";
+      const limit = getRoleApprovalLimit(role);
+      return [
+        m.id,
+        m.name,
+        m.email,
+        m.status,
+        m.status === "invited" ? "Pending" : "Enrolled (TOTP)",
+        m.lastActiveAt || "Never",
+        role?.name ?? m.roleName,
+        role?.roleType ?? "unknown",
+        limit === null ? "Unlimited" : limit,
+        readMods || "None",
+        writeMods || "None",
+        sod || "None",
+        m.tenantAccess,
+        exportedAt,
+      ]
+        .map(esc)
+        .join(",");
+    });
+    const csv = [headers.map(esc).join(","), ...rows].join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `soc2-access-review-${tenant.id}-${exportedAt.slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    recordAudit({
+      action: "Exported SOC-2 access review CSV",
+      entity: "staff",
+      entityId: tenant.id,
+      module: "settings",
+      summary: `Exported ${store.staff.length} operators and ${store.roles.length} roles for SOC-2 compliance review`,
+      severity: "info",
+    });
+    toast({
+      title: "SOC-2 Access Review exported",
+      description: `Downloaded ${store.staff.length} operator access records with RBAC & SoD flags.`,
+    });
   };
 
   const handleCloneRole = (role: CustomRole) => {
@@ -498,6 +797,16 @@ export function TeamRolesPage() {
         icon={Shield}
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={handleExportSoc2Csv}
+              className="gap-1.5"
+            >
+              <Download className="h-3.5 w-3.5" />
+              <span>SOC-2 Access Review CSV</span>
+            </Button>
             <Button
               type="button"
               variant="outline"
@@ -720,8 +1029,9 @@ export function TeamRolesPage() {
                   <thead>
                     <tr className="border-y border-border bg-muted/30 text-muted-foreground">
                       <th className="px-4 py-2.5 font-semibold">Operator</th>
-                      <th className="px-4 py-2.5 font-semibold">Assigned Role & Scope</th>
+                      <th className="px-4 py-2.5 font-semibold">Assigned Role &amp; Cap</th>
                       <th className="px-4 py-2.5 font-semibold">Module Coverage</th>
+                      <th className="px-4 py-2.5 font-semibold">Security &amp; Last Active</th>
                       <th className="px-4 py-2.5 font-semibold">Desk / Region</th>
                       <th className="px-4 py-2.5 font-semibold">Status</th>
                       <th className="px-4 py-2.5 text-right font-semibold">Actions</th>
@@ -730,7 +1040,7 @@ export function TeamRolesPage() {
                   <tbody className="divide-y divide-border/60">
                     {filteredStaff.length === 0 ? (
                       <tr>
-                        <td colSpan={6} className="px-4 py-10 text-center text-muted-foreground">
+                        <td colSpan={7} className="px-4 py-10 text-center text-muted-foreground">
                           No staff operators match your current filters.
                         </td>
                       </tr>
@@ -738,6 +1048,8 @@ export function TeamRolesPage() {
                       filteredStaff.map((member) => {
                         const roleObj = rolesById.get(member.roleId);
                         const cov = roleObj ? computePropRoleCoverage(roleObj) : null;
+                        const roleLimit = getRoleApprovalLimit(roleObj);
+                        const twoFaEnrolled = member.status !== "invited";
                         return (
                           <tr key={member.id} className="transition-colors hover:bg-muted/30">
                             <td className="px-4 py-3">
@@ -764,11 +1076,12 @@ export function TeamRolesPage() {
                                 />
                                 <span>{roleObj?.name ?? member.roleName}</span>
                               </div>
-                              {roleObj ? (
-                                <span className="text-[11px] text-muted-foreground">
-                                  {PROP_ROLE_TYPE_META[roleObj.roleType].label}
+                              <div className="text-[11px] text-muted-foreground">
+                                {roleObj ? PROP_ROLE_TYPE_META[roleObj.roleType].shortLabel : "Role"} · Cap{" "}
+                                <span className="font-mono text-foreground">
+                                  {formatApprovalLimit(roleLimit)}
                                 </span>
-                              ) : null}
+                              </div>
                             </td>
                             <td className="px-4 py-3 font-mono text-[11px] tabular-nums">
                               {cov ? (
@@ -781,6 +1094,25 @@ export function TeamRolesPage() {
                               ) : (
                                 <span className="text-muted-foreground">—</span>
                               )}
+                            </td>
+                            <td className="px-4 py-3">
+                              <div className="flex flex-col gap-1">
+                                <span
+                                  className={cn(
+                                    "inline-flex w-fit items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-medium",
+                                    twoFaEnrolled
+                                      ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
+                                      : "bg-amber-500/10 text-amber-700 dark:text-amber-400",
+                                  )}
+                                >
+                                  <ShieldCheck className="h-2.5 w-2.5" />
+                                  {twoFaEnrolled ? "2FA Enrolled" : "2FA Pending"}
+                                </span>
+                                <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
+                                  <Clock className="h-3 w-3" />
+                                  {formatLastActive(member.lastActiveAt)}
+                                </span>
+                              </div>
                             </td>
                             <td className="px-4 py-3 text-muted-foreground">
                               {member.tenantAccess}
@@ -1127,6 +1459,12 @@ export function TeamRolesPage() {
                             {selectedRoleStaff.length}
                           </strong>
                         </span>
+                        <span>
+                          Approval Cap:{" "}
+                          <strong className="font-mono text-foreground">
+                            {formatApprovalLimit(getRoleApprovalLimit(selectedRole))}
+                          </strong>
+                        </span>
                       </div>
 
                       {!selectedRoleDeleteCheck.allowed && selectedRoleDeleteCheck.reason ? (
@@ -1264,26 +1602,46 @@ export function TeamRolesPage() {
         {/* ───────── TAB 3: PERMISSION MATRIX COMPARISON ───────── */}
         {activeTab === "matrix" ? (
           <Card>
-            <CardHeader className="pb-3">
+            <CardHeader className="space-y-3 pb-3">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <CardTitle className="text-sm font-semibold">
-                    Side-by-Side Role Permission Matrix
+                    Side-by-Side Role Permission Matrix (Interactive)
                   </CardTitle>
                   <CardDescription className="text-xs">
-                    Audit least-privilege separation across all {store.roles.length} firm roles and 12 platform modules. Click any role header to edit permissions.
+                    Audit least-privilege separation across all {store.roles.length} firm roles and 12 platform modules. Click any cell to cycle access (— → Read → R/W), or click a role header to configure limits.
                   </CardDescription>
                 </div>
-                <div className="flex items-center gap-4 text-[11px] text-muted-foreground">
+                <div className="flex flex-wrap items-center gap-4 text-[11px] text-muted-foreground">
                   <span className="font-mono font-semibold text-emerald-700 dark:text-emerald-400">
-                    R/W = Read & Write
+                    R/W = Read &amp; Write
                   </span>
                   <span className="font-mono font-medium text-sky-700 dark:text-sky-400">
                     Read = View Only
                   </span>
                   <span className="font-mono">— = No Access</span>
+                  {totalSodConflicts > 0 ? (
+                    <span className="inline-flex items-center gap-1 rounded bg-amber-500/15 px-2 py-0.5 font-medium text-amber-800 dark:text-amber-300">
+                      <AlertTriangle className="h-3 w-3" />
+                      {totalSodConflicts} SoD Conflict{totalSodConflicts === 1 ? "" : "s"}
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1 rounded bg-emerald-500/10 px-2 py-0.5 font-medium text-emerald-700 dark:text-emerald-400">
+                      <ShieldCheck className="h-3 w-3" />
+                      SoD Clean
+                    </span>
+                  )}
                 </div>
               </div>
+              {totalSodConflicts > 0 ? (
+                <div className="flex items-start gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-900 dark:text-amber-200">
+                  <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600" />
+                  <div>
+                    <span className="font-semibold">Separation-of-Duties (SoD) Review Required: </span>
+                    Highlighted cells indicate non-Super-Admin roles holding Write privileges across conflicting control domains (e.g., Payouts + Risk/Trading/Accounting).
+                  </div>
+                </div>
+              ) : null}
             </CardHeader>
 
             <CardContent className="p-0">
@@ -1294,27 +1652,39 @@ export function TeamRolesPage() {
                       <th className="sticky left-0 z-10 min-w-[230px] bg-muted/95 px-4 py-3 font-semibold text-foreground">
                         Module Resource
                       </th>
-                      {store.roles.map((role) => (
-                        <th key={role.id} className="min-w-[130px] px-3 py-3 text-center">
-                          <button
-                            type="button"
-                            onClick={() => handleOpenEditRole(role)}
-                            className="group inline-flex flex-col items-center gap-0.5 text-center hover:text-primary"
-                          >
-                            <span className="inline-flex items-center gap-1.5 font-semibold text-foreground group-hover:text-primary">
-                              <span
-                                className="h-2 w-2 rounded-full"
-                                style={{ backgroundColor: role.color }}
-                              />
-                              <span className="max-w-[110px] truncate">{role.name}</span>
-                            </span>
-                            <span className="text-[10px] font-normal text-muted-foreground">
-                              {PROP_ROLE_TYPE_META[role.roleType].shortLabel} ·{" "}
-                              {role.assignedUsersCount} staff
-                            </span>
-                          </button>
-                        </th>
-                      ))}
+                      {store.roles.map((role) => {
+                        const sod = rolesSodMap.get(role.id) ?? [];
+                        return (
+                          <th key={role.id} className="min-w-[138px] px-3 py-3 text-center">
+                            <button
+                              type="button"
+                              onClick={() => handleOpenEditRole(role)}
+                              className="group inline-flex flex-col items-center gap-0.5 text-center hover:text-primary"
+                            >
+                              <span className="inline-flex items-center gap-1.5 font-semibold text-foreground group-hover:text-primary">
+                                <span
+                                  className="h-2 w-2 rounded-full"
+                                  style={{ backgroundColor: role.color }}
+                                />
+                                <span className="max-w-[110px] truncate">{role.name}</span>
+                              </span>
+                              <span className="text-[10px] font-normal text-muted-foreground">
+                                {PROP_ROLE_TYPE_META[role.roleType].shortLabel} ·{" "}
+                                {role.assignedUsersCount} staff
+                              </span>
+                              {sod.length > 0 ? (
+                                <span
+                                  title={sod.map((c) => c.label).join(" | ")}
+                                  className="mt-0.5 inline-flex items-center gap-0.5 rounded bg-amber-500/15 px-1.5 py-0.5 text-[9px] font-semibold text-amber-800 dark:text-amber-300"
+                                >
+                                  <AlertTriangle className="h-2.5 w-2.5" />
+                                  {sod.length} SoD
+                                </span>
+                              ) : null}
+                            </button>
+                          </th>
+                        );
+                      })}
                     </tr>
                   </thead>
 
@@ -1349,22 +1719,41 @@ export function TeamRolesPage() {
                                   : p?.canRead
                                     ? "Read"
                                     : "None";
+                                const roleConflicts = rolesSodMap.get(role.id) ?? [];
+                                const cellConflict =
+                                  level === "R/W"
+                                    ? roleConflicts.find((c) => c.modules.includes(mod.id))
+                                    : undefined;
                                 return (
                                   <td
                                     key={`${role.id}-${mod.id}`}
-                                    className="px-3 py-2.5 text-center font-mono text-[11px]"
+                                    className={cn(
+                                      "px-2 py-1.5 text-center font-mono text-[11px]",
+                                      cellConflict && "bg-amber-500/10",
+                                    )}
                                   >
-                                    <span
+                                    <button
+                                      type="button"
+                                      onClick={() => handleCycleMatrixCell(role, mod.id, mod.name)}
+                                      title={
+                                        cellConflict
+                                          ? `SoD Conflict: ${cellConflict.label} — click to cycle permission`
+                                          : `Click to cycle ${role.name} access for ${mod.name} (None → Read → R/W)`
+                                      }
                                       className={cn(
-                                        level === "R/W"
-                                          ? "font-semibold text-emerald-700 dark:text-emerald-400"
-                                          : level === "Read"
-                                            ? "font-medium text-sky-700 dark:text-sky-400"
-                                            : "text-muted-foreground/60",
+                                        "inline-flex min-w-[54px] items-center justify-center gap-1 rounded px-2 py-1 transition-colors hover:bg-muted",
+                                        cellConflict
+                                          ? "border border-amber-500/50 font-semibold text-amber-800 dark:text-amber-300"
+                                          : level === "R/W"
+                                            ? "font-semibold text-emerald-700 dark:text-emerald-400"
+                                            : level === "Read"
+                                              ? "font-medium text-sky-700 dark:text-sky-400"
+                                              : "text-muted-foreground/60",
                                       )}
                                     >
-                                      {level === "None" ? "—" : level}
-                                    </span>
+                                      {cellConflict ? <AlertTriangle className="h-3 w-3 shrink-0" /> : null}
+                                      <span>{level === "None" ? "—" : level}</span>
+                                    </button>
                                   </td>
                                 );
                               })}
@@ -1378,15 +1767,18 @@ export function TeamRolesPage() {
                   <tfoot>
                     <tr className="border-t border-border bg-muted/30 font-mono text-[11px] tabular-nums">
                       <td className="sticky left-0 z-10 bg-muted/95 px-4 py-2.5 font-sans font-semibold text-foreground">
-                        Total Module Coverage
+                        Total Coverage &amp; Cap
                       </td>
                       {store.roles.map((role) => {
                         const cov = computePropRoleCoverage(role);
                         return (
                           <td key={`tot-${role.id}`} className="px-3 py-2.5 text-center">
-                            <span className="font-semibold text-foreground">
+                            <div className="font-semibold text-foreground">
                               {cov.readCount}R / {cov.writeCount}W
-                            </span>
+                            </div>
+                            <div className="text-[10px] text-muted-foreground">
+                              {formatApprovalLimit(getRoleApprovalLimit(role))}
+                            </div>
                           </td>
                         );
                       })}
@@ -1408,6 +1800,7 @@ export function TeamRolesPage() {
         existingRoles={store.roles}
         tenantEnabledModules={tenant.enabledModules}
         tenantName={tenant.name}
+        initialApprovalLimitUsd={editingRole ? getRoleApprovalLimit(editingRole) : undefined}
         onSave={handleSaveRole}
       />
 
@@ -1417,9 +1810,18 @@ export function TeamRolesPage() {
         roles={store.roles}
         tenantEnabledModules={tenant.enabledModules}
         tenantName={tenant.name}
+        approvalLimitUsd={
+          inspectingStaff ? getRoleApprovalLimit(rolesById.get(inspectingStaff.roleId)) : undefined
+        }
+        lastSessionRevokedAt={inspectingStaff ? securityEvents[inspectingStaff.id]?.revokedAt : null}
+        lastPasswordResetAt={
+          inspectingStaff ? securityEvents[inspectingStaff.id]?.passwordResetAt : null
+        }
         onClose={() => setInspectingStaff(null)}
         onChangeRole={handleOpenReassign}
         onEditRole={handleOpenEditRole}
+        onRevokeSessions={handleRevokeStaffSessions}
+        onForcePasswordReset={handleForcePasswordReset}
       />
 
       {/* ───────── INVITE STAFF DIALOG ───────── */}

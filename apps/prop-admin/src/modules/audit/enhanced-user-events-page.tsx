@@ -30,8 +30,11 @@ import { usePlatform } from "@/lib/platform/platform-context";
 import { makeTermResolver, resolveTermsInString } from "@/lib/platform/terminology";
 import {
   traders as allTraders,
+  tradingAccounts as allTradingAccounts,
   getTenantTraders,
+  getTenantAccounts,
   type Trader,
+  type TradingAccount,
 } from "@/lib/platform/mock-data";
 import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
 import { DataTable, type Column } from "@/components/platform/data-table";
@@ -41,8 +44,14 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import {
   Collapsible,
   CollapsibleContent,
@@ -72,6 +81,8 @@ import {
   X,
   ChevronDown,
   ChevronRight,
+  Copy,
+  ExternalLink,
 } from "lucide-react";
 
 /* ------------------------------------------------------------------ */
@@ -231,29 +242,40 @@ function ipFor(i: number): string {
   return `${a}.${b}.${c}.${d}`;
 }
 
-/** Deterministic 9-digit account id, prefix 33338. */
-function accountIdFor(i: number): string {
-  // 33338xxxxx — last 4 digits derived from i (5-digit suffix).
-  const suffix = 70000 + ((i * 137) % 29999);
-  return `33338${suffix}`;
+/** Phase label derived from a real TradingAccount. */
+function formatAccountPhase(account: TradingAccount | undefined, trader: Trader): string {
+  const phase = account?.phase ?? trader.challengePhase;
+  if (phase === "funded") return "Funded Account";
+  if (phase === "phase-2") return "Phase 2";
+  if (phase === "phase-1") return "Phase 1";
+  return "Evaluation";
 }
 
-/** Phase type label by index. */
-function phaseTypeFor(i: number): string {
-  const phases = ["Phase 1", "Phase 2", "Live Account", "Verification"];
-  return phases[i % phases.length];
+/** Challenge / tier label derived from a real TradingAccount balance & platform. */
+function formatChallengeLabel(account: TradingAccount | undefined, trader: Trader): string {
+  const bal = account?.balance ?? trader.accountBalance ?? 50000;
+  const tierK = Math.max(5, Math.round(bal / 1000));
+  const platform = account?.platform ?? "MT5";
+  const mode = account?.type === "funded" ? "Funded" : "2-Step Eval";
+  return `${mode} $${tierK}K (${platform})`;
 }
 
-/** Challenge name by index. */
-function challengeNameFor(i: number): string {
-  const names = [
-    "1-Step Evaluation",
-    "2 step Gen Z",
-    "Standard 100K",
-    "Pro Trader 50K",
-    "Instant Funding",
-  ];
-  return names[i % names.length];
+/** Resolve active KYC provider dynamically instead of hardcoding a single vendor. */
+function resolveActiveKycProvider(tenantId: string): string {
+  if (typeof window !== "undefined") {
+    try {
+      const raw = window.localStorage.getItem("pfaas:demo:kyc-providers-v1");
+      if (raw) {
+        const parsed = JSON.parse(raw) as Array<{ name?: string; role?: string; active?: boolean }>;
+        const primary = parsed.find((p) => p.role === "primary" && p.active !== false);
+        if (primary?.name) return primary.name;
+      }
+    } catch {
+      // fall through to tenant default
+    }
+  }
+  const providers = ["Sumsub", "Persona", "Onfido", "ShuftiPro"];
+  return providers[hashStr(tenantId) % providers.length];
 }
 
 /** Source by event type — most event types have a natural source. */
@@ -289,60 +311,63 @@ function buildDescription(
   eventType: EnhancedEventType,
   i: number,
   accountId: string,
+  prevAccountId: string,
+  kycProvider: string,
+  challengeLabel: string,
+  startingBalance: number,
 ): string {
   // Deterministic money/percent values derived from i — always rendered with
   // fixed 2-decimal precision for visual consistency.
-  const equity = (4500 + (i * 13) % 1500).toFixed(2);
-  const balance = (4900 + (i * 7) % 1500).toFixed(2);
-  const openPnl = -(50 + (i * 3) % 100).toFixed(2);
+  const baseBal = startingBalance > 0 ? startingBalance : 50000;
+  const equity = (baseBal * 0.94 + ((i * 13) % 1500)).toFixed(2);
+  const balance = (baseBal + ((i * 7) % 1500)).toFixed(2);
+  const openPnl = -(50 + ((i * 3) % 100)).toFixed(2);
   const positions = 132413231 + i;
-  const dailyLimit = "250.00";
-  const dailyCurrent = (280 + (i * 5) % 100).toFixed(2);
-  const dailyUsedPct = Math.round((parseFloat(dailyCurrent) / 250) * 100);
-  const target = "800.00";
-  const targetCurrent = (820 + (i * 7) % 100).toFixed(2);
-  const targetPct = Math.round((parseFloat(targetCurrent) / 800) * 100);
-  const oldAccountId = `33338${50000 + (i * 11) % 40000}`;
-  const newAccountId = accountId;
-  const payoutAmount = (750 + (i * 11) % 200).toFixed(2);
-  const veriffRef = `veriff-${hashStr(`${i}-veriff`).toString(16).slice(0, 8)}`;
+  const dailyLimit = (baseBal * 0.05).toFixed(2);
+  const dailyCurrent = (baseBal * 0.052 + ((i * 5) % 100)).toFixed(2);
+  const dailyUsedPct = Math.round((parseFloat(dailyCurrent) / parseFloat(dailyLimit)) * 100);
+  const target = (baseBal * 0.08).toFixed(2);
+  const targetCurrent = (baseBal * 0.082 + ((i * 7) % 100)).toFixed(2);
+  const targetPct = Math.round((parseFloat(targetCurrent) / parseFloat(target)) * 100);
+  const payoutAmount = (750 + ((i * 11) % 200)).toFixed(2);
+  const providerSlug = kycProvider.toLowerCase().replace(/[^a-z0-9]+/g, "");
+  const kycRef = `${providerSlug}-${hashStr(`${i}-${providerSlug}`).toString(16).slice(0, 8)}`;
   const ticket = 132413231 + i;
   const symbol = ["EURUSD", "GBPUSD", "XAUUSD", "BTCUSD", "USDJPY"][i % 5];
   const lots = (0.1 + (i % 5) * 0.5).toFixed(1);
   const price = (1.05 + (i % 50) * 0.001).toFixed(4);
   const device = ["Chrome on macOS", "Safari on iPhone", "Edge on Windows", "Firefox on Linux"][i % 4];
-  const plan = ["1-Step Evaluation", "2-Step Gen Z", "Standard 100K"][i % 3];
-  const startBalance = (5000 + (i % 5) * 5000).toLocaleString("en-US");
+  const startBalance = baseBal.toLocaleString("en-US");
 
   switch (eventType) {
     case "ACCOUNT_CREATED":
-      return `Account registered via signup flow. Initial balance: $${startBalance}. Plan: ${plan}.`;
+      return `Account ${accountId} provisioned via signup flow. Initial balance: $${startBalance}. Plan: ${challengeLabel}.`;
     case "KYC_COMPLETED":
-      return `KYC verification completed via Veriff with manual admin intervention.`;
+      return `KYC verification approved via ${kycProvider} (ref: ${kycRef}).`;
     case "KYC_REJECTED":
-      return `KYC rejected: document failed liveness check. Veriff reference: ${veriffRef}.`;
+      return `KYC rejected: document failed liveness check via ${kycProvider} (ref: ${kycRef}).`;
     case "ORDER_CREATED":
       return `Buy order placed on ${symbol}, ${lots} lots @ ${price}. Ticket: ${ticket}.`;
     case "PAYOUT_REQUESTED":
-      return `Payout of $${payoutAmount} requested via bank transfer. Reference: wd-${accountId}.`;
+      return `Payout of $${payoutAmount} requested via Rise / Crypto rail. Reference: wd-${accountId}.`;
     case "PAYOUT_COMPLETED":
-      return `Payout of $${payoutAmount} sent via bank transfer. Reference: wd-${accountId}.`;
+      return `Payout of $${payoutAmount} settled to trader beneficiary. Reference: wd-${accountId}.`;
     case "CHALLENGE_STARTED":
-      return `Challenge ${plan} started with $${startBalance} starting balance.`;
+      return `Challenge ${challengeLabel} started on ${accountId} with $${startBalance} balance.`;
     case "CHALLENGE_PASSED":
-      return `Challenge passed: profit target of $${target} reached without breaching risk limits.`;
+      return `Challenge passed on ${accountId}: profit target of $${target} reached with zero rule violations.`;
     case "CHALLENGE_FAILED":
-      return `Challenge failed: max drawdown breached before reaching profit target. Final PnL: -$${dailyCurrent}.`;
+      return `Challenge failed on ${accountId}: max drawdown breached before reaching profit target. Final PnL: -$${dailyCurrent}.`;
     case "BREACH_DETECTED":
-      return `Breach detected: max drawdown reached 10.1% of starting balance. Account disabled.`;
+      return `Breach detected on ${accountId}: max drawdown reached 10.1% of starting balance. Account disabled.`;
     case "FLOATING_PNL_BREACHED":
-      return `Floating PnL breached: ${accountId} Equity: $${equity}; Balance: $${balance}; Open PnL: $${openPnl}; Positions: ${positions}...`;
+      return `Floating PnL breached: ${accountId} · Equity: $${equity}; Balance: $${balance}; Open PnL: $${openPnl}; Positions: ${positions}`;
     case "DAILY_DRAWDOWN_BREACHED":
-      return `Daily Drawdown breached: ${accountId} Daily limit: $${dailyLimit}; Current: $${dailyCurrent}; Used: ${dailyUsedPct}%`;
+      return `Daily Drawdown breached: ${accountId} · Daily limit: $${dailyLimit}; Current: $${dailyCurrent}; Used: ${dailyUsedPct}%`;
     case "TARGET_PROFIT_REACHED":
-      return `Target Profit reached: ${accountId} Target: $${target}; Current: $${targetCurrent}; Progress: ${targetPct}%`;
+      return `Target Profit reached: ${accountId} · Target: $${target}; Current: $${targetCurrent}; Progress: ${targetPct}%`;
     case "PHASE_UPGRADED":
-      return `Account: ${oldAccountId} upgraded from Phase 2 to 3. New account: ${newAccountId}`;
+      return `Account ${prevAccountId} upgraded to next phase. Provisioned account: ${accountId}`;
     case "LOGIN":
       return `User logged in from ${ipFor(i)} (${device}).`;
     case "PASSWORD_CHANGED":
@@ -352,17 +377,36 @@ function buildDescription(
   }
 }
 
-/** Build 168 deterministic events covering all 16 types (each ≥ 8 reps). */
-function buildEnhancedEvents(traderPool: Trader[]): EnhancedUserEvent[] {
+/** Build 168 deterministic events linked to real tenant trading accounts. */
+function buildEnhancedEvents(
+  traderPool: Trader[],
+  accountPool: TradingAccount[] = allTradingAccounts,
+  kycProvider = "Sumsub",
+): EnhancedUserEvent[] {
   const pool = traderPool.length > 0 ? traderPool : allTraders;
+  const acctPool = accountPool.length > 0 ? accountPool : allTradingAccounts;
+  const byTrader = new Map<string, TradingAccount[]>();
+  for (const acct of acctPool) {
+    const list = byTrader.get(acct.traderId) ?? [];
+    list.push(acct);
+    byTrader.set(acct.traderId, list);
+  }
   const totalEvents = 168;
   const out: EnhancedUserEvent[] = [];
   for (let i = 0; i < totalEvents; i++) {
     const trader = pool[i % pool.length];
+    const traderAccts = byTrader.get(trader.id);
+    const matchedAcct =
+      traderAccts && traderAccts.length > 0
+        ? traderAccts[i % traderAccts.length]
+        : acctPool[i % acctPool.length];
+    const prevAcct = acctPool[(i + 1) % acctPool.length];
     const eventType = ALL_EVENT_TYPES[i % ALL_EVENT_TYPES.length];
-    const accountId = accountIdFor(i);
-    const phaseType = phaseTypeFor(i);
-    const challengeName = challengeNameFor(i);
+    const accountId = matchedAcct?.login ?? matchedAcct?.id ?? trader.id;
+    const prevAccountId = prevAcct?.login ?? prevAcct?.id ?? accountId;
+    const phaseType = formatAccountPhase(matchedAcct, trader);
+    const challengeName = formatChallengeLabel(matchedAcct, trader);
+    const startingBalance = matchedAcct?.balance ?? trader.accountBalance ?? 50000;
     out.push({
       id: `eue-${i + 1}`,
       timestamp: new Date(
@@ -374,7 +418,15 @@ function buildEnhancedEvents(traderPool: Trader[]): EnhancedUserEvent[] {
       challengeName,
       accountId,
       eventType,
-      description: buildDescription(eventType, i, accountId),
+      description: buildDescription(
+        eventType,
+        i,
+        accountId,
+        prevAccountId,
+        kycProvider,
+        challengeName,
+        startingBalance,
+      ),
       ipAddress: ipFor(i),
       source: sourceFor(eventType, i),
     });
@@ -391,14 +443,25 @@ export function EnhancedUserEventsPage() {
   const term = makeTermResolver(tenant);
   const tid = runtime.tenant?.id ?? "platform";
   // Platform tenant sees the full cross-tenant stream; a regular tenant
-  // only sees events built from its own trader pool (no email/PII leak).
+  // only sees events built from its own trader & trading-account pools (no PII leak).
   const traderPool = useMemo(
     () => (tid === "platform" ? allTraders : getTenantTraders(tid)),
     [tid],
   );
+  const accountPool = useMemo(
+    () => (tid === "platform" ? allTradingAccounts : getTenantAccounts(tid)),
+    [tid],
+  );
+  const activeKycProvider = useMemo(() => resolveActiveKycProvider(tid), [tid]);
 
-  // Build the full event set once — deterministic, no reseed on render.
-  const allEvents = useMemo(() => buildEnhancedEvents(traderPool), [traderPool]);
+  // Build the full event set once — linked to real tenant accounts.
+  const allEvents = useMemo(
+    () => buildEnhancedEvents(traderPool, accountPool, activeKycProvider),
+    [traderPool, accountPool, activeKycProvider],
+  );
+
+  // Selected event for forensic detail drawer
+  const [selectedEvent, setSelectedEvent] = useState<EnhancedUserEvent | null>(null);
 
   // ----- Filter state (panel inputs) -----
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -859,7 +922,7 @@ export function EnhancedUserEventsPage() {
                 {/* Account ID text input */}
                 <div className="space-y-1.5">
                   <LabelWithHelp
-                    help="Substring match against the account ID (e.g. 333388)."
+                    help="Substring match against the real trading account login or ID."
                     className="text-sm font-medium"
                   >
                     Account ID
@@ -867,7 +930,7 @@ export function EnhancedUserEventsPage() {
                   <Input
                     value={accountFilter}
                     onChange={(e) => setAccountFilter(e.target.value)}
-                    placeholder="e.g. 333388"
+                    placeholder="e.g. MT5 login or acc-…"
                     className="font-mono text-xs"
                   />
                 </div>
@@ -947,6 +1010,7 @@ export function EnhancedUserEventsPage() {
             data={filtered}
             rowKey={(e) => e.id}
             pageSize={100}
+            onRowClick={(e) => setSelectedEvent(e)}
             emptyTitle="No events match your filters"
             emptyDescription="Try widening the date range, clearing event types, or removing the user/account filter."
           />
@@ -954,10 +1018,104 @@ export function EnhancedUserEventsPage() {
 
         <p className="flex items-center gap-1 text-xs text-muted-foreground">
           <Activity className="h-3 w-3" />
-          Risk events (Floating PnL / Daily Drawdown / Target Profit / Phase
-          Upgraded) include metric snapshots for forensic review.
+          Click any row to open the forensic event detail drawer. Risk events include metric snapshots and real trading account references.
         </p>
       </PageContent>
+
+      {/* Forensic Event Detail Drawer */}
+      <Sheet open={Boolean(selectedEvent)} onOpenChange={(o) => !o && setSelectedEvent(null)}>
+        <SheetContent className="w-full overflow-y-auto sm:max-w-lg">
+          {selectedEvent ? (
+            <div className="space-y-5">
+              <SheetHeader>
+                <div className="flex flex-wrap items-center gap-2">
+                  <StatusBadge tone={eventTone(selectedEvent.eventType)}>
+                    {EVENT_LABELS[selectedEvent.eventType]}
+                  </StatusBadge>
+                  <StatusBadge tone={sourceTone(selectedEvent.source)}>
+                    {selectedEvent.source}
+                  </StatusBadge>
+                </div>
+                <SheetTitle className="text-base">{selectedEvent.eventType}</SheetTitle>
+                <SheetDescription className="font-mono text-xs">
+                  {selectedEvent.id} · {new Date(selectedEvent.timestamp).toISOString()}
+                </SheetDescription>
+              </SheetHeader>
+
+              <div className="grid grid-cols-2 gap-3 rounded-lg border bg-muted/20 p-3 text-xs">
+                <div>
+                  <p className="text-[10px] uppercase tracking-wide text-muted-foreground">Trader</p>
+                  <p className="mt-0.5 font-medium text-foreground">{selectedEvent.userEmail}</p>
+                </div>
+                <div>
+                  <p className="text-[10px] uppercase tracking-wide text-muted-foreground">Account Login</p>
+                  <p className="mt-0.5 font-mono font-semibold text-foreground">
+                    {selectedEvent.accountId}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[10px] uppercase tracking-wide text-muted-foreground">Phase &amp; Plan</p>
+                  <p className="mt-0.5 text-foreground">
+                    [{selectedEvent.phaseType}] {selectedEvent.challengeName}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[10px] uppercase tracking-wide text-muted-foreground">IP Forensics</p>
+                  <p className="mt-0.5 font-mono text-foreground">{selectedEvent.ipAddress}</p>
+                </div>
+              </div>
+
+              <div className="rounded-lg border bg-card p-3 text-xs">
+                <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                  Forensic Snapshot
+                </p>
+                <p className="mt-1.5 leading-relaxed text-foreground">
+                  {resolveTermsInString(selectedEvent.description, tenant)}
+                </p>
+              </div>
+
+              <div className="space-y-2 rounded-lg border bg-muted/30 p-3 text-xs">
+                <div className="flex items-center justify-between">
+                  <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                    Raw Event JSON
+                  </p>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    className="h-6 gap-1 px-2 text-[11px]"
+                    onClick={() => {
+                      navigator.clipboard?.writeText(JSON.stringify(selectedEvent, null, 2));
+                      toast({ title: "Event JSON copied" });
+                    }}
+                  >
+                    <Copy className="h-3 w-3" /> Copy
+                  </Button>
+                </div>
+                <pre className="overflow-x-auto whitespace-pre-wrap break-all rounded bg-background p-2 font-mono text-[10px] text-foreground">
+                  {JSON.stringify(selectedEvent, null, 2)}
+                </pre>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  className="flex-1 gap-1.5"
+                  onClick={() => {
+                    const targetTraderId = selectedEvent.traderId;
+                    setSelectedEvent(null);
+                    navigate("trader-detail", { id: targetTraderId });
+                  }}
+                >
+                  <ExternalLink className="h-3.5 w-3.5" />
+                  <span>Open Trader Workspace</span>
+                </Button>
+              </div>
+            </div>
+          ) : null}
+        </SheetContent>
+      </Sheet>
     </Page>
   );
 }

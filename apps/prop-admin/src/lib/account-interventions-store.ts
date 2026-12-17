@@ -19,6 +19,11 @@ export type AccountInterventionType =
   | "balance_adjust"
   | "disable"
   | "enable"
+  | "close_only"
+  | "flatten_all"
+  | "group_swap"
+  | "leverage_swap"
+  | "dd_reset"
   | "sync_bridge"
   | "resend_credentials"
   | "save_config";
@@ -33,6 +38,8 @@ export interface AccountInterventionRecord {
   timestamp: string;
   deltaUsd?: number;
   extendDays?: number;
+  serverGroup?: string;
+  leverage?: number;
   resultingStatus?: string;
   resultingPhase?: string;
 }
@@ -41,7 +48,13 @@ export interface AccountOverrideState {
   statusOverride?: "active" | "passed" | "breached" | "disabled";
   phaseOverride?: "Phase 1" | "Phase 2" | "Funded";
   balanceDeltaUsd: number;
+  resetBalanceToUsd?: number;
   extendedDays: number;
+  closeOnlyOverride?: boolean;
+  serverGroupOverride?: string;
+  leverageOverride?: number;
+  ddResetAt?: string;
+  lastFlattenedAt?: string;
   lastSyncedAt?: string;
   credentialsResentAt?: string;
   savedConfigAt?: string;
@@ -65,6 +78,11 @@ const REASON_REQUIRED: Set<AccountInterventionType> = new Set([
   "balance_adjust",
   "disable",
   "enable",
+  "close_only",
+  "flatten_all",
+  "group_swap",
+  "leverage_swap",
+  "dd_reset",
 ]);
 
 let state: InterventionsSnapshot = {
@@ -134,6 +152,10 @@ export function applyAccountIntervention(input: {
   actor: string;
   deltaUsd?: number;
   extendDays?: number;
+  resetBalanceToUsd?: number;
+  serverGroup?: string;
+  leverage?: number;
+  closeOnly?: boolean;
   configPatch?: {
     profitSplit?: number;
     payoutFrequency?: string;
@@ -177,6 +199,29 @@ export function applyAccountIntervention(input: {
       next.statusOverride = "active";
       next.phaseOverride = "Phase 1";
       next.balanceDeltaUsd = 0;
+      next.closeOnlyOverride = false;
+      if (typeof input.resetBalanceToUsd === "number" && input.resetBalanceToUsd > 0) {
+        next.resetBalanceToUsd = input.resetBalanceToUsd;
+      }
+      break;
+    case "close_only":
+      next.closeOnlyOverride = input.closeOnly ?? !prev.closeOnlyOverride;
+      break;
+    case "flatten_all":
+      next.lastFlattenedAt = now;
+      break;
+    case "group_swap":
+      if (input.serverGroup?.trim()) {
+        next.serverGroupOverride = input.serverGroup.trim();
+      }
+      break;
+    case "leverage_swap":
+      if (typeof input.leverage === "number" && input.leverage > 0) {
+        next.leverageOverride = input.leverage;
+      }
+      break;
+    case "dd_reset":
+      next.ddResetAt = now;
       break;
     case "extend_days":
       next.extendedDays = prev.extendedDays + Math.round(input.extendDays ?? 0);

@@ -23,9 +23,12 @@ import {
 } from "@/modules/trading/evaluation-store";
 import {
   EvaluationRowActions,
+  getEvaluationSlaBadge,
   statusLabel,
   statusTone,
 } from "@/modules/trading/pages/evaluation-queue-page";
+import { computeEvaluationProgressPct } from "@/lib/platform/prop-flow-helpers";
+import { hasPermission } from "@/lib/platform/permission-engine";
 import { Page, PageContent } from "@/components/platform/page";
 import { StatusBadge } from "@/components/platform/status";
 import { Badge } from "@/components/ui/badge";
@@ -60,8 +63,9 @@ function DetailField({
 }
 
 export function EvaluationDetailPage() {
-  const { router, navigate } = usePlatform();
+  const { router, navigate, user } = usePlatform();
   useEvaluationVersion(); // re-render after Approve / Reject / Override
+  const canDecide = hasPermission(user, "challenge.update");
 
   const ev = getEvaluation(router.params.id ?? "") ?? null;
   const close = () => navigate("evaluation-queue");
@@ -85,8 +89,9 @@ export function EvaluationDetailPage() {
     );
   }
 
-  const pct = Math.min(100, Math.round((ev.profitPct / ev.targetPct) * 100));
-  const met = ev.profitPct >= ev.targetPct;
+  const pct = computeEvaluationProgressPct(ev.profitPct, ev.targetPct);
+  const met = ev.targetPct > 0 ? ev.profitPct >= ev.targetPct : ev.profitPct > 0;
+  const sla = getEvaluationSlaBadge(ev.requestedAt);
 
   return (
     <Page>
@@ -133,6 +138,11 @@ export function EvaluationDetailPage() {
                 <div className="mt-2 flex flex-wrap items-center gap-2">
                   <StatusBadge tone={statusTone[ev.status]}>{statusLabel[ev.status]}</StatusBadge>
                   <Badge variant="outline" className="font-mono text-[10px]">{ev.accountLogin}</Badge>
+                  {ev.status === "pending" ? (
+                    <Badge variant="outline" className={cn("text-[10px] font-medium", sla.toneClass)}>
+                      {sla.label}
+                    </Badge>
+                  ) : null}
                 </div>
               </div>
             </div>
@@ -210,7 +220,13 @@ export function EvaluationDetailPage() {
             {ev.status === "pending" ? "Review decision" : "No action needed"}
           </p>
           {ev.status === "pending" ? (
-            <EvaluationRowActions ev={ev} />
+            canDecide ? (
+              <EvaluationRowActions ev={ev} />
+            ) : (
+              <p className="text-xs text-muted-foreground">
+                Read-only view — requires <span className="font-mono">challenge.update</span> permission to approve, reject, or override evaluations.
+              </p>
+            )
           ) : (
             <p className="text-xs text-muted-foreground">
               This evaluation has already been reviewed. The decision above is

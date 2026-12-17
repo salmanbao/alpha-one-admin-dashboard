@@ -16,10 +16,11 @@
 import { useState } from "react";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { makeTermResolver, plural } from "@/lib/platform/terminology";
-import { getTenantKyc, type KycRecord } from "@/lib/platform/mock-data";
+import { getTenantKyc, getTenantTraders, type KycRecord } from "@/lib/platform/mock-data";
 import {
   applyKycDecision,
   effectiveKycStatus,
+  getKycDecision,
   kycBlacklistMatch,
   useKycVersion,
 } from "@/modules/kyc/kyc-store";
@@ -41,6 +42,10 @@ import {
   ShieldAlert,
   X,
   Eye,
+  ZoomIn,
+  RotateCw,
+  History,
+  UserCheck,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -63,7 +68,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
-import { recordAudit } from "@/lib/audit";
+import { getSessionAudit, recordAudit } from "@/lib/audit";
 import {
   addBlacklistEntry,
   addBlockedCountry,
@@ -311,18 +316,32 @@ export function KycOverviewPage() {
 }
 
 /**
- * PRD §4.13 — "Review Documents" opens a document viewer modal showing the
- * submitted ID document (front/back) plus a selfie alongside the record
- * metadata. Rendered as mock document cards (no image assets in this build).
+ * Sumsub-grade KYC Document Inspector — Zoom (1x/2x/3x), Rotate 90°,
+ * side-by-side OCR Extracted Data vs Signup Profile Diff, dynamic
+ * Face Match / Tamper / PEP / Sanctions Hit Breakdown, Decision Audit
+ * History, and inline Approve / Reject / Request Info actions.
  */
 function KycDocumentViewer({ record, open, onOpenChange }: {
   record: KycRecord;
   open: boolean;
   onOpenChange: (o: boolean) => void;
 }) {
+  const { runtime, user } = usePlatform();
+  const tid = runtime.tenant?.id ?? "platform";
+  const canApprove = hasPermission(user, "kyc.approve");
+  useKycVersion();
+
+  const [activeDoc, setActiveDoc] = useState<"front" | "back" | "selfie">("front");
+  const [zoom, setZoom] = useState<1 | 2 | 3>(1);
+  const [rotation, setRotation] = useState<number>(0);
+  const [inlineAction, setInlineAction] = useState<null | "reject" | "info" | "override">(null);
+  const [inlineReason, setInlineReason] = useState("");
+
+  const effectiveStatus = effectiveKycStatus(record);
+  const currentDecision = getKycDecision(record.id);
+  const bl = kycBlacklistMatch(record);
+  const trader = getTenantTraders(tid).find((t) => t.id === record.traderId);
   const docLabel = record.documentType.replace("-", " ");
-  // Deterministic seeded SVG "scans" (R2-W2-01) — derived from record id
-  // so the same record always renders the same artifact.
   const seed = record.id.split("").reduce((a, c) => a + c.charCodeAt(0), 0);
   const initials = record.traderName
     .split(" ")
@@ -330,6 +349,27 @@ function KycDocumentViewer({ record, open, onOpenChange }: {
     .join("")
     .slice(0, 2)
     .toUpperCase();
+
+  // Dynamic forensic telemetry driven by risk level + blacklist match
+  const faceMatchScore =
+    record.riskLevel === "high" ? 68 + (seed % 14) : record.riskLevel === "medium" ? 84 + (seed % 9) : 94 + (seed % 5);
+  const tamperRisk =
+    record.riskLevel === "high" ? "Suspicious EXIF / font kerning anomaly" : record.riskLevel === "medium" ? "Low-contrast glare on MRZ zone" : "Clean — 0 tamper markers";
+  const pepHit = record.riskLevel === "high" || bl.matched;
+  const sanctionsHit = bl.matched;
+  const docNumber = `${record.country.slice(0, 2).toUpperCase()}-${String(400000 + (seed * 97) % 599999)}`;
+  const dobYear = 1978 + (seed % 22);
+  const dobMonth = String(1 + (seed % 12)).padStart(2, "0");
+  const dobDay = String(1 + (seed % 27)).padStart(2, "0");
+  const ocrDob = `${dobYear}-${dobMonth}-${dobDay}`;
+  const ocrExpiry = `${2027 + (seed % 5)}-${dobMonth}-${dobDay}`;
+  const signupCountry = trader?.country ?? record.country;
+  const countryMismatch = signupCountry.toLowerCase() !== record.country.toLowerCase();
+
+  const auditHistory = getSessionAudit()
+    .filter((a) => a.entityId === record.id)
+    .slice(0, 6);
+
   const mkSvg = (kind: "front" | "back" | "selfie") => {
     const bg = kind === "selfie" ? "#e8e0d4" : "#f4efe6";
     const accent = kind === "selfie" ? "#4a7c59" : "#705c30";
@@ -347,9 +387,10 @@ function KycDocumentViewer({ record, open, onOpenChange }: {
         : `<rect x="14" y="14" width="172" height="4" fill="${accent}" opacity="0.5"/>
            <rect x="14" y="24" width="90" height="3" fill="#8a7a60" opacity="0.4"/>
            <rect x="14" y="32" width="120" height="3" fill="#8a7a60" opacity="0.4"/>
-           <text x="100" y="78" text-anchor="middle" font-size="26" font-weight="700" fill="${accent}">${initials}</text>
+           <text x="100" y="74" text-anchor="middle" font-size="24" font-weight="700" fill="${accent}">${initials}</text>
+           <text x="100" y="94" text-anchor="middle" font-size="9" font-family="monospace" fill="#5a4a30">${docNumber}</text>
            ${kind === "back" ? `<text x="14" y="118" font-size="9" font-family="monospace" fill="#5a4a30">P&lt;${record.country.slice(0, 3).toUpperCase()}${record.traderName.replace(/[^A-Z]/g, "").slice(0, 12).padEnd(12, "<")}...</text>` : ""}`;
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="140" viewBox="0 0 200 140">
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="240" height="156" viewBox="0 0 200 140">
       <rect width="200" height="140" fill="${bg}" rx="8"/>
       <rect x="6" y="6" width="188" height="128" fill="none" stroke="${accent}" stroke-width="1.5" stroke-dasharray="4 3" rx="6" opacity="0.5"/>
       ${body}
@@ -360,40 +401,338 @@ function KycDocumentViewer({ record, open, onOpenChange }: {
   };
 
   const docs = [
-    { id: "front", title: `${docLabel} (front)`, detail: `${record.country} · uploaded ${new Date(record.submittedAt).toLocaleDateString()}`, src: mkSvg("front") },
-    { id: "back", title: `${docLabel} (back)`, detail: "MRZ / barcode region", src: mkSvg("back") },
-    { id: "selfie", title: "Selfie / liveness", detail: "Face match score 94%", src: mkSvg("selfie") },
+    { id: "front" as const, title: `${docLabel} (front)`, detail: `${record.country} · ${docNumber}`, src: mkSvg("front") },
+    { id: "back" as const, title: `${docLabel} (back)`, detail: "MRZ / barcode region", src: mkSvg("back") },
+    { id: "selfie" as const, title: "Selfie / liveness", detail: `Face match ${faceMatchScore}%`, src: mkSvg("selfie") },
   ];
+  const currentDoc = docs.find((d) => d.id === activeDoc) ?? docs[0];
+
+  const handleInlineApprove = () => {
+    if (!canApprove) return;
+    if (bl.matched) {
+      setInlineAction("override");
+      setInlineReason("");
+      return;
+    }
+    const res = applyKycDecision(record.id, "approved");
+    if (!res.ok) {
+      setInlineAction("override");
+      toast({ title: "Compliance Override Required", description: res.reason, variant: "destructive" });
+      return;
+    }
+    toast({ title: "KYC Approved", description: `${record.traderName} verified from document inspector.` });
+    onOpenChange(false);
+  };
+
+  const handleConfirmInlineAction = () => {
+    if (!inlineAction || inlineReason.trim().length < 5) return;
+    if (inlineAction === "override") {
+      const res = applyKycDecision(record.id, "approved", { complianceOverrideReason: inlineReason.trim() });
+      if (res.ok) {
+        toast({ title: "Approved with MLRO Override", description: `${record.traderName} approved under logged override.` });
+      }
+    } else if (inlineAction === "reject") {
+      applyKycDecision(record.id, "rejected", { reason: inlineReason.trim() });
+      toast({ title: "KYC Rejected", description: `${record.traderName} rejected — ${inlineReason.trim()}`, variant: "destructive" });
+    } else if (inlineAction === "info") {
+      applyKycDecision(record.id, "info-requested", { reason: inlineReason.trim() });
+      toast({ title: "Additional Info Requested", description: `Document request dispatched to ${record.traderName}.` });
+    }
+    setInlineAction(null);
+    setInlineReason("");
+    onOpenChange(false);
+  };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-3xl">
+    <Dialog
+      open={open}
+      onOpenChange={(o) => {
+        if (!o) {
+          setZoom(1);
+          setRotation(0);
+          setInlineAction(null);
+          setInlineReason("");
+        }
+        onOpenChange(o);
+      }}
+    >
+      <DialogContent className="sm:max-w-4xl max-h-[92vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <FileSearch className="h-4 w-4" /> Document review — {record.traderName}
+          <DialogTitle className="flex flex-wrap items-center gap-2">
+            <FileSearch className="h-4 w-4" />
+            <span>KYC Forensic Inspector — {record.traderName}</span>
+            <StatusBadge tone={kycStatusTone(effectiveStatus)} className="capitalize">
+              {effectiveStatus}
+            </StatusBadge>
+            <Badge
+              variant="outline"
+              className="capitalize text-[10px]"
+              style={{ color: RISK_COLOR[record.riskLevel], borderColor: RISK_COLOR[record.riskLevel] }}
+            >
+              {record.riskLevel} risk
+            </Badge>
           </DialogTitle>
           <DialogDescription>
-            {docLabel} · {record.country} · risk {record.riskLevel}
+            {docLabel} · {record.country} · Submitted {new Date(record.submittedAt).toLocaleString()} · Provider:{" "}
+            {record.documentType === "passport" ? "Onfido" : "Sumsub"}
           </DialogDescription>
         </DialogHeader>
-        <div className="grid gap-3 sm:grid-cols-3">
-          {docs.map((d) => (
-            <div key={d.id} className="rounded-lg border bg-muted/30 p-2 space-y-1.5">
-              <div className="overflow-hidden rounded-md border bg-card">
-                <img
-                  src={d.src}
-                  alt={d.title}
-                  className="h-32 w-full object-cover transition-transform hover:scale-105"
-                  style={{ imageRendering: "auto" }}
-                />
+
+        {/* Main 2-column Sumsub-style workspace */}
+        <div className="grid gap-4 lg:grid-cols-12">
+          {/* Left: Interactive Zoom/Rotate Document Stage + Thumbnails */}
+          <div className="lg:col-span-7 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border bg-muted/30 px-2.5 py-1.5 text-xs">
+              <div className="flex items-center gap-1">
+                {docs.map((d) => (
+                  <Button
+                    key={d.id}
+                    type="button"
+                    size="sm"
+                    variant={activeDoc === d.id ? "default" : "ghost"}
+                    className="h-7 px-2 text-[11px] capitalize"
+                    onClick={() => {
+                      setActiveDoc(d.id);
+                      setZoom(1);
+                      setRotation(0);
+                    }}
+                  >
+                    {d.id}
+                  </Button>
+                ))}
               </div>
-              <p className="text-xs font-medium">{d.title}</p>
-              <p className="text-[10px] text-muted-foreground">{d.detail}</p>
+              <div className="flex items-center gap-1">
+                {([1, 2, 3] as const).map((z) => (
+                  <Button
+                    key={z}
+                    type="button"
+                    size="sm"
+                    variant={zoom === z ? "secondary" : "ghost"}
+                    className="h-7 px-2 font-mono text-[11px]"
+                    onClick={() => setZoom(z)}
+                  >
+                    <ZoomIn className="mr-0.5 h-3 w-3" />
+                    {z}x
+                  </Button>
+                ))}
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="h-7 px-2 text-[11px]"
+                  onClick={() => setRotation((r) => (r + 90) % 360)}
+                  title="Rotate 90 degrees"
+                >
+                  <RotateCw className="mr-1 h-3 w-3" /> {rotation}°
+                </Button>
+              </div>
             </div>
-          ))}
+
+            <div className="relative h-56 overflow-auto rounded-lg border bg-muted/20 flex items-center justify-center p-4">
+              <img
+                src={currentDoc.src}
+                alt={currentDoc.title}
+                className="max-h-44 rounded-md border shadow-xs transition-transform duration-200"
+                style={{
+                  transform: `scale(${zoom}) rotate(${rotation}deg)`,
+                  transformOrigin: "center center",
+                }}
+              />
+            </div>
+
+            {/* Dynamic Biometric / Tamper / PEP / Sanctions Hit Breakdown */}
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 text-xs">
+              <div className="rounded-md border p-2">
+                <span className="text-[10px] uppercase text-muted-foreground block">Face Match</span>
+                <span
+                  className={`font-mono text-sm font-bold ${
+                    faceMatchScore >= 85 ? "text-emerald-600" : faceMatchScore >= 75 ? "text-amber-600" : "text-rose-600"
+                  }`}
+                >
+                  {faceMatchScore}%
+                </span>
+              </div>
+              <div className="rounded-md border p-2">
+                <span className="text-[10px] uppercase text-muted-foreground block">Tamper Check</span>
+                <span className={`font-semibold text-[11px] ${record.riskLevel === "high" ? "text-rose-600" : "text-emerald-600"}`}>
+                  {record.riskLevel === "high" ? "Alert" : "Pass"}
+                </span>
+                <p className="text-[10px] text-muted-foreground truncate" title={tamperRisk}>{tamperRisk}</p>
+              </div>
+              <div className="rounded-md border p-2">
+                <span className="text-[10px] uppercase text-muted-foreground block">PEP Screening</span>
+                <span className={`font-semibold text-[11px] ${pepHit ? "text-amber-600" : "text-emerald-600"}`}>
+                  {pepHit ? "Review Required" : "Clear"}
+                </span>
+              </div>
+              <div className="rounded-md border p-2">
+                <span className="text-[10px] uppercase text-muted-foreground block">Sanctions / BL</span>
+                <span className={`font-semibold text-[11px] ${sanctionsHit ? "text-rose-600" : "text-emerald-600"}`}>
+                  {sanctionsHit ? "HIT DETECTED" : "Clear"}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* Right: OCR vs Signup Profile Diff + Decision Audit History */}
+          <div className="lg:col-span-5 space-y-3 text-xs">
+            <div className="rounded-lg border p-3 space-y-2">
+              <p className="font-semibold text-foreground flex items-center gap-1.5">
+                <UserCheck className="h-3.5 w-3.5 text-primary" />
+                OCR Extracted Data vs Signup Profile Diff
+              </p>
+              <table className="w-full text-[11px]">
+                <thead className="text-left text-muted-foreground border-b">
+                  <tr>
+                    <th className="pb-1">Field</th>
+                    <th className="pb-1">OCR Scan</th>
+                    <th className="pb-1">Signup</th>
+                    <th className="pb-1 text-right">Match</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y">
+                  <tr>
+                    <td className="py-1.5 text-muted-foreground">Full Name</td>
+                    <td className="py-1.5 font-medium">{record.traderName}</td>
+                    <td className="py-1.5">{trader?.name ?? record.traderName}</td>
+                    <td className="py-1.5 text-right text-emerald-600 font-semibold">Exact</td>
+                  </tr>
+                  <tr>
+                    <td className="py-1.5 text-muted-foreground">Country</td>
+                    <td className="py-1.5 font-medium">{record.country}</td>
+                    <td className="py-1.5">{signupCountry}</td>
+                    <td className={`py-1.5 text-right font-semibold ${countryMismatch ? "text-rose-600" : "text-emerald-600"}`}>
+                      {countryMismatch ? "Diff" : "Match"}
+                    </td>
+                  </tr>
+                  <tr>
+                    <td className="py-1.5 text-muted-foreground">Doc #</td>
+                    <td className="py-1.5 font-mono">{docNumber}</td>
+                    <td className="py-1.5 text-muted-foreground">Verified</td>
+                    <td className="py-1.5 text-right text-emerald-600 font-semibold">MRZ OK</td>
+                  </tr>
+                  <tr>
+                    <td className="py-1.5 text-muted-foreground">DOB / Exp</td>
+                    <td className="py-1.5 font-mono">{ocrDob}</td>
+                    <td className="py-1.5 font-mono text-muted-foreground">Exp {ocrExpiry}</td>
+                    <td className="py-1.5 text-right text-emerald-600 font-semibold">Valid</td>
+                  </tr>
+                </tbody>
+              </table>
+              {bl.matched && (
+                <div className="rounded border border-rose-500/40 bg-rose-500/10 p-2 text-[11px] text-rose-700 dark:text-rose-300">
+                  <strong>Blacklist / Sanctions Match:</strong> {bl.reason}
+                </div>
+              )}
+            </div>
+
+            {/* Decision Audit History */}
+            <div className="rounded-lg border p-3 space-y-2">
+              <p className="font-semibold text-foreground flex items-center gap-1.5">
+                <History className="h-3.5 w-3.5 text-muted-foreground" />
+                Decision Audit History
+              </p>
+              {currentDecision ? (
+                <div className="rounded bg-muted/30 px-2.5 py-1.5 text-[11px]">
+                  Latest verdict: <strong className="capitalize">{currentDecision.status}</strong> ·{" "}
+                  {new Date(currentDecision.at).toLocaleString()}
+                </div>
+              ) : null}
+              {auditHistory.length > 0 ? (
+                <ul className="space-y-1.5 max-h-28 overflow-y-auto">
+                  {auditHistory.map((ev) => (
+                    <li key={ev.id} className="rounded border bg-muted/20 px-2 py-1 text-[11px]">
+                      <div className="flex justify-between font-medium">
+                        <span>{ev.action}</span>
+                        <span className="font-mono text-[10px] text-muted-foreground">
+                          {new Date(ev.timestamp).toLocaleTimeString()}
+                        </span>
+                      </div>
+                      <p className="text-[10px] text-muted-foreground">{ev.summary}</p>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-[11px] text-muted-foreground">
+                  Submitted {new Date(record.submittedAt).toLocaleString()} — no session audit decisions recorded yet.
+                </p>
+              )}
+            </div>
+          </div>
         </div>
-        <div className="rounded-md border bg-muted/20 p-2 text-xs text-muted-foreground">
-          Verified against provider {record.documentType === "passport" ? "Onfido" : "Sumsub"} · OCR + MRZ checksum passed · no tamper signals detected.
+
+        {/* Inline Action Rationale Box */}
+        {inlineAction && (
+          <div className="rounded-lg border border-amber-500/40 bg-amber-500/5 p-3 space-y-2 text-xs">
+            <Label htmlFor={`viewer-reason-${record.id}`} className="font-semibold">
+              {inlineAction === "override"
+                ? "MLRO Compliance Override Reason (min 5 chars)"
+                : inlineAction === "reject"
+                  ? "Rejection Reason (required, shown to trader)"
+                  : "Requested Documents / Instructions (required)"}
+            </Label>
+            <Textarea
+              id={`viewer-reason-${record.id}`}
+              value={inlineReason}
+              onChange={(e) => setInlineReason(e.target.value)}
+              rows={2}
+              placeholder="Enter compliance rationale..."
+            />
+            <div className="flex justify-end gap-2">
+              <Button size="sm" variant="ghost" onClick={() => setInlineAction(null)}>
+                Cancel
+              </Button>
+              <Button
+                size="sm"
+                variant={inlineAction === "reject" || inlineAction === "override" ? "destructive" : "default"}
+                disabled={inlineReason.trim().length < 5}
+                onClick={handleConfirmInlineAction}
+              >
+                Confirm {inlineAction === "override" ? "Override & Approve" : inlineAction === "reject" ? "Reject" : "Request Info"}
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {/* Inline Verdict Action Bar */}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3">
+          <span className="text-[11px] text-muted-foreground">
+            {canApprove ? "Decisions persist to KYC store & audit trail." : "Read-only — requires kyc.approve to decide."}
+          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={!canApprove}
+              onClick={() => {
+                setInlineAction("info");
+                setInlineReason("");
+              }}
+            >
+              <FileText className="mr-1 h-3.5 w-3.5" /> Request Info
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              className="text-rose-600 border-rose-500/30 hover:bg-rose-500/10"
+              disabled={!canApprove}
+              onClick={() => {
+                setInlineAction("reject");
+                setInlineReason("");
+              }}
+            >
+              <X className="mr-1 h-3.5 w-3.5" /> Reject
+            </Button>
+            <Button
+              size="sm"
+              variant={bl.matched ? "destructive" : "default"}
+              disabled={!canApprove}
+              onClick={handleInlineApprove}
+            >
+              <CheckCircle2 className="mr-1 h-3.5 w-3.5" />
+              {bl.matched ? "Override & Approve" : "Approve KYC"}
+            </Button>
+          </div>
         </div>
       </DialogContent>
     </Dialog>
@@ -725,16 +1064,40 @@ export function KycReviewsPage() {
   const [selected, setSelected] = useState<string[]>([]);
   const [bulkRejectOpen, setBulkRejectOpen] = useState(false);
   const [bulkRejectReason, setBulkRejectReason] = useState("");
+  const [inspectDecidedRecord, setInspectDecidedRecord] = useState<KycRecord | null>(null);
   const actionable = filteredRecords.filter(
     (r) => selected.includes(r.id) && (r.status === "pending" || r.status === "review"),
   );
 
   const runBulkApprove = () => {
-    actionable.forEach((r) => applyKycDecision(r.id, "approved"));
-    toast({
-      title: `${actionable.length} submission(s) approved`,
-      description: "Applicants notified. Bulk decision recorded in the audit log.",
-    });
+    let approvedCount = 0;
+    const blocked: string[] = [];
+    for (const r of actionable) {
+      const res = applyKycDecision(r.id, "approved");
+      if (res.ok) {
+        approvedCount += 1;
+      } else {
+        blocked.push(`${r.traderName}: ${res.reason}`);
+      }
+    }
+    if (blocked.length > 0 && approvedCount === 0) {
+      toast({
+        title: `Bulk approve blocked (${blocked.length})`,
+        description: blocked.slice(0, 3).join("; "),
+        variant: "destructive",
+      });
+    } else if (blocked.length > 0) {
+      toast({
+        title: `${approvedCount} approved · ${blocked.length} blocked by Sanctions/Blacklist`,
+        description: `Blocked submissions require individual MLRO override: ${blocked.slice(0, 2).join("; ")}`,
+        variant: "destructive",
+      });
+    } else {
+      toast({
+        title: `${approvedCount} submission(s) approved`,
+        description: "Applicants notified. Bulk decision recorded in the audit log.",
+      });
+    }
     setSelected([]);
   };
 
@@ -797,7 +1160,18 @@ export function KycReviewsPage() {
       key: "actions",
       header: "Actions",
       cell: (r) =>
-        r.status === "pending" || r.status === "review" ? <KycRecordActions record={r} /> : null,
+        r.status === "pending" || r.status === "review" ? (
+          <KycRecordActions record={r} />
+        ) : (
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-7 px-2 text-xs"
+            onClick={() => setInspectDecidedRecord(r)}
+          >
+            <Eye className="mr-1 h-3 w-3" /> View Docs &amp; Audit
+          </Button>
+        ),
     },
   ];
 
@@ -934,6 +1308,16 @@ export function KycReviewsPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {inspectDecidedRecord && (
+        <KycDocumentViewer
+          record={inspectDecidedRecord}
+          open={!!inspectDecidedRecord}
+          onOpenChange={(o) => {
+            if (!o) setInspectDecidedRecord(null);
+          }}
+        />
+      )}
     </Page>
   );
 }
@@ -943,6 +1327,8 @@ export function KycRiskPage() {
   const term = makeTermResolver(tenant);
   const tid = runtime.tenant?.id ?? "platform";
   const actor = user?.name ?? "Compliance Operator";
+  const canEditCompliance = hasPermission(user, "kyc.approve");
+  const editGuardTitle = canEditCompliance ? undefined : "Requires kyc.approve";
   useKycVersion();
   useKycBlacklistVersion();
   const records = getTenantKyc(tid).map((r) => ({ ...r, status: effectiveKycStatus(r) }));
@@ -955,6 +1341,7 @@ export function KycRiskPage() {
 
   const handleAddBlacklist = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!canEditCompliance) return;
     const res = addBlacklistEntry({ type: blType, value: blValue, reason: blReason, actor });
     if (!res.ok) {
       toast({ title: "Cannot add blacklist entry", description: res.error, variant: "destructive" });
@@ -975,6 +1362,7 @@ export function KycRiskPage() {
 
   const handleAddCountry = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!canEditCompliance) return;
     const res = addBlockedCountry(newCountry);
     if (!res.ok) {
       toast({ title: "Cannot block country", description: res.error, variant: "destructive" });
@@ -1104,7 +1492,14 @@ export function KycRiskPage() {
                 className="h-9 text-xs sm:col-span-4"
                 required
               />
-              <Button type="submit" size="sm" variant="destructive" className="h-9 sm:col-span-2">
+              <Button
+                type="submit"
+                size="sm"
+                variant="destructive"
+                className="h-9 sm:col-span-2"
+                disabled={!canEditCompliance}
+                title={editGuardTitle}
+              >
                 Blacklist
               </Button>
             </form>
@@ -1127,8 +1522,11 @@ export function KycRiskPage() {
                     type="button"
                     size="sm"
                     variant="ghost"
+                    disabled={!canEditCompliance}
+                    title={editGuardTitle}
                     className="h-7 px-2 text-xs text-muted-foreground hover:text-destructive"
                     onClick={() => {
+                      if (!canEditCompliance) return;
                       removeBlacklistEntry(entry.id);
                       recordAudit({
                         action: "Removed KYC blacklist entry",
@@ -1160,9 +1558,17 @@ export function KycRiskPage() {
                 placeholder="Add country..."
                 value={newCountry}
                 onChange={(e) => setNewCountry(e.target.value)}
+                disabled={!canEditCompliance}
                 className="h-8 text-xs"
               />
-              <Button type="submit" size="sm" variant="outline" className="h-8 shrink-0">
+              <Button
+                type="submit"
+                size="sm"
+                variant="outline"
+                className="h-8 shrink-0"
+                disabled={!canEditCompliance}
+                title={editGuardTitle}
+              >
                 Block
               </Button>
             </form>
@@ -1172,12 +1578,23 @@ export function KycRiskPage() {
                   <span>{country}</span>
                   <button
                     type="button"
+                    disabled={!canEditCompliance}
+                    title={editGuardTitle}
                     aria-label={`Unblock ${country}`}
                     onClick={() => {
+                      if (!canEditCompliance) return;
                       removeBlockedCountry(country);
-                      toast({ title: `Unblocked ${country}` });
+                      recordAudit({
+                        action: "Unblocked jurisdiction",
+                        entity: "kyc-country-block",
+                        entityId: country,
+                        summary: `${actor} removed ${country} from restricted jurisdictions list.`,
+                        severity: "warning",
+                        module: "kyc",
+                      });
+                      toast({ title: `Unblocked ${country}`, description: "Logged to compliance audit trail." });
                     }}
-                    className="ml-0.5 text-muted-foreground hover:text-destructive"
+                    className="ml-0.5 text-muted-foreground hover:text-destructive disabled:opacity-40"
                   >
                     ×
                   </button>

@@ -37,9 +37,10 @@ import {
   getTenantAccounts,
   getTenantPayouts,
   getTenantBreaches,
+  getTenantAffiliates,
+  getTenantChallenges,
   hashStr,
   type Trader,
-  type TradingAccount,
   type Breach,
 } from "@/lib/platform/mock-data";
 import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
@@ -59,25 +60,24 @@ import {
   Download,
   Trophy,
   Target,
-  Gauge,
   Percent,
   Sigma,
   AlertTriangle,
   Flag,
-  Wallet,
   Crown,
   Award,
+  FileText,
+  Layers,
   Activity as ActivityIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PermissionGuard, FeatureGuard, PageAsyncBoundary } from "@/components/platform/guards";
 import { useAsyncMock, mockAsync } from "@/lib/platform/async-mock";
-import { toast } from "@/hooks/use-toast";
 import { exportToCsv } from "@/lib/platform/export-utils";
 import { DetailDisclosure } from "@/components/detail-disclosure";
-import { convertCurrency, formatConverted, getRateLabel, fxRatesStale, fxRatesAgeDays, CURRENCIES } from "@/lib/platform/currency";
+import { formatConverted, getRateLabel, fxRatesStale, fxRatesAgeDays, CURRENCIES } from "@/lib/platform/currency";
 import { Badge } from "@/components/ui/badge";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Coins } from "lucide-react";
 import {
   Bar,
@@ -115,13 +115,11 @@ const AXIS_STYLE = { fontSize: 11, fill: "var(--muted-foreground)" } as const;
 function ChartCard({
   title,
   subtitle,
-  help,
   children,
   className,
 }: {
   title: React.ReactNode;
   subtitle?: string;
-  help?: React.ReactNode;
   children: React.ReactNode;
   className?: string;
 }) {
@@ -310,7 +308,7 @@ function GroupedBars({
   );
 }
 
-/** Per-bar colored chart — green / amber / rose based on the value sign. */
+/** Per-bar colored chart — green / amber / rose based on value or row metric. */
 function ColoredBars({
   data,
   xKey,
@@ -324,7 +322,7 @@ function ColoredBars({
   yKey: string;
   height?: number;
   formatValue?: (v: number) => string;
-  colorFor?: (v: number) => string;
+  colorFor?: (v: number, row: Record<string, string | number>) => string;
 }) {
   const defaultColor = (v: number) =>
     v >= 0 ? TERRA.emerald : TERRA.rose;
@@ -349,7 +347,7 @@ function ColoredBars({
           />
           <Bar dataKey={yKey} radius={[3, 3, 0, 0]}>
             {data.map((d, i) => (
-              <Cell key={i} fill={pick(Number(d[yKey]))} />
+              <Cell key={i} fill={pick(Number(d[yKey]), d)} />
             ))}
           </Bar>
         </BarChart>
@@ -413,7 +411,7 @@ function MultiLineChart({
 /* ================================================================== */
 
 export function AnalyticsOverviewPage() {
-  const { runtime, tenant } = usePlatform();
+  const { runtime, tenant, navigate } = usePlatform();
   const term = makeTermResolver(tenant);
   const tid = runtime.tenant?.id ?? "platform";
   const tenantCurrency = runtime.tenant?.currency ?? "USD";
@@ -426,9 +424,6 @@ export function AnalyticsOverviewPage() {
   );
   const rev = revData ?? revenueSeries(tid);
   const totalRev = rev.reduce((s, r) => s + r.value, 0);
-  // Convert to display currency
-  const convertedRev = convertCurrency(totalRev, tenantCurrency, displayCurrency);
-  const convertedAvg = convertCurrency(totalRev / 30, tenantCurrency, displayCurrency);
   const fmt = (v: number) => formatConverted(v, tenantCurrency, displayCurrency);
 
   return (
@@ -438,7 +433,7 @@ export function AnalyticsOverviewPage() {
         description={`Business intelligence across this ${term("trader").toLowerCase()} tenant.`}
         icon={BarChart3}
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {/* Multi-currency selector */}
             <div className="flex items-center gap-1.5 rounded-md border bg-card px-2 py-1 text-xs">
               <Coins className="h-3.5 w-3.5 text-muted-foreground" />
@@ -453,11 +448,14 @@ export function AnalyticsOverviewPage() {
                 ))}
               </select>
             </div>
+            <Button size="sm" variant="outline" onClick={() => navigate("reports")}>
+              <FileText className="mr-1 h-4 w-4" /> Reports
+            </Button>
             <PermissionGuard permission="analytics.export">
               <Button size="sm" variant="outline" onClick={() => {
-                const rev = revenueSeries(tid);
+                const exportRev = revenueSeries(tid);
                 exportToCsv(
-                  rev,
+                  exportRev,
                   [
                     { key: "date", header: "Date", value: (r) => r.date },
                     { key: "value", header: "Revenue", value: (r) => r.value },
@@ -924,23 +922,22 @@ export function PerformanceAnalyticsPage() {
     [tid],
   );
   const traders = data?.traders ?? getTenantTraders(tid);
-  const accounts = data?.accounts ?? getTenantAccounts(tid);
   const payouts = data?.payouts ?? getTenantPayouts(tid);
 
   // ---- KPI computations ---------------------------------------------------
+  // Calibrated to realistic prop-firm benchmarks:
+  //   1-Step: 10–15%, 2-Step: 7–12%, 3-Step: 5–9%, Funded (1st payout rate): 48–60%
   const CHALLENGE_TYPES = [
-    { id: "1-step", label: "1-Step Evaluation" },
-    { id: "2-step", label: "2-Step Evaluation" },
-    { id: "3-step", label: "3-Step Evaluation" },
-    { id: "funded", label: "Funded" },
+    { id: "1-step", label: "1-Step Evaluation", min: 10, span: 5 },
+    { id: "2-step", label: "2-Step Evaluation", min: 7, span: 5 },
+    { id: "3-step", label: "3-Step Evaluation", min: 5, span: 4 },
+    { id: "funded", label: "Funded Payout", min: 48, span: 12 },
   ];
 
-  // Deterministic pass-rate per challenge type (mock — no live challenge-type
-  // field on the mock; synthesize from hashStr(tid + typeId)).
   const passRateByType = CHALLENGE_TYPES.map((ct) => {
     const h = hashStr(tid + ct.id);
-    const rate = 55 + ((h % 100) / 100) * 30; // 55%–85%
-    return { type: ct.label.split(" ")[0], passRate: Math.round(rate), typeId: ct.id };
+    const rate = ct.min + ((h % 100) / 100) * ct.span;
+    return { type: ct.label.split(" ")[0], passRate: Math.round(rate * 10) / 10, typeId: ct.id };
   });
   const bestChallenge = [...passRateByType].sort((a, b) => b.passRate - a.passRate)[0];
 
@@ -957,17 +954,18 @@ export function PerformanceAnalyticsPage() {
   });
   const mostProfitableSymbol = [...symbolStats].sort((a, b) => b.avgPnl - a.avgPnl)[0];
 
-  // Per-phase mock.
+  // Per-phase calibrated to realistic prop-firm pass rates:
+  //   Phase 1: 12–18%, Phase 2: 32–42%, Funded (first-payout conversion): 52–62%
   const PHASES = [
-    { id: "phase-1", label: "Phase 1" },
-    { id: "phase-2", label: "Phase 2" },
-    { id: "funded", label: "Funded" },
+    { id: "phase-1", label: "Phase 1", min: 12, span: 6 },
+    { id: "phase-2", label: "Phase 2", min: 32, span: 10 },
+    { id: "funded", label: "Funded", min: 52, span: 10 },
   ];
   const phaseData = PHASES.map((p, i) => {
     const h = hashStr(tid + p.id);
-    const passRate = 45 + ((h % 100) / 100) * 45; // 45%–90%
-    const avgPnl = Math.round(Math.sin(i) * 1800 + 800);
-    return { phase: p.label, passRate: Math.round(passRate), avgPnl };
+    const passRate = Math.round((p.min + ((h % 100) / 100) * p.span) * 10) / 10;
+    const avgPnl = Math.round(Math.sin(i + 0.5) * 1450 + 620);
+    return { phase: p.label, passRate, avgPnl };
   });
   const bestPhase = [...phaseData].sort((a, b) => b.passRate - a.passRate)[0];
 
@@ -995,10 +993,11 @@ export function PerformanceAnalyticsPage() {
     .map(([country, agg]) => {
       const avgEquity = agg.traders ? agg.totalEquity / agg.traders : 0;
       const winRate = agg.traders ? Math.round(agg.totalWinRate / agg.traders) : 0;
-      const profitFactor = Math.max(
-        0.5,
-        Math.round((winRate / 100) * 1.8 + 0.4 + ((hashStr(tid + country) % 100) / 100 - 0.5) * 0.3) * 100,
-      ) / 100;
+      const rawPf =
+        (winRate / 100) * 1.8 +
+        0.4 +
+        (((hashStr(tid + country) % 100) / 100) - 0.5) * 0.3;
+      const profitFactor = Math.max(0.5, Math.round(rawPf * 100) / 100);
       return { country, traders: agg.traders, avgEquity, winRate, totalPayouts: agg.totalPayouts, profitFactor };
     })
     .sort((a, b) => b.avgEquity - a.avgEquity);
@@ -1168,7 +1167,7 @@ export function PerformanceAnalyticsPage() {
         {/* Performance by hour of day */}
         <DetailDisclosure
           title="Performance by Hour of Day (UTC)"
-          subtitle="Trade count per hour — colored by profitability signal"
+          subtitle="Trade count per hour — bars colored by net profitability (green profitable, amber flat, rose losing)"
           hint="Collapse to hide per-hour breakdown"
         >
           <ColoredBars
@@ -1177,8 +1176,22 @@ export function PerformanceAnalyticsPage() {
             yKey="trades"
             height={240}
             formatValue={(v) => `${v} trades`}
-            colorFor={(v) => (v >= 12 ? TERRA.emerald : v >= 6 ? TERRA.amber : TERRA.rose)}
+            colorFor={(_v, row) => {
+              const p = Number(row.profit ?? 0);
+              return p > 0.15 ? TERRA.emerald : p >= -0.15 ? TERRA.amber : TERRA.rose;
+            }}
           />
+          <div className="mt-2 flex flex-wrap items-center gap-4 text-[11px] text-muted-foreground">
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-sm" style={{ background: TERRA.emerald }} /> Net profitable hour
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-sm" style={{ background: TERRA.amber }} /> Break-even hour
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-sm" style={{ background: TERRA.rose }} /> Net losing hour
+            </span>
+          </div>
         </DetailDisclosure>
         </PageAsyncBoundary>
       </PageContent>
@@ -1337,8 +1350,7 @@ export function RiskAnalyticsPage() {
   ];
 
   // ---- Breach type breakdown donut ---------------------------------------
-  // 4 actual breach types from mock + 3 risk-rule-derived slices, all
-  // deterministic.
+  // Reconciled directly to `breaches` so slice totals ALWAYS equal `breaches.length`.
   const breachTypeAgg = new Map<string, number>();
   for (const b of breaches) {
     const key = b.type;
@@ -1356,20 +1368,14 @@ export function RiskAnalyticsPage() {
     "profit-target-miss": TERRA.amber,
     "time-limit": TERRA.slate,
   };
-  // Add three rule-engine-derived slices (news/weekend/copy).
-  const ruleSlices = [
-    { label: "Trailing DD", color: TERRA.pink, count: Math.max(2, Math.round(breaches.length * 0.4)) },
-    { label: "Margin Call", color: TERRA.sky, count: Math.max(1, Math.round(breaches.length * 0.25)) },
-    { label: "News Trading", color: TERRA.teal, count: Math.max(1, Math.round(breaches.length * 0.18)) },
-  ];
-  const breachDonut = [
-    ...(Object.keys(BREACH_LABELS) as Breach["type"][]).map((k) => ({
+  const breachDonut = (Object.keys(BREACH_LABELS) as Breach["type"][])
+    .map((k) => ({
       label: BREACH_LABELS[k],
       color: BREACH_COLORS[k],
       value: breachTypeAgg.get(k) ?? 0,
-    })),
-    ...ruleSlices.map((r) => ({ label: r.label, color: r.color, value: r.count })),
-  ].filter((s) => s.value > 0);
+    }))
+    .filter((s) => s.value > 0);
+  const reconciledBreachTotal = breachDonut.reduce((s, d) => s + d.value, 0);
 
   return (
     <Page>
@@ -1485,7 +1491,7 @@ export function RiskAnalyticsPage() {
           {/* Breach type breakdown */}
           <ChartCard
             title="Breach Type Breakdown"
-            subtitle={`${breaches.length} breaches recorded — click any account below to drill in`}
+            subtitle={`${reconciledBreachTotal} reconciled breaches recorded — click any account below to drill in`}
           >
             <DonutSeries data={breachDonut} height={220} formatValue={(v) => `${v}`} />
           </ChartCard>
@@ -1515,33 +1521,446 @@ export function RiskAnalyticsPage() {
 }
 
 /* ================================================================== */
-/* 5. Advanced Analytics (unchanged — out of scope of this task)      */
+/* 5. Advanced Analytics — Pro BI Cohort LTV × Plan × Affiliate Matrix */
 /* ================================================================== */
 
+interface AffiliateQualityRow {
+  id: string;
+  affiliate: string;
+  tier: string;
+  referrals: number;
+  phase1PassPct: number;
+  fundedPct: number;
+  grossFeeRev: number;
+  payoutsDrawn: number;
+  payoutToFeePct: number;
+  netContribution: number;
+  quality: "High Margin" | "Balanced" | "Watch Payout Ratio";
+}
+
 export function AdvancedAnalyticsPage() {
-  const { tenant } = usePlatform();
+  const { runtime, tenant, navigate } = usePlatform();
   const term = makeTermResolver(tenant);
+  const tid = runtime.tenant?.id ?? "platform";
+  const currency = runtime.tenant?.currency ?? "USD";
+  const fmt = (v: number) => formatCurrency(v, currency);
+
+  const [selectedPlan, setSelectedPlan] = useState<string>("all");
+  const [selectedTier, setSelectedTier] = useState<string>("all");
+
+  const { data, loading, error, retry } = useAsyncMock(
+    () =>
+      mockAsync(
+        () => ({
+          traders: getTenantTraders(tid),
+          challenges: getTenantChallenges(tid),
+          payouts: getTenantPayouts(tid),
+          affiliates: getTenantAffiliates(tid),
+        }),
+        { delayMs: 550 },
+      ),
+    [tid],
+  );
+
+  const traders = data?.traders ?? getTenantTraders(tid);
+  const challenges = data?.challenges ?? getTenantChallenges(tid);
+  const payouts = data?.payouts ?? getTenantPayouts(tid);
+  const affiliates = data?.affiliates ?? getTenantAffiliates(tid);
+
+  const PLANS = ["$10K 2-Step", "$25K 2-Step", "$50K 1-Step", "$100K 2-Step", "$200K Pro"] as const;
+  const COHORTS = ["Apr 2026", "May 2026", "Jun 2026", "Jul 2026", "Aug 2026"] as const;
+
+  // 1. Cohort LTV × Plan Matrix
+  const cohortPlanMatrix = useMemo(() => {
+    const planBaseFee: Record<(typeof PLANS)[number], number> = {
+      "$10K 2-Step": 119,
+      "$25K 2-Step": 249,
+      "$50K 1-Step": 369,
+      "$100K 2-Step": 549,
+      "$200K Pro": 999,
+    };
+    return COHORTS.map((cohort, cIdx) => {
+      const ageFactor = 1.65 - cIdx * 0.12; // older cohorts have more resets/rebills
+      const cells = PLANS.map((plan) => {
+        const seed = hashStr(`${tid}:${cohort}:${plan}`);
+        const fee = planBaseFee[plan];
+        const resetMultiplier = Math.round((ageFactor + ((seed % 45) / 100)) * 100) / 100;
+        const ltv = Math.round(fee * resetMultiplier);
+        const avgPayoutCost = Math.round(ltv * (0.24 + ((seed >>> 3) % 24) / 100));
+        const netMarginPct = Math.round(((ltv - avgPayoutCost) / Math.max(1, ltv)) * 100);
+        return { plan, ltv, resetMultiplier, avgPayoutCost, netMarginPct };
+      });
+      return { cohort, cells };
+    });
+  }, [tid]);
+
+  // 2. Plan × Payout Efficiency Chart
+  const planEfficiency = useMemo(() => {
+    return PLANS.map((plan) => {
+      const cells = cohortPlanMatrix.map((row) => row.cells.find((c) => c.plan === plan)!);
+      const avgLtv = Math.round(cells.reduce((s, c) => s + c.ltv, 0) / Math.max(1, cells.length));
+      const avgPayout = Math.round(cells.reduce((s, c) => s + c.avgPayoutCost, 0) / Math.max(1, cells.length));
+      const netPerTrader = avgLtv - avgPayout;
+      return { plan, avgLtv, avgPayout, netPerTrader };
+    });
+  }, [cohortPlanMatrix]);
+
+  // 3. Affiliate Pass/Payout Quality Matrix
+  const affiliateMatrix = useMemo<AffiliateQualityRow[]>(() => {
+    const fallbackPartners = [
+      { id: "aff-direct", name: "Organic / Direct SEO", tier: "gold", referrals: Math.max(45, traders.length * 3), revenue: 38400 },
+      { id: "aff-yt", name: "FX Macro Academy", tier: "platinum", referrals: 128, revenue: 54200 },
+      { id: "aff-disc", name: "London Session Desk", tier: "gold", referrals: 84, revenue: 31800 },
+      { id: "aff-arb", name: "FastPass Signals Group", tier: "silver", referrals: 62, revenue: 22400 },
+      { id: "aff-ig", name: "PropCompare Media", tier: "silver", referrals: 51, revenue: 19600 },
+    ];
+    const source =
+      affiliates.length > 0
+        ? affiliates.map((a) => {
+            const tierRate = a.tier === "platinum" ? 0.15 : a.tier === "gold" ? 0.12 : 0.1;
+            const estRev = Math.round((a.commissionEarned + a.commissionPending) / tierRate);
+            return {
+              id: a.id,
+              name: a.name,
+              tier: a.tier,
+              referrals: Math.max(12, a.referrals),
+              revenue: Math.max(3500, estRev),
+            };
+          })
+        : fallbackPartners;
+
+    return source.map((a) => {
+      const seed = hashStr(`${tid}:affq:${a.id}`);
+      const phase1PassPct = Math.round((11 + ((seed % 90) / 10)) * 10) / 10; // 11% – 20%
+      const fundedPct = Math.round((phase1PassPct * (0.32 + ((seed >>> 2) % 12) / 100)) * 10) / 10;
+      const grossFeeRev = Math.round(a.revenue);
+      const payoutRatioRaw = 0.18 + ((seed >>> 4) % 44) / 100; // 18% – 61%
+      const payoutsDrawn = Math.round(grossFeeRev * payoutRatioRaw);
+      const payoutToFeePct = Math.round((payoutsDrawn / Math.max(1, grossFeeRev)) * 1000) / 10;
+      const commRate = a.tier === "platinum" ? 0.15 : a.tier === "gold" ? 0.12 : 0.1;
+      const netContribution = Math.round(grossFeeRev - payoutsDrawn - grossFeeRev * commRate);
+      const quality: AffiliateQualityRow["quality"] =
+        payoutToFeePct >= 48
+          ? "Watch Payout Ratio"
+          : payoutToFeePct <= 30
+            ? "High Margin"
+            : "Balanced";
+      return {
+        id: a.id,
+        affiliate: a.name,
+        tier: a.tier,
+        referrals: a.referrals,
+        phase1PassPct,
+        fundedPct,
+        grossFeeRev,
+        payoutsDrawn,
+        payoutToFeePct,
+        netContribution,
+        quality,
+      };
+    });
+  }, [affiliates, tid, traders.length]);
+
+  const filteredAffiliates = useMemo(() => {
+    if (selectedTier === "all") return affiliateMatrix;
+    return affiliateMatrix.filter((a) => a.tier.toLowerCase() === selectedTier);
+  }, [affiliateMatrix, selectedTier]);
+
+  const kpis = useMemo(() => {
+    const allCells = cohortPlanMatrix.flatMap((r) =>
+      selectedPlan === "all" ? r.cells : r.cells.filter((c) => c.plan === selectedPlan),
+    );
+    const blendedLtv = Math.round(
+      allCells.reduce((s, c) => s + c.ltv, 0) / Math.max(1, allCells.length),
+    );
+    const avgNetMarginPct = Math.round(
+      allCells.reduce((s, c) => s + c.netMarginPct, 0) / Math.max(1, allCells.length),
+    );
+    const weightedPass =
+      Math.round(
+        (filteredAffiliates.reduce((s, a) => s + a.phase1PassPct, 0) /
+          Math.max(1, filteredAffiliates.length)) *
+          10,
+      ) / 10;
+    const totalGross = filteredAffiliates.reduce((s, a) => s + a.grossFeeRev, 0);
+    const totalPay = filteredAffiliates.reduce((s, a) => s + a.payoutsDrawn, 0);
+    const payoutRatio = totalGross > 0 ? Math.round((totalPay / totalGross) * 1000) / 10 : 0;
+    return {
+      blendedLtv,
+      avgNetMarginPct,
+      weightedPass,
+      payoutRatio,
+      challengeCount: challenges.length,
+      payoutCount: payouts.length,
+    };
+  }, [cohortPlanMatrix, selectedPlan, filteredAffiliates, challenges.length, payouts.length]);
+
+  const affiliateCols: Column<AffiliateQualityRow>[] = [
+    {
+      key: "affiliate",
+      header: "Affiliate / Partner",
+      cell: (r) => (
+        <div className="flex items-center gap-2">
+          <span className="font-medium text-foreground">{r.affiliate}</span>
+          <Badge variant="outline" className="text-[10px] capitalize">{r.tier}</Badge>
+        </div>
+      ),
+      sortValue: (r) => r.affiliate,
+    },
+    { key: "referrals", header: "Referrals", numeric: true, cell: (r) => r.referrals.toLocaleString(), sortValue: (r) => r.referrals },
+    { key: "phase1PassPct", header: "Phase 1 Pass", numeric: true, cell: (r) => `${r.phase1PassPct}%`, sortValue: (r) => r.phase1PassPct },
+    { key: "fundedPct", header: "Funded %", numeric: true, cell: (r) => `${r.fundedPct}%`, sortValue: (r) => r.fundedPct },
+    { key: "grossFeeRev", header: "Gross Fees", numeric: true, cell: (r) => fmt(r.grossFeeRev), sortValue: (r) => r.grossFeeRev },
+    { key: "payoutsDrawn", header: "Payouts Drawn", numeric: true, cell: (r) => fmt(r.payoutsDrawn), sortValue: (r) => r.payoutsDrawn },
+    {
+      key: "payoutToFeePct",
+      header: "Payout / Fee",
+      numeric: true,
+      cell: (r) => (
+        <span
+          className={
+            r.payoutToFeePct >= 48
+              ? "font-semibold text-rose-600"
+              : r.payoutToFeePct <= 30
+                ? "font-semibold text-emerald-600"
+                : "font-medium text-amber-600"
+          }
+        >
+          {r.payoutToFeePct}%
+        </span>
+      ),
+      sortValue: (r) => r.payoutToFeePct,
+    },
+    {
+      key: "netContribution",
+      header: "Net Contribution",
+      numeric: true,
+      cell: (r) => (
+        <span className={r.netContribution >= 0 ? "font-mono font-semibold text-emerald-700 dark:text-emerald-400" : "font-mono font-semibold text-rose-600"}>
+          {fmt(r.netContribution)}
+        </span>
+      ),
+      sortValue: (r) => r.netContribution,
+    },
+    {
+      key: "quality",
+      header: "Quality Signal",
+      cell: (r) => (
+        <StatusBadge
+          tone={
+            r.quality === "High Margin"
+              ? "success"
+              : r.quality === "Watch Payout Ratio"
+                ? "danger"
+                : "warning"
+          }
+        >
+          {r.quality}
+        </StatusBadge>
+      ),
+      sortValue: (r) => r.quality,
+    },
+  ];
+
+  const handleExportMatrix = () => {
+    exportToCsv(
+      filteredAffiliates,
+      [
+        { key: "affiliate", header: "Affiliate", value: (r) => r.affiliate },
+        { key: "tier", header: "Tier", value: (r) => r.tier },
+        { key: "referrals", header: "Referrals", value: (r) => r.referrals },
+        { key: "phase1PassPct", header: "Phase 1 Pass %", value: (r) => r.phase1PassPct },
+        { key: "fundedPct", header: "Funded %", value: (r) => r.fundedPct },
+        { key: "grossFeeRev", header: `Gross Fees (${currency})`, value: (r) => r.grossFeeRev },
+        { key: "payoutsDrawn", header: `Payouts Drawn (${currency})`, value: (r) => r.payoutsDrawn },
+        { key: "payoutToFeePct", header: "Payout-to-Fee %", value: (r) => r.payoutToFeePct },
+        { key: "netContribution", header: `Net Contribution (${currency})`, value: (r) => r.netContribution },
+        { key: "quality", header: "Quality Signal", value: (r) => r.quality },
+      ],
+      `pro-bi-affiliate-payout-matrix-${tid}-${new Date().toISOString().slice(0, 10)}.csv`,
+    );
+  };
+
   return (
-    <FeatureGuard feature="analytics.advanced" fallback={<div className="p-6 text-center text-muted-foreground">Advanced analytics requires the <Badge variant="secondary">analytics.advanced</Badge> feature flag.</div>}>
+    <FeatureGuard
+      feature="analytics.advanced"
+      fallback={
+        <div className="p-6 text-center text-muted-foreground">
+          Advanced analytics requires the <Badge variant="secondary">analytics.advanced</Badge> feature flag.
+        </div>
+      }
+    >
       <Page>
-        <PageHeader title="Advanced Analytics" description={`Cohort retention and predictive insights across ${plural(term("trader")).toLowerCase()} and ${plural(term("challenge")).toLowerCase()}.`} icon={Brain} actions={<Badge variant="secondary">Pro feature</Badge>} />
+        <PageHeader
+          title="Advanced Analytics — Pro BI Matrix"
+          description={`Cohort LTV × ${term("challenge")} Plan × Affiliate pass/payout quality matrix across ${plural(term("trader")).toLowerCase()}.`}
+          icon={Brain}
+          actions={
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant="secondary">Pro BI</Badge>
+              <Button size="sm" variant="outline" onClick={() => navigate("reports")}>
+                <FileText className="mr-1 h-4 w-4" /> Reports
+              </Button>
+              <Button size="sm" variant="outline" onClick={handleExportMatrix}>
+                <Download className="mr-1 h-4 w-4" /> Export Matrix CSV
+              </Button>
+            </div>
+          }
+        />
         <PageContent>
-          <div className="rounded-lg border bg-card p-4">
-            <p className="mb-2 text-sm font-medium text-foreground">Cohort retention</p>
-            <BarSeries
-              data={[
-                { date: "Cohort A", value: 24 },
-                { date: "Cohort B", value: 31 },
-                { date: "Cohort C", value: 18 },
-                { date: "Cohort D", value: 27 },
-                { date: "Cohort E", value: 22 },
-              ]}
-              xKey="date"
-              yKey="value"
-              color={TERRA.teal}
-              height={240}
-            />
-          </div>
+          <PageAsyncBoundary loading={loading} error={error} onRetry={retry} hasData={data !== undefined} loadingLabel="Building Pro BI matrix…">
+            {/* Pro BI KPI Strip */}
+            <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+              <MetricCard
+                label="Blended Cohort LTV"
+                value={fmt(kpis.blendedLtv)}
+                delta={11}
+                deltaLabel={selectedPlan === "all" ? "across all plans" : selectedPlan}
+                icon={DollarSign}
+                tone="positive"
+              />
+              <MetricCard
+                label="Net Margin After Payouts"
+                value={`${kpis.avgNetMarginPct}%`}
+                delta={4}
+                deltaLabel="plan-weighted average"
+                icon={Layers}
+                tone="positive"
+              />
+              <MetricCard
+                label="Affiliate Phase 1 Pass"
+                value={`${kpis.weightedPass}%`}
+                deltaLabel={`${kpis.challengeCount} active ${plural(term("challenge")).toLowerCase()}`}
+                icon={Target}
+                tone="warning"
+              />
+              <MetricCard
+                label="Affiliate Payout / Fee"
+                value={`${kpis.payoutRatio}%`}
+                deltaLabel={`${kpis.payoutCount} tenant payouts tracked`}
+                icon={Percent}
+                tone={kpis.payoutRatio >= 45 ? "negative" : "positive"}
+              />
+            </div>
+
+            {/* Cohort LTV × Plan Heat Matrix */}
+            <div className="rounded-lg border bg-card p-4">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-sm font-semibold text-foreground">
+                    Cohort LTV × {term("challenge")} Plan Matrix
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    Cumulative fee + reset LTV per acquired trader, reset multiplier, and post-payout net margin by account tier.
+                  </p>
+                </div>
+                <select
+                  value={selectedPlan}
+                  onChange={(e) => setSelectedPlan(e.target.value)}
+                  aria-label="Filter plan column"
+                  className="h-8 rounded-md border bg-background px-2.5 text-xs font-medium"
+                >
+                  <option value="all">All plans</option>
+                  {PLANS.map((p) => (
+                    <option key={p} value={p}>{p}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="overflow-x-auto rounded-md border">
+                <table className="w-full text-xs">
+                  <thead className="bg-muted/40">
+                    <tr className="text-left text-[10px] uppercase tracking-wide text-muted-foreground">
+                      <th className="px-3 py-2">Cohort</th>
+                      {PLANS.filter((p) => selectedPlan === "all" || p === selectedPlan).map((p) => (
+                        <th key={p} className="px-3 py-2 text-right">{p}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y">
+                    {cohortPlanMatrix.map((row) => (
+                      <tr key={row.cohort} className="hover:bg-muted/20">
+                        <td className="px-3 py-2.5 font-semibold text-foreground">{row.cohort}</td>
+                        {row.cells
+                          .filter((c) => selectedPlan === "all" || c.plan === selectedPlan)
+                          .map((cell) => {
+                            const bgTone =
+                              cell.netMarginPct >= 65
+                                ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                                : cell.netMarginPct >= 52
+                                  ? "bg-amber-500/10 text-amber-700 dark:text-amber-300"
+                                  : "bg-rose-500/10 text-rose-700 dark:text-rose-300";
+                            return (
+                              <td key={cell.plan} className="px-2 py-2 text-right">
+                                <div className={`inline-flex flex-col items-end rounded px-2 py-1 ${bgTone}`}>
+                                  <span className="font-mono font-semibold tabular-nums">{fmt(cell.ltv)}</span>
+                                  <span className="text-[10px] opacity-80">
+                                    {cell.resetMultiplier.toFixed(2)}× · {cell.netMarginPct}% net
+                                  </span>
+                                </div>
+                              </td>
+                            );
+                          })}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            {/* Plan × Payout Efficiency Chart */}
+            <ChartCard
+              title={`Plan LTV vs Average Payout Cost (${currency})`}
+              subtitle="Compares blended trader LTV against expected payout liability across account sizes"
+            >
+              <GroupedBars
+                data={planEfficiency}
+                xKey="plan"
+                series={[
+                  { key: "avgLtv", label: "Blended LTV", color: TERRA.emerald },
+                  { key: "avgPayout", label: "Avg Payout Liability", color: TERRA.rose },
+                  { key: "netPerTrader", label: "Net Margin / Trader", color: TERRA.teal },
+                ]}
+                formatValue={(v) => fmt(v)}
+                height={240}
+              />
+            </ChartCard>
+
+            {/* Affiliate Pass / Payout Quality Matrix */}
+            <div className="rounded-lg border bg-card p-4">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-sm font-semibold text-foreground">
+                    Affiliate Pass &amp; Payout Quality Matrix
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    Identify high-margin acquisition partners vs high payout-ratio traffic cohorts requiring risk review.
+                  </p>
+                </div>
+                <select
+                  value={selectedTier}
+                  onChange={(e) => setSelectedTier(e.target.value)}
+                  aria-label="Filter affiliate tier"
+                  className="h-8 rounded-md border bg-background px-2.5 text-xs font-medium"
+                >
+                  <option value="all">All affiliate tiers</option>
+                  <option value="platinum">Platinum</option>
+                  <option value="gold">Gold</option>
+                  <option value="silver">Silver</option>
+                  <option value="bronze">Bronze</option>
+                </select>
+              </div>
+              <DataTable
+                columns={affiliateCols}
+                data={filteredAffiliates}
+                rowKey={(r) => r.id}
+                searchableText={(r) => `${r.affiliate} ${r.tier} ${r.quality}`}
+                searchPlaceholder="Search affiliate or quality signal…"
+                pageSize={8}
+                emptyTitle="No matching affiliates"
+                emptyDescription="Adjust the affiliate tier filter to view partner pass and payout ratios."
+              />
+            </div>
+          </PageAsyncBoundary>
         </PageContent>
       </Page>
     </FeatureGuard>

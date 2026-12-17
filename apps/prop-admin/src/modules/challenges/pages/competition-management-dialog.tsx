@@ -50,6 +50,10 @@ import {
   type Competition,
   type OperatorPrizeTier,
 } from "@/lib/competitions-operator-store";
+import { usePlatform } from "@/lib/platform/platform-context";
+import { getTenantBreaches, getTenantKyc, getTenantTraders } from "@/lib/platform/mock-data";
+import { effectiveKycStatus } from "@/modules/kyc/kyc-store";
+import { effectiveBreachStatus } from "@/modules/risk/breach-store";
 
 /* ------------------------------------------------------------------ */
 /* Prize tier rows (string state — inputs)                             */
@@ -299,6 +303,10 @@ export function CompetitionEditorDialog({ open, onOpenChange, initial, nextId, o
   const [first, setFirst] = useState(initial?.split.first ?? 50);
   const [second, setSecond] = useState(initial?.split.second ?? 30);
   const [third, setThird] = useState(initial?.split.third ?? 20);
+  const [maxDailyLossPct, setMaxDailyLossPct] = useState("5");
+  const [maxOverallDdPct, setMaxOverallDdPct] = useState("10");
+  const [minQualifyingTrades, setMinQualifyingTrades] = useState("10");
+  const [minConsistencyScore, setMinConsistencyScore] = useState("70");
   const [rulesText, setRulesText] = useState((initial?.rules ?? []).join("\n"));
   // Prize tiers: rows are strings (inputs). `tiersDirty` false = derive
   // live from the pool/split/places below; true = operator-authored rows.
@@ -416,6 +424,14 @@ export function CompetitionEditorDialog({ open, onOpenChange, initial, nextId, o
 
   const save = () => {
     if (!valid) return;
+    const structuredRules = [
+      Number(maxDailyLossPct) > 0 ? `Max daily loss ${maxDailyLossPct}%` : "",
+      Number(maxOverallDdPct) > 0 ? `Max overall drawdown ${maxOverallDdPct}%` : "",
+      Number(minQualifyingTrades) > 0 ? `Minimum ${minQualifyingTrades} trades to qualify` : "",
+      Number(minConsistencyScore) > 0 ? `Consistency score ≥ ${minConsistencyScore}%` : "",
+    ].filter(Boolean);
+    const manualRules = rulesText.split("\n").map((r) => r.trim()).filter(Boolean);
+    const mergedRules = Array.from(new Set([...structuredRules, ...manualRules]));
     onSave({
       id: initial?.id ?? nextId,
       name: name.trim(),
@@ -438,7 +454,7 @@ export function CompetitionEditorDialog({ open, onOpenChange, initial, nextId, o
       prizeSettlement: initial?.prizeSettlement,
       startDate,
       endDate,
-      rules: rulesText.split("\n").map((r) => r.trim()).filter(Boolean),
+      rules: mergedRules,
       registrationOpen: initial?.registrationOpen ?? true,
       paused: initial?.paused ?? false,
       winnersAnnounced: initial?.winnersAnnounced ?? false,
@@ -743,9 +759,29 @@ export function CompetitionEditorDialog({ open, onOpenChange, initial, nextId, o
                 )}
               </div>
 
+              {/* Structured Risk Parameters */}
+              <div className="grid grid-cols-2 gap-3 rounded-lg border bg-muted/20 p-3 sm:grid-cols-4">
+                <div className="space-y-1">
+                  <Label htmlFor="comp-daily-dd" className="text-[11px] font-semibold">Max Daily DD %</Label>
+                  <Input id="comp-daily-dd" type="number" min={1} max={25} value={maxDailyLossPct} onChange={(e) => setMaxDailyLossPct(e.target.value)} className="h-8 text-xs font-mono" />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="comp-overall-dd" className="text-[11px] font-semibold">Max Overall DD %</Label>
+                  <Input id="comp-overall-dd" type="number" min={1} max={50} value={maxOverallDdPct} onChange={(e) => setMaxOverallDdPct(e.target.value)} className="h-8 text-xs font-mono" />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="comp-min-trades" className="text-[11px] font-semibold">Min Trades</Label>
+                  <Input id="comp-min-trades" type="number" min={0} max={200} value={minQualifyingTrades} onChange={(e) => setMinQualifyingTrades(e.target.value)} className="h-8 text-xs font-mono" />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="comp-consistency" className="text-[11px] font-semibold">Min Consistency %</Label>
+                  <Input id="comp-consistency" type="number" min={0} max={100} value={minConsistencyScore} onChange={(e) => setMinConsistencyScore(e.target.value)} className="h-8 text-xs font-mono" />
+                </div>
+              </div>
+
               <div className="space-y-1.5">
                 <Label className="text-xs font-semibold" htmlFor="comp-rules">
-                  Risk &amp; Qualification Rules (one per line)
+                  Additional Qualification Rules (one per line)
                 </Label>
                 <Textarea
                   id="comp-rules"
@@ -909,24 +945,51 @@ interface EnrollmentProps {
 }
 
 export function CompetitionEnrollmentDialog({ open, onOpenChange, competition, onDecide, onEnroll }: EnrollmentProps) {
+  const { runtime } = usePlatform();
+  const tid = runtime.tenant?.id ?? "platform";
+  const tenantTraders = useMemo(() => getTenantTraders(tid), [tid]);
+  const tenantKyc = useMemo(() => getTenantKyc(tid), [tid]);
+  const tenantBreaches = useMemo(() => getTenantBreaches(tid), [tid]);
+
+  const checkEligibility = useMemo(() => {
+    const byName = new Map(tenantTraders.map((t) => [t.name.toLowerCase(), t]));
+    return (traderName: string): { eligible: boolean; note: string } => {
+      const tr = byName.get(traderName.toLowerCase());
+      if (tr) {
+        const openBreaches = tenantBreaches.filter(
+          (b) => b.traderId === tr.id && effectiveBreachStatus(b) === "open",
+        ).length;
+        if (openBreaches > 0 || tr.status === "breached" || tr.status === "suspended") {
+          return { eligible: false, note: `${openBreaches > 0 ? `${openBreaches} open breach(es)` : `Account ${tr.status}`} — risk review required` };
+        }
+        const kyc = tenantKyc.find((k) => k.traderId === tr.id);
+        const kycSt = kyc ? effectiveKycStatus(kyc) : "approved";
+        if (kycSt !== "approved") {
+          return { eligible: false, note: `KYC status is ${kycSt} — verify before enrollment` };
+        }
+        return { eligible: true, note: `KYC verified · ${tr.challengePhase ?? "active"} trader (${tr.country})` };
+      }
+      return ELIGIBILITY[traderName] ?? { eligible: true, note: "Verified tenant trader" };
+    };
+  }, [tenantTraders, tenantKyc, tenantBreaches]);
+
   const pending = competition.entrants.filter((e) => e.status === "pending");
   const approved = competition.entrants.filter((e) => e.status === "approved");
   const rejected = competition.entrants.filter((e) => e.status === "rejected");
   const [pick, setPick] = useState("");
-  // Eligibility lens for the pending queue (audit: filter by trader
-  // eligibility criteria) — deterministic from the ELIGIBILITY map.
   const [eligFilter, setEligFilter] = useState<"all" | "eligible" | "needs-review">("all");
+  const eligiblePending = pending.filter((e) => checkEligibility(e.trader).eligible);
   const pendingVisible = pending.filter((e) => {
-    const eligible = ELIGIBILITY[e.trader]?.eligible ?? true;
+    const eligible = checkEligibility(e.trader).eligible;
     if (eligFilter === "eligible") return eligible;
     if (eligFilter === "needs-review") return !eligible;
     return true;
   });
 
-  const candidates = useMemo(
-    () => TRADER_POOL.filter((t) => !competition.entrants.some((e) => e.trader === t)),
-    [competition.entrants],
-  );
+  const candidates = useMemo(() => {
+    const pool = tenantTraders.length > 0 ? tenantTraders.map((t) => t.name) : TRADER_POOL;
+    return pool.filter((t) => !competition.entrants.some((e) => e.trader === t));
+  }, [tenantTraders, competition.entrants]);
 
   const enrollable = competition.status === "upcoming" && competition.registrationOpen && !competition.paused;
 
@@ -982,7 +1045,19 @@ export function CompetitionEnrollmentDialog({ open, onOpenChange, competition, o
                 Pending requests ({pending.length})
               </p>
               {pending.length > 0 && (
-                <div className="flex items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {eligiblePending.length > 0 ? (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      className="h-7 px-2 text-[11px]"
+                      onClick={() => {
+                        eligiblePending.forEach((e) => onDecide(e.id, "approved"));
+                      }}
+                    >
+                      <Check className="mr-1 h-3 w-3" /> Approve All Eligible ({eligiblePending.length})
+                    </Button>
+                  ) : null}
                   <label className="text-[10px] font-semibold text-muted-foreground" htmlFor="elig-filter">
                     Eligibility
                   </label>
@@ -994,10 +1069,10 @@ export function CompetitionEnrollmentDialog({ open, onOpenChange, competition, o
                   >
                     <option value="all">All ({pending.length})</option>
                     <option value="eligible">
-                      Eligible ({pending.filter((e) => ELIGIBILITY[e.trader]?.eligible ?? true).length})
+                      Eligible ({eligiblePending.length})
                     </option>
                     <option value="needs-review">
-                      Needs review ({pending.filter((e) => !(ELIGIBILITY[e.trader]?.eligible ?? true)).length})
+                      Needs review ({pending.length - eligiblePending.length})
                     </option>
                   </select>
                 </div>
@@ -1012,7 +1087,7 @@ export function CompetitionEnrollmentDialog({ open, onOpenChange, competition, o
             ) : (
               <div className="space-y-1">
                 {pendingVisible.map((e) => {
-                  const elig = ELIGIBILITY[e.trader] ?? { eligible: true, note: "No eligibility record on file" };
+                  const elig = checkEligibility(e.trader);
                   return (
                     <div
                       key={e.id}

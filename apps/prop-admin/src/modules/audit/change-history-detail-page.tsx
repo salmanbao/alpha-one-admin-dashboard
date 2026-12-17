@@ -30,11 +30,43 @@ import {
 } from "@/components/ui/breadcrumb";
 import { useState } from "react";
 import { DestructiveActionDialog } from "@/components/platform/destructive-action-dialog";
-import { ArrowRight, ChevronRight, History, ShieldAlert } from "lucide-react";
+import { recordAudit } from "@/lib/audit";
+import { ArrowRight, ChevronRight, History, ShieldAlert, CheckCircle2 } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 
+interface RollbackReceipt {
+  rolledBackAt: string;
+  reason: string;
+  actor: string;
+}
+
+function readRollbackReceipts(): Record<string, RollbackReceipt> {
+  if (typeof window === "undefined") return {};
+  try {
+    const raw = window.localStorage.getItem("pfaas:demo:change-rollbacks-v1");
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" ? (parsed as Record<string, RollbackReceipt>) : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveRollbackReceipt(changeId: string, receipt: RollbackReceipt): void {
+  if (typeof window === "undefined") return;
+  try {
+    const current = readRollbackReceipts();
+    window.localStorage.setItem(
+      "pfaas:demo:change-rollbacks-v1",
+      JSON.stringify({ ...current, [changeId]: receipt }),
+    );
+  } catch {
+    // ignore storage errors
+  }
+}
+
 export function ChangeHistoryDetailPage() {
-  const { router, navigate, runtime } = usePlatform();
+  const { router, navigate, runtime, user } = usePlatform();
   const tid = runtime.tenant?.id ?? "platform";
 
   const entry = getChangeHistoryEntry(router.params.id ?? "", tid);
@@ -42,6 +74,10 @@ export function ChangeHistoryDetailPage() {
   // Audit finding #11 — rollback confirms through the shared
   // DestructiveActionDialog (warning, consequence, required reason).
   const [rollbackOpen, setRollbackOpen] = useState(false);
+  const [rollbackReceipts, setRollbackReceipts] = useState<Record<string, RollbackReceipt>>(() =>
+    readRollbackReceipts(),
+  );
+  const existingRollback = entry ? rollbackReceipts[entry.id] : undefined;
 
   if (!entry) {
     return (
@@ -100,8 +136,14 @@ export function ChangeHistoryDetailPage() {
                 <p className="mt-0.5 text-sm text-muted-foreground">
                   Full context for this configuration change.
                 </p>
-                <div className="mt-2">
+                <div className="mt-2 flex flex-wrap items-center gap-2">
                   <Badge variant="outline" className="font-mono text-[10px]">{entry.id}</Badge>
+                  {existingRollback ? (
+                    <Badge className="gap-1 bg-amber-500/15 text-[10px] text-amber-800 hover:bg-amber-500/20 dark:text-amber-300">
+                      <CheckCircle2 className="h-3 w-3" />
+                      Rolled Back
+                    </Badge>
+                  ) : null}
                 </div>
               </div>
             </div>
@@ -148,14 +190,25 @@ export function ChangeHistoryDetailPage() {
                 </div>
               </div>
             </div>
+            {existingRollback ? (
+              <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-900 dark:text-amber-200">
+                <p className="font-semibold">
+                  Rolled back to &ldquo;{entry.oldValue}&rdquo; by {existingRollback.actor}
+                </p>
+                <p className="mt-0.5 text-[11px] opacity-90">
+                  {new Date(existingRollback.rolledBackAt).toLocaleString()} · Reason: {existingRollback.reason}
+                </p>
+              </div>
+            ) : null}
             <div className="flex items-center gap-2">
               <Button
                 size="sm"
                 variant="outline"
                 className="flex-1"
+                disabled={Boolean(existingRollback)}
                 onClick={() => setRollbackOpen(true)}
               >
-                Roll back to old value
+                {existingRollback ? "Already Rolled Back" : "Roll back to old value"}
               </Button>
             </div>
           </div>
@@ -168,11 +221,26 @@ export function ChangeHistoryDetailPage() {
         open={rollbackOpen}
         onOpenChange={setRollbackOpen}
         onConfirm={(reason) => {
-          toast({
-            title: "Rollback queued",
-            description: `Reverting ${entry.field} to ${entry.oldValue} — ${reason}`,
+          const receipt: RollbackReceipt = {
+            rolledBackAt: new Date().toISOString(),
+            reason,
+            actor: user?.name ?? "Prop Admin",
+          };
+          saveRollbackReceipt(entry.id, receipt);
+          setRollbackReceipts((prev) => ({ ...prev, [entry.id]: receipt }));
+          recordAudit({
+            action: "Rolled back configuration change",
+            entity: entry.entityType,
+            entityId: entry.entityId,
+            module: "audit",
+            summary: `Reverted ${entry.field} (${entry.newValue} → ${entry.oldValue}) · Change ${entry.id} · Reason: ${reason}`,
+            severity: "warning",
           });
-          close();
+          toast({
+            title: "Rollback applied & audited",
+            description: `Reverted ${entry.field} to ${entry.oldValue} and recorded in the audit log.`,
+          });
+          setRollbackOpen(false);
         }}
         title="Roll back this change?"
         consequence="This change will be rolled back to the previous state. Any dependent configurations may be affected. This action is logged in the audit trail."

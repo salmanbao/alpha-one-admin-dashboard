@@ -16,13 +16,17 @@
  * (audit finding #11 — one standardized pattern everywhere).
  */
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { makeTermResolver } from "@/lib/platform/terminology";
+import { recordAudit } from "@/lib/audit";
 import {
   getInvoice,
   invoiceStatusTone,
   fmtDate,
+  printInvoiceHtml,
+  updatePersistedInvoice,
+  useInvoicesVersion,
   type Invoice,
 } from "@/modules/accounting/pages/accounting-invoices-page";
 import { Page, PageContent } from "@/components/platform/page";
@@ -42,8 +46,8 @@ import { toast } from "@/hooks/use-toast";
 import {
   ArrowRight,
   ChevronRight,
-  Download,
   FileText,
+  Printer,
   Send,
   CheckCircle2,
   XCircle,
@@ -55,8 +59,12 @@ export function AccountingInvoiceDetailPage() {
   const term = makeTermResolver(tenant);
   const currency = runtime.tenant?.currency ?? "USD";
   const brandName = tenant?.branding?.name ?? "Platform";
+  const storeV = useInvoicesVersion();
 
-  const invoice = getInvoice(router.params.id ?? "");
+  const invoice = useMemo(() => {
+    void storeV;
+    return getInvoice(router.params.id ?? "");
+  }, [router.params.id, storeV]);
   const [cancelTarget, setCancelTarget] = useState<Invoice | null>(null);
 
   const close = () => navigate("accounting-invoices");
@@ -81,27 +89,65 @@ export function AccountingInvoiceDetailPage() {
     );
   }
 
-  // ----- Contextual §22 actions (demo toasts — same as the list's) -----
+  // ----- Contextual §22 actions (persisted to pfaas:demo:accounting-invoices & audited) -----
   function handleSend(inv: Invoice) {
+    updatePersistedInvoice(inv.id, (cur) => ({ ...cur, status: "sent" }));
+    recordAudit({
+      action: "Sent invoice",
+      entity: "invoice",
+      entityId: inv.id,
+      summary: `Sent ${inv.id} (${formatCurrency(inv.total, currency)}) to ${inv.email}.`,
+      module: "accounting",
+    });
     toast({
       title: "Invoice sent",
-      description: `${inv.id} emailed to ${inv.email} (demo).`,
+      description: `${inv.id} emailed to ${inv.email} and marked Sent.`,
     });
   }
   function handleMarkPaid(inv: Invoice) {
+    const paidAt = new Date().toISOString().slice(0, 10);
+    updatePersistedInvoice(inv.id, (cur) => ({ ...cur, status: "paid", paidAt }));
+    recordAudit({
+      action: "Marked invoice paid",
+      entity: "invoice",
+      entityId: inv.id,
+      summary: `Marked ${inv.id} (${formatCurrency(inv.total, currency)}) paid on ${paidAt}.`,
+      module: "accounting",
+    });
     toast({
       title: "Marked as paid",
-      description: `${inv.id} — ${formatCurrency(inv.total, currency)} received (demo).`,
+      description: `${inv.id} — ${formatCurrency(inv.total, currency)} recorded as Paid.`,
     });
   }
-  function handleDownloadPdf(inv: Invoice) {
+  function handlePrintPdf(inv: Invoice) {
+    printInvoiceHtml(inv, currency, brandName);
+    recordAudit({
+      action: "Printed / exported invoice PDF",
+      entity: "invoice",
+      entityId: inv.id,
+      summary: `Opened printable PDF statement for ${inv.id}.`,
+      module: "accounting",
+    });
     toast({
-      title: "Generating PDF",
-      description: `${inv.id} download will start shortly (demo).`,
+      title: "Printable invoice ready",
+      description: `Opened formatted PDF / print view for ${inv.id}.`,
     });
   }
   function confirmCancel(reason: string) {
     if (!cancelTarget) return;
+    updatePersistedInvoice(cancelTarget.id, (cur) => ({
+      ...cur,
+      status: "cancelled",
+      notes: `Voided: ${reason}`,
+    }));
+    recordAudit({
+      action: "Voided invoice",
+      entity: "invoice",
+      entityId: cancelTarget.id,
+      summary: `Voided ${cancelTarget.id}: ${reason}`,
+      severity: "warning",
+      module: "accounting",
+    });
     toast({
       title: "Invoice cancelled",
       description: `${cancelTarget.id} has been voided — ${reason}`,
@@ -234,9 +280,9 @@ export function AccountingInvoiceDetailPage() {
             ) : null}
 
             {/* Footer actions — §22 contextual actions where the decision happens */}
-            <div className="flex flex-row flex-wrap gap-2 border-t pt-4">
-              <Button size="sm" variant="outline" onClick={() => handleDownloadPdf(invoice)}>
-                <Download className="mr-1 h-4 w-4" /> Download PDF
+            <div className="flex flex-row flex-wrap gap-2 border-t pt-4 print:hidden">
+              <Button size="sm" variant="outline" onClick={() => handlePrintPdf(invoice)}>
+                <Printer className="mr-1 h-4 w-4" /> Print / PDF
               </Button>
               {(invoice.status === "draft" || invoice.status === "sent") && (
                 <Button size="sm" variant="outline" onClick={() => handleSend(invoice)}>

@@ -38,8 +38,9 @@ import {
   PageContent,
   MetricCard,
 } from "@/components/platform/page";
-import { formatCurrency, formatCompact } from "@/components/platform/status";
+import { formatCurrency } from "@/components/platform/status";
 import { ExplainableStateBadge } from "@/components/platform/state-explanations";
+import { useDetailOverlay } from "@/components/platform/detail-overlay";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -75,6 +76,8 @@ import {
   applyPayoutDecision,
   effectivePayoutStatus,
   payoutAmlBlock,
+  payoutBlacklistBlock,
+  payoutPendingChecker,
   usePayoutVersion,
 } from "@/modules/payouts/payout-store";
 import { payoutFraudBlock } from "@/lib/payout-fraud-store";
@@ -220,8 +223,10 @@ function countryForPayout(p: Payout, traderCountry?: string): string {
 
 export function EnhancedWithdrawalsPage() {
   const { runtime, user, pushNotification } = usePlatform();
+  const { openPanel } = useDetailOverlay();
   const tid = runtime.tenant?.id ?? "platform";
   const currency = runtime.tenant?.currency ?? "USD";
+  const operatorName = user?.name ?? "Operator";
   // In-page guard — batch approve/reject are payout decisions; a trader
   // viewing their own withdrawals (or any user without payout.approve)
   // sees the buttons disabled rather than acting on their own request.
@@ -234,11 +239,14 @@ export function EnhancedWithdrawalsPage() {
   // Payouts page, dashboard widget, or this Enhanced Withdrawals page
   // all reflect instantly — Round 3 wired the other surfaces; Round 4
   // closes the loop here so two payout surfaces never diverge.
-  usePayoutVersion();
-  const payouts = useMemo(
-    () => (trader ? getTraderPayouts(trader.id) : getTenantPayouts(tid)).map((p) => ({ ...p, status: effectivePayoutStatus(p) })),
-    [tid, trader],
-  );
+  const payoutV = usePayoutVersion();
+  const payouts = useMemo(() => {
+    void payoutV;
+    return (trader ? getTraderPayouts(trader.id) : getTenantPayouts(tid)).map((p) => ({
+      ...p,
+      status: effectivePayoutStatus(p),
+    }));
+  }, [tid, trader, payoutV]);
   const traders = useMemo(() => getTenantTraders(tid), [tid]);
   const kyc = useMemo(() => getTenantKyc(tid), [tid]);
 
@@ -427,15 +435,18 @@ export function EnhancedWithdrawalsPage() {
     );
   };
 
-  // Selection helpers
+  // Selection helpers — only pending payouts are selectable for batch approve/reject.
+  const pendingSorted = useMemo(() => sorted.filter((p) => p.status === "pending"), [sorted]);
   const toggleAll = () => {
-    if (selected.size === sorted.length) {
+    if (pendingSorted.length > 0 && pendingSorted.every((p) => selected.has(p.id))) {
       setSelected(new Set());
     } else {
-      setSelected(new Set(sorted.map((p) => p.id)));
+      setSelected(new Set(pendingSorted.map((p) => p.id)));
     }
   };
   const toggleOne = (id: string) => {
+    const target = sorted.find((p) => p.id === id);
+    if (target && target.status !== "pending") return;
     setSelected((prev) => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id);
@@ -456,7 +467,7 @@ export function EnhancedWithdrawalsPage() {
     }
   };
 
-  const selectedPayouts = sorted.filter((p) => selected.has(p.id));
+  const selectedPayouts = sorted.filter((p) => selected.has(p.id) && p.status === "pending");
 
   // The approval is gated on the *riskiest* trader in the selection —
   // approving a batch is only as safe as its weakest member (audit #3).
@@ -472,18 +483,22 @@ export function EnhancedWithdrawalsPage() {
   );
 
   const batchApprove = () => {
-    // Commit each selected payout's decision to the payout-store so
-    // every other payout surface (Pending Payouts queue, dashboard
-    // widget, Payout History) reflects the new status instantly.
-    //
-    // R3-F02 — a frozen AML case blocks money-moving decisions: the store
-    // would refuse them silently, so pre-check the batch and report which
-    // trader froze it (same pattern as the single-row decision surfaces).
-    //
-    // W7 - Check idempotency keys and fraud blocks per row
-    // W15 - Four-eyes: pass operatorName for audit trail
+    const pendingTargets = selectedPayouts.filter((p) => p.status === "pending");
+    if (pendingTargets.length === 0) {
+      toast({
+        title: "No pending withdrawals selected",
+        description: "Only pending withdrawals can be approved in batch.",
+        variant: "destructive",
+      });
+      return;
+    }
+    const blacklistFailures: string[] = [];
     const fraudFailures: string[] = [];
-    for (const p of selectedPayouts) {
+    for (const p of pendingTargets) {
+      const bl = payoutBlacklistBlock(p.reference);
+      if (bl.matched) {
+        blacklistFailures.push(`${p.traderName}: ${bl.reason ?? "Sanctions / Blacklist Match"}`);
+      }
       const aml = payoutAmlBlock(p.reference);
       if (aml) {
         toast({
@@ -498,6 +513,14 @@ export function EnhancedWithdrawalsPage() {
         fraudFailures.push(`${p.traderName}: ${fraud.reason}`);
       }
     }
+    if (blacklistFailures.length > 0) {
+      toast({
+        title: "Batch approve blocked — Sanctions / Blacklist Match",
+        description: blacklistFailures.join("; "),
+        variant: "destructive",
+      });
+      return;
+    }
     if (fraudFailures.length > 0) {
       toast({
         title: "Batch approve partially blocked",
@@ -507,22 +530,40 @@ export function EnhancedWithdrawalsPage() {
       return;
     }
     const approved: string[] = [];
+    const stagedFourEyes: string[] = [];
     const failed: string[] = [];
-    // W15 - Four-eyes: pass operatorName for audit trail
-    const operatorName = "operator-1";
-    for (const p of selectedPayouts) {
-      const result = applyPayoutDecision(p.reference, "approved", { operatorName });
-      if (result.ok) {
-        approved.push(p.traderName);
+    for (const p of pendingTargets) {
+      const pendingChecker = payoutPendingChecker(p.reference);
+      if (p.amount >= 5_000 && !pendingChecker) {
+        const res = applyPayoutDecision(p.reference, "pending-checker", { operatorName });
+        if (res.ok) stagedFourEyes.push(p.traderName);
+        else failed.push(`${p.traderName}: ${res.reason}`);
       } else {
-        failed.push(`${p.traderName}: ${result.reason}`);
+        const result = applyPayoutDecision(p.reference, "approved", {
+          operatorName,
+          providerTransactionId: `tx-${p.reference}-${Date.now().toString(36)}`,
+        });
+        if (result.ok) {
+          approved.push(p.traderName);
+        } else {
+          failed.push(`${p.traderName}: ${result.reason}`);
+        }
       }
     }
-    const successMsg = approved.length === 1 ? `${approved[0]} approved` : `${approved.length} withdrawals approved`;
-    const failureMsg = failed.length > 0 ? ` ${failed.join("; ")}` : ``;
+    const summaryParts: string[] = [];
+    if (approved.length > 0) {
+      summaryParts.push(approved.length === 1 ? `${approved[0]} approved` : `${approved.length} withdrawals approved`);
+    }
+    if (stagedFourEyes.length > 0) {
+      summaryParts.push(`${stagedFourEyes.length} staged for 4-Eyes checker sign-off`);
+    }
+    if (failed.length > 0) {
+      summaryParts.push(`Blocked: ${failed.join("; ")}`);
+    }
     toast({
-      title: "Batch approved",
-      description: successMsg + failureMsg,
+      title: approved.length === 0 && stagedFourEyes.length === 0 ? "Batch approval blocked" : "Batch processed",
+      description: summaryParts.join(" · "),
+      variant: approved.length === 0 && stagedFourEyes.length === 0 ? "destructive" : "default",
     });
     setSelected(new Set());
   };
@@ -590,10 +631,7 @@ export function EnhancedWithdrawalsPage() {
   };
 
   const onRowClick = (p: Payout) => {
-    toast({
-      title: "Withdrawal detail",
-      description: `Opening ${p.reference} (${p.traderName}) — demo only.`,
-    });
+    openPanel("payout-detail", { id: p.reference });
   };
 
   // Sort header cell renderer — same visual language as the shared
@@ -622,8 +660,9 @@ export function EnhancedWithdrawalsPage() {
     );
   };
 
-  const allChecked = sorted.length > 0 && selected.size === sorted.length;
-  const someChecked = selected.size > 0 && selected.size < sorted.length;
+  const selectedPendingCount = pendingSorted.filter((p) => selected.has(p.id)).length;
+  const allChecked = pendingSorted.length > 0 && selectedPendingCount === pendingSorted.length;
+  const someChecked = selectedPendingCount > 0 && selectedPendingCount < pendingSorted.length;
 
   return (
     <Page>
@@ -648,7 +687,7 @@ export function EnhancedWithdrawalsPage() {
             <DisbursementBatchesPanel
               payouts={payouts}
               currency={currency}
-              actor={user.name}
+              actor={operatorName}
             />
           </TabsContent>
 
@@ -855,6 +894,7 @@ export function EnhancedWithdrawalsPage() {
                       <TableCell className="px-3 py-2.5" onClick={(e) => e.stopPropagation()}>
                         <Checkbox
                           checked={isSelected}
+                          disabled={p.status !== "pending"}
                           onCheckedChange={() => toggleOne(p.id)}
                           aria-label={`Select withdrawal ${p.reference}`}
                         />

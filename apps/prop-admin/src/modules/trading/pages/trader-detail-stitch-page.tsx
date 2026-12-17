@@ -41,7 +41,9 @@ import {
 import { buildOrders } from "@/modules/trading/pages/orders-page";
 import { TraderCoachingTab } from "@/modules/trading/pages/trader-coaching-tab";
 import { effectivePayoutStatus, usePayoutVersion } from "@/modules/payouts/payout-store";
-import { reinitiateKyc, requestKyc, applyKycDecision } from "@/modules/kyc/kyc-store";
+import { reinitiateKyc, requestKyc, applyKycDecision, effectiveKycStatus, useKycVersion } from "@/modules/kyc/kyc-store";
+import { effectiveBreachStatus, useBreachVersion } from "@/modules/risk/breach-store";
+import { getAccountOverride, useAccountInterventionsVersion } from "@/lib/account-interventions-store";
 import { saveTraderProfile, savePayoutSchedule } from "@/modules/trading/trader-profile-store";
 import {
   applyTraderStatus,
@@ -134,17 +136,60 @@ export function TraderDetailStitchPage() {
   };
   // Session status overrides (suspend/reactivate from list or here).
   useTraderStatusVersion();
-  const trader: Trader = { ...traderSeed, status: effectiveTraderStatus(traderSeed) };
-  const accounts = getTenantAccounts(tid).filter((a) => a.traderId === trader.id);
-  const positions = getTenantPositions(tid).filter((p) => p.traderId === trader.id);
-  const kyc = getTenantKyc(tid).find((k) => k.traderId === trader.id);
-  const breaches = getTenantBreaches(tid).filter((b) => b.traderId === trader.id);
-  const audit = getTenantAudit(tid).slice(0, 12);
-  // PRD trader-360 Payouts + Activity Log tabs — subscribe to payout
-  // decisions so this list tracks the queue's live status.
+  useKycVersion();
+  useBreachVersion();
+  useAccountInterventionsVersion();
   usePayoutVersion();
+
+  const trader: Trader = { ...traderSeed, status: effectiveTraderStatus(traderSeed) };
+  const accounts = getTenantAccounts(tid)
+    .filter((a) => a.traderId === trader.id)
+    .map((a) => {
+      const ov = getAccountOverride(a.id);
+      return {
+        ...a,
+        status: (ov.statusOverride ?? a.status) as typeof a.status,
+        phase: (ov.phaseOverride ?? a.phase) as typeof a.phase,
+        balance: (ov.resetBalanceToUsd ?? a.balance) + ov.balanceDeltaUsd,
+        equity:
+          ov.resetBalanceToUsd !== undefined
+            ? ov.resetBalanceToUsd + ov.balanceDeltaUsd
+            : a.equity + ov.balanceDeltaUsd,
+      };
+    });
+  const accountIdSet = new Set(accounts.map((a) => a.id));
+  const positions = getTenantPositions(tid).filter((p) => p.traderId === trader.id);
+  const rawKyc = getTenantKyc(tid).find((k) => k.traderId === trader.id);
+  const kyc = rawKyc ? { ...rawKyc, status: effectiveKycStatus(rawKyc) } : undefined;
+  const breaches = getTenantBreaches(tid)
+    .filter((b) => b.traderId === trader.id)
+    .map((b) => ({ ...b, status: effectiveBreachStatus(b) }));
+  const openBreaches = breaches.filter((b) => b.status === "open");
+  const audit = getTenantAudit(tid)
+    .filter((a) => {
+      if (a.entityId === trader.id || (a.entityId ? accountIdSet.has(a.entityId) : false)) return true;
+      const needleName = trader.name.toLowerCase();
+      const needleEmail = trader.email.toLowerCase();
+      const hay = `${a.summary} ${a.actor}`.toLowerCase();
+      return hay.includes(needleName) || hay.includes(needleEmail);
+    })
+    .slice(0, 12);
   const traderPayouts = getTraderPayouts(trader.id);
   const activity = getTenantUserEvents(tid).filter((e) => e.userEmail === trader.email);
+
+  // Derive live challenge health metrics from trader's active account(s)
+  const primaryAccount = accounts[0];
+  const primaryBalance = primaryAccount?.balance ?? Math.max(10000, trader.equity);
+  const primaryEquity = primaryAccount?.equity ?? trader.equity;
+  const floatingLossUsd = Math.max(0, -positions.reduce((s, p) => s + p.pnl, 0));
+  const dailyLossLimitUsd = primaryBalance * 0.05;
+  const dailyLossPct = Math.min(100, Math.round((floatingLossUsd / Math.max(1, dailyLossLimitUsd)) * 100));
+  const maxDdUsd = Math.max(0, primaryBalance - primaryEquity);
+  const maxDdLimitUsd = primaryBalance * 0.1;
+  const maxDdPct = Math.min(100, Math.round((maxDdUsd / Math.max(1, maxDdLimitUsd)) * 100));
+  const profitUsd = Math.max(0, primaryEquity - primaryBalance);
+  const profitTargetUsd = primaryBalance * 0.1;
+  const profitTargetPct = Math.min(100, Math.round((profitUsd / Math.max(1, profitTargetUsd)) * 100));
 
   // Initial tab — deep-linkable (`?view=trader-detail&tab=Coaching`),
   // e.g. from the risk-scoring "Coach" action (audit finding #2).
@@ -193,6 +238,8 @@ export function TraderDetailStitchPage() {
         actions={
           <>
             <StitchButton variant="surface" icon="sticky_note_2" onClick={() => setAddNoteOpen(true)}>Add Note</StitchButton>
+            <StitchButton variant="surface" icon="sync" onClick={() => setResyncOpen(true)}>Resync</StitchButton>
+            <StitchButton variant="surface" icon="payments" onClick={() => setPayoutScheduleOpen(true)}>Payout Schedule</StitchButton>
             {/* In-page guard — impersonation requires impersonation.start
                 (prop-admin only); other roles don't get the entry point. */}
             <StitchButton
@@ -231,12 +278,31 @@ export function TraderDetailStitchPage() {
             icon="health_and_safety"
             title="Account Health"
             description="Unified view of the three objectives that decide this phase"
-            right={<StitchPill tone="positive" icon="verified">On Track</StitchPill>}
+            right={
+              <StitchPill tone={maxDdPct >= 80 || dailyLossPct >= 80 ? "negative" : "positive"} icon="verified">
+                {maxDdPct >= 80 || dailyLossPct >= 80 ? "At Risk" : "On Track"}
+              </StitchPill>
+            }
           />
           <div className="grid gap-5 sm:grid-cols-3">
-            <HealthMeter label="Daily Loss" used={41} detail="$820 of $2,000 used" />
-            <HealthMeter label="Max Drawdown" used={37} detail="$1,840 of $5,000 used" />
-            <HealthMeter label="Profit Target" used={72} detail="$7,200 of $10,000" tone="positive" />
+            <HealthMeter
+              label="Daily Loss"
+              used={dailyLossPct}
+              detail={`${money(floatingLossUsd, tenantCur)} of ${money(dailyLossLimitUsd, tenantCur)} limit`}
+              mode="limit"
+            />
+            <HealthMeter
+              label="Max Drawdown"
+              used={maxDdPct}
+              detail={`${money(maxDdUsd, tenantCur)} of ${money(maxDdLimitUsd, tenantCur)} limit`}
+              mode="limit"
+            />
+            <HealthMeter
+              label="Profit Target"
+              used={profitTargetPct}
+              detail={`${money(profitUsd, tenantCur)} of ${money(profitTargetUsd, tenantCur)} target`}
+              mode="target"
+            />
           </div>
         </StitchCard>
       ) : null}
@@ -277,8 +343,8 @@ export function TraderDetailStitchPage() {
             <div className="grid gap-2 sm:grid-cols-2">
               <StitchDetailRow label="Accounts" value={accounts.length} />
               <StitchDetailRow label="Open Positions" value={positions.length} />
-              <StitchDetailRow label="KYC" value={kyc ? <StitchPill tone={kyc.status === "approved" ? "positive" : kyc.status === "pending" ? "warning" : "negative"}>{kyc.status}</StitchPill> : <StitchPill tone="muted">No KYC</StitchPill>} />
-              <StitchDetailRow label="Open Breaches" value={breaches.length} />
+              <StitchDetailRow label="KYC" value={kyc ? <StitchPill tone={kyc.status === "approved" ? "positive" : kyc.status === "pending" || kyc.status === "review" ? "warning" : "negative"}>{kyc.status}</StitchPill> : <StitchPill tone="muted">No KYC</StitchPill>} />
+              <StitchDetailRow label="Open Breaches" value={openBreaches.length} />
             </div>
             <div className="mt-4 rounded-xl bg-sfc-low p-3">
               <p className="mb-2 text-[10px] font-bold uppercase tracking-widest text-tsc">Firm context</p>
@@ -378,7 +444,12 @@ export function TraderDetailStitchPage() {
             icon="payments"
             title="Payouts"
             description="Withdrawal requests from this trader"
-            right={<StitchButton variant="surface" onClick={() => navigate("payouts")}>Open Payout Queue</StitchButton>}
+            right={
+              <div className="flex items-center gap-2">
+                <StitchButton variant="surface" icon="calendar_month" onClick={() => setPayoutScheduleOpen(true)}>Edit Schedule</StitchButton>
+                <StitchButton variant="surface" onClick={() => navigate("payouts")}>Open Payout Queue</StitchButton>
+              </div>
+            }
           />
           <StitchTable
             keyOf={(p) => p.id}
@@ -462,14 +533,29 @@ export function TraderDetailStitchPage() {
             <StitchCard>
               <StitchCardHeader icon="health_and_safety" title="Account Health" />
               <div className="space-y-4">
-                <HealthMeter label="Daily Loss" used={41} detail="$820 of $2,000 used" />
-                <HealthMeter label="Max Drawdown" used={37} detail="$1,840 of $5,000 used" />
-                <HealthMeter label="Profit Target" used={72} detail="$7,200 of $10,000" tone="positive" />
+                <HealthMeter
+                  label="Daily Loss"
+                  used={dailyLossPct}
+                  detail={`${money(floatingLossUsd, tenantCur)} of ${money(dailyLossLimitUsd, tenantCur)} limit`}
+                  mode="limit"
+                />
+                <HealthMeter
+                  label="Max Drawdown"
+                  used={maxDdPct}
+                  detail={`${money(maxDdUsd, tenantCur)} of ${money(maxDdLimitUsd, tenantCur)} limit`}
+                  mode="limit"
+                />
+                <HealthMeter
+                  label="Profit Target"
+                  used={profitTargetPct}
+                  detail={`${money(profitUsd, tenantCur)} of ${money(profitTargetUsd, tenantCur)} target`}
+                  mode="target"
+                />
               </div>
             </StitchCard>
           ) : null}
           <StitchCard>
-            <StitchCardHeader icon="gpp_maybe" title="Recent Breaches" description={`${breaches.length} recorded for this trader`} />
+            <StitchCardHeader icon="gpp_maybe" title="Recent Breaches" description={`${openBreaches.length} open · ${breaches.length} total recorded for this trader`} />
             {breaches.length === 0 ? (
               <p className="rounded-lg bg-sfc-low p-4 text-xs text-ink-variant">No breaches — this trader has stayed within every risk rule.</p>
             ) : (
@@ -564,17 +650,21 @@ export function TraderDetailStitchPage() {
           <StitchCardHeader
             icon="history"
             title="Change History"
-            description="Last 12 changes recorded for this trader"
+            description={audit.length > 0 ? `Showing ${audit.length} audit record(s) scoped to ${trader.name}` : `No audit records scoped to ${trader.name} yet`}
             right={<StitchButton variant="surface" onClick={() => navigate("audit")}>View Full Audit Log</StitchButton>}
           />
-          <StitchTimeline
-            items={audit.map((a) => ({
-              dotClass: "bg-tp",
-              title: a.action,
-              time: a.timestamp,
-              body: `${a.actor} — ${a.summary}`,
-            }))}
-          />
+          {audit.length === 0 ? (
+            <EmptyHint title="No trader-scoped changes yet" body="Account overrides, KYC decisions, and profile edits for this trader will appear here." />
+          ) : (
+            <StitchTimeline
+              items={audit.map((a) => ({
+                dotClass: "bg-tp",
+                title: a.action,
+                time: a.timestamp,
+                body: `${a.actor} — ${a.summary}`,
+              }))}
+            />
+          )}
         </StitchCard>
       ) : null}
 
@@ -656,7 +746,6 @@ export function TraderDetailStitchPage() {
         open={!!interveneAccount}
         onOpenChange={(o) => !o && setInterveneAccount(null)}
       />
-      <StitchButton variant="ghost" className="hidden" onClick={() => setPayoutScheduleOpen(true)}>payout</StitchButton>
     </div>
   );
 }
@@ -670,14 +759,51 @@ function EmptyHint({ title, body }: { title: string; body: string }) {
   );
 }
 
-function HealthMeter({ label, used, detail, tone = "warning" }: { label: string; used: number; detail: string; tone?: "positive" | "warning" | "negative" }) {
+function HealthMeter({
+  label,
+  used,
+  detail,
+  mode = "limit",
+}: {
+  label: string;
+  used: number;
+  detail: string;
+  mode?: "limit" | "target";
+}) {
+  const clamped = Math.max(0, Math.min(100, used));
+  const resolvedTone: "positive" | "warning" | "negative" =
+    mode === "target"
+      ? clamped >= 40
+        ? "positive"
+        : "warning"
+      : clamped >= 80
+        ? "negative"
+        : clamped >= 60
+          ? "warning"
+          : "positive";
+  const textClass =
+    resolvedTone === "negative"
+      ? "text-terr"
+      : resolvedTone === "warning"
+        ? "text-tt-fixed-variant"
+        : "text-tp";
+
   return (
     <div>
       <div className="mb-1.5 flex items-center justify-between">
-        <span className="flex items-center gap-1.5 text-xs font-bold text-ink">{label}<StitchInfoHint text="Progress toward this objective's limit. The bar turns amber near the limit and red when breached." /></span>
-        <span className={cn("text-xs font-bold", used >= 80 ? "text-terr" : used >= 60 ? "text-tt-fixed-variant" : "text-tp")}>{used}%</span>
+        <span className="flex items-center gap-1.5 text-xs font-bold text-ink">
+          {label}
+          <StitchInfoHint
+            text={
+              mode === "target"
+                ? "Progress toward this phase profit target. Higher completion is healthier."
+                : "Progress toward this risk limit. The bar turns amber near the limit and red when close to breach."
+            }
+          />
+        </span>
+        <span className={cn("text-xs font-bold tabular-nums", textClass)}>{clamped}%</span>
       </div>
-      <StitchProgress value={used} tone={used >= 80 ? "negative" : used >= 60 ? "warning" : tone} />
+      <StitchProgress value={clamped} tone={resolvedTone} />
       <p className="mt-1 text-[10px] text-ink-variant">{detail}</p>
     </div>
   );
@@ -742,6 +868,12 @@ function EditTraderSheet({ open, onOpenChange, trader }: { open: boolean; onOpen
   const [email, setEmail] = React.useState(trader.email);
   const [country, setCountry] = React.useState(trader.country);
   const [tags, setTags] = React.useState("");
+
+  React.useEffect(() => {
+    setName(trader.name);
+    setEmail(trader.email);
+    setCountry(trader.country);
+  }, [trader.id, trader.name, trader.email, trader.country]);
   return (
     <StitchSheet
       open={open} onOpenChange={onOpenChange} icon="edit" title={`Edit ${trader.name}`}

@@ -40,6 +40,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@pfaas/ui";
+import { recordAudit } from "@/lib/audit";
 import { toast } from "@/hooks/use-toast";
 import { moduleRegistry } from "@/lib/platform/module-registry";
 import { getBridgeServers, addBridgeServerRecord } from "@/modules/trading/pages/bridge-infrastructure-pages";
@@ -77,8 +78,14 @@ import {
   Search,
   Pencil,
   Server,
+  Shield,
+  Webhook,
+  HeartPulse,
+  Scale,
+  Megaphone,
+  X,
 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { TenantBranding } from "@/lib/platform/types";
 
 interface SettingsCardSpec {
@@ -100,12 +107,14 @@ const SETTINGS_CARDS: SettingsCardSpec[] = [
 
   // Security
   { id: "team-roles", title: "Team & Role Access", description: "Create sub-admin/super-admin roles with granular Read & Write module permissions.", icon: Users, viewId: "team-roles", category: "Security" },
+  { id: "operator-security", title: "Operator Security", description: "Password policy, session TTLs, 2FA, IP allowlists, dual-approval thresholds & SSO.", icon: Shield, viewId: "operator-security", category: "Security" },
   { id: "users", title: "User Management", description: "Tenant users, group membership, role assignments, status.", icon: UsersRound, viewId: "user-management", category: "Security" },
   { id: "tokens", title: "API Tokens", description: "Long-lived API tokens with scoped permissions and rotation.", icon: KeyRound, viewId: "token-management", category: "Security" },
   { id: "device-activities", title: "Device Activities", description: "Login device fingerprinting, IP history, session audit.", icon: Fingerprint, viewId: "device-activities", category: "Security" },
   { id: "kyc-providers", title: "KYC Providers", description: "Identity verification providers — Sumsub, Onfido, Persona.", icon: ShieldCheck, viewId: "kyc-providers", category: "Security" },
 
   // Communications
+  { id: "announcements", title: "Announcements", description: "Broadcast scheduled notices, maintenance windows, and trader alerts.", icon: Megaphone, viewId: "announcements", category: "Communications" },
   { id: "email-templates", title: "Email Templates", description: "Transactional and marketing email templates with variables.", icon: Mail, viewId: "email-templates", category: "Communications" },
   { id: "notifications-mgmt", title: "Notifications Management", description: "Configure notification types, channels, and triggers.", icon: Bell, viewId: "notifications-management", category: "Communications" },
 
@@ -120,6 +129,9 @@ const SETTINGS_CARDS: SettingsCardSpec[] = [
   { id: "modules", title: "Modules", description: "Toggle tenant entitlements — sidebar and dashboard recompose live.", icon: Package, viewId: "settings", category: "System" },
   { id: "roles", title: "Roles & Permissions", description: "Permission-driven role definitions for RBAC visibility.", icon: Users, viewId: "settings", category: "System" },
   { id: "notifications", title: "Notifications Matrix", description: "Per-module, per-channel notification preferences and quiet hours.", icon: Bell, viewId: "settings", category: "System" },
+  { id: "webhooks", title: "Webhooks & Events", description: "Event subscriptions, HMAC signing secrets, delivery logs, and replay.", icon: Webhook, viewId: "webhooks", category: "System" },
+  { id: "system-health", title: "System Health", description: "Live status of trading bridges, gateways, KYC providers, and job queues.", icon: HeartPulse, viewId: "system-health", category: "System" },
+  { id: "terms-policies", title: "Terms & Policies", description: "Versioned legal agreements, force re-acceptance, and acceptance ledger.", icon: Scale, viewId: "terms-policies", category: "System" },
   { id: "checkout-payment-methods", title: "Checkout Payment Methods", description: "Enable or disable platform-provisioned checkout payment methods for traders.", icon: CreditCard, viewId: "checkout-providers", category: "System" },
   { id: "utilities", title: "Utilities", description: "Bulk data export, cache management, and system diagnostics.", icon: Wrench, viewId: "utilities", category: "System" },
 ];
@@ -140,14 +152,18 @@ export function SettingsPage() {
     Boolean(router.params.tab),
   );
 
-  // Quick edit's active tab — initialized from the URL `?tab=` param so
-  // deep-links like `navigate("settings", { tab: "modules" })` land on
-  // the right tab when the page first mounts. Subsequent tab clicks
-  // are pure local state — we don't push back to the URL (avoids the
-  // setState-in-effect anti-pattern).
-  const [activeTab, setActiveTab] = useState<string>(
-    (router.params.tab as string) || "general",
-  );
+  // Quick edit's active tab — initialized from the URL `?tab=` param and
+  // kept in sync when the user navigates to another `settings?tab=...` link
+  // from the sidebar while SettingsPage stays mounted.
+  const urlTab = typeof router.params.tab === "string" ? router.params.tab : undefined;
+  const [activeTab, setActiveTab] = useState<string>(urlTab || "general");
+
+  useEffect(() => {
+    if (urlTab) {
+      setActiveTab(urlTab);
+      setShowQuickEdit(true);
+    }
+  }, [urlTab]);
 
   const openQuickEdit = (tab: string) => {
     setActiveTab(tab);
@@ -460,6 +476,13 @@ function GeneralTab() {
       currency,
       timezone,
     });
+    recordAudit({
+      action: "Updated general tenant settings",
+      entity: "settings",
+      entityId: tenant.id,
+      summary: `Updated general settings (name: ${name}, currency: ${currency}, timezone: ${timezone}).`,
+      module: "settings",
+    });
     toast({ title: "Settings saved", description: "General settings updated." });
   };
 
@@ -527,7 +550,7 @@ interface TradingServer {
   id: string;
   name: string;
   host: string;
-  platform: "MT5" | "MT4" | "cTrader";
+  platform: "MT5" | "MT4" | "cTrader" | "DXTrade" | "TradeLocker" | "Match-Trader";
   region: string;
   status: "Online" | "Degraded" | "Offline";
   latencyMs: number;
@@ -546,7 +569,7 @@ function mapBridgeToTradingServers(): TradingServer[] {
     id: b.id,
     name: b.name,
     host: b.endpoint,
-    platform: b.platform === "DXTrade" ? "MT5" : b.platform,
+    platform: b.platform,
     region: b.region,
     status: b.status === "online" ? "Online" : b.status === "degraded" ? "Degraded" : "Offline",
     latencyMs: b.latencyMs,
@@ -590,6 +613,13 @@ function TradingServersTab() {
       lpProvider: "LMAX Digital",
     });
     setServers(mapBridgeToTradingServers());
+    recordAudit({
+      action: "Added trading server",
+      entity: "trading-server",
+      entityId: id,
+      summary: `Added ${platform} trading server ${name.trim()} (${host.trim()}).`,
+      module: "settings",
+    });
     setName("");
     setHost("");
     setRegion("");
@@ -699,7 +729,43 @@ function BrandingTab() {
 
   const save = () => {
     setTenant({ ...tenant, branding });
+    recordAudit({
+      action: "Updated tenant branding",
+      entity: "settings",
+      entityId: tenant.id,
+      summary: `Applied branding theme (primary: ${branding.primaryColor}, accent: ${branding.accentColor}, radius: ${branding.radius}${branding.logoUrl ? ", custom logo" : ""}).`,
+      module: "settings",
+    });
     toast({ title: "Branding applied", description: "Theme updated instantly — no rebuild required." });
+  };
+
+  const handleLogoFile = (file: File) => {
+    if (file.size > 2 * 1024 * 1024) {
+      toast({
+        title: "Logo too large",
+        description: "Please upload a PNG or SVG file under 2 MB.",
+        variant: "destructive",
+      });
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        setBranding((prev) => ({ ...prev, logoUrl: reader.result as string }));
+        toast({
+          title: "Logo loaded into preview",
+          description: `${file.name} loaded — click Apply branding to persist to the tenant theme.`,
+        });
+      }
+    };
+    reader.onerror = () => {
+      toast({
+        title: "Failed to read logo",
+        description: "Could not read the selected image file.",
+        variant: "destructive",
+      });
+    };
+    reader.readAsDataURL(file);
   };
 
   return (
@@ -756,14 +822,28 @@ function BrandingTab() {
         </div>
         <Separator />
         <div>
-          <Label className="mb-2 block text-xs">Logo (POST /settings/branding/logo)</Label>
+          <div className="mb-2 flex items-center justify-between">
+            <Label className="block text-xs">Logo (POST /settings/branding/logo)</Label>
+            {branding.logoUrl ? (
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                className="h-6 px-2 text-xs text-muted-foreground"
+                onClick={() => setBranding((prev) => ({ ...prev, logoUrl: undefined }))}
+              >
+                <X className="mr-1 h-3 w-3" />
+                Remove logo
+              </Button>
+            ) : null}
+          </div>
           <label
             htmlFor="logo-upload"
             onDragOver={(e) => e.preventDefault()}
             onDrop={(e) => {
               e.preventDefault();
               const file = e.dataTransfer.files?.[0];
-              if (file) toast({ title: "Logo uploaded", description: `${file.name} pushed to POST /settings/branding/logo — applied to the tenant theme.` });
+              if (file) handleLogoFile(file);
             }}
             className="flex flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-input p-6 text-center cursor-pointer hover:bg-muted/50 transition-colors"
           >
@@ -778,7 +858,7 @@ function BrandingTab() {
               className="sr-only"
               onChange={(e) => {
                 const file = e.target.files?.[0];
-                if (file) toast({ title: "Logo uploaded", description: `${file.name} pushed to POST /settings/branding/logo — applied to the tenant theme.` });
+                if (file) handleLogoFile(file);
                 e.target.value = "";
               }}
             />
@@ -787,7 +867,15 @@ function BrandingTab() {
         <div className="rounded-lg border p-4" style={{ background: branding.surfaceColor }}>
           <p className="mb-2 text-xs font-medium text-muted-foreground">Live preview</p>
           <div className="flex items-center gap-3">
-            <span className="flex h-10 w-10 items-center justify-center rounded-md text-sm font-bold text-white" style={{ background: branding.primaryColor }}>{branding.initials}</span>
+            {branding.logoUrl ? (
+              <img
+                src={branding.logoUrl}
+                alt={`${branding.name} logo preview`}
+                className="h-10 w-10 rounded-md border bg-white object-contain p-0.5"
+              />
+            ) : (
+              <span className="flex h-10 w-10 items-center justify-center rounded-md text-sm font-bold text-white" style={{ background: branding.primaryColor }}>{branding.initials}</span>
+            )}
             <div>
               <p className="text-sm font-semibold" style={{ color: branding.primaryColor }}>{branding.name}</p>
               <p className="text-xs text-muted-foreground">{branding.tagline}</p>
@@ -820,6 +908,13 @@ function TerminologyTab() {
 
   const save = () => {
     setTenant({ ...tenant, terminology: terms });
+    recordAudit({
+      action: "Updated business terminology",
+      entity: "settings",
+      entityId: tenant.id,
+      summary: `Saved white-label terminology overrides (${Object.values(terms).filter(Boolean).length} custom terms).`,
+      module: "settings",
+    });
     toast({ title: "Terminology saved", description: "Custom terms applied across the platform." });
   };
 
@@ -857,9 +952,17 @@ function ModulesTab() {
     else enabled.add(moduleId);
     setTenant({ ...tenant, enabledModules: Array.from(enabled) });
     const mod = allModules.find((m) => m.manifest.id === moduleId);
+    const isNowEnabled = enabled.has(moduleId);
+    recordAudit({
+      action: isNowEnabled ? "Enabled tenant module" : "Disabled tenant module",
+      entity: "module",
+      entityId: moduleId,
+      summary: `${mod?.manifest.name ?? moduleId} ${isNowEnabled ? "enabled" : "disabled"} for ${tenant.name}.`,
+      module: "settings",
+    });
     toast({
-      title: enabled.has(moduleId) ? "Module enabled" : "Module disabled",
-      description: `${mod?.manifest.name} is now ${enabled.has(moduleId) ? "visible" : "hidden"} in navigation.`,
+      title: isNowEnabled ? "Module enabled" : "Module disabled",
+      description: `${mod?.manifest.name} is now ${isNowEnabled ? "visible" : "hidden"} in navigation.`,
     });
   };
 
@@ -967,25 +1070,34 @@ function NotificationsTab() {
   ];
 
   // Controlled channel prefs — persisted per browser so toggles survive
-  // re-renders and reloads (the copy promises "saved to your profile").
+  // re-renders and reloads. Keep quiet-hours keys separated from `prefs`
+  // and always merge cleanly on write so channel toggles never clobber
+  // `quietHours`, `quietStart`, or `quietEnd`.
   const [prefs, setPrefs] = useState<Record<string, boolean>>(() => {
     if (typeof window === "undefined") return {};
     try {
       const raw = window.localStorage.getItem(NOTIF_PREFS_KEY);
-      return raw ? (JSON.parse(raw) as Record<string, boolean>) : {};
+      if (!raw) return {};
+      const parsed = JSON.parse(raw) as Record<string, unknown>;
+      const channelsOnly: Record<string, boolean> = {};
+      for (const [k, v] of Object.entries(parsed)) {
+        if (k.includes(":") && typeof v === "boolean") {
+          channelsOnly[k] = v;
+        }
+      }
+      return channelsOnly;
     } catch {
       return {};
     }
   });
-  // Quiet-hours settings also persist to localStorage (Round 4 fix:
-  // previously controlled-but-not-persisted, so reloads reset the
-  // toggle and the time selections despite the page copy saying
-  // "Changes apply instantly and are saved to your profile").
   const [quietHours, setQuietHours] = useState<boolean>(() => {
     if (typeof window === "undefined") return true;
     try {
       const stored = window.localStorage.getItem(NOTIF_PREFS_KEY);
-      if (stored) return (JSON.parse(stored) as { quietHours?: boolean }).quietHours ?? true;
+      if (stored) {
+        const parsed = JSON.parse(stored) as { quietHours?: unknown };
+        if (typeof parsed.quietHours === "boolean") return parsed.quietHours;
+      }
     } catch { /* ignore */ }
     return true;
   });
@@ -993,7 +1105,10 @@ function NotificationsTab() {
     if (typeof window === "undefined") return "22:00";
     try {
       const stored = window.localStorage.getItem(NOTIF_PREFS_KEY);
-      if (stored) return (JSON.parse(stored) as { quietStart?: string }).quietStart ?? "22:00";
+      if (stored) {
+        const parsed = JSON.parse(stored) as { quietStart?: unknown };
+        if (typeof parsed.quietStart === "string") return parsed.quietStart;
+      }
     } catch { /* ignore */ }
     return "22:00";
   });
@@ -1001,21 +1116,50 @@ function NotificationsTab() {
     if (typeof window === "undefined") return "07:00";
     try {
       const stored = window.localStorage.getItem(NOTIF_PREFS_KEY);
-      if (stored) return (JSON.parse(stored) as { quietEnd?: string }).quietEnd ?? "07:00";
+      if (stored) {
+        const parsed = JSON.parse(stored) as { quietEnd?: unknown };
+        if (typeof parsed.quietEnd === "string") return parsed.quietEnd;
+      }
     } catch { /* ignore */ }
     return "07:00";
   });
 
-  // Persist quiet-hours changes alongside the channel prefs.
-  const persistQuietHours = (patch: Partial<{ quietHours: boolean; quietStart: string; quietEnd: string }>) => {
+  // Merge-safe writer so channel toggles and quiet-hours updates never clobber each other.
+  const writeNotifStorage = (
+    nextPrefs: Record<string, boolean>,
+    nextQuiet: { quietHours: boolean; quietStart: string; quietEnd: string },
+  ) => {
+    if (typeof window === "undefined") return;
     try {
-      const stored = window.localStorage.getItem(NOTIF_PREFS_KEY);
-      const base = stored ? JSON.parse(stored) as Record<string, unknown> : {};
+      const raw = window.localStorage.getItem(NOTIF_PREFS_KEY);
+      const base = raw ? (JSON.parse(raw) as Record<string, unknown>) : {};
       window.localStorage.setItem(
         NOTIF_PREFS_KEY,
-        JSON.stringify({ ...base, ...patch }),
+        JSON.stringify({
+          ...base,
+          ...nextPrefs,
+          quietHours: nextQuiet.quietHours,
+          quietStart: nextQuiet.quietStart,
+          quietEnd: nextQuiet.quietEnd,
+        }),
       );
     } catch { /* ignore */ }
+  };
+
+  const persistQuietHours = (patch: Partial<{ quietHours: boolean; quietStart: string; quietEnd: string }>) => {
+    const mergedQuiet = {
+      quietHours: patch.quietHours ?? quietHours,
+      quietStart: patch.quietStart ?? quietStart,
+      quietEnd: patch.quietEnd ?? quietEnd,
+    };
+    writeNotifStorage(prefs, mergedQuiet);
+    recordAudit({
+      action: "Updated notification quiet hours",
+      entity: "settings",
+      entityId: "notification-quiet-hours",
+      summary: `Quiet hours ${mergedQuiet.quietHours ? `enabled (${mergedQuiet.quietStart}–${mergedQuiet.quietEnd})` : "disabled"}.`,
+      module: "settings",
+    });
   };
 
   const prefFor = (modId: string, chId: string) =>
@@ -1023,10 +1167,15 @@ function NotificationsTab() {
   const setPref = (modId: string, chId: string, value: boolean) => {
     setPrefs((prev) => {
       const next = { ...prev, [`${modId}:${chId}`]: value };
-      try {
-        window.localStorage.setItem(NOTIF_PREFS_KEY, JSON.stringify(next));
-      } catch { /* ignore */ }
+      writeNotifStorage(next, { quietHours, quietStart, quietEnd });
       return next;
+    });
+    recordAudit({
+      action: "Updated notification preference",
+      entity: "settings",
+      entityId: `${modId}:${chId}`,
+      summary: `Set ${modId} ${chId} notifications to ${value ? "enabled" : "disabled"}.`,
+      module: "settings",
     });
   };
 
@@ -1196,6 +1345,13 @@ function IntegrationsTab() {
       ...prev,
       [activeInt.id]: { status: "connected", health: "healthy", lastSync: "just now" },
     }));
+    recordAudit({
+      action: "Configured integration",
+      entity: "integration",
+      entityId: activeInt.id,
+      summary: `Saved credentials and connected ${activeInt.name} (${apiEndpoint}).`,
+      module: "settings",
+    });
     toast({
       title: `${activeInt.name} saved`,
       description: `Credentials encrypted server-side and ${activeInt.name} is now connected.`,
@@ -1209,6 +1365,14 @@ function IntegrationsTab() {
       ...prev,
       [activeInt.id]: { status: "disconnected", health: null, lastSync: null },
     }));
+    recordAudit({
+      action: "Disconnected integration",
+      entity: "integration",
+      entityId: activeInt.id,
+      summary: `Disconnected ${activeInt.name} and paused webhook/bridge sync.`,
+      severity: "warning",
+      module: "settings",
+    });
     toast({
       title: `${activeInt.name} disconnected`,
       description: `Webhook routing and bridge sync paused for ${activeInt.name}.`,

@@ -1,8 +1,10 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Calculator, SlidersHorizontal, ArrowUpRight, RotateCcw } from "lucide-react";
+import { Calculator, SlidersHorizontal, ArrowUpRight, RotateCcw, Download, Sparkles } from "lucide-react";
 import { usePlatform } from "@/lib/platform/platform-context";
+import { getTenantPayouts, getTenantTraders, getTenantTransactions, hashStr } from "@/lib/platform/mock-data";
+import { exportToCsv } from "@/lib/platform/export-utils";
 import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
 import { DataTable, type Column } from "@/components/platform/data-table";
 import { formatCurrency } from "@/components/platform/status";
@@ -37,12 +39,46 @@ function formatChannel(ch: string): string {
 
 export function EconomicsCockpit() {
   const { runtime, navigate } = usePlatform();
+  const tid = runtime.tenant?.id ?? "platform";
   const currency = runtime.tenant?.currency ?? "USD";
-  const cohorts = mockCohortData;
+
+  // Tenant-scoped cohort metrics blending real tenant transactions/payouts/traders
+  const tenantTxns = useMemo(() => getTenantTransactions(tid), [tid]);
+  const tenantPayouts = useMemo(() => getTenantPayouts(tid), [tid]);
+  const tenantTraders = useMemo(() => getTenantTraders(tid), [tid]);
+
+  const cohorts = useMemo<CohortEconomicsRow[]>(() => {
+    const seed = hashStr(tid);
+    const scale = 0.8 + ((seed % 7) * 0.1);
+    const realFeeRev = tenantTxns
+      .filter((t) => t.type === "challenge-fee" || t.type === "subscription")
+      .reduce((s, t) => s + t.amount, 0);
+    const baseRevTotal = mockCohortData.reduce((s, c) => s + c.feeRevenue, 0);
+    const revScale = realFeeRev > 0 ? Math.max(0.5, realFeeRev / Math.max(1, baseRevTotal)) : scale;
+
+    return mockCohortData.map((c, idx) => {
+      const sold = Math.max(10, Math.round(c.sold * scale));
+      const passFactor = Math.min(0.85, Math.max(0.08, (c.passed / Math.max(1, c.sold)) * (0.9 + ((seed + idx) % 3) * 0.05)));
+      const passed = Math.max(1, Math.round(sold * passFactor));
+      const funded = Math.max(1, Math.round(passed * 0.88));
+      const paidOut = Math.max(0, Math.round(funded * 0.84));
+      const feeRevenue = Math.round(c.feeRevenue * revScale);
+      return {
+        ...c,
+        sold,
+        passed,
+        funded,
+        paidOut,
+        feeRevenue,
+        passRate: Math.round((passed / sold) * 1000) / 10,
+      };
+    });
+  }, [tid, tenantTxns]);
 
   const [scopeCohortId, setScopeCohortId] = useState<string>("all");
   const [passRateDeltaPp, setPassRateDeltaPp] = useState<number>(0);
   const [payoutSplitDeltaPp, setPayoutSplitDeltaPp] = useState<number>(0);
+  const [reservePct, setReservePct] = useState<number>(10);
   const [inspectedCohort, setInspectedCohort] = useState<CohortEconomicsRow | null>(null);
 
   const scopedCohorts = useMemo(
@@ -59,6 +95,19 @@ export function EconomicsCockpit() {
     const funded = cohorts.reduce((s, c) => s + c.funded, 0);
     const paidOut = cohorts.reduce((s, c) => s + c.paidOut, 0);
     const feeRevenue = cohorts.reduce((s, c) => s + c.feeRevenue, 0);
+    // Initial Evaluation vs Reset/Retry revenue split derived from tenant transactions
+    const challengeSales = tenantTxns
+      .filter((t) => t.type === "challenge-fee")
+      .reduce((s, t) => s + t.amount, 0);
+    const subAndReset = tenantTxns
+      .filter((t) => t.type === "subscription")
+      .reduce((s, t) => s + t.amount, 0);
+    const initialRevPct =
+      challengeSales + subAndReset > 0
+        ? Math.round((challengeSales / (challengeSales + subAndReset)) * 100)
+        : 68;
+    const initialRev = Math.round((feeRevenue * initialRevPct) / 100);
+    const resetRetryRev = Math.max(0, feeRevenue - initialRev);
     return {
       sold,
       passed,
@@ -66,14 +115,56 @@ export function EconomicsCockpit() {
       paidOut,
       feeRevenue,
       passRate: (passed / Math.max(1, sold)) * 100,
+      initialRev,
+      resetRetryRev,
+      initialRevPct,
+      resetRetryPct: 100 - initialRevPct,
+      tenantPayoutCount: tenantPayouts.length,
+      tenantTraderCount: tenantTraders.length,
     };
-  }, [cohorts]);
+  }, [cohorts, tenantTxns, tenantPayouts.length, tenantTraders.length]);
 
   const baselineAll = useMemo(() => simulateCohortScenario(cohorts, 0, 0), [cohorts]);
-  const simulation = useMemo(
-    () => simulateCohortScenario(scopedCohorts, passRateDeltaPp, payoutSplitDeltaPp),
-    [scopedCohorts, passRateDeltaPp, payoutSplitDeltaPp],
-  );
+  const simulation = useMemo(() => {
+    const raw = simulateCohortScenario(scopedCohorts, passRateDeltaPp, payoutSplitDeltaPp);
+    const reserveAmount = Math.round(raw.baselineRevenue * (reservePct / 100));
+    const netMarginAfterReserve = raw.projectedMargin - reserveAmount;
+    const baseNetAfterReserve = raw.baselineMargin - Math.round(raw.baselineRevenue * 0.1);
+    // Break-even pass rate: pass rate % where payout outflow + reserve = baselineRevenue
+    const availableForPayouts = Math.max(0, raw.baselineRevenue - reserveAmount);
+    const baseOutflowPerPassPct =
+      raw.projectedPassRatePct > 0 ? raw.projectedPayoutOutflow / raw.projectedPassRatePct : 1;
+    const breakEvenPassRatePct = Math.min(
+      99,
+      Math.max(1, Math.round((availableForPayouts / Math.max(1, baseOutflowPerPassPct)) * 10) / 10),
+    );
+    return {
+      ...raw,
+      reserveAmount,
+      netMarginAfterReserve,
+      marginDeltaAfterReserve: netMarginAfterReserve - baseNetAfterReserve,
+      breakEvenPassRatePct,
+    };
+  }, [scopedCohorts, passRateDeltaPp, payoutSplitDeltaPp, reservePct]);
+
+  const handleExportCsv = () => {
+    exportToCsv(
+      cohorts,
+      [
+        { key: "cohortId", header: "Cohort", value: (r) => r.cohortId },
+        { key: "program", header: "Program", value: (r) => r.program },
+        { key: "channel", header: "Channel", value: (r) => r.channel },
+        { key: "sold", header: "Sold", value: (r) => r.sold },
+        { key: "passed", header: "Passed", value: (r) => r.passed },
+        { key: "passRate", header: "Pass Rate %", value: (r) => calculateCohortMetrics(r).passRate.toFixed(1) },
+        { key: "funded", header: "Funded", value: (r) => r.funded },
+        { key: "paidOut", header: "Paid Out", value: (r) => r.paidOut },
+        { key: "payoutRatio", header: "Payout Ratio %", value: (r) => r.payoutRatio.toFixed(1) },
+        { key: "feeRevenue", header: `Fee Revenue (${currency})`, value: (r) => r.feeRevenue },
+      ],
+      `cohort-economics-${tid}-${new Date().toISOString().slice(0, 10)}.csv`,
+    );
+  };
 
   const chartData = useMemo(
     () =>
@@ -164,7 +255,8 @@ export function EconomicsCockpit() {
     },
   ];
 
-  const hasScenarioEdits = passRateDeltaPp !== 0 || payoutSplitDeltaPp !== 0 || scopeCohortId !== "all";
+  const hasScenarioEdits =
+    passRateDeltaPp !== 0 || payoutSplitDeltaPp !== 0 || reservePct !== 10 || scopeCohortId !== "all";
   const inspectedMetrics = inspectedCohort ? calculateCohortMetrics(inspectedCohort) : null;
   const inspectedCac = inspectedCohort
     ? calculateCacLtv(inspectedCohort.program, inspectedCohort.channel)
@@ -177,20 +269,30 @@ export function EconomicsCockpit() {
         title="Cohort Economics Cockpit"
         description="Unit economics across evaluation sales, pass funnel, payout splits, and channel acquisition."
         actions={
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => navigate("firm-exposure")}
-          >
-            Firm Exposure
-            <ArrowUpRight className="ml-1.5 h-3.5 w-3.5" />
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="outline" size="sm" onClick={handleExportCsv}>
+              <Download className="mr-1.5 h-3.5 w-3.5" />
+              Export CSV
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => navigate("add-on-entitlements")}>
+              <Sparkles className="mr-1.5 h-3.5 w-3.5" />
+              Add-On Entitlements
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => navigate("firm-exposure")}
+            >
+              Firm Exposure
+              <ArrowUpRight className="ml-1.5 h-3.5 w-3.5" />
+            </Button>
+          </div>
         }
       />
 
       <PageContent>
         {/* Top KPI strip */}
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
           <MetricCard
             label="Portfolio Pass Rate"
             value={`${totals.passRate.toFixed(1)}%`}
@@ -198,22 +300,45 @@ export function EconomicsCockpit() {
             tone="positive"
           />
           <MetricCard
+            label="Break-Even Pass Rate"
+            value={`${simulation.breakEvenPassRatePct.toFixed(1)}%`}
+            deltaLabel={`At ${80 + payoutSplitDeltaPp}% split & ${reservePct}% reserve`}
+            tone={totals.passRate > simulation.breakEvenPassRatePct ? "negative" : "positive"}
+          />
+          <MetricCard
             label="Modeled Payout Ratio"
             value={`${baselineAll.baselinePayoutRatioPct.toFixed(1)}%`}
-            deltaLabel="Outflow vs fee revenue"
+            deltaLabel={`${totals.tenantPayoutCount} tenant payouts`}
             tone="info"
           />
           <MetricCard
             label="Cohort Fee Revenue"
             value={formatCurrency(totals.feeRevenue, currency)}
-            deltaLabel={`${cohorts.length} active cohorts`}
+            deltaLabel={`${totals.initialRevPct}% Initial · ${totals.resetRetryPct}% Reset/Retry`}
           />
           <MetricCard
-            label="Baseline Net Margin"
-            value={formatCurrency(baselineAll.baselineMargin, currency)}
-            deltaLabel={`${totals.paidOut} accounts paid out`}
-            tone={baselineAll.baselineMargin >= 0 ? "positive" : "negative"}
+            label="Net Margin (After Reserve)"
+            value={formatCurrency(simulation.netMarginAfterReserve, currency)}
+            deltaLabel={`${totals.paidOut} paid · ${totals.tenantTraderCount} traders`}
+            tone={simulation.netMarginAfterReserve >= 0 ? "positive" : "negative"}
           />
+        </div>
+
+        {/* Initial vs Reset/Retry Revenue Split strip */}
+        <div className="rounded-lg border bg-card p-3.5 space-y-2 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-semibold text-foreground">
+              Initial Evaluation vs Reset / Retry Revenue Split ({tid})
+            </span>
+            <span className="font-mono text-muted-foreground">
+              Initial <strong className="text-emerald-600">{formatCurrency(totals.initialRev, currency)} ({totals.initialRevPct}%)</strong> · Reset/Retry{" "}
+              <strong className="text-amber-600">{formatCurrency(totals.resetRetryRev, currency)} ({totals.resetRetryPct}%)</strong>
+            </span>
+          </div>
+          <div className="flex h-2 w-full overflow-hidden rounded-full bg-muted">
+            <div className="h-full bg-emerald-600" style={{ width: `${totals.initialRevPct}%` }} />
+            <div className="h-full bg-amber-500" style={{ width: `${totals.resetRetryPct}%` }} />
+          </div>
         </div>
 
         {/* Interactive scenario simulator + visual comparison */}
@@ -254,6 +379,7 @@ export function EconomicsCockpit() {
                       setScopeCohortId("all");
                       setPassRateDeltaPp(0);
                       setPayoutSplitDeltaPp(0);
+                      setReservePct(10);
                     }}
                   >
                     <RotateCcw className="mr-1 h-3.5 w-3.5" />
@@ -263,7 +389,7 @@ export function EconomicsCockpit() {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               <div className="rounded-md border bg-muted/30 p-3">
                 <div className="flex items-center justify-between text-xs font-medium">
                   <label htmlFor="pass-rate-slider">Pass Rate Shift</label>
@@ -284,7 +410,7 @@ export function EconomicsCockpit() {
                 <div className="mt-2 flex items-center justify-between text-[11px] text-muted-foreground">
                   <span>-5.0 pp</span>
                   <span>
-                    Target: {simulation.projectedPassRatePct.toFixed(1)}% ({simulation.projectedPassedCount} passed)
+                    Target: {simulation.projectedPassRatePct.toFixed(1)}%
                   </span>
                   <span>+10.0 pp</span>
                 </div>
@@ -308,9 +434,31 @@ export function EconomicsCockpit() {
                   className="mt-2.5 w-full accent-primary cursor-pointer"
                 />
                 <div className="mt-2 flex items-center justify-between text-[11px] text-muted-foreground">
-                  <span>70% split</span>
-                  <span>Effective split: {80 + payoutSplitDeltaPp}%</span>
-                  <span>90% split</span>
+                  <span>70%</span>
+                  <span>Split: {80 + payoutSplitDeltaPp}%</span>
+                  <span>90%</span>
+                </div>
+              </div>
+
+              <div className="rounded-md border bg-muted/30 p-3">
+                <div className="flex items-center justify-between text-xs font-medium">
+                  <label htmlFor="reserve-pct-slider">Affiliate &amp; CB Reserve</label>
+                  <span className="font-mono font-semibold text-foreground">{reservePct}%</span>
+                </div>
+                <input
+                  id="reserve-pct-slider"
+                  type="range"
+                  min={0}
+                  max={25}
+                  step={1}
+                  value={reservePct}
+                  onChange={(e) => setReservePct(Number(e.target.value))}
+                  className="mt-2.5 w-full accent-primary cursor-pointer"
+                />
+                <div className="mt-2 flex items-center justify-between text-[11px] text-muted-foreground">
+                  <span>0%</span>
+                  <span>{formatCurrency(simulation.reserveAmount, currency)}</span>
+                  <span>25%</span>
                 </div>
               </div>
             </div>
@@ -334,28 +482,31 @@ export function EconomicsCockpit() {
               </div>
               <div className="rounded-md border p-2.5">
                 <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
-                  Proj. Margin
+                  Proj. Net Margin
                 </p>
                 <p className="mt-1 text-base font-semibold tabular-nums">
-                  {formatCurrency(simulation.projectedMargin, currency)}
+                  {formatCurrency(simulation.netMarginAfterReserve, currency)}
                 </p>
-                {simulation.marginDelta !== 0 ? (
+                {simulation.marginDeltaAfterReserve !== 0 ? (
                   <p
                     className={`text-[11px] font-medium tabular-nums ${
-                      simulation.marginDelta >= 0 ? "text-emerald-600" : "text-rose-600"
+                      simulation.marginDeltaAfterReserve >= 0 ? "text-emerald-600" : "text-rose-600"
                     }`}
                   >
-                    {simulation.marginDelta >= 0 ? "+" : ""}
-                    {formatCurrency(simulation.marginDelta, currency)} vs base
+                    {simulation.marginDeltaAfterReserve >= 0 ? "+" : ""}
+                    {formatCurrency(simulation.marginDeltaAfterReserve, currency)} vs base
                   </p>
                 ) : null}
               </div>
               <div className="rounded-md border p-2.5">
                 <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
-                  Proj. Ratio
+                  Break-Even Pass
                 </p>
                 <p className="mt-1 text-base font-semibold tabular-nums">
-                  {simulation.projectedPayoutRatioPct.toFixed(1)}%
+                  {simulation.breakEvenPassRatePct.toFixed(1)}%
+                </p>
+                <p className="text-[11px] text-muted-foreground tabular-nums">
+                  Ratio: {simulation.projectedPayoutRatioPct.toFixed(1)}%
                 </p>
               </div>
             </div>

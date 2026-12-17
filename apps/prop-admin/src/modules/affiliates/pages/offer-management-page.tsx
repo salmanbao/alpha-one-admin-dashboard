@@ -9,7 +9,7 @@
  * panel beneath the table is the right fit, not a separate page).
  */
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { useDetailOverlay } from "@/components/platform/detail-overlay";
 import { openViewInNewTab } from "@/lib/platform/view-links";
@@ -30,13 +30,24 @@ import {
   Ticket,
   ChevronDown,
   ChevronRight,
+  Trash2,
+  ExternalLink,
 } from "lucide-react";
-import { ExternalLink } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import {
   Dialog,
   DialogContent,
@@ -54,6 +65,122 @@ import {
 } from "@/components/ui/select";
 import { toast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
+
+/* ------------------------------------------------------------------ */
+/* Shared Offer Persistence (inline pfaas:demo:offers-catalog)         */
+/* ------------------------------------------------------------------ */
+
+export interface PersistedOfferSegment {
+  name: string;
+  active: boolean;
+  accountPurchased: "any" | "yes" | "no";
+  competitionUser: "any" | "yes" | "no";
+  hasApprovedPayout: "any" | "yes" | "no";
+  fundAccountsOnly: "any" | "yes" | "no";
+  hasFailedAccounts: "any" | "yes" | "no";
+  accountSizeMin: string;
+  accountSizeMax: string;
+}
+
+export interface PersistedOffer extends Offer {
+  imageUrl?: string;
+  displayOrder?: number;
+  isPopup?: boolean;
+  offerUrl?: string;
+  targetChallenges?: string[];
+  segment?: PersistedOfferSegment;
+}
+
+interface OffersCatalogPatch {
+  upserted: PersistedOffer[];
+  deletedIds: string[];
+}
+
+const offerListeners = new Set<() => void>();
+const SERVER_OFFERS_SNAPSHOT = JSON.stringify(getOffers());
+
+function readOffersPatch(): OffersCatalogPatch {
+  if (typeof window === "undefined") return { upserted: [], deletedIds: [] };
+  try {
+    const raw = window.localStorage.getItem("pfaas:demo:offers-catalog");
+    if (!raw) return { upserted: [], deletedIds: [] };
+    const parsed = JSON.parse(raw) as Partial<OffersCatalogPatch>;
+    return {
+      upserted: Array.isArray(parsed.upserted) ? parsed.upserted : [],
+      deletedIds: Array.isArray(parsed.deletedIds) ? parsed.deletedIds : [],
+    };
+  } catch {
+    return { upserted: [], deletedIds: [] };
+  }
+}
+
+function writeOffersPatch(next: OffersCatalogPatch): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem("pfaas:demo:offers-catalog", JSON.stringify(next));
+  } catch {
+    // ignore storage errors
+  }
+  offerListeners.forEach((cb) => cb());
+  window.dispatchEvent(new Event("pfaas:offers-catalog-updated"));
+}
+
+export function loadPersistedOffers(): PersistedOffer[] {
+  const { upserted, deletedIds } = readOffersPatch();
+  const deleted = new Set(deletedIds);
+  const upsertedMap = new Map(upserted.map((o) => [o.id, o]));
+  const base = getOffers()
+    .filter((o) => !deleted.has(o.id))
+    .map((o) => upsertedMap.get(o.id) ?? o);
+  const baseIds = new Set(base.map((o) => o.id));
+  const newlyCreated = upserted.filter((o) => !baseIds.has(o.id) && !deleted.has(o.id));
+  return [...newlyCreated, ...base];
+}
+
+export function upsertPersistedOffer(offer: PersistedOffer): void {
+  const current = readOffersPatch();
+  const filteredUpserts = current.upserted.filter((o) => o.id !== offer.id);
+  writeOffersPatch({
+    upserted: [offer, ...filteredUpserts],
+    deletedIds: current.deletedIds.filter((id) => id !== offer.id),
+  });
+}
+
+export function deletePersistedOffer(id: string): void {
+  const current = readOffersPatch();
+  writeOffersPatch({
+    upserted: current.upserted.filter((o) => o.id !== id),
+    deletedIds: current.deletedIds.includes(id)
+      ? current.deletedIds
+      : [...current.deletedIds, id],
+  });
+}
+
+export function usePersistedOffers(): PersistedOffer[] {
+  const raw = useSyncExternalStore(
+    (cb) => {
+      offerListeners.add(cb);
+      const onUpdate = () => cb();
+      const onStorage = (e: StorageEvent) => {
+        if (e.key === "pfaas:demo:offers-catalog") cb();
+      };
+      if (typeof window !== "undefined") {
+        window.addEventListener("pfaas:offers-catalog-updated", onUpdate);
+        window.addEventListener("storage", onStorage);
+      }
+      return () => {
+        offerListeners.delete(cb);
+        if (typeof window !== "undefined") {
+          window.removeEventListener("pfaas:offers-catalog-updated", onUpdate);
+          window.removeEventListener("storage", onStorage);
+        }
+      };
+    },
+    () => JSON.stringify(loadPersistedOffers()),
+    () => SERVER_OFFERS_SNAPSHOT,
+  );
+  return JSON.parse(raw) as PersistedOffer[];
+}
 
 /* ------------------------------------------------------------------ */
 /* Helpers                                                             */
@@ -75,7 +202,19 @@ function formatDate(iso: string): string {
 /* Inline detail panel                                                 */
 /* ------------------------------------------------------------------ */
 
-function OfferDetailPanel({ offer, onEdit, onChangeHistory }: { offer: Offer; onEdit: (o: Offer) => void; onChangeHistory: (o: Offer) => void }) {
+function OfferDetailPanel({
+  offer,
+  onEdit,
+  onChangeHistory,
+  onPreviewMatchingTraders,
+  onRequestDelete,
+}: {
+  offer: Offer;
+  onEdit: (o: Offer) => void;
+  onChangeHistory: (o: Offer) => void;
+  onPreviewMatchingTraders: (o: Offer) => void;
+  onRequestDelete: (o: Offer) => void;
+}) {
   return (
     <div className="border-t bg-muted/20 p-4">
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -142,20 +281,37 @@ function OfferDetailPanel({ offer, onEdit, onChangeHistory }: { offer: Offer; on
         </div>
       </div>
 
-      <div className="mt-4 flex flex-wrap items-center justify-end gap-2 border-t pt-3">
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t pt-3">
         <Button
           size="sm"
           variant="outline"
-          onClick={() => onChangeHistory(offer)}
+          className="text-rose-600 hover:text-rose-700"
+          onClick={() => onRequestDelete(offer)}
         >
-          <History className="mr-1 h-3.5 w-3.5" /> View Change History
+          <Trash2 className="mr-1 h-3.5 w-3.5" /> Delete Offer
         </Button>
-        <Button
-          size="sm"
-          onClick={() => onEdit(offer)}
-        >
-          <Pencil className="mr-1 h-3.5 w-3.5" /> Edit Offer
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => onPreviewMatchingTraders(offer)}
+          >
+            <Users className="mr-1 h-3.5 w-3.5" /> Preview Matching Traders
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => onChangeHistory(offer)}
+          >
+            <History className="mr-1 h-3.5 w-3.5" /> View Change History
+          </Button>
+          <Button
+            size="sm"
+            onClick={() => onEdit(offer)}
+          >
+            <Pencil className="mr-1 h-3.5 w-3.5" /> Edit Offer
+          </Button>
+        </div>
       </div>
     </div>
   );
@@ -189,9 +345,10 @@ function DetailRow({
 export function OfferManagementPage() {
   const { navigate } = usePlatform();
   const { openPanel } = useDetailOverlay();
-  const [offers, setOffers] = useState<Offer[]>(() => getOffers());
+  const offers = usePersistedOffers();
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Offer | null>(null);
   const [addOpen, setAddOpen] = useState(false);
   const [newName, setNewName] = useState("");
   const [newCode, setNewCode] = useState("");
@@ -218,7 +375,7 @@ export function OfferManagementPage() {
       .split(",")
       .map((s) => s.trim().toUpperCase())
       .filter(Boolean);
-    const created: Offer = {
+    const created: PersistedOffer = {
       id: `ofr-${Date.now()}`,
       name: trimmedName,
       description: newDesc.trim() || `${discountNum}% promotional discount for eligible challenge checkouts.`,
@@ -230,9 +387,9 @@ export function OfferManagementPage() {
       targetCountries: countries,
       targetSegments: ["All Verified Traders"],
       matchingUsers: countries.length === 0 ? 1240 : 320 * countries.length,
-      createdAt: new Date().toISOString().split('T')[0],
+      createdAt: new Date().toISOString().split("T")[0],
     };
-    setOffers((prev) => [created, ...prev]);
+    upsertPersistedOffer(created);
     setExpandedId(created.id);
     setAddOpen(false);
     setNewName("");
@@ -243,16 +400,27 @@ export function OfferManagementPage() {
     setNewDesc("");
     toast({
       title: "Offer created",
-      description: `${created.name} (${created.couponCode} · ${created.discountPct}% off) is now listed.`,
+      description: `${created.name} (${created.couponCode} · ${created.discountPct}% off) saved to offers catalog.`,
     });
   };
 
-  // Wire the orphan buttons to real navigation targets — fixes the prior
-  // bug where Edit / View Change History fired toast-only and left the
-  // OfferEditPage / OfferChangeHistoryPage orphaned from the table.
+  const handleConfirmDelete = () => {
+    if (!deleteTarget) return;
+    deletePersistedOffer(deleteTarget.id);
+    if (expandedId === deleteTarget.id) setExpandedId(null);
+    toast({
+      title: "Offer deleted",
+      description: `${deleteTarget.name} (${deleteTarget.couponCode}) was removed from the offers catalog.`,
+    });
+    setDeleteTarget(null);
+  };
+
+  // Wire row & detail actions to real navigation targets.
   const handleEdit = (o: Offer) => navigate("offer-edit", { id: o.id });
   const handleViewChangeHistory = (o: Offer) =>
     navigate("offer-change-history", { id: o.id });
+  const handlePreviewMatchingTraders = (o: Offer) =>
+    navigate("offer-matching-users", { id: o.id });
 
   const filtered = useMemo(
     () => (statusFilter === "all" ? offers : offers.filter((o) => o.status === statusFilter)),
@@ -315,7 +483,20 @@ export function OfferManagementPage() {
     {
       key: "matchingUsers",
       header: "Matches",
-      cell: (o) => <span className="tabular-nums">{o.matchingUsers.toLocaleString()}</span>,
+      cell: (o) => (
+        <button
+          type="button"
+          className="inline-flex items-center gap-1 tabular-nums text-xs font-medium text-emerald-700 underline-offset-2 hover:underline dark:text-emerald-400"
+          title="Preview matching traders"
+          onClick={(e) => {
+            e.stopPropagation();
+            handlePreviewMatchingTraders(o);
+          }}
+        >
+          <Users className="h-3 w-3" />
+          {o.matchingUsers.toLocaleString()}
+        </button>
+      ),
       sortValue: (o) => o.matchingUsers,
       numeric: true,
     },
@@ -333,6 +514,18 @@ export function OfferManagementPage() {
             }}
           >
             <Eye className="mr-1 h-3.5 w-3.5" /> View
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            title="Preview matching traders"
+            aria-label={`Preview matching traders for ${o.name}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              handlePreviewMatchingTraders(o);
+            }}
+          >
+            <Users className="h-3.5 w-3.5" />
           </Button>
           <Button
             size="sm"
@@ -424,6 +617,8 @@ export function OfferManagementPage() {
                     offer={o}
                     onEdit={handleEdit}
                     onChangeHistory={handleViewChangeHistory}
+                    onPreviewMatchingTraders={handlePreviewMatchingTraders}
+                    onRequestDelete={setDeleteTarget}
                   />
                 );
               })()}
@@ -531,6 +726,33 @@ export function OfferManagementPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <AlertDialog
+        open={!!deleteTarget}
+        onOpenChange={(open) => {
+          if (!open) setDeleteTarget(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete offer {deleteTarget?.name ?? ""}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This removes <span className="font-medium text-foreground">{deleteTarget?.name}</span>{" "}
+              (<span className="font-mono">{deleteTarget?.couponCode}</span>) from the offers catalog
+              and stops new checkout redemptions. Traders who already redeemed it keep their discount.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-rose-600 text-white hover:bg-rose-700"
+              onClick={handleConfirmDelete}
+            >
+              Delete offer
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Page>
   );
 }

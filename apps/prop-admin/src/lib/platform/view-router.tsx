@@ -341,7 +341,7 @@ const VIEWS: Record<string, ViewComponent> = {
   "support-knowledge": dynamic(() => import("@/modules/support/pages/support-pages").then((m) => ({ default: m.SupportKnowledgePage })), { loading: ViewSkeleton }),
   "support-knowledge-editor": dynamic(() => import("@/modules/stitch/pages/support-knowledge-editor").then((m) => ({ default: m.SupportKnowledgeEditorStitchPage })), { loading: ViewSkeleton }),
   "support-sla": dynamic(() => import("@/modules/support/pages/support-sla-page").then((m) => ({ default: m.SupportSlaPage })), { loading: ViewSkeleton }),
-  "support-tickets": dynamic(() => import("@/modules/support/pages/support-pages").then((m) => ({ default: m.SupportTicketsPage })), { loading: ViewSkeleton }),
+  "support-tickets": dynamic(() => import("@/modules/support/pages/support-tickets-page").then((m) => ({ default: m.SupportTicketsPage })), { loading: ViewSkeleton }),
   "survey-builder": dynamic(() => import("@/modules/marketing/pages/survey-builder-page").then((m) => ({ default: m.SurveyBuilderPage })), { loading: ViewSkeleton }),
   "surveys": dynamic(() => import("@/modules/marketing/pages/surveys-list-page").then((m) => ({ default: m.SurveysListPage })), { loading: ViewSkeleton }),
   "system-health": dynamic(() => import("@/modules/settings/pages/system-health-page").then((m) => ({ default: m.SystemHealthPage })), { loading: ViewSkeleton }),

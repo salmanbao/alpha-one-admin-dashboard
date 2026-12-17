@@ -11,7 +11,7 @@
  *     `checkExpressPayoutEligibility`).
  */
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
 import { DataTable } from "@/components/platform/data-table";
 import { formatCurrency } from "@/components/platform/status";
@@ -20,6 +20,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
 import {
   Select,
   SelectContent,
@@ -35,7 +36,18 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { toast } from "@/hooks/use-toast";
+import { recordAudit } from "@/lib/audit";
 import { getTenantAccounts, getTenantTraders } from "@/lib/platform/mock-data";
 import {
   addAddOnProduct,
@@ -48,10 +60,21 @@ import {
   refundAddOn,
   updateAddOnProduct,
   useAddOnVersion,
+  type AddOnPurchase,
   type EntitlementType,
 } from "@/lib/add-on-entitlements-store";
 import { usePlatform } from "@/lib/platform/platform-context";
-import { CheckCircle2, Gift, Plus, RotateCcw, Search, Sparkles } from "lucide-react";
+import {
+  ArrowUpRight,
+  Calculator,
+  CheckCircle2,
+  Gift,
+  Plus,
+  RotateCcw,
+  Search,
+  ShieldAlert,
+  Sparkles,
+} from "lucide-react";
 
 const ENTITLEMENT_TYPES: EntitlementType[] = [
   "express-payout",
@@ -62,7 +85,7 @@ const ENTITLEMENT_TYPES: EntitlementType[] = [
 ];
 
 export function AddOnEntitlementsPage() {
-  const { runtime, user } = usePlatform();
+  const { runtime, user, navigate } = usePlatform();
   const tid = runtime.tenant?.id ?? "platform";
   const currency = runtime.tenant?.currency ?? "USD";
   const actor = user?.name ?? "Product Ops";
@@ -71,8 +94,8 @@ export function AddOnEntitlementsPage() {
   const products = getAddOnProducts();
   const purchases = getPurchases();
   const stats = getAddOnStats();
-  const traders = getTenantTraders(tid).slice(0, 12);
-  const accounts = getTenantAccounts(tid).slice(0, 12);
+  const traders = useMemo(() => getTenantTraders(tid), [tid]);
+  const accounts = useMemo(() => getTenantAccounts(tid), [tid]);
 
   // Add Product modal
   const [addOpen, setAddOpen] = useState(false);
@@ -83,11 +106,34 @@ export function AddOnEntitlementsPage() {
   const [pDuration, setPDuration] = useState("0");
   const [pMaxUses, setPMaxUses] = useState("0");
 
-  // Grant Add-On modal
+  // Grant Add-On modal (searchable trader & account dropdowns)
   const [grantOpen, setGrantOpen] = useState(false);
+  const [grantSearch, setGrantSearch] = useState("");
   const [gTraderId, setGTraderId] = useState(() => traders[0]?.id ?? "tr-1");
   const [gAccountId, setGAccountId] = useState(() => accounts[0]?.id ?? "acc-1");
   const [gAddOnId, setGAddOnId] = useState(() => products[0]?.id ?? "");
+
+  // Refund confirmation dialog + reason
+  const [refundTarget, setRefundTarget] = useState<AddOnPurchase | null>(null);
+  const [refundReason, setRefundReason] = useState("");
+
+  const filteredGrantTraders = useMemo(() => {
+    const q = grantSearch.trim().toLowerCase();
+    if (!q) return traders.slice(0, 30);
+    return traders
+      .filter((t) => `${t.name} ${t.email} ${t.id}`.toLowerCase().includes(q))
+      .slice(0, 30);
+  }, [traders, grantSearch]);
+
+  const filteredGrantAccounts = useMemo(() => {
+    const traderAccounts = accounts.filter((a) => a.traderId === gTraderId);
+    if (traderAccounts.length > 0) return traderAccounts;
+    const q = grantSearch.trim().toLowerCase();
+    if (!q) return accounts.slice(0, 30);
+    return accounts
+      .filter((a) => `${a.login} ${a.platform} ${a.id} ${a.traderName}`.toLowerCase().includes(q))
+      .slice(0, 30);
+  }, [accounts, gTraderId, grantSearch]);
 
   // Payout-Gate Entitlement Inspector
   const [inspectTraderId, setInspectTraderId] = useState(() => purchases[0]?.traderId ?? traders[0]?.id ?? "tr-1");
@@ -154,6 +200,13 @@ export function AddOnEntitlementsPage() {
         icon={Sparkles}
         actions={
           <div className="flex flex-wrap gap-2">
+            <Button size="sm" variant="outline" onClick={() => navigate("economics-cockpit")}>
+              <Calculator className="mr-1.5 h-3.5 w-3.5" /> Economics Cockpit
+            </Button>
+            <Button size="sm" variant="outline" onClick={() => navigate("firm-exposure")}>
+              <ShieldAlert className="mr-1.5 h-3.5 w-3.5" /> Firm Exposure
+              <ArrowUpRight className="ml-1 h-3 w-3" />
+            </Button>
             <Button size="sm" variant="outline" onClick={() => setGrantOpen(true)}>
               <Gift className="mr-1.5 h-3.5 w-3.5" /> Grant Add-On
             </Button>
@@ -300,9 +353,8 @@ export function AddOnEntitlementsPage() {
                     className="h-7 px-2 text-xs text-rose-600"
                     disabled={p.status === "refunded"}
                     onClick={() => {
-                      if (refundAddOn(p.id, actor)) {
-                        toast({ title: "Add-On Refunded", description: `${p.addOnName} refunded for ${p.accountId}.` });
-                      }
+                      setRefundReason("");
+                      setRefundTarget(p);
                     }}
                   >
                     <RotateCcw className="mr-1 h-3 w-3" /> Refund
@@ -389,14 +441,52 @@ export function AddOnEntitlementsPage() {
                 </SelectContent>
               </Select>
             </div>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="space-y-1">
+              <Label className="text-xs">Filter Tenant Traders &amp; Accounts</Label>
+              <Input
+                value={grantSearch}
+                onChange={(e) => setGrantSearch(e.target.value)}
+                placeholder="Search by trader name, email, or account..."
+                className="h-8 text-xs"
+              />
+            </div>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               <div className="space-y-1">
-                <Label className="text-xs">Trader ID</Label>
-                <Input value={gTraderId} onChange={(e) => setGTraderId(e.target.value)} className="font-mono text-xs" required />
+                <Label className="text-xs">Trader</Label>
+                <Select
+                  value={gTraderId}
+                  onValueChange={(v) => {
+                    setGTraderId(v);
+                    const firstAcc = accounts.find((a) => a.traderId === v);
+                    if (firstAcc) setGAccountId(firstAcc.id);
+                  }}
+                >
+                  <SelectTrigger className="h-9 text-xs">
+                    <SelectValue placeholder="Select trader..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {filteredGrantTraders.map((t) => (
+                      <SelectItem key={t.id} value={t.id}>
+                        {t.name} ({t.id})
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
               <div className="space-y-1">
-                <Label className="text-xs">Account ID</Label>
-                <Input value={gAccountId} onChange={(e) => setGAccountId(e.target.value)} className="font-mono text-xs" required />
+                <Label className="text-xs">Trading Account</Label>
+                <Select value={gAccountId} onValueChange={setGAccountId}>
+                  <SelectTrigger className="h-9 text-xs">
+                    <SelectValue placeholder="Select account..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {filteredGrantAccounts.map((a) => (
+                      <SelectItem key={a.id} value={a.id}>
+                        {a.login} · {a.platform} ({a.phase})
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
             </div>
             <DialogFooter>
@@ -406,6 +496,70 @@ export function AddOnEntitlementsPage() {
           </form>
         </DialogContent>
       </Dialog>
+
+      {/* Refund Add-On Confirmation AlertDialog */}
+      <AlertDialog
+        open={!!refundTarget}
+        onOpenChange={(o) => {
+          if (!o) {
+            setRefundTarget(null);
+            setRefundReason("");
+          }
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              Refund {refundTarget?.addOnName} ({refundTarget ? formatCurrency(refundTarget.price, refundTarget.currency) : ""})?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              This revokes the active entitlement on account{" "}
+              <span className="font-mono font-semibold">{refundTarget?.accountId}</span> and logs the refund reason to the compliance audit trail.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <div className="space-y-1.5 py-1">
+            <Label htmlFor="addon-refund-reason" className="text-xs">
+              Refund Reason (required, min 5 chars)
+            </Label>
+            <Textarea
+              id="addon-refund-reason"
+              rows={2}
+              value={refundReason}
+              onChange={(e) => setRefundReason(e.target.value)}
+              placeholder="e.g. Duplicate checkout add-on purchase — approved by support lead."
+            />
+          </div>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={refundReason.trim().length < 5}
+              className="bg-rose-600 text-white hover:bg-rose-700"
+              onClick={() => {
+                if (!refundTarget) return;
+                if (refundAddOn(refundTarget.id, actor)) {
+                  recordAudit({
+                    action: "Refunded add-on entitlement",
+                    entity: "add-on",
+                    entityId: refundTarget.id,
+                    summary: `${actor} refunded ${refundTarget.addOnName} (${formatCurrency(refundTarget.price, refundTarget.currency)}) on ${refundTarget.accountId}: ${refundReason.trim()}`,
+                    severity: "warning",
+                    module: "economics",
+                  });
+                  toast({
+                    title: "Add-On Refunded",
+                    description: `${refundTarget.addOnName} refunded & audited for ${refundTarget.accountId}.`,
+                    variant: "destructive",
+                  });
+                }
+                setRefundTarget(null);
+                setRefundReason("");
+              }}
+            >
+              Confirm Refund
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Page>
   );
 }

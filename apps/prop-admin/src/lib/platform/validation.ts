@@ -174,6 +174,7 @@ export const demoPayoutsSchema = z.record(
   z.object({
     status: z.enum([
       "approved",
+      "pending-checker",
       "rejected",
       "info-requested",
       "processing",
@@ -186,6 +187,7 @@ export const demoPayoutsSchema = z.record(
     providerTransactionId: z.string().optional(),
     statusHistory: z.array(z.string()).optional(),
     operatorName: z.string().optional(),
+    makerOperatorName: z.string().optional(),
     clientIdempotencyKey: z.string().optional(),
   }),
 );

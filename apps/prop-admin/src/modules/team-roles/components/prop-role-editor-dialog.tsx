@@ -59,8 +59,24 @@ export interface PropRoleEditorDialogProps {
   existingRoles: readonly CustomRole[];
   tenantEnabledModules: readonly string[];
   tenantName: string;
-  onSave: (input: PropRoleInput, editingRoleId: string | null) => void;
+  initialApprovalLimitUsd?: number | null;
+  onSave: (
+    input: PropRoleInput,
+    editingRoleId: string | null,
+    approvalLimitUsd: number | null,
+  ) => void;
 }
+
+const DEFAULT_APPROVAL_LIMITS: Record<PropRoleType, number | null> = {
+  "super-admin": null, // Unlimited
+  "sub-admin": 10000,
+  "finance-manager": 25000,
+  "risk-manager": 5000,
+  "support-lead": 1000,
+  operator: 500,
+  viewer: 0,
+  custom: 2500,
+};
 
 export function PropRoleEditorDialog({
   open,
@@ -69,6 +85,7 @@ export function PropRoleEditorDialog({
   existingRoles,
   tenantEnabledModules,
   tenantName,
+  initialApprovalLimitUsd,
   onSave,
 }: PropRoleEditorDialogProps) {
   const [name, setName] = useState(editingRole?.name ?? "");
@@ -77,6 +94,17 @@ export function PropRoleEditorDialog({
   const [color, setColor] = useState(
     editingRole?.color ?? PROP_ROLE_TYPE_META["sub-admin"].defaultColor,
   );
+  const [unlimitedLimit, setUnlimitedLimit] = useState<boolean>(() => {
+    if (initialApprovalLimitUsd !== undefined) return initialApprovalLimitUsd === null;
+    const baseType = editingRole?.roleType ?? "sub-admin";
+    return DEFAULT_APPROVAL_LIMITS[baseType] === null;
+  });
+  const [approvalLimitInput, setApprovalLimitInput] = useState<string>(() => {
+    if (typeof initialApprovalLimitUsd === "number") return String(initialApprovalLimitUsd);
+    const baseType = editingRole?.roleType ?? "sub-admin";
+    const def = DEFAULT_APPROVAL_LIMITS[baseType];
+    return def === null ? "50000" : String(def);
+  });
   const [permissions, setPermissions] = useState<ModuleResourcePermission[]>(() =>
     editingRole
       ? normalizePropPermissions(editingRole.permissions)
@@ -105,6 +133,9 @@ export function PropRoleEditorDialog({
     setRoleType(nextType);
     if (!editingRole) {
       setColor(PROP_ROLE_TYPE_META[nextType].defaultColor);
+      const defLimit = DEFAULT_APPROVAL_LIMITS[nextType];
+      setUnlimitedLimit(defLimit === null);
+      if (defLimit !== null) setApprovalLimitInput(String(defLimit));
       if (nextType === "super-admin") setPermissions(buildPropPermissionsPreset("full-rw"));
       else if (nextType === "sub-admin") setPermissions(buildPropPermissionsPreset("sub-admin"));
       else if (nextType === "risk-manager") setPermissions(buildPropPermissionsPreset("risk-ops"));
@@ -115,6 +146,24 @@ export function PropRoleEditorDialog({
     if (validationErrors.length > 0) setValidationErrors([]);
   };
 
+  const sodWarnings = useMemo(() => {
+    const writes = new Set(permissions.filter((p) => p.canWrite).map((p) => p.moduleId));
+    const warnings: string[] = [];
+    if (writes.has("payouts") && writes.has("risk")) {
+      warnings.push("Payouts Write + Risk Write: operator could clear a breach and self-approve a payout.");
+    }
+    if (writes.has("payouts") && writes.has("trading")) {
+      warnings.push("Payouts Write + Trading Write: operator could adjust account state and release funds.");
+    }
+    if (writes.has("payouts") && writes.has("accounting")) {
+      warnings.push("Payouts Write + Accounting Write: violates payment initiation vs. ledger reconciliation SoD.");
+    }
+    if (writes.has("payouts") && writes.has("settings")) {
+      warnings.push("Payouts Write + Settings Write: operator could alter payout rules and approve payouts.");
+    }
+    return warnings;
+  }, [permissions]);
+
   const handleSubmit = () => {
     const payload: PropRoleInput = {
       name,
@@ -124,12 +173,17 @@ export function PropRoleEditorDialog({
       permissions,
     };
     const check = validatePropRoleInput(payload, existingRoles, editingRole?.id ?? null);
-    if (!check.valid) {
-      setValidationErrors(check.errors);
+    const parsedLimit = unlimitedLimit ? null : Number(approvalLimitInput);
+    const extraErrors: string[] = [];
+    if (!unlimitedLimit && (!Number.isFinite(parsedLimit) || (parsedLimit ?? -1) < 0)) {
+      extraErrors.push("Approval Spending Limit must be a non-negative dollar amount.");
+    }
+    if (!check.valid || extraErrors.length > 0) {
+      setValidationErrors([...check.errors, ...extraErrors]);
       return;
     }
     setValidationErrors([]);
-    onSave(payload, editingRole?.id ?? null);
+    onSave(payload, editingRole?.id ?? null, parsedLimit);
     onOpenChange(false);
   };
 
@@ -248,6 +302,55 @@ export function PropRoleEditorDialog({
               </div>
             </div>
           </div>
+
+          {/* Structured Approval Spending Limit */}
+          <div className="grid grid-cols-1 gap-3 rounded-lg border border-border bg-muted/20 p-3 sm:grid-cols-2 sm:items-end">
+            <div className="space-y-1.5">
+              <Label htmlFor="prop-role-approval-limit">Approval Spending Limit (USD)</Label>
+              <Input
+                id="prop-role-approval-limit"
+                type="number"
+                min={0}
+                step={500}
+                disabled={unlimitedLimit}
+                value={unlimitedLimit ? "" : approvalLimitInput}
+                placeholder={unlimitedLimit ? "Unlimited authority" : "e.g. 5000"}
+                onChange={(e) => {
+                  setApprovalLimitInput(e.target.value);
+                  if (validationErrors.length > 0) setValidationErrors([]);
+                }}
+                className="h-8 font-mono text-xs"
+              />
+              <p className="text-[11px] text-muted-foreground">
+                Single-action payout &amp; balance credit cap before 4-eyes dual-approval is required.
+              </p>
+            </div>
+            <div className="flex items-center justify-between gap-2 pb-1 sm:justify-end">
+              <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-foreground">
+                <Checkbox
+                  checked={unlimitedLimit}
+                  onCheckedChange={(checked) => setUnlimitedLimit(Boolean(checked))}
+                />
+                <span>Unlimited Approval Limit</span>
+              </label>
+            </div>
+          </div>
+
+          {sodWarnings.length > 0 && roleType !== "super-admin" ? (
+            <div className="flex items-start gap-2.5 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2.5 text-xs text-amber-900 dark:text-amber-200">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+              <div>
+                <p className="font-semibold">
+                  Separation-of-Duties (SoD) Conflict Detected ({sodWarnings.length})
+                </p>
+                <ul className="mt-1 list-disc space-y-0.5 pl-4 text-[11px]">
+                  {sodWarnings.map((w) => (
+                    <li key={w}>{w}</li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          ) : null}
 
           {/* Quick Permission Presets */}
           <div className="space-y-2 rounded-lg border border-border bg-muted/20 p-3">

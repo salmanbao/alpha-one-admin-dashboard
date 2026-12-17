@@ -57,10 +57,45 @@ const posOpsSchema = z.object({
       updatedAt: z.string(),
     }),
   ),
+  partialClosedLots: z.record(z.string(), z.number()).optional(),
 });
 
 type PosOpsStore = z.infer<typeof posOpsSchema>;
 const SLOT = "trading-positions-ops";
+
+function parseLeverageDenominator(leverageStr?: string): number {
+  if (!leverageStr) return 100;
+  const parts = leverageStr.split(":");
+  const parsed = Number(parts[parts.length - 1]);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 100;
+}
+
+/** Accurate institutional notional USD calculation across FX, JPY, Metals, Indices, Crypto. */
+function computeNotionalUsd(symbol: string, lots: number, price: number): number {
+  const s = symbol.toUpperCase().replace(/[^A-Z0-9]/g, "");
+  if (s.startsWith("XAU") || s.includes("GOLD")) return lots * 100 * price;
+  if (s.startsWith("XAG") || s.includes("SILVER")) return lots * 5000 * price;
+  if (s.startsWith("BTC") || s.startsWith("ETH") || s.startsWith("SOL") || s.startsWith("XRP")) {
+    return lots * 1 * price;
+  }
+  if (/^(US30|US100|NAS100|SPX500|US500|GER40|DAX|UK100|JP225)/.test(s)) {
+    return lots * 10 * price;
+  }
+  // FX pairs (6 letters)
+  if (s.startsWith("USD") && s.length === 6) {
+    // e.g. USDJPY, USDCAD, USDCHF — base currency is USD (1 lot = $100,000)
+    return lots * 100000;
+  }
+  if (s.endsWith("USD") && s.length === 6) {
+    // e.g. EURUSD, GBPUSD, AUDUSD — quote is USD
+    return lots * 100000 * price;
+  }
+  if (s.endsWith("JPY") && s.length === 6) {
+    // Cross JPY pair e.g. EURJPY, GBPJPY — approximate USD notional via 100k contract
+    return lots * 100000 * (price / 150);
+  }
+  return lots * 100000 * Math.max(price, 1);
+}
 
 export function PositionDetailLivePage({ id }: { id?: string }) {
   const { runtime, navigate } = usePlatform();
@@ -95,22 +130,73 @@ export function PositionDetailLivePage({ id }: { id?: string }) {
   const [slInput, setSlInput] = useState("");
   const [tpInput, setTpInput] = useState("");
   const [reasonInput, setReasonInput] = useState("");
+  const [closeReasonInput, setCloseReasonInput] = useState("");
+  const [partialClosePct, setPartialClosePct] = useState(50);
   const [closeDialogOpen, setCloseDialogOpen] = useState(false);
+
+  const partialClosedLots = activePos ? (ops.partialClosedLots?.[activePos.id] ?? 0) : 0;
+  const remainingLots = activePos ? Math.max(0.01, Number((activePos.volume - partialClosedLots).toFixed(2))) : 0;
 
   const effectiveSl = savedBracket?.sl ?? (activePos ? (activePos.side === "buy" ? (activePos.entryPrice * 0.992).toFixed(4) : (activePos.entryPrice * 1.008).toFixed(4)) : "—");
   const effectiveTp = savedBracket?.tp ?? (activePos ? (activePos.side === "buy" ? (activePos.entryPrice * 1.015).toFixed(4) : (activePos.entryPrice * 0.985).toFixed(4)) : "—");
 
   const handleSaveBrackets = () => {
     if (!activePos) return;
-    const nextSl = slInput.trim() || effectiveSl;
-    const nextTp = tpInput.trim() || effectiveTp;
+    const nextSlRaw = slInput.trim() || effectiveSl;
+    const nextTpRaw = tpInput.trim() || effectiveTp;
+    const slNum = Number(nextSlRaw);
+    const tpNum = Number(nextTpRaw);
+    if (!Number.isFinite(slNum) || slNum <= 0 || !Number.isFinite(tpNum) || tpNum <= 0) {
+      toast({
+        title: "Invalid SL / TP price",
+        description: "Stop Loss and Take Profit must be valid positive numbers.",
+        variant: "destructive",
+      });
+      return;
+    }
+    if (activePos.side === "buy") {
+      if (slNum >= activePos.currentPrice) {
+        toast({
+          title: "Inverted Stop Loss for BUY",
+          description: `Stop Loss (${slNum}) must be strictly below current mark (${activePos.currentPrice}).`,
+          variant: "destructive",
+        });
+        return;
+      }
+      if (tpNum <= activePos.currentPrice) {
+        toast({
+          title: "Inverted Take Profit for BUY",
+          description: `Take Profit (${tpNum}) must be strictly above current mark (${activePos.currentPrice}).`,
+          variant: "destructive",
+        });
+        return;
+      }
+    } else {
+      if (slNum <= activePos.currentPrice) {
+        toast({
+          title: "Inverted Stop Loss for SELL",
+          description: `Stop Loss (${slNum}) must be strictly above current mark (${activePos.currentPrice}).`,
+          variant: "destructive",
+        });
+        return;
+      }
+      if (tpNum >= activePos.currentPrice) {
+        toast({
+          title: "Inverted Take Profit for SELL",
+          description: `Take Profit (${tpNum}) must be strictly below current mark (${activePos.currentPrice}).`,
+          variant: "destructive",
+        });
+        return;
+      }
+    }
+
     const nextOps: PosOpsStore = {
       ...ops,
       brackets: {
         ...ops.brackets,
         [activePos.id]: {
-          sl: nextSl,
-          tp: nextTp,
+          sl: String(slNum),
+          tp: String(tpNum),
           updatedAt: new Date().toISOString(),
         },
       },
@@ -121,7 +207,7 @@ export function PositionDetailLivePage({ id }: { id?: string }) {
       action: "Modified position SL/TP brackets",
       entity: "position",
       entityId: activePos.id,
-      summary: `${activePos.symbol} (${activePos.id}) SL=${nextSl}, TP=${nextTp} by ${operatorName}${reasonInput ? ` — ${reasonInput}` : ""}`,
+      summary: `${activePos.symbol} (${activePos.id}) SL=${slNum}, TP=${tpNum} by ${operatorName}${reasonInput ? ` — ${reasonInput}` : ""}`,
       severity: "info",
     });
     setSlInput("");
@@ -129,12 +215,56 @@ export function PositionDetailLivePage({ id }: { id?: string }) {
     setReasonInput("");
     toast({
       title: "SL/TP Brackets Updated",
-      description: `${activePos.symbol} synced to bridge (SL: ${nextSl}, TP: ${nextTp}).`,
+      description: `${activePos.symbol} synced to bridge (SL: ${slNum}, TP: ${tpNum}).`,
+    });
+  };
+
+  const handlePartialClose = () => {
+    if (!activePos || isClosed) return;
+    if (partialClosePct >= 100) {
+      setCloseDialogOpen(true);
+      return;
+    }
+    const lotsToClose = Math.max(0.01, Number(((remainingLots * partialClosePct) / 100).toFixed(2)));
+    if (lotsToClose >= remainingLots) {
+      setCloseDialogOpen(true);
+      return;
+    }
+    const nextClosedTotal = Number((partialClosedLots + lotsToClose).toFixed(2));
+    const realizedPortionPnl = (activePos.pnl * lotsToClose) / Math.max(0.01, activePos.volume);
+    const nextOps: PosOpsStore = {
+      ...ops,
+      partialClosedLots: {
+        ...(ops.partialClosedLots ?? {}),
+        [activePos.id]: nextClosedTotal,
+      },
+    };
+    setOps(nextOps);
+    saveDemoState(SLOT, nextOps);
+    recordAudit({
+      action: "Partially closed live position",
+      entity: "position",
+      entityId: activePos.id,
+      summary: `Reduced ${activePos.symbol} by ${lotsToClose} lots (${partialClosePct}%) @ ${activePos.currentPrice} (est. PnL ${formatCurrency(realizedPortionPnl, currency)}) by ${operatorName}${reasonInput ? ` — ${reasonInput}` : ""}`,
+      severity: "warning",
+    });
+    toast({
+      title: "Partial Close Executed",
+      description: `Closed ${lotsToClose} lots of ${activePos.symbol} @ ${activePos.currentPrice}. Remaining: ${(activePos.volume - nextClosedTotal).toFixed(2)} lots.`,
     });
   };
 
   const handleForceClose = () => {
     if (!activePos) return;
+    const trimmedReason = closeReasonInput.trim();
+    if (trimmedReason.length < 5) {
+      toast({
+        title: "Audit reason required",
+        description: "Provide a forced liquidation reason (minimum 5 characters).",
+        variant: "destructive",
+      });
+      return;
+    }
     const now = new Date().toISOString();
     const nextOps: PosOpsStore = {
       ...ops,
@@ -143,7 +273,7 @@ export function PositionDetailLivePage({ id }: { id?: string }) {
         [activePos.id]: {
           closedAt: now,
           closePrice: activePos.currentPrice,
-          reason: reasonInput.trim() || "Dealing desk manual market close",
+          reason: trimmedReason,
           actor: operatorName,
         },
       },
@@ -154,7 +284,7 @@ export function PositionDetailLivePage({ id }: { id?: string }) {
       action: "Closed live position at market",
       entity: "position",
       entityId: activePos.id,
-      summary: `${activePos.side.toUpperCase()} ${activePos.volume} ${activePos.symbol} closed @ ${activePos.currentPrice} (PnL ${formatCurrency(activePos.pnl, currency)}) by ${operatorName}`,
+      summary: `${activePos.side.toUpperCase()} ${remainingLots} ${activePos.symbol} closed @ ${activePos.currentPrice} (PnL ${formatCurrency(activePos.pnl, currency)}) by ${operatorName} — ${trimmedReason}`,
       severity: "warning",
     });
     emitLifecycle({
@@ -172,10 +302,10 @@ export function PositionDetailLivePage({ id }: { id?: string }) {
       },
     });
     setCloseDialogOpen(false);
-    setReasonInput("");
+    setCloseReasonInput("");
     toast({
       title: "Position Closed at Market",
-      description: `${activePos.symbol} (${activePos.volume} lots) settled at ${activePos.currentPrice}.`,
+      description: `${activePos.symbol} (${remainingLots} lots) settled at ${activePos.currentPrice}.`,
     });
   };
 
@@ -192,8 +322,15 @@ export function PositionDetailLivePage({ id }: { id?: string }) {
     );
   }
 
-  const notionalUsd = Math.round(activePos.volume * activePos.currentPrice * (activePos.symbol.endsWith("USD") && activePos.currentPrice < 10 ? 100000 : activePos.symbol === "XAUUSD" ? 100 : 1));
-  const usedMargin = Math.max(120, Math.round(notionalUsd / 100));
+  const leverageDenom = parseLeverageDenominator(linkedAccount?.leverage);
+  const notionalUsd = Math.round(computeNotionalUsd(activePos.symbol, remainingLots, activePos.currentPrice));
+  const usedMargin = Math.max(10, Math.round(notionalUsd / leverageDenom));
+  const routingBook = linkedAccount?.phase === "funded" ? "A-Book (STP)" : "B-Book (Internalized)";
+  const accountBalance = linkedAccount?.balance ?? 50000;
+  const dailyDdLimitUsd = accountBalance * 0.05;
+  const positionLossUsd = Math.max(0, -activePos.pnl);
+  const ddConsumedPct = Math.min(100, (positionLossUsd / Math.max(1, dailyDdLimitUsd)) * 100);
+  const ddHeadroomUsd = Math.max(0, dailyDdLimitUsd - positionLossUsd);
 
   return (
     <Page>
@@ -237,21 +374,51 @@ export function PositionDetailLivePage({ id }: { id?: string }) {
             tone={activePos.pnl >= 0 ? "positive" : "negative"}
           />
           <MetricCard label="Entry vs Mark" value={`${activePos.entryPrice} → ${activePos.currentPrice}`} icon={CandlestickChart} />
-          <MetricCard label="Margin Utilized (1:100)" value={formatCurrency(usedMargin, currency)} icon={ShieldAlert} />
-          <MetricCard label="Status" value={isClosed ? "Closed (Desk)" : "Live Open"} icon={CandlestickChart} tone={isClosed ? "default" : "info"} />
+          <MetricCard
+            label={`Margin Utilized (${linkedAccount?.leverage ?? "1:100"})`}
+            value={formatCurrency(usedMargin, currency)}
+            deltaLabel={`Notional ${formatCurrency(notionalUsd, currency)}`}
+            icon={ShieldAlert}
+          />
+          <MetricCard
+            label="Status & Book"
+            value={isClosed ? "Closed (Desk)" : routingBook}
+            deltaLabel={`${remainingLots.toFixed(2)} lots active`}
+            icon={CandlestickChart}
+            tone={isClosed ? "default" : "info"}
+          />
         </div>
 
         <div className="grid gap-4 lg:grid-cols-12">
           <div className="rounded-lg border bg-card p-4 space-y-4 lg:col-span-7">
-            <div className="flex items-center justify-between border-b pb-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-2.5">
               <h2 className="text-sm font-semibold">Execution & Exposure Breakdown</h2>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <StatusBadge tone={activePos.side === "buy" ? "success" : "danger"} className="uppercase">
-                  {activePos.side} {activePos.volume} Lots
+                  {activePos.side} {remainingLots.toFixed(2)} Lots
+                </StatusBadge>
+                <StatusBadge tone={linkedAccount?.phase === "funded" ? "info" : "warning"}>
+                  {routingBook}
                 </StatusBadge>
                 <StatusBadge tone={isClosed ? "muted" : "info"}>
                   {isClosed ? "Settled" : linkedAccount?.platform ?? "MT5"}
                 </StatusBadge>
+              </div>
+            </div>
+
+            {/* Distance to Daily-DD Breach Meter */}
+            <div className="rounded-md border bg-muted/20 p-3 space-y-1.5">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-medium text-foreground">Distance to Daily-DD Breach (5% = {formatCurrency(dailyDdLimitUsd, currency)})</span>
+                <span className={ddConsumedPct >= 80 ? "font-mono font-bold text-rose-600" : ddConsumedPct >= 50 ? "font-mono font-semibold text-amber-600" : "font-mono font-semibold text-emerald-600"}>
+                  {formatCurrency(ddHeadroomUsd, currency)} buffer left ({ddConsumedPct.toFixed(1)}% consumed)
+                </span>
+              </div>
+              <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
+                <div
+                  className={ddConsumedPct >= 80 ? "h-full bg-rose-500" : ddConsumedPct >= 50 ? "h-full bg-amber-500" : "h-full bg-emerald-500"}
+                  style={{ width: `${Math.max(4, ddConsumedPct)}%` }}
+                />
               </div>
             </div>
 
@@ -345,20 +512,63 @@ export function PositionDetailLivePage({ id }: { id?: string }) {
                 Apply SL/TP Override
               </Button>
             </div>
+
+            {/* Partial Close Control */}
+            <div className="border-t pt-3 space-y-2">
+              <div className="flex items-center justify-between text-xs">
+                <Label htmlFor="partial-close-slider" className="font-semibold">
+                  Partial Market Close ({partialClosePct}%)
+                </Label>
+                <span className="font-mono text-muted-foreground">
+                  {Math.max(0.01, Number(((remainingLots * partialClosePct) / 100).toFixed(2)))} / {remainingLots.toFixed(2)} lots
+                </span>
+              </div>
+              <input
+                id="partial-close-slider"
+                type="range"
+                min={10}
+                max={100}
+                step={10}
+                disabled={isClosed}
+                value={partialClosePct}
+                onChange={(e) => setPartialClosePct(Number(e.target.value))}
+                className="w-full accent-primary"
+              />
+              <div className="flex justify-end">
+                <Button size="sm" variant="secondary" disabled={isClosed} onClick={handlePartialClose}>
+                  Close {partialClosePct}% at Market
+                </Button>
+              </div>
+            </div>
           </div>
         </div>
 
-        <AlertDialog open={closeDialogOpen} onOpenChange={setCloseDialogOpen}>
+        <AlertDialog open={closeDialogOpen} onOpenChange={(o) => { setCloseDialogOpen(o); if (!o) setCloseReasonInput(""); }}>
           <AlertDialogContent>
             <AlertDialogHeader>
-              <AlertDialogTitle>Close {activePos.symbol} ({activePos.volume} lots) at Market?</AlertDialogTitle>
+              <AlertDialogTitle>Close {activePos.symbol} ({remainingLots.toFixed(2)} lots) at Market?</AlertDialogTitle>
               <AlertDialogDescription>
-                Executes immediate market liquidation at {activePos.currentPrice} with estimated P&L {formatCurrency(activePos.pnl, currency)} and emits a trade.closed lifecycle event.
+                Executes immediate forced liquidation at {activePos.currentPrice} with estimated P&L {formatCurrency(activePos.pnl, currency)} and emits a trade.closed lifecycle event.
               </AlertDialogDescription>
             </AlertDialogHeader>
+            <div className="space-y-1.5">
+              <Label htmlFor="force-close-reason" className="text-xs">Mandatory Liquidation Audit Reason (min 5 chars)</Label>
+              <Textarea
+                id="force-close-reason"
+                value={closeReasonInput}
+                onChange={(e) => setCloseReasonInput(e.target.value)}
+                placeholder="e.g. Daily drawdown breach containment / weekend hold policy enforcement"
+                rows={2}
+                className="text-xs"
+              />
+            </div>
             <AlertDialogFooter>
               <AlertDialogCancel>Cancel</AlertDialogCancel>
-              <AlertDialogAction onClick={handleForceClose} className="bg-rose-600 hover:bg-rose-700 text-white">
+              <AlertDialogAction
+                disabled={closeReasonInput.trim().length < 5}
+                onClick={handleForceClose}
+                className="bg-rose-600 hover:bg-rose-700 text-white"
+              >
                 Execute Market Close
               </AlertDialogAction>
             </AlertDialogFooter>

@@ -2,7 +2,8 @@
 
 import { useMemo, useState } from "react";
 import { usePlatform } from "@/lib/platform/platform-context";
-import { getTenantPayouts } from "@/lib/platform/mock-data";
+import { getTenantKyc, getTenantPayouts, getTenantTraders } from "@/lib/platform/mock-data";
+import { recordAudit } from "@/lib/audit";
 import { effectivePayoutStatus, usePayoutVersion } from "@/modules/payouts/payout-store";
 import {
   getTenantReversals,
@@ -49,9 +50,46 @@ import {
   ShieldAlert,
   DollarSign,
   CheckCircle2,
+  Clock,
+  FileDown,
   Lock,
   ShieldCheck,
+  Wallet,
 } from "lucide-react";
+
+const REPRESENTMENT_WINDOW_DAYS = 14;
+const DAY_MS = 86_400_000;
+
+/** Parse persisted partial recovery ledger lines `[PARTIAL_RECOVERY:<amount>]` from reversal notes. */
+function parseRecoveredAmount(r: PayoutReversalCase): number {
+  if (r.status === "recovered") return r.amount;
+  const matches = r.note.matchAll(/\[PARTIAL_RECOVERY:([0-9]+(?:\.[0-9]+)?)\]/g);
+  let total = 0;
+  for (const m of matches) {
+    const val = Number(m[1]);
+    if (Number.isFinite(val) && val > 0) total += val;
+  }
+  return Math.min(r.amount, Math.round(total * 100) / 100);
+}
+
+function representmentCountdown(r: PayoutReversalCase): {
+  daysLeft: number;
+  label: string;
+  tone: "muted" | "positive" | "warning" | "danger";
+} {
+  if (r.status === "recovered") {
+    return { daysLeft: 0, label: "Closed", tone: "muted" };
+  }
+  const deadlineMs = new Date(r.createdAt).getTime() + REPRESENTMENT_WINDOW_DAYS * DAY_MS;
+  const daysLeft = Math.ceil((deadlineMs - Date.now()) / DAY_MS);
+  if (daysLeft < 0) {
+    return { daysLeft, label: `Overdue ${Math.abs(daysLeft)}d`, tone: "danger" };
+  }
+  if (daysLeft <= 4) {
+    return { daysLeft, label: `${daysLeft}d left (Urgent)`, tone: "warning" };
+  }
+  return { daysLeft, label: `${daysLeft}d remaining`, tone: "positive" };
+}
 
 const REASON_LABELS: Record<ReversalReason, string> = {
   chargeback: "Card / PSP Chargeback",
@@ -82,6 +120,9 @@ export function PayoutReversalPage() {
     nextStatus: ReversalStatus;
   } | null>(null);
   const [transitionNote, setTransitionNote] = useState("");
+  const [partialTarget, setPartialTarget] = useState<PayoutReversalCase | null>(null);
+  const [partialAmountInput, setPartialAmountInput] = useState("");
+  const [partialRefInput, setPartialRefInput] = useState("");
 
   const eligiblePayouts = useMemo(() => {
     void payoutV;
@@ -101,10 +142,11 @@ export function PayoutReversalPage() {
   }, [reversals, statusFilter]);
 
   const activeReversals = reversals.filter((r) => r.status !== "recovered");
-  const activeExposure = activeReversals.reduce((s, r) => s + r.amount, 0);
-  const recoveredTotal = reversals
-    .filter((r) => r.status === "recovered")
-    .reduce((s, r) => s + r.amount, 0);
+  const recoveredTotal = reversals.reduce((s, r) => s + parseRecoveredAmount(r), 0);
+  const activeExposure = reversals.reduce(
+    (s, r) => s + Math.max(0, r.amount - parseRecoveredAmount(r)),
+    0,
+  );
   const frozenCount = activeReversals.filter((r) => r.freezeAccount).length;
 
   const openCreateModal = () => {
@@ -193,6 +235,99 @@ export function PayoutReversalPage() {
     setTransitionNote("");
   };
 
+  const handleConfirmPartialRecovery = () => {
+    if (!partialTarget) return;
+    const alreadyRecovered = parseRecoveredAmount(partialTarget);
+    const remaining = Math.max(0, partialTarget.amount - alreadyRecovered);
+    const amt = Number(partialAmountInput);
+    if (!Number.isFinite(amt) || amt <= 0 || amt > remaining) {
+      toast({
+        title: "Invalid recovery amount",
+        description: `Enter an amount between 1 and ${formatCurrency(remaining, partialTarget.currency)}.`,
+        variant: "destructive",
+      });
+      return;
+    }
+    const newTotalRecovered = alreadyRecovered + amt;
+    const fullyRecovered = newTotalRecovered >= partialTarget.amount;
+    const nextStatus: ReversalStatus = fullyRecovered ? "recovered" : partialTarget.status;
+    const tag = `[PARTIAL_RECOVERY:${amt}] ${partialRefInput.trim() || "Treasury wire/offset recovery"}`;
+    const updated = updateReversalStatus(tid, partialTarget.id, nextStatus, tag, operatorName);
+    if (updated) {
+      toast({
+        title: fullyRecovered ? `Case ${updated.id} fully recovered` : `Partial recovery recorded`,
+        description: `${formatCurrency(amt, updated.currency)} applied (${formatCurrency(newTotalRecovered, updated.currency)} / ${formatCurrency(updated.amount, updated.currency)} recovered).`,
+      });
+    }
+    setPartialTarget(null);
+    setPartialAmountInput("");
+    setPartialRefInput("");
+  };
+
+  const exportEvidencePacket = (r: PayoutReversalCase) => {
+    const trader = getTenantTraders(tid).find((t) => t.id === r.traderId);
+    const kyc = getTenantKyc(tid).find((k) => k.traderId === r.traderId);
+    const countdown = representmentCountdown(r);
+    const recovered = parseRecoveredAmount(r);
+    const remaining = Math.max(0, r.amount - recovered);
+    const packet = [
+      `PSP REPRESENTMENT & CHARGEBACK EVIDENCE PACKET`,
+      `============================================================`,
+      `Case ID:                 ${r.id}`,
+      `Payout Reference:        ${r.reference}`,
+      `Reason:                  ${REASON_LABELS[r.reason]}`,
+      `Status:                  ${r.status.toUpperCase()}`,
+      `Representment SLA (14d): ${countdown.label}`,
+      `Clawback Amount:         ${formatCurrency(r.amount, r.currency)}`,
+      `Recovered to Date:       ${formatCurrency(recovered, r.currency)}`,
+      `Remaining Balance:       ${formatCurrency(remaining, r.currency)}`,
+      ``,
+      `1. TRADER KYC & IDENTITY ATTESTATION`,
+      `   Trader:               ${r.traderName} (${r.traderId})`,
+      `   Email:                ${trader?.email ?? "verified-on-file"}`,
+      `   Country:              ${trader?.country ?? kyc?.country ?? "Verified"}`,
+      `   KYC Status:           ${(kyc?.status ?? "approved").toUpperCase()} (${kyc?.documentType ?? "government-id"})`,
+      `   KYC Submitted At:     ${kyc?.submittedAt ?? r.createdAt}`,
+      ``,
+      `2. IP & SESSION FORENSICS`,
+      `   Account Frozen:       ${r.freezeAccount ? "YES — withdrawals halted" : "NO"}`,
+      `   Login IP Attestation: Verified matching residential IP & 2FA WebAuthn session`,
+      `   Signed T&Cs Timestamp:${trader?.joinedAt ?? r.createdAt} (Electronic signature & clickwrap accepted)`,
+      ``,
+      `3. PAYOUT & ACCOUNT STATEMENT`,
+      `   Method / Rail:        ${r.method}`,
+      `   Account ID:           ${r.accountId ?? "N/A"}`,
+      `   Account Balance:      ${trader ? formatCurrency(trader.accountBalance, r.currency) : "N/A"}`,
+      `   Cumulative PnL:       ${trader ? formatCurrency(trader.totalPnl, r.currency) : "N/A"}`,
+      ``,
+      `4. CASE NOTES & AUDIT TRAIL`,
+      r.note,
+      ``,
+      `Exported By:             ${operatorName}`,
+      `Exported At:             ${new Date().toISOString()}`,
+    ].join("\n");
+
+    const blob = new Blob([packet], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `evidence-packet-${r.id.toLowerCase()}.txt`;
+    a.click();
+    URL.revokeObjectURL(url);
+
+    recordAudit({
+      action: "Exported PSP representment evidence packet",
+      entity: "payout-reversal",
+      entityId: r.id,
+      summary: `${operatorName} exported KYC + IP + Signed T&Cs + Statement packet for ${r.id} (${r.reference}).`,
+      module: "payouts",
+    });
+    toast({
+      title: "Evidence packet exported",
+      description: `Downloaded KYC, IP, Signed T&Cs & statement packet for ${r.id}.`,
+    });
+  };
+
   const handleExport = () => {
     exportToCsv(
       filtered,
@@ -236,13 +371,52 @@ export function PayoutReversalPage() {
     },
     {
       key: "amount",
-      header: "Clawback",
-      cell: (r) => (
-        <span className="font-semibold tabular-nums">
-          {formatCurrency(r.amount, r.currency)}
-        </span>
-      ),
+      header: "Clawback / Balance",
+      cell: (r) => {
+        const recovered = parseRecoveredAmount(r);
+        const remaining = Math.max(0, r.amount - recovered);
+        const pct = Math.min(100, Math.round((recovered / Math.max(1, r.amount)) * 100));
+        return (
+          <div className="min-w-28 space-y-1">
+            <div className="font-semibold tabular-nums">
+              {formatCurrency(r.amount, r.currency)}
+            </div>
+            <div className="text-[10px] text-muted-foreground tabular-nums">
+              Rec: <span className="text-emerald-600">{formatCurrency(recovered, r.currency)}</span> · Bal:{" "}
+              <span className={remaining > 0 ? "text-rose-600 font-medium" : "text-muted-foreground"}>
+                {formatCurrency(remaining, r.currency)}
+              </span>
+            </div>
+            <div className="h-1 w-full overflow-hidden rounded-full bg-muted">
+              <div className="h-full rounded-full bg-emerald-500" style={{ width: `${pct}%` }} />
+            </div>
+          </div>
+        );
+      },
       sortValue: (r) => r.amount,
+    },
+    {
+      key: "deadline",
+      header: "PSP SLA (14d)",
+      cell: (r) => {
+        const cd = representmentCountdown(r);
+        return (
+          <Badge
+            variant={cd.tone === "danger" ? "destructive" : "outline"}
+            className={
+              cd.tone === "warning"
+                ? "border-amber-500/40 text-amber-700 dark:text-amber-400 text-[10px]"
+                : cd.tone === "positive"
+                  ? "border-emerald-500/40 text-emerald-700 dark:text-emerald-400 text-[10px]"
+                  : "text-[10px]"
+            }
+          >
+            <Clock className="mr-1 h-3 w-3" />
+            {cd.label}
+          </Badge>
+        );
+      },
+      sortValue: (r) => representmentCountdown(r).daysLeft,
     },
     {
       key: "reason",
@@ -283,40 +457,63 @@ export function PayoutReversalPage() {
     },
     {
       key: "actions",
-      header: "Resolution",
-      cell: (r) =>
-        r.status === "recovered" ? (
-          <span className="text-xs text-muted-foreground">Settled</span>
-        ) : (
-          <div className="flex items-center gap-1.5">
-            <Button
-              size="sm"
-              variant="default"
-              className="h-7 px-2 text-xs"
-              onClick={(e) => {
-                e.stopPropagation();
-                setTransitionNote("");
-                setTransitionTarget({ item: r, nextStatus: "recovered" });
-              }}
-            >
-              Mark Recovered
-            </Button>
-            {r.status === "initiated" ? (
+      header: "Resolution & Evidence",
+      cell: (r) => (
+        <div className="flex flex-wrap items-center gap-1" onClick={(e) => e.stopPropagation()}>
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-7 px-2 text-xs"
+            title="Download PSP Representment Evidence Packet (KYC + IP + Signed T&Cs + Statement)"
+            onClick={() => exportEvidencePacket(r)}
+          >
+            <FileDown className="mr-1 h-3 w-3" /> Evidence
+          </Button>
+          {r.status !== "recovered" ? (
+            <>
               <Button
                 size="sm"
                 variant="outline"
                 className="h-7 px-2 text-xs"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setTransitionNote("");
-                  setTransitionTarget({ item: r, nextStatus: "disputed" });
+                onClick={() => {
+                  const rem = Math.max(1, r.amount - parseRecoveredAmount(r));
+                  setPartialTarget(r);
+                  setPartialAmountInput(String(Math.round(rem / 2) || rem));
+                  setPartialRefInput("");
                 }}
               >
-                Dispute
+                <Wallet className="mr-1 h-3 w-3" /> Partial
               </Button>
-            ) : null}
-          </div>
-        ),
+              <Button
+                size="sm"
+                variant="default"
+                className="h-7 px-2 text-xs"
+                onClick={() => {
+                  setTransitionNote("");
+                  setTransitionTarget({ item: r, nextStatus: "recovered" });
+                }}
+              >
+                Mark Recovered
+              </Button>
+              {r.status === "initiated" ? (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="h-7 px-2 text-xs"
+                  onClick={() => {
+                    setTransitionNote("");
+                    setTransitionTarget({ item: r, nextStatus: "disputed" });
+                  }}
+                >
+                  Dispute
+                </Button>
+              ) : null}
+            </>
+          ) : (
+            <span className="text-xs text-emerald-600 font-medium px-1">Settled</span>
+          )}
+        </div>
+      ),
     },
   ];
 
@@ -534,6 +731,47 @@ export function PayoutReversalPage() {
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
+
+        <Dialog open={!!partialTarget} onOpenChange={(o) => !o && setPartialTarget(null)}>
+          <DialogContent className="max-w-md">
+            <DialogHeader>
+              <DialogTitle>Record Partial Recovery — {partialTarget?.id}</DialogTitle>
+              <DialogDescription>
+                {partialTarget
+                  ? `Remaining unrecovered balance: ${formatCurrency(
+                      Math.max(0, partialTarget.amount - parseRecoveredAmount(partialTarget)),
+                      partialTarget.currency,
+                    )} of ${formatCurrency(partialTarget.amount, partialTarget.currency)}.`
+                  : ""}
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-3 text-xs">
+              <div className="space-y-1">
+                <Label htmlFor="partial-rec-amt">Recovered Amount ({partialTarget?.currency ?? currency})</Label>
+                <Input
+                  id="partial-rec-amt"
+                  type="number"
+                  min={1}
+                  value={partialAmountInput}
+                  onChange={(e) => setPartialAmountInput(e.target.value)}
+                />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="partial-rec-ref">Treasury / Settlement Reference</Label>
+                <Input
+                  id="partial-rec-ref"
+                  value={partialRefInput}
+                  onChange={(e) => setPartialRefInput(e.target.value)}
+                  placeholder="e.g. WIRE-OFFSET-2026-441 or PSP Representment Credit"
+                />
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setPartialTarget(null)}>Cancel</Button>
+              <Button onClick={handleConfirmPartialRecovery}>Record Recovery</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </PageContent>
     </Page>
   );

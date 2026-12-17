@@ -50,6 +50,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import { recordAudit } from "@/lib/audit";
 import { toast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import {
@@ -258,17 +259,33 @@ export function NotificationsManagementPage() {
   }, [items]);
 
   const onToggleActive = (n: ScheduledNotification) => {
+    const nextActive = !n.isActive;
     setItems((list) =>
-      list.map((x) => (x.id === n.id ? { ...x, isActive: !x.isActive } : x)),
+      list.map((x) => (x.id === n.id ? { ...x, isActive: nextActive } : x)),
     );
+    recordAudit({
+      action: nextActive ? "Activated scheduled notification" : "Paused scheduled notification",
+      entity: "notification",
+      entityId: n.id,
+      summary: `Set notification “${n.title}” (${n.targetAudience}) to ${nextActive ? "active" : "inactive"}.`,
+      module: "settings",
+    });
     toast({
-      title: n.isActive ? "Notification paused" : "Notification activated",
-      description: `“${n.title}” is now ${n.isActive ? "inactive" : "active"}.`,
+      title: nextActive ? "Notification activated" : "Notification paused",
+      description: `“${n.title}” is now ${nextActive ? "active" : "inactive"}.`,
     });
   };
 
   const onDelete = (n: ScheduledNotification) => {
     setItems((list) => list.filter((x) => x.id !== n.id));
+    recordAudit({
+      action: "Deleted scheduled notification",
+      entity: "notification",
+      entityId: n.id,
+      summary: `Permanently deleted notification “${n.title}” (${n.targetAudience}).`,
+      severity: "warning",
+      module: "settings",
+    });
     toast({
       title: "Notification deleted",
       description: `“${n.title}” was permanently deleted.`,
@@ -317,9 +334,14 @@ export function NotificationsManagementPage() {
       key: "isActive",
       header: "Active",
       cell: (n) => (
-        <div className="flex items-center justify-center">
+        <div
+          className="flex items-center justify-center"
+          onClick={(e) => e.stopPropagation()}
+          onKeyDown={(e) => e.stopPropagation()}
+        >
           <Switch
             checked={n.isActive}
+            onClick={(e) => e.stopPropagation()}
             onCheckedChange={(checked) => {
               if (checked === n.isActive) return;
               onToggleActive(n);

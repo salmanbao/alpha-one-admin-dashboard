@@ -4,23 +4,22 @@
  * CRM Module — pages.
  *
  *   1. CrmOverviewPage  — KPIs + pipeline bar chart
- *   2. CrmContactsPage  — DataTable of contacts (row click → CrmContactSheet drawer)
+ *   2. CrmContactsPage  — DataTable of contacts with Stage/Owner filters + Create Contact dialog
  *   3. CrmPipelinePage  — Kanban board (5 columns, drag-and-drop, Lead Score badges,
  *                         KPI row, Lead Scoring Methodology card)
  *
  * The CrmContactSheet drawer (§27 — quick inspection + contextual actions) is
- * shared between CrmContactsPage and CrmPipelinePage so cards/rows in either
- * view open the same rich detail panel: avatar + stage badge, KPI strip, activity
- * timeline, deal list, notes textarea, and a footer with Convert / Add Task /
- * Delete actions (the Delete action uses an AlertDialog to satisfy §24 destructive
- * friction requirements).
+ * shared between CrmContactsPage and CrmPipelinePage. Both views store only
+ * `selectedContactId` and derive the live contact from the reactive contact
+ * store so edits (stage moves, Convert, Save Notes, Delete) never go stale.
  */
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { makeTermResolver } from "@/lib/platform/terminology";
-import { getTenantContacts, hashStr, type CrmContact } from "@/lib/platform/mock-data";
+import { hashStr, type CrmContact } from "@/lib/platform/mock-data";
 import { updateCrmContact, deleteCrmContact, useCrmContacts } from "@/modules/crm/crm-store";
+import { recordAudit } from "@/lib/audit";
 import { exportToCsv } from "@/lib/platform/export-utils";
 import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
 import { DataTable, type Column } from "@/components/platform/data-table";
@@ -49,6 +48,7 @@ import {
   TrendingUp,
   Award,
   Zap,
+  X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -125,6 +125,134 @@ const KANBAN_STAGES: CrmContact["stage"][] = [
   "churned",
 ];
 
+const CONTACT_SOURCES = [
+  "Organic",
+  "Paid Search",
+  "Affiliate",
+  "Referral",
+  "Discord",
+  "Outbound",
+] as const;
+
+/* ------------------------------------------------------------------ */
+/* Persisted follow-up tasks & newly created contacts (inline keys)    */
+/* ------------------------------------------------------------------ */
+
+interface ContactTask {
+  id: string;
+  title: string;
+  dueDate: string;
+  priority: "low" | "medium" | "high";
+  done: boolean;
+}
+
+function loadTasksMap(): Record<string, ContactTask[]> {
+  if (typeof window === "undefined") return {};
+  try {
+    const raw = window.localStorage.getItem("pfaas:demo:crm-contact-tasks");
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as unknown;
+    return parsed && typeof parsed === "object"
+      ? (parsed as Record<string, ContactTask[]>)
+      : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveContactTasks(tenantId: string, contactId: string, tasks: ContactTask[]): void {
+  if (typeof window === "undefined") return;
+  try {
+    const map = loadTasksMap();
+    map[`${tenantId}:${contactId}`] = tasks;
+    window.localStorage.setItem("pfaas:demo:crm-contact-tasks", JSON.stringify(map));
+  } catch {
+    /* ignore storage quota errors */
+  }
+}
+
+function readContactTasks(tenantId: string, contactId: string): ContactTask[] {
+  const map = loadTasksMap();
+  const list = map[`${tenantId}:${contactId}`];
+  return Array.isArray(list) ? list : [];
+}
+
+// Reactive local layer for operator-created contacts (merged with useCrmContacts)
+const createdListeners = new Set<() => void>();
+
+function loadCreatedContacts(): CrmContact[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = window.localStorage.getItem("pfaas:demo:crm-created-contacts");
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as unknown;
+    return Array.isArray(parsed) ? (parsed as CrmContact[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveCreatedContacts(list: CrmContact[]): void {
+  if (typeof window !== "undefined") {
+    try {
+      window.localStorage.setItem("pfaas:demo:crm-created-contacts", JSON.stringify(list));
+    } catch {
+      /* ignore */
+    }
+  }
+  createdListeners.forEach((l) => l());
+}
+
+function addCreatedContact(contact: CrmContact): void {
+  const current = loadCreatedContacts();
+  saveCreatedContacts([contact, ...current]);
+}
+
+function patchEffectiveContact(
+  tenantId: string,
+  contactId: string,
+  patch: Partial<CrmContact>,
+): void {
+  const created = loadCreatedContacts();
+  const idx = created.findIndex((c) => c.id === contactId && c.tenantId === tenantId);
+  if (idx >= 0) {
+    const next = created.map((c, i) => (i === idx ? { ...c, ...patch } : c));
+    saveCreatedContacts(next);
+    return;
+  }
+  updateCrmContact(tenantId, contactId, patch);
+}
+
+function removeEffectiveContact(tenantId: string, contactId: string): void {
+  const created = loadCreatedContacts();
+  if (created.some((c) => c.id === contactId && c.tenantId === tenantId)) {
+    saveCreatedContacts(created.filter((c) => !(c.id === contactId && c.tenantId === tenantId)));
+    return;
+  }
+  deleteCrmContact(tenantId, contactId);
+}
+
+function useEffectiveCrmContacts(tenantId: string): CrmContact[] {
+  const baseContacts = useCrmContacts(tenantId);
+  const [createdTick, setCreatedTick] = useState(0);
+
+  useEffect(() => {
+    const listener = () => setCreatedTick((v) => v + 1);
+    createdListeners.add(listener);
+    return () => {
+      createdListeners.delete(listener);
+    };
+  }, []);
+
+  return useMemo(() => {
+    void createdTick;
+    const custom = loadCreatedContacts().filter(
+      (c) => tenantId === "platform" || c.tenantId === tenantId,
+    );
+    return [...custom, ...baseContacts];
+  }, [baseContacts, tenantId, createdTick]);
+}
+
 /* ------------------------------------------------------------------ */
 /* Helpers                                                             */
 /* ------------------------------------------------------------------ */
@@ -149,7 +277,7 @@ interface ActivityEntry {
 
 const ACTIVITY_TEMPLATES: Omit<ActivityEntry, "timestamp">[] = [
   { label: "Joined via landing page", detail: "Organic search — 'prop firm challenge' campaign", icon: "join" },
-  { label: "Opened email campaign", detail: "Q4 challenge promotion — opened 3 times", icon: "email" },
+  { label: "Opened email campaign", detail: "Challenge promotion — opened 3 times", icon: "email" },
   { label: "Clicked affiliate link", detail: "Affiliate code 'BONUS50' applied at checkout", icon: "click" },
   { label: "Requested demo", detail: "Booked a 15-minute onboarding call with Sarah", icon: "demo" },
   { label: "Deal moved to opportunity", detail: "100k challenge — awaiting first deposit", icon: "deal" },
@@ -157,13 +285,11 @@ const ACTIVITY_TEMPLATES: Omit<ActivityEntry, "timestamp">[] = [
 
 function activityFor(c: CrmContact): ActivityEntry[] {
   const seed = hashStr(c.id);
-  // Pick 3-5 entries deterministically based on the contact hash + stage.
   const count = 3 + (seed % 3);
   const created = new Date(c.lastInteraction).getTime();
   const out: ActivityEntry[] = [];
   for (let i = 0; i < count; i++) {
     const tpl = ACTIVITY_TEMPLATES[(seed + i) % ACTIVITY_TEMPLATES.length];
-    // Spread timestamps backwards from last interaction.
     const ts = new Date(created - i * 86_400_000).toISOString();
     out.push({ ...tpl, timestamp: ts });
   }
@@ -181,9 +307,8 @@ const DEAL_NAMES = ["100k Challenge", "50k Reset Bundle", "Affiliate Boost Pack"
 
 function dealsFor(c: CrmContact): MockDeal[] {
   const seed = hashStr(c.id);
-  // Stage 'opportunity' or 'customer' contacts get deals; 'lead'/'churned' don't.
   if (c.stage === "lead" || c.stage === "churned") return [];
-  const count = (seed % 3) + 1; // 1–3 deals
+  const count = (seed % 3) + 1;
   const out: MockDeal[] = [];
   for (let i = 0; i < count; i++) {
     const stages: MockDeal["stage"][] = ["qualified", "negotiation", "closed-won", "closed-lost"];
@@ -212,22 +337,6 @@ const ACTIVITY_ICON = {
   deal: Briefcase,
 } as const;
 
-/**
- * Deterministic lead score (0–100) derived from contact attributes.
- * No Math.random — every render yields the same score for the same contact.
- *
- * Factors (cumulative):
- *   +50  base
- *   +20  pipeline value > $5,000
- *   +10  pipeline value > $15,000  (stacks with the +20 above)
- *   +15  source is referral or affiliate (case-insensitive)
- *   +15  last interaction < 3 days
- *   +8   last interaction < 7 days  (mutually exclusive with the +15)
- *   -10  last interaction > 30 days
- *   +12  contact has at least one associated deal
- *
- * Final value clamped to 0–100.
- */
 function computeLeadScore(contact: CrmContact): number {
   let score = 50;
   if (contact.value && contact.value > 5000) score += 20;
@@ -266,10 +375,6 @@ const LEAD_SCORE_TONE_LABEL: Record<LeadScoreTone, string> = {
   cold: "Cold",
 };
 
-/**
- * Inline Lead Score pill — emerald / amber / rose depending on the score.
- * Rendered on every kanban card and inside the Sheet drawer's KPI strip.
- */
 function LeadScoreCard({
   contact,
   className,
@@ -293,23 +398,277 @@ function LeadScoreCard({
 }
 
 /* ------------------------------------------------------------------ */
+/* Create Contact Dialog                                               */
+/* ------------------------------------------------------------------ */
+
+function CreateContactDialog({
+  open,
+  onOpenChange,
+  tenantId,
+  defaultOwner,
+  owners,
+}: {
+  open: boolean;
+  onOpenChange: (o: boolean) => void;
+  tenantId: string;
+  defaultOwner: string;
+  owners: string[];
+}) {
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
+  const [source, setSource] = useState<string>("Organic");
+  const [stage, setStage] = useState<CrmContact["stage"]>("lead");
+  const [owner, setOwner] = useState(defaultOwner);
+  const [value, setValue] = useState("549");
+  const [notes, setNotes] = useState("");
+  const [error, setError] = useState<string | null>(null);
+
+  const ownerOptions = useMemo(() => {
+    const set = new Set<string>([...owners, defaultOwner].filter(Boolean));
+    return [...set];
+  }, [owners, defaultOwner]);
+
+  const reset = () => {
+    setName("");
+    setEmail("");
+    setPhone("");
+    setSource("Organic");
+    setStage("lead");
+    setOwner(defaultOwner);
+    setValue("549");
+    setNotes("");
+    setError(null);
+  };
+
+  const handleSubmit = () => {
+    const trimmedName = name.trim();
+    const trimmedEmail = email.trim();
+    if (!trimmedName) {
+      setError("Full name is required.");
+      return;
+    }
+    if (!trimmedEmail || !trimmedEmail.includes("@")) {
+      setError("A valid email address is required.");
+      return;
+    }
+    const numValue = Number(value);
+    if (!Number.isFinite(numValue) || numValue < 0) {
+      setError("Pipeline value must be 0 or greater.");
+      return;
+    }
+
+    const created: CrmContact = {
+      id: `cnt-${Date.now().toString(36)}`,
+      tenantId,
+      name: trimmedName,
+      email: trimmedEmail,
+      phone: phone.trim() || undefined,
+      source,
+      stage,
+      owner: owner.trim() || defaultOwner,
+      value: Math.round(numValue),
+      lastInteraction: new Date().toISOString(),
+      notes: notes.trim(),
+    };
+
+    addCreatedContact(created);
+    recordAudit({
+      action: "crm.contact.create",
+      entity: "crm-contact",
+      entityId: created.id,
+      summary: `Created CRM contact ${created.name} (${created.email}) in stage ${created.stage}.`,
+      module: "crm",
+      severity: "info",
+      tenantId,
+    });
+    toast({
+      title: "Contact created",
+      description: `${created.name} added to ${created.stage} (${created.owner}).`,
+    });
+    reset();
+    onOpenChange(false);
+  };
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) reset();
+        onOpenChange(next);
+      }}
+    >
+      <DialogContent className="sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <UserPlus className="h-4 w-4 text-primary" /> New CRM Contact
+          </DialogTitle>
+          <DialogDescription>
+            Add a trader lead or partner contact directly into the CRM pipeline.
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="space-y-3 py-1">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="crm-new-name" className="text-xs">
+                Full name <span className="text-destructive">*</span>
+              </Label>
+              <Input
+                id="crm-new-name"
+                value={name}
+                onChange={(e) => {
+                  setName(e.target.value);
+                  setError(null);
+                }}
+                placeholder="e.g. Nadia Al-Mansoor"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="crm-new-email" className="text-xs">
+                Email <span className="text-destructive">*</span>
+              </Label>
+              <Input
+                id="crm-new-email"
+                type="email"
+                value={email}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  setError(null);
+                }}
+                placeholder="nadia@trader.io"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="crm-new-phone" className="text-xs">
+                Phone / WhatsApp
+              </Label>
+              <Input
+                id="crm-new-phone"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                placeholder="+971 50 123 4567"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="crm-new-value" className="text-xs">
+                Pipeline value
+              </Label>
+              <Input
+                id="crm-new-value"
+                type="number"
+                min={0}
+                value={value}
+                onChange={(e) => {
+                  setValue(e.target.value);
+                  setError(null);
+                }}
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="crm-new-stage" className="text-xs">
+                Stage
+              </Label>
+              <Select
+                value={stage}
+                onValueChange={(v) => setStage(v as CrmContact["stage"])}
+              >
+                <SelectTrigger id="crm-new-stage">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {KANBAN_STAGES.map((s) => (
+                    <SelectItem key={s} value={s} className="capitalize">
+                      {s}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="crm-new-source" className="text-xs">
+                Source
+              </Label>
+              <Select value={source} onValueChange={setSource}>
+                <SelectTrigger id="crm-new-source">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {CONTACT_SOURCES.map((src) => (
+                    <SelectItem key={src} value={src}>
+                      {src}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="crm-new-owner" className="text-xs">
+                Owner
+              </Label>
+              <Select value={owner} onValueChange={setOwner}>
+                <SelectTrigger id="crm-new-owner">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {ownerOptions.map((o) => (
+                    <SelectItem key={o} value={o}>
+                      {o}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="crm-new-notes" className="text-xs">
+              Initial notes
+            </Label>
+            <Textarea
+              id="crm-new-notes"
+              rows={2}
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder="e.g. Interested in $100K 2-Step Pro evaluation"
+            />
+          </div>
+
+          {error && (
+            <p
+              role="alert"
+              className="rounded-md border border-destructive/40 bg-destructive/10 px-2.5 py-1.5 text-xs text-destructive"
+            >
+              {error}
+            </p>
+          )}
+        </div>
+
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>
+            Cancel
+          </Button>
+          <Button onClick={handleSubmit}>
+            <Plus className="mr-1 h-3.5 w-3.5" /> Create Contact
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/* ------------------------------------------------------------------ */
 /* Shared Contact Sheet drawer (§27)                                  */
 /* ------------------------------------------------------------------ */
 
-/**
- * CrmContactSheet — right-side detail drawer for a single CRM contact.
- *
- * Renders the same drawer that previously lived inline in CrmContactsPage
- * (impl-crm-contact-drawer work). Extracted to a shared component so that
- * both CrmContactsPage (table rows) and CrmPipelinePage (kanban cards) can
- * open the same rich detail panel.
- *
- * The outer shell handles Sheet open/close + tenant/currency/term resolution.
- * The body is keyed by `contact.id` so it remounts when the user opens a
- * different contact — the new mount seeds its own `notes` state from the
- * contact's stored notes, avoiding setState-in-effect entirely (which the
- * React Compiler rejects) and naturally resetting the textarea per contact.
- */
 function CrmContactSheet({
   contact,
   onClose,
@@ -356,344 +715,455 @@ function CrmContactSheetBody({
 }) {
   const { runtime } = usePlatform();
   const tid = runtime.tenant?.id ?? "platform";
-  // Initialise from the contact's notes on mount only — the parent passes
-  // a fresh `key` per contact.id, so this component remounts for each new
-  // contact and the initial state is read once per contact.
   const [notes, setNotes] = useState(contact.notes ?? "");
 
-  // Memoise on the whole contact object — when the parent updates the
-  // contact (e.g. via drag-and-drop changing its stage), these recompute.
-  // The React Compiler infers `contact` as the dependency, which matches
-  // the manual dependency array below.
   const activity = useMemo(() => activityFor(contact), [contact]);
   const deals = useMemo(() => dealsFor(contact), [contact]);
-  const [tasks, setTasks] = useState<Array<{ id: string; title: string; dueDate: string; priority: "low" | "medium" | "high"; done: boolean }>>([]);
+
+  // Persisted follow-up tasks per tenant + contact
+  const [tasks, setTasks] = useState<ContactTask[]>(() =>
+    readContactTasks(tid, contact.id),
+  );
   const [taskDialogOpen, setTaskDialogOpen] = useState(false);
   const [taskTitle, setTaskTitle] = useState("");
-  const [taskDue, setTaskDue] = useState(() => new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10));
+  const [taskDue, setTaskDue] = useState(() =>
+    new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10),
+  );
   const [taskPriority, setTaskPriority] = useState<"low" | "medium" | "high">("medium");
+
+  const updateTasks = (updater: (prev: ContactTask[]) => ContactTask[]) => {
+    setTasks((prev) => {
+      const next = updater(prev);
+      saveContactTasks(tid, contact.id, next);
+      return next;
+    });
+  };
 
   const handleAddTask = () => {
     const trimmed = taskTitle.trim();
     if (!trimmed) return;
-    setTasks((prev) => [
-      { id: `tsk-${Date.now()}`, title: trimmed, dueDate: taskDue, priority: taskPriority, done: false },
+    updateTasks((prev) => [
+      {
+        id: `tsk-${Date.now()}`,
+        title: trimmed,
+        dueDate: taskDue,
+        priority: taskPriority,
+        done: false,
+      },
       ...prev,
     ]);
     setTaskTitle("");
     setTaskPriority("medium");
     setTaskDialogOpen(false);
+    recordAudit({
+      action: "crm.task.create",
+      entity: "crm-contact",
+      entityId: contact.id,
+      summary: `Scheduled follow-up task "${trimmed}" for ${contact.name} (due ${taskDue}).`,
+      module: "crm",
+      severity: "info",
+      tenantId: tid,
+    });
     toast({
       title: "Follow-up task created",
       description: `Scheduled "${trimmed}" for ${contact.name} (due ${taskDue}).`,
     });
   };
 
+  const openTaskCount = tasks.filter((t) => !t.done).length;
+
   return (
     <div className="flex h-full flex-col">
-            <SheetHeader>
-              <div className="flex items-start justify-between gap-4">
-                <div className="flex items-center gap-3 min-w-0">
-                  <Avatar className="h-10 w-10 shrink-0">
-                    <AvatarFallback className="bg-muted text-foreground text-xs">
-                      {contact.name
-                        .split(" ")
-                        .map((p) => p[0])
-                        .slice(0, 2)
-                        .join("")
-                        .toUpperCase()}
-                    </AvatarFallback>
-                  </Avatar>
-                  <div className="min-w-0">
-                    <SheetTitle className="text-lg truncate">{contact.name}</SheetTitle>
-                    <SheetDescription className="mt-1 truncate">
-                      {contact.email}
-                    </SheetDescription>
+      <SheetHeader>
+        <div className="flex items-start justify-between gap-4">
+          <div className="flex items-center gap-3 min-w-0">
+            <Avatar className="h-10 w-10 shrink-0">
+              <AvatarFallback className="bg-muted text-foreground text-xs">
+                {contact.name
+                  .split(" ")
+                  .map((p) => p[0])
+                  .slice(0, 2)
+                  .join("")
+                  .toUpperCase()}
+              </AvatarFallback>
+            </Avatar>
+            <div className="min-w-0">
+              <SheetTitle className="text-lg truncate">{contact.name}</SheetTitle>
+              <SheetDescription className="mt-1 truncate">
+                {contact.email}
+              </SheetDescription>
+            </div>
+          </div>
+          <Badge
+            variant="outline"
+            className="capitalize shrink-0"
+            style={{
+              color: STAGE_COLOR[contact.stage],
+              borderColor: STAGE_COLOR[contact.stage],
+            }}
+          >
+            {contact.stage}
+          </Badge>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 text-[10px] text-muted-foreground">
+          <Badge variant="secondary" className="text-[10px]">
+            {contact.source}
+          </Badge>
+          <span>
+            Owner: <span className="text-foreground font-medium">{contact.owner}</span>
+          </span>
+          {contact.phone && (
+            <span>
+              Phone: <span className="text-foreground font-medium">{contact.phone}</span>
+            </span>
+          )}
+        </div>
+      </SheetHeader>
+
+      {/* KPI strip */}
+      <div className="grid grid-cols-3 gap-2 px-4 py-3">
+        <div className="rounded-lg border p-2 text-center">
+          <DollarSign className="h-3 w-3 mx-auto text-emerald-600 mb-1" />
+          <div className="text-[10px] text-muted-foreground">Pipeline Value</div>
+          <div className="text-xs font-medium truncate">
+            {formatCurrency(contact.value, currency)}
+          </div>
+        </div>
+        <div className="rounded-lg border p-2 text-center">
+          <Activity className="h-3 w-3 mx-auto text-amber-600 mb-1" />
+          <div className="text-[10px] text-muted-foreground">Last Contact</div>
+          <div className="text-xs font-medium">{relativeTime(contact.lastInteraction)}</div>
+        </div>
+        <div className="rounded-lg border p-2 text-center">
+          <Briefcase className="h-3 w-3 mx-auto text-rose-600 mb-1" />
+          <div className="text-[10px] text-muted-foreground">Deals</div>
+          <div className="text-xs font-medium">{deals.length}</div>
+        </div>
+      </div>
+
+      {/* Lead score row */}
+      <div className="flex items-center justify-between gap-2 px-4 pb-2">
+        <span className="text-[10px] uppercase tracking-wide text-muted-foreground">
+          Lead Score
+        </span>
+        <LeadScoreCard contact={contact} />
+      </div>
+
+      <div className="flex-1 overflow-y-auto px-4 pb-4 space-y-4">
+        {/* Activity timeline */}
+        <div>
+          <h4 className="text-sm font-medium mb-2">Activity Timeline</h4>
+          <ol className="space-y-3 border-l border-border pl-4">
+            {activity.map((e, i) => {
+              const Icon = ACTIVITY_ICON[e.icon];
+              return (
+                <li key={i} className="relative">
+                  <span className="absolute -left-[21px] top-0.5 flex h-3 w-3 items-center justify-center rounded-full border border-border bg-background">
+                    <Icon className="h-2 w-2 text-muted-foreground" />
+                  </span>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-medium text-foreground">{e.label}</span>
+                    <span className="text-[10px] text-muted-foreground shrink-0">
+                      {relativeTime(e.timestamp)}
+                    </span>
                   </div>
-                </div>
-                <Badge
-                  variant="outline"
-                  className="capitalize shrink-0"
-                  style={{ color: STAGE_COLOR[contact.stage], borderColor: STAGE_COLOR[contact.stage] }}
+                  <p className="text-xs text-muted-foreground mt-0.5">{e.detail}</p>
+                </li>
+              );
+            })}
+          </ol>
+        </div>
+
+        <Separator />
+
+        {/* Deal list */}
+        <div>
+          <h4 className="text-sm font-medium mb-2">Deals ({deals.length})</h4>
+          {deals.length === 0 ? (
+            <div className="rounded-md border border-dashed bg-muted/20 p-3 text-center">
+              <p className="text-xs text-muted-foreground">
+                No deals yet — convert this contact to start a challenge.
+              </p>
+            </div>
+          ) : (
+            <ul className="space-y-2">
+              {deals.map((d) => (
+                <li
+                  key={d.id}
+                  className="flex items-center justify-between rounded-md border p-2"
                 >
-                  {contact.stage}
-                </Badge>
-              </div>
-              <div className="flex flex-wrap items-center gap-2 text-[10px] text-muted-foreground">
-                <Badge variant="secondary" className="text-[10px]">{contact.source}</Badge>
-                <span>Owner: <span className="text-foreground font-medium">{contact.owner}</span></span>
-                {contact.phone && (
-                  <span>Phone: <span className="text-foreground font-medium">{contact.phone}</span></span>
-                )}
-              </div>
-            </SheetHeader>
-
-            {/* KPI strip */}
-            <div className="grid grid-cols-3 gap-2 px-4 py-3">
-              <div className="rounded-lg border p-2 text-center">
-                <DollarSign className="h-3 w-3 mx-auto text-emerald-600 mb-1" />
-                <div className="text-[10px] text-muted-foreground">Pipeline Value</div>
-                <div className="text-xs font-medium truncate">{formatCurrency(contact.value, currency)}</div>
-              </div>
-              <div className="rounded-lg border p-2 text-center">
-                <Activity className="h-3 w-3 mx-auto text-amber-600 mb-1" />
-                <div className="text-[10px] text-muted-foreground">Last Contact</div>
-                <div className="text-xs font-medium">{relativeTime(contact.lastInteraction)}</div>
-              </div>
-              <div className="rounded-lg border p-2 text-center">
-                <Briefcase className="h-3 w-3 mx-auto text-rose-600 mb-1" />
-                <div className="text-[10px] text-muted-foreground">Deals</div>
-                <div className="text-xs font-medium">{deals.length}</div>
-              </div>
-            </div>
-
-            {/* Lead score row (inline above timeline so users see it at a glance) */}
-            <div className="flex items-center justify-between gap-2 px-4 pb-2">
-              <span className="text-[10px] uppercase tracking-wide text-muted-foreground">
-                Lead Score
-              </span>
-              <LeadScoreCard contact={contact} />
-            </div>
-
-            <div className="flex-1 overflow-y-auto px-4 pb-4 space-y-4">
-              {/* Activity timeline (§29 — chronological context) */}
-              <div>
-                <h4 className="text-sm font-medium mb-2">Activity Timeline</h4>
-                <ol className="space-y-3 border-l border-border pl-4">
-                  {activity.map((e, i) => {
-                    const Icon = ACTIVITY_ICON[e.icon];
-                    return (
-                      <li key={i} className="relative">
-                        <span className="absolute -left-[21px] top-0.5 flex h-3 w-3 items-center justify-center rounded-full border border-border bg-background">
-                          <Icon className="h-2 w-2 text-muted-foreground" />
-                        </span>
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-medium text-foreground">{e.label}</span>
-                          <span className="text-[10px] text-muted-foreground shrink-0">
-                            {relativeTime(e.timestamp)}
-                          </span>
-                        </div>
-                        <p className="text-xs text-muted-foreground mt-0.5">{e.detail}</p>
-                      </li>
-                    );
-                  })}
-                </ol>
-              </div>
-
-              <Separator />
-
-              {/* Deal list */}
-              <div>
-                <h4 className="text-sm font-medium mb-2">Deals ({deals.length})</h4>
-                {deals.length === 0 ? (
-                  <div className="rounded-md border border-dashed bg-muted/20 p-3 text-center">
-                    <p className="text-xs text-muted-foreground">No deals yet — convert this contact to start a challenge.</p>
+                  <div className="min-w-0">
+                    <p className="text-xs font-medium text-foreground truncate">{d.name}</p>
+                    <p className="text-[10px] text-muted-foreground font-mono">{d.id}</p>
                   </div>
-                ) : (
-                  <ul className="space-y-2">
-                    {deals.map((d) => (
-                      <li
-                        key={d.id}
-                        className="flex items-center justify-between rounded-md border p-2"
-                      >
-                        <div className="min-w-0">
-                          <p className="text-xs font-medium text-foreground truncate">{d.name}</p>
-                          <p className="text-[10px] text-muted-foreground font-mono">{d.id}</p>
-                        </div>
-                        <div className="flex items-center gap-2 shrink-0">
-                          <span className="text-xs font-semibold">{formatCurrency(d.amount, currency)}</span>
-                          <Badge
-                            variant="outline"
-                            className="text-[10px] capitalize"
-                            style={{ color: DEAL_STAGE_COLOR[d.stage], borderColor: DEAL_STAGE_COLOR[d.stage] }}
-                          >
-                            {d.stage.replace("-", " ")}
-                          </Badge>
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-
-              <Separator />
-
-              {/* Notes */}
-              <div>
-                <h4 className="text-sm font-medium mb-2">Notes</h4>
-                <Textarea
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  placeholder="Add notes about this contact..."
-                  className="min-h-[80px]"
-                  aria-label="Contact notes"
-                />
-                <div className="flex justify-end mt-2">
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={notes === (contact.notes ?? "")}
-                    onClick={() => {
-                      // Persist to the shared CRM store — reopening the
-                      // contact (or viewing Contacts/Pipeline) shows it.
-                      updateCrmContact(tid, contact.id, { notes });
-                      toast({
-                        title: "Notes saved",
-                        description: `Notes updated for ${contact.name}.`,
-                      });
-                    }}
-                  >
-                    Save Notes
-                  </Button>
-                </div>
-              </div>
-              {tasks.length > 0 && (
-                <>
-                  <Separator />
-                  <div>
-                    <h4 className="text-sm font-medium mb-2">Follow-up Tasks ({tasks.length})</h4>
-                    <ul className="space-y-1.5">
-                      {tasks.map((t) => (
-                        <li key={t.id} className="flex items-center justify-between gap-2 rounded-md border p-2 text-xs">
-                          <label className="flex items-center gap-2 cursor-pointer min-w-0">
-                            <input
-                              type="checkbox"
-                              checked={t.done}
-                              onChange={() =>
-                                setTasks((prev) =>
-                                  prev.map((item) => (item.id === t.id ? { ...item, done: !item.done } : item)),
-                                )
-                              }
-                            />
-                            <span className={t.done ? "line-through text-muted-foreground truncate" : "font-medium truncate"}>
-                              {t.title}
-                            </span>
-                          </label>
-                          <div className="flex items-center gap-1.5 shrink-0">
-                            <Badge variant="outline" className="text-[10px] capitalize">{t.priority}</Badge>
-                            <span className="text-[10px] text-muted-foreground tabular-nums">{t.dueDate}</span>
-                          </div>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                </>
-              )}
-            </div>
-
-            <SheetFooter className="mt-auto flex-row gap-2 border-t pt-4">
-              <Button
-                variant="default"
-                size="sm"
-                onClick={() => {
-                  // Convert = promote the contact to the customer stage in
-                  // the shared store — Pipeline/Contacts reflect it instantly.
-                  updateCrmContact(tid, contact.id, { stage: "customer" });
-                  toast({
-                    title: `Converted to ${term("account")}`,
-                    description: `${contact.name} moved to the customer stage.`,
-                  });
-                }}
-              >
-                <UserCheck className="h-3 w-3" /> Convert to {term("account")}
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setTaskDialogOpen(true)}
-              >
-                <Plus className="h-3 w-3" /> Add Task
-              </Button>
-              <AlertDialog>
-                <AlertDialogTrigger asChild>
-                  <Button variant="outline" size="sm" className="text-rose-600 hover:text-rose-700">
-                    <Trash2 className="h-3 w-3" /> Delete
-                  </Button>
-                </AlertDialogTrigger>
-                <AlertDialogContent>
-                  <AlertDialogHeader>
-                    <AlertDialogTitle>Delete this contact?</AlertDialogTitle>
-                    <AlertDialogDescription>
-                      You are about to permanently delete {contact.name} ({contact.email}).
-                    </AlertDialogDescription>
-                    <div className="rounded-md border border-rose-500/20 bg-rose-50 p-2 text-xs text-rose-700 dark:bg-rose-950/30 dark:text-rose-400">
-                      <span className="font-medium">Consequence:</span> The contact record, notes,
-                      and deal associations will be removed. This action is irreversible and will
-                      be logged in the audit trail.
-                    </div>
-                  </AlertDialogHeader>
-                  <AlertDialogFooter>
-                    <AlertDialogCancel>Cancel</AlertDialogCancel>
-                    <AlertDialogAction
-                      onClick={() => {
-                        // Mutate the shared store — the contact disappears
-                        // from Contacts, Pipeline and overview stats.
-                        deleteCrmContact(tid, contact.id);
-                        toast({
-                          title: "Contact deleted",
-                          description: `${contact.name} has been removed.`,
-                          variant: "destructive",
-                        });
-                        onClose();
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span className="text-xs font-semibold">
+                      {formatCurrency(d.amount, currency)}
+                    </span>
+                    <Badge
+                      variant="outline"
+                      className="text-[10px] capitalize"
+                      style={{
+                        color: DEAL_STAGE_COLOR[d.stage],
+                        borderColor: DEAL_STAGE_COLOR[d.stage],
                       }}
-                      className="bg-rose-600 text-white hover:bg-rose-700"
                     >
-                      Delete
-                    </AlertDialogAction>
-                  </AlertDialogFooter>
-                </AlertDialogContent>
-              </AlertDialog>
-            </SheetFooter>
+                      {d.stage.replace("-", " ")}
+                    </Badge>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
 
-            <Dialog open={taskDialogOpen} onOpenChange={setTaskDialogOpen}>
-              <DialogContent className="sm:max-w-md">
-                <DialogHeader>
-                  <DialogTitle>Add Follow-Up Task</DialogTitle>
-                  <DialogDescription>
-                    Schedule a follow-up action for {contact.name}.
-                  </DialogDescription>
-                </DialogHeader>
-                <div className="space-y-3 py-1">
-                  <div className="space-y-1.5">
-                    <Label htmlFor="crm-task-title">Task description</Label>
-                    <Input
-                      id="crm-task-title"
-                      value={taskTitle}
-                      onChange={(e) => setTaskTitle(e.target.value)}
-                      placeholder="e.g. Send 100K challenge discount code"
+        <Separator />
+
+        {/* Notes */}
+        <div>
+          <h4 className="text-sm font-medium mb-2">Notes</h4>
+          <Textarea
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            placeholder="Add notes about this contact..."
+            className="min-h-[80px]"
+            aria-label="Contact notes"
+          />
+          <div className="flex justify-end mt-2">
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={notes === (contact.notes ?? "")}
+              onClick={() => {
+                patchEffectiveContact(tid, contact.id, { notes });
+                toast({
+                  title: "Notes saved",
+                  description: `Notes updated for ${contact.name}.`,
+                });
+              }}
+            >
+              Save Notes
+            </Button>
+          </div>
+        </div>
+
+        {/* Persisted Follow-up Tasks */}
+        <Separator />
+        <div>
+          <div className="mb-2 flex items-center justify-between">
+            <h4 className="text-sm font-medium">
+              Follow-up Tasks ({openTaskCount} open / {tasks.length} total)
+            </h4>
+            <Button
+              size="sm"
+              variant="ghost"
+              className="h-6 px-2 text-xs"
+              onClick={() => setTaskDialogOpen(true)}
+            >
+              <Plus className="mr-1 h-3 w-3" /> Add
+            </Button>
+          </div>
+          {tasks.length === 0 ? (
+            <p className="text-xs text-muted-foreground">
+              No follow-up tasks scheduled for this contact.
+            </p>
+          ) : (
+            <ul className="space-y-1.5">
+              {tasks.map((t) => (
+                <li
+                  key={t.id}
+                  className="flex items-center justify-between gap-2 rounded-md border p-2 text-xs"
+                >
+                  <label className="flex items-center gap-2 cursor-pointer min-w-0">
+                    <input
+                      type="checkbox"
+                      checked={t.done}
+                      onChange={() =>
+                        updateTasks((prev) =>
+                          prev.map((item) =>
+                            item.id === t.id ? { ...item, done: !item.done } : item,
+                          ),
+                        )
+                      }
                     />
+                    <span
+                      className={
+                        t.done
+                          ? "line-through text-muted-foreground truncate"
+                          : "font-medium truncate"
+                      }
+                    >
+                      {t.title}
+                    </span>
+                  </label>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <Badge variant="outline" className="text-[10px] capitalize">
+                      {t.priority}
+                    </Badge>
+                    <span className="text-[10px] text-muted-foreground tabular-nums">
+                      {t.dueDate}
+                    </span>
+                    <button
+                      type="button"
+                      aria-label={`Delete task ${t.title}`}
+                      className="rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-destructive"
+                      onClick={() =>
+                        updateTasks((prev) => prev.filter((item) => item.id !== t.id))
+                      }
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
                   </div>
-                  <div className="grid grid-cols-2 gap-3">
-                    <div className="space-y-1.5">
-                      <Label htmlFor="crm-task-due">Due date</Label>
-                      <Input
-                        id="crm-task-due"
-                        type="date"
-                        value={taskDue}
-                        onChange={(e) => setTaskDue(e.target.value)}
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label htmlFor="crm-task-priority">Priority</Label>
-                      <Select value={taskPriority} onValueChange={(v) => setTaskPriority(v as "low" | "medium" | "high")}>
-                        <SelectTrigger id="crm-task-priority">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="low">Low</SelectItem>
-                          <SelectItem value="medium">Medium</SelectItem>
-                          <SelectItem value="high">High</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-                  </div>
-                </div>
-                <DialogFooter>
-                  <Button variant="outline" onClick={() => setTaskDialogOpen(false)}>Cancel</Button>
-                  <Button onClick={handleAddTask} disabled={!taskTitle.trim()}>Create Task</Button>
-                </DialogFooter>
-              </DialogContent>
-            </Dialog>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </div>
+
+      <SheetFooter className="mt-auto flex-row gap-2 border-t pt-4">
+        <Button
+          variant="default"
+          size="sm"
+          disabled={contact.stage === "customer"}
+          onClick={() => {
+            patchEffectiveContact(tid, contact.id, {
+              stage: "customer",
+              lastInteraction: new Date().toISOString(),
+            });
+            recordAudit({
+              action: "crm.contact.convert",
+              entity: "crm-contact",
+              entityId: contact.id,
+              summary: `Converted ${contact.name} to customer stage.`,
+              module: "crm",
+              severity: "info",
+              tenantId: tid,
+            });
+            toast({
+              title: `Converted to ${term("account")}`,
+              description: `${contact.name} moved to the customer stage.`,
+            });
+          }}
+        >
+          <UserCheck className="h-3 w-3" />{" "}
+          {contact.stage === "customer" ? "Converted" : `Convert to ${term("account")}`}
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => setTaskDialogOpen(true)}
+        >
+          <Plus className="h-3 w-3" /> Add Task
+        </Button>
+        <AlertDialog>
+          <AlertDialogTrigger asChild>
+            <Button
+              variant="outline"
+              size="sm"
+              className="text-rose-600 hover:text-rose-700"
+            >
+              <Trash2 className="h-3 w-3" /> Delete
+            </Button>
+          </AlertDialogTrigger>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Delete this contact?</AlertDialogTitle>
+              <AlertDialogDescription>
+                You are about to permanently delete {contact.name} ({contact.email}).
+              </AlertDialogDescription>
+              <div className="rounded-md border border-rose-500/20 bg-rose-50 p-2 text-xs text-rose-700 dark:bg-rose-950/30 dark:text-rose-400">
+                <span className="font-medium">Consequence:</span> The contact record, notes,
+                and deal associations will be removed. This action is irreversible and will
+                be logged in the audit trail.
+              </div>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogAction
+                onClick={() => {
+                  removeEffectiveContact(tid, contact.id);
+                  recordAudit({
+                    action: "crm.contact.delete",
+                    entity: "crm-contact",
+                    entityId: contact.id,
+                    summary: `Deleted CRM contact ${contact.name} (${contact.email}).`,
+                    module: "crm",
+                    severity: "warning",
+                    tenantId: tid,
+                  });
+                  toast({
+                    title: "Contact deleted",
+                    description: `${contact.name} has been removed.`,
+                    variant: "destructive",
+                  });
+                  onClose();
+                }}
+                className="bg-rose-600 text-white hover:bg-rose-700"
+              >
+                Delete
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      </SheetFooter>
+
+      <Dialog open={taskDialogOpen} onOpenChange={setTaskDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Add Follow-Up Task</DialogTitle>
+            <DialogDescription>
+              Schedule a persisted follow-up action for {contact.name}.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 py-1">
+            <div className="space-y-1.5">
+              <Label htmlFor="crm-task-title">Task description</Label>
+              <Input
+                id="crm-task-title"
+                value={taskTitle}
+                onChange={(e) => setTaskTitle(e.target.value)}
+                placeholder="e.g. Send 100K challenge discount code"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="crm-task-due">Due date</Label>
+                <Input
+                  id="crm-task-due"
+                  type="date"
+                  value={taskDue}
+                  onChange={(e) => setTaskDue(e.target.value)}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="crm-task-priority">Priority</Label>
+                <Select
+                  value={taskPriority}
+                  onValueChange={(v) => setTaskPriority(v as "low" | "medium" | "high")}
+                >
+                  <SelectTrigger id="crm-task-priority">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="low">Low</SelectItem>
+                    <SelectItem value="medium">Medium</SelectItem>
+                    <SelectItem value="high">High</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setTaskDialogOpen(false)}>
+              Cancel
+            </Button>
+            <Button onClick={handleAddTask} disabled={!taskTitle.trim()}>
+              Create Task
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
@@ -703,16 +1173,27 @@ function CrmContactSheetBody({
 /* ------------------------------------------------------------------ */
 
 export function CrmOverviewPage() {
-  const { runtime, tenant } = usePlatform();
+  const { runtime, tenant, user } = usePlatform();
   const term = makeTermResolver(tenant);
   const tid = runtime.tenant?.id ?? "platform";
   const currency = runtime.tenant?.currency ?? "USD";
-  const contacts = useCrmContacts(tid);
+  const contacts = useEffectiveCrmContacts(tid);
+  const [createOpen, setCreateOpen] = useState(false);
+
+  const totalCount = contacts.length;
   const leads = contacts.filter((c) => c.stage === "lead").length;
   const qualified = contacts.filter((c) => c.stage === "qualified").length;
   const customers = contacts.filter((c) => c.stage === "customer").length;
   const churned = contacts.filter((c) => c.stage === "churned").length;
-  const pipelineValue = contacts.filter((c) => c.stage !== "churned").reduce((s, c) => s + c.value, 0);
+  const pipelineValue = contacts
+    .filter((c) => c.stage !== "churned")
+    .reduce((s, c) => s + c.value, 0);
+
+  const pct = (n: number) => (totalCount > 0 ? `${Math.round((n / totalCount) * 100)}%` : "0%");
+  const distinctOwners = useMemo(
+    () => [...new Set(contacts.map((c) => c.owner).filter(Boolean))],
+    [contacts],
+  );
 
   const stages = ["lead", "qualified", "opportunity", "customer", "churned"] as const;
   const pipelineData = stages.map((stage) => ({
@@ -744,22 +1225,52 @@ export function CrmOverviewPage() {
         description={`Contacts, leads, and pipeline for this ${term("account").toLowerCase()} tenant.`}
         icon={Contact}
         actions={
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={handleExport}
-          >
-            <Download className="mr-1 h-4 w-4" /> Export
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button size="sm" variant="outline" onClick={handleExport}>
+              <Download className="mr-1 h-4 w-4" /> Export
+            </Button>
+            <Button size="sm" onClick={() => setCreateOpen(true)}>
+              <Plus className="mr-1 h-4 w-4" /> New Contact
+            </Button>
+          </div>
         }
       />
       <PageContent>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-          <MetricCard label="Total Contacts" value={contacts.length} delta={5} icon={Users} tone="positive" />
-          <MetricCard label="Leads" value={leads} delta={9} icon={UserPlus} />
-          <MetricCard label="Qualified" value={qualified} delta={7} icon={CheckCircle2} tone="positive" />
-          <MetricCard label="Customers" value={customers} delta={3} icon={Crown} tone="positive" />
-          <MetricCard label="Churned" value={churned} delta={-2} icon={UserMinus} tone="negative" />
+          <MetricCard
+            label="Total Contacts"
+            value={totalCount}
+            deltaLabel={`${distinctOwners.length} owners`}
+            icon={Users}
+            tone="positive"
+          />
+          <MetricCard
+            label="Leads"
+            value={leads}
+            deltaLabel={`${pct(leads)} of total`}
+            icon={UserPlus}
+          />
+          <MetricCard
+            label="Qualified"
+            value={qualified}
+            deltaLabel={`${pct(qualified)} of total`}
+            icon={CheckCircle2}
+            tone="positive"
+          />
+          <MetricCard
+            label="Customers"
+            value={customers}
+            deltaLabel={`${pct(customers)} conversion`}
+            icon={Crown}
+            tone="positive"
+          />
+          <MetricCard
+            label="Churned"
+            value={churned}
+            deltaLabel={`${pct(churned)} of total`}
+            icon={UserMinus}
+            tone={churned > 0 ? "negative" : "default"}
+          />
         </div>
         <div className="grid gap-4 lg:grid-cols-2">
           <div className="rounded-lg border bg-card p-4">
@@ -769,12 +1280,16 @@ export function CrmOverviewPage() {
           <div className="rounded-lg border bg-card p-4">
             <div className="mb-2 flex items-center justify-between">
               <p className="text-sm font-medium">Pipeline Value</p>
-              <Badge variant="secondary" className="text-xs">{formatCurrency(pipelineValue, currency)}</Badge>
+              <Badge variant="secondary" className="text-xs">
+                {formatCurrency(pipelineValue, currency)}
+              </Badge>
             </div>
             <div className="flex flex-col gap-3 pt-2">
               {stages.map((stage) => {
                 const count = contacts.filter((c) => c.stage === stage).length;
-                const value = contacts.filter((c) => c.stage === stage).reduce((s, c) => s + c.value, 0);
+                const value = contacts
+                  .filter((c) => c.stage === stage)
+                  .reduce((s, c) => s + c.value, 0);
                 const total = contacts.length || 1;
                 return (
                   <div key={stage} className="flex flex-col gap-1">
@@ -787,7 +1302,10 @@ export function CrmOverviewPage() {
                     <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
                       <div
                         className="h-full rounded-full"
-                        style={{ width: `${(count / total) * 100}%`, background: STAGE_COLOR[stage] }}
+                        style={{
+                          width: `${(count / total) * 100}%`,
+                          background: STAGE_COLOR[stage],
+                        }}
                       />
                     </div>
                   </div>
@@ -797,64 +1315,194 @@ export function CrmOverviewPage() {
           </div>
         </div>
       </PageContent>
+
+      <CreateContactDialog
+        open={createOpen}
+        onOpenChange={setCreateOpen}
+        tenantId={tid}
+        defaultOwner={user?.name ?? "Sarah Chen"}
+        owners={distinctOwners}
+      />
     </Page>
   );
 }
 
 export function CrmContactsPage() {
-  const { runtime, tenant } = usePlatform();
+  const { runtime, tenant, user } = usePlatform();
   const term = makeTermResolver(tenant);
   const tid = runtime.tenant?.id ?? "platform";
   const currency = runtime.tenant?.currency ?? "USD";
-  const contacts = useCrmContacts(tid);
+  const contacts = useEffectiveCrmContacts(tid);
 
-  const [selectedContact, setSelectedContact] = useState<CrmContact | null>(null);
+  // Store ID only — derive live contact from store so drawer never displays stale snapshots
+  const [selectedContactId, setSelectedContactId] = useState<string | null>(null);
+  const [stageFilter, setStageFilter] = useState<"all" | CrmContact["stage"]>("all");
+  const [ownerFilter, setOwnerFilter] = useState<string>("all");
+  const [createOpen, setCreateOpen] = useState(false);
+
+  const selectedContact = useMemo(
+    () => (selectedContactId ? contacts.find((c) => c.id === selectedContactId) ?? null : null),
+    [contacts, selectedContactId],
+  );
+
+  const owners = useMemo(
+    () => [...new Set(contacts.map((c) => c.owner).filter(Boolean))].sort(),
+    [contacts],
+  );
+
+  const filteredContacts = useMemo(() => {
+    return contacts.filter((c) => {
+      if (stageFilter !== "all" && c.stage !== stageFilter) return false;
+      if (ownerFilter !== "all" && c.owner !== ownerFilter) return false;
+      return true;
+    });
+  }, [contacts, stageFilter, ownerFilter]);
+
+  const hasFilters = stageFilter !== "all" || ownerFilter !== "all";
 
   const columns: Column<CrmContact>[] = [
-    { key: "name", header: "Name", cell: (c) => <span className="font-medium">{c.name}</span>, sortValue: (c) => c.name },
-    { key: "email", header: "Email", cell: (c) => <span className="text-xs text-muted-foreground">{c.email}</span>, sortValue: (c) => c.email },
+    {
+      key: "name",
+      header: "Name",
+      cell: (c) => <span className="font-medium">{c.name}</span>,
+      sortValue: (c) => c.name,
+    },
+    {
+      key: "email",
+      header: "Email",
+      cell: (c) => <span className="text-xs text-muted-foreground">{c.email}</span>,
+      sortValue: (c) => c.email,
+    },
     { key: "source", header: "Source", cell: (c) => c.source, sortValue: (c) => c.source },
     {
       key: "stage",
       header: "Stage",
       cell: (c) => (
-        <Badge variant="outline" className="capitalize" style={{ color: STAGE_COLOR[c.stage], borderColor: STAGE_COLOR[c.stage] }}>
+        <Badge
+          variant="outline"
+          className="capitalize"
+          style={{ color: STAGE_COLOR[c.stage], borderColor: STAGE_COLOR[c.stage] }}
+        >
           {c.stage}
         </Badge>
       ),
       sortValue: (c) => c.stage,
     },
     { key: "owner", header: "Owner", cell: (c) => c.owner, sortValue: (c) => c.owner },
-    { key: "value", header: "Value", cell: (c) => <span className="font-semibold">{formatCurrency(c.value, currency)}</span>, sortValue: (c) => c.value },
+    {
+      key: "value",
+      header: "Value",
+      cell: (c) => <span className="font-semibold">{formatCurrency(c.value, currency)}</span>,
+      sortValue: (c) => c.value,
+    },
     {
       key: "lastInteraction",
       header: "Last Interaction",
-      cell: (c) => <span className="text-xs text-muted-foreground">{new Date(c.lastInteraction).toLocaleDateString()}</span>,
+      cell: (c) => (
+        <span className="text-xs text-muted-foreground">
+          {new Date(c.lastInteraction).toLocaleDateString()}
+        </span>
+      ),
       sortValue: (c) => c.lastInteraction,
     },
   ];
 
   return (
     <Page>
-      <PageHeader title="Contacts" description={`All CRM contacts for this ${term("account").toLowerCase()} tenant.`} icon={Users} />
+      <PageHeader
+        title="Contacts"
+        description={`All CRM contacts for this ${term("account").toLowerCase()} tenant.`}
+        icon={Users}
+        actions={
+          <Button size="sm" onClick={() => setCreateOpen(true)}>
+            <Plus className="mr-1 h-4 w-4" /> New Contact
+          </Button>
+        }
+      />
       <PageContent>
         <div className="rounded-lg border bg-card p-4">
-          <p className="mb-3 text-sm font-medium">Contacts ({contacts.length})</p>
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <p className="text-sm font-medium">
+              Contacts ({filteredContacts.length}
+              {hasFilters ? ` of ${contacts.length}` : ""})
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <Select
+                value={stageFilter}
+                onValueChange={(v) => setStageFilter(v as "all" | CrmContact["stage"])}
+              >
+                <SelectTrigger className="h-8 w-36 text-xs" aria-label="Filter by stage">
+                  <SelectValue placeholder="All stages" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All stages</SelectItem>
+                  {KANBAN_STAGES.map((s) => (
+                    <SelectItem key={s} value={s} className="capitalize">
+                      {s}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+
+              <Select value={ownerFilter} onValueChange={setOwnerFilter}>
+                <SelectTrigger className="h-8 w-40 text-xs" aria-label="Filter by owner">
+                  <SelectValue placeholder="All owners" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All owners</SelectItem>
+                  {owners.map((o) => (
+                    <SelectItem key={o} value={o}>
+                      {o}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+
+              {hasFilters && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="h-8 px-2 text-xs"
+                  onClick={() => {
+                    setStageFilter("all");
+                    setOwnerFilter("all");
+                  }}
+                >
+                  <X className="mr-1 h-3.5 w-3.5" /> Clear
+                </Button>
+              )}
+            </div>
+          </div>
           <DataTable
             columns={columns}
-            data={contacts}
+            data={filteredContacts}
             rowKey={(c) => c.id}
             searchableText={(c) => `${c.name} ${c.email} ${c.source} ${c.stage} ${c.owner}`}
             searchPlaceholder="Search contacts…"
-            emptyTitle="No contacts yet"
-            emptyDescription="Add your first contact or import a list to start."
-            onRowClick={(c) => setSelectedContact(c)}
+            emptyTitle="No contacts match"
+            emptyDescription={
+              hasFilters
+                ? "Clear stage or owner filters to see all contacts."
+                : "Add your first contact or import a list to start."
+            }
+            onRowClick={(c) => setSelectedContactId(c.id)}
           />
         </div>
       </PageContent>
 
-      {/* Contact detail drawer (§27 — quick inspection + contextual actions) */}
-      <CrmContactSheet contact={selectedContact} onClose={() => setSelectedContact(null)} />
+      {/* Contact detail drawer (§27 — live contact derived from store by ID) */}
+      <CrmContactSheet
+        contact={selectedContact}
+        onClose={() => setSelectedContactId(null)}
+      />
+
+      <CreateContactDialog
+        open={createOpen}
+        onOpenChange={setCreateOpen}
+        tenantId={tid}
+        defaultOwner={user?.name ?? "Sarah Chen"}
+        owners={owners}
+      />
     </Page>
   );
 }
@@ -863,7 +1511,6 @@ export function CrmContactsPage() {
 /* Kanban helpers                                                      */
 /* ------------------------------------------------------------------ */
 
-/** Kanban contact card — draggable, clickable, opens the Sheet drawer. */
 function ContactKanbanCard({
   contact,
   currency,
@@ -917,7 +1564,6 @@ function ContactKanbanCard({
           <p className="text-xs font-medium text-foreground truncate">{contact.name}</p>
           <p className="text-[10px] text-muted-foreground truncate">{contact.email}</p>
         </div>
-        {/* Move dropdown (fallback for touch / no-drag users) */}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <button
@@ -963,7 +1609,9 @@ function ContactKanbanCard({
       </div>
 
       <div className="mt-2 flex flex-wrap items-center gap-1">
-        <Badge variant="secondary" className="text-[10px]">{contact.source}</Badge>
+        <Badge variant="secondary" className="text-[10px]">
+          {contact.source}
+        </Badge>
         <Badge variant="outline" className="text-[10px] text-muted-foreground gap-1 font-normal">
           <Activity className="h-2.5 w-2.5" />
           {relativeTime(contact.lastInteraction)}
@@ -973,7 +1621,6 @@ function ContactKanbanCard({
   );
 }
 
-/** Kanban column — a single stage lane. */
 function KanbanColumn({
   stage,
   contacts,
@@ -1021,7 +1668,6 @@ function KanbanColumn({
       )}
       aria-label={`${stage} stage column with ${contacts.length} contacts`}
     >
-      {/* Column header */}
       <div className="flex items-center justify-between gap-2 border-b px-3 py-2.5">
         <div className="flex items-center gap-2 min-w-0">
           <span
@@ -1041,7 +1687,6 @@ function KanbanColumn({
         </span>
       </div>
 
-      {/* Cards list — max height with custom scrollbar (§41 long list handling) */}
       <div className="scrollbar-thin flex-1 max-h-[600px] min-h-[120px] overflow-y-auto p-2 space-y-2">
         {contacts.length === 0 ? (
           <div className="flex min-h-[80px] items-center justify-center rounded-md border border-dashed bg-muted/20 p-3 text-center">
@@ -1067,7 +1712,6 @@ function KanbanColumn({
   );
 }
 
-/** Lead scoring methodology — surfaces the deterministic factors + weights. */
 const SCORING_FACTORS: ReadonlyArray<{
   label: string;
   detail: string;
@@ -1129,41 +1773,58 @@ const SCORING_FACTORS: ReadonlyArray<{
 /* ------------------------------------------------------------------ */
 
 export function CrmPipelinePage() {
-  const { runtime, tenant, navigate } = usePlatform();
+  const { runtime, tenant, navigate, user } = usePlatform();
   const term = makeTermResolver(tenant);
   const tid = runtime.tenant?.id ?? "platform";
   const currency = runtime.tenant?.currency ?? "USD";
-  // Shared store — Contacts page, Pipeline kanban and the drawer all read
-  // the same effective list, so stage moves/notes/deletes stay in sync.
-  const contacts = useCrmContacts(tid);
+  const contacts = useEffectiveCrmContacts(tid);
 
-  const [selectedContact, setSelectedContact] = useState<CrmContact | null>(null);
+  // Store ID only — derive live contact from store so drawer never displays stale snapshots
+  const [selectedContactId, setSelectedContactId] = useState<string | null>(null);
+  const [ownerFilter, setOwnerFilter] = useState<string>("all");
+  const [createOpen, setCreateOpen] = useState(false);
   const [draggedContact, setDraggedContact] = useState<CrmContact | null>(null);
   const [draggedOverStage, setDraggedOverStage] = useState<CrmContact["stage"] | null>(
     null,
   );
 
+  const selectedContact = useMemo(
+    () => (selectedContactId ? contacts.find((c) => c.id === selectedContactId) ?? null : null),
+    [contacts, selectedContactId],
+  );
+
+  const owners = useMemo(
+    () => [...new Set(contacts.map((c) => c.owner).filter(Boolean))].sort(),
+    [contacts],
+  );
+
+  const visibleContacts = useMemo(
+    () => (ownerFilter === "all" ? contacts : contacts.filter((c) => c.owner === ownerFilter)),
+    [contacts, ownerFilter],
+  );
+
   /* KPI computations ------------------------------------------------ */
   const totalPipelineValue = useMemo(
-    () => contacts.reduce((s, c) => s + c.value, 0),
-    [contacts],
+    () => visibleContacts.reduce((s, c) => s + c.value, 0),
+    [visibleContacts],
   );
   const openDealsCount = useMemo(
     () =>
-      contacts.filter(
+      visibleContacts.filter(
         (c) =>
           c.stage === "lead" || c.stage === "qualified" || c.stage === "opportunity",
       ).length,
-    [contacts],
+    [visibleContacts],
   );
-  const avgDealSize = contacts.length > 0 ? totalPipelineValue / contacts.length : 0;
+  const avgDealSize =
+    visibleContacts.length > 0 ? totalPipelineValue / visibleContacts.length : 0;
   const wonCount = useMemo(
-    () => contacts.filter((c) => c.stage === "customer").length,
-    [contacts],
+    () => visibleContacts.filter((c) => c.stage === "customer").length,
+    [visibleContacts],
   );
   const lostCount = useMemo(
-    () => contacts.filter((c) => c.stage === "churned").length,
-    [contacts],
+    () => visibleContacts.filter((c) => c.stage === "churned").length,
+    [visibleContacts],
   );
   const winRate =
     wonCount + lostCount > 0 ? (wonCount / (wonCount + lostCount)) * 100 : 0;
@@ -1171,12 +1832,7 @@ export function CrmPipelinePage() {
   /* Mutations ------------------------------------------------------- */
   const moveContact = (contact: CrmContact, newStage: CrmContact["stage"]) => {
     if (contact.stage === newStage) return;
-    // Mutate the shared CRM store so Contacts/Pipeline stay in sync.
-    updateCrmContact(tid, contact.id, { stage: newStage });
-    // Keep the open Sheet drawer in sync if the moved contact is currently selected.
-    setSelectedContact((prev) =>
-      prev && prev.id === contact.id ? { ...prev, stage: newStage } : prev,
-    );
+    patchEffectiveContact(tid, contact.id, { stage: newStage });
     toast({
       title: "Moved",
       description: `${contact.name} → ${newStage}`,
@@ -1198,18 +1854,24 @@ export function CrmPipelinePage() {
         description={`Kanban view of the ${term("account").toLowerCase()} → ${term("challenge")} journey. Drag cards between stages or use the per-card Move menu.`}
         icon={GitBranch}
         actions={
-          <div className="flex items-center gap-2">
-            <Button size="sm" variant="outline" onClick={() => navigate("abandoned-checkouts")}>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => navigate("abandoned-checkouts")}
+            >
               <ArrowRight className="mr-1 h-3.5 w-3.5" /> Abandoned Checkouts Queue
             </Button>
+            <Button size="sm" onClick={() => setCreateOpen(true)}>
+              <Plus className="mr-1 h-3.5 w-3.5" /> New Contact
+            </Button>
             <Badge variant="secondary" className="text-xs">
-              {contacts.length} contacts
+              {visibleContacts.length} contacts
             </Badge>
           </div>
         }
       />
       <PageContent>
-        {/* KPI row (§24 — Metric category with deltaLabel explainability) */}
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <MetricCard
             label="Total Pipeline Value"
@@ -1239,21 +1901,34 @@ export function CrmPipelinePage() {
           />
         </div>
 
-        {/* Kanban board — horizontal scroll on small viewports, native
-            5-col flex row on xl+. Each column is a drop target. */}
         <div
           className="rounded-lg border bg-card p-3"
           aria-label="Pipeline kanban board"
         >
-          <div className="mb-3 flex items-center justify-between">
-            <p className="text-sm font-medium">Pipeline Stages</p>
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <p className="text-sm font-medium">Pipeline Stages</p>
+              <Select value={ownerFilter} onValueChange={setOwnerFilter}>
+                <SelectTrigger className="h-7 w-36 text-xs" aria-label="Filter pipeline by owner">
+                  <SelectValue placeholder="All owners" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All owners</SelectItem>
+                  {owners.map((o) => (
+                    <SelectItem key={o} value={o}>
+                      {o}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
             <p className="text-[10px] text-muted-foreground">
               Drag a card to a column, or use the ⋯ menu on each card.
             </p>
           </div>
           <div className="flex gap-3 overflow-x-auto pb-2">
             {KANBAN_STAGES.map((stage) => {
-              const stageContacts = contacts.filter((c) => c.stage === stage);
+              const stageContacts = visibleContacts.filter((c) => c.stage === stage);
               return (
                 <KanbanColumn
                   key={stage}
@@ -1268,7 +1943,7 @@ export function CrmPipelinePage() {
                     )
                   }
                   onDrop={() => handleColumnDrop(stage)}
-                  onCardOpen={(c) => setSelectedContact(c)}
+                  onCardOpen={(c) => setSelectedContactId(c.id)}
                   onCardDragStart={(c) => setDraggedContact(c)}
                   onCardDragEnd={() => {
                     setDraggedContact(null);
@@ -1281,7 +1956,6 @@ export function CrmPipelinePage() {
           </div>
         </div>
 
-        {/* Lead Scoring Methodology card (inline "Lead Scoring page") */}
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-sm">
@@ -1301,9 +1975,21 @@ export function CrmPipelinePage() {
             </CardTitle>
             <CardDescription>
               Each contact card shows a Lead Score badge with a tone:
-              <span className="font-medium text-emerald-600 dark:text-emerald-400"> Hot ≥ 80</span>,
-              <span className="font-medium text-amber-600 dark:text-amber-400"> Warm 50–79</span>,
-              <span className="font-medium text-rose-600 dark:text-rose-400"> Cold &lt; 50</span>.
+              <span className="font-medium text-emerald-600 dark:text-emerald-400">
+                {" "}
+                Hot ≥ 80
+              </span>
+              ,
+              <span className="font-medium text-amber-600 dark:text-amber-400">
+                {" "}
+                Warm 50–79
+              </span>
+              ,
+              <span className="font-medium text-rose-600 dark:text-rose-400">
+                {" "}
+                Cold &lt; 50
+              </span>
+              .
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -1337,10 +2023,17 @@ export function CrmPipelinePage() {
         </Card>
       </PageContent>
 
-      {/* Shared contact detail drawer — same one used by CrmContactsPage */}
       <CrmContactSheet
         contact={selectedContact}
-        onClose={() => setSelectedContact(null)}
+        onClose={() => setSelectedContactId(null)}
+      />
+
+      <CreateContactDialog
+        open={createOpen}
+        onOpenChange={setCreateOpen}
+        tenantId={tid}
+        defaultOwner={user?.name ?? "Sarah Chen"}
+        owners={owners}
       />
     </Page>
   );

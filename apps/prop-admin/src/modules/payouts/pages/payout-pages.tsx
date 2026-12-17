@@ -12,7 +12,15 @@ import {
 import { usePlatform } from "@/lib/platform/platform-context";
 import { hasPermission } from "@/lib/platform/permission-engine";
 import { makeTermResolver, plural, resolveTermsInString } from "@/lib/platform/terminology";
-import { getTenantPayouts, getTraderPayouts, getTraderForUser, getTenantTraders, getTenantBreaches, type Payout } from "@/lib/platform/mock-data";
+import {
+  getTenantPayouts,
+  getTraderPayouts,
+  getTraderForUser,
+  getTenantTraders,
+  getTenantBreaches,
+  getTenantTransactions,
+  type Payout,
+} from "@/lib/platform/mock-data";
 import { buildPayoutRisk, worstPayoutRisk } from "@/lib/platform/payout-risk";
 import { exportToCsv } from "@/lib/platform/export-utils";
 import {
@@ -21,6 +29,7 @@ import {
   payoutAmlBlock,
   payoutBlacklistBlock,
   payoutEscalated,
+  payoutPendingChecker,
   usePayoutVersion,
 } from "@/modules/payouts/payout-store";
 import { payoutFraudBlock, usePayoutFraudFlags } from "@/lib/payout-fraud-store";
@@ -43,10 +52,11 @@ import { ExplainableStateBadge } from "@/components/platform/state-explanations"
 import { PayoutReviewActions } from "@/components/platform/contextual-actions";
 import { AttentionCenter } from "@/components/platform/attention-center";
 import { EmptyState } from "@/components/platform/guards";
-import { Wallet, Banknote, Clock, CheckCircle2, Timer, ExternalLink, AlertTriangle, FileSearch } from "lucide-react";
+import { Wallet, Banknote, Clock, CheckCircle2, Timer, ExternalLink, AlertTriangle, FileSearch, ShieldCheck, UserCheck } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { useDetailOverlay } from "@/components/platform/detail-overlay";
 import { openViewInNewTab } from "@/lib/platform/view-links";
@@ -64,6 +74,19 @@ import { TraderPerformanceChip, type PayoutTraderPerformance } from "@/component
  * remounts, so re-visiting the queue never re-fires the same alert).
  */
 const slaAlertedRefs = new Set<string>();
+
+/** Large payout threshold requiring 4-Eyes Maker-Checker dual sign-off. */
+const FOUR_EYES_THRESHOLD_USD = 5_000;
+
+/** Interactive Payout Risk Attestation items required in Trade Review before approval. */
+const TRADE_REVIEW_ATTESTATIONS = [
+  { id: "ip-vpn", label: "IP / VPN overlap verified (no unauthorized datacenter or shared proxy cluster)" },
+  { id: "tick-scalping", label: "Tick-scalping (<30s hold duration) check reviewed and clean" },
+  { id: "consistency", label: "Consistency score & best-day profit share within program limits" },
+  { id: "news-fills", label: "±5m High-impact news window fills audited against rule book" },
+  { id: "copy-cluster", label: "Copy-trade / cross-account hedging cluster check passed" },
+  { id: "kyc-beneficiary", label: "KYC identity & beneficiary wallet / bank name ownership match" },
+] as const;
 
 /**
  * PRD §4.9 — Reject requires a reason (onReject(reason)). Uses the
@@ -210,9 +233,23 @@ function PayoutsTable({
         // which rule decided (or escalated) this row.
         const auto = payoutAutomationStamp(p.reference);
         const bl = payoutBlacklistBlock(p.reference);
+        const pendingChecker = payoutPendingChecker(p.reference);
         return (
           <div className="flex flex-wrap items-center gap-1">
             <ExplainableStateBadge status={p.status} entityType="payout" />
+            {pendingChecker ? (
+              <Badge
+                variant="outline"
+                className="border-amber-500/50 bg-amber-500/10 px-1.5 py-0 text-[10px] text-amber-800 dark:text-amber-300"
+                title={`Stage-1 approved by ${pendingChecker.makerOperatorName} at ${new Date(pendingChecker.at).toLocaleString()}`}
+              >
+                Awaiting Distinct Checker (Maker: {pendingChecker.makerOperatorName})
+              </Badge>
+            ) : p.status === "pending" && p.amount >= FOUR_EYES_THRESHOLD_USD ? (
+              <Badge variant="outline" className="border-sky-500/40 px-1.5 py-0 text-[10px] text-sky-700 dark:text-sky-400">
+                4-Eyes Required
+              </Badge>
+            ) : null}
             {bl.matched ? (
               <Badge variant="destructive" className="px-1.5 py-0 text-[10px]" title={bl.reason}>
                 Blacklist / Sanctions Match
@@ -264,43 +301,107 @@ function PayoutsTable({
         const aml = payoutAmlBlock(p.reference);
         const fraud = payoutFraudBlock(p.reference);
         const bl = payoutBlacklistBlock(p.reference);
+        const pendingChecker = payoutPendingChecker(p.reference);
+        const operatorName = user?.name ?? "Operator";
+        const isSameMaker =
+          !!pendingChecker &&
+          pendingChecker.makerOperatorName.toLowerCase() === operatorName.toLowerCase();
+        const requiresFourEyes = p.amount >= FOUR_EYES_THRESHOLD_USD;
         const heldTitle = bl.matched
           ? `Sanctions / Blacklist Match — ${bl.reason}`
           : fraud
             ? `${fraud.reason} — approval blocked until cleared (payout-fraud-queue)`
             : aml
               ? `AML hold ${aml.caseId} — approval blocked until released (compliance.aml.approve)`
-              : decideTitle;
+              : isSameMaker
+                ? `Awaiting Distinct Checker (Maker: ${pendingChecker.makerOperatorName}) — switch to a different operator to sign Stage-2`
+                : decideTitle;
         return p.status === "pending" ? (
           <div className="flex gap-1" onClick={(e) => e.stopPropagation()}>
-            <Button
-              size="sm"
-              variant="default"
-              disabled={!canDecide || !!aml || !!fraud || bl.matched}
-              title={heldTitle}
-              onClick={() => {
-                // Mutate the shared decision store — the row leaves the
-                // pending queue everywhere (table, cards, widget).
-                const result = applyPayoutDecision(p.reference, "approved", {
-                  providerTransactionId: `tx-${p.reference}-${Date.now().toString(36)}`,
-                });
-                if (!result.ok) {
-                  toast({
-                    title: bl.matched
-                      ? "Sanctions / Blacklist Match"
-                      : fraud
-                        ? "Approval blocked by fraud hold"
-                        : "Approval blocked by AML hold",
-                    description: `${result.caseId} — ${result.reason}`,
-                    variant: "destructive",
+            {pendingChecker ? (
+              <Button
+                size="sm"
+                variant="default"
+                disabled={!canDecide || !!aml || !!fraud || bl.matched || isSameMaker}
+                title={heldTitle}
+                onClick={() => {
+                  const result = applyPayoutDecision(p.reference, "approved", {
+                    operatorName,
+                    providerTransactionId: `tx-${p.reference}-${Date.now().toString(36)}`,
                   });
-                  return;
-                }
-                toast({ title: "Approved", description: `${p.traderName} payout approved.` });
-              }}
-            >
-              Approve
-            </Button>
+                  if (!result.ok) {
+                    toast({
+                      title: "Stage-2 approval blocked",
+                      description: `${result.caseId} — ${result.reason}`,
+                      variant: "destructive",
+                    });
+                    return;
+                  }
+                  toast({
+                    title: "Stage-2 Approval Signed",
+                    description: `${p.traderName} payout cleared 4-Eyes (Maker: ${pendingChecker.makerOperatorName}, Checker: ${operatorName}).`,
+                  });
+                }}
+              >
+                <UserCheck className="mr-1 h-3.5 w-3.5" />
+                Sign Stage-2 Approval
+              </Button>
+            ) : requiresFourEyes ? (
+              <Button
+                size="sm"
+                variant="default"
+                disabled={!canDecide || !!aml || !!fraud || bl.matched}
+                title={heldTitle}
+                onClick={() => {
+                  const result = applyPayoutDecision(p.reference, "pending-checker", {
+                    operatorName,
+                  });
+                  if (!result.ok) {
+                    toast({
+                      title: "Stage-1 approval blocked",
+                      description: `${result.caseId} — ${result.reason}`,
+                      variant: "destructive",
+                    });
+                    return;
+                  }
+                  toast({
+                    title: "Stage 1 Approved (4-Eyes)",
+                    description: `${p.reference} staged by ${operatorName} — awaiting distinct checker sign-off.`,
+                  });
+                }}
+              >
+                <ShieldCheck className="mr-1 h-3.5 w-3.5" />
+                Stage 1 Approve (4-Eyes)
+              </Button>
+            ) : (
+              <Button
+                size="sm"
+                variant="default"
+                disabled={!canDecide || !!aml || !!fraud || bl.matched}
+                title={heldTitle}
+                onClick={() => {
+                  const result = applyPayoutDecision(p.reference, "approved", {
+                    operatorName,
+                    providerTransactionId: `tx-${p.reference}-${Date.now().toString(36)}`,
+                  });
+                  if (!result.ok) {
+                    toast({
+                      title: bl.matched
+                        ? "Sanctions / Blacklist Match"
+                        : fraud
+                          ? "Approval blocked by fraud hold"
+                          : "Approval blocked by AML hold",
+                      description: `${result.caseId} — ${result.reason}`,
+                      variant: "destructive",
+                    });
+                    return;
+                  }
+                  toast({ title: "Approved", description: `${p.traderName} payout approved.` });
+                }}
+              >
+                Approve
+              </Button>
+            )}
             {/* §24 Destructive Actions — Reject is high-consequence (notifies
                 trader, reverses pending fees, forces re-request). AlertDialog
                 friction matches PayoutReviewActions inline pattern; PRD
@@ -316,7 +417,7 @@ function PayoutsTable({
                 title={decideTitle}
                 className="text-amber-700 hover:text-amber-800"
                 onClick={() => {
-                  applyPayoutDecision(p.reference, "escalated");
+                  applyPayoutDecision(p.reference, "escalated", { operatorName });
                   toast({
                     title: "Payout escalated",
                     description: `${p.traderName}'s payout escalated for senior approval.`,
@@ -332,14 +433,18 @@ function PayoutsTable({
              the payment processor (approved → processing everywhere). */
           <Button
             size="sm"
-            disabled={!canDecide || !!aml || !!fraud}
+            disabled={!canDecide || !!aml || !!fraud || bl.matched}
             title={heldTitle}
             onClick={(e) => {
               e.stopPropagation();
-              const result = applyPayoutDecision(p.reference, "processing");
+              const result = applyPayoutDecision(p.reference, "processing", { operatorName });
               if (!result.ok) {
                 toast({
-                  title: fraud ? "Processing blocked by fraud hold" : "Processing blocked by AML hold",
+                  title: bl.matched
+                    ? "Sanctions / Blacklist Match"
+                    : fraud
+                      ? "Processing blocked by fraud hold"
+                      : "Processing blocked by AML hold",
                   description: `${result.caseId} — ${result.reason}`,
                   variant: "destructive",
                 });
@@ -549,6 +654,13 @@ export function PayoutsOverviewPage() {
  * therefore never disagree about what is safe to approve unattended.
  */
 function payoutGate(tid: string, p: Payout): { pass: boolean; reason: string } {
+  const bl = payoutBlacklistBlock(p.reference);
+  if (bl.matched) {
+    return {
+      pass: false,
+      reason: `Sanctions / Blacklist Match (${bl.reason ?? "blocked identity or jurisdiction"})`,
+    };
+  }
   const ctx = buildPayoutRuleContext(tid, p);
   if (!ctx.amlCleared) {
     const aml = payoutAmlBlock(p.reference);
@@ -814,15 +926,44 @@ export function PendingPayoutsPage() {
   // reject surface (finding #7).
   const [batchRejectTarget, setBatchRejectTarget] = useState<PayoutRejectTarget | null>(null);
   const [tradeReviewPayout, setTradeReviewPayout] = useState<Payout | null>(null);
+  const [attestedChecks, setAttestedChecks] = useState<Set<string>>(new Set());
 
-  // Payout-to-Revenue Ratio & Expected Funded Liability stats
+  const canDecide = hasPermission(user, "payout.approve");
+  const operatorName = user?.name ?? "Operator";
+  const currency = runtime.tenant?.currency ?? "USD";
+
+  const openTradeReview = (p: Payout) => {
+    setAttestedChecks(new Set());
+    setTradeReviewPayout(p);
+  };
+
+  const toggleAttestation = (id: string) => {
+    setAttestedChecks((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const allAttested = TRADE_REVIEW_ATTESTATIONS.every((item) => attestedChecks.has(item.id));
+
+  // Payout-to-Revenue Ratio & Expected Funded Liability stats (sourced from real tenant transactions)
   const allTenantPayouts = getTenantPayouts(tid).map((p) => ({ ...p, status: effectivePayoutStatus(p) }));
   const totalPaidUsd = allTenantPayouts
     .filter((p) => p.status === "paid" || p.status === "approved")
     .reduce((sum, p) => sum + p.amount, 0);
   const pendingLiabilityUsd = allPending.reduce((sum, p) => sum + p.amount, 0);
-  const estimatedChallengeRevUsd = Math.max(totalPaidUsd * 2.6, 185_000);
-  const payoutToRevenuePct = ((totalPaidUsd / estimatedChallengeRevUsd) * 100).toFixed(1);
+  const tenantTxns = useMemo(() => getTenantTransactions(tid), [tid]);
+  const realChallengeRevUsd = useMemo(
+    () =>
+      tenantTxns
+        .filter((t) => t.type === "challenge-fee" || t.type === "subscription")
+        .reduce((sum, t) => sum + t.amount, 0),
+    [tenantTxns],
+  );
+  const payoutToRevenuePct =
+    realChallengeRevUsd > 0 ? ((totalPaidUsd / realChallengeRevUsd) * 100).toFixed(1) : "0.0";
   const activeFundedCount = Array.from(perfByTrader.values()).filter((t) => t.challengePhase === "funded").length;
   const expected30dLiabilityUsd = Math.round(pendingLiabilityUsd + activeFundedCount * 2_150);
 
@@ -856,15 +997,35 @@ export function PendingPayoutsPage() {
   };
 
   const executeStagedBatch = () => {
-    if (!preflight) return;
+    if (!preflight || !canDecide) return;
     const passRefs = new Set(preflight.filter((r) => r.pass).map((r) => r.reference));
     const payouts = pendingPayouts.filter((p) => passRefs.has(p.reference));
+    let approvedCount = 0;
+    let stagedCount = 0;
+    let blockedCount = 0;
     for (const p of payouts) {
-      applyPayoutDecision(p.reference, "approved");
+      const pendingChecker = payoutPendingChecker(p.reference);
+      if (p.amount >= FOUR_EYES_THRESHOLD_USD && !pendingChecker) {
+        const res = applyPayoutDecision(p.reference, "pending-checker", { operatorName });
+        if (res.ok) stagedCount += 1;
+        else blockedCount += 1;
+      } else {
+        const res = applyPayoutDecision(p.reference, "approved", {
+          operatorName,
+          providerTransactionId: `tx-${p.reference}-${Date.now().toString(36)}`,
+        });
+        if (res.ok) approvedCount += 1;
+        else blockedCount += 1;
+      }
     }
+    const parts: string[] = [];
+    if (approvedCount > 0) parts.push(`${approvedCount} approved`);
+    if (stagedCount > 0) parts.push(`${stagedCount} staged for 4-Eyes checker`);
+    if (blockedCount > 0) parts.push(`${blockedCount} blocked by compliance/4-eyes`);
     toast({
-      title: "Batch staged & executed",
-      description: `${payouts.length} of ${preflight.length} payout(s) approved after second-operator confirmation.`,
+      title: blockedCount > 0 && approvedCount === 0 && stagedCount === 0 ? "Batch blocked" : "Batch executed",
+      description: parts.join(" · ") || "No eligible payouts processed.",
+      variant: blockedCount > 0 && approvedCount === 0 && stagedCount === 0 ? "destructive" : "default",
     });
     selection.clear();
     setPreflight(null);
@@ -956,7 +1117,7 @@ export function PendingPayoutsPage() {
           <MetricCard
             label="Payout-to-Revenue Ratio"
             value={`${payoutToRevenuePct}%`}
-            deltaLabel="Healthy < 45%"
+            deltaLabel={`vs ${formatCurrency(realChallengeRevUsd, currency)} rev · Healthy < 45%`}
             tone={Number(payoutToRevenuePct) > 45 ? "warning" : "positive"}
             icon={Banknote}
           />
@@ -1044,10 +1205,20 @@ export function PendingPayoutsPage() {
           onClear={selection.clear}
           className="mb-4"
         >
-          <Button variant="default" onClick={handleBatchApprove}>
+          <Button
+            variant="default"
+            disabled={!canDecide}
+            title={canDecide ? undefined : "Requires payout.approve"}
+            onClick={handleBatchApprove}
+          >
             Approve Selected ({selection.count})
           </Button>
-          <Button variant="destructive" onClick={handleBatchReject}>
+          <Button
+            variant="destructive"
+            disabled={!canDecide}
+            title={canDecide ? undefined : "Requires payout.approve"}
+            onClick={handleBatchReject}
+          >
             Reject Selected ({selection.count})
           </Button>
         </BulkActionsBar>
@@ -1247,7 +1418,7 @@ export function PendingPayoutsPage() {
                         size="sm"
                         variant="outline"
                         className="h-7 px-2 text-xs"
-                        onClick={() => setTradeReviewPayout(p)}
+                        onClick={() => openTradeReview(p)}
                       >
                         <FileSearch className="mr-1 h-3 w-3" />
                         Trade Review
@@ -1264,6 +1435,92 @@ export function PendingPayoutsPage() {
                       </Button>
                     </div>
                   </div>
+                  {(() => {
+                    const pendingChecker = payoutPendingChecker(p.reference);
+                    const needsFourEyes = p.amount >= FOUR_EYES_THRESHOLD_USD || !!pendingChecker;
+                    if (!needsFourEyes) return null;
+                    const aml = payoutAmlBlock(p.reference);
+                    const fraud = payoutFraudBlock(p.reference);
+                    const bl = payoutBlacklistBlock(p.reference);
+                    const isSameMaker =
+                      !!pendingChecker &&
+                      pendingChecker.makerOperatorName.toLowerCase() === operatorName.toLowerCase();
+                    const blocked = !canDecide || !!aml || !!fraud || bl.matched;
+                    return (
+                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-xs">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <ShieldCheck className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+                          <span className="font-semibold text-foreground">4-Eyes Dual Control (≥ $5,000)</span>
+                          {pendingChecker ? (
+                            <Badge variant="outline" className="border-amber-500/50 bg-amber-500/10 text-[10px] text-amber-800 dark:text-amber-300">
+                              Awaiting Distinct Checker (Maker: {pendingChecker.makerOperatorName})
+                            </Badge>
+                          ) : (
+                            <Badge variant="outline" className="text-[10px]">
+                              Stage 1 Pending
+                            </Badge>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          {pendingChecker ? (
+                            <Button
+                              size="sm"
+                              className="h-7 text-xs"
+                              disabled={blocked || isSameMaker}
+                              title={
+                                isSameMaker
+                                  ? `Awaiting Distinct Checker (Maker: ${pendingChecker.makerOperatorName}) — cannot self-approve`
+                                  : !canDecide
+                                    ? "Requires payout.approve"
+                                    : undefined
+                              }
+                              onClick={() => {
+                                const res = applyPayoutDecision(p.reference, "approved", {
+                                  operatorName,
+                                  providerTransactionId: `tx-${p.reference}-${Date.now().toString(36)}`,
+                                });
+                                if (!res.ok) {
+                                  toast({ title: "Stage-2 blocked", description: res.reason, variant: "destructive" });
+                                  return;
+                                }
+                                toast({
+                                  title: "Stage-2 Approval Signed",
+                                  description: `${p.reference} approved (Maker: ${pendingChecker.makerOperatorName} → Checker: ${operatorName}).`,
+                                });
+                              }}
+                            >
+                              <UserCheck className="mr-1 h-3.5 w-3.5" />
+                              Sign Stage-2 Approval
+                            </Button>
+                          ) : (
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              className="h-7 text-xs"
+                              disabled={blocked}
+                              title={!canDecide ? "Requires payout.approve" : undefined}
+                              onClick={() => {
+                                const res = applyPayoutDecision(p.reference, "pending-checker", {
+                                  operatorName,
+                                });
+                                if (!res.ok) {
+                                  toast({ title: "Stage-1 blocked", description: res.reason, variant: "destructive" });
+                                  return;
+                                }
+                                toast({
+                                  title: "Stage 1 Approved (4-Eyes)",
+                                  description: `${p.reference} staged by ${operatorName}. Awaiting distinct checker sign-off.`,
+                                });
+                              }}
+                            >
+                              <ShieldCheck className="mr-1 h-3.5 w-3.5" />
+                              Stage 1 Approve (4-Eyes)
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })()}
                   <PayoutReviewActions
                     payoutId={p.reference}
                     traderName={p.traderName}
@@ -1284,8 +1541,16 @@ export function PendingPayoutsPage() {
         )}
 
         {/* Pre-Approval Trade Review Panel */}
-        <Dialog open={tradeReviewPayout !== null} onOpenChange={(o) => !o && setTradeReviewPayout(null)}>
-          <DialogContent className="max-w-2xl">
+        <Dialog
+          open={tradeReviewPayout !== null}
+          onOpenChange={(o) => {
+            if (!o) {
+              setTradeReviewPayout(null);
+              setAttestedChecks(new Set());
+            }
+          }}
+        >
+          <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle>
                 Pre-Approval Trade Review — {tradeReviewPayout?.reference}
@@ -1300,6 +1565,10 @@ export function PendingPayoutsPage() {
               const bestDaySharePct = 18 + (seed % 16);
               const newsWindowViolations = seed % 5 === 0 ? 1 : 0;
               const copyScore = 4 + (seed % 18);
+              const aml = payoutAmlBlock(tradeReviewPayout.reference);
+              const fraud = payoutFraudBlock(tradeReviewPayout.reference);
+              const bl = payoutBlacklistBlock(tradeReviewPayout.reference);
+              const pendingChecker = payoutPendingChecker(tradeReviewPayout.reference);
               const trades = [
                 { id: `TRD-${8100 + (seed % 90)}`, symbol: "XAUUSD", side: "BUY", lots: 1.5, duration: "2h 14m", pnl: Math.round(tradeReviewPayout.amount * 0.34), flag: "Clean" },
                 { id: `TRD-${8101 + (seed % 90)}`, symbol: "EURUSD", side: "SELL", lots: 2.0, duration: "3h 40m", pnl: Math.round(tradeReviewPayout.amount * 0.28), flag: "Clean" },
@@ -1308,6 +1577,24 @@ export function PendingPayoutsPage() {
               ];
               return (
                 <div className="space-y-4">
+                  {(bl.matched || aml || fraud) && (
+                    <div className="rounded-md border border-rose-500/40 bg-rose-500/10 p-3 text-xs text-rose-800 dark:text-rose-300 space-y-1">
+                      <p className="font-semibold flex items-center gap-1.5">
+                        <AlertTriangle className="h-3.5 w-3.5" />
+                        Compliance Block Active — Approval Prohibited
+                      </p>
+                      {bl.matched && <p>• Sanctions / Blacklist Match: {bl.reason ?? "Blocked identity or jurisdiction"}</p>}
+                      {aml && <p>• AML Hold {aml.caseId}: {aml.typology} ({aml.risk} risk)</p>}
+                      {fraud && <p>• Fraud Hold {fraud.flagId}: {fraud.reason}</p>}
+                    </div>
+                  )}
+
+                  {pendingChecker && (
+                    <div className="rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-900 dark:text-amber-300">
+                      <strong>4-Eyes Stage 2:</strong> Awaiting Distinct Checker (Maker: {pendingChecker.makerOperatorName}).
+                    </div>
+                  )}
+
                   <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
                     <div className="rounded-md border p-2.5 text-xs">
                       <div className="text-muted-foreground">Best Day Share</div>
@@ -1365,6 +1652,48 @@ export function PendingPayoutsPage() {
                       </tbody>
                     </table>
                   </div>
+
+                  {/* Interactive Payout Risk Attestation Checklist */}
+                  <div className="rounded-lg border bg-muted/20 p-3 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <p className="text-xs font-semibold text-foreground">
+                        Mandatory Risk Attestation Checklist ({attestedChecks.size}/{TRADE_REVIEW_ATTESTATIONS.length})
+                      </p>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        className="h-6 px-2 text-[11px]"
+                        onClick={() =>
+                          setAttestedChecks(
+                            allAttested ? new Set() : new Set(TRADE_REVIEW_ATTESTATIONS.map((i) => i.id)),
+                          )
+                        }
+                      >
+                        {allAttested ? "Clear all" : "Attest all"}
+                      </Button>
+                    </div>
+                    <div className="space-y-1.5">
+                      {TRADE_REVIEW_ATTESTATIONS.map((item) => {
+                        const checked = attestedChecks.has(item.id);
+                        return (
+                          <label
+                            key={item.id}
+                            className="flex cursor-pointer items-start gap-2 rounded-md border bg-card px-2.5 py-1.5 text-xs hover:bg-muted/30"
+                          >
+                            <Checkbox
+                              checked={checked}
+                              onCheckedChange={() => toggleAttestation(item.id)}
+                              className="mt-0.5"
+                            />
+                            <span className={checked ? "text-foreground" : "text-muted-foreground"}>
+                              {item.label}
+                            </span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </div>
                 </div>
               );
             })() : null}
@@ -1372,20 +1701,83 @@ export function PendingPayoutsPage() {
               <Button variant="outline" onClick={() => setTradeReviewPayout(null)}>
                 Close Review
               </Button>
-              {tradeReviewPayout ? (
-                <Button
-                  onClick={() => {
-                    applyPayoutDecision(tradeReviewPayout.reference, "approved");
+              {tradeReviewPayout ? (() => {
+                const aml = payoutAmlBlock(tradeReviewPayout.reference);
+                const fraud = payoutFraudBlock(tradeReviewPayout.reference);
+                const bl = payoutBlacklistBlock(tradeReviewPayout.reference);
+                const pendingChecker = payoutPendingChecker(tradeReviewPayout.reference);
+                const isSameMaker =
+                  !!pendingChecker &&
+                  pendingChecker.makerOperatorName.toLowerCase() === operatorName.toLowerCase();
+                const requiresFourEyes = tradeReviewPayout.amount >= FOUR_EYES_THRESHOLD_USD;
+                const isBlocked = !canDecide || !!aml || !!fraud || bl.matched || !allAttested || isSameMaker;
+                const disabledTip = !canDecide
+                  ? "Requires payout.approve"
+                  : bl.matched
+                    ? `Blocked: ${bl.reason}`
+                    : aml
+                      ? `Blocked by AML hold ${aml.caseId}`
+                      : fraud
+                        ? `Blocked by fraud hold ${fraud.flagId}`
+                        : isSameMaker
+                          ? `Awaiting Distinct Checker (Maker: ${pendingChecker.makerOperatorName})`
+                          : !allAttested
+                            ? "Complete all 6 risk attestation checks to enable approval"
+                            : undefined;
+
+                const handleTradeReviewApprove = () => {
+                  if (requiresFourEyes && !pendingChecker) {
+                    const result = applyPayoutDecision(tradeReviewPayout.reference, "pending-checker", {
+                      operatorName,
+                    });
+                    if (!result.ok) {
+                      toast({ title: "Stage-1 approval blocked", description: result.reason, variant: "destructive" });
+                      return;
+                    }
                     toast({
-                      title: `Approved ${tradeReviewPayout.reference}`,
-                      description: `Trade audit passed for ${tradeReviewPayout.traderName}.`,
+                      title: `Stage 1 Approved (4-Eyes) — ${tradeReviewPayout.reference}`,
+                      description: `Attested & staged by ${operatorName}. Awaiting distinct checker sign-off.`,
                     });
                     setTradeReviewPayout(null);
-                  }}
-                >
-                  Approve Payout After Review
-                </Button>
-              ) : null}
+                    setAttestedChecks(new Set());
+                    return;
+                  }
+                  const result = applyPayoutDecision(tradeReviewPayout.reference, "approved", {
+                    operatorName,
+                    providerTransactionId: `tx-${tradeReviewPayout.reference}-${Date.now().toString(36)}`,
+                  });
+                  if (!result.ok) {
+                    toast({
+                      title: "Approval blocked",
+                      description: `${result.caseId} — ${result.reason}`,
+                      variant: "destructive",
+                    });
+                    return;
+                  }
+                  toast({
+                    title: pendingChecker
+                      ? `Stage-2 Approved — ${tradeReviewPayout.reference}`
+                      : `Approved ${tradeReviewPayout.reference}`,
+                    description: `Trade audit & risk attestation passed for ${tradeReviewPayout.traderName}.`,
+                  });
+                  setTradeReviewPayout(null);
+                  setAttestedChecks(new Set());
+                };
+
+                return (
+                  <Button
+                    disabled={isBlocked}
+                    title={disabledTip}
+                    onClick={handleTradeReviewApprove}
+                  >
+                    {pendingChecker
+                      ? "Sign Stage-2 Approval"
+                      : requiresFourEyes
+                        ? "Stage 1 Approve (4-Eyes)"
+                        : "Approve Payout After Review"}
+                  </Button>
+                );
+              })() : null}
             </DialogFooter>
           </DialogContent>
         </Dialog>

@@ -353,6 +353,83 @@ export function TenantMigrationCenterPage() {
     });
   };
 
+  const bulkLinkAllMatches = () => {
+    if (!project) return;
+    let linkedCount = 0;
+    const nextRows = project.rows.map((row) => {
+      if (row.targetUserId && row.action !== "link") {
+        linkedCount += 1;
+        return { ...row, action: "link" as const };
+      }
+      return row;
+    });
+    updateProject(
+      { rows: nextRows, dryRun: null, status: project.status === "completed" ? "completed" : "draft" },
+      "Bulk linked existing users",
+      `${linkedCount} matching row(s) linked to existing tenant users.`,
+    );
+    toast({ title: "Linked matching users", description: `${linkedCount} row(s) set to Link.` });
+  };
+
+  const bulkSkipAllInvalid = () => {
+    if (!project) return;
+    let skipped = 0;
+    const nextRows = project.rows.map((row) => {
+      if (row.action !== "skip" && unresolvedMigrationIssues(row, project.rows).length > 0) {
+        skipped += 1;
+        return { ...row, action: "skip" as const };
+      }
+      return row;
+    });
+    updateProject(
+      { rows: nextRows, dryRun: null, status: project.status === "completed" ? "completed" : "draft" },
+      "Bulk skipped invalid rows",
+      `${skipped} invalid row(s) marked Skip.`,
+    );
+    toast({ title: "Skipped invalid rows", description: `${skipped} row(s) with unresolved issues skipped.` });
+  };
+
+  const exportSkippedRowsCsv = () => {
+    if (!project) return;
+    const skippedRows = project.rows.filter(
+      (row) => row.action === "skip" || unresolvedMigrationIssues(row, project.rows).length > 0,
+    );
+    const lines = [
+      ["Source Row", "Full Name", "Email", "Legacy Account", "Action", "Issues"],
+      ...skippedRows.map((row) => [
+        String(row.sourceRow),
+        row.fullName || "",
+        row.email || "",
+        row.accountId || "",
+        row.action,
+        row.issues.join("; "),
+      ]),
+    ]
+      .map((r) => r.map(csvCell).join(","))
+      .join("\n");
+    downloadFile(`${project.id}-skipped-rows.csv`, lines);
+    toast({ title: "Skipped rows CSV exported", description: `${skippedRows.length} row(s) exported.` });
+  };
+
+  const exportBatchInviteLinksCsv = () => {
+    if (!project) return;
+    const pendingProfiles = profiles.filter((p) => p.inviteStatus === "pending" && p.inviteToken);
+    const lines = [
+      ["Full Name", "Email", "Linked Existing", "Legacy Accounts", "Invite Link"],
+      ...pendingProfiles.map((p) => [
+        p.fullName,
+        p.email,
+        p.linkedToExisting ? "Yes" : "No",
+        String(p.legacyAccounts.length),
+        inviteUrl(p.inviteToken),
+      ]),
+    ]
+      .map((r) => r.map(csvCell).join(","))
+      .join("\n");
+    downloadFile(`${project.id}-invite-links.csv`, lines);
+    toast({ title: "Batch invite links exported", description: `${pendingProfiles.length} invite URL(s) exported.` });
+  };
+
   const uploadSource = async (file?: File) => {
     if (!file || !project) return;
     if (file.size > 1024 * 1024) {
@@ -412,10 +489,14 @@ export function TenantMigrationCenterPage() {
       return;
     }
     updateProject(
-      { dryRun, status: "ready", step: 5 },
+      { dryRun, status: "ready", step: 4 },
       "Dry run completed",
       `${dryRun.newUsers} new users · ${dryRun.linkedUsers} existing users linked · ${dryRun.accountSnapshots} historical account snapshots · ${dryRun.skippedRows} skipped rows`,
     );
+    toast({
+      title: "Dry run complete",
+      description: `${dryRun.newUsers} new, ${dryRun.linkedUsers} linked, ${dryRun.accountSnapshots} snapshots ready. Review totals before continuing to Cutover.`,
+    });
   };
 
   const startCutover = () => {
@@ -535,6 +616,10 @@ export function TenantMigrationCenterPage() {
   const blockingRows = includedRows.filter((row) => unresolvedMigrationIssues(row, projectRows).length > 0);
   const skippedCount = projectRows.length - includedRows.length;
   const eligibleRows = includedRows.filter((row) => unresolvedMigrationIssues(row, projectRows).length === 0);
+  const totalMigratedBalance = eligibleRows.reduce((sum, row) => sum + (Number(row.balance) || 0), 0);
+  const totalFundedAccounts = eligibleRows.filter((row) =>
+    (row.challengePhase ?? "").toLowerCase().includes("funded"),
+  ).length;
   const profiles = project ? listMigratedTraderProfiles(project.tenantId).filter((profile) => profile.migrationId === project.id) : [];
   const mappedHeaders = project ? Object.values(project.fieldMapping).filter(Boolean) : [];
   const hasDuplicateMappings = new Set(mappedHeaders).size !== mappedHeaders.length;
@@ -834,6 +919,26 @@ export function TenantMigrationCenterPage() {
                         <div className="rounded-lg border p-3"><p className="text-xs text-muted-foreground">Rows needing action</p><p className={`text-xl font-semibold ${blockingRows.length ? "text-destructive" : ""}`}>{blockingRows.length}</p></div>
                         <div className="rounded-lg border p-3"><p className="text-xs text-muted-foreground">Skipped rows</p><p className="text-xl font-semibold">{skippedCount}</p></div>
                       </div>
+                      {projectRows.length > 0 && (
+                        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-muted/20 px-3 py-2">
+                          <span className="text-xs text-muted-foreground">
+                            Bulk conflict resolution &amp; exceptions:
+                          </span>
+                          <div className="flex flex-wrap gap-2">
+                            <Button size="sm" variant="outline" className="h-7 text-xs" onClick={bulkLinkAllMatches}>
+                              Link all matches
+                            </Button>
+                            <Button size="sm" variant="outline" className="h-7 text-xs" onClick={bulkSkipAllInvalid}>
+                              Skip all invalid
+                            </Button>
+                            {skippedCount > 0 || blockingRows.length > 0 ? (
+                              <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={exportSkippedRowsCsv}>
+                                <ArrowDownToLine className="mr-1 h-3.5 w-3.5" /> Export skipped CSV
+                              </Button>
+                            ) : null}
+                          </div>
+                        </div>
+                      )}
                       {!projectRows.length ? (
                         <p className="rounded-lg border border-amber-500/30 bg-amber-50 p-4 text-sm dark:bg-amber-950/20">No rows are mapped yet. Return to Field mapping and save the required identity fields.</p>
                       ) : (
@@ -911,11 +1016,18 @@ export function TenantMigrationCenterPage() {
                       ) : (
                         <p className="text-sm text-muted-foreground">Run the dry run to calculate the exact impact.</p>
                       )}
-                      <div className="flex justify-between">
+                      <div className="flex flex-wrap justify-between gap-2">
                         <Button variant="ghost" onClick={() => updateProject({ step: 3 })}><ArrowLeft className="mr-2 h-4 w-4" /> Back</Button>
-                        <Button disabled={!canValidate} onClick={startDryRun}>
-                          <ClipboardCheck className="mr-2 h-4 w-4" /> Run dry run
-                        </Button>
+                        <div className="flex flex-wrap gap-2">
+                          <Button variant={project.dryRun ? "outline" : "default"} disabled={!canValidate} onClick={startDryRun}>
+                            <ClipboardCheck className="mr-2 h-4 w-4" /> {project.dryRun ? "Re-run dry run" : "Run dry run"}
+                          </Button>
+                          {project.dryRun ? (
+                            <Button onClick={() => updateProject({ step: 5 })}>
+                              Continue to cutover <ArrowRight className="ml-2 h-4 w-4" />
+                            </Button>
+                          ) : null}
+                        </div>
                       </div>
                     </CardContent>
                   </Card>
@@ -969,6 +1081,9 @@ export function TenantMigrationCenterPage() {
                               if (!updated) return;
                               toast({ title: "Invitation resend queued", description: "Demo email delivery is simulated; no email was sent." });
                             }}>Resend pending invites</Button>
+                            <Button variant="outline" onClick={exportBatchInviteLinksCsv}>
+                              <ArrowDownToLine className="mr-2 h-4 w-4" /> Export batch invite links CSV
+                            </Button>
                             {!profiles.some((profile) => profile.inviteStatus === "claimed") && (
                               <Button variant="destructive" onClick={() => setRollbackOpen(true)}><RotateCcw className="mr-2 h-4 w-4" /> Roll back mock import</Button>
                             )}
@@ -1014,7 +1129,7 @@ export function TenantMigrationCenterPage() {
                             </div>
                           </div>
                           <div className="rounded-lg border border-amber-500/30 bg-amber-50/60 p-4 text-sm dark:bg-amber-950/20">
-                            <strong>Final review:</strong> {project.dryRun?.newUsers ?? 0} new users, {project.dryRun?.linkedUsers ?? 0} existing users linked, {project.dryRun?.accountSnapshots ?? 0} historical snapshots, {project.dryRun?.skippedRows ?? 0} skipped rows. User invitations are prepared only after the mock cutover reaches completion.
+                            <strong>Final financial &amp; identity review:</strong> {project.dryRun?.newUsers ?? 0} new users, {project.dryRun?.linkedUsers ?? 0} existing users linked, {project.dryRun?.accountSnapshots ?? 0} historical snapshots ({totalFundedAccounts} funded · ${totalMigratedBalance.toLocaleString()} total balance), {project.dryRun?.skippedRows ?? 0} skipped rows. User invitations are prepared only after the mock cutover reaches completion.
                           </div>
                           <div className="flex justify-between">
                             <Button variant="ghost" onClick={() => updateProject({ step: 4 })}><ArrowLeft className="mr-2 h-4 w-4" /> Back to dry run</Button>
@@ -1071,18 +1186,28 @@ export function TenantMigrationCenterPage() {
                             </div>
                           </div>
                           <div className="flex flex-wrap justify-between gap-2">
-                            <Button variant="outline" onClick={() => {
-                              const rows = [
-                                ["Metric", "Count"],
-                                ["Eligible source users", String(project.reconciliation?.sourceUsers ?? 0)],
-                                ["Imported users", String(project.reconciliation?.importedUsers ?? 0)],
-                                ["Existing users linked", String(project.reconciliation?.linkedUsers ?? 0)],
-                                ["Read-only account snapshots", String(project.reconciliation?.accountSnapshots ?? 0)],
-                                ["Skipped rows", String(project.reconciliation?.skippedRows ?? 0)],
-                                ["Unmatched rows", String(project.reconciliation?.unmatchedRows ?? 0)],
-                              ].map((row) => row.map(csvCell).join(",")).join("\n");
-                              downloadFile(`${project.id}-reconciliation.csv`, rows);
-                            }}><ArrowDownToLine className="mr-2 h-4 w-4" /> Export reconciliation</Button>
+                            <div className="flex flex-wrap gap-2">
+                              <Button variant="outline" onClick={() => {
+                                const rows = [
+                                  ["Metric", "Count / Value"],
+                                  ["Eligible source users", String(project.reconciliation?.sourceUsers ?? 0)],
+                                  ["Imported users", String(project.reconciliation?.importedUsers ?? 0)],
+                                  ["Existing users linked", String(project.reconciliation?.linkedUsers ?? 0)],
+                                  ["Read-only account snapshots", String(project.reconciliation?.accountSnapshots ?? 0)],
+                                  ["Funded accounts reconciled", String(totalFundedAccounts)],
+                                  ["Total migrated balance (USD)", String(totalMigratedBalance)],
+                                  ["Skipped rows", String(project.reconciliation?.skippedRows ?? 0)],
+                                  ["Unmatched rows", String(project.reconciliation?.unmatchedRows ?? 0)],
+                                ].map((row) => row.map(csvCell).join(",")).join("\n");
+                                downloadFile(`${project.id}-reconciliation.csv`, rows);
+                              }}><ArrowDownToLine className="mr-2 h-4 w-4" /> Export reconciliation</Button>
+                              <Button variant="outline" onClick={exportSkippedRowsCsv}>
+                                <ArrowDownToLine className="mr-2 h-4 w-4" /> Export skipped rows
+                              </Button>
+                              <Button variant="outline" onClick={exportBatchInviteLinksCsv}>
+                                <ArrowDownToLine className="mr-2 h-4 w-4" /> Export invite links
+                              </Button>
+                            </div>
                             <div className="flex flex-wrap gap-2">
                               <Button
                                 variant="outline"

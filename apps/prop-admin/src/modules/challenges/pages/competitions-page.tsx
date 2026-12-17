@@ -184,11 +184,30 @@ export function CompetitionsPage() {
     });
   };
 
+  const hasUnresolvedFlags = (c: Competition): number => {
+    const entrants = c.warRoomEntrants ?? [];
+    const activeRanked = entrants
+      .filter((e) => !e.disqualified)
+      .sort((a, b) => b.returnPct - a.returnPct)
+      .slice(0, Math.min(c.payoutPlaces, entrants.length));
+    return activeRanked.filter((e) => e.suspiciousFlags.length > 0).length;
+  };
+
   const distributePrizes = (c: Competition) => {
+    const flaggedCount = hasUnresolvedFlags(c);
+    if (flaggedCount > 0) {
+      setWarRoomOpen(true);
+      toast({
+        title: "Integrity gate blocked prize distribution",
+        description: `${flaggedCount} finisher(s) in the payout band have unresolved surveillance flags. Clear or disqualify them in the Live War-Room first.`,
+        variant: "destructive",
+      });
+      return;
+    }
     const total = c.winners.reduce((s, w) => s + w.prizeAmount, 0);
     distributeCompetitionPrizes(c.id);
     toast({
-      title: "Prizes distributed (Demo)",
+      title: "Prizes distributed",
       description: `${formatCurrencyValue(total, "USD")} paid out to ${c.winners.length} winner${c.winners.length === 1 ? "" : "s"} of ${c.name}.`,
     });
   };
@@ -327,9 +346,6 @@ export function CompetitionsPage() {
                 <div className="flex flex-wrap items-center gap-1.5 rounded-md border bg-muted/30 p-2">
                   {selected.status === "upcoming" && (
                     <>
-                      <Button size="sm" variant="outline" className="h-7 px-2 text-[11px]" disabled={!canManage} title={manageHint(canManage)} onClick={() => openEdit(selected)}>
-                        <Pencil className="mr-1 h-3 w-3" /> Edit
-                      </Button>
                       <Button size="sm" variant="outline" className="h-7 px-2 text-[11px]" disabled={!canManage} title={manageHint(canManage)} onClick={() => (selected.registrationOpen ? closeRegistration(selected) : reopenRegistration(selected))}>
                         {selected.registrationOpen ? <><Lock className="mr-1 h-3 w-3" /> Close registration</> : <><Unlock className="mr-1 h-3 w-3" /> Reopen</>}
                       </Button>
@@ -364,8 +380,15 @@ export function CompetitionsPage() {
                         size="sm"
                         variant="outline"
                         className="h-7 px-2 text-[11px]"
-                        disabled={!canManage || selected.winners.length === 0 || selected.prizesDistributed}
-                        title={manageHint(canManage) ?? (selected.prizesDistributed ? "Already paid" : undefined)}
+                        disabled={!canManage || selected.winners.length === 0 || selected.prizesDistributed || hasUnresolvedFlags(selected) > 0}
+                        title={
+                          manageHint(canManage) ??
+                          (selected.prizesDistributed
+                            ? "Already paid"
+                            : hasUnresolvedFlags(selected) > 0
+                              ? `${hasUnresolvedFlags(selected)} flagged finisher(s) must be cleared or disqualified in War-Room`
+                              : undefined)
+                        }
                         onClick={() => distributePrizes(selected)}
                       >
                         <Wallet className="mr-1 h-3 w-3" /> {selected.prizesDistributed ? "Prizes paid" : "Distribute prizes"}

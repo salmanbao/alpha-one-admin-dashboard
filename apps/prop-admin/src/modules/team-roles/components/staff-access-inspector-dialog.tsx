@@ -20,7 +20,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/platform/status";
-import { Shield, AlertTriangle, Edit3, Sliders } from "lucide-react";
+import { Shield, AlertTriangle, Edit3, Sliders, LogOut, KeyRound, ShieldCheck } from "lucide-react";
 
 const STATUS_TONE: Record<StaffMember["status"], "success" | "muted" | "danger" | "warning"> = {
   active: "success",
@@ -34,9 +34,14 @@ export interface StaffAccessInspectorDialogProps {
   roles: readonly CustomRole[];
   tenantEnabledModules: readonly string[];
   tenantName: string;
+  approvalLimitUsd?: number | null;
+  lastSessionRevokedAt?: string | null;
+  lastPasswordResetAt?: string | null;
   onClose: () => void;
   onChangeRole: (staff: StaffMember) => void;
   onEditRole: (role: CustomRole) => void;
+  onRevokeSessions?: (staff: StaffMember) => void;
+  onForcePasswordReset?: (staff: StaffMember) => void;
 }
 
 export function StaffAccessInspectorDialog({
@@ -44,9 +49,14 @@ export function StaffAccessInspectorDialog({
   roles,
   tenantEnabledModules,
   tenantName,
+  approvalLimitUsd,
+  lastSessionRevokedAt,
+  lastPasswordResetAt,
   onClose,
   onChangeRole,
   onEditRole,
+  onRevokeSessions,
+  onForcePasswordReset,
 }: StaffAccessInspectorDialogProps) {
   const effective = useMemo(() => {
     if (!staff) return null;
@@ -118,8 +128,60 @@ export function StaffAccessInspectorDialog({
                 {effective.coverage.writeCount} / {effective.coverage.totalModules} modules
               </p>
               <p className="mt-0.5 text-[11px] text-muted-foreground tabular-nums">
-                {effective.coverage.writePct}% mutation authority
+                {effective.coverage.writePct}% mutation · Limit:{" "}
+                {approvalLimitUsd === null
+                  ? "Unlimited"
+                  : `$${(approvalLimitUsd ?? 0).toLocaleString()}`}
               </p>
+            </div>
+          </div>
+
+          {/* Security & Session Governance Bar */}
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card px-3.5 py-2.5">
+            <div className="space-y-0.5">
+              <div className="flex items-center gap-1.5 font-medium text-foreground">
+                <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
+                <span>
+                  2FA: {staff.status === "invited" ? "Pending Enrollment" : "TOTP / Passkey Active"}
+                </span>
+                <span className="text-muted-foreground">·</span>
+                <span className="text-muted-foreground">
+                  Last active: {staff.lastActiveAt ? new Date(staff.lastActiveAt).toLocaleString() : "Never"}
+                </span>
+              </div>
+              {(lastSessionRevokedAt || lastPasswordResetAt) ? (
+                <p className="text-[11px] text-amber-700 dark:text-amber-400">
+                  {lastSessionRevokedAt ? `Sessions revoked ${new Date(lastSessionRevokedAt).toLocaleTimeString()}` : ""}
+                  {lastSessionRevokedAt && lastPasswordResetAt ? " · " : ""}
+                  {lastPasswordResetAt ? `Password reset forced ${new Date(lastPasswordResetAt).toLocaleTimeString()}` : ""}
+                </p>
+              ) : null}
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {onRevokeSessions ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-7 gap-1 px-2.5 text-[11px] text-amber-700 hover:text-amber-800 dark:text-amber-400"
+                  onClick={() => onRevokeSessions(staff)}
+                >
+                  <LogOut className="h-3 w-3" />
+                  <span>Revoke Sessions</span>
+                </Button>
+              ) : null}
+              {onForcePasswordReset ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-7 gap-1 px-2.5 text-[11px] text-destructive hover:text-destructive"
+                  onClick={() => onForcePasswordReset(staff)}
+                >
+                  <KeyRound className="h-3 w-3" />
+                  <span>Force Password Reset</span>
+                </Button>
+              ) : null}
             </div>
           </div>
 

@@ -51,14 +51,19 @@ import {
   removeSymbolRestriction,
   updateNewsWindow,
   updateSymbolRestriction,
+  upsertLeverageTier,
+  upsertTradingHours,
   usePreTradeVersion,
   validateTrade,
+  type LeverageTier,
+  type TradingHours,
   type ValidationResult,
 } from "@/lib/pre-trade-restriction-store";
 import { usePlatform } from "@/lib/platform/platform-context";
 import {
   CheckCircle2,
   FlaskConical,
+  Pencil,
   Plus,
   ShieldBan,
   Trash2,
@@ -66,6 +71,20 @@ import {
 } from "lucide-react";
 
 const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const PROGRAM_PHASE_OPTIONS = [
+  "All Programs",
+  "2-Step Standard",
+  "1-Step Express",
+  "Instant Funded",
+  "phase-1",
+  "phase-2",
+  "funded",
+] as const;
+
+function toLocalDateTimeInput(d: Date): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
 
 export function PreTradeRestrictionsPage() {
   const { user } = usePlatform();
@@ -80,19 +99,32 @@ export function PreTradeRestrictionsPage() {
   const blockedTrades = getBlockedTrades();
   const stats = getPreTradeStats();
 
-  // News Window modal
+  // News Window modal (with scheduled start/end datetime pickers)
   const [newsOpen, setNewsOpen] = useState(false);
   const [nwName, setNwName] = useState("");
   const [nwSymbol, setNwSymbol] = useState("XAUUSD");
   const [nwSeverity, setNwSeverity] = useState<"high" | "medium" | "low">("high");
-  const [nwDurationMin, setNwDurationMin] = useState("10");
+  const [nwStart, setNwStart] = useState(() => toLocalDateTimeInput(new Date(Date.now() - 60_000)));
+  const [nwEnd, setNwEnd] = useState(() => toLocalDateTimeInput(new Date(Date.now() + 10 * 60_000)));
 
-  // Symbol Restriction modal
+  // Symbol Restriction modal (with program/phase scope selector)
   const [symOpen, setSymOpen] = useState(false);
   const [srName, setSrName] = useState("");
   const [srSymbols, setSrSymbols] = useState("EXOTICUSD, USDMXN");
   const [srAction, setSrAction] = useState<"deny" | "allow">("deny");
+  const [srProgramScope, setSrProgramScope] = useState<string>("All Programs");
   const [srReason, setSrReason] = useState("High-spread exotic pair restricted on evaluation accounts");
+
+  // Trading Hours editor modal
+  const [editHours, setEditHours] = useState<TradingHours | null>(null);
+  const [thStart, setThStart] = useState("00:00");
+  const [thEnd, setThEnd] = useState("23:59");
+  const [thTz, setThTz] = useState("UTC");
+
+  // Leverage Tier editor modal
+  const [editTier, setEditTier] = useState<LeverageTier | null>(null);
+  const [ltMaxLev, setLtMaxLev] = useState("100");
+  const [ltPhases, setLtPhases] = useState("phase-1, phase-2");
 
   // Holiday modal
   const [holOpen, setHolOpen] = useState(false);
@@ -112,23 +144,32 @@ export function PreTradeRestrictionsPage() {
   const handleAddNews = (e: React.FormEvent) => {
     e.preventDefault();
     if (!nwName.trim()) return;
-    const now = Date.now();
-    const mins = Math.max(2, Number(nwDurationMin) || 10);
+    const startDt = new Date(nwStart);
+    const endDt = new Date(nwEnd);
+    if (Number.isNaN(startDt.getTime()) || Number.isNaN(endDt.getTime()) || endDt <= startDt) {
+      toast({
+        title: "Invalid schedule window",
+        description: "End time must be strictly after start time.",
+        variant: "destructive",
+      });
+      return;
+    }
+    const mins = Math.max(1, Math.round((endDt.getTime() - startDt.getTime()) / 60_000));
     addNewsWindow(
       {
         name: nwName.trim(),
         symbol: nwSymbol.trim().toUpperCase() || "*",
-        startTime: new Date(now - 60_000).toISOString(),
-        endTime: new Date(now + mins * 60_000).toISOString(),
+        startTime: startDt.toISOString(),
+        endTime: endDt.toISOString(),
         severity: nwSeverity,
-        description: `Restricted ±${Math.round(mins / 2)}m news blackout window`,
+        description: `Scheduled ${mins}m news blackout window`,
         enabled: true,
       },
       actor,
     );
     setNwName("");
     setNewsOpen(false);
-    toast({ title: "News blackout window added", description: `${nwName.trim()} is now active.` });
+    toast({ title: "News blackout window scheduled", description: `${nwName.trim()} (${mins}m window) saved.` });
   };
 
   const handleAddSymbolRestriction = (e: React.FormEvent) => {
@@ -139,7 +180,7 @@ export function PreTradeRestrictionsPage() {
         name: srName.trim(),
         symbols: srSymbols.trim().toUpperCase(),
         action: srAction,
-        appliesToPrograms: [],
+        appliesToPrograms: srProgramScope === "All Programs" ? [] : [srProgramScope],
         reason: srReason.trim() || "Operator symbol policy",
         enabled: true,
       },
@@ -147,7 +188,46 @@ export function PreTradeRestrictionsPage() {
     );
     setSrName("");
     setSymOpen(false);
-    toast({ title: "Symbol restriction created", description: `${srSymbols.trim().toUpperCase()} (${srAction}).` });
+    toast({
+      title: "Symbol restriction created",
+      description: `${srSymbols.trim().toUpperCase()} (${srAction} · ${srProgramScope}).`,
+    });
+  };
+
+  const handleSaveTradingHours = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editHours) return;
+    upsertTradingHours(
+      {
+        ...editHours,
+        startTime: thStart.trim() || editHours.startTime,
+        endTime: thEnd.trim() || editHours.endTime,
+        timezone: thTz.trim() || editHours.timezone,
+      },
+      actor,
+    );
+    toast({ title: "Trading hours updated", description: `${editHours.name}: ${thStart}–${thEnd} ${thTz}.` });
+    setEditHours(null);
+  };
+
+  const handleSaveLeverageTier = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editTier) return;
+    const maxLev = Math.max(1, Math.min(500, Number(ltMaxLev) || editTier.maxLeverage));
+    const phases = ltPhases
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    upsertLeverageTier(
+      {
+        ...editTier,
+        maxLeverage: maxLev,
+        appliesToPhases: phases.length > 0 ? phases : editTier.appliesToPhases,
+      },
+      actor,
+    );
+    toast({ title: "Leverage tier updated", description: `${editTier.name} cap set to 1:${maxLev}.` });
+    setEditTier(null);
   };
 
   const handleAddHoliday = (e: React.FormEvent) => {
@@ -315,6 +395,17 @@ export function PreTradeRestrictionsPage() {
             columns={[
               { key: "name", header: "Name", cell: (n) => <span className="font-medium">{n.name}</span> },
               { key: "symbol", header: "Symbol", cell: (n) => <Badge variant="outline" className="font-mono text-[10px]">{n.symbol}</Badge> },
+              {
+                key: "window",
+                header: "Scheduled Window",
+                cell: (n) => (
+                  <span className="font-mono text-[11px] text-muted-foreground">
+                    {new Date(n.startTime).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}
+                    {" → "}
+                    {new Date(n.endTime).toLocaleString([], { hour: "2-digit", minute: "2-digit" })}
+                  </span>
+                ),
+              },
               { key: "severity", header: "Severity", cell: (n) => <Badge variant={n.severity === "high" ? "destructive" : "secondary"} className="text-[10px] capitalize">{n.severity}</Badge> },
               {
                 key: "enabled",
@@ -356,6 +447,15 @@ export function PreTradeRestrictionsPage() {
               { key: "action", header: "Action", cell: (s) => <Badge variant={s.action === "deny" ? "destructive" : "secondary"} className="text-[10px] uppercase">{s.action}</Badge> },
               { key: "symbols", header: "Symbols", cell: (s) => <span className="font-mono text-xs">{s.symbols}</span> },
               {
+                key: "scope",
+                header: "Program / Phase",
+                cell: (s) => (
+                  <Badge variant="outline" className="text-[10px]">
+                    {s.appliesToPrograms.length > 0 ? s.appliesToPrograms.join(", ") : "All Programs"}
+                  </Badge>
+                ),
+              },
+              {
                 key: "enabled",
                 header: "Active",
                 cell: (s) => (
@@ -381,7 +481,7 @@ export function PreTradeRestrictionsPage() {
           />
         </section>
 
-        {/* Trading Hours & Leverage Tiers */}
+        {/* Trading Hours & Leverage Tiers (Editable) */}
         <div className="grid gap-4 lg:grid-cols-2">
           <section className="rounded-lg border bg-card p-4">
             <h2 className="mb-3 text-sm font-semibold">Trading Hours</h2>
@@ -390,7 +490,37 @@ export function PreTradeRestrictionsPage() {
                 { key: "name", header: "Session", cell: (h) => <span className="font-medium">{h.name}</span> },
                 { key: "days", header: "Days", cell: (h) => <span className="text-xs">{h.days.map((d) => DAY_NAMES[d] ?? d).join(", ")}</span> },
                 { key: "window", header: "Window", cell: (h) => <span className="font-mono text-xs">{h.startTime}–{h.endTime} {h.timezone}</span> },
-                { key: "enabled", header: "Active", cell: (h) => <Badge variant={h.enabled ? "secondary" : "outline"} className="text-[10px]">{h.enabled ? "Active" : "Off"}</Badge> },
+                {
+                  key: "enabled",
+                  header: "Active",
+                  cell: (h) => (
+                    <Switch
+                      checked={h.enabled}
+                      onCheckedChange={(v) => upsertTradingHours({ ...h, enabled: v }, actor)}
+                      aria-label={`Toggle ${h.name}`}
+                    />
+                  ),
+                },
+                {
+                  key: "edit",
+                  header: "",
+                  cell: (h) => (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="h-7 w-7 p-0"
+                      aria-label={`Edit ${h.name}`}
+                      onClick={() => {
+                        setEditHours(h);
+                        setThStart(h.startTime);
+                        setThEnd(h.endTime);
+                        setThTz(h.timezone);
+                      }}
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                    </Button>
+                  ),
+                },
               ]}
               data={tradingHours}
               rowKey={(h) => h.id}
@@ -405,6 +535,25 @@ export function PreTradeRestrictionsPage() {
                 { key: "name", header: "Name", cell: (l) => <span className="font-medium">{l.name}</span> },
                 { key: "maxLeverage", header: "Max Leverage", cell: (l) => <span className="font-mono text-xs">1:{l.maxLeverage}</span> },
                 { key: "phases", header: "Phases", cell: (l) => <span className="text-xs">{l.appliesToPhases.join(", ")}</span> },
+                {
+                  key: "edit",
+                  header: "",
+                  cell: (l) => (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="h-7 w-7 p-0"
+                      aria-label={`Edit ${l.name}`}
+                      onClick={() => {
+                        setEditTier(l);
+                        setLtMaxLev(String(l.maxLeverage));
+                        setLtPhases(l.appliesToPhases.join(", "));
+                      }}
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                    </Button>
+                  ),
+                },
               ]}
               data={leverageTiers}
               rowKey={(l) => l.id}
@@ -466,15 +615,15 @@ export function PreTradeRestrictionsPage() {
       <Dialog open={newsOpen} onOpenChange={setNewsOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Add News Blackout Window</DialogTitle>
-            <DialogDescription>Block new order execution during high-impact macro releases.</DialogDescription>
+            <DialogTitle>Schedule News Blackout Window</DialogTitle>
+            <DialogDescription>Block new order execution during scheduled high-impact macro releases.</DialogDescription>
           </DialogHeader>
           <form onSubmit={handleAddNews} className="space-y-3">
             <div className="space-y-1">
               <Label className="text-xs">Event Name</Label>
               <Input value={nwName} onChange={(e) => setNwName(e.target.value)} placeholder="e.g. US CPI Flash Release" required />
             </div>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-2 gap-2">
               <div className="space-y-1">
                 <Label className="text-xs">Symbol / *</Label>
                 <Input value={nwSymbol} onChange={(e) => setNwSymbol(e.target.value)} className="font-mono" />
@@ -490,14 +639,20 @@ export function PreTradeRestrictionsPage() {
                   </SelectContent>
                 </Select>
               </div>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
               <div className="space-y-1">
-                <Label className="text-xs">Duration (min)</Label>
-                <Input type="number" min={2} value={nwDurationMin} onChange={(e) => setNwDurationMin(e.target.value)} />
+                <Label htmlFor="nw-start" className="text-xs">Scheduled Start</Label>
+                <Input id="nw-start" type="datetime-local" value={nwStart} onChange={(e) => setNwStart(e.target.value)} required className="text-xs" />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="nw-end" className="text-xs">Scheduled End</Label>
+                <Input id="nw-end" type="datetime-local" value={nwEnd} onChange={(e) => setNwEnd(e.target.value)} required className="text-xs" />
               </div>
             </div>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setNewsOpen(false)}>Cancel</Button>
-              <Button type="submit">Add Window</Button>
+              <Button type="submit">Schedule Window</Button>
             </DialogFooter>
           </form>
         </DialogContent>
@@ -508,7 +663,7 @@ export function PreTradeRestrictionsPage() {
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Add Symbol Restriction</DialogTitle>
-            <DialogDescription>Allow or deny trading on specific instruments.</DialogDescription>
+            <DialogDescription>Allow or deny trading on specific instruments scoped by program or phase.</DialogDescription>
           </DialogHeader>
           <form onSubmit={handleAddSymbolRestriction} className="space-y-3">
             <div className="space-y-1">
@@ -532,12 +687,77 @@ export function PreTradeRestrictionsPage() {
               </div>
             </div>
             <div className="space-y-1">
+              <Label className="text-xs">Program / Phase Scope</Label>
+              <Select value={srProgramScope} onValueChange={setSrProgramScope}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {PROGRAM_PHASE_OPTIONS.map((opt) => (
+                    <SelectItem key={opt} value={opt}>{opt}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1">
               <Label className="text-xs">Reason</Label>
               <Input value={srReason} onChange={(e) => setSrReason(e.target.value)} />
             </div>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setSymOpen(false)}>Cancel</Button>
               <Button type="submit">Create Rule</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Edit Trading Hours Modal */}
+      <Dialog open={!!editHours} onOpenChange={(o) => !o && setEditHours(null)}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Edit Trading Hours — {editHours?.name}</DialogTitle>
+            <DialogDescription>Adjust session open/close window and timezone.</DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleSaveTradingHours} className="space-y-3">
+            <div className="grid grid-cols-2 gap-2">
+              <div className="space-y-1">
+                <Label className="text-xs">Start Time (HH:MM)</Label>
+                <Input value={thStart} onChange={(e) => setThStart(e.target.value)} className="font-mono text-xs" required />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">End Time (HH:MM)</Label>
+                <Input value={thEnd} onChange={(e) => setThEnd(e.target.value)} className="font-mono text-xs" required />
+              </div>
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs">Timezone</Label>
+              <Input value={thTz} onChange={(e) => setThTz(e.target.value)} className="font-mono text-xs" required />
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setEditHours(null)}>Cancel</Button>
+              <Button type="submit">Save Session</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Edit Leverage Tier Modal */}
+      <Dialog open={!!editTier} onOpenChange={(o) => !o && setEditTier(null)}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Edit Leverage Tier — {editTier?.name}</DialogTitle>
+            <DialogDescription>Update maximum leverage ratio and applicable evaluation/funded phases.</DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleSaveLeverageTier} className="space-y-3">
+            <div className="space-y-1">
+              <Label className="text-xs">Max Leverage (1:X)</Label>
+              <Input type="number" min={1} max={500} value={ltMaxLev} onChange={(e) => setLtMaxLev(e.target.value)} className="font-mono text-xs" required />
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs">Applicable Phases (comma-separated)</Label>
+              <Input value={ltPhases} onChange={(e) => setLtPhases(e.target.value)} placeholder="phase-1, phase-2, funded" className="text-xs" required />
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setEditTier(null)}>Cancel</Button>
+              <Button type="submit">Save Tier</Button>
             </DialogFooter>
           </form>
         </DialogContent>

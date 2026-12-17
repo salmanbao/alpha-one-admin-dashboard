@@ -16,6 +16,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/platform/status";
 import { getTenantKyc, getTenantTraders, hashStr } from "@/lib/platform/mock-data";
+import { effectiveKycStatus, getKycDecision, useKycVersion } from "@/modules/kyc/kyc-store";
+import { getSessionAudit } from "@/lib/audit";
 import { FileText, Clock, AlertTriangle, CheckCircle2, Plus, Send } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import {
@@ -43,9 +45,33 @@ const docTypes = ["Proof of Address", "Additional ID", "Source of Funds", "Bank 
 function buildRequests(tid: string): DocRequest[] {
   const traders = getTenantTraders(tid);
   const kyc = getTenantKyc(tid);
+  const sessionAudit = getSessionAudit();
   const requests: DocRequest[] = [];
+  const seenTraderIds = new Set<string>();
 
+  // 1. Live info-requested decisions from KycReviewsPage / kyc-store appear first.
+  for (const k of kyc) {
+    if (effectiveKycStatus(k) !== "info-requested") continue;
+    const dec = getKycDecision(k.id);
+    const audit = sessionAudit.find(
+      (a) => a.entityId === k.id && a.action.toLowerCase().includes("info"),
+    );
+    seenTraderIds.add(k.traderId);
+    requests.push({
+      id: `DR-${k.id.toUpperCase()}`,
+      traderId: k.traderId,
+      traderName: k.traderName,
+      documentType: k.documentType.replace(/-/g, " "),
+      reason: audit?.summary ?? "Additional verification documents requested during KYC review",
+      requestedAt: dec?.at ? new Date(dec.at).toLocaleDateString() : "Today",
+      deadline: "in 5d",
+      status: "pending",
+    });
+  }
+
+  // 2. Deterministic baseline requests for remaining tenant traders.
   traders.slice(0, 8).forEach((t, i) => {
+    if (seenTraderIds.has(t.id)) return;
     const seed = hashStr(tid + t.id + i);
     if (seed % 3 === 0) return; // only ~2/3 of traders have doc requests
     const statuses: DocRequest["status"][] = ["pending", "submitted", "approved", "rejected", "expired"];
@@ -71,6 +97,7 @@ export function KycDocumentRequestsPage() {
   const { runtime, navigate } = usePlatform();
   const tid = runtime.tenant?.id ?? "platform";
   useDocRequestVersion(); // re-render on doc-request store writes
+  useKycVersion(); // re-render immediately when KycReviewsPage marks "info-requested"
   const requests = mergeDocRequests(buildRequests(tid));
   const [showForm, setShowForm] = useState(false);
   const [formTrader, setFormTrader] = useState("");

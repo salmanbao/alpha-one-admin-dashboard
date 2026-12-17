@@ -92,6 +92,7 @@ export const LIFECYCLE_EVENT_NAMES = [
   "kyc.info-requested",
   // Payouts
   "payout.requested",
+  "payout.pending-checker",
   "payout.approved",
   "payout.rejected",
   "payout.processing",
@@ -483,6 +484,7 @@ const STAGE_LABEL: Record<LifecycleEventName, string> = {
   "kyc.document-requested": "Document requested",
   "kyc.document-decided": "Document decided",
   "payout.requested": "Requested",
+  "payout.pending-checker": "Awaiting 4-eyes checker",
   "payout.approved": "Approved",
   "payout.rejected": "Rejected",
   "payout.processing": "Processing",
@@ -589,6 +591,7 @@ const FOLLOW_UP: Partial<
   "kyc.document-requested": { label: "Documents requested", afterHours: 24 },
   "kyc.document-decided": { label: "Documents verified", afterHours: 1 },
   "payout.requested": { label: "Processing", afterHours: 2 },
+  "payout.pending-checker": { label: "Stage-2 checker sign-off", afterHours: 4 },
   "payout.approved": { label: "Processing", afterHours: 2 },
   "payout.processing": { label: "Paid", afterHours: 46 },
   "payout.escalated": { label: "Second signature", afterHours: 8 },

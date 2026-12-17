@@ -11,7 +11,7 @@
  * No blue/indigo accents — neutral, emerald, amber, rose tones only.
  */
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { z } from "zod";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { loadDemoState, saveDemoState } from "@/lib/platform/demo-persistence";
@@ -19,6 +19,7 @@ import { recordAudit } from "@/lib/audit";
 import { applyAccountIntervention } from "@/lib/account-interventions-store";
 import { manualFailAccount } from "@/modules/trading/account-state-store";
 import {
+  getTenantAccounts,
   getTradingEventRules,
   type TradingEventRule,
 } from "@/lib/platform/mock-data";
@@ -28,11 +29,22 @@ import { StatusBadge, breachSeverityTone } from "@/components/platform/status";
 import { EmptyState } from "@/components/platform/guards";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Separator } from "@/components/ui/separator";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import {
   Select,
   SelectContent,
@@ -55,9 +67,11 @@ import {
 
 type RuleType = "news" | "copy" | "inverse" | "weekend";
 type PageTab = RuleType | "violations";
+type ViolationCategory = "news" | "copy" | "weekend" | "tick-scalping";
 
 interface NewsViolationRow {
   id: string;
+  category: ViolationCategory;
   accountId: string;
   login: string;
   traderName: string;
@@ -72,6 +86,7 @@ interface NewsViolationRow {
 const SEED_NEWS_VIOLATIONS: NewsViolationRow[] = [
   {
     id: "NV-401",
+    category: "news",
     accountId: "acc-1",
     login: "MT5-882041",
     traderName: "Liam Smith",
@@ -84,6 +99,7 @@ const SEED_NEWS_VIOLATIONS: NewsViolationRow[] = [
   },
   {
     id: "NV-402",
+    category: "news",
     accountId: "acc-2",
     login: "MT5-882095",
     traderName: "Olivia Garcia",
@@ -95,15 +111,42 @@ const SEED_NEWS_VIOLATIONS: NewsViolationRow[] = [
     status: "pending",
   },
   {
-    id: "NV-403",
+    id: "CP-403",
+    category: "copy",
     accountId: "acc-3",
     login: "MT5-882112",
     traderName: "Noah Chen",
-    eventName: "FOMC Rate Decision",
+    eventName: "Cross-Account Copy Fill (140ms Δ)",
     symbol: "NAS100",
     filledAt: "2026-12-11 19:01:05 UTC",
-    offsetSeconds: 65,
+    offsetSeconds: 1,
     profitUsd: 2450,
+    status: "pending",
+  },
+  {
+    id: "WK-404",
+    category: "weekend",
+    accountId: "acc-4",
+    login: "MT5-882148",
+    traderName: "Maya Patel",
+    eventName: "Friday Market Close Rollover Hold",
+    symbol: "GBPUSD",
+    filledAt: "2026-12-11 21:58:40 UTC",
+    offsetSeconds: 0,
+    profitUsd: 640,
+    status: "pending",
+  },
+  {
+    id: "TS-405",
+    category: "tick-scalping",
+    accountId: "acc-5",
+    login: "MT5-882190",
+    traderName: "Ethan Brooks",
+    eventName: "Ultra-Short Tick Scalp (1.2s duration)",
+    symbol: "XAUUSD",
+    filledAt: "2026-12-12 14:12:03 UTC",
+    offsetSeconds: 1,
+    profitUsd: 1120,
     status: "pending",
   },
 ];
@@ -165,9 +208,13 @@ function actionTone(
 
 export function TradingEventsPage() {
   const { runtime, user } = usePlatform();
-  void runtime;
+  const tid = runtime.tenant?.id ?? "platform";
   const actor = user?.name ?? "Risk Officer";
+  const tenantAccounts = useMemo(() => getTenantAccounts(tid), [tid]);
   const [tab, setTab] = useState<PageTab>("news");
+  const [violationFilter, setViolationFilter] = useState<"all" | ViolationCategory>("all");
+  const [hardBreachTarget, setHardBreachTarget] = useState<NewsViolationRow | null>(null);
+  const [hardBreachReason, setHardBreachReason] = useState("");
   const [selected, setSelected] = useState<
     { type: RuleType; id: string } | null
   >(null);
@@ -234,10 +281,22 @@ export function TradingEventsPage() {
     });
   };
 
+  const resolveAccountPhaseLabel = (v: NewsViolationRow): string => {
+    const matched = tenantAccounts.find(
+      (a) => a.id === v.accountId || a.login === v.login || a.traderName.toLowerCase() === v.traderName.toLowerCase(),
+    );
+    const p = matched?.phase ?? "phase-1";
+    if (p === "phase-1") return "Phase 1";
+    if (p === "phase-2") return "Phase 2";
+    return "Funded";
+  };
+
   const handleViolationDisposition = (
     v: NewsViolationRow,
     disposition: "forgiven" | "profit_deducted" | "hard_breach",
+    auditReason?: string,
   ) => {
+    const realPhase = resolveAccountPhaseLabel(v);
     setViolations((prev) =>
       prev.map((row) => (row.id === v.id ? { ...row, status: disposition } : row)),
     );
@@ -245,24 +304,29 @@ export function TradingEventsPage() {
       applyAccountIntervention({
         accountId: v.accountId,
         login: v.login,
-        currentPhase: "Funded",
+        currentPhase: realPhase,
         type: "balance_adjust",
         deltaUsd: -v.profitUsd,
-        reason: `News-trading profit deduction (${v.eventName}, ${v.symbol} filled ${v.offsetSeconds}s from release)`,
+        reason: `${v.category} violation profit deduction (${v.eventName}, ${v.symbol})`,
         actor,
       });
     } else if (disposition === "hard_breach") {
-      manualFailAccount(
-        v.accountId,
-        v.login,
-        `Confirmed hard news-trading breach during ${v.eventName} (${v.symbol})`,
-      );
+      const reasonText = auditReason?.trim() || `Confirmed hard ${v.category} breach during ${v.eventName} (${v.symbol})`;
+      manualFailAccount(v.accountId, v.login, reasonText);
+      recordAudit({
+        action: "Confirmed hard trading-event breach",
+        entity: "trading-violation",
+        entityId: v.id,
+        summary: `${actor} confirmed hard breach on ${v.traderName} (${v.login} · ${realPhase}) — ${reasonText}`,
+        severity: "critical",
+        module: "risk",
+      });
     } else {
       recordAudit({
-        action: "Forgave news-trading violation",
-        entity: "news-violation",
+        action: `Forgave ${v.category} violation`,
+        entity: "trading-violation",
         entityId: v.id,
-        summary: `${actor} forgave ${v.traderName} (${v.login}) for ${v.eventName}.`,
+        summary: `${actor} forgave ${v.traderName} (${v.login} · ${realPhase}) for ${v.eventName}.`,
         module: "risk",
       });
     }
@@ -273,7 +337,7 @@ export function TradingEventsPage() {
           : disposition === "profit_deducted"
             ? `Deducted $${v.profitUsd.toLocaleString()} Restricted Profit`
             : "Hard Breach Confirmed",
-      description: `${v.traderName} (${v.login}) — ${v.eventName}.`,
+      description: `${v.traderName} (${v.login} · ${realPhase}) — ${v.eventName}.`,
       variant: disposition === "hard_breach" ? "destructive" : "default",
     });
   };
@@ -407,14 +471,43 @@ export function TradingEventsPage() {
 
           <TabsContent value="violations">
             <div className="space-y-3 rounded-lg border bg-card p-4">
-              <div>
-                <h2 className="text-sm font-semibold">News-Trading Violation Review Queue</h2>
-                <p className="text-xs text-muted-foreground">
-                  Adjudicate fills executed inside ±2 minute restricted macro release windows: forgive, deduct restricted profit, or confirm a hard breach.
-                </p>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-sm font-semibold">Trading Violation Adjudication Queue</h2>
+                  <p className="text-xs text-muted-foreground">
+                    Review flagged News, Copy-Trading, Weekend Hold, and Tick-Scalping events: forgive, deduct restricted profit, or confirm hard breach.
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter violation category">
+                  {(
+                    [
+                      { id: "all", label: "All" },
+                      { id: "news", label: "News" },
+                      { id: "copy", label: "Copy" },
+                      { id: "weekend", label: "Weekend" },
+                      { id: "tick-scalping", label: "Tick-Scalping" },
+                    ] as const
+                  ).map((cat) => (
+                    <Button
+                      key={cat.id}
+                      size="sm"
+                      variant={violationFilter === cat.id ? "default" : "outline"}
+                      className="h-7 px-2.5 text-xs"
+                      onClick={() => setViolationFilter(cat.id)}
+                    >
+                      {cat.label} (
+                      {cat.id === "all"
+                        ? violations.length
+                        : violations.filter((x) => x.category === cat.id).length}
+                      )
+                    </Button>
+                  ))}
+                </div>
               </div>
               <div className="space-y-2.5">
-                {violations.map((v) => (
+                {violations
+                  .filter((v) => violationFilter === "all" || v.category === violationFilter)
+                  .map((v) => (
                   <div
                     key={v.id}
                     className="flex flex-col gap-3 rounded-lg border bg-background p-3.5 lg:flex-row lg:items-center lg:justify-between"
@@ -422,8 +515,9 @@ export function TradingEventsPage() {
                     <div className="space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="font-mono text-xs font-bold">{v.id}</span>
+                        <Badge variant="outline" className="text-[10px] uppercase">{v.category}</Badge>
                         <span className="text-sm font-semibold">{v.traderName}</span>
-                        <span className="font-mono text-xs text-muted-foreground">{v.login}</span>
+                        <span className="font-mono text-xs text-muted-foreground">{v.login} · {resolveAccountPhaseLabel(v)}</span>
                         <StatusBadge
                           tone={
                             v.status === "forgiven"
@@ -441,7 +535,7 @@ export function TradingEventsPage() {
                       </div>
                       <p className="text-xs text-muted-foreground">
                         <strong className="text-foreground">{v.eventName}</strong> · {v.symbol} filled at{" "}
-                        <span className="font-mono">{v.filledAt}</span> ({v.offsetSeconds > 0 ? `+${v.offsetSeconds}s` : `${v.offsetSeconds}s`} from release) · Window Profit:{" "}
+                        <span className="font-mono">{v.filledAt}</span> · Window Profit:{" "}
                         <strong className="text-emerald-600 dark:text-emerald-400">
                           +${v.profitUsd.toLocaleString()}
                         </strong>
@@ -471,7 +565,10 @@ export function TradingEventsPage() {
                         variant="destructive"
                         className="h-7 text-xs"
                         disabled={v.status !== "pending"}
-                        onClick={() => handleViolationDisposition(v, "hard_breach")}
+                        onClick={() => {
+                          setHardBreachTarget(v);
+                          setHardBreachReason("");
+                        }}
                       >
                         Confirm Hard Breach
                       </Button>
@@ -482,6 +579,45 @@ export function TradingEventsPage() {
             </div>
           </TabsContent>
         </Tabs>
+
+        {/* Confirm Hard Breach AlertDialog with mandatory audit reason */}
+        <AlertDialog open={!!hardBreachTarget} onOpenChange={(o) => !o && setHardBreachTarget(null)}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Confirm Hard Breach on {hardBreachTarget?.login}?</AlertDialogTitle>
+              <AlertDialogDescription>
+                This immediately fails {hardBreachTarget?.traderName}&apos;s account ({hardBreachTarget?.eventName} · {hardBreachTarget?.symbol}) and terminates trading access. Provide a mandatory compliance rationale.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <div className="space-y-1.5">
+              <Label htmlFor="hard-breach-reason" className="text-xs">Mandatory Breach Audit Reason (min 5 chars)</Label>
+              <Textarea
+                id="hard-breach-reason"
+                rows={3}
+                value={hardBreachReason}
+                onChange={(e) => setHardBreachReason(e.target.value)}
+                placeholder="e.g. Verified repeated NFP straddle entry within ±2m restricted window; ticket #RISK-884."
+                className="text-xs"
+              />
+            </div>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogAction
+                disabled={hardBreachReason.trim().length < 5}
+                className="bg-rose-600 text-white hover:bg-rose-700"
+                onClick={() => {
+                  if (hardBreachTarget) {
+                    handleViolationDisposition(hardBreachTarget, "hard_breach", hardBreachReason.trim());
+                  }
+                  setHardBreachTarget(null);
+                  setHardBreachReason("");
+                }}
+              >
+                Confirm Hard Breach
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </PageContent>
     </Page>
   );

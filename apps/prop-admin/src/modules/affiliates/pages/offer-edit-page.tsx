@@ -24,7 +24,13 @@
 
 import { useMemo, useState } from "react";
 import { usePlatform } from "@/lib/platform/platform-context";
-import { getOffers } from "@/lib/platform/mock-data";
+import {
+  usePersistedOffers,
+  upsertPersistedOffer,
+  deletePersistedOffer,
+  type PersistedOffer,
+  type PersistedOfferSegment,
+} from "@/modules/affiliates/pages/offer-management-page";
 import { Page, PageHeader, PageContent } from "@/components/platform/page";
 import { LabelWithHelp } from "@/components/platform/contextual-help";
 import { StatusBadge } from "@/components/platform/status";
@@ -96,17 +102,7 @@ const ALL_CHALLENGES = [
 const TRI_STATE = ["any", "yes", "no"] as const;
 type TriState = (typeof TRI_STATE)[number];
 
-interface SegmentRules {
-  name: string;
-  active: boolean;
-  accountPurchased: TriState;
-  competitionUser: TriState;
-  hasApprovedPayout: TriState;
-  fundAccountsOnly: TriState;
-  hasFailedAccounts: TriState;
-  accountSizeMin: string;
-  accountSizeMax: string;
-}
+type SegmentRules = PersistedOfferSegment;
 
 const EMPTY_SEGMENT: SegmentRules = {
   name: "",
@@ -294,19 +290,29 @@ function SectionCard({
 /* Page                                                                 */
 /* ------------------------------------------------------------------ */
 
+function resolveOfferStatus(startDate: string, endDate: string, fallback?: PersistedOffer["status"]): PersistedOffer["status"] {
+  const today = new Date().toISOString().slice(0, 10);
+  if (endDate && endDate < today) return "expired";
+  if (startDate && startDate > today) return "scheduled";
+  return fallback === "expired" || fallback === "scheduled" ? "active" : (fallback ?? "active");
+}
+
 export function OfferEditPage() {
   const { router, navigate } = usePlatform();
   const id = router.params.id ?? "";
-  const existing = useMemo(
-    () => (id ? getOffers().find((o) => o.id === id) : undefined),
-    [id],
+  const persistedOffers = usePersistedOffers();
+  const existing = useMemo<PersistedOffer | undefined>(
+    () => (id ? persistedOffers.find((o) => o.id === id) : undefined),
+    [id, persistedOffers],
   );
   const isNew = !existing;
 
   const [title, setTitle] = useState(existing?.name ?? "");
   const [description, setDescription] = useState(existing?.description ?? "");
-  const [imageUrl, setImageUrl] = useState<string>("");
-  const [displayOrder, setDisplayOrder] = useState<string>("0");
+  const [imageUrl, setImageUrl] = useState<string>(existing?.imageUrl ?? "");
+  const [displayOrder, setDisplayOrder] = useState<string>(
+    existing?.displayOrder !== undefined ? String(existing.displayOrder) : "0",
+  );
   const [couponCode, setCouponCode] = useState(existing?.couponCode ?? "");
   const [discountPct, setDiscountPct] = useState<string>(
     existing ? String(existing.discountPct) : "",
@@ -317,38 +323,37 @@ export function OfferEditPage() {
   const [endDate, setEndDate] = useState<string>(
     existing?.endDate?.slice(0, 10) ?? "",
   );
-  const [isPopup, setIsPopup] = useState<boolean>(false);
-  const [offerUrl, setOfferUrl] = useState<string>("");
+  const [isPopup, setIsPopup] = useState<boolean>(existing?.isPopup ?? false);
+  const [offerUrl, setOfferUrl] = useState<string>(existing?.offerUrl ?? "");
 
   const [selectedCountries, setSelectedCountries] = useState<string[]>(
     existing?.targetCountries ?? [],
   );
-  const [selectedChallenges, setSelectedChallenges] = useState<string[]>([]);
-  const [segmentOpen, setSegmentOpen] = useState<boolean>(false);
-  const [segment, setSegment] = useState<SegmentRules>(EMPTY_SEGMENT);
+  const [selectedChallenges, setSelectedChallenges] = useState<string[]>(
+    existing?.targetChallenges ?? [],
+  );
+  const [segmentOpen, setSegmentOpen] = useState<boolean>(Boolean(existing?.segment?.name));
+  const [segment, setSegment] = useState<SegmentRules>(existing?.segment ?? EMPTY_SEGMENT);
   const [deleteOpen, setDeleteOpen] = useState<boolean>(false);
 
-  // Round 7 fix: re-sync form state when navigating from one offer to
-  // another (URL id param changes) — previously the useState initializers
-  // only ran once, so editing offer A then navigating to offer B kept
-  // A's title/description/dates visible in the form.
+  // Re-sync form state when navigating from one offer to another (URL id param changes).
   const [lastId, setLastId] = useState(id);
   if (lastId !== id) {
     setLastId(id);
     setTitle(existing?.name ?? "");
     setDescription(existing?.description ?? "");
-    setImageUrl("");
-    setDisplayOrder("0");
+    setImageUrl(existing?.imageUrl ?? "");
+    setDisplayOrder(existing?.displayOrder !== undefined ? String(existing.displayOrder) : "0");
     setCouponCode(existing?.couponCode ?? "");
     setDiscountPct(existing ? String(existing.discountPct) : "");
     setStartDate(existing?.startDate?.slice(0, 10) ?? "");
     setEndDate(existing?.endDate?.slice(0, 10) ?? "");
-    setIsPopup(false);
-    setOfferUrl("");
+    setIsPopup(existing?.isPopup ?? false);
+    setOfferUrl(existing?.offerUrl ?? "");
     setSelectedCountries(existing?.targetCountries ?? []);
-    setSelectedChallenges([]);
-    setSegmentOpen(false);
-    setSegment(EMPTY_SEGMENT);
+    setSelectedChallenges(existing?.targetChallenges ?? []);
+    setSegmentOpen(Boolean(existing?.segment?.name));
+    setSegment(existing?.segment ?? EMPTY_SEGMENT);
     setDeleteOpen(false);
   }
 
@@ -370,36 +375,106 @@ export function OfferEditPage() {
     setOfferUrl("");
     setSelectedCountries([]);
     setSelectedChallenges([]);
+    setSegmentOpen(false);
     setSegment(EMPTY_SEGMENT);
   };
 
+  const persistCurrentOffer = (): PersistedOffer | null => {
+    const cleanTitle = title.trim();
+    const cleanCode = couponCode.trim().toUpperCase();
+    const pct = Number(discountPct);
+    if (!cleanTitle || !cleanCode || Number.isNaN(pct) || pct <= 0 || pct > 100) {
+      toast({
+        title: "Missing or invalid fields",
+        description: "Enter an offer title, coupon code, and discount percentage (1–100%).",
+        variant: "destructive",
+      });
+      return null;
+    }
+    const today = new Date().toISOString().slice(0, 10);
+    const cleanStart = startDate || existing?.startDate || today;
+    const cleanEnd =
+      endDate ||
+      existing?.endDate ||
+      new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10);
+    const targetSegments = segment.name.trim()
+      ? [segment.name.trim()]
+      : existing?.targetSegments && existing.targetSegments.length > 0
+        ? existing.targetSegments
+        : ["All Verified Traders"];
+    const estimatedMatches =
+      selectedCountries.length === 0
+        ? existing?.matchingUsers ?? 1240
+        : Math.max(85, selectedCountries.length * 320 - selectedChallenges.length * 25);
+
+    const saved: PersistedOffer = {
+      id: existing?.id ?? `ofr-${Date.now()}`,
+      name: cleanTitle,
+      description:
+        description.trim() || `${pct}% promotional discount for eligible challenge checkouts.`,
+      couponCode: cleanCode,
+      discountPct: pct,
+      startDate: cleanStart,
+      endDate: cleanEnd,
+      status: resolveOfferStatus(cleanStart, cleanEnd, existing?.status),
+      targetCountries: selectedCountries,
+      targetSegments,
+      matchingUsers: estimatedMatches,
+      createdAt: existing?.createdAt ?? today,
+      imageUrl: imageUrl || undefined,
+      displayOrder: Math.max(0, Number(displayOrder) || 0),
+      isPopup,
+      offerUrl: offerUrl.trim() || undefined,
+      targetChallenges: selectedChallenges,
+      segment: segment.name.trim() || segment.accountSizeMin || segment.accountSizeMax ? segment : undefined,
+    };
+    upsertPersistedOffer(saved);
+    return saved;
+  };
+
   const onSave = () => {
+    const saved = persistCurrentOffer();
+    if (!saved) return;
     toast({
       title: "Offer saved",
-      description: `${title || "Untitled offer"} was saved successfully. (demo)`,
+      description: `${saved.name} (${saved.couponCode} · ${saved.discountPct}% off) was saved.`,
     });
+    navigate("offer-management");
   };
 
   const onSaveAndAdd = () => {
+    const saved = persistCurrentOffer();
+    if (!saved) return;
     toast({
       title: "Offer saved",
-      description: `${title || "Untitled offer"} saved. Form cleared for the next offer. (demo)`,
+      description: `${saved.name} saved. Form cleared for the next offer.`,
     });
     resetForm();
+    if (!isNew) {
+      navigate("offer-edit");
+    }
   };
 
   const onSaveAndContinue = () => {
+    const saved = persistCurrentOffer();
+    if (!saved) return;
     toast({
       title: "Changes saved",
-      description: `${title || "Untitled offer"} updated. Continuing edits. (demo)`,
+      description: `${saved.name} updated.`,
     });
+    if (isNew) {
+      navigate("offer-edit", { id: saved.id });
+    }
   };
 
   const onDelete = () => {
     setDeleteOpen(false);
+    if (existing) {
+      deletePersistedOffer(existing.id);
+    }
     toast({
       title: "Offer deleted",
-      description: `${title || "Untitled offer"} was permanently deleted. (demo)`,
+      description: `${title || existing?.name || "Offer"} was permanently deleted.`,
     });
     navigate("offer-management");
   };
@@ -415,9 +490,20 @@ export function OfferEditPage() {
         }
         icon={Tag}
         actions={
-          <Button size="sm" variant="outline" onClick={() => navigate("offer-management")}>
-            <ChevronLeft className="mr-1 h-4 w-4" /> Back to Offers
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            {!isNew ? (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => navigate("offer-matching-users", { id })}
+              >
+                <Users className="mr-1 h-4 w-4" /> Preview Matching Traders
+              </Button>
+            ) : null}
+            <Button size="sm" variant="outline" onClick={() => navigate("offer-management")}>
+              <ChevronLeft className="mr-1 h-4 w-4" /> Back to Offers
+            </Button>
+          </div>
         }
       />
 
@@ -431,7 +517,7 @@ export function OfferEditPage() {
             className="h-7 px-2 text-xs"
             onClick={() => navigate("offer-matching-users", { id })}
           >
-            <Users className="mr-1 h-3.5 w-3.5" /> View Matching Users
+            <Users className="mr-1 h-3.5 w-3.5" /> Preview Matching Traders
           </Button>
           <Button
             size="sm"

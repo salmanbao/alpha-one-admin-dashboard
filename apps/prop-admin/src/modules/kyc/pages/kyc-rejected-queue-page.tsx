@@ -12,10 +12,11 @@ import { DataTable, type Column } from "@/components/platform/data-table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/platform/status";
-import { getTenantKyc, getTenantTraders, hashStr } from "@/lib/platform/mock-data";
-import { AlertTriangle, Send, Flag, CheckCircle2, Clock, ShieldAlert } from "lucide-react";
+import { getTenantKyc, hashStr } from "@/lib/platform/mock-data";
+import { effectiveKycStatus, getKycDecision, useKycVersion } from "@/modules/kyc/kyc-store";
+import { AlertTriangle, Send, Flag, Clock, ShieldAlert } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
-import { recordAudit } from "@/lib/audit";
+import { getSessionAudit, recordAudit } from "@/lib/audit";
 
 interface KycRejectedItem {
   id: string;
@@ -42,34 +43,46 @@ const REASON_CODES: Record<string, string> = {
 };
 
 function buildRejected(tid: string): KycRejectedItem[] {
-  const traders = getTenantTraders(tid);
-  const kyc = getTenantKyc(tid);
-  const items: KycRejectedItem[] = [];
+  const kycRecords = getTenantKyc(tid);
   const codes = Object.keys(REASON_CODES);
-  traders.slice(0, 10).forEach((t, i) => {
-    const seed = hashStr(tid + t.id + "rejected" + i);
-    if (seed % 3 !== 0) return; // ~1/3 have a rejected record
+  const sessionAudit = getSessionAudit();
+  const items: KycRejectedItem[] = [];
+
+  for (const k of kycRecords) {
+    const status = effectiveKycStatus(k);
+    if (status !== "rejected") continue;
+    const seed = hashStr(`${tid}:${k.id}:rejected`);
     const code = codes[seed % codes.length];
+    const decision = getKycDecision(k.id);
+    const auditMatch = sessionAudit.find(
+      (a) => a.entityId === k.id && a.action.toLowerCase().includes("reject"),
+    );
     items.push({
-      id: `KYC-R-${String(1000 + seed % 9000)}`,
-      traderId: t.id,
-      traderName: t.name,
-      documentType: ["Passport / ID", "Driver's License", "Proof of Address", "Source of Funds"][seed % 4],
-      submittedAt: `${seed % 10 + 1}d ago`,
-      rejectedAt: `${seed % 7 + 1}d ago`,
-      reasonCode: code,
-      reasonLabel: REASON_CODES[code],
+      id: k.id,
+      traderId: k.traderId,
+      traderName: k.traderName,
+      documentType: k.documentType.replace(/-/g, " "),
+      submittedAt: new Date(k.submittedAt).toLocaleDateString(),
+      rejectedAt: decision?.at
+        ? new Date(decision.at).toLocaleDateString()
+        : k.reviewedAt
+          ? new Date(k.reviewedAt).toLocaleDateString()
+          : `${(seed % 5) + 1}d ago`,
+      reasonCode: decision ? "REVIEW_REJECTED" : code,
+      reasonLabel: auditMatch?.summary ?? REASON_CODES[code],
       resubmissions: seed % 3,
-      flaggedSuspicious: code === "SUSPICIOUS_EDIT" || seed % 7 === 0,
-      notifiedTrader: seed % 2 === 0,
+      flaggedSuspicious: k.riskLevel === "high" || code === "SUSPICIOUS_EDIT",
+      notifiedTrader: !!decision || seed % 2 === 0,
     });
-  });
+  }
+
   return items;
 }
 
 export function KycRejectedQueuePage() {
   const { runtime, navigate } = usePlatform();
   const tid = runtime.tenant?.id ?? "platform";
+  useKycVersion();
   const items = buildRejected(tid);
   const [notifiedIds, setNotifiedIds] = useState<Set<string>>(new Set());
   const [escalatedIds, setEscalatedIds] = useState<Set<string>>(new Set());

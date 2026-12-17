@@ -16,11 +16,13 @@ import { formatCurrencyValue } from "@pfaas/platform-core";
 import {
   derivePrizeTiers,
   disqualifyCompetitionEntrant,
+  saveOperatorCompetition,
   settleCompetitionPrizes,
   tickCompetitionWarRoom,
   type Competition,
   type WarRoomEntrant,
 } from "@/lib/competitions-operator-store";
+import { recordAudit } from "@/lib/audit";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -50,7 +52,9 @@ import {
   Pause,
   Play,
   RefreshCw,
+  RotateCcw,
   ShieldAlert,
+  ShieldCheck,
   Trophy,
 } from "lucide-react";
 
@@ -76,6 +80,8 @@ export function CompetitionWarRoom({
   const [dqTarget, setDqTarget] = useState<WarRoomEntrant | null>(null);
   const [dqCode, setDqCode] = useState<string>(DQ_REASON_CODES[0]);
   const [dqNote, setDqNote] = useState("");
+  const [clearFlagTarget, setClearFlagTarget] = useState<WarRoomEntrant | null>(null);
+  const [clearFlagNote, setClearFlagNote] = useState("");
   const [settleOpen, setSettleOpen] = useState(false);
 
   useEffect(() => {
@@ -171,6 +177,63 @@ export function CompetitionWarRoom({
     });
     setDqTarget(null);
     setDqNote("");
+  };
+
+  const handleConfirmClearFlag = () => {
+    if (!clearFlagTarget || clearFlagNote.trim().length < 5) return;
+    const prevFlags = clearFlagTarget.suspiciousFlags.join(", ");
+    const nextEntrants = entrants.map((e) =>
+      e.id === clearFlagTarget.id ? { ...e, suspiciousFlags: [] } : e,
+    );
+    saveOperatorCompetition({
+      ...competition,
+      warRoomEntrants: nextEntrants,
+    });
+    recordAudit({
+      action: "Cleared competition surveillance flag",
+      entity: "competition",
+      entityId: competition.id,
+      summary: `${actorName} marked ${clearFlagTarget.trader} (${clearFlagTarget.login}) verified — cleared [${prevFlags}]: ${clearFlagNote.trim()}`,
+      severity: "info",
+      module: "challenges",
+    });
+    toast({
+      title: `${clearFlagTarget.trader} marked verified`,
+      description: "Surveillance flag cleared with compliance audit note.",
+    });
+    setClearFlagTarget(null);
+    setClearFlagNote("");
+  };
+
+  const handleReinstate = (entrant: WarRoomEntrant) => {
+    const nextEntrants = entrants.map((e) =>
+      e.id === entrant.id
+        ? {
+            ...e,
+            disqualified: false,
+            disqualifyReasonCode: undefined,
+            disqualifyNote: undefined,
+            disqualifiedBy: undefined,
+            disqualifiedAt: undefined,
+          }
+        : e,
+    );
+    saveOperatorCompetition({
+      ...competition,
+      warRoomEntrants: nextEntrants,
+    });
+    recordAudit({
+      action: "Reinstated disqualified competition entrant",
+      entity: "competition",
+      entityId: competition.id,
+      summary: `${actorName} reinstated ${entrant.trader} (${entrant.login}) back into live standings`,
+      severity: "warning",
+      module: "challenges",
+    });
+    toast({
+      title: `${entrant.trader} reinstated`,
+      description: "Entrant restored to active standings and re-ranked.",
+    });
   };
 
   const handleCommitSettlement = () => {
@@ -332,25 +395,41 @@ export function CompetitionWarRoom({
                       )}
                     </td>
                     <td className="px-3 py-2.5 text-right">
-                      <Button
-                        size="sm"
-                        variant={isFlagged ? "destructive" : "outline"}
-                        className="h-7 gap-1 px-2 text-[11px]"
-                        disabled={!canManage || competition.prizesDistributed}
-                        onClick={() => {
-                          setDqTarget(entrant);
-                          setDqCode(
-                            entrant.suspiciousFlags[0]?.includes("HFT")
-                              ? "HFT / Tick Scalping"
-                              : entrant.suspiciousFlags[0]?.includes("Hedging")
-                                ? "Hedging Collusion"
-                                : DQ_REASON_CODES[0],
-                          );
-                          setDqNote("");
-                        }}
-                      >
-                        <Ban className="h-3 w-3" /> Disqualify
-                      </Button>
+                      <div className="inline-flex items-center gap-1">
+                        {isFlagged ? (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-7 gap-1 border-emerald-500/40 px-2 text-[11px] text-emerald-700 hover:bg-emerald-500/10 dark:text-emerald-400"
+                            disabled={!canManage || competition.prizesDistributed}
+                            onClick={() => {
+                              setClearFlagTarget(entrant);
+                              setClearFlagNote("");
+                            }}
+                          >
+                            <ShieldCheck className="h-3 w-3" /> Clear Flag
+                          </Button>
+                        ) : null}
+                        <Button
+                          size="sm"
+                          variant={isFlagged ? "destructive" : "outline"}
+                          className="h-7 gap-1 px-2 text-[11px]"
+                          disabled={!canManage || competition.prizesDistributed}
+                          onClick={() => {
+                            setDqTarget(entrant);
+                            setDqCode(
+                              entrant.suspiciousFlags[0]?.includes("HFT")
+                                ? "HFT / Tick Scalping"
+                                : entrant.suspiciousFlags[0]?.includes("Hedging")
+                                  ? "Hedging Collusion"
+                                  : DQ_REASON_CODES[0],
+                            );
+                            setDqNote("");
+                          }}
+                        >
+                          <Ban className="h-3 w-3" /> Disqualify
+                        </Button>
+                      </div>
                     </td>
                   </tr>
                 );
@@ -377,9 +456,20 @@ export function CompetitionWarRoom({
                 </Badge>{" "}
                 <span className="text-muted-foreground">{d.disqualifyNote}</span>
               </span>
-              <span className="text-[10px] text-muted-foreground">
-                by {d.disqualifiedBy}
-              </span>
+              <div className="flex items-center gap-2">
+                <span className="text-[10px] text-muted-foreground">
+                  by {d.disqualifiedBy}
+                </span>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-6 gap-1 px-2 text-[10px]"
+                  disabled={!canManage || competition.prizesDistributed}
+                  onClick={() => handleReinstate(d)}
+                >
+                  <RotateCcw className="h-3 w-3" /> Reinstate
+                </Button>
+              </div>
             </div>
           ))}
         </div>
@@ -442,6 +532,51 @@ export function CompetitionWarRoom({
               onClick={handleConfirmDisqualify}
             >
               Confirm Disqualification
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Clear Flag / Mark Verified Modal */}
+      <Dialog open={!!clearFlagTarget} onOpenChange={(o) => !o && setClearFlagTarget(null)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-emerald-700 dark:text-emerald-400">
+              <ShieldCheck className="h-4 w-4" /> Clear Flag &amp; Mark Verified
+            </DialogTitle>
+            <DialogDescription>
+              Clears active surveillance alerts on {clearFlagTarget?.trader} ({clearFlagTarget?.login}) after manual tick/execution review so settlement can proceed.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 py-1">
+            {clearFlagTarget?.suspiciousFlags.length ? (
+              <div className="rounded-md bg-amber-500/10 p-2.5 text-xs text-amber-800 dark:text-amber-200">
+                Flags to clear: <strong>{clearFlagTarget.suspiciousFlags.join(", ")}</strong>
+              </div>
+            ) : null}
+            <div className="space-y-1.5">
+              <Label htmlFor="clear-flag-note" className="text-xs font-semibold">
+                Verification Audit Note (min 5 chars)
+              </Label>
+              <Textarea
+                id="clear-flag-note"
+                rows={3}
+                value={clearFlagNote}
+                onChange={(e) => setClearFlagNote(e.target.value)}
+                placeholder="e.g. Verified unique device/IP fingerprint and independent manual entries; false positive cleared."
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" size="sm" onClick={() => setClearFlagTarget(null)}>
+              Cancel
+            </Button>
+            <Button
+              size="sm"
+              disabled={clearFlagNote.trim().length < 5}
+              onClick={handleConfirmClearFlag}
+            >
+              Mark Verified
             </Button>
           </DialogFooter>
         </DialogContent>

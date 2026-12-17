@@ -44,6 +44,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { recordAudit } from "@/lib/audit";
 import { toast } from "@/hooks/use-toast";
 import {
   Megaphone,
@@ -55,6 +56,7 @@ import {
   Calendar,
   Layout,
   ExternalLink,
+  RotateCcw,
 } from "lucide-react";
 
 const POSITION_OPTIONS = ["top", "sidebar", "modal"] as const;
@@ -118,6 +120,9 @@ export function BannerManagementPage() {
   const [newStatus, setNewStatus] = useState<Banner["status"]>("active");
   const [newStart, setNewStart] = useState(() => new Date().toISOString().slice(0, 10));
   const [newEnd, setNewEnd] = useState(() => new Date(Date.now() + 30 * 86400_000).toISOString().slice(0, 10));
+  const [composerDateError, setComposerDateError] = useState("");
+  const [draft, setDraft] = useState<Banner | null>(null);
+  const [editorDateError, setEditorDateError] = useState("");
 
   const allBanners = [...createdBanners, ...getBanners()].map((b) => working[b.id] ?? b);
   const bannersForTab = (targetTab: "announcement" | "marketing") =>
@@ -126,24 +131,49 @@ export function BannerManagementPage() {
     ? allBanners.find((b) => b.id === selected.id) ?? null
     : null;
 
-  const onRowClick = (b: Banner) => {
-    setSelected({ type: b.type, id: b.id });
-    setWorking((w) => ({
-      ...w,
-      [b.id]: w[b.id] ?? { ...b },
-    }));
+  const isDateRangeValid = (start: string, end: string): string => {
+    const s = start.slice(0, 10);
+    const e = end.slice(0, 10);
+    if (!s || !e) return "Both start date and end date are required.";
+    if (e < s) return "End date cannot be earlier than start date.";
+    return "";
   };
 
-  const updateField = (id: string, patch: Partial<Banner>) => {
-    const base = allBanners.find((b) => b.id === id);
-    if (!base) return;
-    setWorking((w) => ({
-      ...w,
-      [id]: {
-        ...base,
-        ...patch,
-      },
-    }));
+  const isDirty = Boolean(
+    draft &&
+      activeBanner &&
+      draft.id === activeBanner.id &&
+      (draft.title !== activeBanner.title ||
+        draft.content !== activeBanner.content ||
+        draft.status !== activeBanner.status ||
+        draft.position !== activeBanner.position ||
+        draft.startDate.slice(0, 10) !== activeBanner.startDate.slice(0, 10) ||
+        draft.endDate.slice(0, 10) !== activeBanner.endDate.slice(0, 10)),
+  );
+
+  const onRowClick = (b: Banner) => {
+    setSelected({ type: b.type, id: b.id });
+    setDraft({ ...b });
+    setEditorDateError("");
+  };
+
+  const updateDraftField = (patch: Partial<Banner>) => {
+    setDraft((prev) => {
+      if (!prev) return prev;
+      const next = { ...prev, ...patch };
+      setEditorDateError(isDateRangeValid(next.startDate, next.endDate));
+      return next;
+    });
+  };
+
+  const onDiscard = () => {
+    if (!activeBanner) return;
+    setDraft({ ...activeBanner });
+    setEditorDateError("");
+    toast({
+      title: "Changes discarded",
+      description: `Reverted “${activeBanner.title}” to its last saved state.`,
+    });
   };
 
   const onAdd = () => {
@@ -151,6 +181,9 @@ export function BannerManagementPage() {
     setNewContent("");
     setNewPosition(tab === "marketing" ? "modal" : "top");
     setNewStatus("active");
+    setNewStart(new Date().toISOString().slice(0, 10));
+    setNewEnd(new Date(Date.now() + 30 * 86400_000).toISOString().slice(0, 10));
+    setComposerDateError("");
     setComposerOpen(true);
   };
 
@@ -161,6 +194,16 @@ export function BannerManagementPage() {
       toast({
         title: "Missing banner details",
         description: "Please provide both a headline title and body copy.",
+        variant: "destructive",
+      });
+      return;
+    }
+    const dateErr = isDateRangeValid(newStart, newEnd);
+    if (dateErr) {
+      setComposerDateError(dateErr);
+      toast({
+        title: "Invalid schedule dates",
+        description: dateErr,
         variant: "destructive",
       });
       return;
@@ -177,7 +220,16 @@ export function BannerManagementPage() {
     };
     setCreatedBanners((prev) => [created, ...prev]);
     setSelected({ type: tab, id: created.id });
+    setDraft({ ...created });
+    setComposerDateError("");
     setComposerOpen(false);
+    recordAudit({
+      action: "Created banner",
+      entity: "banner",
+      entityId: created.id,
+      summary: `Created ${tab} banner “${created.title}” (${created.position}, ${created.startDate} → ${created.endDate}).`,
+      module: "settings",
+    });
     toast({
       title: "Banner created",
       description: `“${created.title}” added to ${tab} banners.`,
@@ -185,20 +237,62 @@ export function BannerManagementPage() {
   };
 
   const onToggle = (b: Banner) => {
-    const next: Banner["status"] =
+    const nextStatus: Banner["status"] =
       b.status === "active" ? "inactive" : "active";
-    updateField(b.id, { status: next });
+    const updated: Banner = { ...b, status: nextStatus };
+    setWorking((w) => ({ ...w, [b.id]: updated }));
+    if (draft && draft.id === b.id) {
+      setDraft((prev) => (prev ? { ...prev, status: nextStatus } : prev));
+    }
+    recordAudit({
+      action: nextStatus === "active" ? "Activated banner" : "Deactivated banner",
+      entity: "banner",
+      entityId: b.id,
+      summary: `Set ${b.type} banner “${b.title}” to ${nextStatus}.`,
+      module: "settings",
+    });
     toast({
-      title: next === "active" ? "Banner activated" : "Banner deactivated",
-      description: `“${b.title}” is now ${next}.`,
+      title: nextStatus === "active" ? "Banner activated" : "Banner deactivated",
+      description: `“${b.title}” is now ${nextStatus}.`,
     });
   };
 
-  const onSave = (b: Banner) => {
-    updateField(b.id, b);
+  const onSave = () => {
+    if (!draft) return;
+    const title = draft.title.trim();
+    const content = draft.content.trim();
+    if (!title || !content) {
+      toast({
+        title: "Missing banner details",
+        description: "Title and content cannot be empty.",
+        variant: "destructive",
+      });
+      return;
+    }
+    const dateErr = isDateRangeValid(draft.startDate, draft.endDate);
+    if (dateErr) {
+      setEditorDateError(dateErr);
+      toast({
+        title: "Invalid schedule dates",
+        description: dateErr,
+        variant: "destructive",
+      });
+      return;
+    }
+    const clean: Banner = { ...draft, title, content };
+    setWorking((w) => ({ ...w, [clean.id]: clean }));
+    setDraft(clean);
+    setEditorDateError("");
+    recordAudit({
+      action: "Updated banner",
+      entity: "banner",
+      entityId: clean.id,
+      summary: `Saved ${clean.type} banner “${clean.title}” (${clean.status}, ${clean.position}, ${clean.startDate.slice(0, 10)} → ${clean.endDate.slice(0, 10)}).`,
+      module: "settings",
+    });
     toast({
       title: "Banner saved",
-      description: `“${b.title}” updated successfully.`,
+      description: `“${clean.title}” updated and persisted.`,
     });
   };
 
@@ -297,11 +391,8 @@ export function BannerManagementPage() {
     },
   ];
 
-  // Filter the active banner by the current tab; if selected across tabs,
-  // the editor persists in working state but the table shows only the
-  // current tab.
-  const visibleActiveBanner =
-    activeBanner && activeBanner.type === tab ? activeBanner : null;
+  const visibleDraftBanner =
+    draft && activeBanner && activeBanner.type === tab ? draft : null;
 
   return (
     <Page>
@@ -332,10 +423,17 @@ export function BannerManagementPage() {
               banners={bannersForTab("announcement")}
               columns={columns}
               onRowClick={onRowClick}
-              activeBanner={visibleActiveBanner}
-              onChange={updateField}
+              activeBanner={visibleDraftBanner}
+              isDirty={isDirty}
+              dateError={editorDateError}
+              onChange={updateDraftField}
               onSave={onSave}
-              onClose={() => setSelected(null)}
+              onDiscard={onDiscard}
+              onClose={() => {
+                setSelected(null);
+                setDraft(null);
+                setEditorDateError("");
+              }}
               onOpenBuilder={(id) => navigate("marketing-banner-edit", { id })}
             />
           </TabsContent>
@@ -345,10 +443,17 @@ export function BannerManagementPage() {
               banners={bannersForTab("marketing")}
               columns={columns}
               onRowClick={onRowClick}
-              activeBanner={visibleActiveBanner}
-              onChange={updateField}
+              activeBanner={visibleDraftBanner}
+              isDirty={isDirty}
+              dateError={editorDateError}
+              onChange={updateDraftField}
               onSave={onSave}
-              onClose={() => setSelected(null)}
+              onDiscard={onDiscard}
+              onClose={() => {
+                setSelected(null);
+                setDraft(null);
+                setEditorDateError("");
+              }}
               onOpenBuilder={(id) => navigate("marketing-banner-edit", { id })}
             />
           </TabsContent>
@@ -413,17 +518,36 @@ export function BannerManagementPage() {
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label htmlFor="new-ban-start">Start Date</Label>
-                <Input id="new-ban-start" type="date" value={newStart} onChange={(e) => setNewStart(e.target.value)} />
+                <Input
+                  id="new-ban-start"
+                  type="date"
+                  value={newStart}
+                  onChange={(e) => {
+                    setNewStart(e.target.value);
+                    setComposerDateError(isDateRangeValid(e.target.value, newEnd));
+                  }}
+                />
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="new-ban-end">End Date</Label>
-                <Input id="new-ban-end" type="date" value={newEnd} onChange={(e) => setNewEnd(e.target.value)} />
+                <Input
+                  id="new-ban-end"
+                  type="date"
+                  value={newEnd}
+                  onChange={(e) => {
+                    setNewEnd(e.target.value);
+                    setComposerDateError(isDateRangeValid(newStart, e.target.value));
+                  }}
+                />
               </div>
             </div>
+            {composerDateError ? (
+              <p className="text-xs text-rose-600 dark:text-rose-400">{composerDateError}</p>
+            ) : null}
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setComposerOpen(false)}>Cancel</Button>
-            <Button onClick={handleCreateBanner}>Create Banner</Button>
+            <Button disabled={Boolean(composerDateError)} onClick={handleCreateBanner}>Create Banner</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -436,8 +560,11 @@ function BannerTabContent({
   columns,
   onRowClick,
   activeBanner,
+  isDirty,
+  dateError,
   onChange,
   onSave,
+  onDiscard,
   onClose,
   onOpenBuilder,
 }: {
@@ -445,8 +572,11 @@ function BannerTabContent({
   columns: Column<Banner>[];
   onRowClick: (b: Banner) => void;
   activeBanner: Banner | null;
-  onChange: (id: string, patch: Partial<Banner>) => void;
-  onSave: (b: Banner) => void;
+  isDirty: boolean;
+  dateError: string;
+  onChange: (patch: Partial<Banner>) => void;
+  onSave: () => void;
+  onDiscard: () => void;
   onClose: () => void;
   onOpenBuilder: (id: string) => void;
 }) {
@@ -475,13 +605,16 @@ function BannerTabContent({
         />
       </div>
 
-      {/* Detail: editor */}
+      {/* Detail: draft editor */}
       <div className="rounded-lg border bg-card p-4">
         {activeBanner ? (
           <BannerEditor
             banner={activeBanner}
-            onChange={(patch) => onChange(activeBanner.id, patch)}
-            onSave={() => onSave(activeBanner)}
+            isDirty={isDirty}
+            dateError={dateError}
+            onChange={onChange}
+            onSave={onSave}
+            onDiscard={onDiscard}
             onClose={onClose}
             onOpenBuilder={() => onOpenBuilder(activeBanner.id)}
           />
@@ -490,7 +623,7 @@ function BannerTabContent({
             icon={Megaphone}
             title="No banner selected"
             description="Select a banner to edit its content, schedule, and placement."
-            hint="Tip: position determines where the banner appears — top bar, sidebar, or modal."
+            hint="Tip: edits stay in draft until you click Save Banner or Discard."
           />
         )}
       </div>
@@ -500,14 +633,20 @@ function BannerTabContent({
 
 function BannerEditor({
   banner,
+  isDirty,
+  dateError,
   onChange,
   onSave,
+  onDiscard,
   onClose,
   onOpenBuilder,
 }: {
   banner: Banner;
+  isDirty: boolean;
+  dateError: string;
   onChange: (patch: Partial<Banner>) => void;
   onSave: () => void;
+  onDiscard: () => void;
   onClose: () => void;
   onOpenBuilder: () => void;
 }) {
@@ -516,7 +655,14 @@ function BannerEditor({
     <div className="flex flex-col gap-4">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <p className="text-sm font-medium text-foreground">{banner.title}</p>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <p className="text-sm font-medium text-foreground">{banner.title || "Untitled banner"}</p>
+            {isDirty ? (
+              <Badge variant="outline" className="border-amber-400 text-[10px] text-amber-700 dark:text-amber-300">
+                Unsaved
+              </Badge>
+            ) : null}
+          </div>
           <p className="mt-0.5 text-xs text-muted-foreground">
             Type:{" "}
             <span className="font-mono">{banner.type}</span>
@@ -607,6 +753,10 @@ function BannerEditor({
         </div>
       </div>
 
+      {dateError ? (
+        <p className="text-xs text-rose-600 dark:text-rose-400">{dateError}</p>
+      ) : null}
+
       <div className="space-y-1.5">
         <Label>Position</Label>
         <Select
@@ -633,15 +783,23 @@ function BannerEditor({
 
       <Separator />
 
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <Button size="sm" variant="outline" onClick={onOpenBuilder}>
           <ExternalLink className="h-3.5 w-3.5" />
           Visual Builder
         </Button>
-        <Button size="sm" onClick={onSave}>
-          <Save className="h-3.5 w-3.5" />
-          Save Banner
-        </Button>
+        <div className="flex items-center gap-2">
+          {isDirty ? (
+            <Button size="sm" variant="ghost" onClick={onDiscard}>
+              <RotateCcw className="h-3.5 w-3.5" />
+              Discard
+            </Button>
+          ) : null}
+          <Button size="sm" disabled={!isDirty || Boolean(dateError)} onClick={onSave}>
+            <Save className="h-3.5 w-3.5" />
+            Save Banner
+          </Button>
+        </div>
       </div>
     </div>
   );

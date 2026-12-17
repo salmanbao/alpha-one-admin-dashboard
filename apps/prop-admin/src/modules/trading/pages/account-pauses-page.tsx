@@ -16,12 +16,14 @@
  * `(demo transport)` chip (rule R3). Policy cap is 14 days (Demo).
  */
 
-import { useState, useCallback } from "react";
+import { useState, useCallback, useMemo } from "react";
 import { usePlatform } from "@/lib/platform/platform-context";
+import { getTenantPositions } from "@/lib/platform/mock-data";
 import { Page, PageHeader, PageContent } from "@/components/platform/page";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Dialog,
   DialogContent,
@@ -32,13 +34,16 @@ import {
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/hooks/use-toast";
-import { Pause, CheckCircle2, XCircle, AlertTriangle } from "lucide-react";
+import { Pause, CheckCircle2, XCircle, AlertTriangle, PlayCircle } from "lucide-react";
 import {
   useCrossAppPauses,
   type PauseRecord,
 } from "@/lib/platform/cross-app-intake";
 import { emitLifecycle } from "@pfaas/lifecycle";
 import { recordAudit } from "@/lib/audit";
+
+const MAX_PAUSE_DAYS = 14;
+type StatusTab = "all" | "pending" | "approved" | "rejected";
 
 /* ------------------------------------------------------------------ */
 /* Dialog state                                                         */
@@ -64,40 +69,95 @@ export function AccountPausesPage() {
 
   const [dialog, setDialog] = useState<DialogState | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [statusTab, setStatusTab] = useState<StatusTab>("all");
+  const [resumedIds, setResumedIds] = useState<Record<string, string>>({});
+
+  const positions = useMemo(() => getTenantPositions(tenantId), [tenantId]);
+  const openPosCountByAccount = useCallback(
+    (accountId: string) => positions.filter((p) => p.accountId === accountId).length,
+    [positions],
+  );
 
   const closeDialog = useCallback(() => setDialog(null), []);
 
   /* ----- Action handlers ----- */
 
   const handleApprove = (record: PauseRecord) => {
+    const openPositions = openPosCountByAccount(record.accountId);
+    if (openPositions > 0) {
+      toast({
+        title: "Open positions guardrail triggered",
+        description: `Account #${record.accountLogin ?? record.accountId} has ${openPositions} open position(s). Account must be flat before pausing.`,
+        variant: "destructive",
+      });
+      return;
+    }
+    if (record.days > MAX_PAUSE_DAYS) {
+      toast({
+        title: `Exceeds ${MAX_PAUSE_DAYS}-day policy cap`,
+        description: `Requested ${record.days} days exceeds maximum ${MAX_PAUSE_DAYS}-day vacation cap. Reject and ask trader to resubmit ≤${MAX_PAUSE_DAYS} days.`,
+        variant: "destructive",
+      });
+      return;
+    }
     setSubmitting(true);
+    try {
+      emitLifecycle({
+        entity: { kind: "account", id: record.accountId },
+        name: "account.pause-approved",
+        actor: "prop-admin",
+        key: `pause-approved:${record.id}`,
+        payload: {
+          accountId: record.accountId,
+          accountLogin: record.accountLogin ?? "",
+          accountName: record.accountName ?? record.traderName,
+          days: Math.min(record.days, MAX_PAUSE_DAYS),
+          until: record.until,
+          reviewedBy: "prop-admin",
+        },
+      });
+      recordAudit({
+        action: "Approved account pause",
+        entity: "account",
+        entityId: record.accountId,
+        summary: `#${record.accountLogin ?? record.accountId} paused ${record.days} day(s) until ${new Date(record.until).toLocaleDateString()} — day counters frozen`,
+        severity: "info",
+      });
+      toast({
+        title: "Pause approved",
+        description: `Account #${record.accountLogin ?? record.accountId} is paused until ${new Date(record.until).toLocaleDateString()}.`,
+      });
+      closeDialog();
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleResumeEarly = (record: PauseRecord) => {
+    const nowIso = new Date().toISOString();
+    setResumedIds((prev) => ({ ...prev, [record.id]: nowIso }));
     emitLifecycle({
       entity: { kind: "account", id: record.accountId },
-      name: "account.pause-approved",
+      name: "account.re-enabled",
       actor: "prop-admin",
-      key: `pause-approved:${record.id}`,
+      key: `pause-resumed-early:${record.id}`,
       payload: {
         accountId: record.accountId,
-        accountLogin: record.accountLogin ?? "",
-        accountName: record.accountName ?? record.traderName,
-        days: record.days,
-        until: record.until,
-        reviewedBy: "prop-admin",
+        login: record.accountLogin ?? record.accountId,
+        resumedEarlyAt: nowIso,
       },
     });
     recordAudit({
-      action: "Approved account pause",
+      action: "Resumed paused account early",
       entity: "account",
       entityId: record.accountId,
-      summary: `#${record.accountLogin ?? record.accountId} paused ${record.days} day(s) until ${new Date(record.until).toLocaleDateString()} — day counters frozen`,
+      summary: `#${record.accountLogin ?? record.accountId} resumed early before scheduled ${new Date(record.until).toLocaleDateString()}`,
       severity: "info",
     });
     toast({
-      title: "Pause approved",
-      description: `Account #${record.accountLogin ?? record.accountId} is paused until ${new Date(record.until).toLocaleDateString()}.`,
+      title: "Account resumed early",
+      description: `#${record.accountLogin ?? record.accountId} day counters and trading access restored.`,
     });
-    setSubmitting(false);
-    closeDialog();
   };
 
   const handleReject = (record: PauseRecord, reason: string) => {
@@ -111,38 +171,45 @@ export function AccountPausesPage() {
       return;
     }
     setSubmitting(true);
-    emitLifecycle({
-      entity: { kind: "account", id: record.accountId },
-      name: "account.pause-rejected",
-      actor: "prop-admin",
-      key: `pause-rejected:${record.id}`,
-      payload: {
-        accountId: record.accountId,
-        accountLogin: record.accountLogin ?? "",
-        accountName: record.accountName ?? record.traderName,
-        days: record.days,
-        until: record.until,
-        reason,
-        reviewedBy: "prop-admin",
-      },
-    });
-    recordAudit({
-      action: "Rejected account pause",
-      entity: "account",
-      entityId: record.accountId,
-      summary: `#${record.accountLogin ?? record.accountId} pause (${record.days} day(s)) rejected: ${reason}`,
-      severity: "warning",
-    });
-    toast({
-      title: "Pause rejected",
-      description: `#${record.accountLogin ?? record.accountId}: ${reason}`,
-      variant: "destructive",
-    });
-    setSubmitting(false);
-    closeDialog();
+    try {
+      emitLifecycle({
+        entity: { kind: "account", id: record.accountId },
+        name: "account.pause-rejected",
+        actor: "prop-admin",
+        key: `pause-rejected:${record.id}`,
+        payload: {
+          accountId: record.accountId,
+          accountLogin: record.accountLogin ?? "",
+          accountName: record.accountName ?? record.traderName,
+          days: record.days,
+          until: record.until,
+          reason,
+          reviewedBy: "prop-admin",
+        },
+      });
+      recordAudit({
+        action: "Rejected account pause",
+        entity: "account",
+        entityId: record.accountId,
+        summary: `#${record.accountLogin ?? record.accountId} pause (${record.days} day(s)) rejected: ${reason}`,
+        severity: "warning",
+      });
+      toast({
+        title: "Pause rejected",
+        description: `#${record.accountLogin ?? record.accountId}: ${reason}`,
+        variant: "destructive",
+      });
+      closeDialog();
+    } finally {
+      setSubmitting(false);
+    }
   };
 
-  const pending = records.filter((r) => r.status === "pending");
+  const pendingCount = records.filter((r) => r.status === "pending").length;
+  const approvedCount = records.filter((r) => r.status === "approved").length;
+  const rejectedCount = records.filter((r) => r.status === "rejected").length;
+  const filteredRecords =
+    statusTab === "all" ? records : records.filter((r) => r.status === statusTab);
 
   /* ----- Render ----- */
 
@@ -154,29 +221,43 @@ export function AccountPausesPage() {
         icon={Pause}
       />
       <PageContent>
-        {/* Source badge */}
-        <div className="mb-4 flex items-center gap-2 text-xs text-muted-foreground">
-          <Badge variant="outline" className="border-amber-500/30 bg-amber-50 text-amber-700 dark:bg-amber-950/20 dark:text-amber-400">
-            (demo transport)
-          </Badge>
-          <span>— rows arrive from shared lifecycle log</span>
+        {/* Source badge & status tabs */}
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+          <div className="flex items-center gap-2">
+            <Badge variant="outline" className="border-amber-500/30 bg-amber-50 text-amber-700 dark:bg-amber-950/20 dark:text-amber-400">
+              (demo transport)
+            </Badge>
+            <span>— max {MAX_PAUSE_DAYS}-day policy cap · flat-position guardrail enforced</span>
+          </div>
+          <Tabs value={statusTab} onValueChange={(v) => setStatusTab(v as StatusTab)}>
+            <TabsList>
+              <TabsTrigger value="all">All ({records.length})</TabsTrigger>
+              <TabsTrigger value="pending">Pending ({pendingCount})</TabsTrigger>
+              <TabsTrigger value="approved">Approved ({approvedCount})</TabsTrigger>
+              <TabsTrigger value="rejected">Rejected ({rejectedCount})</TabsTrigger>
+            </TabsList>
+          </Tabs>
         </div>
 
-        {records.length === 0 ? (
+        {filteredRecords.length === 0 ? (
           <Card className="border-dashed">
             <CardContent className="flex flex-col items-center gap-2 py-12 text-center">
               <Pause className="h-8 w-8 text-muted-foreground" />
               <p className="text-sm font-medium text-muted-foreground">
-                No pause requests in the queue
+                No pause requests in this view
               </p>
               <p className="text-xs text-muted-foreground">
-                Trader pause requests (Account Detail → ⏸ Request pause) appear here for review.
+                Trader pause requests (Account Detail → Request pause) appear here for review.
               </p>
             </CardContent>
           </Card>
         ) : (
           <div className="flex flex-col gap-3">
-            {records.map((record) => (
+            {filteredRecords.map((record) => {
+              const openPositions = openPosCountByAccount(record.accountId);
+              const exceedsCap = record.days > MAX_PAUSE_DAYS;
+              const resumedAt = resumedIds[record.id];
+              return (
               <Card
                 key={record.id}
                 className={record.status === "pending" ? "border-amber-500/30" : ""}
@@ -189,7 +270,7 @@ export function AccountPausesPage() {
                         <Pause className="h-4 w-4 text-muted-foreground" />
                       </div>
                       <div>
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
                           <h3 className="text-sm font-semibold">{record.traderName}</h3>
                           <Badge variant="outline" className="text-[10px]">
                             #{record.accountLogin ?? record.accountId}
@@ -198,8 +279,18 @@ export function AccountPausesPage() {
                             variant={record.status === "pending" ? "secondary" : record.status === "approved" ? "default" : "destructive"}
                             className="text-[10px]"
                           >
-                            {record.status}
+                            {resumedAt ? "resumed early" : record.status}
                           </Badge>
+                          {openPositions > 0 ? (
+                            <Badge variant="destructive" className="text-[10px]">
+                              {openPositions} open position(s)
+                            </Badge>
+                          ) : null}
+                          {exceedsCap ? (
+                            <Badge variant="destructive" className="text-[10px]">
+                              Exceeds {MAX_PAUSE_DAYS}d cap
+                            </Badge>
+                          ) : null}
                         </div>
                         <p className="mt-0.5 text-xs text-muted-foreground">
                           {record.days} day(s) · until {new Date(record.until).toLocaleDateString()} ·
@@ -221,12 +312,20 @@ export function AccountPausesPage() {
                     </p>
                   )}
 
-                  {/* Action buttons — only while pending */}
+                  {/* Action buttons */}
                   {record.status === "pending" && (
                     <div className="mt-3 flex flex-wrap gap-2">
                       <Button
                         size="sm"
                         variant="default"
+                        disabled={openPositions > 0 || exceedsCap}
+                        title={
+                          openPositions > 0
+                            ? "Account must be flat before pause approval"
+                            : exceedsCap
+                              ? `Exceeds ${MAX_PAUSE_DAYS}-day maximum pause cap`
+                              : undefined
+                        }
                         onClick={() => setDialog({ kind: "approve", record })}
                       >
                         <CheckCircle2 className="mr-1 h-3 w-3" />
@@ -242,9 +341,23 @@ export function AccountPausesPage() {
                       </Button>
                     </div>
                   )}
+
+                  {record.status === "approved" && !resumedAt && (
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => handleResumeEarly(record)}
+                      >
+                        <PlayCircle className="mr-1 h-3.5 w-3.5 text-emerald-600" />
+                        Resume Early
+                      </Button>
+                    </div>
+                  )}
                 </CardContent>
               </Card>
-            ))}
+              );
+            })}
           </div>
         )}
 

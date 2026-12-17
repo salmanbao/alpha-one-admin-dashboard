@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { usePlatform } from "@/lib/platform/platform-context";
+import { hasPermission } from "@/lib/platform/permission-engine";
 import { makeTermResolver, plural } from "@/lib/platform/terminology";
 import { getTenantTransactions, type Transaction } from "@/lib/platform/mock-data";
 import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
@@ -79,7 +80,8 @@ export function AccountingOverviewPage() {
     .reduce((s, t) => s + t.amount, 0);
   const payouts = txns.filter((t) => t.type === "payout").reduce((s, t) => s + t.amount, 0);
   const fees = txns.filter((t) => t.type === "commission").reduce((s, t) => s + t.amount, 0);
-  const net = revenue - payouts - fees;
+  const refunds = txns.filter((t) => t.type === "refund").reduce((s, t) => s + t.amount, 0);
+  const net = revenue - payouts - fees - refunds;
 
   return (
     <Page>
@@ -106,25 +108,51 @@ export function AccountingOverviewPage() {
           </TabsList>
 
           <TabsContent value="summary" className="space-y-4">
-            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
               <MetricCard label="Total Revenue" value={formatCurrency(revenue, currency)} icon={ArrowUpCircle} tone="positive" />
               <MetricCard label={plural(term("payout"))} value={formatCurrency(payouts, currency)} icon={ArrowDownCircle} tone="negative" />
-              <MetricCard label="Fees" value={formatCurrency(fees, currency)} icon={Percent} tone="warning" />
-              <MetricCard label="Net" value={formatCurrency(net, currency)} icon={Wallet} tone={net >= 0 ? "positive" : "negative"} />
+              <MetricCard label="Refunds" value={formatCurrency(refunds, currency)} icon={Undo2} tone="negative" />
+              <MetricCard label="Fees & Comm." value={formatCurrency(fees, currency)} icon={Percent} tone="warning" />
+              <MetricCard
+                label="Net Cash Position"
+                value={formatCurrency(net, currency)}
+                deltaLabel="Rev − Payouts − Fees − Refunds"
+                icon={Wallet}
+                tone={net >= 0 ? "positive" : "negative"}
+              />
             </div>
             <div className="grid gap-4 lg:grid-cols-2">
-              <div className="rounded-lg border bg-card p-4">
-                <p className="mb-2 text-sm font-medium">Revenue by type</p>
+              <div className="rounded-lg border bg-card p-4 space-y-3">
+                <div>
+                  <p className="text-sm font-medium">Revenue by type (Inflows only)</p>
+                  <p className="text-xs text-muted-foreground">
+                    Gross revenue streams — payouts, refunds, and commissions are tracked separately as outflows below.
+                  </p>
+                </div>
                 <BarSeries
-                  data={(["challenge-fee", "subscription", "payout", "refund", "commission"] as const).map((t) => ({
-                    date: t,
+                  data={(["challenge-fee", "subscription"] as const).map((t) => ({
+                    date: t === "challenge-fee" ? "Challenge Fees" : "Subscriptions",
                     value: txns.filter((x) => x.type === t).reduce((s, x) => s + x.amount, 0),
                   }))}
                   xKey="date"
                   yKey="value"
-                  color="#b45309"
+                  color="#059669"
                   formatValue={(v) => formatCurrency(v, currency)}
                 />
+                <div className="grid grid-cols-3 gap-2 border-t pt-2.5 text-xs">
+                  <div className="rounded bg-rose-500/5 px-2.5 py-1.5">
+                    <span className="text-[10px] uppercase text-muted-foreground block">Payouts (Outflow)</span>
+                    <span className="font-mono font-semibold text-rose-600">-{formatCurrency(payouts, currency)}</span>
+                  </div>
+                  <div className="rounded bg-rose-500/5 px-2.5 py-1.5">
+                    <span className="text-[10px] uppercase text-muted-foreground block">Refunds (Outflow)</span>
+                    <span className="font-mono font-semibold text-rose-600">-{formatCurrency(refunds, currency)}</span>
+                  </div>
+                  <div className="rounded bg-amber-500/5 px-2.5 py-1.5">
+                    <span className="text-[10px] uppercase text-muted-foreground block">Fees (Outflow)</span>
+                    <span className="font-mono font-semibold text-amber-700 dark:text-amber-400">-{formatCurrency(fees, currency)}</span>
+                  </div>
+                </div>
               </div>
               <div className="rounded-lg border bg-card p-4">
                 <p className="mb-2 text-sm font-medium">Transaction flow</p>
@@ -250,12 +278,15 @@ export function TransactionsPage() {
 /* ---------------------------------------------------------------- */
 
 export function ReconciliationPage() {
-  const { runtime, tenant, navigate } = usePlatform();
+  const { runtime, tenant, navigate, user } = usePlatform();
   const term = makeTermResolver(tenant);
   const tid = runtime.tenant?.id ?? "platform";
   const currency = runtime.tenant?.currency ?? "USD";
   const operatorName = runtime.user?.name ?? "finance-operator";
+  const canConfigure = hasPermission(user, "accounting.configure");
+  const configureTitle = canConfigure ? undefined : "Requires accounting.configure";
   const reconVersion = useReconciliationVersion();
+  const [agingBucket, setAgingBucket] = useState<"all" | "gt3" | "gt7" | "gt30">("all");
 
   const txns = useMemo(() => {
     void reconVersion;
@@ -264,7 +295,26 @@ export function ReconciliationPage() {
       status: effectiveTransactionStatus(t),
     }));
   }, [tid, reconVersion]);
-  const unreconciled = useMemo(() => txns.filter((t) => t.status !== "reconciled"), [txns]);
+  const unreconciledAll = useMemo(() => txns.filter((t) => t.status !== "reconciled"), [txns]);
+  const agingStats = useMemo(() => {
+    const nowMs = Date.now();
+    const dayMs = 86_400_000;
+    const gt3 = unreconciledAll.filter((t) => (nowMs - new Date(t.date).getTime()) / dayMs > 3);
+    const gt7 = unreconciledAll.filter((t) => (nowMs - new Date(t.date).getTime()) / dayMs > 7);
+    const gt30 = unreconciledAll.filter((t) => (nowMs - new Date(t.date).getTime()) / dayMs > 30);
+    return {
+      gt3: { count: gt3.length, amount: gt3.reduce((s, t) => s + t.amount, 0) },
+      gt7: { count: gt7.length, amount: gt7.reduce((s, t) => s + t.amount, 0) },
+      gt30: { count: gt30.length, amount: gt30.reduce((s, t) => s + t.amount, 0) },
+    };
+  }, [unreconciledAll]);
+
+  const unreconciled = useMemo(() => {
+    if (agingBucket === "all") return unreconciledAll;
+    const nowMs = Date.now();
+    const minDays = agingBucket === "gt30" ? 30 : agingBucket === "gt7" ? 7 : 3;
+    return unreconciledAll.filter((t) => (nowMs - new Date(t.date).getTime()) / 86_400_000 > minDays);
+  }, [unreconciledAll, agingBucket]);
   const total = txns.reduce((s, t) => s + t.amount, 0);
   const reconciled = txns.filter((t) => t.status === "reconciled");
   const reconciledTotal = reconciled.reduce((s, t) => s + t.amount, 0);
@@ -286,6 +336,7 @@ export function ReconciliationPage() {
   };
 
   const openMatchModal = (targets: Transaction[]) => {
+    if (!canConfigure) return;
     setMatchModalTargets(targets);
     setBankRefInput(
       targets.length === 1
@@ -295,7 +346,7 @@ export function ReconciliationPage() {
   };
 
   const handleConfirmMatch = () => {
-    if (matchModalTargets.length === 0) return;
+    if (!canConfigure || matchModalTargets.length === 0) return;
     const count = reconcileTransactions(matchModalTargets, bankRefInput, operatorName);
     setSelectedIds((prev) => {
       const next = new Set(prev);
@@ -351,7 +402,13 @@ export function ReconciliationPage() {
       key: "actions",
       header: "Actions",
       cell: (t) => (
-        <Button size="sm" variant="outline" onClick={() => openMatchModal([t])}>
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={!canConfigure}
+          title={configureTitle}
+          onClick={() => openMatchModal([t])}
+        >
           <CheckCircle2 className="mr-1 h-4 w-4" /> Match & Reconcile
         </Button>
       ),
@@ -369,7 +426,12 @@ export function ReconciliationPage() {
         actions={
           <div className="flex items-center gap-2">
             {selectedTargets.length > 0 && (
-              <Button size="sm" onClick={() => openMatchModal(selectedTargets)}>
+              <Button
+                size="sm"
+                disabled={!canConfigure}
+                title={configureTitle}
+                onClick={() => openMatchModal(selectedTargets)}
+              >
                 <CheckCircle2 className="mr-1 h-4 w-4" /> Reconcile Selected ({selectedTargets.length})
               </Button>
             )}
@@ -396,6 +458,36 @@ export function ReconciliationPage() {
               <MetricCard label="Reconciled" value={formatCurrency(reconciledTotal, currency)} icon={CheckCircle2} tone="positive" />
               <MetricCard label="Pending" value={formatCurrency(pendingTotal, currency)} icon={Percent} tone="warning" />
               <MetricCard label="Reconciliation Rate" value={`${reconciliationRate}%`} icon={ArrowLeftRight} tone={reconciliationRate >= 80 ? "positive" : "warning"} />
+            </div>
+
+            {/* Unreconciled Aging Buckets (>3d / >7d / >30d) */}
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-card p-3 text-xs">
+              <span className="font-semibold text-foreground">Unreconciled Aging Buckets:</span>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {(
+                  [
+                    { id: "all", label: `All Open (${unreconciledAll.length})`, amt: null },
+                    { id: "gt3", label: `> 3 days (${agingStats.gt3.count})`, amt: agingStats.gt3.amount },
+                    { id: "gt7", label: `> 7 days (${agingStats.gt7.count})`, amt: agingStats.gt7.amount },
+                    { id: "gt30", label: `> 30 days (${agingStats.gt30.count})`, amt: agingStats.gt30.amount },
+                  ] as const
+                ).map((b) => (
+                  <Button
+                    key={b.id}
+                    size="sm"
+                    variant={agingBucket === b.id ? "default" : "outline"}
+                    className={`h-7 px-2.5 text-xs ${
+                      b.id === "gt30" && agingBucket !== "gt30" && agingStats.gt30.count > 0
+                        ? "border-rose-500/40 text-rose-700 dark:text-rose-400"
+                        : ""
+                    }`}
+                    onClick={() => setAgingBucket(b.id)}
+                  >
+                    {b.label}
+                    {b.amt !== null ? ` · ${formatCurrency(b.amt, currency)}` : ""}
+                  </Button>
+                ))}
+              </div>
             </div>
             <DataTable
               columns={columns}
@@ -452,10 +544,12 @@ export function ReconciliationPage() {
 /* ---------------------------------------------------------------- */
 
 export function ReconciledTransactionsPage() {
-  const { runtime, navigate } = usePlatform();
+  const { runtime, navigate, user } = usePlatform();
   const tid = runtime.tenant?.id ?? "platform";
   const currency = runtime.tenant?.currency ?? "USD";
   const operatorName = runtime.user?.name ?? "finance-operator";
+  const canConfigure = hasPermission(user, "accounting.configure");
+  const configureTitle = canConfigure ? undefined : "Requires accounting.configure";
   const reconVersion = useReconciliationVersion();
 
   const reconciled = useMemo(() => {
@@ -496,7 +590,10 @@ export function ReconciledTransactionsPage() {
             size="sm"
             variant="ghost"
             className="h-7 text-xs"
+            disabled={!canConfigure}
+            title={configureTitle}
             onClick={() => {
+              if (!canConfigure) return;
               unreconcileTransaction(t.id, t.reference, operatorName);
               toast({ title: "Reopened", description: `${t.reference} moved back to pending reconciliation.` });
             }}

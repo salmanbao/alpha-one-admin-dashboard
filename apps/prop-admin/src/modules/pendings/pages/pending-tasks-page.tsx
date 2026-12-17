@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import {
   getTenantAffiliates,
   getTenantAiInsights,
+  getTenantBreaches,
   getTenantChallenges,
   getTenantKyc,
   getTenantPayouts,
@@ -28,6 +29,9 @@ import {
 import { effectiveKycStatus, useKycVersion } from "@/modules/kyc/kyc-store";
 import { useLifecycleLog } from "@pfaas/lifecycle";
 import { effectivePayoutStatus, usePayoutVersion } from "@/modules/payouts/payout-store";
+import { effectiveBreachStatus, useBreachVersion } from "@/modules/risk/breach-store";
+import { getEvaluations, useEvaluationVersion } from "@/modules/trading/evaluation-store";
+import { effectiveChallenge, useChallengeOverrideVersion } from "@/modules/challenges/challenge-override-store";
 import { setNavBadge } from "@/lib/platform/nav-badges";
 import {
   Page,
@@ -63,10 +67,16 @@ import {
   Server,
   ShieldAlert,
   CreditCard,
-  RefreshCw,
   Pause,
   Search,
+  ClipboardCheck,
 } from "lucide-react";
+
+interface SlaBuckets {
+  under4h: number;
+  between4And24h: number;
+  over24h: number;
+}
 
 interface SummaryCard {
   id: string;
@@ -75,6 +85,21 @@ interface SummaryCard {
   viewId: string;
   icon: React.ComponentType<{ className?: string; style?: React.CSSProperties }>;
   description: string;
+  sla?: SlaBuckets;
+}
+
+function computeSlaBuckets(timestamps: string[]): SlaBuckets {
+  const now = Date.now();
+  let under4h = 0;
+  let between4And24h = 0;
+  let over24h = 0;
+  for (const ts of timestamps) {
+    const hrs = Math.max(0, (now - new Date(ts).getTime()) / (60 * 60 * 1000));
+    if (hrs < 4) under4h += 1;
+    else if (hrs <= 24) between4And24h += 1;
+    else over24h += 1;
+  }
+  return { under4h, between4And24h, over24h };
 }
 
 /** Resolve the human label + owning module for a target view from the route registry. */
@@ -94,13 +119,30 @@ export function PendingTasksPage() {
   // Subscribe to decision stores so counts update instantly.
   const kycVersion = useKycVersion();
   const payoutVersion = usePayoutVersion();
+  const breachVersion = useBreachVersion();
+  const evaluationVersion = useEvaluationVersion();
+  const challengeOverrideVersion = useChallengeOverrideVersion();
   // R2-W3-01 / R3-06 — cross-app intake (trader submissions) arrives as
   // lifecycle events; subscribing here makes the hub counts move without a
   // reload once any queue kind lands.
   const lifecycleVersion = useLifecycleLog().length;
   const { purchases, provisioning, escalations, methodChanges, pauses } = useCrossAppIntake(tid);
 
-  const challenges = useMemo(() => getTenantChallenges(tid), [tid]);
+  const challenges = useMemo(
+    () => getTenantChallenges(tid).map((c) => effectiveChallenge(c)),
+    [tid, challengeOverrideVersion, lifecycleVersion],
+  );
+  const pendingEvaluations = useMemo(() => {
+    void evaluationVersion;
+    return getEvaluations().filter((e) => e.status === "pending");
+  }, [evaluationVersion]);
+  const openBreaches = useMemo(
+    () =>
+      getTenantBreaches(tid)
+        .map((b) => ({ ...b, status: effectiveBreachStatus(b) }))
+        .filter((b) => b.status === "open"),
+    [tid, breachVersion, lifecycleVersion],
+  );
   const kyc = useMemo(
     () => getTenantKyc(tid).map((r) => ({ ...r, status: effectiveKycStatus(r) })),
     [tid, kycVersion, lifecycleVersion],
@@ -114,27 +156,65 @@ export function PendingTasksPage() {
   const insights = useMemo(() => getTenantAiInsights(tid), [tid]);
 
   // Compute counts from effective statuses / real fixtures / R3-06 cross-app intake.
+  // Note: Active `in-progress` challenges are NOT operator-pending tasks and are excluded.
   const phase1Passed = challenges.filter((c: Challenge) => c.status === "passed" && c.phase === "phase-1").length;
   const phase2Passed = challenges.filter((c: Challenge) => c.status === "passed" && c.phase === "phase-2").length;
-  const kycReviews = kyc.filter((k: KycRecord) => k.status === "review" || k.status === "pending").length;
-  const phaseVerifications = challenges.filter((c: Challenge) => c.status === "in-progress").length;
-  const pendingWithdrawals = payouts.filter((p: Payout) => p.status === "pending").length;
+  const kycPendingList = kyc.filter((k: KycRecord) => k.status === "review" || k.status === "pending");
+  const kycReviews = kycPendingList.length;
+  const pendingPayoutsList = payouts.filter((p: Payout) => p.status === "pending");
+  const pendingWithdrawals = pendingPayoutsList.length;
   const affiliatePayouts = affiliates.filter((a) => a.commissionPending > 0).length;
   const purchaseCount = purchases.filter((p: PurchaseRecord) => p.status === "pending").length;
   const provisioningCount = provisioning.filter((p: ProvisioningRecord) => p.status !== "active").length;
-  const escalationCount = escalations.filter((e: EscalationRecord) => e.status === "open").length;
+  const openEscalations = escalations.filter((e: EscalationRecord) => e.status === "open");
+  const escalationCount = openEscalations.length;
   const methodCount = methodChanges.length;
   // R9 W5 UC-T9 — trader pause requests awaiting an operator decision.
   const pauseCount = pauses.filter((p) => p.status === "pending").length;
 
+  const evalSla = useMemo(
+    () => computeSlaBuckets(pendingEvaluations.map((e) => e.requestedAt)),
+    [pendingEvaluations],
+  );
+  const breachSla = useMemo(
+    () => computeSlaBuckets(openBreaches.map((b) => b.triggeredAt)),
+    [openBreaches],
+  );
+  const payoutSla = useMemo(
+    () => computeSlaBuckets(pendingPayoutsList.map((p) => p.createdAt)),
+    [pendingPayoutsList],
+  );
+  const kycSla = useMemo(
+    () => computeSlaBuckets(kycPendingList.map((k) => k.submittedAt)),
+    [kycPendingList],
+  );
+
   const cards: SummaryCard[] = useMemo(() => [
+    {
+      id: "evaluation-queue",
+      label: "Evaluation Queue",
+      count: pendingEvaluations.length,
+      viewId: "evaluation-queue",
+      icon: ClipboardCheck,
+      description: "Completed evaluations awaiting operator pass/fail decision",
+      sla: evalSla,
+    },
+    {
+      id: "open-breaches",
+      label: "Open Breaches",
+      count: openBreaches.length,
+      viewId: "breaches",
+      icon: ShieldAlert,
+      description: "Active rule breaches requiring risk desk triage",
+      sla: breachSla,
+    },
     {
       id: "phase-1",
       label: "Pass Verification Phase 1",
       count: phase1Passed,
       viewId: "challenges-passed",
       icon: CheckCircle2,
-      description: "Traders awaiting phase-1 verification review",
+      description: "Traders awaiting phase-1 promotion review",
     },
     {
       id: "phase-2",
@@ -142,7 +222,7 @@ export function PendingTasksPage() {
       count: phase2Passed,
       viewId: "challenges-passed",
       icon: CheckCircle2,
-      description: "Traders awaiting phase-2 verification review",
+      description: "Traders awaiting phase-2 funded promotion",
     },
     {
       id: "kyc-reviews",
@@ -151,14 +231,7 @@ export function PendingTasksPage() {
       viewId: "kyc-reviews",
       icon: ShieldCheck,
       description: "Identity documents pending review",
-    },
-    {
-      id: "phase-verification",
-      label: "Phase Verification",
-      count: phaseVerifications,
-      viewId: "challenges-active",
-      icon: Activity,
-      description: "Active challenges being evaluated",
+      sla: kycSla,
     },
     {
       id: "pending-withdrawals",
@@ -167,6 +240,7 @@ export function PendingTasksPage() {
       viewId: "payouts-pending",
       icon: Clock,
       description: "Payouts awaiting approval",
+      sla: payoutSla,
     },
     {
       id: "affiliate-payouts",
@@ -216,7 +290,7 @@ export function PendingTasksPage() {
       icon: Pause,
       description: "Trader vacation-mode requests — approve to freeze day counters",
     },
-  ], [phase1Passed, phase2Passed, kycReviews, phaseVerifications, pendingWithdrawals, affiliatePayouts, purchaseCount, provisioningCount, escalationCount, methodCount, pauseCount]);
+  ], [pendingEvaluations.length, evalSla, openBreaches.length, breachSla, phase1Passed, phase2Passed, kycReviews, kycSla, pendingWithdrawals, payoutSla, affiliatePayouts, purchaseCount, provisioningCount, escalationCount, methodCount, pauseCount]);
 
   const resolvedCards = useMemo(() => cards.map((c) => ({
     ...c,
@@ -388,7 +462,12 @@ export function PendingTasksPage() {
 
   const onCardClick = (c: SummaryCard) => {
     if (c.viewId === "payout-detail") {
-      navigate("payout-detail", { id: c.id === "payout-escalations" ? escalations[0]?.payoutReference ?? "" : "" });
+      const targetRef = openEscalations[0]?.payoutReference;
+      if (targetRef) {
+        navigate("payout-detail", { id: targetRef });
+      } else {
+        navigate("payouts-pending");
+      }
     } else {
       navigate(c.viewId);
     }
@@ -546,6 +625,26 @@ export function PendingTasksPage() {
                         {c.count}
                       </p>
                       <p className="mt-0.5 text-xs text-muted-foreground">{c.description}</p>
+                      {c.sla && c.count > 0 ? (
+                        <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[10px] tabular-nums">
+                          <span className="rounded bg-emerald-500/10 px-1.5 py-0.5 font-medium text-emerald-700 dark:text-emerald-400">
+                            &lt;4h: {c.sla.under4h}
+                          </span>
+                          <span className="rounded bg-amber-500/10 px-1.5 py-0.5 font-medium text-amber-700 dark:text-amber-400">
+                            4–24h: {c.sla.between4And24h}
+                          </span>
+                          <span
+                            className={cn(
+                              "rounded px-1.5 py-0.5 font-medium",
+                              c.sla.over24h > 0
+                                ? "bg-rose-500/15 text-rose-700 dark:text-rose-400"
+                                : "bg-muted text-muted-foreground",
+                            )}
+                          >
+                            &gt;24h: {c.sla.over24h}
+                          </span>
+                        </div>
+                      ) : null}
                     </div>
                     <ArrowRight
                       className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5"

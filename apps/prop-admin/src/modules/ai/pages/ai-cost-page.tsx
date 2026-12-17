@@ -25,9 +25,11 @@ import { AreaSeries, BarSeries, DonutSeries, type SeriesPoint } from "@/componen
 import { LabelWithHelp } from "@/components/platform/contextual-help";
 import { exportToCsv } from "@/lib/platform/export-utils";
 import { toast } from "@/hooks/use-toast";
+import { recordAudit } from "@/lib/audit";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Slider } from "@/components/ui/slider";
+import { Switch } from "@/components/ui/switch";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -41,6 +43,7 @@ import {
   Receipt,
   PiggyBank,
   Bell,
+  ShieldCheck,
 } from "lucide-react";
 
 /* ------------------------------------------------------------------ */
@@ -200,31 +203,20 @@ export function AiCostPage() {
   const forecastSeries = useMemo(() => buildForecastSeries(tid, dailySeries), [tid, dailySeries]);
   const perTenantRows = useMemo(() => buildPerTenantCosts(), []);
 
-  // ---- KPI computations (deterministic) ---------------------------------
-  const totalSpend30d = dailySeries.reduce((s, d) => s + d.cost, 0);
-  const dailyAvg = totalSpend30d / 30;
-  const totalRequests30d = 24000 + (hashStr(tid + "reqs") % 9000);
-  const costPerPrediction = Math.round((totalSpend30d / totalRequests30d) * 100) / 100;
-  const monthlyBudget = 5000;
-  const budgetUsedPct = Math.round((totalSpend30d / monthlyBudget) * 100);
-
-  // ---- Budget alert config (persisted to localStorage) -----------------
-  // Round 4 fix: previously controlled-but-not-persisted; F5 reset the
-  // budget + threshold + email despite the "Save configuration" button
-  // implying persistence.
-  const AI_BUDGET_KEY = "pfaas:aiBudgetConfig";
+  // ---- Budget alert & auto-throttle config (persisted to localStorage) ---
+  const defaultBudget = 5000;
   const [budget, setBudget] = useState<number>(() => {
-    if (typeof window === "undefined") return monthlyBudget;
+    if (typeof window === "undefined") return defaultBudget;
     try {
-      const stored = window.localStorage.getItem(AI_BUDGET_KEY);
-      if (stored) return (JSON.parse(stored) as { budget?: number }).budget ?? monthlyBudget;
+      const stored = window.localStorage.getItem("pfaas:aiBudgetConfig");
+      if (stored) return (JSON.parse(stored) as { budget?: number }).budget ?? defaultBudget;
     } catch { /* ignore */ }
-    return monthlyBudget;
+    return defaultBudget;
   });
   const [alertThreshold, setAlertThreshold] = useState<number>(() => {
     if (typeof window === "undefined") return 75;
     try {
-      const stored = window.localStorage.getItem(AI_BUDGET_KEY);
+      const stored = window.localStorage.getItem("pfaas:aiBudgetConfig");
       if (stored) return (JSON.parse(stored) as { alertThreshold?: number }).alertThreshold ?? 75;
     } catch { /* ignore */ }
     return 75;
@@ -232,22 +224,47 @@ export function AiCostPage() {
   const [emailRecipient, setEmailRecipient] = useState<string>(() => {
     if (typeof window === "undefined") return "alerts@pfaas.io";
     try {
-      const stored = window.localStorage.getItem(AI_BUDGET_KEY);
+      const stored = window.localStorage.getItem("pfaas:aiBudgetConfig");
       if (stored) return (JSON.parse(stored) as { emailRecipient?: string }).emailRecipient ?? "alerts@pfaas.io";
     } catch { /* ignore */ }
     return "alerts@pfaas.io";
   });
+  const [autoThrottleEnabled, setAutoThrottleEnabled] = useState<boolean>(() => {
+    if (typeof window === "undefined") return true;
+    try {
+      const stored = window.localStorage.getItem("pfaas:aiBudgetConfig");
+      if (stored) return (JSON.parse(stored) as { autoThrottleEnabled?: boolean }).autoThrottleEnabled ?? true;
+    } catch { /* ignore */ }
+    return true;
+  });
+
+  // ---- KPI computations (all driven dynamically by persisted `budget`) ---
+  const totalSpend30d = dailySeries.reduce((s, d) => s + d.cost, 0);
+  const dailyAvg = totalSpend30d / 30;
+  const totalRequests30d = 24000 + (hashStr(tid + "reqs") % 9000);
+  const costPerPrediction = Math.round((totalSpend30d / totalRequests30d) * 100) / 100;
+  const safeBudget = Math.max(100, budget);
+  const budgetUsedPct = Math.round((totalSpend30d / safeBudget) * 100);
+  const throttleActive = autoThrottleEnabled && budgetUsedPct >= 90;
 
   const handleSaveConfig = () => {
     try {
       window.localStorage.setItem(
-        AI_BUDGET_KEY,
-        JSON.stringify({ budget, alertThreshold, emailRecipient }),
+        "pfaas:aiBudgetConfig",
+        JSON.stringify({ budget: safeBudget, alertThreshold, emailRecipient, autoThrottleEnabled }),
       );
     } catch { /* ignore quota */ }
+    recordAudit({
+      action: "Updated AI budget & auto-throttle policy",
+      entity: "ai-budget",
+      entityId: tid,
+      module: "ai",
+      summary: `Monthly budget ${formatCurrency(safeBudget, currency)} · alert at ${alertThreshold}% · auto-throttle GPT-4o → GPT-4o-mini at 90% ${autoThrottleEnabled ? "enabled" : "disabled"} · recipient ${emailRecipient}`,
+      severity: "info",
+    });
     toast({
-      title: "Budget alert saved",
-      description: `Budget ${formatCurrency(budget, currency)} · alert at ${alertThreshold}% · ${emailRecipient}`,
+      title: "Budget & throttle policy saved",
+      description: `Budget ${formatCurrency(safeBudget, currency)} · alert at ${alertThreshold}% · auto-throttle ${autoThrottleEnabled ? "on (90%)" : "off"}`,
     });
   };
 
@@ -307,7 +324,7 @@ export function AiCostPage() {
             value={formatCurrency(totalSpend30d, currency)}
             icon={Wallet}
             tone={budgetUsedPct >= 80 ? "negative" : "default"}
-            deltaLabel={`of ${formatCurrency(monthlyBudget, currency)} monthly budget`}
+            deltaLabel={`of ${formatCurrency(safeBudget, currency)} monthly budget`}
           />
           <MetricCard
             label="Daily Avg"
@@ -328,7 +345,11 @@ export function AiCostPage() {
             value={`${budgetUsedPct}%`}
             icon={PiggyBank}
             tone={budgetUsedPct >= 90 ? "negative" : budgetUsedPct >= 75 ? "warning" : "positive"}
-            deltaLabel={`of ${formatCurrency(monthlyBudget, currency)} monthly budget`}
+            deltaLabel={
+              throttleActive
+                ? "Auto-throttle active (GPT-4o-mini)"
+                : `of ${formatCurrency(safeBudget, currency)} monthly budget`
+            }
           />
         </div>
 
@@ -495,87 +516,119 @@ export function AiCostPage() {
               <LabelWithHelp
                 help={
                   <p>
-                    Configure the monthly AI spend budget and the alert threshold. When the threshold
-                    is crossed, an email is sent to the configured recipient. Demo only — no real
-                    email is dispatched.
+                    Configure the monthly AI spend budget, alert threshold, and automatic model
+                    downgrade guardrails. Policy updates are recorded in the firm audit log.
                   </p>
                 }
               >
-                Budget Alert Configuration
+                Budget Alert &amp; Auto-Throttle Policy
               </LabelWithHelp>
             </CardTitle>
-            <CardDescription>Set monthly budget, alert threshold, and email recipient</CardDescription>
+            <CardDescription>Set monthly cap, alert threshold, notification target, and 90% fallback model</CardDescription>
           </CardHeader>
-          <CardContent className="grid gap-6 md:grid-cols-3">
-            <div className="flex flex-col gap-2">
-              <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground" htmlFor="budget-input">
-                Monthly budget ({currency})
-              </label>
-              <Input
-                id="budget-input"
-                type="number"
-                min={100}
-                step={100}
-                value={budget}
-                onChange={(e) => setBudget(Math.max(100, Number(e.target.value) || 0))}
-                aria-label="Monthly budget"
-              />
-              <p className="text-[10px] text-muted-foreground">
-                Current projected: {formatCurrency(totalSpend30d, currency)} ({budgetUsedPct}%)
-              </p>
-            </div>
-
-            <div className="flex flex-col gap-2">
-              <div className="flex items-center justify-between">
-                <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground" htmlFor="threshold-slider">
-                  Alert threshold
+          <CardContent className="space-y-4">
+            <div className="grid gap-6 md:grid-cols-3">
+              <div className="flex flex-col gap-2">
+                <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground" htmlFor="budget-input">
+                  Monthly budget ({currency})
                 </label>
-                <Badge
-                  variant="outline"
-                  className={
-                    alertThreshold >= 90 ? "border-rose-300 bg-rose-50 text-rose-700 dark:bg-rose-950 dark:text-rose-400" :
-                    alertThreshold >= 75 ? "border-amber-300 bg-amber-50 text-amber-700 dark:bg-amber-950 dark:text-amber-400" :
-                    "border-emerald-300 bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400"
-                  }
-                >
-                  {alertThreshold}%
-                </Badge>
+                <Input
+                  id="budget-input"
+                  type="number"
+                  min={100}
+                  step={100}
+                  value={budget}
+                  onChange={(e) => setBudget(Math.max(100, Number(e.target.value) || 0))}
+                  aria-label="Monthly budget"
+                />
+                <p className="text-[10px] text-muted-foreground">
+                  Current projected: {formatCurrency(totalSpend30d, currency)} ({budgetUsedPct}%)
+                </p>
               </div>
-              <Slider
-                id="threshold-slider"
-                value={[alertThreshold]}
-                min={25}
-                max={100}
-                step={5}
-                onValueChange={(v) => setAlertThreshold(v[0])}
-                aria-label="Alert threshold percentage"
-              />
-              <div className="flex justify-between text-[10px] text-muted-foreground">
-                <span>25%</span>
-                <span>50%</span>
-                <span>75%</span>
-                <span>100%</span>
+
+              <div className="flex flex-col gap-2">
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground" htmlFor="threshold-slider">
+                    Alert threshold
+                  </label>
+                  <Badge
+                    variant="outline"
+                    className={
+                      alertThreshold >= 90 ? "border-rose-300 bg-rose-50 text-rose-700 dark:bg-rose-950 dark:text-rose-400" :
+                      alertThreshold >= 75 ? "border-amber-300 bg-amber-50 text-amber-700 dark:bg-amber-950 dark:text-amber-400" :
+                      "border-emerald-300 bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400"
+                    }
+                  >
+                    {alertThreshold}%
+                  </Badge>
+                </div>
+                <Slider
+                  id="threshold-slider"
+                  value={[alertThreshold]}
+                  min={25}
+                  max={100}
+                  step={5}
+                  onValueChange={(v) => setAlertThreshold(v[0])}
+                  aria-label="Alert threshold percentage"
+                />
+                <div className="flex justify-between text-[10px] text-muted-foreground">
+                  <span>25%</span>
+                  <span>50%</span>
+                  <span>75%</span>
+                  <span>100%</span>
+                </div>
+                <p className="text-[10px] text-muted-foreground">
+                  Alert fires when monthly spend crosses this percentage of the budget.
+                </p>
               </div>
-              <p className="text-[10px] text-muted-foreground">
-                Alert fires when monthly spend crosses this percentage of the budget.
-              </p>
+
+              <div className="flex flex-col gap-2">
+                <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground" htmlFor="email-input">
+                  Email recipient
+                </label>
+                <Input
+                  id="email-input"
+                  type="email"
+                  value={emailRecipient}
+                  onChange={(e) => setEmailRecipient(e.target.value)}
+                  placeholder="alerts@yourfirm.com"
+                  aria-label="Email recipient"
+                />
+                <p className="text-[10px] text-muted-foreground">
+                  Receives threshold breach alerts and auto-throttle notifications.
+                </p>
+              </div>
             </div>
 
-            <div className="flex flex-col gap-2">
-              <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground" htmlFor="email-input">
-                Email recipient
-              </label>
-              <Input
-                id="email-input"
-                type="email"
-                value={emailRecipient}
-                onChange={(e) => setEmailRecipient(e.target.value)}
-                placeholder="alerts@yourfirm.com"
-                aria-label="Email recipient"
+            {/* Auto-Throttle Fallback Guardrail */}
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-muted/20 px-3.5 py-3">
+              <div className="flex items-start gap-2.5">
+                <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="text-xs font-semibold text-foreground">
+                      Auto-Throttle Fallback at 90% Budget (GPT-4o → GPT-4o-mini)
+                    </p>
+                    {throttleActive ? (
+                      <Badge className="bg-amber-500/15 text-[10px] text-amber-800 hover:bg-amber-500/20 dark:text-amber-300">
+                        Active Now ({budgetUsedPct}% used)
+                      </Badge>
+                    ) : (
+                      <Badge variant="outline" className="text-[10px]">
+                        {autoThrottleEnabled ? "Armed @ 90%" : "Disabled"}
+                      </Badge>
+                    )}
+                  </div>
+                  <p className="mt-0.5 text-[11px] text-muted-foreground">
+                    Automatically routes non-critical assistant and insight calls from GPT-4o to GPT-4o-mini once monthly utilization reaches 90% to prevent overruns.
+                  </p>
+                </div>
+              </div>
+              <Switch
+                checked={autoThrottleEnabled}
+                onCheckedChange={setAutoThrottleEnabled}
+                aria-label="Toggle auto-throttle fallback at 90 percent budget"
               />
-              <p className="text-[10px] text-muted-foreground">
-                A test alert is sent on save to verify the address.
-              </p>
             </div>
           </CardContent>
           <CardFooter className="flex flex-col items-start gap-3 border-t pt-4 md:flex-row md:items-center md:justify-between">

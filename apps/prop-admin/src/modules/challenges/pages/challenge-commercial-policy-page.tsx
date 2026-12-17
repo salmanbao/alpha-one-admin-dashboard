@@ -9,7 +9,7 @@
  *   • Applied policies keyed by `${subject}:${challengeId}` with free retry & refund actions.
  */
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
 import { DataTable, type Column } from "@/components/platform/data-table";
 import { StatusBadge, formatCurrency } from "@/components/platform/status";
@@ -21,6 +21,16 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import {
   Dialog,
   DialogContent,
   DialogDescription,
@@ -28,8 +38,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Tag, Plus, RefreshCw, CreditCard, Trash2, CheckCircle2, GitBranch, ShieldCheck } from "lucide-react";
+import { Tag, Plus, RefreshCw, CreditCard, Trash2, CheckCircle2, GitBranch, ShieldCheck, Pencil } from "lucide-react";
 import type { ChallengeRuleSpec } from "@pfaas/platform-core";
+import { getTenantAccounts, getTenantBreaches } from "@/lib/platform/mock-data";
+import { effectiveBreachStatus } from "@/modules/risk/breach-store";
 import {
   addCoupon,
   applyRefund,
@@ -57,6 +69,7 @@ import { toast } from "@/hooks/use-toast";
 
 export function ChallengeCommercialPolicyPage() {
   const { runtime, user } = usePlatform();
+  const tid = runtime.tenant?.id ?? "platform";
   const currency = runtime.tenant?.currency ?? "USD";
   const actor = user?.name ?? "Operator";
   useChallengeCommercialVersion();
@@ -66,6 +79,72 @@ export function ChallengeCommercialPolicyPage() {
   const stats = getCommercialStats();
   const appliedList = Object.values(state.appliedPolicies);
   const ruleVersions = getRuleVersions();
+  const tenantAccounts = useMemo(() => getTenantAccounts(tid), [tid]);
+  const tenantBreaches = useMemo(() => getTenantBreaches(tid), [tid]);
+
+  // Editable Policy Thresholds Modal
+  const [editPoliciesOpen, setEditPoliciesOpen] = useState(false);
+  const [polMaxRetries, setPolMaxRetries] = useState(String(state.freeRetryPolicy.maxFreeRetries));
+  const [polCooldownDays, setPolCooldownDays] = useState(String(state.freeRetryPolicy.cooldownDays));
+  const [polMinProfitPct, setPolMinProfitPct] = useState(String(state.freeRetryPolicy.conditions.minProfitPct));
+  const [polMaxDdPct, setPolMaxDdPct] = useState(String(state.freeRetryPolicy.conditions.maxDrawdownPct));
+  const [polMinDays, setPolMinDays] = useState(String(state.freeRetryPolicy.conditions.minTradingDays));
+  const [polFeeCreditPct, setPolFeeCreditPct] = useState(String(state.feeCreditPolicy.creditPct));
+  const [polFeeCreditCap, setPolFeeCreditCap] = useState(String(state.feeCreditPolicy.maxCreditAmount ?? 500));
+  const [polRefundPct, setPolRefundPct] = useState(String(state.refundPolicy.refundPct));
+
+  const openEditPolicies = () => {
+    setPolMaxRetries(String(state.freeRetryPolicy.maxFreeRetries));
+    setPolCooldownDays(String(state.freeRetryPolicy.cooldownDays));
+    setPolMinProfitPct(String(state.freeRetryPolicy.conditions.minProfitPct));
+    setPolMaxDdPct(String(state.freeRetryPolicy.conditions.maxDrawdownPct));
+    setPolMinDays(String(state.freeRetryPolicy.conditions.minTradingDays));
+    setPolFeeCreditPct(String(state.feeCreditPolicy.creditPct));
+    setPolFeeCreditCap(String(state.feeCreditPolicy.maxCreditAmount ?? 500));
+    setPolRefundPct(String(state.refundPolicy.refundPct));
+    setEditPoliciesOpen(true);
+  };
+
+  const handleSavePolicies = (e: React.FormEvent) => {
+    e.preventDefault();
+    updateCommercialPolicy(
+      "freeRetryPolicy",
+      {
+        maxFreeRetries: Math.max(0, Math.min(10, Number(polMaxRetries) || 0)),
+        cooldownDays: Math.max(0, Math.min(90, Number(polCooldownDays) || 0)),
+        conditions: {
+          ...state.freeRetryPolicy.conditions,
+          minProfitPct: Math.max(0, Math.min(50, Number(polMinProfitPct) || 0)),
+          maxDrawdownPct: Math.max(0.5, Math.min(30, Number(polMaxDdPct) || 5)),
+          minTradingDays: Math.max(0, Math.min(60, Number(polMinDays) || 0)),
+        },
+      },
+      actor,
+    );
+    updateCommercialPolicy(
+      "feeCreditPolicy",
+      {
+        creditPct: Math.max(0, Math.min(100, Number(polFeeCreditPct) || 0)),
+        maxCreditAmount: Math.max(0, Number(polFeeCreditCap) || 0),
+      },
+      actor,
+    );
+    updateCommercialPolicy(
+      "refundPolicy",
+      {
+        refundPct: Math.max(0, Math.min(100, Number(polRefundPct) || 0)),
+      },
+      actor,
+    );
+    setEditPoliciesOpen(false);
+    toast({
+      title: "Commercial thresholds updated",
+      description: "Free Retry, Fee Credit, and First-Payout Refund thresholds persisted.",
+    });
+  };
+
+  // Delete coupon confirmation
+  const [deleteCouponTarget, setDeleteCouponTarget] = useState<CouponConfig | null>(null);
 
   // Rule Versioning Dialog & Diff state
   const [publishVersionOpen, setPublishVersionOpen] = useState(false);
@@ -151,13 +230,29 @@ export function ChallengeCommercialPolicyPage() {
   const [redeemSubject, setRedeemSubject] = useState("Liam Vance");
   const [redeemChallengeId, setRedeemChallengeId] = useState("chal-100k-01");
 
-  // Issue Free Retry Dialog
+  // Issue Free Retry Dialog — backed by real trader account selector
   const [retryOpen, setRetryOpen] = useState(false);
-  const [retrySubject, setRetrySubject] = useState("Liam Vance");
-  const [retryChallengeId, setRetryChallengeId] = useState("chal-100k-01");
-  const [retryProfitPct, setRetryProfitPct] = useState("4.2");
-  const [retryDrawdownPct, setRetryDrawdownPct] = useState("3.5");
-  const [retryDays, setRetryDays] = useState("7");
+  const [retryAccountId, setRetryAccountId] = useState(() => tenantAccounts[0]?.id ?? "");
+
+  const selectedRetryAccount = useMemo(
+    () => tenantAccounts.find((a) => a.id === retryAccountId) ?? tenantAccounts[0] ?? null,
+    [tenantAccounts, retryAccountId],
+  );
+  const selectedRetryMetrics = useMemo(() => {
+    if (!selectedRetryAccount) {
+      return { profitPct: 0, drawdownPct: 0, tradingDays: 0, breaches: 0 };
+    }
+    const rawProfitPct = ((selectedRetryAccount.equity - selectedRetryAccount.balance) / Math.max(1, selectedRetryAccount.balance)) * 100;
+    const profitPct = Number(Math.max(0, rawProfitPct).toFixed(2));
+    const drawdownPct = Number(Math.max(0, -rawProfitPct).toFixed(2));
+    const tradingDays = selectedRetryAccount.createdAt
+      ? Math.max(1, Math.min(30, Math.floor((Date.now() - new Date(selectedRetryAccount.createdAt).getTime()) / (24 * 60 * 60 * 1000))))
+      : 7;
+    const breaches = tenantBreaches.filter(
+      (b) => b.accountId === selectedRetryAccount.id && effectiveBreachStatus(b) === "open",
+    ).length;
+    return { profitPct, drawdownPct, tradingDays, breaches };
+  }, [selectedRetryAccount, tenantBreaches]);
 
   // Apply Refund Dialog
   const [refundOpen, setRefundOpen] = useState(false);
@@ -176,6 +271,10 @@ export function ChallengeCommercialPolicyPage() {
     const limit = Math.max(1, Number(maxUses) || 1);
     if (!Number.isFinite(val) || val <= 0) {
       toast({ title: "Invalid discount", description: "Discount must be greater than zero.", variant: "destructive" });
+      return;
+    }
+    if (discountType === "percentage" && val > 100) {
+      toast({ title: "Percentage exceeds 100%", description: "Percentage coupons cannot exceed 100%.", variant: "destructive" });
       return;
     }
     addCoupon(
@@ -214,19 +313,20 @@ export function ChallengeCommercialPolicyPage() {
 
   const handleIssueRetry = (e: React.FormEvent) => {
     e.preventDefault();
-    const check = checkFreeRetryEligibility(retrySubject.trim(), retryChallengeId.trim(), {
-      profitPct: Number(retryProfitPct) || 0,
-      drawdownPct: Number(retryDrawdownPct) || 0,
-      tradingDays: Number(retryDays) || 0,
-      breaches: 0,
-    });
+    if (!selectedRetryAccount) {
+      toast({ title: "Select a trader account", description: "No tenant trading account selected.", variant: "destructive" });
+      return;
+    }
+    const subject = selectedRetryAccount.traderName;
+    const chalId = selectedRetryAccount.login;
+    const check = checkFreeRetryEligibility(subject, chalId, selectedRetryMetrics);
     if (!check.eligible) {
       toast({ title: "Not eligible for free retry", description: check.reason, variant: "destructive" });
       return;
     }
-    const ok = consumeFreeRetry(retrySubject.trim(), retryChallengeId.trim(), actor);
+    const ok = consumeFreeRetry(subject, chalId, actor);
     if (ok) {
-      toast({ title: "Free retry issued", description: `Issued for ${retrySubject} (${retryChallengeId}).` });
+      toast({ title: "Free retry issued", description: `Issued for ${subject} (${chalId}).` });
       setRetryOpen(false);
     } else {
       toast({ title: "No retries remaining", variant: "destructive" });
@@ -304,7 +404,7 @@ export function ChallengeCommercialPolicyPage() {
             variant="ghost"
             className="h-7 px-2 text-destructive"
             aria-label={`Delete coupon ${c.code}`}
-            onClick={() => removeCoupon(c.id, actor)}
+            onClick={() => setDeleteCouponTarget(c)}
           >
             <Trash2 className="h-3.5 w-3.5" />
           </Button>
@@ -357,13 +457,18 @@ export function ChallengeCommercialPolicyPage() {
         <div className="grid gap-4 md:grid-cols-2">
           <Card>
             <CardHeader className="pb-2">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <span className="text-sm font-semibold">Free Retry Policy</span>
-                <Switch
-                  checked={state.freeRetryPolicy.enabled}
-                  aria-label="Enable free retry policy"
-                  onCheckedChange={(v) => updateCommercialPolicy("freeRetryPolicy", { enabled: v }, actor)}
-                />
+                <div className="flex items-center gap-2">
+                  <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={openEditPolicies}>
+                    <Pencil className="mr-1 h-3 w-3" /> Edit Thresholds
+                  </Button>
+                  <Switch
+                    checked={state.freeRetryPolicy.enabled}
+                    aria-label="Enable free retry policy"
+                    onCheckedChange={(v) => updateCommercialPolicy("freeRetryPolicy", { enabled: v }, actor)}
+                  />
+                </div>
               </div>
             </CardHeader>
             <CardContent className="grid grid-cols-2 gap-3 text-xs">
@@ -390,13 +495,18 @@ export function ChallengeCommercialPolicyPage() {
 
           <Card>
             <CardHeader className="pb-2">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <span className="text-sm font-semibold">Fee Credit &amp; First-Payout Refund</span>
-                <Switch
-                  checked={state.refundPolicy.enabled}
-                  aria-label="Enable refund policy"
-                  onCheckedChange={(v) => updateCommercialPolicy("refundPolicy", { enabled: v }, actor)}
-                />
+                <div className="flex items-center gap-2">
+                  <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={openEditPolicies}>
+                    <Pencil className="mr-1 h-3 w-3" /> Edit Thresholds
+                  </Button>
+                  <Switch
+                    checked={state.refundPolicy.enabled}
+                    aria-label="Enable refund policy"
+                    onCheckedChange={(v) => updateCommercialPolicy("refundPolicy", { enabled: v }, actor)}
+                  />
+                </div>
               </div>
             </CardHeader>
             <CardContent className="grid grid-cols-2 gap-3 text-xs">
@@ -693,8 +803,18 @@ export function ChallengeCommercialPolicyPage() {
                 </Select>
               </div>
               <div className="space-y-1">
-                <Label htmlFor="coupon-val">Value</Label>
-                <Input id="coupon-val" type="number" min="1" value={discountValue} onChange={(e) => setDiscountValue(e.target.value)} required />
+                <Label htmlFor="coupon-val">
+                  Value {discountType === "percentage" ? "(1–100%)" : `(${currency})`}
+                </Label>
+                <Input
+                  id="coupon-val"
+                  type="number"
+                  min="1"
+                  max={discountType === "percentage" ? "100" : undefined}
+                  value={discountValue}
+                  onChange={(e) => setDiscountValue(e.target.value)}
+                  required
+                />
               </div>
             </div>
             <div className="grid grid-cols-2 gap-3">
@@ -743,43 +863,135 @@ export function ChallengeCommercialPolicyPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Issue Free Retry Modal */}
+      {/* Issue Free Retry Modal — wired to real tenant account selector */}
       <Dialog open={retryOpen} onOpenChange={setRetryOpen}>
         <DialogContent className="max-w-md">
           <DialogHeader>
             <DialogTitle>Issue Free Retry</DialogTitle>
-            <DialogDescription>Verifies policy eligibility and cooldown before issuing a free retry.</DialogDescription>
+            <DialogDescription>Select a real trader account to check live policy eligibility before issuing a free retry.</DialogDescription>
           </DialogHeader>
           <form onSubmit={handleIssueRetry} className="space-y-3">
             <div className="space-y-1">
-              <Label htmlFor="retry-subject">Trader Name / ID</Label>
-              <Input id="retry-subject" value={retrySubject} onChange={(e) => setRetrySubject(e.target.value)} required />
+              <Label htmlFor="retry-account-select">Trader Account</Label>
+              <select
+                id="retry-account-select"
+                value={selectedRetryAccount?.id ?? ""}
+                onChange={(e) => setRetryAccountId(e.target.value)}
+                className="h-9 w-full rounded-md border border-input bg-background px-2.5 text-xs"
+              >
+                {tenantAccounts.map((acc) => (
+                  <option key={acc.id} value={acc.id}>
+                    {acc.traderName} · {acc.login} ({acc.phase} · {acc.status})
+                  </option>
+                ))}
+              </select>
             </div>
-            <div className="space-y-1">
-              <Label htmlFor="retry-challenge">Challenge ID</Label>
-              <Input id="retry-challenge" value={retryChallengeId} onChange={(e) => setRetryChallengeId(e.target.value)} required />
-            </div>
-            <div className="grid grid-cols-3 gap-2">
-              <div className="space-y-1">
-                <Label htmlFor="retry-profit">Profit %</Label>
-                <Input id="retry-profit" type="number" step="0.1" value={retryProfitPct} onChange={(e) => setRetryProfitPct(e.target.value)} />
+            {selectedRetryAccount ? (
+              <div className="grid grid-cols-2 gap-2 rounded-md border bg-muted/30 p-2.5 text-xs">
+                <div>
+                  <span className="text-muted-foreground">Live Profit:</span>{" "}
+                  <strong className="font-mono">+{selectedRetryMetrics.profitPct}%</strong>
+                </div>
+                <div>
+                  <span className="text-muted-foreground">Drawdown:</span>{" "}
+                  <strong className="font-mono">{selectedRetryMetrics.drawdownPct}%</strong>
+                </div>
+                <div>
+                  <span className="text-muted-foreground">Trading Days:</span>{" "}
+                  <strong className="font-mono">{selectedRetryMetrics.tradingDays}d</strong>
+                </div>
+                <div>
+                  <span className="text-muted-foreground">Open Breaches:</span>{" "}
+                  <strong className="font-mono">{selectedRetryMetrics.breaches}</strong>
+                </div>
               </div>
-              <div className="space-y-1">
-                <Label htmlFor="retry-dd">Drawdown %</Label>
-                <Input id="retry-dd" type="number" step="0.1" value={retryDrawdownPct} onChange={(e) => setRetryDrawdownPct(e.target.value)} />
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="retry-days">Days</Label>
-                <Input id="retry-days" type="number" value={retryDays} onChange={(e) => setRetryDays(e.target.value)} />
-              </div>
-            </div>
+            ) : null}
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setRetryOpen(false)}>Cancel</Button>
-              <Button type="submit">Issue Free Retry</Button>
+              <Button type="submit" disabled={!selectedRetryAccount}>Issue Free Retry</Button>
             </DialogFooter>
           </form>
         </DialogContent>
       </Dialog>
+
+      {/* Edit Policy Thresholds Modal */}
+      <Dialog open={editPoliciesOpen} onOpenChange={setEditPoliciesOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Edit Commercial Policy Thresholds</DialogTitle>
+            <DialogDescription>
+              Configure Free Retry qualification limits, Fee Credit rates, and First-Payout Refund percentage.
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleSavePolicies} className="space-y-3">
+            <div className="grid grid-cols-2 gap-2.5">
+              <div className="space-y-1">
+                <Label htmlFor="pol-max-retries" className="text-xs">Max Free Retries</Label>
+                <Input id="pol-max-retries" type="number" min="0" max="10" value={polMaxRetries} onChange={(e) => setPolMaxRetries(e.target.value)} />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="pol-cooldown" className="text-xs">Retry Cooldown (days)</Label>
+                <Input id="pol-cooldown" type="number" min="0" max="90" value={polCooldownDays} onChange={(e) => setPolCooldownDays(e.target.value)} />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="pol-min-profit" className="text-xs">Retry Min Profit (%)</Label>
+                <Input id="pol-min-profit" type="number" step="0.5" min="0" value={polMinProfitPct} onChange={(e) => setPolMinProfitPct(e.target.value)} />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="pol-max-dd" className="text-xs">Retry Max DD (%)</Label>
+                <Input id="pol-max-dd" type="number" step="0.5" min="0.5" value={polMaxDdPct} onChange={(e) => setPolMaxDdPct(e.target.value)} />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="pol-min-days" className="text-xs">Retry Min Days</Label>
+                <Input id="pol-min-days" type="number" min="0" value={polMinDays} onChange={(e) => setPolMinDays(e.target.value)} />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="pol-refund-pct" className="text-xs">First-Payout Refund (%)</Label>
+                <Input id="pol-refund-pct" type="number" min="0" max="100" value={polRefundPct} onChange={(e) => setPolRefundPct(e.target.value)} />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="pol-fc-pct" className="text-xs">Fee Credit Rate (%)</Label>
+                <Input id="pol-fc-pct" type="number" min="0" max="100" value={polFeeCreditPct} onChange={(e) => setPolFeeCreditPct(e.target.value)} />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="pol-fc-cap" className="text-xs">Fee Credit Cap ({currency})</Label>
+                <Input id="pol-fc-cap" type="number" min="0" value={polFeeCreditCap} onChange={(e) => setPolFeeCreditCap(e.target.value)} />
+              </div>
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setEditPoliciesOpen(false)}>Cancel</Button>
+              <Button type="submit">Save Thresholds</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Confirm Coupon Delete */}
+      <AlertDialog open={!!deleteCouponTarget} onOpenChange={(o) => !o && setDeleteCouponTarget(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete coupon {deleteCouponTarget?.code}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This permanently removes {deleteCouponTarget?.code} ({deleteCouponTarget?.currentUses ?? 0} prior redemptions). Existing applied records remain in the ledger.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-rose-600 text-white hover:bg-rose-700"
+              onClick={() => {
+                if (deleteCouponTarget) {
+                  removeCoupon(deleteCouponTarget.id, actor);
+                  toast({ title: "Coupon deleted", description: `${deleteCouponTarget.code} removed.` });
+                }
+                setDeleteCouponTarget(null);
+              }}
+            >
+              Delete Coupon
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {/* Apply Refund Modal */}
       <Dialog open={refundOpen} onOpenChange={setRefundOpen}>

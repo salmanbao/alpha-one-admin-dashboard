@@ -87,6 +87,16 @@ export function CertificatesIssuedPage() {
   const [verifyCodeInput, setVerifyCodeInput] = useState(
     () => state.issued[0]?.verificationCode ?? "",
   );
+  const [lookupDeltas, setLookupDeltas] = useState<Record<string, number>>(() => {
+    if (typeof window === "undefined") return {};
+    try {
+      const raw = window.localStorage.getItem("pfaas:demo:cert-lookup-counts");
+      return raw ? (JSON.parse(raw) as Record<string, number>) : {};
+    } catch {
+      return {};
+    }
+  });
+  const [lastLookupAt, setLastLookupAt] = useState<string | null>(null);
   const [previewCert, setPreviewCert] = useState<IssuedCertificateRecord | null>(null);
   const [revokeTarget, setRevokeTarget] = useState<IssuedCertificateRecord | null>(null);
   const [revokeReason, setRevokeReason] = useState("");
@@ -127,18 +137,64 @@ export function CertificatesIssuedPage() {
     });
   }, [state.issued, search, typeFilter, statusFilter]);
 
+  const effectiveVerificationCount = (cert: IssuedCertificateRecord): number =>
+    cert.verificationCount + (lookupDeltas[cert.id] ?? 0);
+
+  const copyCryptographicHash = (cert: IssuedCertificateRecord) => {
+    void navigator.clipboard?.writeText(cert.fingerprint);
+    toast({
+      title: "Cryptographic hash copied",
+      description: `${cert.verificationCode} · ${cert.fingerprint}`,
+    });
+  };
+
   const kpis = useMemo(() => {
     const total = state.issued.length;
     const active = state.issued.filter((c) => c.status === "active").length;
     const revoked = state.issued.filter((c) => c.status === "revoked").length;
-    const scans = state.issued.reduce((sum, c) => sum + c.verificationCount, 0);
+    const scans = state.issued.reduce(
+      (sum, c) => sum + c.verificationCount + (lookupDeltas[c.id] ?? 0),
+      0,
+    );
     return { total, active, revoked, scans };
-  }, [state.issued]);
+  }, [state.issued, lookupDeltas]);
 
   const verifyResult = useMemo(
     () => verifyCertificateByCode(verifyCodeInput, state.issued),
     [verifyCodeInput, state.issued],
   );
+
+  const handleRecordVerificationLookup = () => {
+    const matched = verifyResult.certificate;
+    const now = new Date().toISOString();
+    setLastLookupAt(now);
+    if (!matched) {
+      toast({
+        title: "Certificate not found",
+        description: `No ledger record matches "${verifyCodeInput.trim()}".`,
+        variant: "destructive",
+      });
+      return;
+    }
+    setLookupDeltas((prev) => {
+      const next = { ...prev, [matched.id]: (prev[matched.id] ?? 0) + 1 };
+      try {
+        window.localStorage.setItem("pfaas:demo:cert-lookup-counts", JSON.stringify(next));
+      } catch { /* ignore */ }
+      return next;
+    });
+    recordAudit({
+      action: "Verified certificate authenticity",
+      entity: "certificate",
+      entityId: matched.id,
+      summary: `Verification lookup for ${matched.verificationCode} (${matched.traderName}) returned ${verifyResult.status.toUpperCase()}.`,
+      module: "settings",
+    });
+    toast({
+      title: `Verification: ${verifyResult.status.replace("_", " ").toUpperCase()}`,
+      description: `${matched.verificationCode} lookup logged (${matched.verificationCount + (lookupDeltas[matched.id] ?? 0) + 1} total lookups).`,
+    });
+  };
 
   const resolveTemplate = (cert: IssuedCertificateRecord): CertTemplateRecord => {
     const match = state.templates.find((t) => t.id === cert.templateId);
@@ -201,6 +257,7 @@ export function CertificatesIssuedPage() {
     setTraderName("");
     setTraderEmail("");
     setNotes("");
+    setVerifyCodeInput(res.certificate.verificationCode);
     setPreviewCert(res.certificate);
     toast({
       title: "Certificate issued",
@@ -249,7 +306,7 @@ export function CertificatesIssuedPage() {
 
   const handleBulkIssueCohort = () => {
     const tpl =
-      state.templates.find((t) => t.certType === (bulkCohort === "paid" ? "payout" : "funded")) ??
+      state.templates.find((t) => t.certType === (bulkCohort === "paid" ? "payout" : "funded_trader")) ??
       state.templates[0];
     if (!tpl) return;
     const traders = getTenantTraders(firmId);
@@ -274,6 +331,7 @@ export function CertificatesIssuedPage() {
           }));
 
     let minted = 0;
+    let latestCode: string | null = null;
     for (const member of cohort) {
       const res = issuePropCertificate({
         tenantId: firmId,
@@ -289,7 +347,13 @@ export function CertificatesIssuedPage() {
         metricDisplay: member.metricDisplay,
         actor: actorName,
       });
-      if (res.ok) minted += 1;
+      if (res.ok) {
+        minted += 1;
+        latestCode = res.certificate.verificationCode;
+      }
+    }
+    if (latestCode) {
+      setVerifyCodeInput(latestCode);
     }
     recordAudit({
       action: "Bulk issued trader certificates",
@@ -484,6 +548,16 @@ export function CertificatesIssuedPage() {
                     <td className="px-4 py-3 align-top">
                       <p className="font-mono text-xs font-semibold">{cert.verificationCode}</p>
                       <p className="font-mono text-[11px] text-muted-foreground">{cert.id}</p>
+                      <button
+                        type="button"
+                        onClick={() => copyCryptographicHash(cert)}
+                        className="mt-1 inline-flex items-center gap-1 font-mono text-[10px] text-muted-foreground hover:text-foreground"
+                        title={`Copy cryptographic hash: ${cert.fingerprint}`}
+                        aria-label={`Copy cryptographic hash for ${cert.verificationCode}`}
+                      >
+                        <Copy className="h-2.5 w-2.5 shrink-0" />
+                        <span className="max-w-[120px] truncate">{cert.fingerprint}</span>
+                      </button>
                     </td>
                     <td className="px-4 py-3 align-top">
                       <p className="text-xs font-medium">{cert.traderName}</p>
@@ -497,7 +571,9 @@ export function CertificatesIssuedPage() {
                     </td>
                     <td className="px-4 py-3 align-top text-xs text-muted-foreground tabular-nums">
                       <p>{formatCertDate(cert.issuedAt)}</p>
-                      <p className="text-[11px]">Emails sent: {cert.emailSentCount}</p>
+                      <p className="text-[11px]">
+                        Emails: {cert.emailSentCount} · Lookups: {effectiveVerificationCount(cert)}
+                      </p>
                     </td>
                     <td className="px-4 py-3 align-top">
                       <StatusBadge
@@ -570,6 +646,7 @@ export function CertificatesIssuedPage() {
                               onClick={() => {
                                 const res = reissuePropCertificate(cert.id, actorName);
                                 if (res.ok) {
+                                  setVerifyCodeInput(res.replacement.verificationCode);
                                   recordAudit({
                                     action: "Reissued trader certificate",
                                     entity: "certificate",
@@ -806,7 +883,15 @@ export function CertificatesIssuedPage() {
                   })
                 }
               />
-              <div className="flex justify-end gap-2">
+              <div className="flex flex-wrap justify-end gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => copyCryptographicHash(previewCert)}
+                >
+                  <Copy className="mr-1.5 h-3.5 w-3.5" />
+                  Copy Hash
+                </Button>
                 <Button
                   variant="outline"
                   size="sm"
@@ -852,12 +937,24 @@ export function CertificatesIssuedPage() {
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
-            <Input
-              value={verifyCodeInput}
-              onChange={(e) => setVerifyCodeInput(e.target.value)}
-              placeholder="e.g. CERT-7A9C-4F12"
-              className="font-mono"
-            />
+            <form
+              className="flex gap-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                handleRecordVerificationLookup();
+              }}
+            >
+              <Input
+                value={verifyCodeInput}
+                onChange={(e) => setVerifyCodeInput(e.target.value)}
+                placeholder="e.g. CERT-7A9C-4F12"
+                className="font-mono"
+              />
+              <Button type="submit" size="sm" className="shrink-0">
+                <ShieldCheck className="mr-1.5 h-3.5 w-3.5" />
+                Verify Lookup
+              </Button>
+            </form>
             <div
               className={`rounded-lg border p-4 flex items-start gap-3 ${
                 verifyResult.status === "valid"
@@ -874,13 +971,37 @@ export function CertificatesIssuedPage() {
               ) : (
                 <ShieldAlert className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
               )}
-              <div className="space-y-1">
-                <p className="text-sm font-semibold capitalize">{verifyResult.status.replace("_", " ")}</p>
+              <div className="min-w-0 flex-1 space-y-1">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-sm font-semibold capitalize">{verifyResult.status.replace("_", " ")}</p>
+                  {verifyResult.certificate ? (
+                    <span className="text-[11px] font-medium text-muted-foreground tabular-nums">
+                      Lookups: {effectiveVerificationCount(verifyResult.certificate)}
+                    </span>
+                  ) : null}
+                </div>
                 <p className="text-xs text-muted-foreground">{verifyResult.message}</p>
                 {verifyResult.certificate ? (
-                  <p className="font-mono text-[11px] text-muted-foreground pt-1">
-                    Seal: {verifyResult.certificate.fingerprint} · Account:{" "}
-                    {verifyResult.certificate.accountId}
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                    <p className="font-mono text-[11px] text-muted-foreground break-all">
+                      Seal: {verifyResult.certificate.fingerprint} · Account:{" "}
+                      {verifyResult.certificate.accountId}
+                    </p>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-6 px-2 text-[11px]"
+                      onClick={() => copyCryptographicHash(verifyResult.certificate!)}
+                    >
+                      <Copy className="mr-1 h-3 w-3" />
+                      Copy Hash
+                    </Button>
+                  </div>
+                ) : null}
+                {lastLookupAt ? (
+                  <p className="text-[10px] text-muted-foreground">
+                    Last lookup logged at {new Date(lastLookupAt).toLocaleTimeString()}
                   </p>
                 ) : null}
               </div>

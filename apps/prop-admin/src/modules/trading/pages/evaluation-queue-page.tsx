@@ -22,6 +22,14 @@ import { hasPermission } from "@/lib/platform/permission-engine";
 import { openViewInNewTab } from "@/lib/platform/view-links";
 import { exportToCsv } from "@/lib/platform/export-utils";
 import {
+  getTenantAccounts,
+  getTenantBreaches,
+  getTenantKyc,
+  getTenantPositions,
+} from "@/lib/platform/mock-data";
+import { effectiveBreachStatus } from "@/modules/risk/breach-store";
+import { effectiveKycStatus } from "@/modules/kyc/kyc-store";
+import {
   decideEvaluation,
   getEvaluations,
   useEvaluationVersion,
@@ -33,6 +41,7 @@ import { DataTable, type Column } from "@/components/platform/data-table";
 import { StatusBadge } from "@/components/platform/status";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -66,7 +75,9 @@ import {
   ExternalLink,
   MoreVertical,
   Scale,
+  UserCheck,
   XCircle,
+  AlertTriangle,
 } from "lucide-react";
 
 type StatusTone = "warning" | "success" | "danger" | "info";
@@ -85,32 +96,197 @@ export const statusLabel: Record<Evaluation["status"], string> = {
   overridden: "Overridden",
 };
 
+/** Compute SLA aging label & tone from evaluation requestedAt timestamp. */
+export function getEvaluationSlaBadge(requestedAt: string): {
+  label: string;
+  toneClass: string;
+  isBreached: boolean;
+} {
+  const hrs = Math.max(0, (Date.now() - new Date(requestedAt).getTime()) / (60 * 60 * 1000));
+  if (hrs > 24) {
+    const days = Math.floor(hrs / 24);
+    return {
+      label: `${days}d ${Math.round(hrs % 24)}h · >24h SLA`,
+      toneClass: "border-rose-500/40 bg-rose-500/10 text-rose-700 dark:text-rose-400",
+      isBreached: true,
+    };
+  }
+  if (hrs >= 4) {
+    return {
+      label: `${Math.round(hrs)}h · 4–24h`,
+      toneClass: "border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-400",
+      isBreached: false,
+    };
+  }
+  return {
+    label: `${Math.max(1, Math.round(hrs))}h · <4h`,
+    toneClass: "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400",
+    isBreached: false,
+  };
+}
+
 /* ------------------------------------------------------------------ */
-/* Per-row actions — Approve / Reject (reason) / Override (reason)     */
+/* Per-row actions — Approve (Pre-Flight) / Reject / Override          */
 /* ------------------------------------------------------------------ */
 
 /** Shared by the queue's actions column and evaluation-detail-page. */
 export function EvaluationRowActions({ ev }: { ev: Evaluation }) {
+  const { user, runtime } = usePlatform();
+  const tid = runtime.tenant?.id ?? "platform";
+  const canDecide = hasPermission(user, "challenge.update");
+
+  const [approveOpen, setApproveOpen] = useState(false);
+  const [checklistAck, setChecklistAck] = useState(false);
   const [rejectOpen, setRejectOpen] = useState(false);
   const [rejectReason, setRejectReason] = useState("");
   const [overrideOpen, setOverrideOpen] = useState(false);
   const [overrideReason, setOverrideReason] = useState("");
   const [overrideOutcome, setOverrideOutcome] = useState<"pass" | "fail">("pass");
 
+  // Pre-flight promotion checks derived from tenant records
+  const acct = getTenantAccounts(tid).find(
+    (a) => a.login === ev.accountLogin || a.traderName.toLowerCase() === ev.traderName.toLowerCase(),
+  );
+  const openPositionsCount = acct
+    ? getTenantPositions(tid).filter((p) => p.accountId === acct.id).length
+    : 0;
+  const kycRecord = getTenantKyc(tid).find(
+    (k) =>
+      (acct && k.traderId === acct.traderId) ||
+      k.traderName.toLowerCase() === ev.traderName.toLowerCase(),
+  );
+  const kycVerified = kycRecord ? effectiveKycStatus(kycRecord) === "approved" : true;
+  const needsFundedKyc =
+    ev.phase.toLowerCase().includes("2") ||
+    ev.phase.toLowerCase().includes("3") ||
+    ev.phase.toLowerCase().includes("funded");
+  const openBreachesCount = getTenantBreaches(tid).filter(
+    (b) =>
+      effectiveBreachStatus(b) === "open" &&
+      ((acct && b.traderId === acct.traderId) ||
+        b.traderName.toLowerCase() === ev.traderName.toLowerCase()),
+  ).length;
+  const minDaysMet = ev.daysTraded >= ev.minDays;
+  const consistencyOk = ev.drawdownUsedPct <= 6.5;
+
+  const preflightItems = [
+    {
+      id: "flat",
+      label: "0 open positions on account",
+      passed: openPositionsCount === 0,
+      detail: openPositionsCount === 0 ? "Flat book confirmed" : `${openPositionsCount} open position(s) — flatten before promoting`,
+    },
+    {
+      id: "kyc",
+      label: needsFundedKyc ? "KYC verified for Funded promotion" : "KYC status checked",
+      passed: !needsFundedKyc || kycVerified,
+      detail: kycVerified ? "Identity verified" : "Pending KYC approval before live funding",
+    },
+    {
+      id: "consistency",
+      label: "Consistency & drawdown hygiene check",
+      passed: consistencyOk,
+      detail: `Max DD used ${ev.drawdownUsedPct}% (threshold ≤ 6.5%)`,
+    },
+    {
+      id: "min-days",
+      label: "Minimum trading days satisfied",
+      passed: minDaysMet,
+      detail: `${ev.daysTraded} / ${ev.minDays} required days`,
+    },
+    {
+      id: "breaches",
+      label: "0 open risk breaches",
+      passed: openBreachesCount === 0,
+      detail: openBreachesCount === 0 ? "Clean breach ledger" : `${openBreachesCount} open breach(es) unresolved`,
+    },
+  ];
+  const failedChecks = preflightItems.filter((i) => !i.passed).length;
+
   return (
     <div className="flex flex-wrap items-center gap-1">
-      <Button
-        size="sm"
-        onClick={() => {
-          decideEvaluation(ev.id, "approved");
-          toast({
-            title: "Evaluation approved",
-            description: `${ev.traderName} — ${ev.challengeName} ${ev.phase} approved.`,
-          });
+      <AlertDialog
+        open={approveOpen}
+        onOpenChange={(open) => {
+          setApproveOpen(open);
+          if (!open) setChecklistAck(false);
         }}
       >
-        Approve
-      </Button>
+        <AlertDialogTrigger asChild>
+          <Button
+            size="sm"
+            disabled={!canDecide}
+            title={canDecide ? "Run pre-flight promotion checklist & approve" : "Requires challenge.update permission"}
+          >
+            Approve
+          </Button>
+        </AlertDialogTrigger>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Pre-Flight Promotion Checklist</AlertDialogTitle>
+            <AlertDialogDescription>
+              Verify promotion gates for {ev.traderName} ({ev.accountLogin} · {ev.challengeName} {ev.phase}).
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <div className="space-y-2 text-xs">
+            {preflightItems.map((item) => (
+              <div
+                key={item.id}
+                className={cn(
+                  "flex items-start justify-between gap-2 rounded-md border p-2.5",
+                  item.passed
+                    ? "border-emerald-500/30 bg-emerald-500/5"
+                    : "border-amber-500/40 bg-amber-500/10",
+                )}
+              >
+                <div>
+                  <p className="font-medium text-foreground">{item.label}</p>
+                  <p className="text-[11px] text-muted-foreground">{item.detail}</p>
+                </div>
+                {item.passed ? (
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                ) : (
+                  <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" />
+                )}
+              </div>
+            ))}
+            <label className="flex items-start gap-2 rounded-md border bg-muted/30 p-2.5 text-xs font-medium">
+              <Checkbox
+                checked={checklistAck}
+                onCheckedChange={(v) => setChecklistAck(v === true)}
+                className="mt-0.5"
+              />
+              <span>
+                {failedChecks === 0
+                  ? "I confirm all 5 pre-flight checks passed and authorize phase promotion."
+                  : `I have reviewed the ${failedChecks} warning(s) above and authorize promotion with operator sign-off.`}
+              </span>
+            </label>
+          </div>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={!checklistAck || !canDecide}
+              onClick={() => {
+                decideEvaluation(
+                  ev.id,
+                  "approved",
+                  failedChecks === 0
+                    ? "Pre-flight promotion checklist verified (5/5 passed)."
+                    : `Approved with ${failedChecks} pre-flight warning(s) acknowledged by ${user?.name ?? "operator"}.`,
+                );
+                toast({
+                  title: "Evaluation approved",
+                  description: `${ev.traderName} — ${ev.challengeName} ${ev.phase} promoted.`,
+                });
+                setChecklistAck(false);
+              }}
+            >
+              Confirm Promotion
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {/* §24 Destructive Actions — reject notifies the trader and blocks
           funding; reason is captured for the audit trail. */}
@@ -122,7 +298,13 @@ export function EvaluationRowActions({ ev }: { ev: Evaluation }) {
         }}
       >
         <AlertDialogTrigger asChild>
-          <Button size="sm" variant="ghost" className="text-rose-600 hover:text-rose-700">
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={!canDecide}
+            title={canDecide ? undefined : "Requires challenge.update permission"}
+            className="text-rose-600 hover:text-rose-700"
+          >
             Reject
           </Button>
         </AlertDialogTrigger>
@@ -184,7 +366,12 @@ export function EvaluationRowActions({ ev }: { ev: Evaluation }) {
         }}
       >
         <AlertDialogTrigger asChild>
-          <Button size="sm" variant="outline">
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={!canDecide}
+            title={canDecide ? undefined : "Requires challenge.update permission"}
+          >
             <Scale className="mr-1 h-3 w-3" /> Override
           </Button>
         </AlertDialogTrigger>
@@ -275,8 +462,24 @@ export function EvaluationQueuePage() {
   // per-row buttons already inherit queue access via evaluation.read).
   const canDecide = hasPermission(user, "challenge.update");
   const [selected, setSelected] = useState<string[]>([]);
+  const [claimedBy, setClaimedBy] = useState<Record<string, string>>({});
   const [bulkRejectOpen, setBulkRejectOpen] = useState(false);
   const [bulkRejectReason, setBulkRejectReason] = useState("");
+  const operatorName = user?.name ?? "Operator";
+
+  const toggleClaim = (evalId: string) => {
+    setClaimedBy((prev) => {
+      const next = { ...prev };
+      if (next[evalId] === operatorName) {
+        delete next[evalId];
+        toast({ title: "Evaluation released", description: `${evalId} returned to the shared desk queue.` });
+      } else {
+        next[evalId] = operatorName;
+        toast({ title: "Evaluation claimed", description: `${evalId} assigned to ${operatorName}.` });
+      }
+      return next;
+    });
+  };
   const actionable = selected
     .map((id) => evaluations.find((e) => e.id === id))
     .filter((e): e is Evaluation => !!e && e.status === "pending");
@@ -381,18 +584,54 @@ export function EvaluationQueuePage() {
     },
     {
       key: "requested",
-      header: "Requested",
-      cell: (ev) => (
-        <span className="text-xs text-muted-foreground">
-          {new Date(ev.requestedAt).toLocaleString("en-US", {
-            month: "short",
-            day: "numeric",
-            hour: "2-digit",
-            minute: "2-digit",
-          })}
-        </span>
-      ),
+      header: "Requested / SLA",
+      cell: (ev) => {
+        const sla = getEvaluationSlaBadge(ev.requestedAt);
+        return (
+          <div className="space-y-1">
+            <span className="block text-xs text-muted-foreground">
+              {new Date(ev.requestedAt).toLocaleString("en-US", {
+                month: "short",
+                day: "numeric",
+                hour: "2-digit",
+                minute: "2-digit",
+              })}
+            </span>
+            {ev.status === "pending" ? (
+              <Badge variant="outline" className={cn("text-[10px] font-medium", sla.toneClass)}>
+                {sla.label}
+              </Badge>
+            ) : null}
+          </div>
+        );
+      },
       sortValue: (ev) => ev.requestedAt,
+    },
+    {
+      key: "reviewer",
+      header: "Reviewer",
+      cell: (ev) => {
+        const owner = claimedBy[ev.id];
+        return (
+          <div onClick={(e) => e.stopPropagation()}>
+            {ev.status === "pending" ? (
+              <Button
+                size="sm"
+                variant={owner ? "secondary" : "outline"}
+                className="h-7 gap-1 px-2 text-[11px]"
+                disabled={!canDecide}
+                onClick={() => toggleClaim(ev.id)}
+              >
+                <UserCheck className="h-3 w-3" />
+                {owner ? owner.split(" ")[0] : "Claim"}
+              </Button>
+            ) : (
+              <span className="text-xs text-muted-foreground">{owner ?? "Reviewed"}</span>
+            )}
+          </div>
+        );
+      },
+      sortValue: (ev) => claimedBy[ev.id] ?? "",
     },
     {
       key: "status",

@@ -12,7 +12,7 @@
  */
 
 import { useMemo, useState } from "react";
-import { emitLifecycle } from "@pfaas/lifecycle";
+import { emitLifecycle, useLifecycleLog } from "@pfaas/lifecycle";
 import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
 import { DataTable, type Column } from "@/components/platform/data-table";
 import { Button } from "@/components/ui/button";
@@ -20,6 +20,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Dialog,
@@ -31,9 +32,10 @@ import {
 } from "@/components/ui/dialog";
 import { formatCurrency } from "@/components/platform/status";
 import { toast } from "@/hooks/use-toast";
-import { recordAudit } from "@/lib/audit";
+import { getSessionAudit, recordAudit } from "@/lib/audit";
 import {
   getTenantAccounts,
+  getTenantPositions,
   getTenantTraders,
 } from "@/lib/platform/mock-data";
 import {
@@ -67,6 +69,8 @@ const PHASE_BADGE: Record<string, string> = {
     "bg-rose-50/40 text-rose-700 border-rose-200 dark:bg-rose-900/20 dark:text-rose-400 dark:border-rose-700",
 };
 
+const MAX_SCALING_ALLOCATION_USD = 400_000;
+
 interface ScalingCandidate {
   accountId: string;
   login: string;
@@ -77,8 +81,12 @@ interface ScalingCandidate {
   currentSplit: number;
   proposedSplit: number;
   profitPct: number;
-  payoutsCompleted: number;
+  tradingDays: number;
+  openPositions: number;
+  milestoneName: string;
+  atCap: boolean;
   status: "eligible" | "approved" | "deferred" | "declined";
+  decisionReason?: string;
 }
 
 export function ScalingPlanPage() {
@@ -133,32 +141,80 @@ export function ScalingPlanPage() {
     });
   }, [scalingVersion, tid, tradersById]);
 
-  // Scaling-Up Approval Queue decisions keyed by accountId
-  const [queueDecisions, setQueueDecisions] = useState<
-    Record<string, "approved" | "deferred" | "declined">
+  // Scaling-Up Approval Queue decisions persisted via lifecycle log + session audit
+  const lifecycleEvents = useLifecycleLog();
+  const [localDecisions, setLocalDecisions] = useState<
+    Record<string, { decision: "approved" | "deferred" | "declined"; reason?: string }>
   >({});
+  const [reasonModal, setReasonModal] = useState<{
+    candidate: ScalingCandidate;
+    decision: "deferred" | "declined";
+  } | null>(null);
+  const [decisionReason, setDecisionReason] = useState("");
 
+  const persistedDecisions = useMemo(() => {
+    const map: Record<string, { decision: "approved" | "deferred" | "declined"; reason?: string }> = {};
+    for (const ev of lifecycleEvents) {
+      if (ev.name === "scaling.milestone-reached" && ev.entity.kind === "account") {
+        map[ev.entity.id] = { decision: "approved" };
+      }
+    }
+    for (const a of getSessionAudit()) {
+      if (a.entity === "scaling-plan" && a.entityId) {
+        if (a.action.includes("Approved")) map[a.entityId] = { decision: "approved", reason: a.summary };
+        else if (a.action.includes("Deferred")) map[a.entityId] = { decision: "deferred", reason: a.summary };
+        else if (a.action.includes("Declined")) map[a.entityId] = { decision: "declined", reason: a.summary };
+      }
+    }
+    return { ...map, ...localDecisions };
+  }, [lifecycleEvents, localDecisions]);
+
+  const accountsById = useMemo(
+    () => new Map(getTenantAccounts(tid).map((a) => [a.id, a])),
+    [tid],
+  );
+  const positions = useMemo(() => getTenantPositions(tid), [tid]);
+
+  // Derive scale-up candidates directly from real progressRows vs configured milestones
   const candidates = useMemo<ScalingCandidate[]>(() => {
-    const accounts = getTenantAccounts(tid).filter((a) => a.status === "active").slice(0, 8);
-    return accounts.map((acc, idx) => {
-      const tr = tradersById.get(acc.traderId);
-      const currentSize = acc.balance >= 150_000 ? 200_000 : acc.balance >= 75_000 ? 100_000 : 50_000;
-      const currentSplit = idx % 3 === 0 ? 85 : 80;
-      return {
-        accountId: acc.id,
-        login: acc.login,
-        traderId: acc.traderId,
-        traderName: tr?.name ?? `Trader ${idx + 1}`,
-        currentSize,
-        proposedSize: Math.round(currentSize * 1.25),
-        currentSplit,
-        proposedSplit: Math.min(90, currentSplit + 5),
-        profitPct: Number((10.4 + (idx % 5) * 1.8).toFixed(1)),
-        payoutsCompleted: 2 + (idx % 3),
-        status: queueDecisions[acc.id] ?? "eligible",
-      };
-    });
-  }, [tid, tradersById, queueDecisions]);
+    const sortedMilestones = [...milestones].sort((a, b) => a.profitTargetPct - b.profitTargetPct);
+    return progressRows
+      .filter((r) => r.currentPhase !== "blocked" && r.totalBreaches === 0)
+      .map((r) => {
+        const acc = accountsById.get(r.accountId);
+        const nextMilestone =
+          sortedMilestones[Math.min(r.currentMilestoneIndex, Math.max(0, sortedMilestones.length - 1))];
+        const currentSize = r.currentAccountSize;
+        const rawTargetSize = nextMilestone?.newAccountSize
+          ? Math.max(nextMilestone.newAccountSize, Math.round(currentSize * 1.25))
+          : Math.round(currentSize * 1.25);
+        const proposedSize = Math.min(MAX_SCALING_ALLOCATION_USD, rawTargetSize);
+        const atCap = currentSize >= MAX_SCALING_ALLOCATION_USD;
+        const proposedSplit = Math.min(
+          95,
+          nextMilestone?.newProfitSplitPct ?? Math.min(90, r.currentProfitSplitPct + 5),
+        );
+        const openPositions = positions.filter((p) => p.accountId === r.accountId).length;
+        const saved = persistedDecisions[r.accountId];
+        return {
+          accountId: r.accountId,
+          login: acc?.login ?? r.accountId,
+          traderId: r.traderId ?? acc?.traderId ?? "",
+          traderName: r.traderName ?? acc?.traderName ?? r.accountId,
+          currentSize,
+          proposedSize,
+          currentSplit: r.currentProfitSplitPct,
+          proposedSplit,
+          profitPct: r.currentProfitPct,
+          tradingDays: r.tradingDays,
+          openPositions,
+          milestoneName: nextMilestone?.name ?? `Tier ${r.currentMilestoneIndex + 1}`,
+          atCap,
+          status: saved?.decision ?? "eligible",
+          decisionReason: saved?.reason,
+        };
+      });
+  }, [progressRows, milestones, accountsById, positions, persistedDecisions]);
 
   // Milestone Create / Edit Modal
   const [modalOpen, setModalOpen] = useState(false);
@@ -220,8 +276,40 @@ export function ScalingPlanPage() {
   const handleQueueDecision = (
     c: ScalingCandidate,
     decision: "approved" | "deferred" | "declined",
+    reason?: string,
   ) => {
-    setQueueDecisions((prev) => ({ ...prev, [c.accountId]: decision }));
+    if (decision === "approved") {
+      if (c.atCap) {
+        toast({
+          title: "Maximum allocation cap reached",
+          description: `${c.traderName} (${c.login}) is already at the ${formatCurrency(MAX_SCALING_ALLOCATION_USD, currency)} maximum firm allocation.`,
+          variant: "destructive",
+        });
+        return;
+      }
+      if (c.openPositions > 0) {
+        toast({
+          title: "Flat-position guardrail blocked scale-up",
+          description: `${c.login} has ${c.openPositions} open position(s). Flatten book before resizing capital allocation.`,
+          variant: "destructive",
+        });
+        return;
+      }
+    }
+    const trimmedReason = reason?.trim();
+    if ((decision === "deferred" || decision === "declined") && (!trimmedReason || trimmedReason.length < 5)) {
+      toast({
+        title: "Reason required",
+        description: "Provide an audit reason (minimum 5 characters) when deferring or declining a scale-up.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setLocalDecisions((prev) => ({
+      ...prev,
+      [c.accountId]: { decision, reason: trimmedReason },
+    }));
     recordAudit({
       action:
         decision === "approved"
@@ -231,7 +319,7 @@ export function ScalingPlanPage() {
             : "Declined scaling-up upgrade",
       entity: "scaling-plan",
       entityId: c.accountId,
-      summary: `${c.traderName} (${c.login}): ${decision} — ${formatCurrency(c.currentSize, currency)} → ${formatCurrency(c.proposedSize, currency)} (${c.currentSplit}% → ${c.proposedSplit}% split).`,
+      summary: `${c.traderName} (${c.login}): ${decision} — ${formatCurrency(c.currentSize, currency)} → ${formatCurrency(c.proposedSize, currency)} (${c.currentSplit}% → ${c.proposedSplit}% split)${trimmedReason ? ` · Reason: ${trimmedReason}` : ""}`,
       severity: decision === "declined" ? "warning" : "info",
       module: "challenges",
     });
@@ -264,7 +352,7 @@ export function ScalingPlanPage() {
       description: `${c.traderName} (${c.login}) ${
         decision === "approved"
           ? `upgraded to ${formatCurrency(c.proposedSize, currency)} @ ${c.proposedSplit}% split.`
-          : `marked ${decision}.`
+          : `marked ${decision} (${trimmedReason}).`
       }`,
       variant: decision === "declined" ? "destructive" : "default",
     });
@@ -476,12 +564,25 @@ export function ScalingPlanPage() {
                         >
                           {c.status}
                         </Badge>
+                        <Badge variant="outline" className="text-[10px]">
+                          {c.milestoneName}
+                        </Badge>
+                        {c.openPositions > 0 ? (
+                          <Badge variant="destructive" className="text-[10px]">
+                            {c.openPositions} open pos
+                          </Badge>
+                        ) : null}
+                        {c.atCap ? (
+                          <Badge variant="secondary" className="text-[10px]">
+                            $400K cap reached
+                          </Badge>
+                        ) : null}
                       </div>
                       <p className="text-xs text-muted-foreground">
                         Net Profit <strong className="text-emerald-600 dark:text-emerald-400">+{c.profitPct}%</strong> ·{" "}
-                        {c.payoutsCompleted} paid cycles · Allocation{" "}
+                        {c.tradingDays} trading days · Allocation{" "}
                         <strong className="text-foreground">
-                          {formatCurrency(c.currentSize, currency)} → {formatCurrency(c.proposedSize, currency)} (+25%)
+                          {formatCurrency(c.currentSize, currency)} → {formatCurrency(c.proposedSize, currency)}
                         </strong>{" "}
                         · Split{" "}
                         <strong className="text-foreground">
@@ -493,18 +594,28 @@ export function ScalingPlanPage() {
                       <Button
                         size="sm"
                         className="h-8 text-xs"
-                        disabled={c.status === "approved"}
+                        disabled={c.status === "approved" || c.atCap || c.openPositions > 0}
+                        title={
+                          c.openPositions > 0
+                            ? "Flatten open positions before scaling"
+                            : c.atCap
+                              ? "Max $400K allocation cap reached"
+                              : undefined
+                        }
                         onClick={() => handleQueueDecision(c, "approved")}
                       >
                         <CheckCircle2 className="mr-1 h-3.5 w-3.5" />
-                        Approve (+25% &amp; {c.proposedSplit}%)
+                        Approve ({formatCurrency(c.proposedSize, currency)} · {c.proposedSplit}%)
                       </Button>
                       <Button
                         size="sm"
                         variant="outline"
                         className="h-8 text-xs"
                         disabled={c.status !== "eligible"}
-                        onClick={() => handleQueueDecision(c, "deferred")}
+                        onClick={() => {
+                          setDecisionReason("");
+                          setReasonModal({ candidate: c, decision: "deferred" });
+                        }}
                       >
                         Defer
                       </Button>
@@ -513,7 +624,10 @@ export function ScalingPlanPage() {
                         variant="ghost"
                         className="h-8 text-xs text-rose-600 hover:text-rose-700"
                         disabled={c.status !== "eligible"}
-                        onClick={() => handleQueueDecision(c, "declined")}
+                        onClick={() => {
+                          setDecisionReason("");
+                          setReasonModal({ candidate: c, decision: "declined" });
+                        }}
                       >
                         <XCircle className="mr-1 h-3.5 w-3.5" /> Decline
                       </Button>
@@ -551,6 +665,48 @@ export function ScalingPlanPage() {
           </TabsContent>
         </Tabs>
       </PageContent>
+
+      {/* Mandatory Reason Dialog for Defer / Decline */}
+      <Dialog open={!!reasonModal} onOpenChange={(o) => !o && setReasonModal(null)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="capitalize">
+              {reasonModal?.decision === "declined" ? "Decline" : "Defer"} Scale-Up — {reasonModal?.candidate.traderName}
+            </DialogTitle>
+            <DialogDescription>
+              Provide a mandatory risk/compliance rationale (minimum 5 characters) for{" "}
+              {reasonModal?.candidate.login}. Logged to the immutable audit trail.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-1.5">
+            <Label htmlFor="scale-decision-reason" className="text-xs">Mandatory Reason</Label>
+            <Textarea
+              id="scale-decision-reason"
+              rows={3}
+              value={decisionReason}
+              onChange={(e) => setDecisionReason(e.target.value)}
+              placeholder="e.g. Consistency score under review / pending recent payout cycle audit"
+              className="text-xs"
+            />
+          </div>
+          <DialogFooter>
+            <Button variant="outline" size="sm" onClick={() => setReasonModal(null)}>Cancel</Button>
+            <Button
+              size="sm"
+              variant={reasonModal?.decision === "declined" ? "destructive" : "default"}
+              disabled={decisionReason.trim().length < 5}
+              onClick={() => {
+                if (!reasonModal) return;
+                handleQueueDecision(reasonModal.candidate, reasonModal.decision, decisionReason);
+                setReasonModal(null);
+                setDecisionReason("");
+              }}
+            >
+              Confirm {reasonModal?.decision === "declined" ? "Decline" : "Defer"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Create / Edit Milestone Modal */}
       <Dialog open={modalOpen} onOpenChange={setModalOpen}>

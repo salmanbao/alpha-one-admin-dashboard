@@ -16,7 +16,6 @@ import { useMemo, useSyncExternalStore, type ComponentType } from "react";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { resolveTermsInString } from "@/lib/platform/terminology";
 import { Card, CardContent, CardHeader } from "@pfaas/ui/card";
-import { Button } from "@pfaas/ui/button";
 import { Badge } from "@pfaas/ui/badge";
 import {
   AlertCircle,
@@ -29,9 +28,9 @@ import {
   Users,
   FileCheck,
   CheckCircle2,
-  ArrowRight,
-  History,
   Radio,
+  Server,
+  ClipboardCheck,
 } from "lucide-react";
 import { cn } from "@pfaas/ui/cn";
 import {
@@ -41,7 +40,6 @@ import {
   getTenantTickets,
   getTenantAiInsights,
   getTenantTraders,
-  getTenantAccounts,
   getTenantAudit,
   getUserEvents,
   getTenantChallenges,
@@ -52,11 +50,18 @@ import {
 } from "@/lib/platform/mock-data";
 import {
   formatCurrencyValue,
+  getCrossAppEventsForTenant,
   getCrossAppEventsVersion,
   readCrossAppEvents,
   subscribeCrossAppEvents,
   type CrossAppEventRecord,
 } from "@pfaas/platform-core";
+import { effectivePayoutStatus, usePayoutVersion } from "@/modules/payouts/payout-store";
+import { effectiveBreachStatus, useBreachVersion } from "@/modules/risk/breach-store";
+import { effectiveKycStatus, useKycVersion } from "@/modules/kyc/kyc-store";
+import { getEvaluations, useEvaluationVersion } from "@/modules/trading/evaluation-store";
+import { useAccountInterventionsVersion } from "@/lib/account-interventions-store";
+import { getBridgeServers } from "@/modules/trading/pages/bridge-infrastructure-pages";
 
 function resolveCrossAppNavigation(ev: CrossAppEventRecord): { view: string; label: string } {
   const labelByView: Record<string, string> = {
@@ -110,6 +115,11 @@ interface AttentionGroup {
 export function AttentionCenter() {
   const { runtime, navigate, tenant, user } = usePlatform();
   const tid = runtime.tenant?.id ?? "platform";
+  usePayoutVersion();
+  useBreachVersion();
+  useKycVersion();
+  useEvaluationVersion();
+  useAccountInterventionsVersion();
   // Round 7: when the operator is a trader, render their PERSONAL
   // attention items (their pending withdrawals, their open breaches,
   // their KYC status, their support tickets) instead of admin-grade
@@ -123,12 +133,13 @@ export function AttentionCenter() {
   );
   const crossAppEvents = useMemo<CrossAppEventRecord[]>(() => {
     void crossAppVersion;
-    return trader ? [] : readCrossAppEvents();
-  }, [crossAppVersion, trader]);
+    return trader ? [] : getCrossAppEventsForTenant(readCrossAppEvents(), tid);
+  }, [crossAppVersion, tid, trader]);
 
+  const currency = tenant.currency ?? "USD";
   const groups = trader
-    ? buildTraderAttentionGroups(trader.id, tid, runtime.enabledModules, tenant.currency ?? "USD")
-    : buildAttentionGroups(tid, runtime.enabledModules);
+    ? buildTraderAttentionGroups(trader.id, trader.name, tid, runtime.enabledModules, currency)
+    : buildAttentionGroups(tid, runtime.enabledModules, user.permissions, currency);
 
   if (crossAppEvents.length === 0 && groups.every((g) => g.items.length === 0)) {
     return (
@@ -292,22 +303,28 @@ const toneConfig = {
   },
 };
 
-function buildAttentionGroups(tid: string, enabledModules: string[]): AttentionGroup[] {
+function buildAttentionGroups(
+  tid: string,
+  enabledModules: string[],
+  permissions: string[],
+  currency: string,
+): AttentionGroup[] {
   const has = (id: string) => enabledModules.includes(id);
+  const can = (permission: string) => permissions.includes(permission);
 
   const actionItems: AttentionItem[] = [];
   const warningItems: AttentionItem[] = [];
   const infoItems: AttentionItem[] = [];
 
   // Action Required: pending payouts
-  if (has("payouts")) {
-    const pending = getTenantPayouts(tid).filter((p) => p.status === "pending");
+  if (has("payouts") && can("payout.approve")) {
+    const pending = getTenantPayouts(tid).filter((p) => effectivePayoutStatus(p) === "pending");
     if (pending.length > 0) {
       const totalAmount = pending.reduce((s, p) => s + p.amount, 0);
       actionItems.push({
         id: "pending-payouts",
         title: "Payout approvals waiting",
-        detail: `${pending.length} requests totaling ${formatCurrencyValue(totalAmount, "USD")}`,
+        detail: `${pending.length} requests totaling ${formatCurrencyValue(totalAmount, currency)}`,
         count: pending.length,
         icon: Wallet,
         navigateTo: "payouts-pending",
@@ -317,8 +334,11 @@ function buildAttentionGroups(tid: string, enabledModules: string[]): AttentionG
   }
 
   // Action Required: KYC reviews
-  if (has("kyc")) {
-    const reviewKyc = getTenantKyc(tid).filter((k) => k.status === "review" || k.status === "pending");
+  if (has("kyc") && can("kyc.approve")) {
+    const reviewKyc = getTenantKyc(tid).filter((k) => {
+      const status = effectiveKycStatus(k);
+      return status === "review" || status === "pending";
+    });
     if (reviewKyc.length > 0) {
       actionItems.push({
         id: "kyc-reviews",
@@ -333,7 +353,7 @@ function buildAttentionGroups(tid: string, enabledModules: string[]): AttentionG
   }
 
   // Action Required: urgent support tickets
-  if (has("support")) {
+  if (has("support") && can("support.configure")) {
     const urgent = getTenantTickets(tid).filter((t) => t.priority === "urgent" && t.status === "open");
     if (urgent.length > 0) {
       actionItems.push({
@@ -348,16 +368,34 @@ function buildAttentionGroups(tid: string, enabledModules: string[]): AttentionG
     }
   }
 
-  // Warnings: open breaches
-  if (has("risk")) {
-    const openBreaches = getTenantBreaches(tid).filter((b) => b.status === "open");
-    if (openBreaches.length > 0) {
-      const critical = openBreaches.filter((b) => b.severity === "critical").length;
+  // Action Required / Warnings: open breaches (deduplicated so critical breaches
+  // aren't double-counted in both Action Required and Warnings).
+  const hasRiskConfigure = has("risk") && can("risk.configure");
+  if (has("risk") && (can("breach.read") || hasRiskConfigure)) {
+    const openBreaches = getTenantBreaches(tid).filter((b) => effectiveBreachStatus(b) === "open");
+    const criticalBreaches = openBreaches.filter((b) => b.severity === "critical");
+    const nonCriticalBreaches = openBreaches.filter((b) => b.severity !== "critical");
+
+    if (hasRiskConfigure && criticalBreaches.length > 0) {
+      actionItems.push({
+        id: "risk-at-risk-accounts",
+        title: "Critical risk breaches need triage",
+        detail: `${criticalBreaches.length} account${criticalBreaches.length === 1 ? "" : "s"} breached critical rules — review before payout cycle`,
+        count: criticalBreaches.length,
+        icon: ShieldAlert,
+        navigateTo: "breaches",
+        navigateLabel: "Triage breaches",
+      });
+    }
+
+    const warningBreaches = hasRiskConfigure ? nonCriticalBreaches : openBreaches;
+    if (can("breach.read") && warningBreaches.length > 0) {
+      const critLabel = !hasRiskConfigure && criticalBreaches.length > 0 ? ` (${criticalBreaches.length} critical)` : "";
       warningItems.push({
         id: "open-breaches",
-        title: "Open breaches",
-        detail: `${openBreaches.length} accounts breached (${critical} critical)`,
-        count: openBreaches.length,
+        title: hasRiskConfigure ? "Non-critical open breaches" : "Open breaches",
+        detail: `${warningBreaches.length} open breach${warningBreaches.length === 1 ? "" : "es"}${critLabel} awaiting review`,
+        count: warningBreaches.length,
         icon: ShieldAlert,
         navigateTo: "breaches",
         navigateLabel: "Investigate",
@@ -365,8 +403,45 @@ function buildAttentionGroups(tid: string, enabledModules: string[]): AttentionG
     }
   }
 
+  // Action Required / Warnings: Degraded or offline bridge servers
+  if (has("trading") && (can("account.read") || can("trading.read") || can("risk.read"))) {
+    const unhealthyBridges = getBridgeServers().filter((s) => s.status !== "online");
+    if (unhealthyBridges.length > 0) {
+      const offline = unhealthyBridges.filter((s) => s.status === "offline");
+      const targetBucket = offline.length > 0 ? actionItems : warningItems;
+      targetBucket.push({
+        id: "degraded-bridge-servers",
+        title: offline.length > 0 ? "Bridge server offline" : "Degraded trading bridge",
+        detail: `${unhealthyBridges.map((s) => `${s.name} (${s.status})`).slice(0, 2).join(", ")}${unhealthyBridges.length > 2 ? ` +${unhealthyBridges.length - 2}` : ""}`,
+        count: unhealthyBridges.length,
+        icon: Server,
+        navigateTo: "server-catalog",
+        navigateLabel: "Inspect bridges",
+      });
+    }
+  }
+
+  // Action Required / Warnings: Overdue evaluations awaiting promotion decision (> 24h)
+  if ((has("trading") || has("challenges")) && (can("evaluation.read") || can("challenge.read") || can("challenge.update"))) {
+    const evalCutoff = Date.now() - 24 * 60 * 60 * 1000;
+    const overdueEvals = getEvaluations().filter(
+      (e) => e.status === "pending" && new Date(e.requestedAt).getTime() < evalCutoff,
+    );
+    if (overdueEvals.length > 0) {
+      actionItems.push({
+        id: "overdue-evaluations",
+        title: "Overdue evaluations awaiting review",
+        detail: `${overdueEvals.length} evaluation${overdueEvals.length === 1 ? "" : "s"} waiting >24h for pass/fail decision`,
+        count: overdueEvals.length,
+        icon: ClipboardCheck,
+        navigateTo: "evaluation-queue",
+        navigateLabel: "Review queue",
+      });
+    }
+  }
+
   // Warnings: accounts near breach (traders with status breached or suspended)
-  if (has("trading")) {
+  if (has("trading") && can("trader.read")) {
     const atRisk = getTenantTraders(tid).filter((t) => t.status === "breached" || t.status === "suspended");
     if (atRisk.length > 0) {
       warningItems.push({
@@ -382,8 +457,11 @@ function buildAttentionGroups(tid: string, enabledModules: string[]): AttentionG
   }
 
   // Warnings: high-risk KYC
-  if (has("kyc")) {
-    const highRisk = getTenantKyc(tid).filter((k) => k.riskLevel === "high");
+  if (has("kyc") && can("kyc.read")) {
+    const highRisk = getTenantKyc(tid).filter((k) => {
+      const status = effectiveKycStatus(k);
+      return k.riskLevel === "high" && (status === "pending" || status === "review");
+    });
     if (highRisk.length > 0) {
       warningItems.push({
         id: "high-risk-kyc",
@@ -398,7 +476,7 @@ function buildAttentionGroups(tid: string, enabledModules: string[]): AttentionG
   }
 
   // Information: AI insights
-  if (has("ai")) {
+  if (has("ai") && can("ai.read")) {
     const insights = getTenantAiInsights(tid);
     if (insights.length > 0) {
       const opportunities = insights.filter((i) => i.severity === "opportunity");
@@ -417,7 +495,7 @@ function buildAttentionGroups(tid: string, enabledModules: string[]): AttentionG
   }
 
   // Information: funded traders milestone
-  if (has("challenges")) {
+  if (has("challenges") && (can("challenge.read") || can("evaluation.read"))) {
     const funded = getTenantTraders(tid).filter((t) => t.challengePhase === "funded").length;
     if (funded > 0 && funded % 5 === 0) {
       infoItems.push({
@@ -435,7 +513,7 @@ function buildAttentionGroups(tid: string, enabledModules: string[]): AttentionG
   // Critical entries in the audit log flag actions that broke policy or
   // compliance (e.g. forced KYC approval, manual payout override). Zero
   // critical entries → return null (don't show a 0-count alert, §11).
-  if (has("audit")) {
+  if (has("audit") && can("audit.read")) {
     const critical = getTenantAudit(tid).filter((a) => a.severity === "critical");
     if (critical.length > 0) {
       actionItems.push({
@@ -450,35 +528,14 @@ function buildAttentionGroups(tid: string, enabledModules: string[]): AttentionG
     }
   }
 
-  // Action Required: at-risk accounts with open critical breaches.
-  // Distinct from the "Open breaches" warning card above — this surfaces
-  // only the accounts that breached a CRITICAL-severity rule, which the
-  // operator must triage before payout-cycle. Suppress when count is 0.
-  if (has("risk")) {
-    const atRiskCritical = getTenantBreaches(tid).filter(
-      (b) => b.status === "open" && b.severity === "critical",
-    );
-    if (atRiskCritical.length > 0) {
-      actionItems.push({
-        id: "risk-at-risk-accounts",
-        title: "At-risk accounts need review",
-        detail: `${atRiskCritical.length} accounts have open critical breaches requiring triage`,
-        count: atRiskCritical.length,
-        icon: ShieldAlert,
-        navigateTo: "risk",
-        navigateLabel: "Review risk",
-      });
-    }
-  }
-
   // Action Required: payouts stuck in approval for more than 24h.
   // Distinct signal from the "Payout approvals waiting" total — surfaces
   // aging requests that breach the operator's processing SLA. Suppress
   // when count is 0 (§11 — never show 0-count cards).
-  if (has("payouts")) {
+  if (has("payouts") && can("payout.approve")) {
     const cutoff = Date.now() - 24 * 60 * 60 * 1000;
     const stuck = getTenantPayouts(tid).filter(
-      (p) => p.status === "pending" && new Date(p.createdAt).getTime() < cutoff,
+      (p) => effectivePayoutStatus(p) === "pending" && new Date(p.createdAt).getTime() < cutoff,
     );
     if (stuck.length > 0) {
       actionItems.push({
@@ -497,7 +554,7 @@ function buildAttentionGroups(tid: string, enabledModules: string[]): AttentionG
   // The UserEvent stream may carry `LOGIN` events but no explicit
   // `LOGIN_FAILED` type — in that case the count is 0 and the entry is
   // suppressed (per §11 — never show 0-count warning cards).
-  if (has("audit")) {
+  if (has("audit") && can("audit.read")) {
     const cutoff = Date.now() - 24 * 60 * 60 * 1000;
     const failed = getUserEvents(200).filter(
       (e) =>
@@ -521,7 +578,7 @@ function buildAttentionGroups(tid: string, enabledModules: string[]): AttentionG
   // Warnings: challenges failed this week.
   // Surfaces failed evaluations so operators can spot rule-tightening
   // opportunities or trader-quality dips. Suppress when count is 0 (§11).
-  if (has("challenges")) {
+  if (has("challenges") && (can("challenge.read") || can("evaluation.read"))) {
     const cutoff = Date.now() - 7 * 24 * 60 * 60 * 1000;
     const failed = getTenantChallenges(tid).filter(
       (c) => c.status === "failed" && new Date(c.createdAt).getTime() >= cutoff,
@@ -555,6 +612,7 @@ function buildAttentionGroups(tid: string, enabledModules: string[]): AttentionG
  */
 function buildTraderAttentionGroups(
   traderId: string,
+  traderName: string,
   tid: string,
   enabledModules: string[],
   currency: string,
@@ -567,7 +625,7 @@ function buildTraderAttentionGroups(
 
   // Action Required: My pending withdrawals (awaiting admin approval)
   if (has("payouts")) {
-    const pending = getTraderPayouts(traderId).filter((p) => p.status === "pending");
+    const pending = getTraderPayouts(traderId).filter((p) => effectivePayoutStatus(p) === "pending");
     if (pending.length > 0) {
       const totalAmount = pending.reduce((s, p) => s + p.amount, 0);
       actionItems.push({
@@ -582,11 +640,15 @@ function buildTraderAttentionGroups(
     }
   }
 
-  // Action Required: My urgent open support tickets
+  // Action Required: My urgent open support tickets (scoped strictly to this trader)
   if (has("support")) {
-    const myUrgent = getTenantTickets(tid).filter(
-      (t) => t.priority === "urgent" && t.status === "open",
-    );
+    const normalizedName = traderName.trim().toLowerCase();
+    const myUrgent = getTenantTickets(tid).filter((t) => {
+      if (t.priority !== "urgent" || t.status !== "open") return false;
+      const ticketTraderId = (t as { traderId?: string }).traderId;
+      if (ticketTraderId) return ticketTraderId === traderId;
+      return t.traderName.trim().toLowerCase() === normalizedName;
+    });
     if (myUrgent.length > 0) {
       actionItems.push({
         id: "my-urgent-tickets",
@@ -602,7 +664,7 @@ function buildTraderAttentionGroups(
 
   // Warnings: My open breaches
   if (has("risk")) {
-    const myBreaches = getTraderBreaches(traderId).filter((b) => b.status === "open");
+    const myBreaches = getTraderBreaches(traderId).filter((b) => effectiveBreachStatus(b) === "open");
     if (myBreaches.length > 0) {
       const critical = myBreaches.filter((b) => b.severity === "critical").length;
       warningItems.push({

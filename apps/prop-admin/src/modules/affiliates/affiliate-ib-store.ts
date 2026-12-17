@@ -448,17 +448,47 @@ export function updateSelfReferralStatus(
 ): void {
   const target = state.fraudAlerts.find((a) => a.id === alertId);
   if (!target) return;
+  // Auto-hold pending withdrawals & post clawback note when fraud is confirmed
+  const nextWithdrawals =
+    status === "confirmed_fraud"
+      ? state.withdrawals.map((w) =>
+          w.affiliateId === target.affiliateId && w.status === "pending"
+            ? {
+                ...w,
+                status: "held" as const,
+                linkedFraudAlertId: alertId,
+                decisionNote: `Auto-held due to confirmed self-referral fraud ${alertId} (clawback $${target.commissionAtRiskUsd.toLocaleString()}). ${note}`.trim(),
+                decidedAt: new Date().toISOString().slice(0, 10),
+                decidedBy: actor,
+              }
+            : w,
+        )
+      : status === "cleared"
+        ? state.withdrawals.map((w) =>
+            w.affiliateId === target.affiliateId && w.linkedFraudAlertId === alertId
+              ? { ...w, linkedFraudAlertId: undefined }
+              : w,
+          )
+        : state.withdrawals;
   state = {
     ...state,
     fraudAlerts: state.fraudAlerts.map((a) =>
       a.id === alertId ? { ...a, status, resolutionNote: note.trim() || a.resolutionNote } : a,
     ),
+    withdrawals: nextWithdrawals,
   };
   recordAudit({
-    action: "Updated self-referral fraud alert",
+    action:
+      status === "confirmed_fraud"
+        ? "Confirmed self-referral fraud & held partner withdrawals"
+        : "Updated self-referral fraud alert",
     entity: "affiliate-fraud",
     entityId: alertId,
-    summary: `${actor} marked ${alertId} (${target.affiliateName} ↔ ${target.referredTraderName}) as ${status}. ${note}`,
+    summary: `${actor} marked ${alertId} (${target.affiliateName} ↔ ${target.referredTraderName}) as ${status}${
+      status === "confirmed_fraud"
+        ? ` — clawback $${target.commissionAtRiskUsd.toLocaleString()} & pending withdrawals held`
+        : ""
+    }. ${note}`,
     severity: status === "confirmed_fraud" ? "critical" : "warning",
     module: "affiliates",
   });
