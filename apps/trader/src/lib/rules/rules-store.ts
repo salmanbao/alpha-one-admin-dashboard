@@ -11,11 +11,18 @@ export interface TraderRuleSnapshot {
   severity: string;
 }
 
+export interface TraderRuleChange {
+  field: string;
+  from: string;
+  to: string;
+}
+
 export interface TraderRuleVersion {
   id: string;
   version: number;
   programScope: string[];
   effectiveAt: string;
+  changes: TraderRuleChange[];
   notes: string;
   publishedBy: string;
   rules: TraderRuleSnapshot[];
@@ -36,6 +43,7 @@ const DEFAULT_HISTORY: TraderRuleVersion[] = [
     version: 3,
     programScope: ["*"],
     effectiveAt: "2026-09-01T00:00:00.000Z",
+    changes: [],
     notes: "Baseline 2-Step & Express funded drawdown and consistency rulebook.",
     publishedBy: "Risk Governance Desk",
     rules: [
@@ -49,6 +57,10 @@ const DEFAULT_HISTORY: TraderRuleVersion[] = [
     version: 4,
     programScope: ["2-Step Pro", "Futures Eval"],
     effectiveAt: "2026-11-15T00:00:00.000Z",
+    changes: [
+      { field: "Tier-1 News Window", from: "Not enforced", to: "±5 min (warn)" },
+      { field: "Futures Drawdown Lock", from: "Intraday trailing", to: "EOD trailing lock at origin" },
+    ],
     notes: "Added ±5 min Tier-1 news window clarification and EOD trailing drawdown lock for Futures.",
     publishedBy: "Risk Governance Desk",
     rules: [
@@ -72,6 +84,15 @@ let cachedRaw: string | null = "__UNINIT__";
 let cachedState: TraderRulesState = SERVER_STATE;
 let storageBound = false;
 
+export function normalizeTraderRuleVersion(
+  version: Omit<TraderRuleVersion, "changes"> & { changes?: TraderRuleChange[] },
+): TraderRuleVersion {
+  return {
+    ...version,
+    changes: Array.isArray(version.changes) ? version.changes : [],
+  };
+}
+
 function readState(): TraderRulesState {
   if (typeof window === "undefined") return SERVER_STATE;
   try {
@@ -82,9 +103,9 @@ function readState(): TraderRulesState {
       cachedState = SERVER_STATE;
       return cachedState;
     }
-    const parsed = JSON.parse(raw) as { versions?: TraderRuleVersion[] };
+    const parsed = JSON.parse(raw) as { versions?: Array<Omit<TraderRuleVersion, "changes"> & { changes?: TraderRuleChange[] }> };
     const versions = Array.isArray(parsed?.versions) && parsed.versions.length > 0
-      ? parsed.versions
+      ? parsed.versions.map(normalizeTraderRuleVersion)
       : DEFAULT_HISTORY;
     const pinned = versions.find((v) => v.id === SERVER_STATE.pinnedVersionId) ?? versions[0];
     cachedState = {
