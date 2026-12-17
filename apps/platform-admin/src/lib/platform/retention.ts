@@ -2,7 +2,8 @@
  * Tenant retention — one truth shared by the lifecycle panel and
  * the offboarding page so the two surfaces can never disagree.
  *
- * PURGE eligibility = terminatedAt (or suspendedAt) + RETENTION_DAYS.
+ * A scheduled purge date takes precedence; otherwise eligibility is
+ * terminatedAt (or suspendedAt) + RETENTION_DAYS.
  * This file is the single source of truth; both pages import from here.
  */
 
@@ -15,6 +16,10 @@ export const RETENTION_DAYS = 90;
  * or `null` when the required anchor is absent.
  */
 export function purgeEligibleAt(t: TenantContext): Date | null {
+  if (t.purgeScheduledFor) {
+    const scheduled = new Date(t.purgeScheduledFor);
+    return Number.isNaN(scheduled.getTime()) ? null : scheduled;
+  }
   const anchor = t.terminatedAt ?? t.suspendedAt;
   if (!anchor) return null;
   const d = new Date(anchor);

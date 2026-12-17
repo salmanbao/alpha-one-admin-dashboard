@@ -130,7 +130,7 @@ The overview builds its KPI summary from enabled modules and the current tenant.
 
 **Priority:** P2.
 
-Platform Admin's overview range control updates the URL and calls `data.retry()`, but the MRR series is a fixed fixture (`JUN 24` through `MAY 25`) and the KPI delta values are constants whose labels change with the selected range. The selected range therefore does not consistently describe the data being shown. In Prop Admin, the range is passed to the summary KPI builder, but the page also describes it as dashboard-wide while recent payout/risk widgets and the dashboard grid do not receive that range.
+Platform Admin's overview range control updated the URL and called `data.retry()`, but the MRR series was a fixed fixture (`JUN 24` through `MAY 25`) and the KPI delta values were constants whose labels changed with the selected range. As of 2026-12-17, that misleading selector and the fabricated deltas have been removed; the page identifies its aggregates as a current snapshot and keeps the MRR fixture labeled as demo data. In Prop Admin, the range is passed to the summary KPI builder, but the page also describes it as dashboard-wide while recent payout/risk widgets and the dashboard grid do not receive that range.
 
 **Recommendation:** either derive each time-sensitive visualization and comparison from the selected range or scope the control and label to the exact widgets it changes. Persist and restore the chosen range from the URL; label fixed historical fixtures as illustrative demo data.
 

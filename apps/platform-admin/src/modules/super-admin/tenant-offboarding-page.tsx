@@ -135,7 +135,7 @@ export function TenantOffboardingPage() {
   const [retentionOverrides, setRetentionOverrides] = useState<Record<string, string>>(
     () => readPersistedOffboarding().retentionOverrides,
   );
-  const [purgedTenantIds, setPurgedTenantIds] = useState<Set<string>>(
+  const [purgedTenantIds] = useState<Set<string>>(
     () => new Set(readPersistedOffboarding().purgedTenantIds),
   );
 
@@ -178,7 +178,7 @@ export function TenantOffboardingPage() {
       const isPurged = purgedTenantIds.has(t.id);
       const purgeStatus: OffboardingTenantRow["purgeStatus"] = isPurged
         ? "completed"
-        : isTerminatedOrOffboarding || Boolean(t.purgeScheduledFor)
+        : Boolean(t.purgeScheduledFor)
           ? "scheduled"
           : t.status === "suspended"
             ? "blocked"
@@ -325,7 +325,7 @@ export function TenantOffboardingPage() {
           </Badge>
           {typeof r.daysUntilPurge === "number" ? (
             <div className="text-[11px] text-muted-foreground tabular-nums">
-              {r.daysUntilPurge}d left
+              {r.daysUntilPurge}d {r.purgeStatus === "scheduled" ? "until purge" : "until eligible"}
             </div>
           ) : null}
         </div>
@@ -337,7 +337,8 @@ export function TenantOffboardingPage() {
       header: "Actions",
       cell: (r) => {
         const isTerminatedOrOffboarding = r.status === "terminated" || r.status === "offboarding";
-        const isScheduledPurge = r.purgeStatus === "scheduled";
+        const canRestore =
+          isTerminatedOrOffboarding && r.purgeStatus !== "completed";
 
         return (
           <div className="flex items-center gap-1 whitespace-nowrap">
@@ -346,12 +347,18 @@ export function TenantOffboardingPage() {
                 size="sm"
                 variant="destructive"
                 className="h-7 px-2 text-xs"
+                disabled={r.retentionPeriod === "indefinite"}
+                title={
+                  r.retentionPeriod === "indefinite"
+                    ? "Indefinite retention cannot be scheduled for purge"
+                    : undefined
+                }
                 onClick={(e) => {
                   e.stopPropagation();
                   setPending({ tenantId: r.tenantId, tenant: r.tenant, action: "purge" });
                 }}
               >
-                <Trash2 className="h-3 w-3 mr-1" /> Purge
+                <Trash2 className="h-3 w-3 mr-1" /> Schedule Purge
               </Button>
             ) : (
               <Button
@@ -366,7 +373,7 @@ export function TenantOffboardingPage() {
                 <Download className="h-3 w-3 mr-1" /> Export
               </Button>
             )}
-            {isScheduledPurge ? (
+            {canRestore ? (
               <Button
                 size="sm"
                 variant="ghost"
@@ -588,23 +595,35 @@ export function TenantOffboardingPage() {
             actionKey={`tenant.${pending.action}`}
             title={
               pending.action === "purge"
-                ? `Purge — ${pending.tenant}`
+                ? `Schedule Purge — ${pending.tenant}`
                 : pending.action === "restore"
                   ? `Restore — ${pending.tenant}`
                   : `Export — ${pending.tenant}`
             }
             consequence={
               pending.action === "purge"
-                ? `Purging tenant data for ${pending.tenant} is irreversible. This permanently deletes trader records, payouts, and KYC documents.`
+                ? `Requests a two-operator purge schedule for ${pending.tenant} after ${RETENTION_PERIODS.find((policy) => policy.value === (retentionOverrides[pending.tenantId] ?? "90d"))?.label ?? "the configured retention period"}. This mock records the schedule; it does not immediately delete tenant data or run a physical deletion job.`
                 : pending.action === "restore"
                   ? `Restoring ${pending.tenant} from the retention window reinstates active trading access and clears the purge schedule.`
                   : `Exporting a data package for ${pending.tenant} generates a downloadable archive of configuration, trade history, and compliance records.`
             }
             twoOperator={pending.action === "purge"}
             requireReason={pending.action === "purge" || pending.action === "restore"}
+            approvalPayload={
+              pending.action === "purge"
+                ? {
+                    retentionDays:
+                      RETENTION_PERIODS.find(
+                        (policy) =>
+                          policy.value ===
+                          (retentionOverrides[pending.tenantId] ?? "90d"),
+                      )?.days ?? 90,
+                  }
+                : undefined
+            }
             detail={
               pending.action === "purge"
-                ? "Runbook TEN-09 · two-operator approval"
+                ? "Runbook TEN-09 · two-operator purge scheduling"
                 : pending.action === "restore"
                   ? "Reactivate grade · 2FA + reason required"
                   : "Read-only archive export"
@@ -612,11 +631,17 @@ export function TenantOffboardingPage() {
             onExecute={(reason) => {
               const target = tenantRoster.find((t) => t.id === pending.tenantId);
               if (pending.action === "purge") {
-                setPurgedTenantIds((prev) => new Set(prev).add(pending.tenantId));
+                const retentionDays =
+                  RETENTION_PERIODS.find(
+                    (policy) =>
+                      policy.value ===
+                      (retentionOverrides[pending.tenantId] ?? "90d"),
+                  )?.days ?? 90;
+                const scheduledFor = new Date(
+                  Date.now() + retentionDays * 24 * 60 * 60 * 1000,
+                ).toISOString();
                 updateTenant(pending.tenantId, {
-                  status: "terminated",
-                  terminatedAt: new Date().toISOString(),
-                  purgeScheduledFor: undefined,
+                  purgeScheduledFor: scheduledFor,
                 });
                 recordAudit({
                   actor: user?.name ?? "Console operator",
@@ -624,11 +649,11 @@ export function TenantOffboardingPage() {
                   target: pending.tenantId,
                   tenantId: pending.tenantId,
                   severity: "critical",
-                  detail: `Purge authorized for ${pending.tenant}. Reason: ${reason || "Retention expiry"}.`,
+                  detail: `Purge scheduled for ${pending.tenant} in ${retentionDays} days. Reason: ${reason || "Retention policy"}.`,
                 });
                 toast({
-                  title: "Purge executed",
-                  description: `Purge completed and audited for ${pending.tenant}.`,
+                  title: "Purge scheduled",
+                  description: `Purge for ${pending.tenant} scheduled in ${retentionDays} days.`,
                 });
               } else if (pending.action === "restore") {
                 updateTenant(pending.tenantId, {
@@ -759,7 +784,13 @@ export function TenantOffboardingPage() {
           const detailTenant = detailRow
             ? tenantRoster.find((t) => t.id === detailRow.tenantId) ?? null
             : null;
-          const canPurge = detailRow && (detailRow.status === "terminated" || detailRow.status === "offboarding") && detailRow.purgeStatus !== "completed";
+          const canRestore =
+            detailRow &&
+            (detailRow.status === "terminated" || detailRow.status === "offboarding") &&
+            detailRow.purgeStatus !== "completed";
+          const canPurge = Boolean(
+            canRestore && detailRow.retentionPeriod !== "indefinite",
+          );
           return (
             <Sheet open={detailRow !== null} onOpenChange={(o) => { if (!o) setSelectedRowId(null); }}>
               <SheetContent className="sm:max-w-lg overflow-y-auto">
@@ -784,9 +815,15 @@ export function TenantOffboardingPage() {
                           </p>
                         </div>
                         <div className="rounded-md border p-3">
-                          <p className="text-xs text-muted-foreground">Purge Countdown</p>
+                          <p className="text-xs text-muted-foreground">Purge Date / Eligibility</p>
                           <p className="font-mono text-sm mt-0.5 tabular-nums">
-                            {typeof detailRow.daysUntilPurge === "number" ? `${detailRow.daysUntilPurge} days left` : "Not scheduled"}
+                            {typeof detailRow.daysUntilPurge === "number"
+                              ? `${detailRow.daysUntilPurge} days ${
+                                  detailRow.purgeStatus === "scheduled"
+                                    ? "until scheduled purge"
+                                    : "until eligible"
+                                }`
+                              : "Not available"}
                           </p>
                         </div>
                         <div className="rounded-md border p-3">
@@ -843,7 +880,7 @@ export function TenantOffboardingPage() {
                         >
                           Launch Offboarding Wizard
                         </Button>
-                        {detailRow.purgeStatus === "scheduled" ? (
+                        {canRestore ? (
                           <Button
                             size="sm"
                             variant="outline"
@@ -856,9 +893,14 @@ export function TenantOffboardingPage() {
                           <Button
                             size="sm"
                             variant="destructive"
+                            title={
+                              detailRow.retentionPeriod === "indefinite"
+                                ? "Indefinite retention cannot be scheduled for purge"
+                                : undefined
+                            }
                             onClick={() => setPending({ tenantId: detailRow.tenantId, tenant: detailRow.tenant, action: "purge" })}
                           >
-                            <Trash2 className="h-3.5 w-3.5 mr-1" /> Purge Data
+                            <Trash2 className="h-3.5 w-3.5 mr-1" /> Schedule Purge
                           </Button>
                         ) : null}
                       </div>

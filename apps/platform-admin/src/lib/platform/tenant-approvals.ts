@@ -86,7 +86,9 @@ export function applyTenantApproval(request: ApprovalRequest): AppliedOutcome | 
       const retentionDays =
         typeof payload.retentionDays === "number" ? payload.retentionDays : 30;
       const reason =
-        typeof payload.reason === "string" ? payload.reason : "Purge scheduled";
+        typeof payload.reason === "string"
+          ? payload.reason
+          : detail?.split("· reason:").pop()?.trim() || "Purge scheduled";
 
       updateTenant(resolvedTenantId, {
         purgeScheduledFor: new Date(
@@ -94,8 +96,16 @@ export function applyTenantApproval(request: ApprovalRequest): AppliedOutcome | 
         ).toISOString(),
         statusHistory: [
           ...(tenant.statusHistory ?? []),
-          { status: "terminated", at: new Date().toISOString(), by: approverName, reason },
+          { status: tenant.status, at: new Date().toISOString(), by: approverName, reason },
         ],
+      });
+      recordAudit({
+        actor: approverName,
+        action: "tenant.purge_scheduled",
+        target: resolvedTenantId,
+        tenantId: resolvedTenantId,
+        severity: "critical",
+        detail: `Purge scheduled for ${tenant.name} in ${retentionDays} days after two-operator approval. Reason: ${reason}.`,
       });
       return {
         title: "Purge scheduled",

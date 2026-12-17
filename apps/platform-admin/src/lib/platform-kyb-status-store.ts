@@ -43,6 +43,13 @@ export interface TenantKybCase {
   provisionedTenantId?: string;
 }
 
+export interface KybApprovalAttestation {
+  uboVerified: boolean;
+  sanctionsCleared: boolean;
+  paymentUnderwritingApproved: boolean;
+  verifiedDocumentIds: string[];
+}
+
 export type RolloutStage = "canary" | "staged" | "ga" | "rolled_back";
 
 export interface RuleEngineRelease {
@@ -690,6 +697,8 @@ export function decideTenantKyb(
     docRejectionReason?: string;
     /** Provisioned tenant ID stored when KYB is approved. */
     provisionedTenantId?: string;
+    /** Reviewer confirmations required before approval can clear KYB checks. */
+    verification?: KybApprovalAttestation;
   },
 ): PlatformKybStatusState {
   const reason = validateReason(input.reason);
@@ -697,6 +706,26 @@ export function decideTenantKyb(
   const target = state.kybCases.find((c) => c.id === input.caseId);
   if (!target) {
     throw new Error(`KYB case ${input.caseId} not found.`);
+  }
+  if (input.decision === "approved") {
+    const verification = input.verification;
+    if (!verification?.uboVerified) {
+      throw new Error("Confirm that the beneficial owner has been verified.");
+    }
+    if (!verification.sanctionsCleared) {
+      throw new Error("Confirm that sanctions screening is clear.");
+    }
+    if (!verification.paymentUnderwritingApproved) {
+      throw new Error("Confirm that payment underwriting is approved.");
+    }
+    const documentIds = new Set((target.documents ?? []).map((doc) => doc.id));
+    const verifiedDocumentIds = new Set(verification.verifiedDocumentIds);
+    if (
+      verifiedDocumentIds.size !== documentIds.size ||
+      [...documentIds].some((id) => !verifiedDocumentIds.has(id))
+    ) {
+      throw new Error("Verify every KYB document before approving this case.");
+    }
   }
   const rejectedSet = new Set(input.rejectedDocIds ?? []);
   const docReason = (input.docRejectionReason ?? "").trim() || reason;
@@ -723,6 +752,8 @@ export function decideTenantKyb(
       ...c,
       status: input.decision,
       uboVerified: input.decision === "approved" ? true : c.uboVerified,
+      sanctionsScreening:
+        input.decision === "approved" ? "clear" : c.sanctionsScreening,
       paymentUnderwritingStatus:
         input.decision === "approved"
           ? ("approved" as const)
@@ -745,7 +776,10 @@ export function decideTenantKyb(
     targetId: input.caseId,
     action: `KYB_${input.decision.toUpperCase()}`,
     actor: input.actor,
-    reason,
+    reason:
+      input.decision === "approved"
+        ? `${reason} | Reviewer attested: UBO verified; sanctions clear; payment underwriting approved; all KYB documents verified.`
+        : reason,
     timestamp: now,
   };
   return {

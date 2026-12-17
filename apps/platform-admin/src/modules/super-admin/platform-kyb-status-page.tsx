@@ -56,6 +56,7 @@ import {
   updateComponentHealth,
   type ComponentHealth,
   type IncidentSeverity,
+  type KybApprovalAttestation,
   type KybStatus,
   type RolloutStage,
   type TenantKybCase,
@@ -119,6 +120,8 @@ export function PlatformKybStatusPage() {
     decision: KybStatus;
   } | null>(null);
   const [kybReason, setKybReason] = useState("");
+  const [kybVerification, setKybVerification] =
+    useState<KybApprovalAttestation | null>(null);
   const [rejectedDocIds, setRejectedDocIds] = useState<string[]>([]);
   const [docRejectionReason, setDocRejectionReason] = useState("");
 
@@ -167,10 +170,56 @@ export function PlatformKybStatusPage() {
     return { pendingKyb, activeIncidents, degradedComponents, pinnedTenants };
   }, [state]);
 
+  const openKybDecision = (item: TenantKybCase, decision: KybStatus) => {
+    setKybModal({ item, decision });
+    setKybReason("");
+    setRejectedDocIds([]);
+    setDocRejectionReason("");
+    setKybVerification(
+      decision === "approved"
+        ? {
+            uboVerified: item.uboVerified,
+            sanctionsCleared: item.sanctionsScreening === "clear",
+            paymentUnderwritingApproved:
+              item.paymentUnderwritingStatus === "approved",
+            verifiedDocumentIds: (item.documents ?? [])
+              .filter((doc) => doc.status === "verified")
+              .map((doc) => doc.id),
+          }
+        : null,
+    );
+    if (decision === "docs_requested") {
+      const pendingOrRejected = (item.documents ?? [])
+        .filter((doc) => doc.status !== "verified")
+        .map((doc) => doc.id);
+      setRejectedDocIds(
+        pendingOrRejected.length > 0
+          ? pendingOrRejected
+          : (item.documents ?? []).slice(0, 1).map((doc) => doc.id),
+      );
+    }
+  };
+
   const handleKybSubmit = () => {
     if (!kybModal) return;
     try {
       const { item, decision } = kybModal;
+      const reason = kybReason.trim();
+      const verification =
+        decision === "approved" ? kybVerification ?? undefined : undefined;
+
+      // Validate the decision before provisioning or writing any related state.
+      decideTenantKyb(state, {
+        caseId: item.id,
+        decision,
+        reason,
+        actor,
+        rejectedDocIds: decision === "docs_requested" ? rejectedDocIds : undefined,
+        docRejectionReason:
+          decision === "docs_requested" ? docRejectionReason : undefined,
+        verification,
+      });
+
       let provisionedTenantId: string | undefined;
 
       if (decision === "approved") {
@@ -267,11 +316,12 @@ export function PlatformKybStatusPage() {
         decideTenantKyb(prev, {
           caseId: item.id,
           decision,
-          reason: kybReason,
+          reason,
           actor,
           rejectedDocIds: decision === "docs_requested" ? rejectedDocIds : undefined,
           docRejectionReason: decision === "docs_requested" ? docRejectionReason : undefined,
           provisionedTenantId,
+          verification,
         }),
       );
       toast({
@@ -285,12 +335,14 @@ export function PlatformKybStatusPage() {
       });
       setKybModal(null);
       setKybReason("");
+      setKybVerification(null);
       setRejectedDocIds([]);
       setDocRejectionReason("");
     } catch (err) {
       toast({
-        title: "Audit reason required",
-        description: err instanceof Error ? err.message : "Enter at least 5 characters.",
+        title: "Cannot save KYB decision",
+        description:
+          err instanceof Error ? err.message : "Review the decision details and try again.",
         variant: "destructive",
       });
     }
@@ -670,31 +722,14 @@ export function PlatformKybStatusPage() {
                             <Button
                               size="sm"
                               variant="default"
-                              onClick={() => {
-                                setKybModal({ item, decision: "approved" });
-                                setKybReason("");
-                                setRejectedDocIds([]);
-                                setDocRejectionReason("");
-                              }}
+                              onClick={() => openKybDecision(item, "approved")}
                             >
                               <CheckCircle2 className="mr-1.5 h-3.5 w-3.5" /> Approve KYB
                             </Button>
                             <Button
                               size="sm"
                               variant="outline"
-                              onClick={() => {
-                                setKybModal({ item, decision: "docs_requested" });
-                                setKybReason("");
-                                const pendingOrRejected = (item.documents ?? [])
-                                  .filter((d) => d.status !== "verified")
-                                  .map((d) => d.id);
-                                setRejectedDocIds(
-                                  pendingOrRejected.length > 0
-                                    ? pendingOrRejected
-                                    : (item.documents ?? []).slice(0, 1).map((d) => d.id),
-                                );
-                                setDocRejectionReason("");
-                              }}
+                              onClick={() => openKybDecision(item, "docs_requested")}
                             >
                               Request Docs
                             </Button>
@@ -702,12 +737,7 @@ export function PlatformKybStatusPage() {
                               size="sm"
                               variant="destructive"
                               disabled={item.status === "rejected"}
-                              onClick={() => {
-                                setKybModal({ item, decision: "rejected" });
-                                setKybReason("");
-                                setRejectedDocIds([]);
-                                setDocRejectionReason("");
-                              }}
+                              onClick={() => openKybDecision(item, "rejected")}
                             >
                               Reject
                             </Button>
@@ -1008,6 +1038,68 @@ export function PlatformKybStatusPage() {
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
+            {kybModal?.decision === "approved" ? (
+              <div className="space-y-2 rounded-md border bg-muted/20 p-3">
+                <div>
+                  <p className="text-xs font-semibold">Reviewer verification checklist</p>
+                  <p className="text-xs text-muted-foreground">
+                    Approval records these checks as cleared. Confirm each only after reviewing its evidence.
+                  </p>
+                </div>
+                {(
+                  [
+                    ["uboVerified", "Beneficial owner identity and ownership verified"],
+                    ["sanctionsCleared", "Sanctions screening completed with no unresolved matches"],
+                    ["paymentUnderwritingApproved", "Payment rail underwriting approved"],
+                  ] as const
+                ).map(([key, label]) => (
+                  <div key={key} className="flex items-start gap-2">
+                    <Checkbox
+                      id={`kyb-check-${key}`}
+                      checked={kybVerification?.[key] ?? false}
+                      onCheckedChange={(checked) =>
+                        setKybVerification((prev) =>
+                          prev ? { ...prev, [key]: checked === true } : prev,
+                        )
+                      }
+                    />
+                    <Label
+                      htmlFor={`kyb-check-${key}`}
+                      className="text-xs font-normal leading-tight"
+                    >
+                      {label}
+                    </Label>
+                  </div>
+                ))}
+                {(kybModal.item.documents ?? []).map((doc) => (
+                  <div key={doc.id} className="flex items-start gap-2">
+                    <Checkbox
+                      id={`kyb-verify-${doc.id}`}
+                      checked={
+                        kybVerification?.verifiedDocumentIds.includes(doc.id) ?? false
+                      }
+                      onCheckedChange={(checked) =>
+                        setKybVerification((prev) => {
+                          if (!prev) return prev;
+                          const verifiedDocumentIds =
+                            checked === true
+                              ? [...new Set([...prev.verifiedDocumentIds, doc.id])]
+                              : prev.verifiedDocumentIds.filter((id) => id !== doc.id);
+                          return { ...prev, verifiedDocumentIds };
+                        })
+                      }
+                    />
+                    <Label
+                      htmlFor={`kyb-verify-${doc.id}`}
+                      className="text-xs font-normal leading-tight"
+                    >
+                      Verify document: {doc.label}
+                      {doc.status === "verified" ? " (already verified)" : ""}
+                    </Label>
+                  </div>
+                ))}
+              </div>
+            ) : null}
             {kybModal?.decision === "docs_requested" &&
             kybModal.item.documents &&
             kybModal.item.documents.length > 0 ? (
@@ -1068,7 +1160,22 @@ export function PlatformKybStatusPage() {
             <Button variant="outline" onClick={() => setKybModal(null)}>
               Cancel
             </Button>
-            <Button onClick={handleKybSubmit}>Confirm KYB Decision</Button>
+            <Button
+              onClick={handleKybSubmit}
+              disabled={
+                kybReason.trim().length < 5 ||
+                (kybModal?.decision === "approved" &&
+                  (!kybVerification?.uboVerified ||
+                    !kybVerification.sanctionsCleared ||
+                    !kybVerification.paymentUnderwritingApproved ||
+                    (kybModal.item.documents ?? []).some(
+                      (doc) =>
+                        !kybVerification.verifiedDocumentIds.includes(doc.id),
+                    )))
+              }
+            >
+              Confirm KYB Decision
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

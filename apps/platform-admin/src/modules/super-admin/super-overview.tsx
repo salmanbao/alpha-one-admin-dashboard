@@ -66,17 +66,6 @@ export function SuperAdminOverviewPage() {
     : "All systems operational";
   const statusTone: "default" | "success" | "warning" | "info" = hasActiveIncidents ? "warning" : "success";
 
-  // --- Range state (D12) ---
-  type RangeType = "7d" | "30d" | "90d" | "MTD";
-  const [range, setRange] = useState<RangeType>("30d");
-  const handleRangeChange = (next: RangeType) => {
-    setRange(next);
-    const url = new URL(window.location.href);
-    url.searchParams.set("range", next);
-    window.history.replaceState({}, "", url.toString());
-    data.retry();
-  };
-
   // --- Z2: KPI Band ---
   const tenants = data.tenants || [];
   const firmTenants = useMemo(() => tenants.filter((t: any) => t.id !== "platform"), [tenants]);
@@ -164,7 +153,7 @@ export function SuperAdminOverviewPage() {
     .slice(0, 5);
 
   // --- Freshness state (D19) ---
-  const [fetchedAt, setFetchedAt] = useState<Date>(new Date());
+  const fetchedAt = data.fetchedAt;
   // --- Module Adoption data (D07) ---
   const killSwitches = useKillSwitches();
   const moduleAdoption = useMemo(
@@ -219,14 +208,14 @@ export function SuperAdminOverviewPage() {
         { key: "healthScore", header: "Health Score", value: (r) => r.healthScore },
         { key: "enabledModules", header: "Enabled Modules", value: (r) => r.enabledModules },
       ],
-      `alpha-platform-report-${range.toLowerCase()}.csv`,
+      `alpha-platform-report-snapshot-${new Date().toISOString().slice(0, 10)}.csv`,
     );
     recordAudit({
       actor: "Platform Admin",
       action: "platform.report.exported",
-      target: `platform-report-${range}`,
+      target: "platform-report-snapshot",
       severity: "info",
-      detail: `Exported platform overview CSV report (${rows.length} tenants, range ${range}).`,
+      detail: `Exported current platform snapshot (${rows.length} tenants).`,
     });
   };
 
@@ -250,7 +239,7 @@ export function SuperAdminOverviewPage() {
         }
       />
       <PageContent>
-        {/* Z0: Lightweight operational context & range strip */}
+        {/* Z0: Lightweight operational context */}
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-y border-border/60 py-2.5 text-xs">
           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-muted-foreground" role="status" aria-live="polite">
             <span
@@ -283,10 +272,7 @@ export function SuperAdminOverviewPage() {
                 size="icon"
                 variant="ghost"
                 className="h-6 w-6 text-muted-foreground hover:text-foreground"
-                onClick={() => {
-                  data.retry();
-                  setFetchedAt(new Date());
-                }}
+                onClick={() => data.retry()}
                 aria-label="Refresh data"
                 title="Refresh data (auto-refreshes every 60s)"
               >
@@ -296,25 +282,9 @@ export function SuperAdminOverviewPage() {
           </div>
 
           <div className="flex items-center gap-3">
-            <div className="inline-flex items-center rounded-md border border-border/70 bg-muted/40 p-0.5" role="radiogroup" aria-label="Time range">
-              {(["7d", "30d", "90d", "MTD"] as const).map((opt) => (
-                <button
-                  key={opt}
-                  type="button"
-                  className={cn(
-                    "rounded px-2 py-0.5 text-xs font-medium transition-colors",
-                    range === opt
-                      ? "bg-background text-foreground shadow-sm"
-                      : "text-muted-foreground hover:text-foreground",
-                  )}
-                  onClick={() => handleRangeChange(opt)}
-                  role="radio"
-                  aria-checked={range === opt}
-                >
-                  {opt}
-                </button>
-              ))}
-            </div>
+            <span className="whitespace-nowrap text-xs text-muted-foreground">
+              Current platform snapshot
+            </span>
             <button
               type="button"
               onClick={() => navigate("incident-center")}
@@ -368,7 +338,7 @@ export function SuperAdminOverviewPage() {
           </div>
         ) : null}
 
-        {/* Z2: KPI Band with semantic tones (D14) and delta chips + sparklines (D13) */}
+        {/* Z2: Current KPI snapshot with semantic tones */}
         {tenants.length === 0 ? (
           <Card className="mb-4">
             <CardContent className="py-8 text-center">
@@ -391,8 +361,6 @@ export function SuperAdminOverviewPage() {
             value={activeCount}
             icon={Building2}
             tone="positive"
-            delta={5}
-            deltaLabel={range}
             onClick={() => navigate("tenants")}
           />
           <MetricCard
@@ -400,8 +368,6 @@ export function SuperAdminOverviewPage() {
             value={formatCompact(totalTraders)}
             icon={Users}
             tone="positive"
-            delta={2}
-            deltaLabel={range}
             onClick={() => navigate("tenant-health")}
           />
           <MetricCard
@@ -409,8 +375,6 @@ export function SuperAdminOverviewPage() {
             value={formatCurrency(mrrValue)}
             icon={DollarSign}
             tone="positive"
-            delta={12}
-            deltaLabel={range}
             onClick={() => navigate("platform-financials")}
           />
           <MetricCard
@@ -418,8 +382,6 @@ export function SuperAdminOverviewPage() {
             value={liveQueues.kyc.count + liveQueues.risk.count + liveQueues.payouts.count + liveQueues.support.count}
             icon={AlertTriangle}
             tone="warning"
-            delta={-3}
-            deltaLabel={range}
             onClick={() => navigate("cross-tenant-queues")}
           />
           <MetricCard
@@ -427,8 +389,6 @@ export function SuperAdminOverviewPage() {
             value={pendingApprovals}
             icon={Package}
             tone="warning"
-            delta={0}
-            deltaLabel={range}
             onClick={() => navigate("approval-center")}
           />
           <MetricCard
@@ -436,8 +396,6 @@ export function SuperAdminOverviewPage() {
             value={failedJobs24h}
             icon={TrendingDown}
             tone="negative"
-            delta={-8}
-            deltaLabel={range}
             onClick={() => navigate("jobs-dashboard")}
           />
         </div>

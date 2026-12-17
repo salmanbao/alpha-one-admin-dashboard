@@ -1,4 +1,4 @@
-import { describe, it } from "node:test";
+import { describe, it } from "vitest";
 import assert from "node:assert/strict";
 import {
   advanceEngineRollout,
@@ -15,7 +15,7 @@ import {
 } from "./platform-kyb-status-store";
 
 describe("platform-kyb-status-store", () => {
-  it("approves a tenant KYB case with mandatory audit reason and clears underwriting", () => {
+  it("requires reviewer attestations before approving tenant KYB", () => {
     const seed = createSeedPlatformKybStatusState();
     assert.throws(
       () =>
@@ -28,17 +28,57 @@ describe("platform-kyb-status-store", () => {
       /at least 5 characters/,
     );
 
+    assert.throws(
+      () =>
+        decideTenantKyb(seed, {
+          caseId: "KYB-9041",
+          decision: "approved",
+          reason: "Reviewed the application.",
+          actor: "ops@pfaas.io",
+        }),
+      /beneficial owner has been verified/,
+    );
+
+    assert.throws(
+      () =>
+        decideTenantKyb(seed, {
+          caseId: "KYB-9041",
+          decision: "approved",
+          reason: "Reviewed the application.",
+          actor: "ops@pfaas.io",
+          verification: {
+            uboVerified: true,
+            sanctionsCleared: true,
+            paymentUnderwritingApproved: true,
+            verifiedDocumentIds: ["doc-gulf-inc"],
+          },
+        }),
+      /every KYB document/,
+    );
+    assert.equal(seed.kybCases[0]?.status, "pending");
+
     const next = decideTenantKyb(seed, {
       caseId: "KYB-9041",
       decision: "approved",
       reason: "DMCC corporate registry and UBO IDs verified.",
       actor: "compliance@pfaas.io",
       now: "2026-04-14T09:00:00Z",
+      verification: {
+        uboVerified: true,
+        sanctionsCleared: true,
+        paymentUnderwritingApproved: true,
+        verifiedDocumentIds:
+          seed.kybCases[0]?.documents?.map((document) => document.id) ?? [],
+      },
     });
     const updated = next.kybCases.find((c) => c.id === "KYB-9041");
     assert.equal(updated?.status, "approved");
+    assert.equal(updated?.uboVerified, true);
+    assert.equal(updated?.sanctionsScreening, "clear");
     assert.equal(updated?.paymentUnderwritingStatus, "approved");
+    assert.ok(updated?.documents?.every((document) => document.status === "verified"));
     assert.equal(next.auditLog[0]?.action, "KYB_APPROVED");
+    assert.match(next.auditLog[0]?.reason ?? "", /all KYB documents verified/);
   });
 
   it("advances rule engine rollout and pins a tenant to a single version exclusively", () => {

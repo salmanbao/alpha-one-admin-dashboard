@@ -1,9 +1,10 @@
-import test from "node:test";
+import { test } from "vitest";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
-const ROOT = path.resolve(process.cwd(), "apps/platform-admin/src");
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 
 function readSrc(rel: string): string {
   return fs.readFileSync(path.join(ROOT, rel), "utf8");

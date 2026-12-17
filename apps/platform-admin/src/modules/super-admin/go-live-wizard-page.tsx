@@ -38,8 +38,8 @@
  *     limits, current-plan badge, billing note, Advanced overrides);
  *     unsaved input autosaves to a Resume/Discard draft with a
  *     beforeunload guard; provider health is shown honestly and a
- *     non-connected provider needs an explicit "mark connected anyway"
- *     acknowledgement that lands in the audit detail; entry points and
+ *     non-connected provider needs an explicit tenant-scoped exception
+ *     acknowledgement that does not alter platform-wide health; entry points and
  *     `?tenant=<id>` deep links preselect the run; the review step gains
  *     an advisory readiness checklist, per-row Edit jumps and "unsaved"
  *     suffixes; Restart confirms before destroying progress.
@@ -60,7 +60,6 @@ import { openRun, finishRun } from "@/lib/platform/onboarding-runs-store";
 import {
   useIntegrationOverrides,
   setIntegrationOverride,
-  type IntegrationOverride,
 } from "@/lib/platform/integrations-store";
 import {
   SEED_INTEGRATIONS,
@@ -360,10 +359,6 @@ export function GoLiveWizardPage() {
   const auditTrailRef = useRef<Set<string>>(new Set());
   /** go_live.completed (audit + finishRun + notification) fires once. */
   const goLiveLoggedRef = useRef(false);
-  /** Connectors the wizard itself force-connected — unassigning restores
-   *  the seed status only for these, and only when nobody else uses it. */
-  const wizardConnectedRef = useRef<Set<string>>(new Set());
-
   /* ---- P0-a / P1-f confirmations ---- */
   const [confirmGoLive, setConfirmGoLive] = useState(false);
   const [confirmRestart, setConfirmRestart] = useState(false);
@@ -580,13 +575,13 @@ export function GoLiveWizardPage() {
         if (!tenant) return "Register or pick a tenant first.";
         if (!kycValue) return "Choose a KYC provider (or manual review).";
         if (kycValue !== "manual" && integrationStatus(kycValue) !== "connected" && ackKycFor !== kycValue)
-          return `${integrationName(kycValue)} is not connected — tick “Mark connected anyway” to continue.`;
+          return `${integrationName(kycValue)} is not connected — acknowledge the tenant-specific exception to continue.`;
         return "";
       case 3:
         if (!tenant) return "Register or pick a tenant first.";
         if (pickValue.length === 0) return "Connect at least one connector.";
         if (unhealthyPicks.length > 0 && ackConnSig !== unhealthyPicks.join(","))
-          return `${unhealthyPicks.length} selected connector(s) are not connected — tick “Mark connected anyway” to continue.`;
+          return `${unhealthyPicks.length} selected connector(s) are not connected — acknowledge the tenant-specific exception to continue.`;
         return "";
       case 4: {
         if (!tenant) return "Register or pick a tenant first.";
@@ -658,7 +653,6 @@ export function GoLiveWizardPage() {
     setOwnTenantId(null);
     auditTrailRef.current = new Set();
     goLiveLoggedRef.current = false;
-    wizardConnectedRef.current = new Set();
   };
 
   const restart = () => {
@@ -924,18 +918,9 @@ export function GoLiveWizardPage() {
       const before = kycValue !== "manual" ? integrationStatus(kycValue) : "connected";
       if (kycValue !== "manual") {
         const prev = overrides[kycValue]?.assignedTenants ?? [];
-        const patch: Partial<IntegrationOverride> = {
+        setIntegrationOverride(kycValue, {
           assignedTenants: prev.includes(tenant.id) ? prev : [...prev, tenant.id],
-        };
-        if (before !== "connected") {
-          // P1-c — health is not "connected"; the save was gated on an
-          // explicit "Mark connected anyway" ack and the audit detail
-          // below records the override. Remember it so unassigning later
-          // can restore the seed status.
-          patch.status = "connected";
-          wizardConnectedRef.current.add(kycValue);
-        }
-        setIntegrationOverride(kycValue, patch);
+        });
       }
       updateTenant(tenant.id, { kycProvider: kycValue });
       const recorded = recordOnce({
@@ -943,10 +928,10 @@ export function GoLiveWizardPage() {
         action: "go_live.kyc_selected",
         target: tenant.name,
         tenantId: tenant.id,
-        severity: "info",
+        severity: kycValue !== "manual" && before !== "connected" ? "warning" : "info",
         detail: `KYC provider → ${integrationName(kycValue)}${
           kycValue !== "manual" && before !== "connected"
-            ? ` (was ${before} — marked connected anyway per operator acknowledgement)`
+            ? ` (status remains ${before}; operator accepted this provider for this tenant)`
             : ""
         }`,
       });
@@ -972,30 +957,12 @@ export function GoLiveWizardPage() {
         const had = prev.includes(tenant.id);
         const wants = pickValue.includes(seed.id);
         if (wants && !had) {
-          const current = integrationStatus(seed.id);
-          const patch: Partial<IntegrationOverride> = { assignedTenants: [...prev, tenant.id] };
-          if (current !== "connected") {
-            patch.status = "connected";
-            wizardConnectedRef.current.add(seed.id);
-          }
-          setIntegrationOverride(seed.id, patch);
+          setIntegrationOverride(seed.id, {
+            assignedTenants: [...prev, tenant.id],
+          });
         } else if (!wants && had) {
           const nextAssigned = prev.filter((x) => x !== tenant.id);
-          const patch: Partial<IntegrationOverride> = { assignedTenants: nextAssigned };
-          // P1-c — if the WIZARD forced this connector to connected and
-          // no tenant remains assigned, unassigning restores the seed
-          // status so the Integrations page stops claiming a connector
-          // the wizard just dropped.
-          if (
-            nextAssigned.length === 0 &&
-            integrationStatus(seed.id) === "connected" &&
-            seed.status !== "connected" &&
-            wizardConnectedRef.current.has(seed.id)
-          ) {
-            patch.status = seed.status;
-            wizardConnectedRef.current.delete(seed.id);
-          }
-          setIntegrationOverride(seed.id, patch);
+          setIntegrationOverride(seed.id, { assignedTenants: nextAssigned });
         }
       }
       const recorded = recordOnce({
@@ -1003,8 +970,12 @@ export function GoLiveWizardPage() {
         action: "go_live.connectors_set",
         target: tenant.name,
         tenantId: tenant.id,
-        severity: "info",
-        detail: `${pickValue.length} connector(s) assigned: ${pickValue.map(integrationName).join(", ")}`,
+        severity: unhealthyPicks.length > 0 ? "warning" : "info",
+        detail: `${pickValue.length} connector(s) assigned: ${pickValue.map(integrationName).join(", ")}${
+          unhealthyPicks.length > 0
+            ? `; disconnected status accepted for this tenant: ${unhealthyPicks.map(integrationName).join(", ")}`
+            : ""
+        }`,
       });
       setPicks(null); // display now reads back from integrations-store
       completeStep("connectors", 4);
@@ -1501,8 +1472,8 @@ export function GoLiveWizardPage() {
                 );
               })}
             </div>
-            {/* P1-c — health honesty: a provider that is not "connected"
-                needs an explicit acknowledgement, recorded in the audit. */}
+            {/* A disconnected provider may be assigned only with an explicit,
+                tenant-scoped acknowledgement; global health stays unchanged. */}
             {kycValue && kycValue !== "manual" && integrationStatus(kycValue) !== "connected" && (
               <label className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3">
                 <Checkbox
@@ -1511,9 +1482,9 @@ export function GoLiveWizardPage() {
                   className="mt-0.5"
                 />
                 <span className="text-xs">
-                  <span className="font-medium">Mark connected anyway</span> — {integrationName(kycValue)} currently
-                  reports <span className="font-mono">{integrationStatus(kycValue)}</span>. The wizard assigns it to this
-                  tenant, sets its status to connected, and records the override in the audit detail.
+                  <span className="font-medium">Accept disconnected provider for this tenant</span> — {integrationName(kycValue)} currently
+                  reports <span className="font-mono">{integrationStatus(kycValue)}</span>. The wizard assigns it without changing
+                  platform-wide health and records this exception in the audit trail.
                 </span>
               </label>
             )}
@@ -1585,9 +1556,9 @@ export function GoLiveWizardPage() {
                   className="mt-0.5"
                 />
                 <span className="text-xs">
-                  <span className="font-medium">Mark connected anyway</span> —{" "}
-                  {unhealthyPicks.map(integrationName).join(", ")} report a status other than connected. The wizard sets
-                  them to connected for this assignment and records the override in the audit detail.
+                  <span className="font-medium">Accept disconnected connectors for this tenant</span> —{" "}
+                  {unhealthyPicks.map(integrationName).join(", ")} report a status other than connected. The wizard assigns them
+                  as-is; platform-wide health remains unchanged and the exception is recorded in the audit trail.
                 </span>
               </label>
             )}
