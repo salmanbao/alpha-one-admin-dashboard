@@ -40,7 +40,20 @@ import {
   listDeadlines, listObligations, listWeeklyDigest, useDeadlineVersion,
   escalateOverdue, generateDigestExport, type Deadline, type Obligation,
 } from "../compliance-workspace-store";
-import { Calendar, Shield, CheckCircle2, Clock, Download } from "lucide-react";
+import { Calendar, Shield, CheckCircle2, Clock, Download, FileArchive, ShieldAlert } from "lucide-react";
+import {
+  getTenant,
+  getTenantAccounts,
+  getTenantAudit,
+  getTenantKyc,
+  getTenantPositions,
+  getTenantTraders,
+  getTraderPayouts,
+} from "@/lib/platform/mock-data";
+import { enqueueDataJob } from "@/lib/platform/data-jobs-store";
+import { triggerBrowserDownload } from "@/lib/platform/export-utils";
+import { buildErasureReceiptJson, buildGdprDsarZipBlob } from "@/lib/platform/trader-portability";
+import { effectiveTraderStatus } from "@/modules/trading/trader-store";
 
 const CALENDAR_DAYS = 90;
 
@@ -62,9 +75,14 @@ function urgencyTone(urgencyClass: string): "default" | "warning" | "danger" {
 }
 
 export function ComplianceWorkspacePage() {
-  const { user } = usePlatform();
+  const { user, runtime } = usePlatform();
+  const tid = runtime.tenant?.id ?? "tenant-alpha";
+  const tenantName = getTenant(tid)?.name ?? runtime.tenant?.name ?? "Prop Firm";
   const actor = user?.name ?? "operator";
   const canOperate = hasPermission(user, "compliance.workspace.read");
+  const tenantTraders = useMemo(() => getTenantTraders(tid), [tid]);
+  const [dsarTraderId, setDsarTraderId] = useState<string>(() => tenantTraders[0]?.id ?? "");
+  const [dsarBusy, setDsarBusy] = useState(false);
 
   useDeadlineVersion();
   const deadlines = listDeadlines();
@@ -159,6 +177,128 @@ export function ComplianceWorkspacePage() {
           <MetricCard label="Due this week" value={String(dueThisWeek.length)} tone={dueThisWeek.length > 0 ? "warning" : "default"} />
           <MetricCard label="Escalated" value={String(escalated.newlyEscalated)} tone="info" />
         </div>
+
+        {/* GDPR Art. 20 Data Portability & Art. 17 Erasure Workbench */}
+        <Card className="mt-5 border-emerald-500/30 bg-emerald-50/30 dark:bg-emerald-950/10">
+          <CardContent className="flex flex-col gap-3 p-4 lg:flex-row lg:items-center lg:justify-between">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2">
+                <FileArchive className="h-4 w-4 text-emerald-700" />
+                <span className="text-sm font-semibold">GDPR Article 20 DSAR Pack &amp; Article 17 Erasure Receipt</span>
+                <Badge variant="outline" className="text-[10px]">SHA-256 Sealed</Badge>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Generates a structured ZIP (profile.json, accounts.csv, trades.csv, payouts.csv, kyc_events.json, signed_contracts/, consent_log.csv, manifest-sha256.json) or an audited pseudonymization receipt.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                aria-label="Select trader for GDPR DSAR fulfillment"
+                className="h-8 rounded-md border bg-background px-2.5 text-xs"
+                value={dsarTraderId || tenantTraders[0]?.id || ""}
+                onChange={(e) => setDsarTraderId(e.target.value)}
+              >
+                {tenantTraders.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name} ({t.email})
+                  </option>
+                ))}
+              </select>
+              <Button
+                size="sm"
+                className="h-8 text-xs"
+                disabled={dsarBusy || tenantTraders.length === 0}
+                onClick={async () => {
+                  const target = tenantTraders.find((t) => t.id === (dsarTraderId || tenantTraders[0]?.id));
+                  if (!target) return;
+                  setDsarBusy(true);
+                  try {
+                    const accounts = getTenantAccounts(tid).filter((a) => a.traderId === target.id);
+                    const positions = getTenantPositions(tid).filter((p) => p.traderId === target.id);
+                    const payouts = getTraderPayouts(target.id);
+                    const kyc = getTenantKyc(tid).find((k) => k.traderId === target.id);
+                    const auditEntries = getTenantAudit(tid).filter((a) => a.entityId === target.id).slice(0, 20);
+                    const { blob, filename, bundleSha256, fileCount } = await buildGdprDsarZipBlob({
+                      tenantId: tid,
+                      tenantName,
+                      exportedBy: actor,
+                      trader: target,
+                      effectiveStatus: effectiveTraderStatus(target),
+                      accounts,
+                      positions,
+                      payouts,
+                      kyc,
+                      auditEntries,
+                    });
+                    triggerBrowserDownload(filename, blob, "application/zip");
+                    enqueueDataJob({
+                      tenantId: tid,
+                      direction: "dsar",
+                      title: `GDPR Art. 20 DSAR Pack — ${target.name}`,
+                      format: "DSAR_ZIP",
+                      totalRows: accounts.length + positions.length + payouts.length + 1,
+                      actor,
+                      piiMode: "unmasked",
+                      justification: `Compliance Workspace DSAR fulfillment for ${target.email}`,
+                      sha256: bundleSha256,
+                      fileName: filename,
+                      immediateReady: true,
+                    });
+                    recordAudit({
+                      action: "Fulfilled GDPR Art. 20 DSAR Pack",
+                      entity: "trader",
+                      entityId: target.id,
+                      module: "compliance",
+                      severity: "critical",
+                      summary: `Exported ${filename} (${fileCount} files · SHA-256 ${bundleSha256.slice(0, 12)}…)`,
+                    });
+                    toast({
+                      title: "GDPR Art. 20 DSAR ZIP downloaded",
+                      description: `${filename} sealed with SHA-256 ${bundleSha256.slice(0, 12)}…`,
+                    });
+                  } finally {
+                    setDsarBusy(false);
+                  }
+                }}
+              >
+                <Download className="mr-1.5 h-3.5 w-3.5" /> Export DSAR Pack (ZIP)
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-8 text-xs"
+                disabled={dsarBusy || tenantTraders.length === 0}
+                onClick={async () => {
+                  const target = tenantTraders.find((t) => t.id === (dsarTraderId || tenantTraders[0]?.id));
+                  if (!target) return;
+                  const { json, filename, receiptSha256 } = await buildErasureReceiptJson({
+                    tenantId: tid,
+                    tenantName,
+                    traderId: target.id,
+                    traderEmail: target.email,
+                    requestedBy: actor,
+                    reason: "GDPR Article 17 Verified Data Subject Erasure Request",
+                  });
+                  triggerBrowserDownload(filename, json, "application/json");
+                  recordAudit({
+                    action: "Issued GDPR Art. 17 Erasure Receipt",
+                    entity: "trader",
+                    entityId: target.id,
+                    module: "compliance",
+                    severity: "critical",
+                    summary: `Issued erasure receipt ${filename} (SHA-256 ${receiptSha256.slice(0, 12)}…)`,
+                  });
+                  toast({
+                    title: "Erasure receipt generated",
+                    description: `${filename} downloaded and logged to compliance audit trail.`,
+                  });
+                }}
+              >
+                <ShieldAlert className="mr-1.5 h-3.5 w-3.5" /> Art. 17 Erasure Receipt
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
 
         {/* 90-day deadline calendar */}
         <div className="mt-6">

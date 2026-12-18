@@ -367,6 +367,7 @@ const VIEWS: Record<string, ViewComponent> = {
   "trading-add-account": dynamic(() => import("@/modules/trading/pages/trading-stitch-pages-2").then((m) => ({ default: m.AddAccountStitchPage })), { loading: ViewSkeleton }),
   "trading-credentials": dynamic(() => import("@/modules/trading/pages/trading-stitch-pages-2").then((m) => ({ default: m.TradingCredentialsStitchPage })), { loading: ViewSkeleton }),
   "tenant-migration-center": dynamic(() => import("@/modules/trading/pages/tenant-migration-center-page").then((m) => ({ default: m.TenantMigrationCenterPage })), { loading: ViewSkeleton }),
+  "data-jobs": dynamic(() => import("@/modules/trading/pages/data-jobs-page").then((m) => ({ default: m.DataJobsPage })), { loading: ViewSkeleton }),
   "trading-events": dynamic(() => import("@/modules/risk/pages/trading-events-page").then((m) => ({ default: m.TradingEventsPage })), { loading: ViewSkeleton }),
   "trading-positions": dynamic(() => import("@/modules/trading/pages/trading-stitch-pages").then((m) => ({ default: m.PositionsStitchPage })), { loading: ViewSkeleton }),
   "trading-traders": dynamic(() => import("@/modules/trading/pages/trading-stitch-pages").then((m) => ({ default: m.TradersStitchPage })), { loading: ViewSkeleton }),

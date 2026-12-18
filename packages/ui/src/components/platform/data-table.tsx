@@ -133,7 +133,15 @@ interface DataTableProps<T> {
 }
 
 function csvEscape(value: string): string {
-  return /[",\n\r]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
+  const trimmed = value.trimStart();
+  const dangerous =
+    value.startsWith("\t") ||
+    value.startsWith("\r") ||
+    (trimmed.length > 0 && ["=", "+", "-", "@"].includes(trimmed[0]));
+  const safe = dangerous ? `'${value}` : value;
+  return dangerous || /[",\n\r\t]/.test(safe)
+    ? `"${safe.replace(/"/g, '""')}"`
+    : safe;
 }
 
 /** Download a CSV (BOM-prefixed for Excel). Exported for screens that

@@ -49,6 +49,7 @@ import {
   Award,
   Zap,
   X,
+  Upload,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -1328,7 +1329,7 @@ export function CrmOverviewPage() {
 }
 
 export function CrmContactsPage() {
-  const { runtime, tenant, user } = usePlatform();
+  const { runtime, tenant, user, navigate } = usePlatform();
   const term = makeTermResolver(tenant);
   const tid = runtime.tenant?.id ?? "platform";
   const currency = runtime.tenant?.currency ?? "USD";
@@ -1414,9 +1415,40 @@ export function CrmContactsPage() {
         description={`All CRM contacts for this ${term("account").toLowerCase()} tenant.`}
         icon={Users}
         actions={
-          <Button size="sm" onClick={() => setCreateOpen(true)}>
-            <Plus className="mr-1 h-4 w-4" /> New Contact
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => navigate("tenant-migration-center")}
+            >
+              <Upload className="mr-1 h-4 w-4" /> Import Traders
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() =>
+                exportToCsv(
+                  filteredContacts,
+                  [
+                    { key: "name", header: "Name", value: (c) => c.name },
+                    { key: "email", header: "Email", value: (c) => c.email },
+                    { key: "source", header: "Source", value: (c) => c.source },
+                    { key: "stage", header: "Stage", value: (c) => c.stage },
+                    { key: "owner", header: "Owner", value: (c) => c.owner },
+                    { key: "value", header: "Value", value: (c) => c.value },
+                    { key: "lastInteraction", header: "Last Interaction", value: (c) => c.lastInteraction },
+                  ],
+                  `crm-contacts-${new Date().toISOString().slice(0, 10)}.csv`,
+                  { auditModule: "crm", auditSummary: `Exported ${filteredContacts.length} CRM contacts` },
+                )
+              }
+            >
+              <Download className="mr-1 h-4 w-4" /> Export CSV
+            </Button>
+            <Button size="sm" onClick={() => setCreateOpen(true)}>
+              <Plus className="mr-1 h-4 w-4" /> New Contact
+            </Button>
+          </div>
         }
       />
       <PageContent>
@@ -1483,7 +1515,14 @@ export function CrmContactsPage() {
             emptyDescription={
               hasFilters
                 ? "Clear stage or owner filters to see all contacts."
-                : "Add your first contact or import a list to start."
+                : "Add your first contact or import a trader cohort from the Migration Center."
+            }
+            emptyAction={
+              !hasFilters ? (
+                <Button size="sm" variant="outline" onClick={() => navigate("tenant-migration-center")}>
+                  <Upload className="mr-1 h-3.5 w-3.5" /> Import Traders
+                </Button>
+              ) : undefined
             }
             onRowClick={(c) => setSelectedContactId(c.id)}
           />

@@ -75,7 +75,10 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { toast } from "@/hooks/use-toast";
 import { startImpersonation } from "@/lib/platform/impersonation";
 import { AccountInterventionDrawer, type IntervenableAccount } from "@/modules/trading/components/account-intervention-drawer";
-import { exportToCsv } from "@/lib/platform/export-utils";
+import { exportToCsv, triggerBrowserDownload } from "@/lib/platform/export-utils";
+import { recordAudit } from "@/lib/audit";
+import { enqueueDataJob } from "@/lib/platform/data-jobs-store";
+import { buildGdprDsarZipBlob } from "@/lib/platform/trader-portability";
 import { cn } from "@/lib/utils";
 
 function MsIconSafe({ name = "more_vert" }: { name?: string }) {
@@ -237,6 +240,52 @@ export function TraderDetailStitchPage() {
         }
         actions={
           <>
+            <StitchButton
+              variant="surface"
+              icon="folder_zip"
+              onClick={async () => {
+                const { blob, filename, bundleSha256, fileCount } = await buildGdprDsarZipBlob({
+                  tenantId: tid,
+                  tenantName: tenantData?.name ?? "Prop Firm",
+                  exportedBy: user?.name ?? "Prop Admin",
+                  trader,
+                  effectiveStatus: trader.status,
+                  accounts,
+                  positions,
+                  payouts: traderPayouts,
+                  kyc,
+                  auditEntries: audit,
+                });
+                triggerBrowserDownload(filename, blob, "application/zip");
+                enqueueDataJob({
+                  tenantId: tid,
+                  direction: "dsar",
+                  title: `GDPR Art. 20 DSAR Pack — ${trader.name} (${trader.id})`,
+                  format: "DSAR_ZIP",
+                  totalRows: accounts.length + positions.length + traderPayouts.length + 1,
+                  actor: user?.name ?? "Prop Admin",
+                  piiMode: "unmasked",
+                  justification: `GDPR Article 20 portability fulfillment for ${trader.email}`,
+                  sha256: bundleSha256,
+                  fileName: filename,
+                  immediateReady: true,
+                });
+                recordAudit({
+                  action: "Exported GDPR Art. 20 DSAR Pack",
+                  entity: "trader",
+                  entityId: trader.id,
+                  module: "compliance",
+                  severity: "critical",
+                  summary: `Generated ${filename} (${fileCount} files · SHA-256 ${bundleSha256.slice(0, 12)}…) for ${trader.email}`,
+                });
+                toast({
+                  title: "GDPR Art. 20 DSAR Pack ready",
+                  description: `${filename} downloaded (${fileCount} structured files + SHA-256 manifest, audited).`,
+                });
+              }}
+            >
+              Export GDPR DSAR Pack
+            </StitchButton>
             <StitchButton variant="surface" icon="sticky_note_2" onClick={() => setAddNoteOpen(true)}>Add Note</StitchButton>
             <StitchButton variant="surface" icon="sync" onClick={() => setResyncOpen(true)}>Resync</StitchButton>
             <StitchButton variant="surface" icon="payments" onClick={() => setPayoutScheduleOpen(true)}>Payout Schedule</StitchButton>

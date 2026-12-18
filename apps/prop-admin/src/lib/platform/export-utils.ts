@@ -1,13 +1,23 @@
 "use client";
 
 /**
- * PFaaS Platform — CSV Export Utility
+ * PFaaS Platform — Hardened CSV / XLSX / JSONL Export Utility
  *
- * Generates a CSV file from tabular data and triggers a browser download.
- * Used by analytics, accounting, and other modules to export reports.
+ * - Neutralizes spreadsheet formula injection (`=`, `+`, `-`, `@`, `\t`, `\r`)
+ *   on every string cell before RFC 4180 escaping.
+ * - Supports optional watermarking and emits a global `recordAudit()` entry
+ *   on every export invocation.
  */
 
 import { toast } from "@pfaas/ui/use-toast";
+import { recordAudit } from "@/lib/audit";
+import {
+  formatCsvCell,
+  sanitizeSpreadsheetCell,
+  type SafeExportWatermark,
+} from "./trader-portability";
+
+export { sanitizeSpreadsheetCell, formatCsvCell };
 
 export interface ExportColumn<T> {
   key?: string;
@@ -19,14 +29,53 @@ export interface ExportColumn<T> {
   accessor?: (row: T) => string | number;
 }
 
+export interface ExportCsvOptions {
+  /** Optional watermark embedded in first row of CSV */
+  watermark?: SafeExportWatermark;
+  /** Skip automatic audit log (default false — all exports are audited) */
+  skipAudit?: boolean;
+  /** Custom audit module label (default "export") */
+  auditModule?: string;
+  /** Custom audit summary */
+  auditSummary?: string;
+  /** Audit severity (default "warning" for data egress) */
+  auditSeverity?: "info" | "warning" | "critical";
+  /** Suppress default toast */
+  silent?: boolean;
+}
+
+/** Trigger a browser download for any Blob or string content. */
+export function triggerBrowserDownload(
+  filename: string,
+  blobOrContent: Blob | Uint8Array | string,
+  mimeType = "application/octet-stream",
+): void {
+  const blob =
+    blobOrContent instanceof Blob
+      ? blobOrContent
+      : blobOrContent instanceof Uint8Array
+      ? new Blob([new Uint8Array(blobOrContent)], { type: mimeType })
+      : new Blob([blobOrContent], { type: mimeType });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.style.display = "none";
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 /**
- * Export an array of rows to a CSV file and download it.
- * Handles escaping of commas, quotes, and newlines per RFC 4180.
+ * Export an array of rows to a formula-safe RFC 4180 CSV file and download it.
+ * Automatically emits a global audit entry for every data export.
  */
 export function exportToCsv<T>(
   rows: T[],
   columns: ExportColumn<T>[],
   filename: string,
+  options?: ExportCsvOptions,
 ): void;
 export function exportToCsv(
   filename: string,
@@ -43,6 +92,7 @@ export function exportToCsv<T>(
     | Record<string, string | number | boolean | null | undefined>[]
     | string,
   maybeFilename?: string,
+  options?: ExportCsvOptions,
 ): void {
   const isFirstFilename = typeof rowsOrFilename === "string";
   const isSecondFilename =
@@ -57,11 +107,13 @@ export function exportToCsv<T>(
     : rowsOrFilename;
 
   if (rows.length === 0) {
-    toast({
-      title: "Nothing to export",
-      description: "There are no records to export.",
-      variant: "destructive",
-    });
+    if (!options?.silent) {
+      toast({
+        title: "Nothing to export",
+        description: "There are no records to export.",
+        variant: "destructive",
+      });
+    }
     return;
   }
 
@@ -89,34 +141,40 @@ export function exportToCsv<T>(
     return "";
   };
 
-  const escape = (val: string | number): string => {
-    const s = String(val);
-    if (s.includes(",") || s.includes('"') || s.includes("\n") || s.includes("\r")) {
-      return `"${s.replace(/"/g, '""')}"`;
-    }
-    return s;
-  };
-
-  const header = columns.map((c) => escape(getHeader(c))).join(",");
+  const header = columns.map((c) => formatCsvCell(getHeader(c))).join(",");
   const body = rows
-    .map((row) => columns.map((c) => escape(getValue(c, row))).join(","))
-    .join("\n");
+    .map((row) => columns.map((c) => formatCsvCell(getValue(c, row))).join(","))
+    .join("\r\n");
 
-  const csv = `${header}\n${body}`;
+  const lines = [header, body];
+  if (options?.watermark) {
+    const w = options.watermark;
+    const wm = `# WATERMARK | exported_by=${w.exportedBy} | tenant=${w.tenantId} | pii=${w.piiMode} | at=${w.exportedAtIso}${w.justification ? ` | reason=${w.justification.replace(/[\r\n]+/g, " ")}` : ""}`;
+    lines.unshift(formatCsvCell(wm));
+  }
+  const csv = lines.join("\r\n");
+
   // Prepend BOM for Excel UTF-8 compatibility
-  const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename;
-  link.style.display = "none";
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  const safeFilename = filename.endsWith(".csv") ? filename : `${filename}.csv`;
+  triggerBrowserDownload(safeFilename, "\uFEFF" + csv, "text/csv;charset=utf-8;");
 
-  toast({
-    title: "Export ready",
-    description: `${filename} — ${rows.length} records exported.`,
-  });
+  if (!options?.skipAudit) {
+    recordAudit({
+      action: "Exported CSV data",
+      entity: "data-export",
+      entityId: safeFilename,
+      module: options?.auditModule ?? "export",
+      severity: options?.auditSeverity ?? (rows.length > 1000 ? "critical" : "warning"),
+      summary:
+        options?.auditSummary ??
+        `Exported ${rows.length} row(s) to ${safeFilename} (formula-neutralized${options?.watermark ? `, PII ${options.watermark.piiMode}` : ""})`,
+    });
+  }
+
+  if (!options?.silent) {
+    toast({
+      title: "Export ready",
+      description: `${safeFilename} — ${rows.length} records exported (formula-safe).`,
+    });
+  }
 }

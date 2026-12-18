@@ -35,6 +35,8 @@ import {
   breachTrend,
 } from "@/lib/platform/mock-data";
 import { exportToCsv } from "./export-utils";
+import { recordAudit } from "@/lib/audit";
+import { computeSha256Hex } from "./trader-portability";
 
 export interface ExportDataset {
   filename: string;
@@ -232,26 +234,57 @@ This archive contains all module data for the current tenant.
 Each file is in JSON format unless otherwise noted.
 `);
 
-    // Add each dataset
+    // Add each dataset & compute SHA-256 manifest
+    const checksums: Record<string, string> = {};
     for (const ds of datasets) {
-      zip.file(ds.filename, JSON.stringify(ds.data, null, 2));
+      const jsonText = JSON.stringify(ds.data, null, 2);
+      zip.file(ds.filename, jsonText);
+      checksums[ds.filename] = await computeSha256Hex(jsonText);
     }
+    const bundleSha256 = await computeSha256Hex(JSON.stringify(checksums));
+    zip.file(
+      "manifest-sha256.json",
+      JSON.stringify(
+        {
+          schema: "pfaas.tenant.bulk-export.v1",
+          tenantId: ctx.tenant?.id ?? "platform",
+          tenantName: ctx.tenant?.name ?? "Unknown",
+          exportedAtUtc: new Date().toISOString(),
+          totalDatasets: datasets.length,
+          totalRecords,
+          bundleSha256,
+          files: checksums,
+        },
+        null,
+        2,
+      ),
+    );
 
     // Generate the ZIP
     const blob = await zip.generateAsync({ type: "blob" });
+    const filename = `pfaas-export-${ctx.tenant?.slug ?? "tenant"}-${new Date().toISOString().slice(0, 10)}.zip`;
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = `pfaas-export-${ctx.tenant?.slug ?? "tenant"}-${new Date().toISOString().slice(0, 10)}.zip`;
+    link.download = filename;
     link.style.display = "none";
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
     setTimeout(() => URL.revokeObjectURL(url), 2000);
 
+    recordAudit({
+      action: "Exported full tenant ZIP archive",
+      entity: "tenant-bulk-export",
+      entityId: filename,
+      module: "settings",
+      severity: "critical",
+      summary: `Exported ${datasets.length} datasets (${totalRecords} records · SHA-256 ${bundleSha256.slice(0, 12)}…)`,
+    });
+
     toast({
       title: "Export complete",
-      description: `${datasets.length} datasets (${totalRecords} records) exported as ZIP.`,
+      description: `${datasets.length} datasets (${totalRecords} records) exported with SHA-256 manifest.`,
     });
   } catch {
     // Fallback: if JSZip isn't available, export as individual CSV files

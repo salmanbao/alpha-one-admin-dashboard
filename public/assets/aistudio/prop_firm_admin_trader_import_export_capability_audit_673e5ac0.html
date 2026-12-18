@@ -1,0 +1,805 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Prop Firm Admin — Trader Import &amp; Export Capability Audit</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Utilitarian · Technical Product & Security Audit · Answer-first hero + 4-metric strip · 8 sections · Space Grotesk + IBM Plex Sans + IBM Plex Mono · Crisp Slate/White + Deep Indigo + Burnt Amber · 0px radius · 1 emphasis metric strip · 1 full-bleed security band · 2 inline SVG charts (maturity bar + architecture flow) */
+
+:root {
+  --paper: #FFFFFF;
+  --band: #F1F5F9;
+  --ink: #0F172A;
+  --ink2: #334155;
+  --mute: #475569;
+  --hair: #CBD5E1;
+  --accent: #4F46E5;
+  --accent-text: #312E81;
+  --accent-2: #D97706;
+  --accent-2-text: #92400E;
+  --danger-text: #991B1B;
+  --ok-text: #065F46;
+  --pad-x: clamp(24px, 10.4vw, 112px);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 16px;
+  line-height: 1.62;
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  margin: 0;
+  padding: 64px var(--pad-x) 88px;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+main {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  column-gap: 24px;
+}
+
+main > * {
+  grid-column: 1 / -1;
+}
+
+h1, h2, h3 {
+  font-family: 'Space Grotesk', sans-serif;
+  color: var(--ink);
+  margin: 0;
+  text-wrap: pretty;
+}
+
+h1 {
+  font-size: clamp(36px, 4.4vw, 52px);
+  font-weight: 700;
+  line-height: 1.08;
+  letter-spacing: -0.028em;
+  max-width: 34ch;
+}
+
+h2 {
+  font-size: clamp(24px, 2.5vw, 32px);
+  font-weight: 700;
+  line-height: 1.18;
+  letter-spacing: -0.02em;
+  margin-bottom: 16px;
+}
+
+h3 {
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  margin-bottom: 8px;
+}
+
+p {
+  margin: 0 0 16px;
+  color: var(--ink2);
+  max-width: 68ch;
+}
+
+p strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+code {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 13px;
+  color: var(--accent-text);
+  background: #EEF2FF;
+  padding: 1px 5px;
+  border-radius: 3px;
+}
+
+.deck {
+  font-size: 18px;
+  line-height: 1.55;
+  color: var(--ink2);
+  max-width: 66ch;
+  margin-top: 18px;
+  margin-bottom: 0;
+}
+
+.sec-s {
+  margin-top: 64px;
+  padding-top: 32px;
+  border-top: 1px solid var(--hair);
+}
+
+.sec-first {
+  margin-top: 48px;
+  padding-top: 32px;
+  border-top: 2px solid var(--ink);
+}
+
+/* 4-column hero metric strip — open canvas, 0 cards */
+.metric-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 24px;
+  margin-top: 36px;
+  padding-top: 24px;
+  border-top: 1px solid var(--hair);
+}
+
+.metric-num {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: clamp(36px, 4vw, 48px);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  margin-bottom: 8px;
+}
+
+.metric-num.indigo { color: var(--accent-text); }
+.metric-num.amber { color: var(--accent-2-text); }
+.metric-num.danger { color: var(--danger-text); }
+.metric-num.ink { color: var(--ink); }
+
+.metric-desc {
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--mute);
+  margin: 0;
+}
+
+/* Asymmetric split (heading left, prose right) */
+.split {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  column-gap: 24px;
+  row-gap: 16px;
+  align-items: start;
+}
+
+.split-left { grid-column: 1 / 5; }
+.split-right { grid-column: 5 / -1; }
+
+/* Multi-column open strips */
+.cols-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 28px 36px;
+  margin-top: 24px;
+}
+
+.cols-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 28px 28px;
+  margin-top: 24px;
+}
+
+.col-item {
+  padding-top: 16px;
+  border-top: 1px solid var(--hair);
+}
+
+.col-item p {
+  font-size: 15px;
+  margin-bottom: 10px;
+}
+
+/* Full-bleed band (max 1) */
+.full-band {
+  grid-column: 1 / -1;
+  margin-inline: calc(-1 * var(--pad-x));
+  padding: 48px var(--pad-x);
+  background: var(--band);
+  margin-top: 64px;
+  border-top: 1px solid var(--hair);
+  border-bottom: 1px solid var(--hair);
+}
+
+.full-band h2 {
+  color: var(--ink);
+}
+
+/* Open tables (max 3) */
+.table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  margin-top: 20px;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  line-height: 1.48;
+  text-align: left;
+}
+
+thead th {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+  padding: 10px 12px 10px 0;
+  border-bottom: 2px solid var(--ink);
+  vertical-align: bottom;
+}
+
+tbody td {
+  padding: 12px 12px 12px 0;
+  border-bottom: 1px solid var(--hair);
+  color: var(--ink2);
+  vertical-align: top;
+}
+
+tbody td strong {
+  color: var(--ink);
+}
+
+.num-cell {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 13px;
+  white-space: nowrap;
+  color: var(--ink);
+}
+
+.st-ok { color: var(--ok-text); font-weight: 600; }
+.st-warn { color: var(--accent-2-text); font-weight: 600; }
+.st-miss { color: var(--danger-text); font-weight: 600; }
+
+/* Figures & SVGs */
+figure {
+  margin: 32px 0 0;
+  padding: 0;
+}
+
+.fig-title {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--ink);
+  margin: 0 0 14px;
+}
+
+figcaption {
+  font-size: 13px;
+  color: var(--mute);
+  margin-top: 10px;
+  line-height: 1.45;
+}
+
+svg.chart {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+svg.chart .bar-row {
+  transition: opacity 0.15s ease;
+}
+svg.chart:hover .bar-row {
+  opacity: 0.45;
+}
+svg.chart .bar-row:hover {
+  opacity: 1;
+}
+
+/* Pull quote */
+blockquote.verdict {
+  margin: 48px 0 0;
+  padding: 0 0 0 24px;
+  border-left: 4px solid var(--accent);
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: clamp(22px, 2.4vw, 28px);
+  font-weight: 600;
+  line-height: 1.32;
+  color: var(--ink);
+  max-width: 48ch;
+}
+
+/* Clean open lists */
+ul.clean-list {
+  margin: 12px 0 16px;
+  padding-left: 20px;
+  max-width: 68ch;
+}
+
+ul.clean-list li {
+  margin-bottom: 10px;
+  color: var(--ink2);
+  font-size: 15px;
+}
+
+ul.clean-list li strong {
+  color: var(--ink);
+}
+
+ol.step-list {
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+  max-width: 68ch;
+}
+
+ol.step-list li {
+  counter-increment: step;
+  position: relative;
+  padding-left: 36px;
+  margin-bottom: 16px;
+  color: var(--ink2);
+  font-size: 15px;
+}
+
+ol.step-list li::before {
+  content: counter(step);
+  position: absolute;
+  left: 0;
+  top: 1px;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent-text);
+}
+
+@media screen and (max-width: 900px) {
+  .metric-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .split-left, .split-right { grid-column: 1 / -1; }
+  .cols-2, .cols-3 { grid-template-columns: 1fr; }
+}
+
+@media print {
+  @page { size: A4; margin: 12mm 8mm; background: var(--paper, #fff); }
+  :root { --pad-x: 4mm; }
+  html, body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { margin: 0 !important; padding: 0 var(--pad-x) !important; }
+  *:not(.img-wrap) { overflow: visible !important; }
+  * { white-space: normal !important; }
+  section, .sec, .sec-s { margin-top: 32px !important; }
+  table { display: table !important; width: 100% !important; max-width: 100% !important; table-layout: auto !important; border-collapse: collapse; font-size: 12px; }
+  thead { display: table-header-group; }
+  tfoot { display: table-row-group; }
+  th, td { overflow-wrap: break-word; padding: 6px 8px !important; }
+  img, svg { max-width: 100% !important; max-height: 185mm; height: auto; }
+  pre, code { white-space: pre-wrap !important; overflow-wrap: break-word; }
+  tr, li, dt, dd, img, svg, figure, blockquote, pre, article, section > div > div, section > div:has(> h2:last-child, > h3:last-child), .metric-strip, .cols-2, .cols-3 { break-inside: avoid; }
+  h1, h2, h3, h4, h5, h6, dt, :first-child:has(+ h2, + h3, + h4) { break-after: avoid; break-inside: avoid; }
+  p { orphans: 3; widows: 3; }
+  main > :last-child, section:last-child, ol:last-child, ul:last-child, li:last-child { margin-bottom: 0 !important; }
+}
+</style>
+</head>
+<body>
+<main>
+
+  <header>
+    <h1>Prop Firm Admin has partial trader CSV tools, but misses industry-standard import, export, and data-security workflows</h1>
+    <p class="deck">Code-level audit of <code>apps/prop-admin</code> (commit <code>99e1f539</code>, December 18, 2026). While the dashboard ships a 7-step Tenant Migration Center and basic client-side CSV downloads, it lacks broker API sync, upsert imports, async large-fleet exports, GDPR Article 20 portability packs, RBAC export governance, and CSV formula-injection defense.</p>
+
+    <div class="metric-strip">
+      <div>
+        <div class="metric-num indigo">7-Step</div>
+        <p class="metric-desc">Tenant Migration Center exists for one-time CSV cutover, capped at 2,000 rows with zero XLSX, upsert, or broker API pull</p>
+      </div>
+      <div>
+        <div class="metric-num amber">9 / 28</div>
+        <p class="metric-desc">Fields exported by <code>TradersStitchPage</code> CSV—omitting trader ID, joined date, balance, KYC, logins, and affiliate code</p>
+      </div>
+      <div>
+        <div class="metric-num danger">0</div>
+        <p class="metric-desc">Security controls on trader CSV export: zero DDE formula sanitization, zero RBAC PII masking, and zero audit logging</p>
+      </div>
+      <div>
+        <div class="metric-num ink">10</div>
+        <p class="metric-desc">Prioritized P0–P2 engineering tickets required to reach Tier-1 PFaaS industry parity for 50k–250k trader operations</p>
+      </div>
+    </div>
+  </header>
+
+  <section class="sec-first">
+    <div class="split">
+      <div class="split-left">
+        <h2>Four disconnected surfaces do not equal an enterprise import/export engine</h2>
+      </div>
+      <div class="split-right">
+        <p>When a prop firm switches infrastructure from a legacy white-label (such as FPFX, PropAccount, or a custom MT5/cTrader CRM), imports a 40,000-trader acquisition cohort, or exports funded traders for tax reporting and BI warehousing, trader data movement is a mission-critical operation—not a convenience button.</p>
+        <p>In <code>apps/prop-admin</code> (commit <code>99e1f539</code>), trader import and export capabilities are scattered across four uncoordinated surfaces: a one-time <strong>Tenant Migration Center</strong> (<code>modules/trading/pages/tenant-migration-center-page.tsx</code>), a hardcoded 9-column <strong>Export CSV</strong> button on the Traders directory (<code>trading-stitch-pages.tsx</code>), a raw JSON <strong>Export All as ZIP</strong> utility buried in Settings (<code>lib/platform/bulk-export.ts</code>), and a misleading Stitch <strong>CSV Import Dialog</strong> (<code>modules/stitch/pages/csv-import-dialog.tsx</code>) that actually mocks internal staff provisioning.</p>
+      </div>
+    </div>
+
+    <figure>
+      <p class="fig-title">Current Prop Firm Admin scores below 40% maturity on six of eight industry benchmarks</p>
+      <svg class="chart" viewBox="0 0 700 436" width="100%" role="img" aria-label="Horizontal bar chart comparing current Prop Firm Admin trader import/export maturity against industry benchmark across 8 dimensions">
+        <line x1="250" y1="24" x2="250" y2="394" stroke="#CBD5E1" stroke-width="1"/>
+        <line x1="340" y1="24" x2="340" y2="394" stroke="#E2E8F0" stroke-width="1" stroke-dasharray="3,3"/>
+        <line x1="430" y1="24" x2="430" y2="394" stroke="#E2E8F0" stroke-width="1" stroke-dasharray="3,3"/>
+        <line x1="520" y1="24" x2="520" y2="394" stroke="#E2E8F0" stroke-width="1" stroke-dasharray="3,3"/>
+        <line x1="610" y1="24" x2="610" y2="394" stroke="#CBD5E1" stroke-width="1"/>
+
+        <text x="250" y="16" font-family="IBM Plex Mono, monospace" font-size="13" fill="#475569" text-anchor="middle">0%</text>
+        <text x="340" y="16" font-family="IBM Plex Mono, monospace" font-size="13" fill="#475569" text-anchor="middle">25%</text>
+        <text x="430" y="16" font-family="IBM Plex Mono, monospace" font-size="13" fill="#475569" text-anchor="middle">50%</text>
+        <text x="520" y="16" font-family="IBM Plex Mono, monospace" font-size="13" fill="#475569" text-anchor="middle">75%</text>
+        <text x="610" y="16" font-family="IBM Plex Mono, monospace" font-size="13" fill="#475569" text-anchor="middle">100%</text>
+
+        <g class="bar-row">
+          <title>CSV Mapping &amp; Dry-Run Validation: 70% — Real 17-field auto-mapper and conflict resolver in Tenant Migration Center, missing XLSX and upsert.</title>
+          <text x="238" y="54" font-family="IBM Plex Sans, sans-serif" font-size="14" font-weight="500" fill="#0F172A" text-anchor="end">CSV Mapping &amp; Dry-Run</text>
+          <rect x="250" y="38" width="360" height="22" fill="#F1F5F9"/>
+          <rect x="250" y="38" width="252" height="22" fill="#4F46E5"/>
+          <text x="622" y="54" font-family="IBM Plex Mono, monospace" font-size="13" font-weight="600" fill="#312E81">70%</text>
+        </g>
+
+        <g class="bar-row">
+          <title>Canonical Schema Depth: 45% — Migration maps 17 fields; Traders CSV exports only 9 fields out of 28 industry-standard attributes.</title>
+          <text x="238" y="100" font-family="IBM Plex Sans, sans-serif" font-size="14" font-weight="500" fill="#0F172A" text-anchor="end">Canonical Schema Depth</text>
+          <rect x="250" y="84" width="360" height="22" fill="#F1F5F9"/>
+          <rect x="250" y="84" width="162" height="22" fill="#4F46E5"/>
+          <text x="622" y="100" font-family="IBM Plex Mono, monospace" font-size="13" font-weight="600" fill="#312E81">45%</text>
+        </g>
+
+        <g class="bar-row">
+          <title>Multi-Format &amp; Custom Export: 25% — Flat CSV and raw Settings JSON ZIP only; no XLSX, JSONL, column picker sync, or relational bundle.</title>
+          <text x="238" y="146" font-family="IBM Plex Sans, sans-serif" font-size="14" font-weight="500" fill="#0F172A" text-anchor="end">Multi-Format Export</text>
+          <rect x="250" y="130" width="360" height="22" fill="#F1F5F9"/>
+          <rect x="250" y="130" width="90" height="22" fill="#D97706"/>
+          <text x="622" y="146" font-family="IBM Plex Mono, monospace" font-size="13" font-weight="600" fill="#92400E">25%</text>
+        </g>
+
+        <g class="bar-row">
+          <title>Scale &amp; Async Job Queue: 15% — Hard 2,000-row cap on import; synchronous in-browser Blob on export crashes at 100k+ rows.</title>
+          <text x="238" y="192" font-family="IBM Plex Sans, sans-serif" font-size="14" font-weight="500" fill="#0F172A" text-anchor="end">Async Scale (50k–250k)</text>
+          <rect x="250" y="176" width="360" height="22" fill="#F1F5F9"/>
+          <rect x="250" y="176" width="54" height="22" fill="#D97706"/>
+          <text x="622" y="192" font-family="IBM Plex Mono, monospace" font-size="13" font-weight="600" fill="#92400E">15%</text>
+        </g>
+
+        <g class="bar-row">
+          <title>Incremental Upsert &amp; Sync: 10% — Link mode attaches new accounts only; cannot bulk-update tags, VIP tier, KYC, or affiliate codes.</title>
+          <text x="238" y="238" font-family="IBM Plex Sans, sans-serif" font-size="14" font-weight="500" fill="#0F172A" text-anchor="end">Upsert &amp; Bulk Updates</text>
+          <rect x="250" y="222" width="360" height="22" fill="#F1F5F9"/>
+          <rect x="250" y="222" width="36" height="22" fill="#D97706"/>
+          <text x="622" y="238" font-family="IBM Plex Mono, monospace" font-size="13" font-weight="600" fill="#92400E">10%</text>
+        </g>
+
+        <g class="bar-row">
+          <title>Live Broker / CRM API Pull: 0% — Zero connectors for MT5 Manager, cTrader, TradeLocker, Match-Trader, DXTrade, or FPFX API.</title>
+          <text x="238" y="284" font-family="IBM Plex Sans, sans-serif" font-size="14" font-weight="500" fill="#0F172A" text-anchor="end">Broker / Platform API Pull</text>
+          <rect x="250" y="268" width="360" height="22" fill="#F1F5F9"/>
+          <rect x="250" y="268" width="6" height="22" fill="#991B1B"/>
+          <text x="622" y="284" font-family="IBM Plex Mono, monospace" font-size="13" font-weight="600" fill="#991B1B">0%</text>
+        </g>
+
+        <g class="bar-row">
+          <title>Export Security &amp; Governance: 0% — No CSV formula-injection neutralization, no RBAC PII masking, no export audit log, no row limits.</title>
+          <text x="238" y="330" font-family="IBM Plex Sans, sans-serif" font-size="14" font-weight="500" fill="#0F172A" text-anchor="end">Security &amp; Exfiltration Guard</text>
+          <rect x="250" y="314" width="360" height="22" fill="#F1F5F9"/>
+          <rect x="250" y="314" width="6" height="22" fill="#991B1B"/>
+          <text x="622" y="330" font-family="IBM Plex Mono, monospace" font-size="13" font-weight="600" fill="#991B1B">0%</text>
+        </g>
+
+        <g class="bar-row">
+          <title>GDPR / CCPA DSAR Portability: 0% — Trader detail only exports payments CSV; zero Article 20 full-bundle portability or erasure receipt.</title>
+          <text x="238" y="376" font-family="IBM Plex Sans, sans-serif" font-size="14" font-weight="500" fill="#0F172A" text-anchor="end">GDPR / DSAR Portability</text>
+          <rect x="250" y="360" width="360" height="22" fill="#F1F5F9"/>
+          <rect x="250" y="360" width="6" height="22" fill="#991B1B"/>
+          <text x="622" y="376" font-family="IBM Plex Mono, monospace" font-size="13" font-weight="600" fill="#991B1B">0%</text>
+        </g>
+      </svg>
+      <figcaption>Capability maturity score (%) against Tier-1 PFaaS operational standards across 8 dimensions. Source: static code audit of <code>apps/prop-admin/src</code> at commit <code>99e1f539</code>.</figcaption>
+    </figure>
+  </section>
+
+  <section class="sec-s">
+    <h2>Forensic inventory of what exists in code today</h2>
+    <p>Every import and export surface in <code>apps/prop-admin/src</code> was verified line-by-line. The table below separates genuinely working foundations from mocked or incomplete UI.</p>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Surface &amp; File Path</th>
+            <th>Status</th>
+            <th>What Works Today</th>
+            <th>Verified Gaps vs Industry Standard</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Tenant Migration Center</strong><br><code>modules/trading/pages/tenant-migration-center-page.tsx</code><br><code>modules/trading/migration-utils.ts</code></td>
+            <td class="st-warn">Partial (Import)</td>
+            <td>7-step cutover flow: scope boundary, RFC 4180 CSV parser with UTF-8 BOM stripping, 17-field alias auto-mapper, conflict resolution (<code>include</code>/<code>link</code>/<code>skip</code>), skipped-row CSV download, dry-run preview, invite-token cutover, and rollback.</td>
+            <td>Hard-capped at <code>MAX_MIGRATION_ROWS = 2,000</code>; CSV-only (0 XLSX/JSON); no upsert/update mode; 0 calls to global <code>recordAudit()</code>; no broker API pull; not linked from Traders directory; omits phone, affiliate code, drawdown limits, and open positions.</td>
+          </tr>
+          <tr>
+            <td><strong>Traders Directory Export</strong><br><code>modules/trading/pages/trading-stitch-pages.tsx</code></td>
+            <td class="st-warn">Basic (Export)</td>
+            <td><code>Export CSV</code> (filtered rows) and <code>Export Selected</code> (checked rows) on <code>TradersStitchPage</code>, plus analogous buttons on Accounts and Open Positions.</td>
+            <td>Exports only 9 hardcoded columns—ignoring the user's <code>visibleCols</code> toggle and omitting <code>id</code>, <code>joinedAt</code>, and <code>accountBalance</code>. No <strong>Import Traders</strong> button, no format selector, no PII redaction, and no audit event.</td>
+          </tr>
+          <tr>
+            <td><strong>Shared CSV Utility</strong><br><code>lib/platform/export-utils.ts</code></td>
+            <td class="st-miss">Insecure</td>
+            <td>RFC 4180 quoting for commas/quotes/newlines, UTF-8 BOM prefix for Excel compatibility, browser <code>Blob</code> download.</td>
+            <td><strong>Zero CSV Formula Injection sanitization</strong> (leading <code>=</code>, <code>+</code>, <code>-</code>, <code>@</code>, <code>\t</code>). Synchronous main-thread string build crashes at 100k+ rows. Never emits audit trail or checks export RBAC.</td>
+          </tr>
+          <tr>
+            <td><strong>Settings Full Tenant ZIP</strong><br><code>lib/platform/bulk-export.ts</code><br><code>modules/settings/settings-page.tsx</code></td>
+            <td class="st-warn">Dev Backup</td>
+            <td><code>exportAllAsZip()</code> dynamically loads JSZip and bundles <code>traders.json</code>, <code>accounts.json</code>, <code>positions.json</code>, and other enabled modules.</td>
+            <td>Raw unencrypted client-side JSON dump with no date/cohort filter, no password/PGP encryption, no CSV/XLSX option, no manifest checksum (SHA-256), and no dual-approval gate for full-tenant exfiltration.</td>
+          </tr>
+          <tr>
+            <td><strong>CRM Contacts &amp; Trader Detail</strong><br><code>modules/crm/pages/crm-pages.tsx</code><br><code>trader-detail-stitch-page.tsx</code></td>
+            <td class="st-miss">Broken / Partial</td>
+            <td><code>CrmOverviewPage</code> exports <code>crm-contacts-*.csv</code>; <code>TraderDetailStitchPage</code> exports <code>payments-${trader.id}.csv</code>.</td>
+            <td><code>CrmContactsPage</code> empty state tells admins <em>"import a list to start"</em> but has <strong>no Import button</strong>. Trader Detail has zero GDPR Article 20 full-profile/trade/KYC portability export.</td>
+          </tr>
+          <tr>
+            <td><strong>CSV Import Dialog (Stitch)</strong><br><code>modules/stitch/pages/csv-import-dialog.tsx</code></td>
+            <td class="st-miss">Mock / Staff</td>
+            <td>Renders a polished upload &amp; schema modal with downloadable template.</td>
+            <td>Actually targets internal <strong>Staff/Admin Users</strong> (<code>Risk Desk Manager</code>, <code>LD4-EQUINIX-ALPHA</code>), does not parse uploaded files, and logs a hardcoded <code>138 users / BATCH-2025-Q2-419</code> mock audit entry.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="full-band">
+    <h2>Security and anti-exfiltration: the two highest-risk blind spots in trader exports</h2>
+    <p>In proprietary trading, the trader directory is the firm's highest-value commercial asset. Competitor prop firms routinely attempt to acquire poached email lists of active funded traders and high-LTV challenge buyers. Today, <code>apps/prop-admin</code> exposes two critical vulnerabilities on every export click.</p>
+
+    <div class="cols-2">
+      <div class="col-item">
+        <h3>1. Active CSV Formula Injection (CWE-1236) in <code>export-utils.ts</code></h3>
+        <p>Lines 88–95 of <code>lib/platform/export-utils.ts</code> escape commas, double quotes, and newlines, but pass leading formula characters (<code>=</code>, <code>+</code>, <code>-</code>, <code>@</code>, tab, carriage return) straight through. Any trader who registers with a crafted name, city, or support note can trigger arbitrary DDE execution or data-exfiltrating <code>=HYPERLINK()</code> payloads when an operations analyst opens <code>traders-*.csv</code> in Microsoft Excel.</p>
+        <p><strong>Required fix:</strong> Prefix any string cell whose trimmed first character is in <code>['=', '+', '-', '@', '\t', '\r']</code> with a single apostrophe (<code>'</code>) inside RFC 4180 quotes before generating the CSV or XLSX cell.</p>
+      </div>
+      <div class="col-item">
+        <h3>2. Zero Anti-Exfiltration Governance &amp; PII Masking</h3>
+        <p>Any support agent or junior risk analyst granted <code>trader.read</code> can click <code>Export CSV</code> on <code>TradersStitchPage</code> and silently download the entire firm's unmasked email database. There is no separate <code>trader.export</code> / <code>trader.export_pii</code> permission, no mandatory business-justification prompt, no row threshold requiring 2FA or Super-Admin approval, and zero entries written to the global Audit Log.</p>
+        <p><strong>Required fix:</strong> Split <code>trader.read</code> from <code>trader.export</code>; mask PII (<code>a***@domain.com</code>, last 4 phone digits) by default for non-privileged roles; require step-up 2FA + justification for exports &gt;1,000 rows; watermark exported files with the exporting admin's ID and timestamp; and emit a high-severity <code>recordAudit()</code> event on every download.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec-s">
+    <h2>Industry-standard Trader Import workflow: beyond one-time CSV migration</h2>
+    <p>The existing 7-step <strong>Tenant Migration Center</strong> is a strong conceptual starting point, but real prop firms import traders in four distinct operational scenarios: (1) full white-label migration (50k–250k traders with live balances and open drawdown state), (2) direct broker-server sync (pulling existing MT5/cTrader/TradeLocker/Match-Trader logins into the CRM), (3) partner/affiliate cohort onboarding (bulk-issuing free trials or competition accounts), and (4) incremental CRM enrichment (upserting VIP tags, KYC tiers, or affiliate reassignments).</p>
+
+    <ol class="step-list">
+      <li><strong>Unified Entry &amp; Source Selection:</strong> Place a primary <strong>Import Traders</strong> action directly in the header of <code>TradersStitchPage</code> and <code>CrmContactsPage</code> (routing into a unified Import Hub), and clearly relabel <code>csv-import-dialog.tsx</code> as <em>Staff User Import</em> so ops teams never confuse internal seats with traders. Support four ingress sources: <strong>CSV / XLSX / JSON file upload</strong>, <strong>Broker API Pull</strong> (MT5 Manager, cTrader Open API, Match-Trader, TradeLocker, DXTrade), <strong>Competitor Presets</strong> (FPFX, PropAccount, Tradeify/MyFundedFX schema templates), and <strong>SFTP / S3 Drop</strong> for automated nightly feeds.</li>
+      <li><strong>Mode &amp; Idempotency Selection:</strong> Let admins explicitly pick <strong>Create New Only</strong> (skip existing emails), <strong>Upsert / Update Existing</strong> (merge non-empty fields onto matched <code>trader_id</code> or <code>email</code> without overwriting untouched columns), or <strong>Link Trading Accounts Only</strong> (attach new broker logins to existing trader profiles). Require an idempotency key (<code>batch_hash</code> + <code>external_user_id</code>) so retrying a failed upload never creates duplicate accounts or double-credits balances.</li>
+      <li><strong>Smart Mapping &amp; Saved Presets:</strong> Keep <code>autoMapMigrationHeaders()</code>, extend it to parse multi-sheet <code>.xlsx</code> workbooks (<code>Traders</code> + <code>Accounts</code> tabs), and allow firms to save named column-mapping presets (e.g., <em>"Legacy FPFX Weekly Feed"</em>). Add live value-normalization previews (country ISO-2 coercion, currency symbol stripping, date format detection <code>DD/MM/YYYY</code> vs ISO-8601).</li>
+      <li><strong>Dry-Run Preflight &amp; Error Remediation:</strong> Replace the 2,000-row client limit with chunked async validation (supporting up to 500,000 rows). Show exact counts of <em>New Traders</em>, <em>Updated Profiles</em>, <em>Linked Broker Accounts</em>, <em>Sanctioned/Blocked Countries</em> (auto-checked against the firm's geo-restriction policy), and <em>Invalid Rows</em>—with a 1-click downloadable <strong>Error Report CSV</strong> containing an appended <code>_error_reason</code> column so ops can fix and re-upload only failed rows.</li>
+      <li><strong>Controlled Cutover, Credential Orchestration &amp; Global Audit:</strong> Execute writes in transactional batches with a live progress bar, pause/cancel controls, and automatic <strong>30-day Rollback Snapshot</strong>. Never import plaintext passwords—trigger throttled password-setup/magic-link invites (e.g., 500 emails/min to protect SendGrid/Postmark domain reputation) with a dry-run suppress-emails toggle. Write every batch start, completion, and rollback to the global <code>recordAudit()</code> log with actor ID, source hash, and row diff counts.</li>
+    </ol>
+  </section>
+
+  <section class="sec-s">
+    <h2>Canonical 28-field prop-firm trader schema</h2>
+    <p>An industry-standard import/export engine must be <strong>round-trip compatible</strong>: a CSV or XLSX exported from the Traders directory should be re-importable into another tenant or staging environment with zero data loss. Today, <code>TradersStitchPage</code> exports only 9 fields and <code>migration-utils.ts</code> maps 17, leaving 11 core prop-trading fields unrepresented.</p>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Domain</th>
+            <th>Canonical Fields (28 Total)</th>
+            <th>In Traders Export</th>
+            <th>In Migration Center</th>
+            <th>Why Prop Firms Need It</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Identity &amp; CRM</strong><br><span class="num-cell">8 fields</span></td>
+            <td><code>trader_id</code>, <code>external_user_id</code>, <code>full_name</code>, <code>email</code>, <code>phone</code>, <code>country_iso2</code>, <code>status</code>, <code>joined_at</code></td>
+            <td class="num-cell">4 / 8</td>
+            <td class="num-cell">5 / 8</td>
+            <td>Unique immutable key for upsert round-trips, SMS/WhatsApp VIP outreach, and geo-sanction screening.</td>
+          </tr>
+          <tr>
+            <td><strong>Trading Account &amp; Risk State</strong><br><span class="num-cell">11 fields</span></td>
+            <td><code>account_id / login</code>, <code>platform</code>, <code>broker_server</code>, <code>challenge_plan_id</code>, <code>phase</code>, <code>account_status</code>, <code>initial_balance</code>, <code>balance</code>, <code>equity</code>, <code>daily_dd_remaining</code>, <code>max_dd_remaining</code></td>
+            <td class="num-cell">2 / 11</td>
+            <td class="num-cell">8 / 11</td>
+            <td>Mid-challenge and funded cutovers fail if <code>initial_balance</code>, <code>broker_server</code>, and remaining drawdown high-water marks are missing.</td>
+          </tr>
+          <tr>
+            <td><strong>Performance &amp; Commercial</strong><br><span class="num-cell">5 fields</span></td>
+            <td><code>closed_trades</code>, <code>total_pnl</code>, <code>win_rate_pct</code>, <code>affiliate_ib_code</code>, <code>total_payouts_usd</code></td>
+            <td class="num-cell">3 / 5</td>
+            <td class="num-cell">3 / 5</td>
+            <td>Preserves affiliate lifetime commission attribution and trader LTV/payout-ratio economics across migrations.</td>
+          </tr>
+          <tr>
+            <td><strong>Compliance, Tax &amp; Segmentation</strong><br><span class="num-cell">4 fields</span></td>
+            <td><code>kyc_status / tier</code>, <code>tax_form_status</code> (W-9/W-8BEN), <code>funded_contract_signed</code>, <code>vip_tier / tags</code></td>
+            <td class="num-cell">0 / 4</td>
+            <td class="num-cell">1 / 4</td>
+            <td>Prevents already-verified funded traders from being forced through redundant Sumsub/Veriff KYC or contract re-signing after cutover.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="sec-s">
+    <h2>Industry-standard Trader Export workflow: four required modes</h2>
+    <p>Clicking <code>Export CSV</code> in a modern prop-firm admin should open an <strong>Export Configuration Drawer</strong> rather than firing an unguarded browser download. Four distinct export modes cover every operational, regulatory, and analytical workflow.</p>
+
+    <div class="cols-2">
+      <div class="col-item">
+        <h3>1. Interactive Export Builder Drawer</h3>
+        <p>Triggered from <code>TradersStitchPage</code> and <code>CrmContactsPage</code>. Lets authorized admins pick <strong>Scope</strong> (Selected Rows, Current Filtered View, Saved Segment, or All Traders), <strong>Format</strong> (RFC 4180 CSV, Multi-Sheet XLSX, JSONL, or Round-Trip Migration ZIP), <strong>Column Preset</strong> (syncing with <code>visibleCols</code> or switching to Risk / Finance / Marketing / Full 28-Field presets), and <strong>PII Level</strong> (Masked vs Unmasked, gated by <code>trader.export_pii</code>).</p>
+      </div>
+      <div class="col-item">
+        <h3>2. Async Export Job Queue &amp; Download Center</h3>
+        <p>Any export exceeding 5,000 rows runs asynchronously in a background worker rather than blocking the browser tab. The admin sees a live job status drawer (<code>Queued → Generating → Ready</code>), receives a notification when finished, and downloads via a <strong>15-minute expiring signed URL</strong> with SHA-256 checksum and optional ZIP password protection.</p>
+      </div>
+      <div class="col-item">
+        <h3>3. GDPR Article 20 / CCPA Per-Trader DSAR Pack</h3>
+        <p>On <code>TraderDetailStitchPage</code> and <code>ComplianceWorkspacePage</code>, add a 1-click <strong>Export Trader Data Pack (DSAR)</strong> generating a structured ZIP (<code>profile.json</code>, <code>accounts.csv</code>, <code>trades.csv</code>, <code>payouts.csv</code>, <code>kyc_events.json</code>, <code>signed_contracts/</code>, <code>consent_log.csv</code>) with a legal fulfillment timestamp—closing the current regulatory gap where only <code>payments-*.csv</code> can be exported.</p>
+      </div>
+      <div class="col-item">
+        <h3>4. Scheduled Warehouse &amp; SFTP Sync</h3>
+        <p>Wire the existing Stitch <code>scheduled-exports.tsx</code> screen to live Trader Directory segments so Finance and BI teams can schedule automated daily/weekly pushes to <strong>AWS S3, Google Cloud Storage, SFTP, BigQuery, or Snowflake</strong> with delivery retries, webhook alerts on failure, and retention auto-purge.</p>
+      </div>
+    </div>
+
+    <figure>
+      <p class="fig-title">Unified dual-track pipeline closes security, scale, and round-trip gaps</p>
+      <svg class="chart" viewBox="0 0 700 320" width="100%" role="img" aria-label="Architecture diagram showing Trader Import ingress pipeline on top and Trader Export egress pipeline on bottom converging on the canonical trader store and global audit log">
+        <!-- Top Track: INGRESS -->
+        <text x="16" y="24" font-family="IBM Plex Mono, monospace" font-size="13" font-weight="600" fill="#312E81">INGRESS · TRADER IMPORT &amp; SYNC</text>
+
+        <rect x="16" y="38" width="144" height="68" fill="#EEF2FF" stroke="#4F46E5" stroke-width="1.5"/>
+        <text x="88" y="64" font-family="Space Grotesk, sans-serif" font-size="14" font-weight="700" fill="#0F172A" text-anchor="middle">1. Sources</text>
+        <text x="88" y="84" font-family="IBM Plex Sans, sans-serif" font-size="12" fill="#334155" text-anchor="middle">CSV · XLSX · Broker API</text>
+
+        <line x1="160" y1="72" x2="188" y2="72" stroke="#4F46E5" stroke-width="2"/>
+        <polygon points="188,67 198,72 188,77" fill="#4F46E5"/>
+
+        <rect x="198" y="38" width="150" height="68" fill="#FFFFFF" stroke="#4F46E5" stroke-width="1.5"/>
+        <text x="273" y="64" font-family="Space Grotesk, sans-serif" font-size="14" font-weight="700" fill="#0F172A" text-anchor="middle">2. Map &amp; Dry-Run</text>
+        <text x="273" y="84" font-family="IBM Plex Sans, sans-serif" font-size="12" fill="#334155" text-anchor="middle">28-Field · Upsert · Geo</text>
+
+        <line x1="348" y1="72" x2="376" y2="72" stroke="#4F46E5" stroke-width="2"/>
+        <polygon points="376,67 386,72 376,77" fill="#4F46E5"/>
+
+        <rect x="386" y="38" width="144" height="68" fill="#FFFFFF" stroke="#4F46E5" stroke-width="1.5"/>
+        <text x="458" y="64" font-family="Space Grotesk, sans-serif" font-size="14" font-weight="700" fill="#0F172A" text-anchor="middle">3. Async Worker</text>
+        <text x="458" y="84" font-family="IBM Plex Sans, sans-serif" font-size="12" fill="#334155" text-anchor="middle">500k Rows · Idempotent</text>
+
+        <line x1="530" y1="72" x2="554" y2="72" stroke="#4F46E5" stroke-width="2"/>
+        <polygon points="554,67 564,72 554,77" fill="#4F46E5"/>
+
+        <rect x="564" y="38" width="120" height="68" fill="#312E81" stroke="#312E81" stroke-width="1.5"/>
+        <text x="624" y="64" font-family="Space Grotesk, sans-serif" font-size="14" font-weight="700" fill="#FFFFFF" text-anchor="middle">4. Cutover</text>
+        <text x="624" y="84" font-family="IBM Plex Sans, sans-serif" font-size="12" fill="#E0E7FF" text-anchor="middle">Invites · Rollback</text>
+
+        <!-- Center Shared Spine -->
+        <rect x="16" y="138" width="668" height="44" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="1.5"/>
+        <text x="350" y="165" font-family="IBM Plex Mono, monospace" font-size="13" font-weight="600" fill="#0F172A" text-anchor="middle">CANONICAL TRADER LEDGER  ·  RBAC POLICY ENGINE  ·  GLOBAL AUDIT LOG</text>
+
+        <line x1="624" y1="106" x2="624" y2="138" stroke="#475569" stroke-width="1.5" stroke-dasharray="4,3"/>
+        <line x1="88" y1="182" x2="88" y2="226" stroke="#475569" stroke-width="1.5" stroke-dasharray="4,3"/>
+
+        <!-- Bottom Track: EGRESS -->
+        <text x="16" y="214" font-family="IBM Plex Mono, monospace" font-size="13" font-weight="600" fill="#92400E">EGRESS · GOVERNED TRADER EXPORT</text>
+
+        <rect x="16" y="226" width="144" height="68" fill="#FEF3C7" stroke="#D97706" stroke-width="1.5"/>
+        <text x="88" y="252" font-family="Space Grotesk, sans-serif" font-size="14" font-weight="700" fill="#0F172A" text-anchor="middle">1. RBAC &amp; Mask</text>
+        <text x="88" y="272" font-family="IBM Plex Sans, sans-serif" font-size="12" fill="#334155" text-anchor="middle">2FA · PII Redaction</text>
+
+        <line x1="160" y1="260" x2="188" y2="260" stroke="#D97706" stroke-width="2"/>
+        <polygon points="188,255 198,260 188,265" fill="#D97706"/>
+
+        <rect x="198" y="226" width="150" height="68" fill="#FFFFFF" stroke="#D97706" stroke-width="1.5"/>
+        <text x="273" y="252" font-family="Space Grotesk, sans-serif" font-size="14" font-weight="700" fill="#0F172A" text-anchor="middle">2. Sanitize &amp; Pack</text>
+        <text x="273" y="272" font-family="IBM Plex Sans, sans-serif" font-size="12" fill="#334155" text-anchor="middle">Anti-DDE · CSV/XLSX</text>
+
+        <line x1="348" y1="260" x2="376" y2="260" stroke="#D97706" stroke-width="2"/>
+        <polygon points="376,255 386,260 376,265" fill="#D97706"/>
+
+        <rect x="386" y="226" width="144" height="68" fill="#FFFFFF" stroke="#D97706" stroke-width="1.5"/>
+        <text x="458" y="252" font-family="Space Grotesk, sans-serif" font-size="14" font-weight="700" fill="#0F172A" text-anchor="middle">3. Async Delivery</text>
+        <text x="458" y="272" font-family="IBM Plex Sans, sans-serif" font-size="12" fill="#334155" text-anchor="middle">15m Signed URL · SFTP</text>
+
+        <line x1="530" y1="260" x2="554" y2="260" stroke="#D97706" stroke-width="2"/>
+        <polygon points="554,255 564,260 554,265" fill="#D97706"/>
+
+        <rect x="564" y="226" width="120" height="68" fill="#92400E" stroke="#92400E" stroke-width="1.5"/>
+        <text x="624" y="252" font-family="Space Grotesk, sans-serif" font-size="14" font-weight="700" fill="#FFFFFF" text-anchor="middle">4. DSAR / BI</text>
+        <text x="624" y="272" font-family="IBM Plex Sans, sans-serif" font-size="12" fill="#FEF3C7" text-anchor="middle">GDPR ZIP · S3 Sync</text>
+      </svg>
+      <figcaption>Target Prop Firm Admin data-portability architecture unifying ingress (import/migration) and egress (governed export) through a single canonical schema and global audit spine.</figcaption>
+    </figure>
+  </section>
+
+  <section class="sec-s">
+    <h2>Prioritized remediation roadmap (10 concrete tickets)</h2>
+    <p>Execute P0 security and UX gaps first—items 1 through 4 require minimal backend rewiring and immediately close active data-exfiltration, formula-injection, and broken-entry-point defects.</p>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Priority</th>
+            <th>Ticket &amp; Target Files</th>
+            <th>Acceptance Criteria</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="st-miss">P0</td>
+            <td><strong>1. CSV Formula Injection Neutralization</strong><br><code>lib/platform/export-utils.ts</code></td>
+            <td>Sanitize leading <code>= + - @ \t \r</code> characters across all CSV exports; add unit tests covering DDE and <code>=HYPERLINK</code> payloads.</td>
+          </tr>
+          <tr>
+            <td class="st-miss">P0</td>
+            <td><strong>2. Export RBAC, PII Masking &amp; Global Audit</strong><br><code>lib/platform/export-utils.ts</code>, <code>trading-stitch-pages.tsx</code></td>
+            <td>Gate exports on <code>trader.export</code> / <code>trader.export_pii</code>; mask emails for non-privileged roles; log every export to <code>recordAudit()</code> with row count, filters, and actor ID.</td>
+          </tr>
+          <tr>
+            <td class="st-miss">P0</td>
+            <td><strong>3. Wire Import CTA &amp; Fix Export Builder Drawer</strong><br><code>trading-stitch-pages.tsx</code>, <code>crm-pages.tsx</code></td>
+            <td>Add <strong>Import Traders</strong> button on Traders &amp; CRM Contacts linking to Migration/Import Hub; replace 1-click export with a Drawer supporting column sync, 28-field presets, and XLSX/CSV/JSON.</td>
+          </tr>
+          <tr>
+            <td class="st-miss">P0</td>
+            <td><strong>4. Global Audit &amp; Staff Dialog Disambiguation</strong><br><code>tenant-migration-center-page.tsx</code>, <code>csv-import-dialog.tsx</code></td>
+            <td>Emit global <code>recordAudit()</code> events on import dry-run, cutover, and rollback; rename/scope <code>csv-import-dialog.tsx</code> explicitly to internal Staff Seat Import.</td>
+          </tr>
+          <tr>
+            <td class="st-warn">P1</td>
+            <td><strong>5. Expand to Canonical 28-Field Schema + XLSX</strong><br><code>migration-utils.ts</code>, <code>packages/platform-core</code></td>
+            <td>Add 11 missing fields (phone, broker server, drawdown limits, affiliate code, tax/contract status, VIP tags) and multi-sheet <code>.xlsx</code> parser/writer for lossless round-trips.</td>
+          </tr>
+          <tr>
+            <td class="st-warn">P1</td>
+            <td><strong>6. Upsert / Incremental Update Import Mode</strong><br><code>tenant-migration-center-page.tsx</code>, <code>migration-utils.ts</code></td>
+            <td>Support <code>Create Only</code>, <code>Upsert by Email/ID</code>, and <code>Link Accounts Only</code> with per-field diff preview and idempotency keys.</td>
+          </tr>
+          <tr>
+            <td class="st-warn">P1</td>
+            <td><strong>7. GDPR Article 20 Per-Trader DSAR Pack</strong><br><code>trader-detail-stitch-page.tsx</code>, <code>compliance-workspace-page.tsx</code></td>
+            <td>1-click DSAR ZIP export per trader (profile, accounts, trades, payouts, KYC events, signed contracts, consent log) with fulfillment timestamp and erasure receipt.</td>
+          </tr>
+          <tr>
+            <td class="st-warn">P1</td>
+            <td><strong>8. Async Job Queue &amp; Download Center (&gt;5k Rows)</strong><br><code>modules/trading/pages/data-jobs-page.tsx</code> (new)</td>
+            <td>Lift the 2,000-row import ceiling to 500,000 rows via chunked background jobs; serve large exports via 15-minute expiring signed URLs with SHA-256 checksums.</td>
+          </tr>
+          <tr>
+            <td class="st-ok">P2</td>
+            <td><strong>9. Live Broker &amp; Legacy PFaaS API Pull</strong><br><code>modules/trading/pages/tenant-migration-center-page.tsx</code></td>
+            <td>Add direct read-only pull connectors for MT5 Manager, cTrader Open API, Match-Trader, TradeLocker, and DXTrade to import logins and live equity without manual CSVs.</td>
+          </tr>
+          <tr>
+            <td class="st-ok">P2</td>
+            <td><strong>10. Scheduled Trader Cohort Sync (S3 / SFTP / BI)</strong><br><code>modules/stitch/pages/scheduled-exports.tsx</code></td>
+            <td>Connect live Trader Directory saved views to recurring encrypted SFTP, S3, BigQuery, and Snowflake deliveries with retry telemetry.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <blockquote class="verdict">Keep the 7-step Tenant Migration Center as your foundation—then harden CSV security, add RBAC export governance, expand to 28 round-trip fields, and unlock async upsert and GDPR portability.</blockquote>
+  </section>
+
+</main>
+</body>
+</html>

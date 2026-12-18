@@ -5,7 +5,7 @@
  * Registered into the platform module registry at app boot.
  */
 
-import { CandlestickChart, LineChart, Users, CreditCard, Activity, Archive, ShoppingCart, Server, RefreshCw, ClipboardCheck, History, GitMerge, Clock, Layers } from "lucide-react";
+import { CandlestickChart, LineChart, Users, CreditCard, Activity, Archive, ShoppingCart, Server, RefreshCw, ClipboardCheck, History, GitMerge, Clock, Layers, FileDown } from "lucide-react";
 import type { FrontendModule, NavigationItem, RouteDefinition, WidgetDefinition } from "@/lib/platform/types";
 // Eager-load the evaluation store at boot so the sidebar "Evaluation
 // Queue" count badge (PRD §4.6.2 pending_evaluations) is seeded before
@@ -41,6 +41,7 @@ const navigation: NavigationItem[] = [
       { id: "trading.server-catalog", label: "Server Catalog", href: "server-catalog", icon: Server, permission: "account.read", group: "Operations" },
       { id: "trading.bridge-sync-log", label: "Bridge Sync Log", href: "bridge-sync-log", icon: RefreshCw, permission: "account.read", group: "Operations" },
       { id: "trading.migration-center", label: "Migration Center", href: "tenant-migration-center", icon: History, permission: "account.write", group: "Operations" },
+      { id: "trading.data-jobs", label: "Data Jobs & Downloads", href: "data-jobs", icon: FileDown, permission: "trader.export", group: "Operations" },
       { id: "trading.instrument-specs", label: "Instrument Specs & Markups", href: "instrument-specs", icon: CandlestickChart, permission: "account.write", group: "Operations" },
       { id: "trading.account-merge-queue", label: "Account Merge Queue", href: "account-merge-queue", icon: GitMerge, permission: "account.write", group: "Operations" },
       { id: "trading.inactivity-sweeper", label: "30-Day Inactivity Sweeper", href: "inactivity-sweeper", icon: Clock, permission: "account.write", group: "Operations" },
@@ -75,6 +76,7 @@ const routes: RouteDefinition[] = [
   { path: "server-catalog", viewId: "server-catalog", label: "Trading Server Catalog", permission: "account.read", module: "trading" },
   { path: "bridge-sync-log", viewId: "bridge-sync-log", label: "Bridge Sync Log", permission: "account.read", module: "trading" },
   { path: "tenant-migration-center", viewId: "tenant-migration-center", label: "Migration Center", permission: "account.write", module: "trading" },
+  { path: "data-jobs", viewId: "data-jobs", label: "Data Jobs & Downloads", permission: "trader.export", module: "trading" },
   // R9 W5 UC-T9 — route-only (NAV_CHILDREN_MAX is at cap): reached from
   // the Pending Tasks card, not the sidebar.
   { path: "account-pauses", viewId: "account-pauses", label: "Account Pause Requests", permission: "account.write", module: "trading" },
@@ -149,6 +151,8 @@ export const tradingModule: FrontendModule = {
     permissions: [
       { id: "trader.read", label: "View traders" },
       { id: "trader.update", label: "Update traders" },
+      { id: "trader.export", label: "Export traders (masked PII)" },
+      { id: "trader.export_pii", label: "Export unmasked trader PII" },
       { id: "account.read", label: "View accounts" },
       { id: "account.write", label: "Manage accounts" },
     ],

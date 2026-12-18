@@ -252,6 +252,8 @@ export const roles: RoleDefinition[] = [
     permissions: [
       "trader.read",
       "trader.update",
+      "trader.export",
+      "trader.export_pii",
       "account.read",
       "account.write",
       "challenge.read",
@@ -315,6 +317,7 @@ export const roles: RoleDefinition[] = [
     application: "prop-admin",
     permissions: [
       "trader.read",
+      "trader.export",
       "account.read",
       "risk.read",
       "risk.configure",
@@ -341,6 +344,7 @@ export const roles: RoleDefinition[] = [
       "economics.configure",
       "analytics.read",
       "trader.read",
+      "trader.export",
       "account.read",
     ],
     color: "#15803d",
@@ -375,6 +379,7 @@ export const roles: RoleDefinition[] = [
       "marketing.gateway.operate",
       "analytics.read",
       "trader.read",
+      "trader.export",
     ],
     color: "#b45309",
   },

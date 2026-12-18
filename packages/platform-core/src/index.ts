@@ -418,6 +418,8 @@ export {
   resetTenantMigrations,
   type MigrationStatus,
   type MigrationField,
+  type MigrationImportMode,
+  type MigrationFieldDiff,
   type MigrationScope,
   type MigrationRow,
   type MigrationAuditEntry,

@@ -63,6 +63,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { toast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { exportToCsv, type ExportColumn } from "@/lib/platform/export-utils";
+import { TraderExportDrawer, type ExportScopeId } from "@/components/trading/trader-export-drawer";
 import { useSavedViews } from "@/lib/platform/saved-views";
 import { useRowSelection, BulkActionsBar } from "@/components/platform/selection";
 import { SavedViewsBar } from "@/components/platform/saved-views-bar";
@@ -478,7 +479,7 @@ const TRADER_EXPORT_COLUMNS: ExportColumn<Trader>[] = [
 ];
 
 export function TradersStitchPage() {
-  const { runtime, tenant, user } = usePlatform();
+  const { runtime, tenant, user, navigate } = usePlatform();
   useTenantMigrations();
   // Row click → trader profile opens as an overlay sheet over the
   // directory (inspect-and-act without losing scroll/filters).
@@ -507,6 +508,8 @@ export function TradersStitchPage() {
   const [bulkEmailSubject, setBulkEmailSubject] = React.useState("");
   const [bulkEmailBody, setBulkEmailBody] = React.useState("");
   const [columnsOpen, setColumnsOpen] = React.useState(false);
+  const [exportDrawerOpen, setExportDrawerOpen] = React.useState(false);
+  const [exportDefaultScope, setExportDefaultScope] = React.useState<ExportScopeId>("filtered");
   const [visibleCols, setVisibleCols] = React.useState<Set<string>>(
     () => new Set(["country", "status", "phase", "trades", "winRate", "equity", "totalPnl"]),
   );
@@ -539,7 +542,8 @@ export function TradersStitchPage() {
   );
 
   const handleExportAll = () => {
-    exportToCsv(filtered, TRADER_EXPORT_COLUMNS, `traders-${Date.now()}.csv`);
+    setExportDefaultScope("filtered");
+    setExportDrawerOpen(true);
   };
 
   /* ── Selection + saved views (R2-W3-05) ─────────────────────────────
@@ -557,13 +561,39 @@ export function TradersStitchPage() {
     setQuery(f.q ?? "");
   };
 
+  const selectedTraders = React.useMemo(
+    () => filtered.filter((t) => selection.isSelected(t.id)),
+    [filtered, selection],
+  );
+
   const exportSelected = () => {
-    exportToCsv(
-      filtered.filter((t) => selection.isSelected(t.id)),
-      TRADER_EXPORT_COLUMNS,
-      `traders-selected-${Date.now()}.csv`,
-    );
+    setExportDefaultScope("selected");
+    setExportDrawerOpen(true);
   };
+
+  const activeFilterSummary = React.useMemo(() => {
+    const parts: string[] = [];
+    if (statusFilter !== "all") parts.push(`status=${statusFilter}`);
+    if (phaseFilter !== "all") parts.push(`phase=${phaseFilter}`);
+    if (countryFilter !== "all") parts.push(`country=${countryFilter}`);
+    if (query.trim()) parts.push(`q="${query.trim()}"`);
+    return parts.length > 0 ? parts.join(", ") : "All rows";
+  }, [statusFilter, phaseFilter, countryFilter, query]);
+
+  const savedExportSegments = React.useMemo(
+    () =>
+      views.map((v) => {
+        const matched = traders.filter((t) => {
+          if (v.filters.status && v.filters.status !== "all" && effectiveTraderStatus(t) !== v.filters.status) return false;
+          if (v.filters.phase && v.filters.phase !== "all" && (t.challengePhase ?? "none") !== v.filters.phase) return false;
+          if (v.filters.country && v.filters.country !== "all" && t.country !== v.filters.country) return false;
+          if (v.filters.q && !`${t.name} ${t.email}`.toLowerCase().includes(v.filters.q.toLowerCase())) return false;
+          return true;
+        });
+        return { id: `saved-${v.id}`, name: `Saved View: ${v.name}`, count: matched.length, traders: matched };
+      }),
+    [views, traders],
+  );
 
   const activeCount =
     (statusFilter !== "all" ? 1 : 0) + (phaseFilter !== "all" ? 1 : 0) + (countryFilter !== "all" ? 1 : 0);
@@ -576,8 +606,15 @@ export function TradersStitchPage() {
         subtitle={`${traders.length} ${plural(term("account")).toLowerCase()} in this tenant.`}
         actions={
           <>
+            <StitchButton
+              variant="surface"
+              icon="upload_file"
+              onClick={() => navigate("tenant-migration-center")}
+            >
+              Import Traders
+            </StitchButton>
             <StitchButton variant="surface" icon="download" onClick={handleExportAll}>
-              Export CSV
+              Export
             </StitchButton>
             <div className="relative">
               <StitchButton variant="surface" icon="view_column" onClick={() => setColumnsOpen((o) => !o)}>
@@ -683,7 +720,16 @@ export function TradersStitchPage() {
                 ? `When ${plural(term("account")).toLowerCase()} join this tenant, they will appear here with status, phase and performance.`
                 : "Try clearing a filter or adjusting your search to see more results."
             }
-            action={<StitchButton variant="primary" onClick={() => setAddOpen(true)}>Add {term("account")}</StitchButton>}
+            action={
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                <StitchButton variant="surface" icon="upload_file" onClick={() => navigate("tenant-migration-center")}>
+                  Import Traders
+                </StitchButton>
+                <StitchButton variant="primary" onClick={() => setAddOpen(true)}>
+                  Add {term("account")}
+                </StitchButton>
+              </div>
+            }
           />
         ) : (
           <StitchTable
@@ -754,6 +800,18 @@ export function TradersStitchPage() {
       </StitchCard>
 
       {/* ── Sheets & dialogs (wired state screens) ── */}
+      <TraderExportDrawer
+        open={exportDrawerOpen}
+        onOpenChange={setExportDrawerOpen}
+        allTraders={traders}
+        filteredTraders={filtered}
+        selectedTraders={selectedTraders}
+        visibleDirectoryCols={visibleCols}
+        defaultScope={exportDefaultScope}
+        activeFilterSummary={activeFilterSummary}
+        savedSegments={savedExportSegments}
+        sourceLabel="Traders Directory"
+      />
       <AddTraderSheet
         open={addOpen}
         onOpenChange={setAddOpen}

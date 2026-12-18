@@ -9,23 +9,44 @@ export type MigrationStatus =
   | "rolled-back";
 
 export type MigrationField =
+  | "traderId"
   | "externalUserId"
   | "fullName"
   | "email"
+  | "phone"
   | "country"
+  | "traderStatus"
   | "joinedAt"
   | "accountId"
   | "accountPlatform"
+  | "brokerServer"
+  | "challengePlanId"
   | "challengePhase"
   | "accountStatus"
+  | "initialBalance"
   | "balance"
   | "equity"
+  | "dailyDdRemaining"
+  | "maxDdRemaining"
   | "currency"
   | "leverage"
   | "closedTrades"
   | "totalPnl"
   | "winRate"
-  | "kycStatus";
+  | "affiliateIbCode"
+  | "totalPayoutsUsd"
+  | "kycStatus"
+  | "taxFormStatus"
+  | "fundedContractSigned"
+  | "vipTier";
+
+export type MigrationImportMode = "create_only" | "upsert" | "link_only";
+
+export interface MigrationFieldDiff {
+  field: string;
+  from: string;
+  to: string;
+}
 
 export interface MigrationScope {
   traderProfiles: boolean;
@@ -37,25 +58,40 @@ export interface MigrationScope {
 export interface MigrationRow {
   id: string;
   sourceRow: number;
+  traderId?: string;
   externalUserId: string;
   fullName: string;
   email: string;
+  phone?: string;
   targetUserId?: string;
   country: string;
+  traderStatus?: string;
   joinedAt: string;
   accountId: string;
   accountPlatform: string;
+  brokerServer?: string;
+  challengePlanId?: string;
   challengePhase: string;
   accountStatus: string;
+  initialBalance?: number | null;
   balance: number | null;
   equity: number | null;
+  dailyDdRemaining?: number | null;
+  maxDdRemaining?: number | null;
   currency: string;
   leverage: string;
   closedTrades: number | null;
   totalPnl: number | null;
   winRate: number | null;
+  affiliateIbCode?: string;
+  totalPayoutsUsd?: number | null;
   kycStatus: string;
-  action: "include" | "link" | "skip";
+  taxFormStatus?: string;
+  fundedContractSigned?: string;
+  vipTier?: string;
+  sanctionFlag?: string;
+  upsertDiffs?: MigrationFieldDiff[];
+  action: "include" | "link" | "upsert" | "skip";
   issues: string[];
 }
 
@@ -111,6 +147,12 @@ export interface TenantMigration {
   platformReview: "not-requested" | "requested" | "reviewed";
   inviteResends: number;
   inviteTokens: Record<string, string>;
+  importMode?: MigrationImportMode;
+  idempotencyHash?: string;
+  throttleRatePerMin?: number;
+  suppressInvites?: boolean;
+  rollbackExpiresAt?: string;
+  ingressSource?: "file_upload" | "broker_api" | "competitor_preset" | "sftp_s3";
   audit: MigrationAuditEntry[];
 }
 
@@ -189,7 +231,7 @@ function isTenantMigration(value: unknown): value is TenantMigration {
     nullableNumber(row.totalPnl) &&
     nullableNumber(row.winRate) &&
     typeof row.kycStatus === "string" &&
-    (row.action === "include" || row.action === "link" || row.action === "skip") &&
+    (row.action === "include" || row.action === "link" || row.action === "upsert" || row.action === "skip") &&
     Array.isArray(row.issues) &&
     row.issues.every((issue) => typeof issue === "string");
   const auditIsValid = (entry: unknown): entry is MigrationAuditEntry =>
@@ -429,7 +471,7 @@ export function listMigratedTraderProfiles(tenantId: string): MigratedTraderProf
             (entry) => entry.action === "Trader invitation claimed" && entry.detail === emailKey,
           )
         : undefined;
-      const linkedToExisting = rows.some((row) => row.action === "link");
+      const linkedToExisting = rows.some((row) => row.action === "link" || row.action === "upsert");
       const accounts = project.scope.accountSnapshots
         ? rows
             .filter((row) => row.accountId.trim())
