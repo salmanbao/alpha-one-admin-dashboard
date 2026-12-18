@@ -14,7 +14,7 @@ import { getTraderForUser } from "@/lib/platform/mock-data";
 import { AreaSeries } from "@pfaas/ui/platform-charts";
 import { formatCurrency } from "@pfaas/ui/platform-status";
 import { useEffect, useState, useRef } from "react";
-import { TrendingUp, Activity } from "lucide-react";
+import { Activity } from "lucide-react";
 import { Badge } from "@pfaas/ui/badge";
 
 interface Point {
@@ -93,13 +93,10 @@ export function LiveEquityCurveWidget() {
           <p className="text-[10px] text-muted-foreground">{trader ? "My equity · live" : "Total equity · live"}</p>
         </div>
         <div className="flex items-center gap-1.5">
-          <span className="relative flex h-2 w-2">
-            {live.isLive && (
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-            )}
-            <span className={`relative inline-flex h-2 w-2 rounded-full ${live.isLive ? "bg-emerald-500" : "bg-slate-400"}`} />
-          </span>
-          <span className={`text-[10px] font-medium uppercase tracking-wide ${live.isLive ? "text-emerald-600 dark:text-emerald-400" : "text-slate-500 dark:text-slate-400"}`}>
+          <span
+            className={`inline-flex h-2 w-2 rounded-full ${live.isLive ? "bg-emerald-500" : "bg-muted-foreground/50"}`}
+          />
+          <span className={`text-[11px] font-medium ${live.isLive ? "text-emerald-600 dark:text-emerald-400" : "text-muted-foreground"}`}>
             {live.isLive ? "Live" : "Paused"}
           </span>
         </div>
@@ -134,16 +131,15 @@ export function LiveEquityCurveWidget() {
         </div>
       ) : (
         <div className="flex h-[120px] items-center justify-center text-xs text-muted-foreground">
-          <Activity className="mr-2 h-4 w-4 animate-pulse" /> Loading equity data…
+          <Activity className="mr-2 h-4 w-4" /> Loading equity data…
         </div>
       )}
-      {/* Event legend */}
       {live.activityFeed.length > 0 ? (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[9px] text-muted-foreground">
-          <span className="flex items-center gap-1"><span className="h-1.5 w-1.5 rounded-full bg-rose-500" /> critical</span>
-          <span className="flex items-center gap-1"><span className="h-1.5 w-1.5 rounded-full bg-amber-500" /> warning</span>
-          <span className="flex items-center gap-1"><span className="h-1.5 w-1.5 rounded-full bg-emerald-500" /> success</span>
-          <span className="flex items-center gap-1"><span className="h-1.5 w-1.5 rounded-full bg-teal-500" /> info</span>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-muted-foreground">
+          <span className="flex items-center gap-1"><span className="h-1.5 w-1.5 rounded-full bg-rose-500" /> Critical</span>
+          <span className="flex items-center gap-1"><span className="h-1.5 w-1.5 rounded-full bg-amber-500" /> Warning</span>
+          <span className="flex items-center gap-1"><span className="h-1.5 w-1.5 rounded-full bg-emerald-500" /> Success</span>
+          <span className="flex items-center gap-1"><span className="h-1.5 w-1.5 rounded-full bg-teal-500" /> Info</span>
         </div>
       ) : null}
     </div>

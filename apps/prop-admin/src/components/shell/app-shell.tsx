@@ -50,6 +50,7 @@ import { toast } from "@/hooks/use-toast";
 // package; local platform components are opt-in via tsconfig paths.
 import { SessionExpiryBanner } from "../platform/session-expiry-banner";
 import { PropAiCopilotDrawer } from "./ai-copilot-drawer";
+import { PropRoleGuideSheet } from "./role-guide-sheet";
 
 const INCIDENT_CATEGORY_LABELS: Record<GlobalBannerCategory, string> = {
   "lp-latency": "LP Latency",
@@ -60,7 +61,7 @@ const INCIDENT_CATEGORY_LABELS: Record<GlobalBannerCategory, string> = {
 };
 
 export function AppShell({ children }: { children: React.ReactNode }) {
-  const { setSearchOpen, runtime, sidebarCollapsed, tenant, user, incomingHandoff, exitIncomingHandoff } = usePlatform();
+  const { setSearchOpen, runtime, sidebarCollapsed, tenant, user, incomingHandoff, exitIncomingHandoff, navigate } = usePlatform();
   // R7 I4 — payout rules engine: evaluates every incoming payout.requested
   // (cross-app intake) on the shared lifecycle log, whichever view the
   // operator is on; outcomes are stamped once and logged as runs.
@@ -258,7 +259,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       returnUrl: window.location.href,
       expiresAt: impersonation.expiresAt,
     });
-    window.open(url, "_blank", "noopener,noreferrer");
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(url).catch(() => {});
+    }
+    navigate("trader-shadow-view");
+    toast({
+      title: `Opened Shadow View for ${impersonation.name}`,
+      description: "Read-only trader portal mirror loaded in-app and handoff URL copied.",
+    });
   };
 
   // "/" opens global search when not typing in an input
@@ -330,12 +338,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           >
             <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
               <Lock className="h-4 w-4 shrink-0 text-rose-600 dark:text-rose-300" aria-hidden="true" />
-              <span className="inline-flex shrink-0 items-center rounded border border-rose-600/40 bg-rose-600/20 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide">
+              <span className="inline-flex shrink-0 items-center rounded border border-rose-600/40 bg-rose-600/20 px-1.5 py-0.5 text-[10px] font-semibold">
                 {governance.platformHalt
-                  ? "PLATFORM HALT"
+                  ? "Platform Halt"
                   : isTenantSuspended
-                    ? "TENANT SUSPENDED"
-                    : "MAINTENANCE LOCK"}
+                    ? "Tenant Suspended"
+                    : "Maintenance Lock"}
               </span>
               <span>
                 {governance.platformHalt
@@ -348,8 +356,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <span className="font-normal opacity-90">· {governance.haltReason}</span>
               ) : null}
             </div>
-            <span className="shrink-0 font-mono text-[10px] uppercase opacity-80">
-              Governance Guard Active
+            <span className="shrink-0 font-mono text-[10px] opacity-80">
+              Governance guard active
             </span>
           </div>
         ) : null}
@@ -372,8 +380,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             >
               <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
                 <Megaphone className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                <span className="rounded border border-current/30 px-1.5 py-0.5 text-[10px] font-semibold uppercase">
-                  Platform Notice
+                <span className="rounded border border-current/30 px-1.5 py-0.5 text-[10px] font-semibold">
+                  Platform notice
                 </span>
                 <strong className="font-bold">{ann.title}</strong>
                 <span className="opacity-90">— {ann.body}</span>
@@ -430,7 +438,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
                 <Icon className={`h-4 w-4 shrink-0 ${iconClasses}`} aria-hidden="true" />
                 <span
-                  className={`inline-flex shrink-0 items-center rounded border px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${badgeClasses}`}
+                  className={`inline-flex shrink-0 items-center rounded border px-1.5 py-0.5 text-[10px] font-semibold ${badgeClasses}`}
                 >
                   {INCIDENT_CATEGORY_LABELS[banner.category] ?? banner.category}
                 </span>
@@ -468,8 +476,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <X className="h-3.5 w-3.5" />
                 </Button>
               ) : (
-                <span className="shrink-0 text-[10px] font-semibold uppercase tracking-wide opacity-75">
-                  Platform Incident
+                <span className="shrink-0 text-[10px] font-semibold opacity-75">
+                  Platform incident
                 </span>
               )}
             </div>
@@ -526,7 +534,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             className="flex flex-wrap items-center justify-between gap-2 border-b bg-amber-500/15 px-4 py-2 text-xs font-semibold text-amber-700 dark:text-amber-400 md:px-6"
           >
             <span className="flex flex-wrap items-center gap-2">
-              <span className="inline-block h-2 w-2 rounded-full bg-amber-500 animate-pulse" aria-hidden="true" />
+              <span className="inline-block h-2 w-2 rounded-full bg-amber-500" aria-hidden="true" />
               Impersonating <span className="font-bold">{impersonation.name}</span>
               <span className="font-normal opacity-70">
                 · all actions audited under {impersonation.impersonator} · started{" "}
@@ -582,6 +590,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <CommandMenu />
       <GlobalSearchDialog />
       <KeyboardShortcutsHelp />
+      <PropRoleGuideSheet />
       <OnboardingWizard />
       <PropAiCopilotDrawer />
     </div>

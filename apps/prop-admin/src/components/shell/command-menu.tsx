@@ -37,8 +37,11 @@ import {
   History,
   Boxes,
   UserCog,
+  BookOpen,
 } from "lucide-react";
 import type { CommandAction } from "@/lib/platform/types";
+import { openPropRoleGuide } from "./role-guide-sheet";
+import { formatRoleLabel } from "./topbar-helpers";
 
 export function CommandMenu() {
   const {
@@ -115,64 +118,75 @@ export function CommandMenu() {
           run: () => navigate(r.viewId),
         });
       }
-      for (const s of mod.settings ?? []) {
-        if (!s.viewId || seenViews.has(s.viewId)) continue;
-        seenViews.add(s.viewId);
-        out.push({
-          id: `settings-${s.id}`,
-          label: resolveTermsInString(`Settings › ${s.label}`, tenant),
-          group: "Settings",
-          icon: s.icon ?? SettingsIcon,
-          keywords: [s.viewId, s.label, mod.manifest.name],
-          run: () => navigate(s.viewId),
-        });
+      if (hasPermission(runtime.user, "settings.manage")) {
+        for (const s of mod.settings ?? []) {
+          if (!s.viewId || seenViews.has(s.viewId)) continue;
+          seenViews.add(s.viewId);
+          out.push({
+            id: `settings-${s.id}`,
+            label: resolveTermsInString(`Settings › ${s.label}`, tenant),
+            group: "Settings",
+            icon: s.icon ?? SettingsIcon,
+            keywords: [s.viewId, s.label, mod.manifest.name],
+            run: () => navigate(s.viewId),
+          });
+        }
       }
     }
-    // Audit sub-pages — explicit flat-labeled shortcuts so operators can
-    // jump to audit destinations even when the audit module sidebar isn't
-    // expanded (e.g. on tenants that haven't opted into the audit module
-    // but still need to inspect a known viewId). `g a` is already bound to
-    // `navigate("analytics")` by the keyboard-shortcuts-help listener, so
-    // we leave the shortcut empty here per the "only if not taken" rule.
-    out.push(
-      {
-        id: "nav-audit-log",
-        label: "Audit Log",
-        group: "Navigation",
-        icon: History,
-        run: () => navigate("audit"),
-      },
-      {
-        id: "nav-audit-user-events",
-        label: "User Events",
-        group: "Navigation",
-        icon: History,
-        run: () => navigate("audit-user-events"),
-      },
-      {
-        id: "nav-audit-user-events-enhanced",
-        label: "Enhanced Events",
-        group: "Navigation",
-        icon: History,
-        run: () => navigate("audit-user-events-enhanced"),
-      },
-      {
-        id: "nav-audit-change-history",
-        label: "Change History",
-        group: "Navigation",
-        icon: History,
-        run: () => navigate("audit-change-history"),
-      },
-    );
+    const canManageSettings = hasPermission(runtime.user, "settings.manage");
+    const canReadAudit =
+      enabledModules.some((m) => m.manifest.id === "audit") &&
+      hasPermission(runtime.user, "audit.read");
+
+    if (canReadAudit) {
+      out.push(
+        {
+          id: "nav-audit-log",
+          label: "Audit Log",
+          group: "Navigation",
+          icon: History,
+          run: () => navigate("audit"),
+        },
+        {
+          id: "nav-audit-user-events",
+          label: "User Events",
+          group: "Navigation",
+          icon: History,
+          run: () => navigate("audit-user-events"),
+        },
+        {
+          id: "nav-audit-user-events-enhanced",
+          label: "Enhanced Events",
+          group: "Navigation",
+          icon: History,
+          run: () => navigate("audit-user-events-enhanced"),
+        },
+        {
+          id: "nav-audit-change-history",
+          label: "Change History",
+          group: "Navigation",
+          icon: History,
+          run: () => navigate("audit-change-history"),
+        },
+      );
+    }
     // quick actions
     out.push(
       {
         id: "qa-dashboard",
-        label: "Go to dashboard",
+        label: "Go to overview",
         group: "Quick actions",
         icon: LayoutDashboard,
         shortcut: "G D",
         run: () => navigate("overview"),
+      },
+      {
+        id: "qa-role-guide",
+        label: "Open Role Workspace Guide",
+        group: "Quick actions",
+        icon: BookOpen,
+        keywords: ["role", "permissions", "guide", "help", "what can i do"],
+        run: () => openPropRoleGuide(),
       },
       {
         id: "qa-profile",
@@ -182,25 +196,11 @@ export function CommandMenu() {
         run: () => navigate("profile"),
       },
       {
-        id: "qa-settings",
-        label: "Open settings",
-        group: "Quick actions",
-        icon: SettingsIcon,
-        shortcut: "G S",
-        run: () => navigate("settings"),
-      },
-      {
         id: "qa-notifications",
         label: "View notifications",
         group: "Quick actions",
         icon: Bell,
         run: () => navigate("notifications"),
-      },
-      {
-        id: "qa-audit",
-        label: "View audit log",
-        group: "Quick actions",
-        run: () => navigate("audit"),
       },
       {
         id: "qa-theme-toggle",
@@ -210,6 +210,34 @@ export function CommandMenu() {
         run: () => setThemeMode(themeMode === "dark" ? "light" : "dark"),
       },
     );
+    if (canManageSettings) {
+      out.push(
+        {
+          id: "qa-settings",
+          label: "Open settings",
+          group: "Quick actions",
+          icon: SettingsIcon,
+          shortcut: "G S",
+          run: () => navigate("settings"),
+        },
+        {
+          id: "qa-modules",
+          label: "Manage modules",
+          group: "Quick actions",
+          icon: Package,
+          run: () => navigate("settings", { tab: "modules" }),
+        },
+      );
+    }
+    if (canReadAudit) {
+      out.push({
+        id: "qa-audit",
+        label: "View audit log",
+        group: "Quick actions",
+        icon: History,
+        run: () => navigate("audit"),
+      });
+    }
     // tenant switching — demo affordance (hidden in production)
     if (demoSwitchersEnabled) {
       for (const t of availableTenants) {
@@ -224,31 +252,20 @@ export function CommandMenu() {
               ? users.find((u) => u.tenantId === "platform" && u.application === user.application)
               : users.find((u) => u.tenantId === t.id && u.application === user.application);
             if (match) switchUser(match);
-            // Reset to overview — the current view may not exist in the target tenant
             navigate("overview");
           },
         });
       }
-      // user switching (switchUser also syncs the tenant to match the user)
+      // user switching (switchUser also syncs the tenant & desk to match the user)
       for (const u of users) {
         out.push({
           id: `user-${u.id}`,
-          label: `Switch user → ${u.name} (${u.roles[0]})`,
-          group: "Users",
+          label: `Switch role → ${u.name} (${formatRoleLabel(u.roles[0])})`,
+          group: "Roles",
           icon: Users,
           run: () => switchUser(u),
         });
       }
-    }
-    // module management
-    if (true) {
-      out.push({
-        id: "qa-modules",
-        label: "Manage modules",
-        group: "Quick actions",
-        icon: Package,
-        run: () => navigate("settings", { tab: "modules" }),
-      });
     }
     // keyboard shortcuts help
     out.push({
@@ -275,7 +292,8 @@ export function CommandMenu() {
     return Array.from(map.entries());
   })();
 
-  // Esc closes, handled by CommandDialog. Also support g+d style shortcuts.
+  // Esc closes, handled by CommandDialog. Also support g+d / g+s shortcuts.
+  const canOpenSettings = hasPermission(runtime.user, "settings.manage");
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       // simple "g" then next key — only when not typing
@@ -286,7 +304,7 @@ export function CommandMenu() {
       if (e.key === "g") {
         const onKey = (ev: KeyboardEvent) => {
           if (ev.key === "d") navigate("overview");
-          if (ev.key === "s") navigate("settings");
+          if (ev.key === "s" && canOpenSettings) navigate("settings");
           window.removeEventListener("keydown", onKey);
         };
         window.addEventListener("keydown", onKey, { once: true });
@@ -294,7 +312,7 @@ export function CommandMenu() {
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [navigate]);
+  }, [navigate, canOpenSettings]);
 
   return (
     <CommandDialog open={commandOpen} onOpenChange={setCommandOpen}>

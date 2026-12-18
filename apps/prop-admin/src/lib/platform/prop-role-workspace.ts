@@ -1,0 +1,604 @@
+/**
+ * Prop Firm Admin — Role Workspace Profiles & Navigation Intelligence
+ *
+ * Pure helpers (zero React/DOM imports) that tailor the Prop Firm Admin
+ * dashboard, sidebar, role guide, and overview permissions for:
+ * - Prop Firm Admin (`prop-admin`)
+ * - Risk Manager (`risk-manager`)
+ * - Finance Manager (`finance-manager`)
+ * - Marketing Manager (`marketing-manager`)
+ * - Support Agent (`support-agent`)
+ */
+
+import type { AuthUser, NavigationItem } from "./types";
+import type { OverviewDeskRole } from "./trader-desk-store";
+import { hasPermission } from "./permission-engine";
+
+export type PropFirmRoleId =
+  | "prop-admin"
+  | "risk-manager"
+  | "finance-manager"
+  | "marketing-manager"
+  | "support-agent";
+
+export interface PropRoleQuickTask {
+  label: string;
+  description: string;
+  viewId: string;
+  params?: Record<string, string>;
+  requiredPermission?: string | string[];
+  requiredModule?: string;
+}
+
+export interface PropRoleWorkspaceProfile {
+  id: PropFirmRoleId;
+  label: string;
+  shortLabel: string;
+  deskRole: OverviewDeskRole;
+  summary: string;
+  accessScope: string;
+  canSwitchAllDesks: boolean;
+  /** Nav section IDs shown in "Focused" mode (for Prop Admin) or expanded first */
+  focusedNavIds: string[];
+  /** Default expanded sidebar section IDs when first opening the workspace */
+  defaultExpandedNavIds: string[];
+  /** Clear checklist of what this role can do */
+  canDo: string[];
+  /** Clear guardrails of what requires another role or admin sign-off */
+  guardrails: string[];
+  /** Direct workflow launchers shown in the Role Guide & Overview */
+  quickTasks: PropRoleQuickTask[];
+}
+
+export const PROP_ROLE_PROFILES: Record<PropFirmRoleId, PropRoleWorkspaceProfile> = {
+  "prop-admin": {
+    id: "prop-admin",
+    label: "Prop Firm Admin",
+    shortLabel: "Firm Admin",
+    deskRole: "ceo",
+    summary:
+      "Full operational command over trading programs, risk controls, payout approvals, staff roles, and firm settings.",
+    accessScope: "Full firm access",
+    canSwitchAllDesks: true,
+    focusedNavIds: [
+      "trading",
+      "challenges",
+      "risk",
+      "pendings",
+      "payouts",
+      "kyc",
+      "support",
+      "analytics",
+      "team-roles",
+      "settings",
+    ],
+    defaultExpandedNavIds: ["trading", "payouts"],
+    canDo: [
+      "Approve payouts, manage challenge templates, and configure trading rules",
+      "Operate risk controls, close-only restrictions, and compliance workflows",
+      "Manage firm staff, custom roles, branding, checkout rails, and audit logs",
+    ],
+    guardrails: [
+      "Emergency desk actions (Close-Only, Checkout Pause) are recorded in the firm audit log",
+      "Separation-of-duties checks highlight roles combining payout approval with risk or settings edits",
+    ],
+    quickTasks: [
+      {
+        label: "Pending Tasks Hub",
+        description: "Review every operational queue awaiting a decision right now",
+        viewId: "pending-tasks",
+        requiredPermission: ["payout.approve", "kyc.review"],
+        requiredModule: "pendings",
+      },
+      {
+        label: "Pending Payouts",
+        description: "Approve, hold, or audit trader withdrawal requests",
+        viewId: "payouts-pending",
+        requiredPermission: "payout.approve",
+        requiredModule: "payouts",
+      },
+      {
+        label: "Risk & Breaches",
+        description: "Triage active drawdown breaches and pre-payout audits",
+        viewId: "breaches",
+        requiredPermission: "breach.read",
+        requiredModule: "risk",
+      },
+      {
+        label: "Team & Roles",
+        description: "Invite staff and inspect role permissions across modules",
+        viewId: "team-roles",
+        requiredPermission: "users.manage",
+        requiredModule: "team-roles",
+      },
+    ],
+  },
+  "risk-manager": {
+    id: "risk-manager",
+    label: "Risk Manager",
+    shortLabel: "Risk Desk",
+    deskRole: "risk",
+    summary:
+      "Monitors drawdown limits, evaluates pre-payout trading behavior, investigates execution forensics, and resolves breaches.",
+    accessScope: "Risk, trading & read-only payouts",
+    canSwitchAllDesks: false,
+    focusedNavIds: ["risk", "trading", "analytics", "economics", "payouts"],
+    defaultExpandedNavIds: ["risk"],
+    canDo: [
+      "Triage open breaches, review appeals, and run pre-payout risk audits",
+      "Configure risk rules, drawdown models, news embargoes, and close-only controls",
+      "Inspect trader accounts, open positions, execution forensics, and economics",
+    ],
+    guardrails: [
+      "Cannot disburse or approve final payouts (read-only payout visibility for risk checks)",
+      "Cannot edit firm settings, staff roles, or checkout payment rails",
+    ],
+    quickTasks: [
+      {
+        label: "Pre-Payout Audit Desk",
+        description: "Score consistency, martingale, and news-trading rules before payout release",
+        viewId: "pre-payout-audit",
+        requiredPermission: "risk.read",
+        requiredModule: "risk",
+      },
+      {
+        label: "Open Breaches",
+        description: "Investigate critical drawdown and rule violations",
+        viewId: "breaches",
+        requiredPermission: "breach.read",
+        requiredModule: "risk",
+      },
+      {
+        label: "Near-Breach Radar",
+        description: "Watch funded accounts approaching daily or max drawdown",
+        viewId: "near-breach-radar",
+        requiredPermission: "risk.read",
+        requiredModule: "risk",
+      },
+      {
+        label: "Open Positions",
+        description: "Inspect live symbol exposure and trader positions",
+        viewId: "trading-positions",
+        requiredPermission: "account.read",
+        requiredModule: "trading",
+      },
+    ],
+  },
+  "finance-manager": {
+    id: "finance-manager",
+    label: "Finance Manager",
+    shortLabel: "Finance",
+    deskRole: "finance",
+    summary:
+      "Reviews withdrawal queues, manages payout rules and fraud checks, reconciles accounting ledgers, and tracks firm unit economics.",
+    accessScope: "Payouts, accounting & economics",
+    canSwitchAllDesks: false,
+    focusedNavIds: ["payouts", "pendings", "accounting", "economics", "analytics", "trading"],
+    defaultExpandedNavIds: ["payouts", "accounting"],
+    canDo: [
+      "Approve, hold, or reject pending withdrawals and manage payout automation rules",
+      "Audit payout fraud flags, chargeback defense, and failed settlement retries",
+      "Reconcile accounting ledgers, review firm unit economics, and export trader reports",
+    ],
+    guardrails: [
+      "Cannot alter trading risk rules, breach verdicts, or close-only trading switches",
+      "Cannot invite staff or modify global tenant settings",
+    ],
+    quickTasks: [
+      {
+        label: "Pending Payouts",
+        description: "Process trader withdrawals within your SLA target window",
+        viewId: "payouts-pending",
+        requiredPermission: "payout.approve",
+        requiredModule: "payouts",
+      },
+      {
+        label: "Payout Fraud Queue",
+        description: "Verify flagged payment methods and velocity alerts before release",
+        viewId: "payout-fraud-queue",
+        requiredPermission: "payout.approve",
+        requiredModule: "payouts",
+      },
+      {
+        label: "Accounting Ledger",
+        description: "Track fee intake, payout outflows, and reconciled settlements",
+        viewId: "accounting",
+        requiredPermission: "accounting.read",
+        requiredModule: "accounting",
+      },
+      {
+        label: "Pending Tasks Hub",
+        description: "Check aging payout approvals and escalations in one view",
+        viewId: "pending-tasks",
+        requiredPermission: "payout.approve",
+        requiredModule: "pendings",
+      },
+    ],
+  },
+  "marketing-manager": {
+    id: "marketing-manager",
+    label: "Marketing Manager",
+    shortLabel: "Growth",
+    deskRole: "growth",
+    summary:
+      "Runs acquisition campaigns, manages affiliate partners and promo offers, tracks conversion funnels, and monitors retention.",
+    accessScope: "Marketing, affiliates & analytics",
+    canSwitchAllDesks: false,
+    focusedNavIds: ["marketing", "affiliates", "analytics", "trading"],
+    defaultExpandedNavIds: ["marketing", "affiliates"],
+    canDo: [
+      "Launch campaigns, landing pages, segments, automation flows, and promo links",
+      "Manage affiliate tiers, offers, and partner commission performance",
+      "Review acquisition analytics, trader retention cohorts, and export campaign lists",
+    ],
+    guardrails: [
+      "Cannot view or approve payouts, modify risk limits, or pause firm checkout",
+      "Cannot manage staff roles, KYC decisions, or trading bridge infrastructure",
+    ],
+    quickTasks: [
+      {
+        label: "Marketing Campaigns",
+        description: "Manage active campaigns, promos, and conversion attribution",
+        viewId: "marketing-campaigns",
+        requiredPermission: "marketing.read",
+        requiredModule: "marketing",
+      },
+      {
+        label: "Affiliate Partners",
+        description: "Track partner referrals, offers, and pending commissions",
+        viewId: "affiliates",
+        requiredPermission: "affiliate.read",
+        requiredModule: "affiliates",
+      },
+      {
+        label: "Firm Analytics",
+        description: "Monitor revenue velocity, funnel conversion, and retention",
+        viewId: "analytics",
+        requiredPermission: "analytics.read",
+        requiredModule: "analytics",
+      },
+      {
+        label: "Trader Directory",
+        description: "Inspect participant segments and funded conversion milestones",
+        viewId: "trading-traders",
+        requiredPermission: "trader.read",
+        requiredModule: "trading",
+      },
+    ],
+  },
+  "support-agent": {
+    id: "support-agent",
+    label: "Support Agent",
+    shortLabel: "Support",
+    deskRole: "support",
+    summary:
+      "Resolves trader support tickets, tracks response SLAs, handles outage inquiries, and inspects trader account status read-only.",
+    accessScope: "Support desk & read-only trader lookup",
+    canSwitchAllDesks: false,
+    focusedNavIds: ["support", "trading"],
+    defaultExpandedNavIds: ["support"],
+    canDo: [
+      "Respond to, prioritize, and resolve trader support tickets within SLA",
+      "Use read-only Trader Shadow view and outage compensation tools to assist traders",
+      "Look up trader profiles, account credentials, and challenge statuses read-only",
+    ],
+    guardrails: [
+      "Cannot approve payouts, clear risk breaches, or alter account balances",
+      "Cannot access financial ledgers, risk rule editors, or firm security settings",
+    ],
+    quickTasks: [
+      {
+        label: "Support Tickets",
+        description: "Work open and urgent trader inquiries in priority order",
+        viewId: "support-tickets",
+        requiredPermission: "support.read",
+        requiredModule: "support",
+      },
+      {
+        label: "SLA Management",
+        description: "Track first-response and resolution time compliance",
+        viewId: "support-sla",
+        requiredPermission: "support.read",
+        requiredModule: "support",
+      },
+      {
+        label: "View As Trader (Shadow)",
+        description: "Safely mirror a trader's portal view in audited read-only mode",
+        viewId: "trader-shadow-view",
+        requiredPermission: "support.read",
+        requiredModule: "support",
+      },
+      {
+        label: "Trader Lookup",
+        description: "Search trader profiles and active evaluation accounts",
+        viewId: "trading-traders",
+        requiredPermission: "trader.read",
+        requiredModule: "trading",
+      },
+    ],
+  },
+};
+
+export function resolvePropRoleId(roleSlug?: string): PropFirmRoleId {
+  if (!roleSlug) return "prop-admin";
+  if (roleSlug in PROP_ROLE_PROFILES) {
+    return roleSlug as PropFirmRoleId;
+  }
+  return "prop-admin";
+}
+
+export function getPropRoleWorkspaceProfile(roleSlug?: string): PropRoleWorkspaceProfile {
+  return PROP_ROLE_PROFILES[resolvePropRoleId(roleSlug)];
+}
+
+export function getDefaultDeskRoleForUser(user: Pick<AuthUser, "roles"> | undefined): OverviewDeskRole {
+  return getPropRoleWorkspaceProfile(user?.roles?.[0]).deskRole;
+}
+
+export interface OverviewRoleCapabilities {
+  canSeeGoLiveChecklist: boolean;
+  canSeeLiquidityDesk: boolean;
+  canUseEmergencyDeskControls: boolean;
+  canSeeRecentPayouts: boolean;
+  canSeeRiskAlerts: boolean;
+  canSeeMarketTelemetry: boolean;
+  canSwitchAllDesks: boolean;
+  canCustomizeDashboard: boolean;
+}
+
+export function getOverviewRoleCapabilities(
+  user: AuthUser | undefined,
+  enabledModuleIds: readonly string[],
+): OverviewRoleCapabilities {
+  const hasModule = (id: string) => enabledModuleIds.includes(id);
+  const roleId = resolvePropRoleId(user?.roles?.[0]);
+
+  const canManageSettings = hasPermission(user, "settings.manage");
+  const canRiskRead = hasModule("risk") && hasPermission(user, "risk.read");
+  const canRiskConfigure = hasModule("risk") && hasPermission(user, "risk.configure");
+  const canBreachRead = hasModule("risk") && hasPermission(user, "breach.read");
+  const canPayoutRead = hasModule("payouts") && hasPermission(user, "payout.read");
+
+  return {
+    canSeeGoLiveChecklist: roleId === "prop-admin" && canManageSettings,
+    canSeeLiquidityDesk:
+      hasModule("trading") &&
+      (canRiskRead || hasPermission(user, "payout.approve") || canManageSettings),
+    canUseEmergencyDeskControls: canRiskConfigure || canManageSettings,
+    canSeeRecentPayouts: canPayoutRead,
+    canSeeRiskAlerts: canBreachRead,
+    canSeeMarketTelemetry: canRiskRead || hasPermission(user, "account.read"),
+    canSwitchAllDesks: roleId === "prop-admin",
+    canCustomizeDashboard: roleId === "prop-admin" || canRiskRead || canPayoutRead,
+  };
+}
+
+export interface SidebarFilterOptions {
+  items: NavigationItem[];
+  roleSlug?: string;
+  activeView: string;
+  query: string;
+  focusedMode: boolean;
+  resolveLabel?: (raw: string) => string;
+}
+
+/**
+ * Filters sidebar navigation items for the active role, search query, and
+ * Focused vs. All Tools mode while ALWAYS preserving the currently active route.
+ */
+export function filterSidebarNavForRole({
+  items,
+  roleSlug,
+  activeView,
+  query,
+  focusedMode,
+  resolveLabel = (s) => s,
+}: SidebarFilterOptions): NavigationItem[] {
+  const profile = getPropRoleWorkspaceProfile(roleSlug);
+  const q = query.trim().toLowerCase();
+
+  const matchesActive = (item: NavigationItem): boolean => {
+    const cleanHref = item.href?.split("?")[0];
+    if (cleanHref && cleanHref === activeView) return true;
+    return (item.children ?? []).some((c) => c.href?.split("?")[0] === activeView);
+  };
+
+  if (q.length > 0) {
+    const matched: NavigationItem[] = [];
+    for (const item of items) {
+      const parentLabel = resolveLabel(item.label).toLowerCase();
+      const parentMatches = parentLabel.includes(q);
+      const matchingChildren = (item.children ?? []).filter((c) => {
+        const childLabel = resolveLabel(c.label).toLowerCase();
+        const groupLabel = (c.group ?? "").toLowerCase();
+        return childLabel.includes(q) || groupLabel.includes(q);
+      });
+
+      if (parentMatches) {
+        matched.push(item);
+      } else if (matchingChildren.length > 0) {
+        matched.push({ ...item, children: matchingChildren });
+      }
+    }
+    return matched;
+  }
+
+  if (!focusedMode || profile.id !== "prop-admin") {
+    return items;
+  }
+
+  const focusedSet = new Set(profile.focusedNavIds);
+  const filtered = items.filter((item) => focusedSet.has(item.id) || matchesActive(item));
+  return filtered.length > 0 ? filtered : items;
+}
+
+export interface RouteGuardInput {
+  viewId: string;
+  module?: string;
+  permission?: string | string[];
+}
+
+/**
+ * Determines whether switching to a new user/tenant requires redirecting to
+ * `overview` so the operator never lands on a dead-end ForbiddenState screen.
+ */
+export function shouldRedirectOnRoleSwitch(
+  currentView: string,
+  targetUser: AuthUser,
+  targetEnabledModules: readonly string[],
+  targetTenantId: string,
+  routeDef?: RouteGuardInput,
+): boolean {
+  if (!currentView || currentView === "overview" || currentView === "profile") {
+    return false;
+  }
+  if (!routeDef) {
+    return false;
+  }
+  const isPlatform = targetTenantId === "platform";
+  if (routeDef.module && !isPlatform && !targetEnabledModules.includes(routeDef.module)) {
+    return true;
+  }
+  if (routeDef.permission && !hasPermission(targetUser, routeDef.permission)) {
+    return true;
+  }
+  return false;
+}
+
+export type PropSearchCategory =
+  | "traders"
+  | "accounts"
+  | "challenges"
+  | "payouts"
+  | "affiliates"
+  | "transactions"
+  | "tickets"
+  | "kyc"
+  | "settings"
+  | "audit"
+  | "ai";
+
+const SEARCH_CATEGORY_RULES: Record<
+  PropSearchCategory,
+  { moduleId: string; permission: string | string[]; label: string }
+> = {
+  traders: { moduleId: "trading", permission: "trader.read", label: "traders" },
+  accounts: { moduleId: "trading", permission: "account.read", label: "accounts" },
+  challenges: {
+    moduleId: "challenges",
+    permission: ["challenge.read", "evaluation.read"],
+    label: "challenges",
+  },
+  payouts: { moduleId: "payouts", permission: "payout.read", label: "payouts" },
+  affiliates: { moduleId: "affiliates", permission: "affiliate.read", label: "affiliates" },
+  transactions: { moduleId: "accounting", permission: "accounting.read", label: "transactions" },
+  tickets: { moduleId: "support", permission: "support.read", label: "support tickets" },
+  kyc: { moduleId: "kyc", permission: "kyc.read", label: "KYC records" },
+  settings: { moduleId: "settings", permission: "settings.manage", label: "settings" },
+  audit: { moduleId: "audit", permission: "audit.read", label: "audit logs" },
+  ai: { moduleId: "ai", permission: "ai.read", label: "AI insights" },
+};
+
+/**
+ * Returns true if the current operator is allowed to search and open items in
+ * the given Global Search category without hitting ForbiddenState.
+ */
+export function canAccessSearchCategory(
+  user: AuthUser | undefined,
+  enabledModuleIds: readonly string[],
+  category: PropSearchCategory,
+): boolean {
+  const rule = SEARCH_CATEGORY_RULES[category];
+  if (!rule) return false;
+  if (!enabledModuleIds.includes(rule.moduleId)) return false;
+  if (Array.isArray(rule.permission)) {
+    return rule.permission.some((p) => hasPermission(user, p));
+  }
+  return hasPermission(user, rule.permission);
+}
+
+/**
+ * Generates an accurate search input placeholder listing only the top
+ * categories the signed-in operator can actually open.
+ */
+export function getRoleSearchPlaceholder(
+  user: AuthUser | undefined,
+  enabledModuleIds: readonly string[],
+): string {
+  const priorityOrder: PropSearchCategory[] = [
+    "traders",
+    "accounts",
+    "payouts",
+    "tickets",
+    "transactions",
+    "affiliates",
+    "challenges",
+    "kyc",
+    "settings",
+    "audit",
+  ];
+  const allowedLabels: string[] = [];
+  for (const cat of priorityOrder) {
+    if (canAccessSearchCategory(user, enabledModuleIds, cat)) {
+      allowedLabels.push(SEARCH_CATEGORY_RULES[cat].label);
+      if (allowedLabels.length >= 4) break;
+    }
+  }
+  if (allowedLabels.length === 0) {
+    return "Search your workspace…";
+  }
+  return `Search ${allowedLabels.join(", ")}…`;
+}
+
+const ACTIVITY_MODULE_PERMISSIONS: Record<string, string | string[]> = {
+  payouts: "payout.read",
+  risk: ["risk.read", "breach.read"],
+  kyc: "kyc.read",
+  settings: "settings.manage",
+  ai: "ai.read",
+  challenges: ["challenge.read", "evaluation.read"],
+  analytics: "analytics.read",
+  trading: ["trader.read", "account.read"],
+  support: "support.read",
+  affiliates: "affiliate.read",
+  accounting: "accounting.read",
+  marketing: "marketing.read",
+  audit: "audit.read",
+};
+
+/**
+ * Filters Live Activity feed items so sub-roles only see events from modules
+ * enabled for the firm AND covered by their role permissions.
+ */
+export function isActivityItemAllowedForUser(
+  user: AuthUser | undefined,
+  enabledModuleIds: readonly string[],
+  activityModule: string,
+): boolean {
+  if (!activityModule || activityModule === "platform") return true;
+  if (!enabledModuleIds.includes(activityModule)) return false;
+  const required = ACTIVITY_MODULE_PERMISSIONS[activityModule];
+  if (!required) return true;
+  if (Array.isArray(required)) {
+    return required.some((p) => hasPermission(user, p));
+  }
+  return hasPermission(user, required);
+}
+
+export type PropCopilotFocusDesk = "all" | "arena" | "risk" | "payouts" | "growth";
+
+export function getCopilotDeskFocusForRole(roleSlug?: string): PropCopilotFocusDesk {
+  const id = resolvePropRoleId(roleSlug);
+  switch (id) {
+    case "risk-manager":
+      return "risk";
+    case "finance-manager":
+      return "payouts";
+    case "marketing-manager":
+    case "support-agent":
+      return "growth";
+    default:
+      return "all";
+  }
+}
+

@@ -15,8 +15,9 @@
 
 import { useLiveData, setLivePaused, clearActivityFeed, type ActivityItem } from "@/lib/platform/live-data";
 import { usePlatform } from "@/lib/platform/platform-context";
+import { moduleRegistry } from "@/lib/platform/module-registry";
+import { isActivityItemAllowedForUser } from "@/lib/platform/prop-role-workspace";
 import { getTraderForUser, getTraderAudit } from "@/lib/platform/mock-data";
-import { Badge } from "@pfaas/ui/badge";
 import { Button } from "@pfaas/ui/button";
 import { Radio, Pause, Play, Trash2, Users, ShieldAlert, Brain, Settings, Wallet, Target, BarChart3 } from "lucide-react";
 import { cn } from "@pfaas/ui/cn";
@@ -62,7 +63,7 @@ function crossAppEventToActivity(ev: CrossAppEventRecord): FeedActivityItem {
     ev.source === "trader"
       ? "Trader"
       : ev.source === "platform-admin"
-        ? "Super-Admin"
+        ? "Platform"
         : "Operator";
   const parsedTs = new Date(ev.timestamp).getTime();
   return {
@@ -85,10 +86,12 @@ function timeAgo(ts: number): string {
 }
 
 export function LiveActivityFeedWidget() {
-  const { runtime, user, tenant } = usePlatform();
+  const { runtime, user } = usePlatform();
   const tid = runtime.tenant?.id ?? "platform";
-  // Round 7: trader-personal feed (Tom's own audit entries) vs admin live
-  // feed (singleton with simulated cross-tenant actions).
+  const enabledModuleIds = useMemo(
+    () => moduleRegistry.getEnabledModules(runtime).map((m) => m.manifest.id),
+    [runtime],
+  );
   const trader = getTraderForUser(user);
   const traderFeed = trader
     ? getTraderAudit(trader.id, tid).slice(0, 8).map((a) => ({
@@ -119,29 +122,30 @@ export function LiveActivityFeedWidget() {
     setLivePaused(next);
   };
 
-  // Round 7: trader sees their personal audit feed; admin sees live cross-app + singleton feed.
-  const feed: FeedActivityItem[] = trader ? traderFeed : [...crossAppFeed, ...live.activityFeed];
+  // Scope activity items to modules enabled for this firm AND permitted for this role
+  const feed: FeedActivityItem[] = trader
+    ? traderFeed
+    : [...crossAppFeed, ...live.activityFeed].filter((item) =>
+        isActivityItemAllowedForUser(user, enabledModuleIds, item.module),
+      );
 
   return (
     <div className="flex h-full flex-col">
       <div className="mb-2 flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <span className="relative flex h-2 w-2">
-            {!paused ? (
-              <>
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-                <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
-              </>
-            ) : (
-              <span className="relative inline-flex h-2 w-2 rounded-full bg-muted-foreground" />
+          <span
+            className={cn(
+              "inline-flex h-2 w-2 rounded-full",
+              !paused ? "bg-emerald-500" : "bg-muted-foreground/60",
             )}
+          />
+          <span className="text-xs font-medium text-muted-foreground">
+            {trader ? (paused ? "Paused" : "My Activity") : paused ? "Paused" : "Streaming"}
           </span>
-          <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-            {trader ? (paused ? "Paused" : "My Activity") : paused ? "Paused" : "Live"}
+          <span className="text-[11px] font-medium tabular-nums text-muted-foreground">
+            · {feed.length}
           </span>
-          <Badge variant="outline" className="text-[9px]">{feed.length}</Badge>
         </div>
-        {/* Pause/clear controls are admin-only (trader feed is a static snapshot). */}
         {!trader && (
           <div className="flex items-center gap-1">
             <Button
@@ -173,7 +177,11 @@ export function LiveActivityFeedWidget() {
           <div className="flex h-full flex-col items-center justify-center gap-2 py-8 text-center">
             <Radio className="h-5 w-5 text-muted-foreground/40" />
             <p className="text-xs text-muted-foreground">
-              {trader ? "No recent activity on your account." : paused ? "Feed paused" : "Waiting for activity…"}
+              {trader
+                ? "No recent activity on your account."
+                : paused
+                  ? "Feed paused"
+                  : "No recent events in your role scope."}
             </p>
           </div>
         ) : (
@@ -192,17 +200,14 @@ export function LiveActivityFeedWidget() {
                         <span className="font-medium">{item.actor}</span>{" "}
                         <span className="text-muted-foreground">{item.action}</span>
                       </p>
-                      <div className="flex flex-wrap items-center gap-1.5 text-[10px] text-muted-foreground/70">
-                        <span>
-                          {timeAgo(item.timestamp)} · {item.module}
+                      <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground/80">
+                        <span className="tabular-nums">
+                          {timeAgo(item.timestamp)} · <span className="capitalize">{item.module}</span>
                         </span>
                         {item.crossAppSource ? (
-                          <Badge
-                            variant="outline"
-                            className="h-4 border-primary/30 bg-primary/5 px-1 text-[9px] font-medium text-primary"
-                          >
-                            Cross-App · {item.crossAppSource}
-                          </Badge>
+                          <span className="font-medium text-primary/90">
+                            · From {item.crossAppSource}
+                          </span>
                         ) : null}
                       </div>
                     </div>
@@ -216,3 +221,4 @@ export function LiveActivityFeedWidget() {
     </div>
   );
 }
+

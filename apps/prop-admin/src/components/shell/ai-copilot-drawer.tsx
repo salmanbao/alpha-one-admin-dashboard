@@ -2,6 +2,7 @@
 
 import { AiCopilotDrawer } from "@pfaas/ui";
 import { usePlatform } from "@/lib/platform/platform-context";
+import { getPropRoleWorkspaceProfile } from "@/lib/platform/prop-role-workspace";
 import {
   usePropCopilotOpen,
   usePropCopilotSurfaceProps,
@@ -9,14 +10,15 @@ import {
 
 export function PropAiCopilotDrawer() {
   const [open, setOpen] = usePropCopilotOpen();
-  const { navigate } = usePlatform();
+  const { navigate, user } = usePlatform();
   const surfaceProps = usePropCopilotSurfaceProps();
+  const roleProfile = getPropRoleWorkspaceProfile(user.roles[0]);
 
   return (
     <AiCopilotDrawer
       open={open}
       onOpenChange={setOpen}
-      roleLabel="Prop Firm Admin"
+      roleLabel={roleProfile.label}
       surfaceProps={surfaceProps}
       onOpenFullWorkspace={() => navigate("ai-copilot")}
     />

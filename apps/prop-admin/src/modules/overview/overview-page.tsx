@@ -8,7 +8,7 @@ import { LiveActivityFeedWidget } from "@/components/platform/live-activity-feed
 import { LiveEquityCurveWidget } from "@/components/platform/live-equity-curve";
 import { LivePriceFeedWidget } from "@/components/platform/live-price-feed";
 import { useLiveData, syncLiveStats } from "@/lib/platform/live-data";
-import { LayoutDashboard, RefreshCw, ShieldCheck, Users, Wallet, TrendingUp, Activity, AlertTriangle, Brain, Settings2, Radio, CheckCircle2, ChevronDown, ChevronRight, Rocket, Layers, ShieldOff, PauseCircle } from "lucide-react";
+import { LayoutDashboard, RefreshCw, ShieldCheck, Users, Wallet, TrendingUp, Activity, AlertTriangle, Brain, Settings2, Radio, CheckCircle2, ChevronDown, ChevronRight, Rocket, Layers, ShieldOff, PauseCircle, BookOpen } from "lucide-react";
 import { getActiveTraderCheckoutMethods } from "@pfaas/platform-core";
 import { getBridgeServers } from "@/modules/trading/pages/bridge-infrastructure-pages";
 import { getTeamRolesStoreSnapshot } from "@/lib/team-roles-store";
@@ -33,8 +33,7 @@ import {
   revenueSeries,
 } from "@/lib/platform/mock-data";
 import { formatCurrency, formatCompact } from "@/components/platform/status";
-import { AnimatedNumber } from "@/components/platform/animated-number";
-import { makeTermResolver, plural, resolveTermsInString } from "@/lib/platform/terminology";
+import { makeTermResolver, plural } from "@/lib/platform/terminology";
 import { roles } from "@/lib/platform/mock-data";
 import { useState, useCallback, useEffect } from "react";
 import { toast } from "@/hooks/use-toast";
@@ -45,14 +44,18 @@ import { effectiveKycStatus, useKycVersion } from "@/modules/kyc/kyc-store";
 import { useEvaluationVersion } from "@/modules/trading/evaluation-store";
 import { useAccountInterventionsVersion } from "@/lib/account-interventions-store";
 import { recordAudit } from "@/lib/audit";
+import { hasPermission } from "@/lib/platform/permission-engine";
+import { getOverviewRoleCapabilities, getPropRoleWorkspaceProfile } from "@/lib/platform/prop-role-workspace";
+import { openPropRoleGuide } from "@/components/shell/role-guide-sheet";
 import { RoleDeskWorkbench } from "./role-desk-workbench";
 
 export function OverviewPage() {
-  const { runtime, tenant, user, navigate, setCustomizeOpen, hiddenWidgets } = usePlatform();
+  const { runtime, tenant, user, navigate, setCustomizeOpen } = usePlatform();
   const enabled = moduleRegistry.getEnabledModules(runtime);
   const live = useLiveData();
   const [refreshing, setRefreshing] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
+  const [overviewTab, setOverviewTab] = useState<"operations" | "analytics">("operations");
   // This range applies only to the revenue and net-flow KPIs.
   const [range, setRange] = useState<"7" | "30">("30");
   const term = makeTermResolver(tenant);
@@ -60,8 +63,6 @@ export function OverviewPage() {
   const refresh = useCallback(() => {
     setRefreshing(true);
     setTimeout(() => {
-      // Remount the dashboard grid + widgets and re-run live-stat sync so the
-      // action actually re-derives current data (not a toast-only fake).
       setRefreshKey((k) => k + 1);
       setRefreshing(false);
       toast({ title: "Dashboard refreshed", description: "Latest data loaded." });
@@ -76,16 +77,23 @@ export function OverviewPage() {
 
   // Aggregate the single most important KPI from each enabled module
   const tid = tenant.id;
+  const enabledModuleIds = enabled.map((m) => m.manifest.id);
+  const caps = getOverviewRoleCapabilities(user, enabledModuleIds);
+  const roleProfile = getPropRoleWorkspaceProfile(user.roles[0]);
+  const showRangeToggle =
+    (enabledModuleIds.includes("analytics") && hasPermission(user, "analytics.read")) ||
+    (enabledModuleIds.includes("accounting") && hasPermission(user, "accounting.read"));
+
   const summary = buildSummary(
     tid,
     tenant.currency,
-    enabled.map((m) => m.manifest.id),
+    enabledModuleIds,
     user.permissions,
     term,
     range,
   );
 
-  // Sync live stats to actual effective values so the live sidebar matches the KPI row.
+  // Sync live stats to actual effective values so live telemetry widgets stay accurate.
   useEffect(() => {
     const traders = getTenantTraders(tid);
     const positions = getTenantPositions(tid);
@@ -99,49 +107,70 @@ export function OverviewPage() {
     });
   }, [tid, refreshKey, payoutVersion, breachVersion, kycVersion]);
 
-  const roleName = roles.find((r) => r.id === user.roles[0])?.name ?? user.roles[0]?.replace(/-/g, " ");
+  const roleName =
+    roles.find((r) => r.id === user.roles[0])?.name ??
+    roleProfile.label;
 
   return (
     <Page>
       <PageHeader
         title={`Welcome, ${user.name.split(" ")[0]}`}
-        description={`${tenant.branding.name} · ${enabled.length} modules active · ${roleName}`}
+        description={`${tenant.branding.name} · ${roleName} · ${roleProfile.accessScope}`}
         icon={LayoutDashboard}
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-1 rounded-md border bg-card p-0.5 text-xs" role="group" aria-label="Revenue and net-flow date range">
-              {(["7", "30"] as const).map((r) => (
-                <button
-                  key={r}
-                  type="button"
-                  onClick={() => {
-                    if (r === range) return;
-                    setRange(r);
-                    setRefreshKey((k) => k + 1);
-                    toast({ title: "Date range applied", description: `Revenue and net-flow KPIs now cover the last ${r} days.` });
-                  }}
-                  aria-pressed={range === r}
-                  className={`rounded px-2 py-1 text-xs font-medium transition-colors ${range === r ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}
-                >
-                  {r}d
-                </button>
-              ))}
-            </div>
+            {showRangeToggle ? (
+              <div className="flex items-center gap-1 rounded-md border bg-card p-0.5 text-xs" role="group" aria-label="Revenue and net-flow date range">
+                {(["7", "30"] as const).map((r) => (
+                  <button
+                    key={r}
+                    type="button"
+                    onClick={() => {
+                      if (r === range) return;
+                      setRange(r);
+                      setRefreshKey((k) => k + 1);
+                      toast({ title: "Date range applied", description: `Revenue and net-flow KPIs now cover the last ${r} days.` });
+                    }}
+                    aria-pressed={range === r}
+                    className={`rounded px-2 py-1 text-xs font-medium transition-colors ${range === r ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}
+                  >
+                    {r}d
+                  </button>
+                ))}
+              </div>
+            ) : null}
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => openPropRoleGuide()}
+              className="h-8 gap-1.5 px-2.5 text-xs"
+            >
+              <BookOpen className="h-3.5 w-3.5 text-primary" />
+              <span>Role Guide</span>
+            </Button>
             <Button size="sm" variant="outline" onClick={refresh} disabled={refreshing} className="h-8 gap-1.5 px-2.5 text-xs">
               <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} />
               <span>Refresh</span>
             </Button>
-            <Button size="sm" variant="outline" onClick={() => setCustomizeOpen(true)} className="h-8 gap-1.5 px-2.5 text-xs">
-              <Settings2 className="h-3.5 w-3.5" />
-              <span>Customize</span>
-            </Button>
+            {caps.canCustomizeDashboard ? (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  setOverviewTab("analytics");
+                  setCustomizeOpen(true);
+                }}
+                className="h-8 gap-1.5 px-2.5 text-xs"
+              >
+                <Settings2 className="h-3.5 w-3.5" />
+                <span>Customize</span>
+              </Button>
+            ) : null}
           </div>
         }
       />
       <PageContent>
-        {/* First-use empty state (audit fix #11) — shows when a new firm has no
-          enabled modules / KPI data yet, with guided setup actions. */}
-        {!summary.length && !enabled.length && (
+        {!summary.length && !enabled.length ? (
           <PlatformEmptyState
             title="Welcome to your dashboard"
             description="Configure modules and add your first data to see metrics here."
@@ -151,148 +180,163 @@ export function OverviewPage() {
               "Run your first KYC review to see pending cases",
             ]}
             actions={[
-              // R2-W3-03: "Configure modules" used to open the stitch
-              // `settings-module-detail` poster (a product-claimed fake) —
-              // it now lands on the real Modules tab of Settings.
               { label: "Configure modules", href: "settings?tab=modules", onClick: () => navigate("settings", { tab: "modules" }) },
               { label: "Invite traders", href: "trading-traders", onClick: () => navigate("trading-traders") },
             ]}
           />
+        ) : (
+          <>
+            {/* Segmented Overview Switcher — keeps daily operations crisp and gives charts full breathing room */}
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3">
+              <div
+                className="inline-flex items-center gap-1 rounded-lg border bg-muted/40 p-1"
+                role="tablist"
+                aria-label="Overview workspace views"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={overviewTab === "operations"}
+                  onClick={() => setOverviewTab("operations")}
+                  className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                    overviewTab === "operations"
+                      ? "bg-card text-foreground shadow-xs"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  Daily Operations
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={overviewTab === "analytics"}
+                  onClick={() => setOverviewTab("analytics")}
+                  className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                    overviewTab === "analytics"
+                      ? "bg-card text-foreground shadow-xs"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  Analytics &amp; Live Telemetry
+                </button>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                {overviewTab === "operations"
+                  ? "Priority queues, role KPIs, and active workbench"
+                  : "Interactive charts, module widgets, and live activity rail"}
+              </p>
+            </div>
+
+            {overviewTab === "operations" ? (
+              <div className="space-y-5">
+                {/* 1. Attention Center — immediate priority queues */}
+                <AttentionCenter />
+
+                {/* 2. Summary KPI row — one metric per permitted enabled module */}
+                {summary.length > 0 ? (
+                  <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+                    {summary.map((s, idx) => (
+                      <button
+                        key={`${s.moduleId}-${idx}`}
+                        type="button"
+                        onClick={() => s.href && navigate(s.href)}
+                        className="block w-full rounded-lg text-left transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        title={`Go to ${s.moduleName}`}
+                      >
+                        <MetricCard
+                          label={s.label}
+                          value={s.value}
+                          delta={s.delta}
+                          deltaLabel={s.deltaLabel}
+                          icon={s.icon}
+                          tone={s.tone}
+                        />
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
+
+                {/* 3. Role-Tailored Desk Workbench */}
+                <RoleDeskWorkbench currency={tenant.currency} navigate={navigate} />
+
+                {/* 4. Recent Payouts + Risk Alerts widgets — strictly gated by role permissions */}
+                {caps.canSeeRecentPayouts || caps.canSeeRiskAlerts ? (
+                  <div
+                    className={`grid gap-4 ${
+                      caps.canSeeRecentPayouts && caps.canSeeRiskAlerts ? "lg:grid-cols-2" : ""
+                    }`}
+                  >
+                    {caps.canSeeRecentPayouts ? (
+                      <RecentPayoutsWidget tid={tid} navigate={navigate} />
+                    ) : null}
+                    {caps.canSeeRiskAlerts ? (
+                      <RiskAlertsWidget tid={tid} navigate={navigate} />
+                    ) : null}
+                  </div>
+                ) : null}
+
+                {/* 5. Net Exposure & Liquidity Desk Strip (Risk, Finance, and Firm Admin) */}
+                {caps.canSeeLiquidityDesk ? (
+                  <NetExposureLiquidityStrip
+                    tid={tid}
+                    currency={tenant.currency}
+                    navigate={navigate}
+                    canUseEmergencyControls={caps.canUseEmergencyDeskControls}
+                    canReadRisk={enabledModuleIds.includes("risk") && hasPermission(user, "risk.read")}
+                    canReadPayouts={caps.canSeeRecentPayouts}
+                    canInspectBridges={hasPermission(user, "settings.manage") || hasPermission(user, "risk.read")}
+                  />
+                ) : null}
+
+                {/* 6. Collapsible Firm Go-Live Readiness Checklist (Firm Admin only) */}
+                {caps.canSeeGoLiveChecklist ? (
+                  <GoLiveReadinessChecklist tenantId={tid} navigate={navigate} refreshKey={refreshKey} />
+                ) : null}
+              </div>
+            ) : (
+              <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
+                <div className="min-w-0">
+                  <DashboardGrid key={refreshKey} />
+                </div>
+                <aside className="lg:sticky lg:top-20 lg:h-fit">
+                  <div className="rounded-lg border bg-card p-4">
+                    <div className="mb-3 flex items-center gap-2 border-b pb-2">
+                      <Radio className="h-4 w-4 text-emerald-500" />
+                      <h2 className="text-sm font-semibold text-foreground">Live Activity</h2>
+                      <span className="ml-auto inline-flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
+                        <span className={`h-1.5 w-1.5 rounded-full ${live.isLive ? "bg-emerald-500" : "bg-muted-foreground/50"}`} />
+                        {live.isLive ? "Active" : "Paused"}
+                      </span>
+                    </div>
+                    <LiveActivityFeedWidget />
+                  </div>
+                  {caps.canSeeMarketTelemetry ? (
+                    <>
+                      <div className="mt-3 rounded-lg border bg-card p-4">
+                        <div className="mb-2 flex items-center gap-2 border-b pb-2">
+                          <TrendingUp className="h-4 w-4 text-primary" />
+                          <span className="text-sm font-semibold text-foreground">Live Equity</span>
+                        </div>
+                        <LiveEquityCurveWidget />
+                      </div>
+                      <div className="mt-3 rounded-lg border bg-card p-4">
+                        <div className="mb-2 flex items-center gap-2 border-b pb-2">
+                          <Activity className="h-4 w-4 text-teal-500" />
+                          <span className="text-sm font-semibold text-foreground">Market Feed</span>
+                          <span className="ml-auto inline-flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
+                            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                            Streaming
+                          </span>
+                        </div>
+                        <LivePriceFeedWidget />
+                      </div>
+                    </>
+                  ) : null}
+                </aside>
+              </div>
+            )}
+          </>
         )}
-
-        {/* Attention Center — the dashboard is an Operating Center (§4, §11) */}
-        {/* "What needs my attention?" is the first question the dashboard answers */}
-        <AttentionCenter />
-
-        {/* 5 Role-Tailored Desk Workbenches (CEO, Risk, Finance, Support, Growth) */}
-        <RoleDeskWorkbench currency={tenant.currency} navigate={navigate} />
-
-        {/* Collapsible Firm Go-Live Readiness Checklist (7 live store gates) */}
-        <GoLiveReadinessChecklist tenantId={tid} navigate={navigate} refreshKey={refreshKey} />
-
-        {/* Institutional Net Exposure & Liquidity Desk Strip */}
-        <NetExposureLiquidityStrip tid={tid} currency={tenant.currency} navigate={navigate} />
-
-        {/* Summary KPI row — one metric per enabled module */}
-        {summary.length > 0 ? (
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-            {summary.map((s, idx) => (
-              <button
-                key={`${s.moduleId}-${idx}`}
-                type="button"
-                onClick={() => s.href && navigate(s.href)}
-                className="block w-full rounded-lg text-left transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                title={`Go to ${s.moduleName}`}
-              >
-                <MetricCard
-                  label={s.label}
-                  value={s.value}
-                  delta={s.delta}
-                  deltaLabel={s.deltaLabel}
-                  icon={s.icon}
-                  tone={s.tone}
-                />
-              </button>
-            ))}
-          </div>
-        ) : null}
-
-        {/* PRD §4.7 — Recent Payouts + Risk Alerts dashboard widgets
-            (GET /dashboard/recent-payouts, GET /dashboard/risk-alerts). */}
-        <div className="grid gap-4 lg:grid-cols-2">
-          <RecentPayoutsWidget tid={tid} navigate={navigate} />
-          <RiskAlertsWidget tid={tid} navigate={navigate} />
-        </div>
-
-        <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
-          <div className="min-w-0">
-            <DashboardGrid key={refreshKey} />
-          </div>
-          <aside className="lg:sticky lg:top-20 lg:h-fit">
-            <div className="rounded-lg border bg-card p-4 shadow-sm">
-              <div className="mb-3 flex items-center gap-2 border-b pb-2">
-                <Radio className="h-4 w-4 text-emerald-500" />
-                <h2 className="text-sm font-semibold text-foreground">Live Activity</h2>
-                <span className="ml-auto inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-                  <span className={`h-1.5 w-1.5 rounded-full ${live.isLive ? "bg-emerald-500" : "bg-muted-foreground/50"}`} />
-                  {live.isLive ? "Active" : "Paused"}
-                </span>
-              </div>
-              <LiveActivityFeedWidget />
-            </div>
-            {/* Live equity curve */}
-            <div className="mt-3 rounded-lg border bg-card p-4 shadow-sm">
-              <div className="mb-2 flex items-center gap-2 border-b pb-2">
-                <TrendingUp className="h-4 w-4 text-primary" />
-                <span className="text-sm font-semibold text-foreground">Live Equity</span>
-              </div>
-              <LiveEquityCurveWidget />
-            </div>
-            {/* Live price feed */}
-            <div className="mt-3 rounded-lg border bg-card p-4 shadow-sm">
-              <div className="mb-2 flex items-center gap-2 border-b pb-2">
-                <Activity className="h-4 w-4 text-teal-500" />
-                <span className="text-sm font-semibold text-foreground">Market Feed</span>
-                <span className="ml-auto inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                  Sim
-                </span>
-              </div>
-              <LivePriceFeedWidget />
-            </div>
-            {/* Live stats mini-panel */}
-            <div className="mt-3 grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => navigate("trading-traders")}
-                className="rounded-lg border bg-card p-3 text-left transition-colors hover:border-primary/40 hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
-                  {resolveTermsInString("Active Traders", tenant)}
-                </p>
-                <p className="text-lg font-bold tabular-nums text-foreground">
-                  <AnimatedNumber value={live.activeTraders} />
-                </p>
-              </button>
-              <button
-                type="button"
-                onClick={() => navigate("trading-positions")}
-                className="rounded-lg border bg-card p-3 text-left transition-colors hover:border-primary/40 hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
-                  Open Positions
-                </p>
-                <p className="text-lg font-bold tabular-nums text-foreground">
-                  <AnimatedNumber value={live.openPositions} />
-                </p>
-              </button>
-              <button
-                type="button"
-                onClick={() => navigate("payouts-pending")}
-                className="rounded-lg border bg-card p-3 text-left transition-colors hover:border-primary/40 hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
-                  {resolveTermsInString("Pending Payouts", tenant)}
-                </p>
-                <p className="text-lg font-bold tabular-nums text-foreground">
-                  <AnimatedNumber value={live.pendingPayouts} />
-                </p>
-              </button>
-              <button
-                type="button"
-                onClick={() => navigate("breaches")}
-                className="rounded-lg border bg-card p-3 text-left transition-colors hover:border-primary/40 hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
-                  Open Breaches
-                </p>
-                <p className="text-lg font-bold tabular-nums text-rose-600">
-                  <AnimatedNumber value={live.openBreaches} className="text-rose-600" />
-                </p>
-              </button>
-            </div>
-          </aside>
-        </div>
       </PageContent>
       <CustomizeDashboardDialog />
     </Page>
@@ -769,10 +813,18 @@ function NetExposureLiquidityStrip({
   tid,
   currency,
   navigate,
+  canUseEmergencyControls,
+  canReadRisk,
+  canReadPayouts,
+  canInspectBridges,
 }: {
   tid: string;
   currency: string;
   navigate: (view: string, params?: Record<string, string>) => void;
+  canUseEmergencyControls: boolean;
+  canReadRisk: boolean;
+  canReadPayouts: boolean;
+  canInspectBridges: boolean;
 }) {
   const [deskCloseOnly, setDeskCloseOnly] = useState(false);
   const [checkoutPaused, setCheckoutPaused] = useState(false);
@@ -831,75 +883,88 @@ function NetExposureLiquidityStrip({
       <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-2.5">
         <div className="flex items-center gap-2">
           <Layers className="h-4 w-4 text-primary" />
-          <span className="text-xs font-semibold uppercase tracking-wide text-foreground">
+          <span className="text-xs font-semibold text-foreground">
             Net Exposure &amp; Liquidity Desk
           </span>
-          <button
-            type="button"
-            onClick={() => navigate("server-catalog")}
-            className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10px] font-semibold transition-opacity hover:opacity-80 ${bridgeTone}`}
-          >
-            <span className="h-1.5 w-1.5 rounded-full bg-current" />
-            Bridge {onlineBridges}/{bridges.length} Online
-            {offlineBridges > 0 ? ` · ${offlineBridges} Offline` : degradedBridges > 0 ? ` · ${degradedBridges} Degraded` : ""}
-          </button>
+          {canInspectBridges ? (
+            <button
+              type="button"
+              onClick={() => navigate("server-catalog")}
+              className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10px] font-semibold tabular-nums transition-opacity hover:opacity-80 ${bridgeTone}`}
+            >
+              <span className="h-1.5 w-1.5 rounded-full bg-current" />
+              Bridge {onlineBridges}/{bridges.length} Online
+              {offlineBridges > 0 ? ` · ${offlineBridges} Offline` : degradedBridges > 0 ? ` · ${degradedBridges} Degraded` : ""}
+            </button>
+          ) : (
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10px] font-semibold tabular-nums ${bridgeTone}`}
+            >
+              <span className="h-1.5 w-1.5 rounded-full bg-current" />
+              Bridge {onlineBridges}/{bridges.length} Online
+            </span>
+          )}
         </div>
-        <div className="flex flex-wrap items-center gap-1.5">
-          <Button
-            size="sm"
-            variant={deskCloseOnly ? "destructive" : "outline"}
-            className="h-7 gap-1 px-2 text-[11px]"
-            onClick={() => {
-              const next = !deskCloseOnly;
-              setDeskCloseOnly(next);
-              recordAudit({
-                action: next ? "Enabled Desk Close-Only Mode" : "Cleared Desk Close-Only Mode",
-                entity: "risk",
-                entityId: tid,
-                summary: next
-                  ? "Operator armed global Close-Only shortcut from Overview Desk Strip"
-                  : "Operator restored normal order entry from Overview Desk Strip",
-                severity: next ? "critical" : "info",
-              });
-              toast({
-                title: next ? "Close-Only Mode Armed" : "Close-Only Mode Cleared",
-                description: next
-                  ? "New risk-increasing entries restricted. Open Risk Restrictions to scope by symbol/group."
-                  : "Normal execution restored across active trading groups.",
-              });
-            }}
-          >
-            <ShieldOff className="h-3 w-3" />
-            {deskCloseOnly ? "Close-Only Active" : "Quick Close-Only"}
-          </Button>
-          <Button
-            size="sm"
-            variant={checkoutPaused ? "destructive" : "outline"}
-            className="h-7 gap-1 px-2 text-[11px]"
-            onClick={() => {
-              const next = !checkoutPaused;
-              setCheckoutPaused(next);
-              recordAudit({
-                action: next ? "Paused Public Checkout" : "Resumed Public Checkout",
-                entity: "tenant",
-                entityId: tid,
-                summary: next
-                  ? "Operator paused challenge checkout from Overview Desk Strip"
-                  : "Operator resumed challenge checkout from Overview Desk Strip",
-                severity: next ? "warning" : "info",
-              });
-              toast({
-                title: next ? "Checkout Paused" : "Checkout Resumed",
-                description: next
-                  ? "New challenge purchases temporarily held while risk desk stabilizes."
-                  : "Public challenge checkout is accepting orders.",
-              });
-            }}
-          >
-            <PauseCircle className="h-3 w-3" />
-            {checkoutPaused ? "Checkout Paused" : "Pause Checkout"}
-          </Button>
-        </div>
+        {canUseEmergencyControls ? (
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Button
+              size="sm"
+              variant={deskCloseOnly ? "destructive" : "outline"}
+              className="h-7 gap-1 px-2 text-[11px]"
+              onClick={() => {
+                const next = !deskCloseOnly;
+                setDeskCloseOnly(next);
+                recordAudit({
+                  action: next ? "Enabled Desk Close-Only Mode" : "Cleared Desk Close-Only Mode",
+                  entity: "risk",
+                  entityId: tid,
+                  summary: next
+                    ? "Operator armed global Close-Only shortcut from Overview Desk Strip"
+                    : "Operator restored normal order entry from Overview Desk Strip",
+                  severity: next ? "critical" : "info",
+                });
+                toast({
+                  title: next ? "Close-Only Mode Armed" : "Close-Only Mode Cleared",
+                  description: next
+                    ? "New risk-increasing entries restricted. Open Risk Restrictions to scope by symbol/group."
+                    : "Normal execution restored across active trading groups.",
+                });
+              }}
+            >
+              <ShieldOff className="h-3 w-3" />
+              {deskCloseOnly ? "Close-Only Active" : "Quick Close-Only"}
+            </Button>
+            <Button
+              size="sm"
+              variant={checkoutPaused ? "destructive" : "outline"}
+              className="h-7 gap-1 px-2 text-[11px]"
+              onClick={() => {
+                const next = !checkoutPaused;
+                setCheckoutPaused(next);
+                recordAudit({
+                  action: next ? "Paused Public Checkout" : "Resumed Public Checkout",
+                  entity: "tenant",
+                  entityId: tid,
+                  summary: next
+                    ? "Operator paused challenge checkout from Overview Desk Strip"
+                    : "Operator resumed challenge checkout from Overview Desk Strip",
+                  severity: next ? "warning" : "info",
+                });
+                toast({
+                  title: next ? "Checkout Paused" : "Checkout Resumed",
+                  description: next
+                    ? "New challenge purchases temporarily held while risk desk stabilizes."
+                    : "Public challenge checkout is accepting orders.",
+                });
+              }}
+            >
+              <PauseCircle className="h-3 w-3" />
+              {checkoutPaused ? "Checkout Paused" : "Pause Checkout"}
+            </Button>
+          </div>
+        ) : (
+          <span className="text-[11px] text-muted-foreground">Read-only exposure view</span>
+        )}
       </div>
 
       <div className="mt-3 grid gap-3 sm:grid-cols-3">
@@ -909,7 +974,7 @@ function NetExposureLiquidityStrip({
           onClick={() => navigate("trading-positions")}
           className="rounded-md border bg-background/60 p-2.5 text-left transition-colors hover:border-primary/40"
         >
-          <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+          <p className="text-[11px] font-medium text-muted-foreground">
             Top Net Exposure (Lots)
           </p>
           {topSymbols.length === 0 ? (
@@ -920,7 +985,7 @@ function NetExposureLiquidityStrip({
                 <Badge
                   key={sym}
                   variant="outline"
-                  className={`font-mono text-[10px] ${
+                  className={`font-mono text-[10px] tabular-nums ${
                     data.lots >= 0
                       ? "border-emerald-500/40 text-emerald-700 dark:text-emerald-400"
                       : "border-rose-500/40 text-rose-700 dark:text-rose-400"
@@ -937,10 +1002,10 @@ function NetExposureLiquidityStrip({
         {/* A/B-Book PnL Split */}
         <button
           type="button"
-          onClick={() => navigate("risk")}
+          onClick={() => navigate(canReadRisk ? "risk" : "trading-positions")}
           className="rounded-md border bg-background/60 p-2.5 text-left transition-colors hover:border-primary/40"
         >
-          <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+          <p className="text-[11px] font-medium text-muted-foreground">
             A-Book vs B-Book Desk PnL
           </p>
           <div className="mt-1 flex items-baseline justify-between gap-2 text-xs tabular-nums">
@@ -964,10 +1029,10 @@ function NetExposureLiquidityStrip({
         {/* Daily Fee vs Payout Liability Ratio */}
         <button
           type="button"
-          onClick={() => navigate("payouts-pending")}
+          onClick={() => navigate(canReadPayouts ? "payouts-pending" : "trading-accounts")}
           className="rounded-md border bg-background/60 p-2.5 text-left transition-colors hover:border-primary/40"
         >
-          <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+          <p className="text-[11px] font-medium text-muted-foreground">
             Fee Intake vs Payout Liability
           </p>
           <div className="mt-1 flex items-baseline justify-between gap-2 text-xs tabular-nums">
@@ -976,7 +1041,7 @@ function NetExposureLiquidityStrip({
             </span>
             <Badge
               variant="outline"
-              className={`text-[10px] ${
+              className={`text-[10px] tabular-nums ${
                 coverageRatio >= 2
                   ? "border-emerald-500/40 text-emerald-700 dark:text-emerald-400"
                   : coverageRatio >= 1

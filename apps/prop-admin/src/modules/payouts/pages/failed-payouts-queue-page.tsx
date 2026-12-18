@@ -136,10 +136,6 @@ export function FailedPayoutsQueuePage() {
         }
       />
       <PageContent>
-        <p className="text-xs text-muted-foreground rounded-md border border-dashed px-3 py-2 bg-muted/20">
-          Demo data: payout records shown here reflect tenant settlement queue state.
-        </p>
-
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <MetricCard
             label="Failed Payouts"

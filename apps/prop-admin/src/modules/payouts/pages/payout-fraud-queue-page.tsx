@@ -191,8 +191,8 @@ export function PayoutFraudQueuePage() {
               : "Flag escalated",
         description:
           deciding.verdict === "cleared"
-            ? `${done.reference} is approvable again — trader notified (Demo).`
-            : `${done.reference} cannot move money until cleared — trader notified (Demo).`,
+            ? `${done.reference} is approvable again — trader notified.`
+            : `${done.reference} cannot move money until cleared — trader notified.`,
       });
     }
     setDeciding(null);
@@ -208,7 +208,7 @@ export function PayoutFraudQueuePage() {
     <Page>
       <PageHeader
         title="Payout Fraud Queue"
-        description="Payout-abuse signals from intake with their evidence — method reuse, rapid cycles, threshold structuring (UC-O5). (Demo)"
+        description="Payout-abuse signals from intake with evidence — method reuse, rapid cycles, and threshold structuring."
       />
       <PageContent className="space-y-4">
         {/* Cross-Tenant Fraud Consortium Instant Screening Strip */}
@@ -500,10 +500,9 @@ export function PayoutFraudQueuePage() {
         </div>
 
         <p className="text-xs text-muted-foreground">
-          (Demo) Every verdict persists to the session store, is recorded in the audit log, and
-          notifies the trader&apos;s inbox. A blocked payout cannot be approved on any payout
-          surface — batch pre-flight and the automation gate count it as gated — until cleared
-          here.
+          Every verdict is recorded in the audit log and notifies the trader&apos;s inbox. A blocked
+          payout cannot be approved on any payout surface — batch pre-flight and the automation
+          gate count it as gated — until cleared here.
         </p>
       </PageContent>
 

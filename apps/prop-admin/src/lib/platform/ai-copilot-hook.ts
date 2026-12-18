@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import {
   ARENA_CHALLENGERS_DIRECTORY,
   createBattleChallenge,
@@ -22,6 +22,11 @@ import type {
   CopilotLiveSnapshot,
 } from "@pfaas/ui";
 import { usePlatform } from "./platform-context";
+import { hasPermission } from "./permission-engine";
+import {
+  getCopilotDeskFocusForRole,
+  getPropRoleWorkspaceProfile,
+} from "./prop-role-workspace";
 import { usePropArenaPolicy, useTenantBattleMatches } from "./battle-arena-hook";
 import {
   getChallengePhaseConfigs,
@@ -162,7 +167,13 @@ export function usePropCopilotSurfaceProps(): Omit<
   const fraudVersion = useFraudVersion();
   const clustersVersion = useClustersVersion();
 
-  const [focusDesk, setFocusDesk] = useState<string>("all");
+  const roleSlug = user?.roles?.[0] ?? "prop-admin";
+  const roleProfile = getPropRoleWorkspaceProfile(roleSlug);
+  const [focusDesk, setFocusDesk] = useState<string>(() => getCopilotDeskFocusForRole(roleSlug));
+
+  useEffect(() => {
+    setFocusDesk(getCopilotDeskFocusForRole(roleSlug));
+  }, [roleSlug]);
 
   const firmStats = useMemo(() => getFirmStatistics(tenantId), [tenantId]);
   const pendingPayouts = useMemo(
@@ -1548,25 +1559,43 @@ export function usePropCopilotSurfaceProps(): Omit<
     [navigate],
   );
 
-  const contextSelectors: CopilotContextSelector[] = useMemo(
-    () => [
+  const canRisk = hasPermission(user, "risk.read") || hasPermission(user, "breach.read");
+  const canPayouts = hasPermission(user, "payout.read");
+  const canKyc = hasPermission(user, "kyc.read");
+  const canSupport = hasPermission(user, "support.read");
+  const canMarketing = hasPermission(user, "marketing.read") || hasPermission(user, "affiliate.read");
+  const canManageSettings = hasPermission(user, "settings.manage");
+
+  const contextSelectors: CopilotContextSelector[] = useMemo(() => {
+    const options: Array<{ value: string; label: string }> = [];
+    if (canManageSettings) {
+      options.push({ value: "all", label: `${tenantName} · Full Prop Desk` });
+      options.push({ value: "arena", label: "Battle Arena & Competitions" });
+    }
+    if (canRisk) {
+      options.push({ value: "risk", label: "Risk, Fraud & Collusion" });
+    }
+    if (canPayouts || canKyc) {
+      options.push({ value: "payouts", label: "Withdrawals, Split Holds & KYC" });
+    }
+    if (canSupport || canMarketing || canManageSettings) {
+      options.push({ value: "growth", label: "Challenges, CRM & Support" });
+    }
+    if (options.length === 0) {
+      options.push({ value: "all", label: `${tenantName} · ${roleProfile.label}` });
+    }
+    const activeVal = options.some((o) => o.value === focusDesk) ? focusDesk : options[0].value;
+    return [
       {
         id: "prop-desk-lens",
         label: "Desk focus",
-        value: focusDesk,
-        options: [
-          { value: "all", label: `${tenantName} · Full Prop Desk` },
-          { value: "arena", label: "Battle Arena & Competitions" },
-          { value: "risk", label: "Risk, Fraud & Collusion" },
-          { value: "payouts", label: "Withdrawals, Split Holds & KYC" },
-          { value: "growth", label: "Challenges, CRM & Support" },
-        ],
+        value: activeVal,
+        options,
         onChange: (val) => setFocusDesk(val),
         modes: ["chat", "analyze", "review"],
       },
-    ],
-    [focusDesk, tenantName],
-  );
+    ];
+  }, [focusDesk, tenantName, canManageSettings, canRisk, canPayouts, canKyc, canSupport, canMarketing, roleProfile.label]);
 
   const deskLabelMap: Record<string, string> = {
     all: "Full Prop Desk",
@@ -1575,7 +1604,7 @@ export function usePropCopilotSurfaceProps(): Omit<
     payouts: "Withdrawals, Split Holds & KYC",
     growth: "Challenges, CRM & Support",
   };
-  const focusDeskLabel = deskLabelMap[focusDesk] ?? "Full Prop Desk";
+  const focusDeskLabel = deskLabelMap[focusDesk] ?? roleProfile.label;
 
   const liveSnapshots: Partial<Record<CopilotModeId, CopilotLiveSnapshot>> = useMemo(() => {
     const totalPendingUsd = pendingPayouts.reduce((s, p) => s + p.amount, 0);
@@ -1584,7 +1613,7 @@ export function usePropCopilotSurfaceProps(): Omit<
       (t) => t.status === "open" || t.status === "in-progress",
     );
     const analyzeSnapshot: CopilotLiveSnapshot =
-      focusDesk === "arena"
+      focusDesk === "arena" && canManageSettings
         ? {
             title: `${tenantName} · Battle Arena & Competitions`,
             subtitle: effectivePolicy.crossChallengeEnabled
@@ -1598,7 +1627,7 @@ export function usePropCopilotSurfaceProps(): Omit<
               { label: "Competitions", value: String(comps.length) },
             ],
           }
-        : focusDesk === "risk"
+        : focusDesk === "risk" && canRisk
           ? {
               title: `${tenantName} · Risk, Fraud & Collusion Desk`,
               subtitle: `${openBreaches.length} open breaches · ${openFraudFlags.length} fraud flags · ${openClusterCount} clusters`,
@@ -1619,7 +1648,7 @@ export function usePropCopilotSurfaceProps(): Omit<
                 { label: "Open Appeals", value: String(openAppeals.length) },
               ],
             }
-          : focusDesk === "payouts"
+          : focusDesk === "payouts" && (canPayouts || canKyc)
             ? {
                 title: `${tenantName} · Withdrawals, Holds & KYC`,
                 subtitle: `${pendingPayouts.length} payout(s) & ${pendingKyc.length} KYC check(s) queued`,
@@ -1637,14 +1666,22 @@ export function usePropCopilotSurfaceProps(): Omit<
               }
             : focusDesk === "growth"
               ? {
-                  title: `${tenantName} · Challenges, CRM & Support`,
-                  subtitle: `${tickets.length} open tickets · ${getCommercialStats().activeCoupons} coupons live`,
-                  freshnessLabel: "Live · Commercial & Support",
+                  title: `${tenantName} · ${canSupport && !canMarketing ? "Support & Trader Desk" : "Challenges, CRM & Support"}`,
+                  subtitle: canSupport
+                    ? `${tickets.length} open tickets · ${firmStats.fundedAccounts} funded accounts`
+                    : `${getCommercialStats().activeCoupons} active coupons · ${firmStats.fundedAccounts} funded accounts`,
+                  freshnessLabel: "Live · Operational snapshot",
                   metrics: [
                     { label: "Funded Accounts", value: String(firmStats.fundedAccounts), tone: "positive" },
-                    { label: "Active Coupons", value: String(getCommercialStats().activeCoupons) },
-                    { label: "Open Tickets", value: String(tickets.length) },
-                    { label: "Profit Margin", value: `${firmStats.profitMargin.toFixed(1)}%` },
+                    ...(canMarketing || canManageSettings
+                      ? [{ label: "Active Coupons", value: String(getCommercialStats().activeCoupons) }]
+                      : []),
+                    ...(canSupport || canManageSettings
+                      ? [{ label: "Open Tickets", value: String(tickets.length) }]
+                      : []),
+                    ...(canManageSettings || canMarketing
+                      ? [{ label: "Profit Margin", value: `${firmStats.profitMargin.toFixed(1)}%` }]
+                      : []),
                   ],
                 }
               : {
@@ -1664,43 +1701,72 @@ export function usePropCopilotSurfaceProps(): Omit<
                   ],
                 };
 
+    const briefingMetrics: CopilotLiveSnapshot["metrics"] = [];
+    if (canRisk) {
+      briefingMetrics.push({
+        label: "Open Breaches",
+        value: String(openBreaches.length),
+        tone: openBreaches.length > 0 ? "danger" : "positive",
+      });
+    }
+    if (canPayouts) {
+      briefingMetrics.push({
+        label: "Pending Payouts",
+        value: String(pendingPayouts.length),
+        tone: pendingPayouts.length > 0 ? "warning" : "default",
+      });
+    }
+    if (canRisk || canPayouts) {
+      briefingMetrics.push({
+        label: "Fraud + Clusters",
+        value: String(openFraudFlags.length + openClusterCount),
+      });
+    }
+    if (canKyc || canRisk) {
+      briefingMetrics.push({
+        label: "Appeals + KYC",
+        value: String(openAppeals.length + pendingKyc.length),
+      });
+    }
+    if (canSupport) {
+      briefingMetrics.push({
+        label: "Open Tickets",
+        value: String(tickets.length),
+        tone: tickets.length > 0 ? "warning" : "positive",
+      });
+    }
+
     return {
       analyze: analyzeSnapshot,
       briefing: {
-        title: `${tenantName} Risk, Fraud & Settlement Queues`,
-        subtitle: "Open items waiting for operator review",
+        title: `${tenantName} · ${roleProfile.label} Queues`,
+        subtitle: "Open items matching your role permissions",
         freshnessLabel:
-          openBreaches.length + openFraudFlags.length + openAppeals.length > 0
-            ? "Open Items"
-            : "Queues Clear",
-        metrics: [
-          {
-            label: "Open Breaches",
-            value: String(openBreaches.length),
-            tone: openBreaches.length > 0 ? "danger" : "positive",
-          },
-          {
-            label: "Pending Payouts",
-            value: String(pendingPayouts.length),
-            tone: pendingPayouts.length > 0 ? "warning" : "default",
-          },
-          { label: "Fraud + Clusters", value: String(openFraudFlags.length + openClusterCount) },
-          { label: "Appeals + KYC", value: String(openAppeals.length + pendingKyc.length) },
-        ],
+          briefingMetrics.length > 0 ? "Role-scoped queues" : "Queues clear",
+        metrics: briefingMetrics.slice(0, 4),
       },
       review: {
         title: `${tenantName} · ${focusDeskLabel}`,
         subtitle: `${firmStats.totalAccounts} active & evaluation accounts`,
         freshnessLabel: "Fresh snapshot checked",
         metrics: [
-          {
-            label: "Net Margin",
-            value: `$${firmStats.netProfit.toLocaleString(undefined, { maximumFractionDigits: 0 })}`,
-          },
-          { label: "Payout Ratio", value: `${firmStats.payoutRatio.toFixed(1)}%` },
-          { label: "Pending Payout $", value: `$${totalPendingUsd.toLocaleString()}` },
-          { label: "Open Breaches", value: String(openBreaches.length) },
-        ],
+          ...(canPayouts || canManageSettings
+            ? [
+                {
+                  label: "Pending Payout $",
+                  value: `$${totalPendingUsd.toLocaleString()}`,
+                },
+                { label: "Payout Ratio", value: `${firmStats.payoutRatio.toFixed(1)}%` },
+              ]
+            : []),
+          ...(canRisk || canManageSettings
+            ? [{ label: "Open Breaches", value: String(openBreaches.length) }]
+            : []),
+          ...(canSupport
+            ? [{ label: "Open Tickets", value: String(tickets.length) }]
+            : []),
+          { label: "Funded Accounts", value: String(firmStats.fundedAccounts) },
+        ].slice(0, 4),
       },
     };
   }, [
@@ -1718,95 +1784,209 @@ export function usePropCopilotSurfaceProps(): Omit<
     openFraudFlags,
     openAppeals,
     openClusterCount,
+    canManageSettings,
+    canRisk,
+    canPayouts,
+    canKyc,
+    canSupport,
+    canMarketing,
+    roleProfile.label,
   ]);
 
-  const briefingView: CopilotBriefingView = useMemo(
-    () => ({
-      title: "Risk, fraud, appeals & payout queues",
-      subtitle: "Review live firm alerts across all queues and send any item into Copilot.",
-      searchPlaceholder: "Search trader, breach type, fraud flag, appeal, or KYC...",
-      sourceLabel: `${tenantName} operational queues`,
-      categories: ["All", "Breaches", "Payouts", "Fraud & Clusters", "Appeals", "KYC"],
-      externalLabel: "Open Breaches Queue",
-      externalTarget: "breaches",
-      items: [
-        ...openBreaches.slice(0, 5).map((b) => ({
+  const briefingView: CopilotBriefingView = useMemo(() => {
+    const categories = ["All"];
+    const items: CopilotBriefingView["items"] = [];
+
+    if (canRisk) {
+      categories.push("Breaches");
+      for (const b of openBreaches.slice(0, 5)) {
+        items.push({
           id: b.id,
-          timeLabel: b.severity.toUpperCase(),
+          timeLabel: b.severity,
           dateLabel: b.accountId,
           category: "Breaches",
           badgeText: `Breach · ${b.type}`,
-          badgeTone: (b.severity === "critical" ? "high" : "medium") as "high" | "medium",
+          badgeTone: b.severity === "critical" ? "high" : "medium",
           title: `${b.traderName} — ${b.rule}`,
           meta: `Account ${b.accountId} · Triggered ${b.triggeredAt}`,
           actionLabel: "Scan breach",
           actionPrompt: `Scan open ${b.type.includes("daily") ? "daily drawdown" : "max drawdown"} breaches and inspect risk rules`,
-        })),
-        ...pendingPayouts.slice(0, 5).map((p) => ({
+        });
+      }
+    }
+
+    if (canPayouts) {
+      categories.push("Payouts");
+      for (const p of pendingPayouts.slice(0, 5)) {
+        items.push({
           id: p.id,
           timeLabel: `$${p.amount.toLocaleString()}`,
           dateLabel: p.method,
           category: "Payouts",
           badgeText: `Payout · ${p.status}`,
-          badgeTone: (p.amount >= 3000 ? "high" : "medium") as "high" | "medium",
+          badgeTone: p.amount >= 3000 ? "high" : "medium",
           title: `${p.traderName} requested $${p.amount.toLocaleString()} (${p.profitSplit}% split)`,
           meta: `${p.accountName ?? "Funded account"} · Ref ${p.reference} · Rail ${p.method}`,
-          actionLabel: "Approve / decide",
-          actionPrompt: `Approve oldest pending payout with verified transaction reference`,
-        })),
-        ...openFraudFlags.slice(0, 4).map((f) => ({
+          actionLabel: "Inspect payout",
+          actionPrompt: `Triage pending payout ${p.reference} for ${p.traderName}`,
+        });
+      }
+    }
+
+    if (canRisk || canPayouts) {
+      categories.push("Fraud & Clusters");
+      for (const f of openFraudFlags.slice(0, 4)) {
+        items.push({
           id: f.id,
-          timeLabel: f.status.toUpperCase(),
+          timeLabel: f.status,
           dateLabel: `$${f.amount.toLocaleString()}`,
           category: "Fraud & Clusters",
           badgeText: `Fraud · ${f.signals[0] ?? "flag"}`,
-          badgeTone: "high" as const,
+          badgeTone: "high",
           title: `${f.traderName} flagged (${f.signals.join(", ")})`,
           meta: `${f.reference} · Account ${f.accountLogin}`,
           actionLabel: "Review fraud",
           actionPrompt: "Review payout fraud queue for structuring and rapid-cycle abuse flags",
-        })),
-        ...openAppeals.slice(0, 4).map((a) => ({
+        });
+      }
+    }
+
+    if (canRisk || canSupport) {
+      categories.push("Appeals");
+      for (const a of openAppeals.slice(0, 4)) {
+        items.push({
           id: a.id,
-          timeLabel: a.kind.toUpperCase(),
+          timeLabel: a.kind,
           dateLabel: a.accountId,
           category: "Appeals",
           badgeText: `Appeal · ${a.status}`,
-          badgeTone: "medium" as const,
+          badgeTone: "medium",
           title: `${a.id} · Account ${a.accountId}`,
           meta: a.notes ?? "Outage / breach dispute appeal waiting for verdict",
-          actionLabel: "Decide appeal",
+          actionLabel: "Review appeal",
           actionPrompt: "Review open outage claims and breach-dispute appeals in queue",
-        })),
-        ...pendingKyc.slice(0, 4).map((k) => ({
+        });
+      }
+    }
+
+    if (canKyc) {
+      categories.push("KYC");
+      for (const k of pendingKyc.slice(0, 4)) {
+        items.push({
           id: k.id,
-          timeLabel: k.riskLevel.toUpperCase(),
+          timeLabel: k.riskLevel,
           dateLabel: k.country,
           category: "KYC",
           badgeText: `KYC · ${k.status}`,
-          badgeTone: (k.riskLevel === "high" ? "high" : "low") as "high" | "low",
+          badgeTone: k.riskLevel === "high" ? "high" : "low",
           title: `${k.traderName} (${k.documentType})`,
           meta: `Submitted ${k.submittedAt} · ${k.country} · Risk tier ${k.riskLevel}`,
           actionLabel: "Inspect KYC",
           actionPrompt: `Check pending ${k.riskLevel === "high" ? "high risk " : ""}KYC verifications holding funded payouts`,
-        })),
-      ],
-    }),
-    [tenantName, openBreaches, pendingPayouts, openFraudFlags, openAppeals, pendingKyc],
-  );
+        });
+      }
+    }
+
+    if (canSupport) {
+      const openTickets = getTenantTickets(tenantId).filter(
+        (t) => t.status === "open" || t.status === "in-progress",
+      );
+      categories.push("Support");
+      for (const t of openTickets.slice(0, 5)) {
+        items.push({
+          id: t.id,
+          timeLabel: t.priority,
+          dateLabel: t.category,
+          category: "Support",
+          badgeText: `Ticket · ${t.status}`,
+          badgeTone: t.priority === "urgent" || t.priority === "high" ? "high" : "medium",
+          title: `${t.subject}`,
+          meta: `${t.traderName} · ${t.category}`,
+          actionLabel: "Summarize ticket",
+          actionPrompt: `Summarize support ticket "${t.subject}" for ${t.traderName}`,
+        });
+      }
+    }
+
+    const externalTarget = canRisk
+      ? "breaches"
+      : canPayouts
+        ? "payouts-pending"
+        : canSupport
+          ? "support-tickets"
+          : "overview";
+    const externalLabel = canRisk
+      ? "Open Breaches Queue"
+      : canPayouts
+        ? "Open Pending Payouts"
+        : canSupport
+          ? "Open Support Tickets"
+          : "Open Overview";
+
+    return {
+      title: `${roleProfile.label} operational queues`,
+      subtitle: `Live items scoped to your ${roleProfile.accessScope.toLowerCase()}.`,
+      searchPlaceholder: "Filter open items…",
+      sourceLabel: `${tenantName} · ${roleProfile.label}`,
+      categories,
+      externalLabel,
+      externalTarget,
+      items,
+    };
+  }, [
+    tenantId,
+    tenantName,
+    openBreaches,
+    pendingPayouts,
+    openFraudFlags,
+    openAppeals,
+    pendingKyc,
+    canRisk,
+    canPayouts,
+    canKyc,
+    canSupport,
+    roleProfile.label,
+    roleProfile.accessScope,
+  ]);
+
+  const contextChips = useMemo(() => {
+    const chips: Array<{ label: string; value: string }> = [];
+    if (canPayouts) chips.push({ label: "Pending Payouts", value: String(pendingPayouts.length) });
+    if (canRisk) chips.push({ label: "Open Breaches", value: String(openBreaches.length) });
+    if (canRisk || canPayouts) {
+      chips.push({ label: "Fraud & Appeals", value: String(openFraudFlags.length + openAppeals.length) });
+    }
+    if (canKyc) chips.push({ label: "KYC Backlog", value: String(pendingKyc.length) });
+    if (canSupport && chips.length < 4) {
+      const openTickets = getTenantTickets(tenantId).filter(
+        (t) => t.status === "open" || t.status === "in-progress",
+      ).length;
+      chips.push({ label: "Open Tickets", value: String(openTickets) });
+    }
+    if (chips.length === 0) {
+      chips.push({ label: "Funded Accounts", value: String(firmStats.fundedAccounts) });
+    }
+    return chips.slice(0, 4);
+  }, [
+    canPayouts,
+    canRisk,
+    canKyc,
+    canSupport,
+    pendingPayouts.length,
+    openBreaches.length,
+    openFraudFlags.length,
+    openAppeals.length,
+    pendingKyc.length,
+    tenantId,
+    firmStats.fundedAccounts,
+  ]);
 
   return {
     role: "prop_admin",
-    roleLabel: "Prop Firm Operator",
-    headline: `${tenantName} AI Task Copilot`,
-    description:
-      "Execute Prop Firm operations end-to-end in plain English: approve payouts, clear fraud & collusion queues, decide appeals, launch duels/coupons, manage pre-trade guardrails, and audit exposure & 2FA.",
-    contextChips: [
-      { label: "Pending Payouts", value: String(pendingPayouts.length) },
-      { label: "Open Breaches", value: String(openBreaches.length) },
-      { label: "Fraud & Appeals", value: String(openFraudFlags.length + openAppeals.length) },
-      { label: "KYC Backlog", value: String(pendingKyc.length) },
-    ],
+    roleLabel: roleProfile.label,
+    headline: `${tenantName} · ${roleProfile.label} Copilot`,
+    description: roleProfile.summary,
+    contextChips,
     planningContext,
     contextSelectors,
     liveSnapshots,

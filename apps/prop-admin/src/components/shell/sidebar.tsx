@@ -1,52 +1,95 @@
 "use client";
 
 /**
- * PFaaS Platform — Dynamic Sidebar
+ * PFaaS Platform — Dynamic Sidebar (Prop Firm Admin)
  *
- * Spec sections 9, 17, 18, 48. Sidebar is generated dynamically from
- * the module registry navigation engine. Supports collapse, mobile sheet,
- * section grouping, active highlighting.
+ * Role-aware sidebar with:
+ * - Instant search filter across all permitted modules & sub-pages
+ * - Focused vs. All Tools mode for Prop Firm Admins to cut visual clutter
+ * - Smart collapsible expansion (only active + primary role sections open by default)
+ * - Direct Overview home item and Role Workspace Guide launcher
  */
 
-import { useMemo, useState } from "react";
-import { ChevronRight, PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import {
+  ChevronRight,
+  Compass,
+  LayoutDashboard,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Search,
+  X,
+} from "lucide-react";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { resolveNavigation, type ResolvedNavigation } from "@/lib/platform/navigation-engine";
 import { useNavBadges } from "@/lib/platform/nav-badges";
+import {
+  filterSidebarNavForRole,
+  getPropRoleWorkspaceProfile,
+  resolvePropRoleId,
+} from "@/lib/platform/prop-role-workspace";
 import { makeTermResolver, plural, resolveTermsInString, type TermKey } from "@/lib/platform/terminology";
 import type { TenantContext } from "@/lib/platform/types";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Badge } from "@/components/ui/badge";
+import { formatRoleLabel } from "./topbar-helpers";
+import { openPropRoleGuide } from "./role-guide-sheet";
 
 type TermFn = (k: TermKey) => string;
 
-/**
- * Parse a navigation href that may include a query string (e.g.
- * `"settings?tab=branding"`) into the view id + params object expected by
- * `navigate(view, params)`. Lets sidebar items deep-link to a specific
- * tab/section without requiring a separate `params` field on
- * NavigationItem. Hrefs without `?` are passed through unchanged.
- */
 function parseHref(href: string): { view: string; params?: Record<string, string> } {
   const qIdx = href.indexOf("?");
   if (qIdx === -1) return { view: href };
   const view = href.slice(0, qIdx);
   const params: Record<string, string> = {};
   const search = new URLSearchParams(href.slice(qIdx + 1));
-  search.forEach((v, k) => { params[k] = v; });
+  search.forEach((v, k) => {
+    params[k] = v;
+  });
   return { view, params: Object.keys(params).length ? params : undefined };
 }
 
 export function Sidebar() {
   const { runtime, router, navigate, sidebarCollapsed, setSidebarCollapsed, tenant, user } = usePlatform();
   const t = makeTermResolver(tenant);
-  const items = useMemo(() => resolveNavigation(runtime), [runtime]);
+  const roleId = resolvePropRoleId(user.roles[0]);
+  const roleProfile = getPropRoleWorkspaceProfile(roleId);
 
-  // Wrapper that accepts hrefs with optional `?key=value` query strings
-  // (e.g. "settings?tab=branding") and forwards the parsed params to
-  // navigate(view, params).
+  const [query, setQuery] = useState("");
+  const [focusedMode, setFocusedMode] = useState(true);
+
+  const allItems = useMemo(() => resolveNavigation(runtime), [runtime]);
+  const filteredRaw = useMemo(
+    () =>
+      filterSidebarNavForRole({
+        items: allItems,
+        roleSlug: roleId,
+        activeView: router.view,
+        query,
+        focusedMode,
+        resolveLabel: (raw) => resolveTermsInString(raw, tenant),
+      }),
+    [allItems, roleId, router.view, query, focusedMode, tenant],
+  );
+
+  const items: ResolvedNavigation[] = useMemo(
+    () =>
+      filteredRaw.map((item) => ({
+        ...item,
+        isSection: (item.children?.length ?? 0) > 0,
+        effectiveHref: item.href ?? item.children?.[0]?.href,
+      })),
+    [filteredRaw],
+  );
+
+  const hiddenByFocusCount =
+    roleId === "prop-admin" && focusedMode && !query.trim()
+      ? Math.max(0, allItems.length - items.length)
+      : 0;
+
   const go = (href: string | undefined) => {
     if (!href) return;
     const { view, params } = parseHref(href);
@@ -55,18 +98,31 @@ export function Sidebar() {
 
   if (sidebarCollapsed) {
     return (
-      <aside className="hidden w-14 shrink-0 flex-col items-center gap-2 border-r bg-sidebar py-3 md:flex fixed top-0 left-0 z-40 h-dvh overflow-y-auto">
+      <aside className="fixed left-0 top-0 z-40 hidden h-dvh w-14 shrink-0 flex-col items-center gap-1.5 overflow-y-auto border-r bg-sidebar py-3 md:flex">
         <Button
           variant="ghost"
           size="icon"
           onClick={() => setSidebarCollapsed(false)}
           aria-label="Expand sidebar"
+          title="Expand sidebar (B)"
         >
           <PanelLeftOpen className="h-4 w-4" />
         </Button>
-        {items.map((item, idx) => {
+        <Button
+          variant={router.view === "overview" ? "secondary" : "ghost"}
+          size="icon"
+          className="h-9 w-9"
+          onClick={() => navigate("overview")}
+          aria-label="Overview"
+          title="Overview"
+        >
+          <LayoutDashboard className="h-4 w-4" />
+        </Button>
+        {allItems.map((item, idx) => {
           const Icon = item.icon;
-          const active = router.view === item.effectiveHref;
+          const active =
+            router.view === item.effectiveHref?.split("?")[0] ||
+            (item.children?.some((c) => router.view === c.href?.split("?")[0]) ?? false);
           return (
             <Button
               key={`${item.id}-${idx}`}
@@ -74,69 +130,203 @@ export function Sidebar() {
               size="icon"
               className="h-9 w-9"
               onClick={() => go(item.effectiveHref)}
-              title={item.label}
+              aria-label={resolveTermsInString(item.label, tenant)}
+              title={resolveTermsInString(item.label, tenant)}
             >
               {Icon ? <Icon className="h-4 w-4" /> : <span className="text-xs">{item.label.slice(0, 1)}</span>}
             </Button>
           );
         })}
+        <div className="mt-auto pt-2">
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-9 w-9"
+            onClick={openPropRoleGuide}
+            aria-label="Open role workspace guide"
+            title="Role Workspace Guide"
+          >
+            <Compass className="h-4 w-4" />
+          </Button>
+        </div>
       </aside>
     );
   }
 
   return (
-    <aside className="hidden w-60 shrink-0 flex-col border-r bg-sidebar md:flex fixed top-0 left-0 z-40 h-dvh overflow-y-auto">
-      <SidebarHeader />
-      <SidebarBrand tenantName={tenant.branding.name} tagline={tenant.branding.tagline} initials={tenant.branding.initials} primaryColor={tenant.branding.primaryColor} />
+    <aside className="fixed left-0 top-0 z-40 hidden h-dvh w-60 shrink-0 flex-col border-r bg-sidebar md:flex">
+      <SidebarBrand
+        tenantName={tenant.branding.name}
+        roleLabel={roleProfile.label}
+        initials={tenant.branding.initials}
+        primaryColor={tenant.branding.primaryColor}
+        onHome={() => navigate("overview")}
+      />
+
+      {/* Quick filter + Focused / All Tools toggle for Prop Firm Admin */}
+      <div className="space-y-2 border-b px-2.5 py-2.5">
+        <div className="relative">
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Filter menu…"
+            aria-label="Filter navigation menu"
+            className="h-8 bg-background/80 pl-8 pr-7 text-xs"
+          />
+          {query ? (
+            <button
+              type="button"
+              onClick={() => setQuery("")}
+              aria-label="Clear navigation filter"
+              className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          ) : null}
+        </div>
+
+        {roleId === "prop-admin" ? (
+          <div
+            className="grid grid-cols-2 gap-1 rounded-md border bg-muted/40 p-0.5"
+            role="group"
+            aria-label="Navigation density"
+          >
+            <button
+              type="button"
+              onClick={() => setFocusedMode(true)}
+              aria-pressed={focusedMode}
+              className={cn(
+                "rounded px-2 py-1 text-[11px] font-medium transition-colors",
+                focusedMode
+                  ? "bg-background text-foreground shadow-sm"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              Focused
+            </button>
+            <button
+              type="button"
+              onClick={() => setFocusedMode(false)}
+              aria-pressed={!focusedMode}
+              className={cn(
+                "rounded px-2 py-1 text-[11px] font-medium transition-colors tabular-nums",
+                !focusedMode
+                  ? "bg-background text-foreground shadow-sm"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              All ({allItems.length})
+            </button>
+          </div>
+        ) : (
+          <div className="flex items-center justify-between px-1 text-[11px] text-muted-foreground">
+            <span className="truncate">{roleProfile.accessScope}</span>
+            <button
+              type="button"
+              onClick={openPropRoleGuide}
+              className="shrink-0 font-medium text-primary hover:underline"
+            >
+              Role guide
+            </button>
+          </div>
+        )}
+      </div>
+
       <nav aria-label="Main" className="scrollbar-thin flex-1 overflow-y-auto px-2 py-2">
         <ul className="space-y-0.5">
-          {items.map((item, idx) => (
-            <SidebarItem key={`${item.id}-${idx}`} item={item} t={t} tenant={tenant} />
-          ))}
-        </ul>
-      </nav>
-      <SidebarFooter userName={user.name} userEmail={user.email} userInitials={user.initials} roleName={user.roles[0]} onCollapse={() => setSidebarCollapsed(true)} />
-    </aside>
-  );
-}
+          {!query.trim() ? (
+            <li>
+              <button
+                type="button"
+                onClick={() => navigate("overview")}
+                className={cn(
+                  "group relative flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-sm font-medium transition-all",
+                  router.view === "overview"
+                    ? "bg-sidebar-primary text-sidebar-primary-foreground shadow-sm"
+                    : "text-sidebar-foreground/80 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground",
+                )}
+              >
+                <LayoutDashboard className="h-4 w-4 shrink-0" />
+                <span className="flex-1 truncate text-left">Overview</span>
+              </button>
+            </li>
+          ) : null}
 
-function SidebarHeader() {
-  const appLabel = "Prop Firm Admin";
-  return (
-    <div className="flex h-14 items-center justify-between border-b border-border/70 px-3">
-      <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-        {appLabel}
-      </span>
-    </div>
+          {items.length === 0 ? (
+            <li className="px-2.5 py-6 text-center text-xs text-muted-foreground">
+              No menu items match &ldquo;{query}&rdquo;.
+            </li>
+          ) : (
+            items.map((item, idx) => (
+              <SidebarItem
+                key={`${item.id}-${idx}`}
+                item={item}
+                t={t}
+                tenant={tenant}
+                forceOpen={query.trim().length > 0}
+                defaultOpen={roleProfile.defaultExpandedNavIds.includes(item.id)}
+              />
+            ))
+          )}
+        </ul>
+
+        {hiddenByFocusCount > 0 ? (
+          <div className="mt-3 px-2">
+            <button
+              type="button"
+              onClick={() => setFocusedMode(false)}
+              className="w-full rounded-md border border-dashed border-border/80 px-2.5 py-1.5 text-center text-[11px] font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground"
+            >
+              Show {hiddenByFocusCount} more module{hiddenByFocusCount === 1 ? "" : "s"}
+            </button>
+          </div>
+        ) : null}
+      </nav>
+
+      <SidebarFooter
+        userName={user.name}
+        userEmail={user.email}
+        userInitials={user.initials}
+        roleName={user.roles[0]}
+        onCollapse={() => setSidebarCollapsed(true)}
+      />
+    </aside>
   );
 }
 
 function SidebarBrand({
   tenantName,
-  tagline,
+  roleLabel,
   initials,
   primaryColor,
+  onHome,
 }: {
   tenantName: string;
-  tagline?: string;
+  roleLabel: string;
   initials: string;
   primaryColor: string;
+  onHome: () => void;
 }) {
   return (
-    <div className="flex items-center gap-3 border-b px-3 py-3">
+    <button
+      type="button"
+      onClick={onHome}
+      className="flex h-14 w-full items-center gap-2.5 border-b border-border/70 px-3 text-left transition-colors hover:bg-sidebar-accent/30"
+    >
       <div
-        className="flex h-9 w-9 items-center justify-center rounded-md text-sm font-bold text-white"
+        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-xs font-bold text-white"
         style={{ background: primaryColor }}
       >
         {initials}
       </div>
-      <div className="min-w-0">
-        <p className="truncate text-sm font-semibold text-sidebar-foreground">{tenantName}</p>
-        {tagline ? (
-          <p className="truncate text-[11px] text-muted-foreground">{tagline}</p>
-        ) : null}
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-sm font-semibold leading-tight text-sidebar-foreground">
+          {tenantName}
+        </p>
+        <p className="truncate text-[11px] text-muted-foreground">{roleLabel}</p>
       </div>
-    </div>
+    </button>
   );
 }
 
@@ -144,70 +334,99 @@ function SidebarItem({
   item,
   t,
   tenant,
+  forceOpen,
+  defaultOpen,
 }: {
   item: ResolvedNavigation;
   t: TermFn;
   tenant: Pick<TenantContext, "terminology"> | undefined;
+  forceOpen: boolean;
+  defaultOpen: boolean;
 }) {
   const { router, navigate } = usePlatform();
-  // Live count badges (PRD §4.6.2 pending_evaluations, pending_payouts,
-  // …) — modules push counts into the platform nav-badges store; this
-  // subscription re-renders the badge whenever a count changes.
   const navBadges = useNavBadges();
   const dynBadge = (href?: string): string | undefined => {
-    const n = href ? navBadges.get(href) : undefined;
+    const n = href ? navBadges.get(href.split("?")[0]) : undefined;
     return n !== undefined && n > 0 ? String(n) : undefined;
   };
-  // Local href handler — resolves optional "?key=value" query strings
-  // (e.g. "settings?tab=branding") into navigate(view, params). Defined
-  // here because `go` in the parent Sidebar scope is not visible below.
   const go = (href: string | undefined) => {
     if (!href) return;
     const { view, params } = parseHref(href);
     navigate(view, params);
   };
-  const [open, setOpen] = useState(true);
-  const active = router.view === item.effectiveHref ||
-    (item.children?.some((c) => router.view === c.href) ?? false);
+
+  const active =
+    router.view === item.effectiveHref?.split("?")[0] ||
+    (item.children?.some((c) => router.view === c.href?.split("?")[0]) ?? false);
+
+  const [open, setOpen] = useState(defaultOpen || active);
+
+  // Automatically reveal the section containing the currently active route
+  useEffect(() => {
+    if (active) setOpen(true);
+  }, [active]);
+
   const Icon = item.icon;
+  const isExpanded = forceOpen || open;
 
   if (item.isSection) {
+    // Roll up total pending badge count for collapsed parent visibility
+    const childBadgeTotal = (item.children ?? []).reduce((sum, c) => {
+      const n = c.href ? navBadges.get(c.href.split("?")[0]) : undefined;
+      return sum + (n && n > 0 ? n : 0);
+    }, 0);
+
     return (
       <li>
-        <Collapsible open={open} onOpenChange={setOpen}>
+        <Collapsible open={isExpanded} onOpenChange={setOpen}>
           <CollapsibleTrigger asChild>
             <button
+              type="button"
               className={cn(
                 "group flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-sm font-medium transition-all",
                 active
                   ? "bg-sidebar-accent text-sidebar-accent-foreground"
-                  : "text-sidebar-foreground/70 hover:bg-sidebar-accent/40 hover:text-sidebar-foreground",
+                  : "text-sidebar-foreground/75 hover:bg-sidebar-accent/40 hover:text-sidebar-foreground",
               )}
             >
               {Icon ? (
-                <Icon className={cn("h-4 w-4 shrink-0 transition-colors", active ? "opacity-100" : "opacity-70 group-hover:opacity-100")} />
+                <Icon
+                  className={cn(
+                    "h-4 w-4 shrink-0 transition-colors",
+                    active ? "opacity-100" : "opacity-70 group-hover:opacity-100",
+                  )}
+                />
               ) : null}
-              <span className="flex-1 text-left">
+              <span className="flex-1 truncate text-left">
                 {item.termKey
                   ? item.children?.length
-                    // Section headers name a group of items — render the
-                    // plural form so "Withdrawal" (Alpha) heads a list whose
-                    // children read "Withdrawals" (R11 F5).
                     ? plural(t(item.termKey))
                     : t(item.termKey)
                   : item.label}
               </span>
-              {item.badge ? (
-                <Badge variant="secondary" className="h-4 px-1 text-[9px]">{item.badge}</Badge>
+              {!isExpanded && childBadgeTotal > 0 ? (
+                <Badge variant="secondary" className="h-4 px-1.5 text-[10px] tabular-nums">
+                  {childBadgeTotal}
+                </Badge>
+              ) : item.badge ? (
+                <Badge variant="secondary" className="h-4 px-1.5 text-[10px] tabular-nums">
+                  {item.badge}
+                </Badge>
               ) : null}
-              <ChevronRight className={cn("h-3.5 w-3.5 opacity-50 transition-transform", open && "rotate-90", active && "opacity-100")} />
+              <ChevronRight
+                className={cn(
+                  "h-3.5 w-3.5 opacity-50 transition-transform",
+                  isExpanded && "rotate-90",
+                  active && "opacity-100",
+                )}
+              />
             </button>
           </CollapsibleTrigger>
           <CollapsibleContent>
             <ul className="ml-4 mt-0.5 space-y-0.5 border-l pl-2">
               {(item.children ?? []).map((c, idx) => {
                 const CIcon = c.icon;
-                const cActive = router.view === c.href;
+                const cActive = router.view === c.href?.split("?")[0];
                 const cBadge = dynBadge(c.href) ?? c.badge;
                 const prev = idx > 0 ? item.children?.[idx - 1] : undefined;
                 const showGroupHeader =
@@ -221,22 +440,33 @@ function SidebarItem({
                       <div
                         role="separator"
                         aria-label={c.group}
-                        className="mt-2 mb-1 select-none px-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/70"
+                        className="mb-1 mt-2.5 select-none px-2 text-[11px] font-medium text-muted-foreground/80"
                       >
                         {c.group}
                       </div>
                     ) : null}
                     <button
+                      type="button"
                       onClick={() => go(c.href)}
                       className={cn(
                         "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-[13px] transition-colors",
-                        cActive ? "bg-sidebar-accent text-sidebar-accent-foreground font-medium" : "text-sidebar-foreground/70 hover:bg-sidebar-accent/40 hover:text-sidebar-foreground",
+                        cActive
+                          ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground"
+                          : "text-sidebar-foreground/75 hover:bg-sidebar-accent/40 hover:text-sidebar-foreground",
                       )}
                     >
-                      {CIcon ? <CIcon className="h-3.5 w-3.5" /> : <span className="h-1 w-1 rounded-full bg-current opacity-60" />}
-                      <span className="flex-1 text-left">{resolveTermsInString(c.label, tenant)}</span>
+                      {CIcon ? (
+                        <CIcon className="h-3.5 w-3.5 shrink-0" />
+                      ) : (
+                        <span className="h-1 w-1 shrink-0 rounded-full bg-current opacity-60" />
+                      )}
+                      <span className="flex-1 truncate text-left">
+                        {resolveTermsInString(c.label, tenant)}
+                      </span>
                       {cBadge ? (
-                        <Badge variant="secondary" className="h-4 px-1 text-[9px]">{cBadge}</Badge>
+                        <Badge variant="secondary" className="h-4 px-1.5 text-[10px] tabular-nums">
+                          {cBadge}
+                        </Badge>
                       ) : null}
                     </button>
                   </li>
@@ -252,25 +482,38 @@ function SidebarItem({
   return (
     <li>
       <button
+        type="button"
         onClick={() => go(item.effectiveHref)}
         className={cn(
           "group relative flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-sm font-medium transition-all",
           active
             ? "bg-sidebar-primary text-sidebar-primary-foreground shadow-sm"
-            : "text-sidebar-foreground/70 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground",
+            : "text-sidebar-foreground/75 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground",
         )}
       >
         {active ? (
           <span className="absolute inset-y-1 left-0 w-0.5 rounded-r-full bg-sidebar-primary-foreground" />
         ) : null}
         {Icon ? (
-          <Icon className={cn("h-4 w-4 shrink-0 transition-colors", active ? "opacity-100" : "opacity-70 group-hover:opacity-100")} />
+          <Icon
+            className={cn(
+              "h-4 w-4 shrink-0 transition-colors",
+              active ? "opacity-100" : "opacity-70 group-hover:opacity-100",
+            )}
+          />
         ) : (
-          <span className="h-1.5 w-1.5 rounded-full bg-current opacity-50" />
+          <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-current opacity-50" />
         )}
-        <span className="flex-1 truncate text-left">{item.termKey ? t(item.termKey) : item.label}</span>
+        <span className="flex-1 truncate text-left">
+          {item.termKey ? t(item.termKey) : item.label}
+        </span>
         {dynBadge(item.effectiveHref) ?? item.badge ? (
-          <Badge variant={active ? "secondary" : "outline"} className="h-4 px-1 text-[9px]">{dynBadge(item.effectiveHref) ?? item.badge}</Badge>
+          <Badge
+            variant={active ? "secondary" : "outline"}
+            className="h-4 px-1.5 text-[10px] tabular-nums"
+          >
+            {dynBadge(item.effectiveHref) ?? item.badge}
+          </Badge>
         ) : null}
       </button>
     </li>
@@ -291,17 +534,31 @@ function SidebarFooter({
   onCollapse: () => void;
 }) {
   return (
-    <div className="flex items-center justify-between gap-2 border-t px-2 py-2">
-      <div className="flex min-w-0 items-center gap-2">
-        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold">
+    <div className="flex items-center justify-between gap-1.5 border-t px-2 py-2">
+      <button
+        type="button"
+        onClick={openPropRoleGuide}
+        className="flex min-w-0 flex-1 items-center gap-2 rounded-md px-1 py-1 text-left transition-colors hover:bg-sidebar-accent/50"
+        title="Open Role Workspace Guide"
+      >
+        <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold">
           {userInitials}
         </div>
         <div className="min-w-0">
           <p className="truncate text-xs font-medium text-sidebar-foreground">{userName}</p>
-          <p className="truncate text-[10px] text-muted-foreground">{roleName ? roleName.replace("-", " ") : userEmail}</p>
+          <p className="truncate text-[10px] text-muted-foreground">
+            {roleName ? formatRoleLabel(roleName) : userEmail}
+          </p>
         </div>
-      </div>
-      <Button variant="ghost" size="icon" className="h-7 w-7" onClick={onCollapse} aria-label="Collapse sidebar">
+      </button>
+      <Button
+        variant="ghost"
+        size="icon"
+        className="h-7 w-7 shrink-0"
+        onClick={onCollapse}
+        aria-label="Collapse sidebar"
+        title="Collapse sidebar (B)"
+      >
         <PanelLeftClose className="h-3.5 w-3.5" />
       </Button>
     </div>

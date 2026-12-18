@@ -14,6 +14,7 @@ import {
   AlertTriangle,
   ArrowUpRight,
   Bell,
+  BookOpen,
   Boxes,
   Check,
   CheckCheck,
@@ -47,6 +48,7 @@ import {
 import { setPropCopilotOpen } from "@/lib/platform/ai-copilot-hook";
 import { usePlatform, useUserSwitcher } from "@/lib/platform/platform-context";
 import { moduleRegistry } from "@/lib/platform/module-registry";
+import { hasPermission } from "@/lib/platform/permission-engine";
 import { demoSwitchersEnabled } from "@/lib/platform/demo-switchers";
 import { resetDemoState } from "@/lib/platform/demo-persistence";
 import {
@@ -69,7 +71,6 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
   Sheet,
   SheetContent,
@@ -84,6 +85,7 @@ import { cn } from "@/lib/utils";
 import { toast } from "@/hooks/use-toast";
 import { MobileNav, useBreadcrumbTrail } from "./breadcrumbs";
 import { WhatsNewDialogHost } from "./whats-new";
+import { openPropRoleGuide } from "./role-guide-sheet";
 import {
   compactBreadcrumbTrail,
   formatRoleLabel,
@@ -128,66 +130,91 @@ export function Topbar() {
 
   const [inboxOpen, setInboxOpen] = useState(false);
   const [inboxCategory, setInboxCategory] = useState<InboxCategory>("all");
-  const [resetPopoverOpen, setResetPopoverOpen] = useState(false);
   const [localReadOverrides, setLocalReadOverrides] = useState<Record<string, boolean>>({});
 
+  const enabledModules = moduleRegistry.getEnabledModules(runtime);
+  const enabledModuleIds = useMemo(
+    () => new Set(enabledModules.map((m) => m.manifest.id)),
+    [enabledModules],
+  );
+  const supportEnabled = enabledModuleIds.has("support");
+  const auditEnabled = enabledModuleIds.has("audit");
+  const canManageSettings = hasPermission(user, "settings.manage");
+  const canReadAudit = auditEnabled && hasPermission(user, "audit.read");
+  const canReadBreaches = enabledModuleIds.has("risk") && hasPermission(user, "breach.read");
+  const canReadPayouts = enabledModuleIds.has("payouts") && hasPermission(user, "payout.read");
+  const canReadKyc = enabledModuleIds.has("kyc") && hasPermission(user, "kyc.read");
+
   // Hydrate inbox with live tenant risk breaches, pending payouts, and KYC holds
-  // alongside the platform notifications feed so every category tab is rich and actionable.
+  // scoped strictly to the active operator's permissions and enabled modules.
   const inboxItems = useMemo(() => {
     const tid = tenant.id;
     const derived: AppNotification[] = [];
 
-    const openBreaches = getTenantBreaches(tid).filter((b) => b.status === "open").slice(0, 2);
-    for (const b of openBreaches) {
-      derived.push({
-        id: `live-breach-${b.id}`,
-        title: `${b.type.replace(/-/g, " ")} — ${b.traderName}`,
-        message: `${b.rule} on account ${b.accountId}.`,
-        severity: b.severity === "critical" ? "critical" : "warning",
-        module: "risk",
-        read: localReadOverrides[`live-breach-${b.id}`] ?? false,
-        createdAt: b.triggeredAt,
-        actionLabel: "Inspect breaches",
-        actionHref: "breaches",
-      });
+    if (canReadBreaches) {
+      const openBreaches = getTenantBreaches(tid).filter((b) => b.status === "open").slice(0, 2);
+      for (const b of openBreaches) {
+        derived.push({
+          id: `live-breach-${b.id}`,
+          title: `${b.type.replace(/-/g, " ")} — ${b.traderName}`,
+          message: `${b.rule} on account ${b.accountId}.`,
+          severity: b.severity === "critical" ? "critical" : "warning",
+          module: "risk",
+          read: localReadOverrides[`live-breach-${b.id}`] ?? false,
+          createdAt: b.triggeredAt,
+          actionLabel: "Inspect breaches",
+          actionHref: "breaches",
+        });
+      }
     }
 
-    const pendingPayouts = getTenantPayouts(tid).filter((p) => p.status === "pending").slice(0, 2);
-    for (const p of pendingPayouts) {
-      derived.push({
-        id: `live-payout-${p.id}`,
-        title: `Payout pending — ${p.traderName}`,
-        message: `$${p.amount.toLocaleString()} via ${p.method.replace(/-/g, " ")} (${p.profitSplit}% split).`,
-        severity: "info",
-        module: "payouts",
-        read: localReadOverrides[`live-payout-${p.id}`] ?? false,
-        createdAt: p.createdAt,
-        actionLabel: "Review payouts",
-        actionHref: "payouts-pending",
-      });
+    if (canReadPayouts) {
+      const pendingPayouts = getTenantPayouts(tid).filter((p) => p.status === "pending").slice(0, 2);
+      for (const p of pendingPayouts) {
+        derived.push({
+          id: `live-payout-${p.id}`,
+          title: `Payout pending — ${p.traderName}`,
+          message: `$${p.amount.toLocaleString()} via ${p.method.replace(/-/g, " ")} (${p.profitSplit}% split).`,
+          severity: "info",
+          module: "payouts",
+          read: localReadOverrides[`live-payout-${p.id}`] ?? false,
+          createdAt: p.createdAt,
+          actionLabel: "Review payouts",
+          actionHref: "payouts-pending",
+        });
+      }
     }
 
-    const pendingKyc = getTenantKyc(tid)
-      .filter((k) => k.status === "pending" || k.status === "review")
-      .slice(0, 2);
-    for (const k of pendingKyc) {
-      derived.push({
-        id: `live-kyc-${k.id}`,
-        title: `KYC hold — ${k.traderName}`,
-        message: `${k.documentType.replace(/-/g, " ")} (${k.country}) · ${k.riskLevel} risk awaiting review.`,
-        severity: k.riskLevel === "high" ? "critical" : "warning",
-        module: "kyc",
-        read: localReadOverrides[`live-kyc-${k.id}`] ?? false,
-        createdAt: k.submittedAt,
-        actionLabel: "Open KYC queue",
-        actionHref: "kyc-reviews",
-      });
+    if (canReadKyc) {
+      const pendingKyc = getTenantKyc(tid)
+        .filter((k) => k.status === "pending" || k.status === "review")
+        .slice(0, 2);
+      for (const k of pendingKyc) {
+        derived.push({
+          id: `live-kyc-${k.id}`,
+          title: `KYC hold — ${k.traderName}`,
+          message: `${k.documentType.replace(/-/g, " ")} (${k.country}) · ${k.riskLevel} risk awaiting review.`,
+          severity: k.riskLevel === "high" ? "critical" : "warning",
+          module: "kyc",
+          read: localReadOverrides[`live-kyc-${k.id}`] ?? false,
+          createdAt: k.submittedAt,
+          actionLabel: "Open KYC queue",
+          actionHref: "kyc-reviews",
+        });
+      }
     }
 
     return [...notifications, ...derived].sort(
       (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
     );
-  }, [notifications, tenant.id, localReadOverrides]);
+  }, [
+    notifications,
+    tenant.id,
+    localReadOverrides,
+    canReadBreaches,
+    canReadPayouts,
+    canReadKyc,
+  ]);
 
   const unread = inboxItems.filter((n) => !n.read).length;
   const unreadByCategory = useMemo(() => {
@@ -243,10 +270,6 @@ export function Topbar() {
   const crumb = compactBreadcrumbTrail(trail, "Overview");
   const tenantLabel = formatTenantTriggerLabel(tenant);
   const roleLabel = formatRoleLabel(user.roles[0]);
-
-  const enabledModules = moduleRegistry.getEnabledModules(runtime);
-  const supportEnabled = enabledModules.some((m) => m.manifest.id === "support");
-  const auditEnabled = enabledModules.some((m) => m.manifest.id === "audit");
 
   const openKeyboardShortcuts = () => {
     if (typeof window === "undefined") return;
@@ -308,9 +331,14 @@ export function Topbar() {
       });
       return;
     }
-    if (typeof window !== "undefined") {
-      window.open(buildDemoScenarioUrl(spec.id), "_blank", "noopener,noreferrer");
+    const scenarioUrl = buildDemoScenarioUrl(spec.id);
+    if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(scenarioUrl).catch(() => {});
     }
+    toast({
+      title: `${spec.surfaceLabel} scenario ready`,
+      description: `Copied the ${spec.label} handoff URL for ${spec.surfaceLabel}.`,
+    });
   };
 
   return (
@@ -425,10 +453,10 @@ export function Topbar() {
           )}
         </div>
 
-        {/* Right zone: Demo Persona & Reset + search + AI copilot + notifications + user menu */}
+        {/* Right zone: Role switcher + search + AI copilot + notifications + user menu */}
         <div className="flex shrink-0 items-center gap-1 sm:gap-1.5 md:gap-2">
           {demoSwitchersEnabled ? (
-            <div className="hidden items-center gap-1 rounded-lg border border-border/70 bg-card/70 p-0.5 lg:flex">
+            <div className="hidden items-center rounded-lg border border-border/70 bg-card/70 p-0.5 lg:flex">
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button
@@ -436,22 +464,30 @@ export function Topbar() {
                     variant="ghost"
                     size="sm"
                     data-readonly-allow="true"
-                    className="h-7 gap-1.5 px-2 text-xs font-medium text-foreground hover:bg-muted/80"
-                    aria-label="Switch demo persona"
-                    title="Switch Demo Role Persona"
+                    className="h-7 gap-1.5 px-2.5 text-xs font-medium text-foreground hover:bg-muted/80"
+                    aria-label="Switch active role"
+                    title="Switch active role or launch a guided workflow"
                   >
                     <UserCog className="h-3.5 w-3.5 text-primary" />
-                    <span className="max-w-[115px] truncate">{roleLabel}</span>
+                    <span className="max-w-[125px] truncate">{roleLabel}</span>
                     <ChevronDown className="h-3 w-3 opacity-60" />
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="max-h-[75vh] w-80 overflow-y-auto">
                   <DropdownMenuLabel className="flex items-center justify-between text-[11px] font-medium text-muted-foreground">
-                    <span>Demo Role Personas</span>
+                    <span>Role &amp; View Switcher</span>
                     <Badge variant="outline" className="text-[9px] font-mono">
                       RBAC
                     </Badge>
                   </DropdownMenuLabel>
+                  <DropdownMenuItem
+                    data-readonly-allow="true"
+                    onClick={() => openPropRoleGuide()}
+                    className="gap-2 py-1.5 text-xs font-medium text-primary"
+                  >
+                    <BookOpen className="h-3.5 w-3.5" />
+                    Open Role Workspace Guide
+                  </DropdownMenuItem>
                   <DropdownMenuSeparator />
                   {users.map((u) => (
                     <DropdownMenuItem
@@ -459,8 +495,8 @@ export function Topbar() {
                       onClick={() => {
                         switchUser(u);
                         toast({
-                          title: `Switched persona: ${u.name}`,
-                          description: `Active role is now ${formatRoleLabel(u.roles[0])}.`,
+                          title: `Active role: ${formatRoleLabel(u.roles[0])}`,
+                          description: `Signed in as ${u.name}. Navigation and queues updated for this role.`,
                         });
                       }}
                       className="flex items-center gap-2 py-1.5"
@@ -486,9 +522,9 @@ export function Topbar() {
                   <DropdownMenuLabel className="flex items-center justify-between text-[11px] font-medium text-muted-foreground">
                     <span className="flex items-center gap-1.5">
                       <Compass className="h-3.5 w-3.5 text-primary" />
-                      3-Surface Scenario Launcher
+                      Guided Workflow Presets
                     </span>
-                    <Badge variant="secondary" className="text-[9px] font-mono">
+                    <Badge variant="secondary" className="text-[9px] font-mono tabular-nums">
                       {DEMO_SCENARIOS.length} presets
                     </Badge>
                   </DropdownMenuLabel>
@@ -531,62 +567,17 @@ export function Topbar() {
                       </DropdownMenuItem>
                     );
                   })}
-                </DropdownMenuContent>
-              </DropdownMenu>
-
-              <span aria-hidden="true" className="h-4 w-px bg-border/80" />
-
-              <Popover open={resetPopoverOpen} onOpenChange={setResetPopoverOpen}>
-                <PopoverTrigger asChild>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
                     data-readonly-allow="true"
-                    className="h-7 gap-1 px-2 text-xs font-medium text-muted-foreground hover:bg-rose-500/10 hover:text-rose-600 dark:hover:text-rose-400"
-                    title="Reset all demo mock data"
+                    onClick={() => resetDemoState()}
+                    className="gap-2 text-xs text-muted-foreground hover:text-rose-600 focus:text-rose-600 dark:hover:text-rose-400"
                   >
                     <RotateCcw className="h-3.5 w-3.5" />
-                    <span className="hidden xl:inline">Reset Mock Data</span>
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent align="end" className="w-72 p-3">
-                  <div className="space-y-2.5">
-                    <div className="space-y-1">
-                      <p className="text-xs font-semibold text-foreground">Reset all mock data?</p>
-                      <p className="text-[11px] leading-relaxed text-muted-foreground">
-                        Clears all persisted demo stores, account interventions, rule versions,
-                        audit log, and cross-app lifecycle events, then reloads pristine seed data.
-                      </p>
-                    </div>
-                    <div className="flex items-center justify-end gap-2">
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        className="h-7 px-2.5 text-xs"
-                        onClick={() => setResetPopoverOpen(false)}
-                      >
-                        Cancel
-                      </Button>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="destructive"
-                        data-readonly-allow="true"
-                        className="h-7 gap-1 px-2.5 text-xs"
-                        onClick={() => {
-                          setResetPopoverOpen(false);
-                          resetDemoState();
-                        }}
-                      >
-                        <RotateCcw className="h-3 w-3" />
-                        Confirm Reset
-                      </Button>
-                    </div>
-                  </div>
-                </PopoverContent>
-              </Popover>
+                    Reset workspace data
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             </div>
           ) : null}
 
@@ -641,7 +632,7 @@ export function Topbar() {
               >
                 <Bell className="h-4 w-4" />
                 {unread > 0 ? (
-                  <span className="absolute right-1 top-1 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-primary px-1 text-[9px] font-semibold leading-none text-primary-foreground">
+                  <span className="absolute right-1 top-1 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-primary px-1 text-[9px] font-semibold leading-none tabular-nums text-primary-foreground">
                     {unread > 99 ? "99+" : unread}
                   </span>
                 ) : null}
@@ -653,7 +644,7 @@ export function Topbar() {
                   <div className="flex items-center gap-2">
                     <SheetTitle className="text-base">Notification Inbox</SheetTitle>
                     {unread > 0 ? (
-                      <Badge variant="secondary" className="h-5 px-1.5 text-[10px] font-semibold">
+                      <Badge variant="secondary" className="h-5 px-1.5 text-[10px] font-semibold tabular-nums">
                         {unread} unread
                       </Badge>
                     ) : null}
@@ -698,11 +689,11 @@ export function Topbar() {
                       >
                         <span>{tab.label}</span>
                         {unreadByCategory[tab.id] > 0 ? (
-                          <span className="rounded-full bg-primary/15 px-1.5 py-0.5 text-[9px] font-bold text-primary">
+                          <span className="rounded-full bg-primary/15 px-1.5 py-0.5 text-[9px] font-bold tabular-nums text-primary">
                             {unreadByCategory[tab.id]}
                           </span>
                         ) : (
-                          <span className="text-[9px] text-muted-foreground/70">0</span>
+                          <span className="text-[9px] tabular-nums text-muted-foreground/70">0</span>
                         )}
                       </TabsTrigger>
                     ))}
@@ -730,38 +721,23 @@ export function Topbar() {
                           : cat === "kyc"
                             ? ShieldCheck
                             : Server;
-                    const viewModule = moduleRegistry
+                    const viewMatch = moduleRegistry
                       .getAll()
                       .flatMap((m) =>
-                        (m.routes ?? []).map((r) => ({ viewId: r.viewId, moduleId: m.manifest.id })),
+                        (m.routes ?? []).map((r) => ({
+                          viewId: r.viewId,
+                          moduleId: m.manifest.id,
+                          permission: r.permission,
+                        })),
                       )
-                      .find((r) => r.viewId === n.actionHref)?.moduleId;
+                      .find((r) => r.viewId === n.actionHref);
                     const moduleEnabled =
-                      !viewModule || enabledModules.some((m) => m.manifest.id === viewModule);
-                    const dest = moduleEnabled ? n.actionHref : "notifications";
-                    const launchDemoScenario = (spec: DemoScenarioSpec) => {
-    if (spec.surface === "prop-admin") {
-      const matchedUser = users.find((u) => u.id === spec.personaHint);
-      if (matchedUser) {
-        switchUser(matchedUser);
-      }
-      const alphaTenant = availableTenants.find((t) => t.id === "tenant-alpha");
-      if (alphaTenant) {
-        setTenant(alphaTenant);
-      }
-      navigate(spec.viewHint ?? "overview");
-      toast({
-        title: `Scenario active: ${spec.label}`,
-        description: `Switched to ${matchedUser?.name ?? spec.shortLabel} and opened ${spec.viewHint ?? "overview"}.`,
-      });
-      return;
-    }
-    if (typeof window !== "undefined") {
-      window.open(buildDemoScenarioUrl(spec.id), "_blank", "noopener,noreferrer");
-    }
-  };
+                      !viewMatch?.moduleId || enabledModuleIds.has(viewMatch.moduleId);
+                    const hasRoutePerm =
+                      !viewMatch?.permission || hasPermission(user, viewMatch.permission);
+                    const dest = moduleEnabled && hasRoutePerm ? n.actionHref : "notifications";
 
-  return (
+                    return (
                       <div
                         key={n.id}
                         className={cn(
@@ -921,6 +897,10 @@ export function Topbar() {
                 </span>
                 <kbd className="font-mono text-[10px] text-muted-foreground">⌘K</kbd>
               </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => openPropRoleGuide()} className="gap-2">
+                <BookOpen className="h-3.5 w-3.5" />
+                Role Workspace Guide
+              </DropdownMenuItem>
               <DropdownMenuItem
                 onClick={() => setThemeMode(themeMode === "dark" ? "light" : "dark")}
                 className="gap-2"
@@ -939,14 +919,20 @@ export function Topbar() {
                   Help &amp; Resources
                 </DropdownMenuSubTrigger>
                 <DropdownMenuSubContent className="w-56">
+                  <DropdownMenuItem onClick={() => openPropRoleGuide()} className="gap-2">
+                    <BookOpen className="h-3.5 w-3.5" />
+                    Role Workspace Guide
+                  </DropdownMenuItem>
                   <DropdownMenuItem onClick={() => navigate("help")} className="gap-2">
                     <Boxes className="h-3.5 w-3.5" />
                     Architecture Overview
                   </DropdownMenuItem>
-                  <DropdownMenuItem onClick={openSetupWizard} className="gap-2">
-                    <Sparkles className="h-3.5 w-3.5" />
-                    Tenant Setup Wizard
-                  </DropdownMenuItem>
+                  {canManageSettings ? (
+                    <DropdownMenuItem onClick={openSetupWizard} className="gap-2">
+                      <Sparkles className="h-3.5 w-3.5" />
+                      Tenant Setup Wizard
+                    </DropdownMenuItem>
+                  ) : null}
                   <DropdownMenuItem
                     onClick={openKeyboardShortcuts}
                     className="justify-between gap-2"
@@ -971,7 +957,7 @@ export function Topbar() {
                       toast({
                         title: "PFaaS Platform",
                         description:
-                          "Multi-tenant Prop Firm as a Service operations console running in demo mode.",
+                          "Multi-tenant prop firm operations workspace tailored by role.",
                       })
                     }
                     className="gap-2"
@@ -986,11 +972,11 @@ export function Topbar() {
                 <DropdownMenuSub>
                   <DropdownMenuSubTrigger className="gap-2">
                     <UsersIcon className="h-3.5 w-3.5" />
-                    Switch Operator
+                    Switch Role
                   </DropdownMenuSubTrigger>
                   <DropdownMenuSubContent className="w-64">
                     <DropdownMenuLabel className="text-[11px] font-medium text-muted-foreground">
-                      Demo operators
+                      Active role view
                     </DropdownMenuLabel>
                     {users.map((u) => (
                       <DropdownMenuItem
@@ -1013,7 +999,7 @@ export function Topbar() {
                           {u.id === user.id ? <Check className="h-3 w-3" /> : null}
                         </span>
                         <span className="pl-7 text-[10px] text-muted-foreground">
-                          {formatRoleLabel(u.roles[0])} · {u.application}
+                          {formatRoleLabel(u.roles[0])}
                         </span>
                       </DropdownMenuItem>
                     ))}
@@ -1023,7 +1009,7 @@ export function Topbar() {
                       className="gap-2 text-muted-foreground"
                     >
                       <RotateCcw className="h-3.5 w-3.5" />
-                      Reset demo session
+                      Reset workspace data
                     </DropdownMenuItem>
                   </DropdownMenuSubContent>
                 </DropdownMenuSub>
@@ -1031,13 +1017,15 @@ export function Topbar() {
 
               <DropdownMenuSeparator />
               <DropdownMenuItem onClick={() => navigate("profile")}>Profile</DropdownMenuItem>
-              <DropdownMenuItem onClick={() => navigate("settings", { tab: "general" })}>
-                Settings
-              </DropdownMenuItem>
+              {canManageSettings ? (
+                <DropdownMenuItem onClick={() => navigate("settings", { tab: "general" })}>
+                  Settings
+                </DropdownMenuItem>
+              ) : null}
               <DropdownMenuItem onClick={() => nextRouter.push("/forgot-password")}>
                 Reset password
               </DropdownMenuItem>
-              {auditEnabled ? (
+              {canReadAudit ? (
                 <DropdownMenuItem onClick={() => navigate("audit")}>Audit log</DropdownMenuItem>
               ) : null}
               <DropdownMenuSeparator />
@@ -1046,7 +1034,7 @@ export function Topbar() {
                 onClick={() =>
                   toast({
                     title: "Signed out",
-                    description: "Session terminated (demo)",
+                    description: "Your workspace session has been closed.",
                   })
                 }
               >

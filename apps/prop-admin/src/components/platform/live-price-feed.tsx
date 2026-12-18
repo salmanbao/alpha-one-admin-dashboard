@@ -68,9 +68,13 @@ export function LivePriceFeedWidget() {
   return (
     <div className="space-y-1.5">
       <div className="flex justify-end -mt-1 mb-1">
-        <Button size="sm" variant="ghost" className="h-6 gap-1 text-[10px]" onClick={() => setAlertOpen(true)}>
-          <Bell className="h-3 w-3" /> Alerts
-          {activeCount > 0 ? <Badge variant="secondary" className="h-3.5 px-1 text-[8px]">{activeCount}</Badge> : null}
+        <Button size="sm" variant="ghost" className="h-6 gap-1 text-[11px]" onClick={() => setAlertOpen(true)}>
+          <Bell className="h-3 w-3" /> Price alerts
+          {activeCount > 0 ? (
+            <Badge variant="secondary" className="h-4 px-1 text-[10px] tabular-nums">
+              {activeCount}
+            </Badge>
+          ) : null}
         </Button>
       </div>
       {symbols.map((s) => {
@@ -93,7 +97,7 @@ export function LivePriceFeedWidget() {
                   )
                 ) : null}
               </div>
-              <p className="truncate text-[9px] text-muted-foreground">{s.name}</p>
+              <p className="truncate text-[10px] text-muted-foreground">{s.name}</p>
             </div>
             <div className="w-14 shrink-0">
               <Sparkline data={s.history} color={isUp ? "#16a34a" : "#dc2626"} height={24} />
@@ -102,7 +106,7 @@ export function LivePriceFeedWidget() {
               <p className={cn("text-xs font-semibold tabular-nums transition-colors", isUp ? "text-emerald-600" : "text-rose-600")}>
                 {s.price.toLocaleString("en-US", { minimumFractionDigits: s.decimals, maximumFractionDigits: s.decimals })}
               </p>
-              <p className={cn("text-[9px] tabular-nums", isUp ? "text-emerald-500" : "text-rose-500")}>
+              <p className={cn("text-[10px] tabular-nums", isUp ? "text-emerald-500" : "text-rose-500")}>
                 {isUp ? "+" : ""}{deltaPct.toFixed(2)}%
               </p>
             </div>

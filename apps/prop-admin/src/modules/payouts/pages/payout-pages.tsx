@@ -874,7 +874,7 @@ export function PendingPayoutsPage() {
         : `${Math.round(breachedMs / 3_600_000)}h`;
       pushNotification({
         title: `Payout ${p.reference} breached its promise ${ago} ago`,
-        message: `${p.traderName} — ${formatCurrency(p.amount, p.currency)} is past its promised payout window (Demo).`,
+        message: `${p.traderName} — ${formatCurrency(p.amount, p.currency)} is past its promised payout window.`,
         severity: "warning",
         module: "payouts",
         actionLabel: "View",
@@ -1099,7 +1099,7 @@ export function PendingPayoutsPage() {
               Fraud queue ({openFraudFlags})
             </Button>
           ) : (
-            <Button size="sm" variant="ghost" title="Payout-abuse signals from intake (UC-O5)" onClick={() => navigate("payout-fraud-queue")}>
+            <Button size="sm" variant="ghost" title="Payout-abuse signals from intake" onClick={() => navigate("payout-fraud-queue")}>
               Fraud queue
             </Button>
           )

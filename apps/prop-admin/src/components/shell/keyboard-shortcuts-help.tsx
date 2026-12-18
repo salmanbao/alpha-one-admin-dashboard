@@ -13,9 +13,10 @@
  * the help list and the actual handlers.)
  */
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { moduleRegistry } from "@/lib/platform/module-registry";
+import { hasPermission } from "@/lib/platform/permission-engine";
 import { resolveTermsInString } from "@/lib/platform/terminology";
 import {
   Dialog,
@@ -31,6 +32,8 @@ interface Shortcut {
   label: string;
   icon: React.ComponentType<{ className?: string }>;
   group: string;
+  requiredModule?: string;
+  requiredPermission?: string;
 }
 
 const SHORTCUTS: Shortcut[] = [
@@ -38,22 +41,29 @@ const SHORTCUTS: Shortcut[] = [
   { keys: "/", label: "Open global search", icon: Search, group: "Global" },
   { keys: "?", label: "Show this help", icon: Keyboard, group: "Global" },
   { keys: "Esc", label: "Close dialog / menu", icon: ArrowLeft, group: "Global" },
-  { keys: "G D", label: "Go to dashboard", icon: Command, group: "Navigation" },
-  { keys: "G S", label: "Go to settings", icon: Settings2, group: "Navigation" },
-  { keys: "G T", label: "Go to traders", icon: Command, group: "Navigation" },
-  { keys: "G A", label: "Go to analytics", icon: Command, group: "Navigation" },
-  { keys: "G P", label: "Go to payouts", icon: Command, group: "Navigation" },
-  { keys: "G R", label: "Go to risk", icon: Command, group: "Navigation" },
+  { keys: "G D", label: "Go to overview", icon: Command, group: "Navigation" },
+  { keys: "G S", label: "Go to settings", icon: Settings2, group: "Navigation", requiredPermission: "settings.manage" },
+  { keys: "G T", label: "Go to traders", icon: Command, group: "Navigation", requiredModule: "trading", requiredPermission: "trader.read" },
+  { keys: "G A", label: "Go to analytics", icon: Command, group: "Navigation", requiredModule: "analytics", requiredPermission: "analytics.read" },
+  { keys: "G P", label: "Go to payouts", icon: Command, group: "Navigation", requiredModule: "payouts", requiredPermission: "payout.read" },
+  { keys: "G R", label: "Go to risk", icon: Command, group: "Navigation", requiredModule: "risk", requiredPermission: "risk.read" },
   { keys: "B", label: "Toggle sidebar (desktop)", icon: Command, group: "View" },
 ];
 
 export function KeyboardShortcutsHelp() {
-  const { setCommandOpen, setSearchOpen, navigate, sidebarCollapsed, setSidebarCollapsed, tenant, runtime } = usePlatform();
-  // Round 7 fix: gate `g <key>` shortcuts on the target module being
-  // enabled for the current tenant (mirrors Round 3's command-menu fix).
-  const enabledModules = moduleRegistry.getEnabledModules(runtime);
-  const isModuleEnabled = (id: string) =>
-    enabledModules.some((m) => m.manifest.id === id);
+  const { navigate, sidebarCollapsed, setSidebarCollapsed, tenant, runtime, user } = usePlatform();
+  const enabledModuleIds = useMemo(
+    () => new Set(moduleRegistry.getEnabledModules(runtime).map((m) => m.manifest.id)),
+    [runtime],
+  );
+  const canUseTarget = useCallback(
+    (moduleId?: string, permission?: string) => {
+      if (moduleId && !enabledModuleIds.has(moduleId)) return false;
+      if (permission && !hasPermission(user, permission)) return false;
+      return true;
+    },
+    [enabledModuleIds, user],
+  );
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
@@ -62,58 +72,44 @@ export function KeyboardShortcutsHelp() {
       if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)) {
         return;
       }
-      // Don't trigger if any modifier is held (avoid conflicts with browser shortcuts)
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.key === "?" || (e.shiftKey && e.key === "/")) {
         e.preventDefault();
         setOpen((o) => !o);
         return;
       }
-      // `b` toggles the sidebar (desktop only — the listener is global,
-      // but the collapsed-state visually affects only `md+` breakpoints).
       if (e.key === "b" || e.key === "B") {
-        // Ignore when the user is in a form field (covered above) but
-        // also when a Dialog/Sheet is open (the dialog owns Esc focus).
         const dialogOpen = document.querySelector("[role='dialog']");
         if (dialogOpen) return;
         e.preventDefault();
         setSidebarCollapsed(!sidebarCollapsed);
         return;
       }
-      // `g <next-key>` navigation — listen for `g`, then the next key.
-      // Command-menu.tsx handles `g d` and `g s`; we own `g t/a/p/r`.
-      // Round 7: gate each navigation on its module being enabled for
-      // the current tenant (avoid dead-end navigation into a ForbiddenState).
       if (e.key === "g") {
         const onKey = (ev: KeyboardEvent) => {
           const next = ev.key.toLowerCase();
-          if (next === "t" && isModuleEnabled("trading")) {
+          if (next === "t" && canUseTarget("trading", "trader.read")) {
             ev.preventDefault();
             navigate("trading-traders");
-          } else if (next === "a" && isModuleEnabled("analytics")) {
+          } else if (next === "a" && canUseTarget("analytics", "analytics.read")) {
             ev.preventDefault();
             navigate("analytics");
-          } else if (next === "p" && isModuleEnabled("payouts")) {
+          } else if (next === "p" && canUseTarget("payouts", "payout.read")) {
             ev.preventDefault();
             navigate("payouts");
-          } else if (next === "r" && isModuleEnabled("risk")) {
+          } else if (next === "r" && canUseTarget("risk", "risk.read")) {
             ev.preventDefault();
             navigate("risk");
           }
-          // `g d` / `g s` are handled by command-menu.tsx's own listener
-          // (which only reacts to `d` and `s`), so they fall through.
           window.removeEventListener("keydown", onKey);
         };
         window.addEventListener("keydown", onKey);
-        // Round 7: 500ms timeout cleanup so a stray `g` keystroke
-        // (followed by no follow-up, or a non-matching key) doesn't
-        // leak the chord listener forever.
         setTimeout(() => window.removeEventListener("keydown", onKey), 500);
       }
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [navigate, sidebarCollapsed, setSidebarCollapsed, isModuleEnabled]);
+  }, [navigate, sidebarCollapsed, setSidebarCollapsed, canUseTarget]);
 
   // Also expose a global to open it from the command menu
   useEffect(() => {
@@ -121,7 +117,10 @@ export function KeyboardShortcutsHelp() {
     return () => { delete (window as unknown as { __openShortcutsHelp?: () => void }).__openShortcutsHelp; };
   }, []);
 
-  const grouped = SHORTCUTS.reduce((acc, s) => {
+  const visibleShortcuts = SHORTCUTS.filter((s) =>
+    canUseTarget(s.requiredModule, s.requiredPermission),
+  );
+  const grouped = visibleShortcuts.reduce((acc, s) => {
     if (!acc[s.group]) acc[s.group] = [];
     acc[s.group].push(s);
     return acc;
@@ -143,7 +142,7 @@ export function KeyboardShortcutsHelp() {
         <div className="space-y-4 py-2">
           {Object.entries(grouped).map(([group, shortcuts]) => (
             <div key={group}>
-              <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{group}</p>
+              <p className="mb-2 text-xs font-semibold text-muted-foreground">{group}</p>
               <div className="space-y-1.5">
                 {shortcuts.map((s) => {
                   const Icon = s.icon;
@@ -165,9 +164,9 @@ export function KeyboardShortcutsHelp() {
         <div className="rounded-lg border bg-muted/20 p-3 text-xs text-muted-foreground">
           <p className="font-medium text-foreground">Tips</p>
           <ul className="mt-1 space-y-0.5">
-            <li>• The command menu (⌘K) also supports fuzzy search across pages, tenants, and users.</li>
-            <li>• Global search (/) searches across {resolveTermsInString("traders", tenant).toLowerCase()}, accounts, {resolveTermsInString("payouts", tenant).toLowerCase()}, and more.</li>
-            <li>• Switch tenants instantly from the top bar — the entire UI re-composes.</li>
+            <li>• The command menu (⌘K) searches pages and actions permitted for your active role.</li>
+            <li>• Global search (/) searches across {resolveTermsInString("traders", tenant).toLowerCase()}, accounts, {resolveTermsInString("payouts", tenant).toLowerCase()}, and queues.</li>
+            <li>• Open the Role Workspace Guide anytime from the sidebar footer or ⌘K to review your role&apos;s workflows.</li>
           </ul>
         </div>
       </DialogContent>

@@ -159,17 +159,37 @@ export function AttentionCenter() {
     return { tenantCrossAppEvents: scoped, globalCrossAppEvents: globals };
   }, [crossAppVersion, tid, trader]);
 
+  const isCrossAppEventRelevant = useMemo(() => {
+    const perms = new Set(user.permissions);
+    return (ev: CrossAppEventRecord): boolean => {
+      switch (ev.type) {
+        case "payout.requested":
+          return perms.has("payout.approve") || perms.has("payout.read");
+        case "kyb.submitted":
+          return perms.has("kyc.read") || perms.has("kyc.approve");
+        case "challenge.purchased":
+          return perms.has("challenge.read") || perms.has("account.write") || perms.has("settings.manage");
+        case "tenant.suspended":
+        case "tenant.reactivated":
+          return perms.has("settings.manage") || perms.has("risk.read");
+        case "incident.published":
+        default:
+          return true;
+      }
+    };
+  }, [user.permissions]);
+
   const allVisibleCrossApp = useMemo(() => {
     const combined = [
       ...tenantCrossAppEvents.map((ev) => ({ ev, scope: "tenant" as const })),
       ...globalCrossAppEvents.map((ev) => ({ ev, scope: "global" as const })),
-    ];
+    ].filter(({ ev }) => isCrossAppEventRelevant(ev));
     return combined.filter(({ ev }) => {
       const rec = resolutions[`${tid}::${ev.id}`];
       if (showResolvedCrossApp) return true;
       return rec?.status !== "resolved";
     });
-  }, [tenantCrossAppEvents, globalCrossAppEvents, resolutions, tid, showResolvedCrossApp]);
+  }, [tenantCrossAppEvents, globalCrossAppEvents, isCrossAppEventRelevant, resolutions, tid, showResolvedCrossApp]);
 
   const resolvedCrossAppCount = useMemo(() => {
     const combined = [...tenantCrossAppEvents, ...globalCrossAppEvents];
@@ -202,15 +222,11 @@ export function AttentionCenter() {
       {(allVisibleCrossApp.length > 0 || resolvedCrossAppCount > 0) ? (
         <Card className="overflow-hidden border-primary/30">
           <CardHeader className="flex flex-row flex-wrap items-center gap-2 bg-primary/10 py-2.5">
-            <span className="relative flex h-2 w-2 shrink-0" aria-hidden="true">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary opacity-75" />
-              <span className="relative inline-flex h-2 w-2 rounded-full bg-primary" />
-            </span>
             <Radio className="h-4 w-4 text-primary" />
             <span className="text-sm font-semibold text-foreground">Cross-App Incoming Events</span>
             <Badge
               variant="secondary"
-              className="border-primary/40 bg-primary/15 text-primary"
+              className="border-primary/40 bg-primary/15 tabular-nums text-primary"
             >
               {allVisibleCrossApp.length} active
             </Badge>
@@ -467,8 +483,8 @@ function buildAttentionGroups(
     }
   }
 
-  // Action Required: urgent support tickets
-  if (has("support") && can("support.configure")) {
+  // Action Required: urgent support tickets (visible to Support Agents and Firm Admins)
+  if (has("support") && (can("support.write") || can("support.resolve") || can("support.configure"))) {
     const urgent = getTenantTickets(tid).filter((t) => t.priority === "urgent" && t.status === "open");
     if (urgent.length > 0) {
       actionItems.push({
@@ -519,7 +535,7 @@ function buildAttentionGroups(
   }
 
   // Action Required / Warnings: Degraded or offline bridge servers
-  if (has("trading") && (can("account.read") || can("trading.read") || can("risk.read"))) {
+  if (has("trading") && (can("settings.manage") || can("risk.read"))) {
     const unhealthyBridges = getBridgeServers().filter((s) => s.status !== "online");
     if (unhealthyBridges.length > 0) {
       const offline = unhealthyBridges.filter((s) => s.status === "offline");

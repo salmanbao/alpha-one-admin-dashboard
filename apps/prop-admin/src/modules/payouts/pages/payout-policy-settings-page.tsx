@@ -69,7 +69,7 @@ export function PayoutPolicySettingsPage() {
     // backend lands. For now the values are confirmed + displayed.
     toast({
       title: "Payout policy saved",
-      description: `Min ${policy.minimumRequest} · Max ${policy.maximumRequest} · Cadence ${policy.cadenceDays}d · Fee ${policy.processingFee}% · Method ${policy.methodEnabled ? "enabled" : "disabled"} (Demo)`,
+      description: `Min ${policy.minimumRequest} · Max ${policy.maximumRequest} · Cadence ${policy.cadenceDays}d · Fee ${policy.processingFee}% · Method ${policy.methodEnabled ? "enabled" : "disabled"}`,
     });
   };
 

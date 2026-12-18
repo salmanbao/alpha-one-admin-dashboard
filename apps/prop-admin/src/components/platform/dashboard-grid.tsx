@@ -11,6 +11,7 @@
 
 import { usePlatform } from "@/lib/platform/platform-context";
 import { moduleRegistry } from "@/lib/platform/module-registry";
+import { hasPermission } from "@/lib/platform/permission-engine";
 import { cn } from "@pfaas/ui/cn";
 import { Button } from "@pfaas/ui/button";
 import { Badge } from "@pfaas/ui/badge";
@@ -26,16 +27,12 @@ import {
 import { toast } from "@pfaas/ui/use-toast";
 import { LayoutGrid, Settings2, Eye, EyeOff, RotateCcw, X, ShieldAlert, Wallet, CandlestickChart, Minimize2, Download, Upload } from "lucide-react";
 
-/**
- * Customize Dashboard dialog (spec §23). Shows all available widgets
- * grouped by module with toggle switches. Hidden widgets are filtered
- * out of the dashboard grid. Includes a Reset layout action.
- */
 export function CustomizeDashboardDialog() {
   const {
     customizeOpen,
     setCustomizeOpen,
     runtime,
+    user,
     hiddenWidgets,
     toggleWidget,
     resetDashboard,
@@ -43,12 +40,19 @@ export function CustomizeDashboardDialog() {
   } = usePlatform();
 
   const enabledModules = moduleRegistry.getEnabledModules(runtime);
-  const allWidgets = enabledModules.flatMap((m) => m.widgets ?? []);
-  const totalWidgets = allWidgets.length;
-  const visibleCount = totalWidgets - hiddenWidgets.size;
+  const permittedModules = enabledModules
+    .map((mod) => ({
+      mod,
+      widgets: (mod.widgets ?? []).filter(
+        (w) => !w.permission || hasPermission(user, w.permission),
+      ),
+    }))
+    .filter((entry) => entry.widgets.length > 0);
 
-  // Dashboard layout presets (spec §23 — Role/Tenant dashboard templates)
-  // Each preset hides widgets NOT in its include list.
+  const allWidgets = permittedModules.flatMap((entry) => entry.widgets);
+  const totalWidgets = allWidgets.length;
+  const visibleCount = allWidgets.filter((w) => !hiddenWidgets.has(w.id)).length;
+
   const presets = [
     {
       id: "all",
@@ -93,7 +97,7 @@ export function CustomizeDashboardDialog() {
         .filter((w) => w.category !== "metric")
         .map((w) => w.id),
     },
-  ];
+  ].filter((p) => p.id === "all" || totalWidgets - p.hidden.length > 0);
 
   const applyPreset = (presetId: string) => {
     const preset = presets.find((p) => p.id === presetId);
@@ -119,17 +123,19 @@ export function CustomizeDashboardDialog() {
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Settings2 className="h-4 w-4" />
-            Customize Dashboard
+            Customize Dashboard Widgets
           </DialogTitle>
           <DialogDescription>
-            Toggle widgets to show or hide them on your dashboard. Changes apply instantly and are saved to your browser.
-            Showing {visibleCount} of {totalWidgets} widgets.
+            Choose which widgets appear in Analytics &amp; Widgets. Showing{" "}
+            <span className="font-medium tabular-nums text-foreground">
+              {visibleCount} of {totalWidgets}
+            </span>{" "}
+            permitted widgets.
           </DialogDescription>
         </DialogHeader>
 
-        {/* Layout presets — quick-switch dashboard templates (spec §23) */}
         <div className="rounded-lg border bg-muted/20 p-3">
-          <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Layout presets</p>
+          <p className="mb-2 text-xs font-semibold text-foreground">Quick presets</p>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
             {presets.map((p) => {
               const PIcon = p.icon;
@@ -138,6 +144,7 @@ export function CustomizeDashboardDialog() {
               return (
                 <button
                   key={p.id}
+                  type="button"
                   onClick={() => applyPreset(p.id)}
                   className={cn(
                     "flex flex-col items-center gap-1.5 rounded-md border p-2.5 text-center transition-all hover:shadow-sm",
@@ -148,7 +155,9 @@ export function CustomizeDashboardDialog() {
                 >
                   <PIcon className={cn("h-4 w-4", activePreset ? "text-primary" : "text-muted-foreground")} />
                   <span className="text-[11px] font-medium text-foreground">{p.name}</span>
-                  <span className="text-[9px] text-muted-foreground">{totalWidgets - p.hidden.length} widgets</span>
+                  <span className="text-[10px] tabular-nums text-muted-foreground">
+                    {totalWidgets - p.hidden.length} widgets
+                  </span>
                 </button>
               );
             })}
@@ -156,9 +165,7 @@ export function CustomizeDashboardDialog() {
         </div>
 
         <div className="space-y-4 py-2">
-          {enabledModules.map((mod) => {
-            const widgets = mod.widgets ?? [];
-            if (widgets.length === 0) return null;
+          {permittedModules.map(({ mod, widgets }) => {
             const Icon = mod.manifest.icon;
             const visibleInModule = widgets.filter((w) => !hiddenWidgets.has(w.id)).length;
             return (
@@ -171,7 +178,7 @@ export function CustomizeDashboardDialog() {
                     {Icon ? <Icon className="h-3.5 w-3.5" /> : null}
                   </div>
                   <span className="text-sm font-medium">{mod.manifest.name}</span>
-                  <Badge variant="outline" className="ml-auto text-[10px]">
+                  <Badge variant="outline" className="ml-auto text-[10px] tabular-nums">
                     {visibleInModule}/{widgets.length} visible
                   </Badge>
                 </div>
@@ -194,13 +201,9 @@ export function CustomizeDashboardDialog() {
                               <Eye className="h-3.5 w-3.5 text-emerald-600" />
                             )}
                             <span className="truncate text-sm font-medium text-foreground">{w.title}</span>
-                            <Badge
-                              variant="outline"
-                              className="text-[9px] uppercase tracking-wide"
-                              style={{ color: mod.manifest.accentColor, borderColor: `${mod.manifest.accentColor}40` }}
-                            >
-                              {w.category}
-                            </Badge>
+                            <span className="shrink-0 text-[11px] capitalize text-muted-foreground">
+                              · {w.category}
+                            </span>
                           </div>
                           {w.description ? (
                             <p className="ml-6 truncate text-xs text-muted-foreground">{w.description}</p>

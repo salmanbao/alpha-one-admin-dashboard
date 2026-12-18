@@ -33,6 +33,12 @@ import {
 import { applyTenantBranding, applyThemeMode } from "./theme-engine";
 import { setAuditContext } from "@/lib/audit";
 import { parseUserOverrides } from "@/lib/platform/validation";
+import { moduleRegistry } from "./module-registry";
+import {
+  getDefaultDeskRoleForUser,
+  shouldRedirectOnRoleSwitch,
+} from "./prop-role-workspace";
+import { setOverviewDeskRole } from "./trader-desk-store";
 import {
   clearHandoffSession,
   consumeDemoScenarioFromUrl,
@@ -761,13 +767,50 @@ export function useRuntime() {
   return usePlatform().runtime;
 }
 
-/* Switch user convenience that also updates tenant to match. */
+/* Switch user convenience that also updates tenant, desk role, and safe route. */
 export function useUserSwitcher() {
-  const { setUser, setTenant, availableTenants, user, tenant } = usePlatform();
+  const { setUser, setTenant, availableTenants, user, tenant, router, navigate } = usePlatform();
   const switchUser = (u: AuthUser) => {
     setUser(u);
-    const t = availableTenants.find((x) => x.id === u.tenantId);
-    if (t) setTenant(t);
+    const targetTenant = availableTenants.find((x) => x.id === u.tenantId) ?? tenant;
+    if (targetTenant && targetTenant.id !== tenant.id) {
+      setTenant(targetTenant);
+    }
+    setOverviewDeskRole(getDefaultDeskRoleForUser(u));
+
+    // Look up route guard metadata so switching from an admin-only route to a sub-role
+    // never drops the operator onto a dead-end ForbiddenState screen.
+    const currentView = router.view;
+    let routeGuard: { viewId: string; module?: string; permission?: string | string[] } | undefined;
+    if (currentView === "settings") {
+      routeGuard = { viewId: "settings", permission: "settings.manage" };
+    } else if (currentView === "audit" || currentView.startsWith("audit-")) {
+      routeGuard = { viewId: currentView, module: "audit", permission: "audit.read" };
+    } else {
+      for (const mod of moduleRegistry.getAll()) {
+        const match = (mod.routes ?? []).find((r) => r.viewId === currentView);
+        if (match) {
+          routeGuard = {
+            viewId: match.viewId,
+            module: mod.manifest.id,
+            permission: match.permission,
+          };
+          break;
+        }
+      }
+    }
+
+    if (
+      shouldRedirectOnRoleSwitch(
+        currentView,
+        u,
+        targetTenant.enabledModules,
+        targetTenant.id,
+        routeGuard,
+      )
+    ) {
+      navigate("overview");
+    }
   };
   return { switchUser, currentUser: user, currentTenant: tenant };
 }

@@ -131,9 +131,13 @@ export function Breadcrumbs({ className }: { className?: string }) {
 }
 
 export function MobileNav() {
-  const { runtime, navigate, tenant, user } = usePlatform();
+  const { runtime, router, navigate, tenant, user } = usePlatform();
   const [open, setOpen] = useState(false);
   const items = useMemo(() => resolveNavigation(runtime), [runtime]);
+  const roleDisplay = (user.roles[0] ?? "prop-admin")
+    .split("-")
+    .map((p) => p.charAt(0).toUpperCase() + p.slice(1))
+    .join(" ");
 
   return (
     <Sheet open={open} onOpenChange={setOpen}>
@@ -151,48 +155,77 @@ export function MobileNav() {
             >
               {tenant.branding.initials}
             </span>
-            <div>
-              <p className="text-sm font-semibold">{tenant.branding.name}</p>
-              <p className="text-[10px] text-muted-foreground">{user.application}</p>
+            <div className="min-w-0 text-left">
+              <p className="truncate text-sm font-semibold">{tenant.branding.name}</p>
+              <p className="truncate text-[11px] font-normal text-muted-foreground">{roleDisplay}</p>
             </div>
           </SheetTitle>
         </SheetHeader>
         <nav className="flex h-[calc(100vh-100px)] flex-col overflow-y-auto p-2">
           <ul className="space-y-0.5">
+            <li>
+              <button
+                type="button"
+                onClick={() => {
+                  navigate("overview");
+                  setOpen(false);
+                }}
+                className={cn(
+                  "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-sm font-medium",
+                  router.view === "overview" ? "bg-muted text-foreground" : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
+                )}
+              >
+                <Home className="h-3.5 w-3.5" />
+                Overview
+              </button>
+            </li>
             {items.map((item) => (
               <li key={item.id}>
                 {item.isSection ? (
-                  <div className="mt-2">
-                    <p className="px-2 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                  <div className="mt-2.5">
+                    <p className="px-2 pb-1 text-xs font-medium text-muted-foreground">
                       {resolveTermsInString(item.label, tenant)}
                     </p>
-                    <ul className="ml-2 space-y-0.5">
-                      {item.children?.map((c) => (
-                        <li key={c.id}>
-                          <button
-                            onClick={() => {
-                              if (c.href) navigate(c.href);
-                              setOpen(false);
-                            }}
-                            className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-muted"
-                          >
-                            {resolveTermsInString(c.label, tenant)}
-                          </button>
-                        </li>
-                      ))}
+                    <ul className="ml-2 space-y-0.5 border-l pl-2">
+                      {item.children?.map((c) => {
+                        const isCurrent = router.view === c.href?.split("?")[0];
+                        return (
+                          <li key={c.id}>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (c.href) navigate(c.href);
+                                setOpen(false);
+                              }}
+                              className={cn(
+                                "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-sm",
+                                isCurrent ? "bg-muted font-medium text-foreground" : "hover:bg-muted/60",
+                              )}
+                            >
+                              {resolveTermsInString(c.label, tenant)}
+                            </button>
+                          </li>
+                        );
+                      })}
                     </ul>
                   </div>
                 ) : (
                   <button
+                    type="button"
                     onClick={() => {
                       if (item.effectiveHref) navigate(item.effectiveHref);
                       setOpen(false);
                     }}
-                    className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-muted"
+                    className={cn(
+                      "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-sm",
+                      router.view === item.effectiveHref?.split("?")[0]
+                        ? "bg-muted font-medium text-foreground"
+                        : "hover:bg-muted/60",
+                    )}
                   >
                     {resolveTermsInString(item.label, tenant)}
                     {item.badge ? (
-                      <Badge variant="secondary" className="ml-auto text-[9px]">{item.badge}</Badge>
+                      <Badge variant="secondary" className="ml-auto text-[10px] tabular-nums">{item.badge}</Badge>
                     ) : null}
                   </button>
                 )}

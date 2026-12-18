@@ -20,7 +20,7 @@ const navigation: NavigationItem[] = [
     permission: ["support.read", "support.self"],
     children: [
       { id: "support.overview", label: "Overview", href: "support", icon: LifeBuoy, permission: ["support.read", "support.self"] },
-      // "My Tickets" moved to the self-service module (§6.6).
+      { id: "support.tickets", label: "Tickets", href: "support-tickets", icon: MessageSquare, permission: ["support.read", "support.self"] },
       { id: "support.sla", label: "SLA Management", href: "support-sla", icon: Clock, permission: "support.read", order: 84 },
       { id: "support.outage-compensation", label: "Outage Compensation", href: "outage-compensation", icon: ServerCrash, permission: "support.read" },
       { id: "support.trader-shadow-view", label: "View As Trader (Shadow)", href: "trader-shadow-view", icon: Eye, permission: "support.read" },

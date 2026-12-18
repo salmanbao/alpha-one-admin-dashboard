@@ -41,6 +41,7 @@ import {
 import { BarSeries } from "@/components/platform/charts";
 import { formatCurrency, formatCompact } from "@/components/platform/status";
 import { moduleRegistry } from "@/lib/platform/module-registry";
+import { hasPermission } from "@/lib/platform/permission-engine";
 import { isModuleEnabledSafe } from "@/components/platform/guard-utils";
 import { cn } from "@/lib/utils";
 import {
@@ -102,17 +103,21 @@ function computeSlaBuckets(timestamps: string[]): SlaBuckets {
   return { under4h, between4And24h, over24h };
 }
 
-/** Resolve the human label + owning module for a target view from the route registry. */
-function resolveRouteInfo(viewId: string): { label: string; moduleId?: string } {
+/** Resolve the human label, owning module, and permission for a target view. */
+function resolveRouteInfo(viewId: string): {
+  label: string;
+  moduleId?: string;
+  permission?: string | string[];
+} {
   for (const m of moduleRegistry.getAll()) {
     const route = (m.routes ?? []).find((r) => r.viewId === viewId);
-    if (route) return { label: route.label, moduleId: route.module };
+    if (route) return { label: route.label, moduleId: route.module ?? m.manifest.id, permission: route.permission };
   }
   return { label: viewId.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()) };
 }
 
 export function PendingTasksPage() {
-  const { runtime, navigate, tenant } = usePlatform();
+  const { runtime, navigate, tenant, user } = usePlatform();
   const tid = runtime.tenant?.id ?? "platform";
   const currency = runtime.tenant?.currency ?? "USD";
 
@@ -292,11 +297,28 @@ export function PendingTasksPage() {
     },
   ], [pendingEvaluations.length, evalSla, openBreaches.length, breachSla, phase1Passed, phase2Passed, kycReviews, kycSla, pendingWithdrawals, payoutSla, affiliatePayouts, purchaseCount, provisioningCount, escalationCount, methodCount, pauseCount]);
 
-  const resolvedCards = useMemo(() => cards.map((c) => ({
-    ...c,
-    label: resolveTermsInString(c.label, tenant),
-    description: resolveTermsInString(c.description, tenant),
-  })), [cards, tenant]);
+  const routeInfo = useMemo(
+    () => Object.fromEntries(cards.map((c) => [c.id, resolveRouteInfo(c.viewId)])),
+    [cards],
+  );
+
+  // Filter queues to those the active operator is permitted to inspect and act on
+  // so sub-roles never see unauthorized counts or click into ForbiddenState dead ends.
+  const resolvedCards = useMemo(
+    () =>
+      cards
+        .filter((c) => {
+          const info = routeInfo[c.id];
+          if (info?.permission && !hasPermission(user, info.permission)) return false;
+          return true;
+        })
+        .map((c) => ({
+          ...c,
+          label: resolveTermsInString(c.label, tenant),
+          description: resolveTermsInString(c.description, tenant),
+        })),
+    [cards, routeInfo, tenant, user],
+  );
 
   const [onlyActionable, setOnlyActionable] = useState(false);
   const [queueQuery, setQueueQuery] = useState("");
@@ -312,15 +334,10 @@ export function PendingTasksPage() {
   const totalPending = resolvedCards.reduce((s, c) => s + c.count, 0);
   const actionableQueueCount = resolvedCards.filter((c) => c.count > 0).length;
 
-  // Keep nav badge in sync with the wired pending count (R2-04).
+  // Keep nav badge in sync with the operator's permitted pending count.
   useEffect(() => {
     setNavBadge("pending-tasks", totalPending);
   }, [totalPending]);
-
-  // Resolve target-route info: human-readable labels + module ownership, so
-  // cards for modules that are disabled in this tenant can be surfaced
-  // honestly instead of navigating into a "module not enabled" dead end.
-  const routeInfo = Object.fromEntries(resolvedCards.map((c) => [c.id, resolveRouteInfo(c.viewId)]));
 
   // Forecast chart — illustrative projection (demo), not historical data.
   const forecast = useMemo(() => {
@@ -457,8 +474,15 @@ export function PendingTasksPage() {
       });
     }
 
-    return items.slice(0, 6);
-  }, [payouts, kyc, insights, purchases, provisioning, escalations, methodChanges]);
+    return items
+      .filter((item) => {
+        const info = resolveRouteInfo(item.viewId);
+        if (info.moduleId && !isModuleEnabledSafe(runtime, info.moduleId)) return false;
+        if (info.permission && !hasPermission(user, info.permission)) return false;
+        return true;
+      })
+      .slice(0, 6);
+  }, [payouts, kyc, insights, purchases, provisioning, escalations, methodChanges, runtime, user]);
 
   const onCardClick = (c: SummaryCard) => {
     if (c.viewId === "payout-detail") {
@@ -490,7 +514,7 @@ export function PendingTasksPage() {
             </div>
             <p className="mt-1 text-3xl font-bold tabular-nums text-amber-800 dark:text-amber-300">{totalPending}</p>
             <p className="text-xs text-amber-700/80 dark:text-amber-400/80">
-              across {actionableQueueCount} active of {cards.length} queues
+              across {actionableQueueCount} active of {resolvedCards.length} queues
             </p>
           </div>
           <div className="rounded-lg border bg-card p-4">
@@ -617,7 +641,7 @@ export function PendingTasksPage() {
                             style={{ color: accentColor }}
                           />
                         </div>
-                        <p className="truncate text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                        <p className="truncate text-xs font-semibold text-foreground">
                           {c.label}
                         </p>
                       </div>

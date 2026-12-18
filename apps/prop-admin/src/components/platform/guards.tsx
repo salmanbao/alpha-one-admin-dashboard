@@ -188,10 +188,29 @@ export function ErrorState({
 }
 
 export function ForbiddenState({ message }: { message?: string }) {
+  const { navigate, user } = usePlatform();
+  const roleLabel = (user.roles[0] ?? "prop-admin")
+    .split("-")
+    .map((p) => p.charAt(0).toUpperCase() + p.slice(1))
+    .join(" ");
   return (
     <div className="flex flex-col items-center justify-center gap-3 rounded-lg border border-dashed border-border bg-muted/20 p-8 text-center">
-      <Lock className="h-8 w-8 text-muted-foreground" />
-      <p className="font-medium text-foreground">{message ?? "You don't have permission to access this."}</p>
+      <div className="rounded-full bg-muted p-3">
+        <Lock className="h-6 w-6 text-muted-foreground" />
+      </div>
+      <div className="max-w-md space-y-1">
+        <p className="font-medium text-foreground">
+          {message ?? "This workspace area is outside your role permissions."}
+        </p>
+        <p className="text-xs text-muted-foreground">
+          Active role: {roleLabel}. Return to your overview or open the Role Workspace Guide to see the queues assigned to your role.
+        </p>
+      </div>
+      <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+        <Button size="sm" onClick={() => navigate("overview")}>
+          Return to Overview
+        </Button>
+      </div>
     </div>
   );
 }

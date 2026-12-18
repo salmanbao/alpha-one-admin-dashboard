@@ -147,7 +147,7 @@ function RuleEditor({
     });
     toast({
       title: rule ? "Rule updated" : "Rule created",
-      description: `${name} — ${form.action} (Demo). Persisted and audit-logged.`,
+      description: `${name} — ${form.action}. Saved and audit-logged.`,
     });
     onClose();
   };
@@ -159,7 +159,7 @@ function RuleEditor({
           <DialogTitle>{rule ? `Edit rule — ${rule.name}` : "New payout rule"}</DialogTitle>
           <DialogDescription>
             First matching enabled rule (lowest priority number) decides incoming payout
-            requests. Empty conditions match every request. (Demo)
+            requests. Empty conditions match every request.
           </DialogDescription>
         </DialogHeader>
 
@@ -429,7 +429,7 @@ export function PayoutRulesPage() {
                             onClick={() => {
                               deletePayoutRule(rule.id);
                               setConfirmDelete(null);
-                              toast({ title: "Rule deleted", description: `${rule.name} no longer evaluates requests (Demo).` });
+                              toast({ title: "Rule deleted", description: `${rule.name} no longer evaluates incoming requests.` });
                             }}
                           >
                             Confirm delete
@@ -457,7 +457,7 @@ export function PayoutRulesPage() {
 
         {/* ── Pending-queue preview ─────────────────────────────────── */}
         <div className="mb-6 space-y-2">
-          <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
+          <p className="text-xs font-semibold text-muted-foreground">
             Preview — what the engine would decide for the pending queue
           </p>
           {preview.length === 0 ? (
@@ -507,7 +507,7 @@ export function PayoutRulesPage() {
 
         {/* ── Evaluator runs ────────────────────────────────────────── */}
         <div className="space-y-2">
-          <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
+          <p className="text-xs font-semibold text-muted-foreground">
             Evaluator runs — last {Math.min(runs.length, 20)}
           </p>
           <DataTable
@@ -522,9 +522,7 @@ export function PayoutRulesPage() {
         </div>
 
         <p className="mt-4 text-[11px] text-muted-foreground">
-          (Demo) — rules evaluate simulated payout requests against fixture data in this
-          browser. Rule changes, stamps and runs persist locally and are cleared by
-          Reset demo session.
+          Rule changes, approval stamps, and evaluator runs are saved in the active workspace session.
         </p>
 
         {editing ? (
