@@ -15,6 +15,7 @@ import { useAsyncMock, mockAsync } from "@/lib/platform/async-mock";
 import { useTenants } from "@/lib/platform/tenant-store";
 import { PageAsyncBoundary } from "@/components/platform/guards";
 import { usePlatform } from "@/lib/platform/platform-context";
+import { can } from "@/lib/platform/permission-engine";
 import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -73,6 +74,8 @@ interface QueueRow {
 
 export function CrossTenantQueuesPage() {
   const { user, navigate, router } = usePlatform();
+  const canPayoutOps = can(["payout.read", "payout.*"], user);
+  const canSupportAssist = can("platform.support-assist.read", user);
   const tenants = useTenants();
   const [selectedQueueRow, setSelectedQueueRow] = useState<QueueRow | null>(null);
 
@@ -235,22 +238,34 @@ export function CrossTenantQueuesPage() {
       header: "Payouts",
       numeric: true,
       sortValue: (r) => r.payouts,
-      cell: (r) => (
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            navigate("payout-operations", { tenant: r.tenant.id });
-          }}
-          className={cn(
-            "font-mono tabular-nums underline-offset-2 hover:underline",
-            r.payouts > QUEUE_THRESHOLDS.payoutsOverThreshold && "font-semibold text-rose-600 dark:text-rose-400",
-          )}
-          title={`Inspect ${r.tenant.name} payouts`}
-        >
-          {r.payouts}
-        </button>
-      ),
+      cell: (r) =>
+        canPayoutOps ? (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              navigate("payout-operations", { tenant: r.tenant.id });
+            }}
+            className={cn(
+              "font-mono tabular-nums underline-offset-2 hover:underline",
+              r.payouts > QUEUE_THRESHOLDS.payoutsOverThreshold &&
+                "font-semibold text-rose-600 dark:text-rose-400",
+            )}
+            title={`Inspect ${r.tenant.name} payouts`}
+          >
+            {r.payouts}
+          </button>
+        ) : (
+          <span
+            className={cn(
+              "font-mono tabular-nums",
+              r.payouts > QUEUE_THRESHOLDS.payoutsOverThreshold &&
+                "font-semibold text-rose-600 dark:text-rose-400",
+            )}
+          >
+            {r.payouts}
+          </span>
+        ),
     },
     {
       key: "support",
@@ -356,21 +371,34 @@ export function CrossTenantQueuesPage() {
   return (
     <Page>
       <PageHeader
-        title="Cross-Tenant Queue Overview"
-        description="Monitor KYC, risk, payout and support queues across all tenants. Click any tenant row to inspect aging breakdown or escalate."
+        title="Cross-Tenant Queues"
+        description="Monitor KYC, risk, payout, and support backlogs across all prop firms. Select any tenant row to inspect SLA aging or escalate."
         icon={Inbox}
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Button size="sm" variant="outline" onClick={handleExportCsv} disabled={rows.length === 0}>
               <Download className="mr-1.5 h-3.5 w-3.5" /> Export CSV
             </Button>
-            <Button size="sm" variant="outline" onClick={() => navigate("payout-operations")}>
-              Payout Operations <ArrowUpRight className="ml-1 h-3.5 w-3.5" />
-            </Button>
+            {canPayoutOps ? (
+              <Button size="sm" variant="outline" onClick={() => navigate("payout-operations")}>
+                Payout Operations <ArrowUpRight className="ml-1 h-3.5 w-3.5" />
+              </Button>
+            ) : canSupportAssist ? (
+              <Button size="sm" variant="outline" onClick={() => navigate("support-assist")}>
+                Support Assist <ArrowUpRight className="ml-1 h-3.5 w-3.5" />
+              </Button>
+            ) : null}
           </div>
         }
       />
       <PageContent>
+        <PageAsyncBoundary
+          loading={loading}
+          error={error}
+          onRetry={retry}
+          hasData={rows !== undefined}
+          loadingLabel="Loading cross-tenant queues…"
+        >
         {/* Status chip row — ?queue= filter + SLA filter */}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-1.5">
@@ -531,20 +559,17 @@ export function CrossTenantQueuesPage() {
           </CardContent>
         </Card>
 
-        <div className="mt-6 rounded-lg border bg-muted/40 p-4 text-sm text-muted-foreground">
-          <p className="font-medium mb-2">Tenant degradation signals</p>
-          <ul className="list-disc list-inside space-y-1">
-            <li>
-              {`${alertCount} tenant${alertCount === 1 ? "" : "s"} flagged with queue totals >${QUEUE_THRESHOLDS.kycOverThreshold} or payout backlog >${QUEUE_THRESHOLDS.payoutsOverThreshold} or risk >${QUEUE_THRESHOLDS.riskOverThreshold}`}
-            </li>
-            <li>
-              Click a tenant row in the table to drill into tenant detail → risk / KYC / payouts tabs
-            </li>
-            <li>
-              Queue data refreshes when the tenant roster changes
-            </li>
-          </ul>
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-card/60 px-4 py-3 text-xs text-muted-foreground">
+          <span>
+            <span className="font-medium text-foreground">
+              {alertCount} tenant{alertCount === 1 ? "" : "s"}
+            </span>{" "}
+            above triage threshold (&gt;{QUEUE_THRESHOLDS.kycOverThreshold} total items, &gt;
+            {QUEUE_THRESHOLDS.payoutsOverThreshold} payouts, or &gt;{QUEUE_THRESHOLDS.riskOverThreshold} risk breaches).
+          </span>
+          <span className="font-mono tabular-nums">SLA target: 24h</span>
         </div>
+        </PageAsyncBoundary>
       </PageContent>
 
       {/* Queue Aging Drill-Down Sheet */}
@@ -601,29 +626,33 @@ export function CrossTenantQueuesPage() {
                   >
                     <Siren className="mr-2 h-4 w-4" /> Escalate Queue Backlog to On-Call
                   </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="w-full justify-start"
-                    onClick={() => {
-                      const id = selectedQueueRow.tenant.id;
-                      setSelectedQueueRow(null);
-                      navigate("payout-operations", { tenant: id });
-                    }}
-                  >
-                    <Wallet className="mr-2 h-4 w-4" /> Jump to Payout Operations
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="w-full justify-start"
-                    onClick={() => {
-                      setSelectedQueueRow(null);
-                      navigate("support-assist");
-                    }}
-                  >
-                    <Headphones className="mr-2 h-4 w-4" /> Open Support Assist
-                  </Button>
+                  {canPayoutOps ? (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="w-full justify-start"
+                      onClick={() => {
+                        const id = selectedQueueRow.tenant.id;
+                        setSelectedQueueRow(null);
+                        navigate("payout-operations", { tenant: id });
+                      }}
+                    >
+                      <Wallet className="mr-2 h-4 w-4" /> Jump to Payout Operations
+                    </Button>
+                  ) : null}
+                  {canSupportAssist ? (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="w-full justify-start"
+                      onClick={() => {
+                        setSelectedQueueRow(null);
+                        navigate("support-assist");
+                      }}
+                    >
+                      <Headphones className="mr-2 h-4 w-4" /> Open Support Assist
+                    </Button>
+                  ) : null}
                 </div>
               </div>
               <SheetFooter className="mt-6">

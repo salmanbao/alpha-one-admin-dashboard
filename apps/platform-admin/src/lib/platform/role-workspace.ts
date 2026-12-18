@@ -748,3 +748,72 @@ export function shouldRedirectOnRoleSwitch(
   if (currentView === "super-overview") return false;
   return !targetUserCanAccessCurrentView;
 }
+
+export type ApprovalActionability = "ready_for_me" | "awaiting_peer" | "closed";
+
+/**
+ * Classify a Maker-Checker approval request from the perspective of the signed-in operator.
+ * Helps Super Admins and Security Officers immediately separate items they can approve now
+ * from items they initiated (which require a peer operator).
+ */
+export function classifyApprovalForOperator(
+  request: { status: string; initiator: { id: string } },
+  currentUserId: string,
+): ApprovalActionability {
+  if (request.status !== "pending_approval") return "closed";
+  return request.initiator.id === currentUserId ? "awaiting_peer" : "ready_for_me";
+}
+
+export type RoleTaskCategory = "billing" | "approval" | "security" | "compliance" | "operations";
+
+/**
+ * Return the task categories primarily owned by a platform role.
+ * `null` means the role owns all categories (Super Admin).
+ */
+export function getRoleTaskCategories(roleId: PlatformRoleId): RoleTaskCategory[] | null {
+  switch (roleId) {
+    case "super-admin":
+      return null;
+    case "billing-admin":
+      return ["billing"];
+    case "security-officer":
+      return ["approval", "security", "compliance"];
+    case "tenant-operator":
+      return ["operations", "compliance"];
+    case "audit-reviewer":
+      return ["compliance", "security"];
+    case "platform-support-agent":
+      return ["operations"];
+  }
+}
+
+/**
+ * Map a stored platform role ID (e.g. `platform-admin`, `billing-admin`) to its
+ * plain-English workspace profile, or `null` for custom roles.
+ */
+export function resolveRoleProfileForStoredRole(
+  storedRoleId: string,
+): RoleWorkspaceProfile | null {
+  if (storedRoleId === "platform-admin" || storedRoleId === "super-admin") {
+    return ROLE_WORKSPACE_PROFILES["super-admin"];
+  }
+  if (storedRoleId in ROLE_WORKSPACE_PROFILES) {
+    return ROLE_WORKSPACE_PROFILES[storedRoleId as PlatformRoleId];
+  }
+  return null;
+}
+
+/**
+ * Check whether an operator has permission to open a given viewId according to
+ * route definitions (matches the exact gate enforced by DashboardRouter).
+ */
+export function canAccessRouteView(
+  viewId: string,
+  routes: ReadonlyArray<{ viewId: string; permission?: string | string[] }>,
+  hasPermission: (permission: string | string[]) => boolean,
+): boolean {
+  const route = routes.find((r) => r.viewId === viewId);
+  if (!route || !route.permission) return true;
+  return hasPermission(route.permission);
+}
+

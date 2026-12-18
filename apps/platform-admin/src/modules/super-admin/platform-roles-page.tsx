@@ -1,16 +1,11 @@
 "use client";
 
 /**
- * Platform Roles Page — Multi-tenant RBAC matrix.
+ * Platform Roles Page — Multi-tenant RBAC matrix & plain-English role directory.
  *
- * Stitch screen: platform_roles
- * Tier 1 — Platform-level role management with permission matrix.
- *
- * Gap P0-2/S-05: the role list used to be a page-local const —
- * "Duplicate" toasted success on a const and "Edit" navigated to a
- * dead-end. The list now comes from the role store, Edit deep-links
- * into the real editor, Duplicate stages a two-operator clone (S-09),
- * and Create opens the scope-aware editor.
+ * Connects every platform role to its plain-English mission, capabilities,
+ * boundaries, permission matrix (with Granted-only filtering), and a 1-click
+ * "Preview as role" action so Super Admins can verify each sub-role workspace.
  */
 
 import { useState, useMemo } from "react";
@@ -32,7 +27,10 @@ import {
   type RoleMutation,
   type StoredRole,
 } from "@/lib/platform/role-store";
+import { users as platformUsers } from "@/lib/platform/mock-data";
+import { resolveRoleProfileForStoredRole } from "@/lib/platform/role-workspace";
 import { toast } from "@/hooks/use-toast";
+import { cn } from "@/lib/utils";
 import {
   ShieldCheck,
   Plus,
@@ -42,24 +40,25 @@ import {
   Lock,
   Search,
   ArrowUpRight,
+  Eye,
+  ShieldAlert,
+  Minus,
 } from "lucide-react";
 
 export function PlatformRolesPage() {
-  // Async seam (frontend-first): hydrate via the mock layer so the
-  // loading skeleton + error/retry states are exercised; store-driven
-  // state below stays authoritative once loaded.
   const {
     data: hydrated,
     loading,
     error,
     retry,
   } = useAsyncMock(() => mockAsync(() => true, { delayMs: 400 }), []);
-  const { navigate } = usePlatform();
+  const { navigate, user, setUser } = usePlatform();
   const roles = useRoles("platform");
   const platformPermissions = useMemo(() => permissionCatalog("platform"), []);
   const [selectedRole, setSelectedRole] = useState<string | null>(null);
   const [cloneTarget, setCloneTarget] = useState<StoredRole | null>(null);
   const [roleSearch, setRoleSearch] = useState("");
+  const [matrixFilter, setMatrixFilter] = useState<"granted" | "all">("granted");
 
   const filteredRoles = useMemo(() => {
     const q = roleSearch.trim().toLowerCase();
@@ -73,23 +72,67 @@ export function PlatformRolesPage() {
 
   const role = useMemo(
     () => roles.find((r) => r.id === selectedRole) ?? filteredRoles[0] ?? roles[0],
-    [roles, filteredRoles, selectedRole]
+    [roles, filteredRoles, selectedRole],
   );
 
-  const grantedPermissionCount = useMemo(() => {
-    if (!role) return 0;
-    return platformPermissions.filter((perm) =>
-      role.permissions.some(
-        (p) => p === "*" || p === perm.id || (p.endsWith(".*") && perm.id.startsWith(p.replace(".*", ""))),
-      ),
-    ).length;
+  const roleProfile = useMemo(
+    () => (role ? resolveRoleProfileForStoredRole(role.id) : null),
+    [role],
+  );
+
+  const previewPersona = useMemo(() => {
+    if (!roleProfile) return null;
+    return (
+      platformUsers.find(
+        (u) =>
+          u.application === "super-admin" &&
+          u.roles.includes(roleProfile.id) &&
+          u.id !== user.id,
+      ) ?? null
+    );
+  }, [roleProfile, user.id]);
+
+  const permissionRows = useMemo(() => {
+    if (!role) return [];
+    return platformPermissions.map((perm) => {
+      const granted = role.permissions.some(
+        (p) =>
+          p === "*" ||
+          p === perm.id ||
+          (p.endsWith(".*") && perm.id.startsWith(p.replace(".*", ""))),
+      );
+      return { ...perm, granted };
+    });
   }, [role, platformPermissions]);
+
+  const grantedPermissionCount = useMemo(
+    () => permissionRows.filter((p) => p.granted).length,
+    [permissionRows],
+  );
+
+  const displayedPermissions = useMemo(
+    () =>
+      matrixFilter === "granted"
+        ? permissionRows.filter((p) => p.granted)
+        : permissionRows,
+    [permissionRows, matrixFilter],
+  );
+
+  const handlePreviewRole = () => {
+    if (!previewPersona || !roleProfile) return;
+    setUser(previewPersona);
+    navigate("super-overview");
+    toast({
+      title: `Viewing as ${roleProfile.title}`,
+      description: `Switched perspective to ${previewPersona.name}. Use the topbar Role Switcher to return to Super Admin.`,
+    });
+  };
 
   return (
     <Page>
       <PageHeader
         title="Platform Roles"
-        description="Multi-tenant RBAC matrix for platform-level access control."
+        description="Understand what each platform sub-role owns, inspect granted permissions, and test their workspace."
         icon={ShieldCheck}
         actions={
           <>
@@ -100,15 +143,14 @@ export function PlatformRolesPage() {
             >
               Prop Firm Roles
             </Button>
-            {/* Role editor lives behind Platform Roles */}
             <Button size="sm" variant="outline" onClick={() => navigate("role-management")}>
-              Role editor
+              Role Editor
             </Button>
             <Button
               size="sm"
               onClick={() => navigate("create-role", { scope: "platform" })}
             >
-              <Plus className="mr-1 h-4 w-4" /> Create Role
+              <Plus className="mr-1.5 h-4 w-4" /> Create Role
             </Button>
           </>
         }
@@ -121,216 +163,293 @@ export function PlatformRolesPage() {
           hasData={hydrated !== undefined}
           loadingLabel="Loading roles…"
         >
-        {!role ? (
-          <p className="text-sm text-muted-foreground">No platform roles in the store.</p>
-        ) : (
-        <div className="grid gap-4 lg:grid-cols-3">
-          {/* Role list */}
-          <Card>
-            <CardHeader className="pb-2 space-y-2.5">
-              <div className="flex items-center justify-between">
-                <h2 className="text-base font-semibold">Roles</h2>
-                <Badge variant="secondary" className="text-[10px]">{filteredRoles.length}</Badge>
-              </div>
-              <div className="relative">
-                <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-muted-foreground" />
-                <Input
-                  value={roleSearch}
-                  onChange={(e) => setRoleSearch(e.target.value)}
-                  placeholder="Search roles…"
-                  className="h-8 pl-8 text-xs"
-                />
-              </div>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-1">
-                {filteredRoles.map((r) => (
-                  <button
-                    key={r.id}
-                    onClick={() => setSelectedRole(r.id)}
-                    className={`flex w-full items-center gap-3 rounded-lg p-3 text-left transition-colors ${
-                      role.id === r.id
-                        ? "bg-primary/10 border border-primary/20"
-                        : "hover:bg-muted/50 border border-transparent"
-                    }`}
-                  >
-                    <div
-                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-sm font-bold text-white"
-                      style={{ background: r.color }}
-                    >
-                      {r.name.slice(0, 2).toUpperCase()}
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="font-medium text-sm truncate">{r.name}</p>
-                      <p className="text-[11px] text-muted-foreground">{r.assignedUsers} users</p>
-                    </div>
-                    {r.builtIn ? (
-                      <Lock className="h-3.5 w-3.5 text-muted-foreground" aria-label="Built-in, immutable" />
-                    ) : (
-                      <CheckCircle2 className="h-4 w-4 text-emerald-500" aria-label="Editable" />
+          {!role ? (
+            <p className="text-sm text-muted-foreground">No platform roles configured yet.</p>
+          ) : (
+            <div className="grid gap-4 lg:grid-cols-3">
+              {/* Role directory list */}
+              <Card className="self-start">
+                <CardHeader className="space-y-2.5 pb-3">
+                  <div className="flex items-center justify-between">
+                    <h2 className="text-sm font-semibold text-foreground">Platform Roles</h2>
+                    <Badge variant="secondary" className="text-[11px] tabular-nums">
+                      {filteredRoles.length}
+                    </Badge>
+                  </div>
+                  <div className="relative">
+                    <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-muted-foreground" />
+                    <Input
+                      value={roleSearch}
+                      onChange={(e) => setRoleSearch(e.target.value)}
+                      placeholder="Filter roles…"
+                      className="h-8 pl-8 text-xs"
+                    />
+                  </div>
+                </CardHeader>
+                <CardContent className="p-2 pt-0">
+                  <div className="space-y-1">
+                    {filteredRoles.map((r) => {
+                      const profile = resolveRoleProfileForStoredRole(r.id);
+                      const isSelected = role.id === r.id;
+                      return (
+                        <button
+                          type="button"
+                          key={r.id}
+                          onClick={() => setSelectedRole(r.id)}
+                          className={cn(
+                            "flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-left transition-colors",
+                            isSelected
+                              ? "border border-primary/25 bg-primary/10"
+                              : "border border-transparent hover:bg-muted/50",
+                          )}
+                        >
+                          <div
+                            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-xs font-bold text-white"
+                            style={{ background: r.color }}
+                          >
+                            {r.name.slice(0, 2).toUpperCase()}
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-sm font-medium text-foreground">
+                              {r.name}
+                            </p>
+                            <p className="truncate text-[11px] text-muted-foreground">
+                              {profile ? profile.badgeLabel : "Custom role"} ·{" "}
+                              <span className="tabular-nums">{r.assignedUsers}</span> staff
+                            </p>
+                          </div>
+                          {r.builtIn ? (
+                            <Lock
+                              className="h-3.5 w-3.5 shrink-0 text-muted-foreground"
+                              aria-label="Built-in, immutable"
+                            />
+                          ) : null}
+                        </button>
+                      );
+                    })}
+                    {filteredRoles.length === 0 && (
+                      <p className="py-6 text-center text-xs text-muted-foreground">
+                        No roles match &ldquo;{roleSearch}&rdquo;.
+                      </p>
                     )}
-                  </button>
-                ))}
-                {filteredRoles.length === 0 && (
-                  <p className="py-6 text-center text-xs text-muted-foreground">No roles match &ldquo;{roleSearch}&rdquo;.</p>
-                )}
-              </div>
-            </CardContent>
-          </Card>
+                  </div>
+                </CardContent>
+              </Card>
 
-          {/* Role detail */}
-          <div className="lg:col-span-2 space-y-4">
-            <Card>
-              <CardHeader className="pb-2">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <div
-                      className="flex h-10 w-10 items-center justify-center rounded-lg text-lg font-bold text-white"
-                      style={{ background: role.color }}
-                    >
-                      {role.name.slice(0, 2).toUpperCase()}
-                    </div>
-                    <div>
-                      <h2 className="text-lg font-semibold">{role.name}</h2>
-                      <p className="text-sm text-muted-foreground">{role.description}</p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => navigate("manage-permissions", { role: role.id })}
-                    >
-                      <Edit2 className="mr-1 h-4 w-4" /> Edit
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={role.builtIn}
-                      title={
-                        role.builtIn
-                          ? "Built-in role — it can never be duplicated or edited"
-                          : "Create an unassigned copy (2FA + second-operator approval)"
-                      }
-                      onClick={() => setCloneTarget(role)}
-                    >
-                      <Copy className="mr-1 h-4 w-4" /> Duplicate
-                    </Button>
-                  </div>
-                </div>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-4">
-                  {/* Stats */}
-                  <div className="grid gap-4 sm:grid-cols-3">
-                    <button
-                      type="button"
-                      onClick={() => navigate("platform-staff")}
-                      className="group rounded-lg bg-muted/50 p-4 text-left transition-colors hover:bg-muted"
-                    >
-                      <p className="flex items-center justify-between text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
-                        <span>Users Assigned</span>
-                        <ArrowUpRight className="h-3.5 w-3.5 opacity-60 group-hover:opacity-100" />
-                      </p>
-                      <p className="mt-1 text-2xl font-bold tabular-nums">{role.assignedUsers}</p>
-                    </button>
-                    <div className="rounded-lg bg-muted/50 p-4">
-                      <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">Permissions</p>
-                      <p className="mt-1 text-2xl font-bold tabular-nums">
-                        {grantedPermissionCount}
-                        <span className="ml-1 text-xs font-normal text-muted-foreground">/ {platformPermissions.length}</span>
-                      </p>
-                    </div>
-                    <div className="rounded-lg bg-muted/50 p-4">
-                      <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">Status</p>
-                      <div className="mt-1 flex items-center gap-2">
-                        <StatusBadge tone={role.builtIn ? "muted" : "success"}>
-                          {role.builtIn ? "built-in (immutable)" : "custom (editable)"}
-                        </StatusBadge>
+              {/* Role detail & capabilities */}
+              <div className="space-y-4 lg:col-span-2">
+                <Card>
+                  <CardHeader className="pb-3">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div className="flex items-start gap-3">
+                        <div
+                          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-sm font-bold text-white"
+                          style={{ background: role.color }}
+                        >
+                          {role.name.slice(0, 2).toUpperCase()}
+                        </div>
+                        <div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <h2 className="text-lg font-semibold text-foreground">{role.name}</h2>
+                            {roleProfile ? (
+                              <Badge variant="outline" className="text-[11px]">
+                                {roleProfile.accessLevel}
+                              </Badge>
+                            ) : null}
+                          </div>
+                          <p className="mt-0.5 text-sm text-muted-foreground">
+                            {roleProfile ? roleProfile.mission : role.description}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        {previewPersona ? (
+                          <Button size="sm" variant="outline" onClick={handlePreviewRole}>
+                            <Eye className="mr-1.5 h-3.5 w-3.5" />
+                            Preview as {roleProfile?.shortTitle}
+                          </Button>
+                        ) : null}
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => navigate("manage-permissions", { role: role.id })}
+                        >
+                          <Edit2 className="mr-1.5 h-3.5 w-3.5" /> Edit
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={role.builtIn}
+                          title={
+                            role.builtIn
+                              ? "Built-in role — immutable by policy"
+                              : "Create an unassigned copy (requires peer approval)"
+                          }
+                          onClick={() => setCloneTarget(role)}
+                        >
+                          <Copy className="mr-1.5 h-3.5 w-3.5" /> Duplicate
+                        </Button>
                       </div>
                     </div>
-                  </div>
-
-                  <Separator />
-
-                  {/* Permissions matrix */}
-                  <div>
-                    <div className="mb-3 flex items-center justify-between">
-                      <h3 className="text-sm font-semibold">Permission Matrix</h3>
-                      <Badge variant="secondary" className="text-[10px]">
-                        {grantedPermissionCount} of {platformPermissions.length} granted
-                      </Badge>
-                    </div>
-                    <div className="space-y-1">
-                      {platformPermissions.map((perm) => {
-                        const granted = role.permissions.some(
-                          (p) => p === "*" || p === perm.id || (p.endsWith(".*") && perm.id.startsWith(p.replace(".*", "")))
-                        );
-                        return (
-                          <div
-                            key={perm.id}
-                            className={`flex items-center justify-between rounded-md px-3 py-2 text-sm ${
-                              granted ? "bg-emerald-50 dark:bg-emerald-950/20" : "hover:bg-muted/50"
-                            }`}
-                          >
-                            <span className="flex items-center gap-2">
-                              {granted ? (
-                                <CheckCircle2 className="h-4 w-4 text-emerald-500" />
-                              ) : (
-                                <div className="h-4 w-4 rounded-full border border-muted-foreground/30" />
-                              )}
-                              <span className="text-muted-foreground">{perm.label}</span>
-                            </span>
-                            <Badge variant={granted ? "default" : "outline"} className="text-[9px]">
-                              {granted ? "Granted" : "—"}
-                            </Badge>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  <Separator />
-
-                  {/* Tenant access */}
-                  <div>
-                    <h3 className="mb-3 text-sm font-semibold">Tenant Access Scope</h3>
-                    <div className="space-y-2">
-                      {roles.map((r) => (
-                        <div
-                          key={r.id}
-                          className={`flex items-center justify-between rounded-md px-3 py-2 text-sm ${
-                            role.permissions.some((p) => p.includes(".*")) ? "bg-primary/5" : ""
-                          }`}
-                        >
-                          <div className="flex items-center gap-2">
-                            <div
-                              className="flex h-6 w-6 items-center justify-center rounded text-[10px] font-bold text-white"
-                              style={{ background: r.color }}
-                            >
-                              {r.name.slice(0, 2)}
-                            </div>
-                            <span className="text-muted-foreground">{r.name}</span>
-                          </div>
-                          {role.permissions.some((p) => p.includes(".*")) ? (
-                            <Badge className="text-[9px] bg-primary text-primary-foreground">All</Badge>
-                          ) : (
-                            <Badge variant="outline" className="text-[9px]">Specific</Badge>
-                          )}
+                  </CardHeader>
+                  <CardContent className="space-y-5">
+                    {/* Hairline-divided role summary strip */}
+                    <div className="grid grid-cols-3 divide-x rounded-md border">
+                      <button
+                        type="button"
+                        onClick={() => navigate("platform-staff")}
+                        className="group px-4 py-3 text-left transition-colors hover:bg-muted/40"
+                      >
+                        <p className="flex items-center justify-between text-xs text-muted-foreground">
+                          <span>Assigned Staff</span>
+                          <ArrowUpRight className="h-3.5 w-3.5 opacity-60 group-hover:opacity-100" />
+                        </p>
+                        <p className="mt-1 text-xl font-semibold tabular-nums text-foreground">
+                          {role.assignedUsers}
+                        </p>
+                      </button>
+                      <div className="px-4 py-3">
+                        <p className="text-xs text-muted-foreground">Granted Permissions</p>
+                        <p className="mt-1 text-xl font-semibold tabular-nums text-foreground">
+                          {grantedPermissionCount}
+                          <span className="ml-1 text-xs font-normal text-muted-foreground">
+                            of {platformPermissions.length}
+                          </span>
+                        </p>
+                      </div>
+                      <div className="px-4 py-3">
+                        <p className="text-xs text-muted-foreground">Role Type</p>
+                        <div className="mt-1.5">
+                          <StatusBadge tone={role.builtIn ? "muted" : "success"}>
+                            {role.builtIn ? "Built-in (locked)" : "Custom (editable)"}
+                          </StatusBadge>
                         </div>
-                      ))}
+                      </div>
                     </div>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          </div>
-        </div>
-        )}
+
+                    {/* Plain-English Role Responsibilities & Guardrails (replaces broken Tenant Access list) */}
+                    {roleProfile ? (
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        <div className="rounded-md border bg-muted/20 p-3.5">
+                          <h3 className="text-xs font-semibold text-foreground">
+                            What this role can do
+                          </h3>
+                          <ul className="mt-2 space-y-1.5 text-xs text-muted-foreground">
+                            {roleProfile.canDo.map((line) => (
+                              <li key={line} className="flex items-start gap-2">
+                                <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                                <span>{line}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                        <div className="rounded-md border bg-muted/20 p-3.5">
+                          <h3 className="text-xs font-semibold text-foreground">
+                            Boundaries &amp; Guardrails
+                          </h3>
+                          <ul className="mt-2 space-y-1.5 text-xs text-muted-foreground">
+                            {roleProfile.boundaries.map((line) => (
+                              <li key={line} className="flex items-start gap-2">
+                                <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
+                                <span>{line}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="rounded-md border bg-muted/20 p-3.5 text-xs text-muted-foreground">
+                        <p className="font-medium text-foreground">Custom Platform Role</p>
+                        <p className="mt-1">
+                          {role.description || "This custom role grants only the explicit permissions checked below."}
+                        </p>
+                      </div>
+                    )}
+
+                    <Separator />
+
+                    {/* Permissions matrix with Granted-only / All toggle */}
+                    <div>
+                      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <h3 className="text-sm font-semibold text-foreground">Permission Matrix</h3>
+                          <p className="text-xs text-muted-foreground">
+                            Exact platform capabilities authorized for operators holding this role.
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-1 rounded-md border bg-muted/40 p-0.5 text-xs">
+                          <button
+                            type="button"
+                            onClick={() => setMatrixFilter("granted")}
+                            className={cn(
+                              "rounded px-2.5 py-1 transition-colors tabular-nums",
+                              matrixFilter === "granted"
+                                ? "bg-background font-medium text-foreground shadow-xs"
+                                : "text-muted-foreground hover:text-foreground",
+                            )}
+                          >
+                            Granted ({grantedPermissionCount})
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setMatrixFilter("all")}
+                            className={cn(
+                              "rounded px-2.5 py-1 transition-colors tabular-nums",
+                              matrixFilter === "all"
+                                ? "bg-background font-medium text-foreground shadow-xs"
+                                : "text-muted-foreground hover:text-foreground",
+                            )}
+                          >
+                            All ({platformPermissions.length})
+                          </button>
+                        </div>
+                      </div>
+
+                      {displayedPermissions.length === 0 ? (
+                        <p className="rounded-md border border-dashed py-6 text-center text-xs text-muted-foreground">
+                          No platform permissions granted to this role yet.
+                        </p>
+                      ) : (
+                        <div className="divide-y rounded-md border">
+                          {displayedPermissions.map((perm) => (
+                            <div
+                              key={perm.id}
+                              className="flex items-center justify-between gap-3 px-3 py-2 text-xs"
+                            >
+                              <span className="flex items-center gap-2.5 min-w-0">
+                                {perm.granted ? (
+                                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                                ) : (
+                                  <Minus className="h-3.5 w-3.5 shrink-0 text-muted-foreground/40" />
+                                )}
+                                <span
+                                  className={cn(
+                                    "truncate",
+                                    perm.granted
+                                      ? "font-medium text-foreground"
+                                      : "text-muted-foreground",
+                                  )}
+                                >
+                                  {perm.label}
+                                </span>
+                              </span>
+                              <span className="shrink-0 font-mono text-[11px] text-muted-foreground">
+                                {perm.id}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </CardContent>
+                </Card>
+              </div>
+            </div>
+          )}
         </PageAsyncBoundary>
       </PageContent>
 
-      {/* ── Duplicate → maker-checker clone (S-05 + S-09) ─────────── */}
+      {/* Duplicate → maker-checker clone */}
       {cloneTarget ? (
         <SensitiveActionDialog
           open
@@ -341,7 +460,7 @@ export function PlatformRolesPage() {
           title={`Duplicate role "${cloneTarget.name}"`}
           consequence={`Creates an unassigned copy granting the same ${cloneTarget.permissions.length} permissions.`}
           blastRadius={[
-            `Copy starts with 0 assigned operators`,
+            "Copy starts with 0 assigned operators",
             `Same ${cloneTarget.permissions.length} permissions as "${cloneTarget.name}"`,
             "The copy is editable — it is not protected like the original",
             "Two-operator approval required — the request expires in 10 minutes",
@@ -367,8 +486,8 @@ export function PlatformRolesPage() {
           onExecute={() => undefined}
           onApprovalInitiated={() =>
             toast({
-              title: "Role duplication pending approval",
-              description: "Operator B must approve within 10 minutes — Approval Center.",
+              title: "Role duplication submitted",
+              description: "Another operator must approve within 10 minutes in Approval Center.",
             })
           }
         />

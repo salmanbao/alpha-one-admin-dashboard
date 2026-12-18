@@ -5,10 +5,14 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   ROLE_WORKSPACE_PROFILES,
+  canAccessRouteView,
+  classifyApprovalForOperator,
   describeRoleForSwitcher,
   filterNavGroupsForRole,
+  getRoleTaskCategories,
   getRoleWorkspaceProfile,
   resolvePlatformRoleId,
+  resolveRoleProfileForStoredRole,
   shouldRedirectOnRoleSwitch,
   type PlatformRoleId,
 } from "./role-workspace";
@@ -143,3 +147,58 @@ test("shouldRedirectOnRoleSwitch protects operators from landing on unauthorized
   assert.equal(shouldRedirectOnRoleSwitch(false, "super-overview"), false);
   assert.equal(shouldRedirectOnRoleSwitch(false, "emergency-controls"), true);
 });
+
+test("classifyApprovalForOperator separates ready-for-me, awaiting-peer, and closed requests", () => {
+  assert.equal(
+    classifyApprovalForOperator(
+      { status: "pending_approval", initiator: { id: "user-super-1" } },
+      "user-super-2",
+    ),
+    "ready_for_me",
+  );
+  assert.equal(
+    classifyApprovalForOperator(
+      { status: "pending_approval", initiator: { id: "user-super-1" } },
+      "user-super-1",
+    ),
+    "awaiting_peer",
+  );
+  assert.equal(
+    classifyApprovalForOperator(
+      { status: "executed", initiator: { id: "user-super-1" } },
+      "user-super-2",
+    ),
+    "closed",
+  );
+});
+
+test("getRoleTaskCategories scopes sub-roles while giving super-admin full visibility", () => {
+  assert.equal(getRoleTaskCategories("super-admin"), null);
+  assert.deepEqual(getRoleTaskCategories("billing-admin"), ["billing"]);
+  assert.deepEqual(getRoleTaskCategories("security-officer"), ["approval", "security", "compliance"]);
+  assert.deepEqual(getRoleTaskCategories("tenant-operator"), ["operations", "compliance"]);
+  assert.deepEqual(getRoleTaskCategories("platform-support-agent"), ["operations"]);
+});
+
+test("resolveRoleProfileForStoredRole maps built-in and seeded platform roles and returns null for custom roles", () => {
+  assert.equal(resolveRoleProfileForStoredRole("platform-admin")?.id, "super-admin");
+  assert.equal(resolveRoleProfileForStoredRole("billing-admin")?.id, "billing-admin");
+  assert.equal(resolveRoleProfileForStoredRole("security-officer")?.id, "security-officer");
+  assert.equal(resolveRoleProfileForStoredRole("custom-regional-ops"), null);
+});
+
+test("canAccessRouteView matches route permissions cleanly", () => {
+  const routes = [
+    { viewId: "tenants" },
+    { viewId: "emergency-controls", permission: "platform.emergency.manage" },
+    { viewId: "payout-operations", permission: ["payout.read", "payout.*"] },
+  ];
+  const hasPerm = (p: string | string[]) => {
+    const allowed = new Set(["payout.read"]);
+    return Array.isArray(p) ? p.some((x) => allowed.has(x)) : allowed.has(p);
+  };
+  assert.equal(canAccessRouteView("tenants", routes, hasPerm), true);
+  assert.equal(canAccessRouteView("emergency-controls", routes, hasPerm), false);
+  assert.equal(canAccessRouteView("payout-operations", routes, hasPerm), true);
+});
+

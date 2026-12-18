@@ -20,6 +20,7 @@
 import { useCallback, useMemo, useState } from "react";
 import { useSavedViews } from "@/lib/platform/saved-views";
 import { usePlatform } from "@/lib/platform/platform-context";
+import { can } from "@/lib/platform/permission-engine";
 import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
 import { resolveTermsInString } from "@/lib/platform/terminology";
 import { DataTable, downloadCsv, type Column, type TableState } from "@/components/platform/data-table";
@@ -331,6 +332,9 @@ export function buildTenantClone(source: TenantContext, opts: TenantCloneOptions
 
 export function TenantsPage() {
   const { router, navigate, registerTenant, pushNotification, user, tenant } = usePlatform();
+  const canManageTenants = can("platform.tenants.manage", user);
+  const canBilling = can("platform.billing.*", user);
+  const canSupportAssist = can("platform.support-assist.read", user);
   const { views, saveView, deleteView, renameView, applyView } = useSavedViews("tenants", user?.id ?? "anon");
   const [saveSegmentOpen, setSaveSegmentOpen] = useState(false);
   const tenants = useTenants();
@@ -414,7 +418,7 @@ export function TenantsPage() {
   const attention = useMemo(() => {
     type Item = { key: string; label: string; action: () => void };
     const items: Item[] = [];
-    if (kpi.failed > 0) {
+    if (kpi.failed > 0 && canManageTenants) {
       items.push({
         key: "failed",
         label: `${kpi.failed} provisioning failed`,
@@ -431,7 +435,7 @@ export function TenantsPage() {
         (t.status === "provisioning" || t.status === "provisioning_failed") &&
         !isLiveJob(liveJobFor(t.id)),
     ).length;
-    if (stale > 0) {
+    if (stale > 0 && canManageTenants) {
       items.push({
         key: "stale",
         label: `${stale} stuck without a running saga`,
@@ -659,55 +663,64 @@ export function TenantsPage() {
           <DropdownMenuLabel className="truncate text-xs">{t.name}</DropdownMenuLabel>
           <DropdownMenuSeparator />
           <DropdownMenuItem onClick={() => navigate("tenant-detail", { id: t.id })}>
-            Open detail
-          </DropdownMenuItem>
-          {/* P1-d (go-live report) — the natural moment to go live is
-              a non-active firm sitting on the roster; lands on the
-              wizard with `?tenant=<id>` preselecting this tenant. */}
-          {t.status !== "active" && (
-            <DropdownMenuItem onClick={() => navigate("go-live-wizard", { tenant: t.id })}>
-              Go live…
-            </DropdownMenuItem>
-          )}
-          <DropdownMenuItem onClick={() => navigate("tenant-view-as", { tenantId: t.id })}>
-            View-As…
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => navigate("tenant-sessions", { tenant: t.id })}>
-            Sessions
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => navigate("platform-billing", { tenant: t.id })}>
-            Invoices
+            Open tenant overview
           </DropdownMenuItem>
           <DropdownMenuItem onClick={() => navigate("tenant-health", { tenant: t.id })}>
-            Health
+            Health &amp; diagnostics
           </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => navigate("tenant-risk", { tenant: t.id })}>
-            Risk & capital limits
+          <DropdownMenuItem onClick={() => navigate("tenant-view-as", { tenantId: t.id })}>
+            Read-only View-As…
           </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => navigate("tenant-branding", { tenant: t.id })}>
-            Domain & branding
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => navigate("tenant-contracts", { tenant: t.id })}>
-            Contracts & quotas
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => navigate("provisioning-saga")}>
-            Provisioning queue
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          {t.status === "suspended" ? (
-            <DropdownMenuItem onClick={() => activateTenants([t.id])}>Activate</DropdownMenuItem>
-          ) : (
-            <DropdownMenuItem
-              className="text-destructive focus:text-destructive"
-              onClick={() => setSuspendTarget(t)}
-            >
-              Suspend…
+          {canBilling ? (
+            <DropdownMenuItem onClick={() => navigate("platform-billing", { tenant: t.id })}>
+              Billing &amp; invoices
             </DropdownMenuItem>
-          )}
-          <DropdownMenuItem onClick={() => openClone(t)}>Clone…</DropdownMenuItem>
-          <DropdownMenuItem onClick={() => navigate("tenant-offboarding", { tenant: t.id })}>
-            Offboard…
-          </DropdownMenuItem>
+          ) : null}
+          {canManageTenants || canBilling ? (
+            <DropdownMenuItem onClick={() => navigate("tenant-contracts", { tenant: t.id })}>
+              Contracts &amp; quotas
+            </DropdownMenuItem>
+          ) : null}
+          {canManageTenants ? (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuLabel className="text-[11px] font-normal text-muted-foreground">
+                Operations &amp; Setup
+              </DropdownMenuLabel>
+              {t.status !== "active" ? (
+                <DropdownMenuItem onClick={() => navigate("go-live-wizard", { tenant: t.id })}>
+                  Launch Go-Live Wizard…
+                </DropdownMenuItem>
+              ) : null}
+              <DropdownMenuItem onClick={() => navigate("tenant-sessions", { tenant: t.id })}>
+                Active sessions
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => navigate("tenant-risk", { tenant: t.id })}>
+                Risk &amp; capital limits
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => navigate("tenant-branding", { tenant: t.id })}>
+                Domain &amp; branding
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => navigate("provisioning-saga")}>
+                Provisioning queue
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              {t.status === "suspended" ? (
+                <DropdownMenuItem onClick={() => activateTenants([t.id])}>Activate tenant</DropdownMenuItem>
+              ) : (
+                <DropdownMenuItem
+                  className="text-destructive focus:text-destructive"
+                  onClick={() => setSuspendTarget(t)}
+                >
+                  Suspend tenant…
+                </DropdownMenuItem>
+              )}
+              <DropdownMenuItem onClick={() => openClone(t)}>Clone configuration…</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => navigate("tenant-offboarding", { tenant: t.id })}>
+                Offboard tenant…
+              </DropdownMenuItem>
+            </>
+          ) : null}
         </DropdownMenuContent>
       </DropdownMenu>
     </div>
@@ -951,9 +964,11 @@ export function TenantsPage() {
       ? `No tenant matches the ${activeFilterCount} active filter${activeFilterCount === 1 ? "" : "s"}.`
       : "No tenant matches the current search.";
   const emptyAction = rosterEmpty ? (
-    <Button size="sm" onClick={() => navigate("create-tenant")}>
-      <Plus className="mr-1 h-4 w-4" /> Create tenant
-    </Button>
+    canManageTenants ? (
+      <Button size="sm" onClick={() => navigate("create-tenant")}>
+        <Plus className="mr-1 h-4 w-4" /> Create tenant
+      </Button>
+    ) : undefined
   ) : (
     <Button size="sm" variant="outline" onClick={clearFilters}>
       Clear filters
@@ -1190,22 +1205,26 @@ export function TenantsPage() {
       <span className="text-sm font-medium text-foreground">
         {selected.size} selected
       </span>
-      <Button
-        size="sm"
-        variant="outline"
-        className="h-7 gap-1 text-xs"
-        onClick={() => setBulkSuspendOpen(true)}
-      >
-        <Pause className="h-3 w-3" /> Suspend
-      </Button>
-      <Button
-        size="sm"
-        variant="outline"
-        className="h-7 gap-1 text-xs"
-        onClick={() => activateTenants([...selected])}
-      >
-        <Play className="h-3 w-3" /> Activate
-      </Button>
+      {canManageTenants ? (
+        <>
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-7 gap-1 text-xs"
+            onClick={() => setBulkSuspendOpen(true)}
+          >
+            <Pause className="h-3 w-3" /> Suspend
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-7 gap-1 text-xs"
+            onClick={() => activateTenants([...selected])}
+          >
+            <Play className="h-3 w-3" /> Activate
+          </Button>
+        </>
+      ) : null}
       <Button size="sm" variant="ghost" className="h-7 gap-1 text-xs" onClick={exportSelected}>
         <Download className="h-3 w-3" /> Export selected
       </Button>
@@ -1215,14 +1234,21 @@ export function TenantsPage() {
     </div>
   );
 
-  const fleetViews: [string, string][] = [
-    ["Lifecycle", "tenant-lifecycle"],
-    ["Health", "tenant-health"],
-    ["Sessions", "tenant-sessions"],
-    ["View-As", "tenant-view-as"],
-    ["Offboarding", "tenant-offboarding"],
-    ["Benchmarking", "tenant-benchmarking"],
-  ];
+  const fleetViews: [string, string][] = canManageTenants
+    ? [
+        ["Lifecycle", "tenant-lifecycle"],
+        ["Health", "tenant-health"],
+        ["Sessions", "tenant-sessions"],
+        ["View-As", "tenant-view-as"],
+        ["Offboarding", "tenant-offboarding"],
+        ["Benchmarking", "tenant-benchmarking"],
+      ]
+    : [
+        ["Health", "tenant-health"],
+        ["View-As", "tenant-view-as"],
+        ...(canBilling ? ([["Billing & Invoices", "platform-billing"], ["Contracts", "tenant-contracts"]] as [string, string][]) : []),
+        ...(canSupportAssist ? ([["Support Assist", "support-assist"]] as [string, string][]) : []),
+      ];
 
   return (
     <Page>
@@ -1235,14 +1261,24 @@ export function TenantsPage() {
         }
         icon={Building2}
         actions={
-          <>
-            <Button size="sm" variant="outline" onClick={() => navigate("tenant-lifecycle")}>
-              <Activity className="mr-1 h-4 w-4" /> Lifecycle
+          canManageTenants ? (
+            <>
+              <Button size="sm" variant="outline" onClick={() => navigate("tenant-lifecycle")}>
+                <Activity className="mr-1.5 h-4 w-4" /> Lifecycle
+              </Button>
+              <Button size="sm" onClick={() => navigate("create-tenant")}>
+                <Plus className="mr-1.5 h-4 w-4" /> Create Tenant
+              </Button>
+            </>
+          ) : canBilling ? (
+            <Button size="sm" variant="outline" onClick={() => navigate("platform-billing")}>
+              <DollarSign className="mr-1.5 h-4 w-4" /> Billing &amp; Invoices
             </Button>
-            <Button size="sm" onClick={() => navigate("create-tenant")}>
-              <Plus className="mr-1 h-4 w-4" /> Create tenant
+          ) : canSupportAssist ? (
+            <Button size="sm" variant="outline" onClick={() => navigate("support-assist")}>
+              <Activity className="mr-1.5 h-4 w-4" /> Support Assist
             </Button>
-          </>
+          ) : undefined
         }
       />
       <PageContent>

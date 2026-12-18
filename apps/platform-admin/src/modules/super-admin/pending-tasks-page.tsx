@@ -1,12 +1,21 @@
 "use client";
 
 /**
- * Pending Tasks — platform-admin
- * View, filter, create, act on, and review operational tasks across the platform.
+ * Pending Tasks — role-aware operational inbox for Platform Admin.
+ *
+ * Scopes tasks to the signed-in role by default (with a 1-click toggle to view
+ * all platform tasks) and verifies route permissions before rendering "Act" so
+ * sub-roles never hit dead-end Forbidden screens.
  */
 
 import { useMemo, useState } from "react";
 import { usePlatform } from "@/lib/platform/platform-context";
+import { can } from "@/lib/platform/permission-engine";
+import {
+  getRoleTaskCategories,
+  getRoleWorkspaceProfile,
+  resolvePlatformRoleId,
+} from "@/lib/platform/role-workspace";
 import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
 import { StatusBadge } from "@/components/platform/status";
 import { Card, CardContent } from "@/components/ui/card";
@@ -53,6 +62,7 @@ import {
   Search,
   ArrowRight,
   CheckCheck,
+  Lock,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -64,17 +74,33 @@ const categoryIcons: Record<TaskCategory, React.ReactElement> = {
   operations: <Zap className="h-4 w-4 text-sky-600 dark:text-sky-400" />,
 };
 
-const ROUTE_OPTIONS: Array<{ value: string; label: string }> = [
-  { value: "platform-billing", label: "Billing & Invoices" },
-  { value: "approval-center", label: "Approval Center" },
+const ROUTE_OPTIONS: Array<{ value: string; label: string; permission?: string | string[] }> = [
+  { value: "platform-operations", label: "Operations Home", permission: "platform.operations.read" },
+  { value: "platform-billing", label: "Billing & Invoices", permission: "platform.billing.*" },
+  { value: "approval-center", label: "Approval Center", permission: "platform.approvals.read" },
   { value: "security-overview", label: "Security Overview" },
-  { value: "incident-center", label: "Incident Center" },
-  { value: "cross-tenant-queues", label: "Cross-Tenant Queues" },
-  { value: "payout-operations", label: "Payout Operations" },
-  { value: "feature-flags", label: "Feature Flags" },
-  { value: "backups-dr", label: "Backups & DR" },
-  { value: "module-catalog", label: "Service Catalog" },
+  { value: "incident-center", label: "Incident Center", permission: "platform.incidents.read" },
+  { value: "cross-tenant-queues", label: "Cross-Tenant Queues", permission: "platform.queues.read" },
+  { value: "payout-operations", label: "Payout Operations", permission: ["payout.read", "payout.*"] },
+  { value: "feature-flags", label: "Feature Flags", permission: "*" },
+  { value: "backups-dr", label: "Backups & DR", permission: "*" },
+  { value: "module-catalog", label: "Service Catalog", permission: "*" },
 ];
+
+const ROUTE_PERMISSION_MAP: Record<string, string | string[]> = {
+  "platform-operations": "platform.operations.read",
+  "approval-center": "platform.approvals.read",
+  "incident-center": "platform.incidents.read",
+  "payout-operations": ["payout.read", "payout.*"],
+  "emergency-controls": "platform.emergency.manage",
+  "jobs-dashboard": "platform.jobs.read",
+  "system-health": "platform.system-health.read",
+  "cross-tenant-queues": "platform.queues.read",
+  "platform-billing": "platform.billing.*",
+  "feature-flags": "*",
+  "backups-dr": "*",
+  "module-catalog": "*",
+};
 
 const priorityTone = (p: TaskPriority) =>
   p === "urgent" ? "danger" : p === "high" ? "warning" : p === "medium" ? "info" : "muted";
@@ -86,14 +112,28 @@ export function PendingTasksPage() {
   const { navigate, user } = usePlatform();
   usePendingTasksVersion();
 
+  const roleId = resolvePlatformRoleId(user);
+  const roleProfile = getRoleWorkspaceProfile(user);
+  const ownedCategories = getRoleTaskCategories(roleId);
+  const isReadOnlyRole = roleProfile.accessLevel === "Read-only review";
+
+  const canOpenTaskRoute = (targetRoute: string): boolean => {
+    const req = ROUTE_PERMISSION_MAP[targetRoute];
+    if (!req) return true;
+    return can(req, user);
+  };
+
+  const permittedRouteOptions = useMemo(
+    () => ROUTE_OPTIONS.filter((opt) => !opt.permission || can(opt.permission, user)),
+    [user],
+  );
+
   const allTasks = listAllTasks();
   const openTasks = listOpenTasks();
-  const reviewedCount = allTasks.filter((t) => t.status === "reviewed").length;
-  const urgentHighCount = openTasks.filter(
-    (t) => t.priority === "urgent" || t.priority === "high",
-  ).length;
-  const inProgressCount = openTasks.filter((t) => t.status === "in-progress").length;
 
+  const [scopeMode, setScopeMode] = useState<"role" | "all">(
+    ownedCategories ? "role" : "all",
+  );
   const [query, setQuery] = useState("");
   const [categoryFilter, setCategoryFilter] = useState<"all" | TaskCategory>("all");
   const [viewMode, setViewMode] = useState<"open" | "all">("open");
@@ -101,15 +141,35 @@ export function PendingTasksPage() {
   const [createOpen, setCreateOpen] = useState(false);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
-  const [category, setCategory] = useState<TaskCategory>("operations");
+  const [category, setCategory] = useState<TaskCategory>(
+    ownedCategories?.[0] ?? "operations",
+  );
   const [priority, setPriority] = useState<TaskPriority>("high");
-  const [route, setRoute] = useState("platform-operations");
+  const [route, setRoute] = useState(
+    permittedRouteOptions[0]?.value ?? "super-overview",
+  );
   const [dueDate, setDueDate] = useState(() =>
     new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10),
   );
 
+  const scopedAllTasks = useMemo(() => {
+    if (!ownedCategories || scopeMode === "all") return allTasks;
+    return allTasks.filter((t) => ownedCategories.includes(t.category));
+  }, [allTasks, ownedCategories, scopeMode]);
+
+  const scopedOpenTasks = useMemo(
+    () => scopedAllTasks.filter((t) => t.status !== "reviewed"),
+    [scopedAllTasks],
+  );
+
+  const reviewedCount = scopedAllTasks.filter((t) => t.status === "reviewed").length;
+  const urgentHighCount = scopedOpenTasks.filter(
+    (t) => t.priority === "urgent" || t.priority === "high",
+  ).length;
+  const inProgressCount = scopedOpenTasks.filter((t) => t.status === "in-progress").length;
+
   const visibleTasks = useMemo(() => {
-    const base = viewMode === "open" ? openTasks : allTasks;
+    const base = viewMode === "open" ? scopedOpenTasks : scopedAllTasks;
     const q = query.trim().toLowerCase();
     return base.filter((t) => {
       if (categoryFilter !== "all" && t.category !== categoryFilter) return false;
@@ -121,7 +181,7 @@ export function PendingTasksPage() {
         t.priority.toLowerCase().includes(q)
       );
     });
-  }, [allTasks, categoryFilter, openTasks, query, viewMode]);
+  }, [scopedAllTasks, scopedOpenTasks, categoryFilter, query, viewMode]);
 
   const handleTakeAction = (task: PendingTask) => {
     startTask(task.id, user.name);
@@ -174,38 +234,44 @@ export function PendingTasksPage() {
     <Page>
       <PageHeader
         title="Pending Tasks"
-        description="Triage, queue, and resolve operational follow-ups across platform workspaces."
+        description={
+          ownedCategories && scopeMode === "role"
+            ? `Operational follow-ups matched to ${roleProfile.title}. Switch to All Platform to inspect other teams.`
+            : "Triage, queue, and resolve operational follow-ups across platform workspaces."
+        }
         icon={AlertTriangle}
         actions={
-          <>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={handleReviewAll}
-              disabled={openTasks.length === 0}
-              className="h-8 gap-1.5 text-xs"
-            >
-              <CheckCheck className="h-3.5 w-3.5" />
-              Mark all reviewed
-            </Button>
-            <Button
-              size="sm"
-              onClick={() => setCreateOpen(true)}
-              className="h-8 gap-1.5 text-xs"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              New task
-            </Button>
-          </>
+          !isReadOnlyRole ? (
+            <>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={handleReviewAll}
+                disabled={openTasks.length === 0}
+                className="h-8 gap-1.5 text-xs"
+              >
+                <CheckCheck className="h-3.5 w-3.5" />
+                Mark all reviewed
+              </Button>
+              <Button
+                size="sm"
+                onClick={() => setCreateOpen(true)}
+                className="h-8 gap-1.5 text-xs"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                New task
+              </Button>
+            </>
+          ) : undefined
         }
       />
       <PageContent>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <MetricCard
             label="Open Tasks"
-            value={openTasks.length}
+            value={scopedOpenTasks.length}
             icon={AlertTriangle}
-            tone={openTasks.length > 0 ? "warning" : "positive"}
+            tone={scopedOpenTasks.length > 0 ? "warning" : "positive"}
             onClick={() => setViewMode("open")}
           />
           <MetricCard
@@ -252,31 +318,62 @@ export function PendingTasksPage() {
             </div>
           </div>
 
-          <div className="flex items-center gap-1 self-start rounded-md border bg-muted/40 p-0.5 text-xs">
-            <button
-              type="button"
-              onClick={() => setViewMode("open")}
-              className={cn(
-                "rounded px-2.5 py-1 transition-colors",
-                viewMode === "open"
-                  ? "bg-background font-medium text-foreground shadow-xs"
-                  : "text-muted-foreground hover:text-foreground",
-              )}
-            >
-              Open ({openTasks.length})
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode("all")}
-              className={cn(
-                "rounded px-2.5 py-1 transition-colors",
-                viewMode === "all"
-                  ? "bg-background font-medium text-foreground shadow-xs"
-                  : "text-muted-foreground hover:text-foreground",
-              )}
-            >
-              All ({allTasks.length})
-            </button>
+          <div className="flex flex-wrap items-center gap-2 self-start">
+            {ownedCategories ? (
+              <div className="flex items-center gap-1 rounded-md border bg-muted/40 p-0.5 text-xs">
+                <button
+                  type="button"
+                  onClick={() => setScopeMode("role")}
+                  className={cn(
+                    "rounded px-2.5 py-1 transition-colors",
+                    scopeMode === "role"
+                      ? "bg-background font-medium text-foreground shadow-xs"
+                      : "text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  My Role
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setScopeMode("all")}
+                  className={cn(
+                    "rounded px-2.5 py-1 transition-colors",
+                    scopeMode === "all"
+                      ? "bg-background font-medium text-foreground shadow-xs"
+                      : "text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  All Platform
+                </button>
+              </div>
+            ) : null}
+
+            <div className="flex items-center gap-1 rounded-md border bg-muted/40 p-0.5 text-xs">
+              <button
+                type="button"
+                onClick={() => setViewMode("open")}
+                className={cn(
+                  "rounded px-2.5 py-1 transition-colors tabular-nums",
+                  viewMode === "open"
+                    ? "bg-background font-medium text-foreground shadow-xs"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                Open ({scopedOpenTasks.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode("all")}
+                className={cn(
+                  "rounded px-2.5 py-1 transition-colors tabular-nums",
+                  viewMode === "all"
+                    ? "bg-background font-medium text-foreground shadow-xs"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                All ({scopedAllTasks.length})
+              </button>
+            </div>
           </div>
         </div>
 
@@ -285,16 +382,25 @@ export function PendingTasksPage() {
             <CardContent className="py-12 text-center">
               <CheckCircle2 className="mx-auto mb-3 h-10 w-10 text-emerald-600/70" />
               <p className="text-sm font-medium text-foreground">
-                {openTasks.length === 0 && viewMode === "open"
-                  ? "Operations inbox is clear"
+                {scopedOpenTasks.length === 0 && viewMode === "open"
+                  ? scopeMode === "role" && ownedCategories
+                    ? `No open tasks for ${roleProfile.title}`
+                    : "Operations inbox is clear"
                   : "No tasks match the current filter"}
               </p>
               <p className="mt-1 text-xs text-muted-foreground">
-                {openTasks.length === 0 && viewMode === "open"
-                  ? "All pending tasks have been reviewed or completed."
+                {scopedOpenTasks.length === 0 && viewMode === "open"
+                  ? scopeMode === "role" && ownedCategories
+                    ? "Switch to All Platform to inspect tasks owned by other teams."
+                    : "All pending tasks have been reviewed or completed."
                   : "Try clearing search or switching to All tasks."}
               </p>
               <div className="mt-4 flex justify-center gap-2">
+                {ownedCategories && scopeMode === "role" ? (
+                  <Button size="sm" variant="outline" onClick={() => setScopeMode("all")}>
+                    Show all platform tasks
+                  </Button>
+                ) : null}
                 {query || categoryFilter !== "all" ? (
                   <Button
                     size="sm"
@@ -319,6 +425,7 @@ export function PendingTasksPage() {
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {visibleTasks.map((task) => {
               const isReviewed = task.status === "reviewed";
+              const routeAccessible = canOpenTaskRoute(task.route);
               return (
                 <Card
                   key={task.id}
@@ -352,25 +459,40 @@ export function PendingTasksPage() {
                       <StatusBadge tone={statusTone(task.status)}>{task.status}</StatusBadge>
                     </div>
                     {!isReviewed ? (
-                      <div className="flex items-center gap-1">
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground"
-                          onClick={() => handleReviewSingle(task)}
-                          title="Mark reviewed"
-                        >
-                          <CheckCircle2 className="h-3.5 w-3.5" />
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          className="h-7 gap-1 px-2.5 text-xs"
-                          onClick={() => handleTakeAction(task)}
-                        >
-                          Act <ArrowRight className="h-3 w-3" />
-                        </Button>
-                      </div>
+                      isReadOnlyRole ? (
+                        <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
+                          <Lock className="h-3 w-3" /> Read-only
+                        </span>
+                      ) : (
+                        <div className="flex items-center gap-1">
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground"
+                            onClick={() => handleReviewSingle(task)}
+                            title="Mark reviewed"
+                          >
+                            <CheckCircle2 className="h-3.5 w-3.5" />
+                          </Button>
+                          {routeAccessible ? (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="h-7 gap-1 px-2.5 text-xs"
+                              onClick={() => handleTakeAction(task)}
+                            >
+                              Act <ArrowRight className="h-3 w-3" />
+                            </Button>
+                          ) : (
+                            <span
+                              className="inline-flex items-center gap-1 rounded border px-2 py-1 text-[11px] text-muted-foreground"
+                              title="This task links to a workspace outside your role's permissions"
+                            >
+                              <Lock className="h-3 w-3" /> Other role
+                            </span>
+                          )}
+                        </div>
+                      )
                     ) : (
                       <span className="text-xs text-emerald-700 dark:text-emerald-400">Cleared</span>
                     )}
@@ -451,7 +573,7 @@ export function PendingTasksPage() {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {ROUTE_OPTIONS.map((opt) => (
+                    {permittedRouteOptions.map((opt) => (
                       <SelectItem key={opt.value} value={opt.value}>
                         {opt.label}
                       </SelectItem>

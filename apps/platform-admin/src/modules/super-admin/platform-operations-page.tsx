@@ -1,29 +1,21 @@
 "use client";
 
 /**
- * Platform Operations Home — the main Platform Admin dashboard.
+ * Platform Operations Home — real-time operational console.
  *
- * Research item #3. This is NOT a generic analytics dashboard — it's an
- * operational console with:
- *   - Platform service health from the one shared catalog in
- *     `lib/platform/operations-signals.ts` (also rendered by System Health)
- *   - Operational signals derived from the owning stores (failed jobs from
- *     the jobs store, provider degradation from the provider catalog)
- *   - Tenant overview (active / suspended counts)
- *   - Infrastructure facts from the shared `PLATFORM_FACTS` (version,
- *     deployment age, backup age, RPO) so no page holds a private copy
- *   - Attention Center (derived + severity-ranked from the upstream stores)
- *
- * Every attention item links directly to the workspace that can resolve it.
+ * Focuses on live infrastructure health, operational signals, cross-tenant
+ * queues, and severity-ranked attention items — cleanly tailored so both
+ * Super Admin and Tenant Operator only see interactive actions they are
+ * permitted to open (zero dead-end Forbidden clicks).
  */
 
 import { useMemo, useState } from "react";
 import { usePlatform } from "@/lib/platform/platform-context";
+import { can } from "@/lib/platform/permission-engine";
 import { useAsyncMock, mockAsync } from "@/lib/platform/async-mock";
 import { PageAsyncBoundary } from "@/components/platform/guards";
 import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -63,12 +55,13 @@ import {
   AlertTriangle,
   CheckCircle2,
   XCircle,
-  Clock,
   Cpu,
   HardDrive,
   GitBranch,
   ArrowRight,
   Bell,
+  RefreshCw,
+  Lock,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { ComponentType } from "react";
@@ -92,10 +85,16 @@ const serviceIcon: Record<string, ComponentType<{ className?: string }>> = {
   cdn: Globe,
 };
 
-const statusWord: Record<PlatformService["status"], string> = {
-  operational: "OK",
-  degraded: "DEGRADED",
-  down: "DOWN",
+const statusLabel: Record<PlatformService["status"], string> = {
+  operational: "Operational",
+  degraded: "Degraded",
+  down: "Down",
+};
+
+const statusTone: Record<PlatformService["status"], "success" | "warning" | "danger"> = {
+  operational: "success",
+  degraded: "warning",
+  down: "danger",
 };
 
 const severityTone = (s: AttentionItem["severity"]) =>
@@ -109,32 +108,63 @@ const severityIcon: Record<AttentionItem["severity"], ComponentType<{ className?
 
 const HOUR_MS = 3_600_000;
 
+/** Route permission gate matching super-admin-module.ts so sub-roles never hit dead-end links. */
+const VIEW_REQUIRED_PERMISSION: Record<string, string | string[]> = {
+  "approval-center": "platform.approvals.read",
+  "emergency-controls": "platform.emergency.manage",
+  "incident-center": "platform.incidents.read",
+  "jobs-dashboard": "platform.jobs.read",
+  "system-health": "platform.system-health.read",
+  "payout-operations": ["payout.read", "payout.*"],
+};
+
 export function PlatformOperationsPage() {
-  // Async seam (frontend-first): hydrate via the mock layer so the
-  // loading skeleton + error/retry states are exercised; store-driven
-  // state below stays authoritative once loaded.
   const {
     data: hydrated,
     loading,
     error,
     retry,
   } = useAsyncMock(() => mockAsync(() => true, { delayMs: 400 }), []);
-  const { navigate } = usePlatform();
+  const { navigate, user } = usePlatform();
   const firmTenants = useTenants().filter((t) => t.id !== "platform");
+
+  const canOpenView = (viewId: string): boolean => {
+    const req = VIEW_REQUIRED_PERMISSION[viewId];
+    if (!req) return true;
+    return can(req, user);
+  };
+
+  const canEmergency = can("platform.emergency.manage", user);
+  const canSystemHealth = can("platform.system-health.read", user);
+  const canIncidents = can("platform.incidents.read", user);
+  const canFullInfra = can("*", user);
 
   const activeTenants = firmTenants.filter((t) => t.status === "active").length;
   const suspendedTenants = firmTenants.filter((t) => t.status === "suspended").length;
-  const pendingPayoutsAll = firmTenants.reduce((s, t) => s + getTenantPayouts(t.id).filter((p) => p.status === "pending").length, 0);
-  const pendingKycAll = firmTenants.reduce((s, t) => s + getTenantKyc(t.id).filter((k) => k.status === "pending" || k.status === "review").length, 0);
-  const openBreachesAll = firmTenants.reduce((s, t) => s + getTenantBreaches(t.id).filter((b) => b.status === "open").length, 0);
-  const openTicketsAll = firmTenants.reduce((s, t) => s + getTenantTickets(t.id).filter((tk) => tk.status === "open").length, 0);
+  const pendingPayoutsAll = firmTenants.reduce(
+    (s, t) => s + getTenantPayouts(t.id).filter((p) => p.status === "pending").length,
+    0,
+  );
+  const pendingKycAll = firmTenants.reduce(
+    (s, t) => s + getTenantKyc(t.id).filter((k) => k.status === "pending" || k.status === "review").length,
+    0,
+  );
+  const openBreachesAll = firmTenants.reduce(
+    (s, t) => s + getTenantBreaches(t.id).filter((b) => b.status === "open").length,
+    0,
+  );
+  const openTicketsAll = firmTenants.reduce(
+    (s, t) => s + getTenantTickets(t.id).filter((tk) => tk.status === "open").length,
+    0,
+  );
 
   const operationalCount = PLATFORM_SERVICES.filter((s) => s.status === "operational").length;
   const degradedCount = PLATFORM_SERVICES.filter((s) => s.status === "degraded").length;
   const downCount = PLATFORM_SERVICES.filter((s) => s.status === "down").length;
+  const issueServiceCount = degradedCount + downCount;
 
-  // Degraded-first ordering so an operator sees what's broken without
-  // eyeballing the grid (P2-4).
+  const [serviceFilter, setServiceFilter] = useState<"all" | "issues" | "operational">("all");
+
   const sortedServices = useMemo(
     () =>
       [...PLATFORM_SERVICES].sort((a, b) => {
@@ -145,7 +175,16 @@ export function PlatformOperationsPage() {
     [],
   );
 
-  // Upstream store reads — attention is derived from these, never hardcoded.
+  const visibleServices = useMemo(() => {
+    if (serviceFilter === "issues") {
+      return sortedServices.filter((s) => s.status !== "operational");
+    }
+    if (serviceFilter === "operational") {
+      return sortedServices.filter((s) => s.status === "operational");
+    }
+    return sortedServices;
+  }, [sortedServices, serviceFilter]);
+
   const jobOverrides = useJobOverrides();
   const jobs = effectiveJobs(jobOverrides);
   const incidents = readIncidents();
@@ -160,10 +199,15 @@ export function PlatformOperationsPage() {
   };
 
   const consoleStore = useConsoleStore();
-  const emergencyControls: ControlKey[] = ['platform_halt', 'relay_pause', 'maintenance_mode', 'flag_kill_switches'];
-  const activeEmergencyControlKeys = emergencyControls.filter(controlKey => {
+  const emergencyControls: ControlKey[] = [
+    "platform_halt",
+    "relay_pause",
+    "maintenance_mode",
+    "flag_kill_switches",
+  ];
+  const activeEmergencyControlKeys = emergencyControls.filter((controlKey) => {
     const state = consoleStore.controls[controlKey];
-    return state === 'pending_approval' || state === 'engaged';
+    return state === "pending_approval" || state === "engaged";
   });
 
   const attentionItems: AttentionItem[] = useMemo(() => {
@@ -174,80 +218,110 @@ export function PlatformOperationsPage() {
       queueCounts,
       facts: PLATFORM_FACTS,
     });
-    // Pending approvals are a real operator obligation, routed to their
-    // workspace when any exist.
     if (pendingApprovalCount > 0) {
       derived.unshift({
         id: "pending-approvals",
         severity: "warning",
         title: `${pendingApprovalCount} approval${pendingApprovalCount > 1 ? "s" : ""} awaiting a second operator`,
-        detail: "Two-operator actions expire after the 10-minute window.",
+        detail: "Two-operator actions expire after the 10-minute review window.",
         cta: "Open approval center",
         navigateTo: "approval-center",
         navigateParams: {},
       });
     }
-    // Emergency controls attention items (R0 attention rule)
-    activeEmergencyControlKeys.forEach(controlKey => {
+    activeEmergencyControlKeys.forEach((controlKey) => {
       const controlState = consoleStore.controls[controlKey];
       const controlName = formatControlKeyLabel(controlKey);
-      
+
       derived.unshift({
         id: `emergency-${controlKey}`,
         severity: controlState === "pending_approval" ? "warning" : "critical",
         title: `${controlName} ${controlState === "pending_approval" ? "pending approval" : "engaged"}`,
-        detail: `Control "${controlName}" is ${controlState === "pending_approval" ? "pending two-operator approval" : "currently engaged"}`,
+        detail: `Emergency guardrail "${controlName}" is ${
+          controlState === "pending_approval" ? "pending two-operator approval" : "currently active"
+        }.`,
         cta: "Manage control",
         navigateTo: "emergency-controls",
         navigateParams: {},
       });
     });
-    
-    // Re-sort after the unshift — severity order is the policy (§4.3).
+
     const rank = { critical: 0, warning: 1, info: 2 } as const;
     return derived.sort((a, b) => rank[a.severity] - rank[b.severity]);
-  }, [incidents, jobs, pendingPayoutsAll, pendingKycAll, openBreachesAll, openTicketsAll, pendingApprovalCount, consoleStore.controls, activeEmergencyControlKeys]);
+  }, [
+    incidents,
+    jobs,
+    pendingPayoutsAll,
+    pendingKycAll,
+    openBreachesAll,
+    openTicketsAll,
+    pendingApprovalCount,
+    consoleStore.controls,
+    activeEmergencyControlKeys,
+  ]);
 
-  // Operational signals — each row declares its owning store; no row
-  // without a data source + threshold may exist here (AGENTS §67).
   const failedJobs = jobs.filter((j) => j.status === "failed");
   const failedJobFailures = failedJobs.reduce((s, j) => s + j.failureCount, 0);
-  const degradedServices = PLATFORM_SERVICES.filter((s) => s.status !== "operational").length;
 
   const signals: {
     label: string;
+    detail: string;
     value: string;
-    tone: "positive" | "warning" | "negative";
+    tone: "success" | "warning" | "danger";
     navigateTo: string;
     navigateParams?: Record<string, string>;
   }[] = [
     {
-      label: "Failed jobs",
-      value: failedJobs.length > 0 ? `${failedJobs.length} job (${failedJobFailures} failures)` : "0 jobs",
-      tone: failedJobs.length > 0 ? "warning" : "positive",
+      label: "Failed background jobs",
+      detail: failedJobs.length > 0 ? "Requires retry or dead-letter inspection" : "All queues processing normally",
+      value: failedJobs.length > 0 ? `${failedJobs.length} job (${failedJobFailures} failures)` : "Healthy",
+      tone: failedJobs.length > 0 ? "warning" : "success",
       navigateTo: "jobs-dashboard",
       navigateParams: failedJobs.length > 0 ? { status: "failed" } : undefined,
     },
     {
       label: "Degraded services",
-      value: `${degradedServices}/${PLATFORM_SERVICES.length}`,
-      tone: degradedServices > 0 ? "warning" : "positive",
+      detail: issueServiceCount > 0 ? "Services above latency or error thresholds" : "All core services nominal",
+      value: `${issueServiceCount} of ${PLATFORM_SERVICES.length}`,
+      tone: downCount > 0 ? "danger" : issueServiceCount > 0 ? "warning" : "success",
       navigateTo: "system-health",
     },
     {
-      label: "Pending approvals",
+      label: "Pending dual-control approvals",
+      detail: pendingApprovalCount > 0 ? "Awaiting second-operator 2FA confirmation" : "No queued escalations",
       value: String(pendingApprovalCount),
-      tone: pendingApprovalCount > 0 ? "warning" : "positive",
+      tone: pendingApprovalCount > 0 ? "warning" : "success",
       navigateTo: "approval-center",
     },
   ];
 
-  // Infrastructure facts from the shared module — formatted at render.
+  const queueRows = [
+    {
+      label: "Pending KYC reviews",
+      count: pendingKycAll,
+      queue: "kyc",
+    },
+    {
+      label: "Pending payouts",
+      count: pendingPayoutsAll,
+      queue: "payouts",
+    },
+    {
+      label: "Open risk breaches",
+      count: openBreachesAll,
+      queue: "risk",
+    },
+    {
+      label: "Open support tickets",
+      count: openTicketsAll,
+      queue: "support",
+    },
+  ];
+
   const deployAgeH = Math.floor((Date.now() - Date.parse(PLATFORM_FACTS.lastDeploymentAt)) / HOUR_MS);
   const backupAgeH = Math.floor((Date.now() - Date.parse(PLATFORM_FACTS.lastBackupAt)) / HOUR_MS);
   const rpoOk = backupAgeH <= PLATFORM_FACTS.rpoWindowHours;
 
-  // Current time for the Live badge
   const [platformTime, setPlatformTime] = useState(new Date());
   const [selectedService, setSelectedService] = useState<PlatformService | null>(null);
 
@@ -255,26 +329,32 @@ export function PlatformOperationsPage() {
     <Page>
       <PageHeader
         title="Operations Home"
-        description="Platform operations console — service health, operational signals, and attention items."
+        description="Live service availability, operational alerts, and cross-tenant backlog status."
         icon={Activity}
         actions={
-          <div className="flex items-center gap-2">
-            <Badge variant="outline" className="gap-1 text-xs">
-              <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400 opacity-75" />
-              <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
-              <span className="text-sm text-slate-600">
-                {platformTime.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
-              </span>
-              <Button size="sm" variant="outline" onClick={() => setPlatformTime(new Date())}>
-                Refresh
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs text-muted-foreground tabular-nums">
+              Snapshot {platformTime.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+            </span>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setPlatformTime(new Date())}
+              aria-label="Refresh operational snapshot"
+            >
+              <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
+              Refresh
+            </Button>
+            {canFullInfra ? (
+              <Button size="sm" variant="outline" onClick={() => navigate("bridge-sync-log")}>
+                <GitBranch className="mr-1.5 h-3.5 w-3.5" /> Bridge Sync
               </Button>
-            </Badge>
-            <Button size="sm" variant="outline" onClick={() => navigate("bridge-sync-log")}>
-              <GitBranch className="mr-1 h-4 w-4" /> Bridge sync
-            </Button>
-            <Button size="sm" variant="outline" onClick={() => navigate("emergency-controls")}>
-              <ShieldCheck className="mr-1 h-4 w-4" /> Emergency
-            </Button>
+            ) : null}
+            {canEmergency ? (
+              <Button size="sm" variant="outline" onClick={() => navigate("emergency-controls")}>
+                <ShieldCheck className="mr-1.5 h-3.5 w-3.5" /> Emergency Controls
+              </Button>
+            ) : null}
           </div>
         }
       />
@@ -286,193 +366,360 @@ export function PlatformOperationsPage() {
           hasData={hydrated !== undefined}
           loadingLabel="Loading operations…"
         >
-        {/* Attention Center — derived items, or an explicit all-clear */}
-        {attentionItems.length > 0 && attentionItems[0].id !== "all-clear" ? (
-          <Card className="border-amber-500/30 bg-amber-50/50 dark:bg-amber-950/20">
-            <CardHeader className="flex flex-row items-center gap-2 pb-2">
-              <AlertTriangle className="h-4 w-4 text-amber-600" />
-              <span className="text-sm font-semibold">{attentionItems.length} item{attentionItems.length === 1 ? "" : "s"} need attention</span>
-            </CardHeader>
-            <CardContent className="space-y-2">
-              {attentionItems.map((item) => {
-                const Icon = severityIcon[item.severity];
-                const tone = severityTone(item.severity);
-                return (
-                  <button
-                    key={item.id}
-                    onClick={() => navigate(item.navigateTo, item.navigateParams)}
-                    className="flex w-full items-center gap-3 rounded-lg border bg-card p-3 text-left transition hover:bg-accent/40"
-                  >
-                    <Icon className={cn(
-                      "h-4 w-4 shrink-0",
-                      tone === "danger" ? "text-rose-600" : tone === "warning" ? "text-amber-600" : "text-slate-500",
-                    )} />
-                    <div className="min-w-0 flex-1">
-                      <p className="text-sm font-medium text-foreground">{item.title}</p>
-                      <p className="truncate text-xs text-muted-foreground">{item.detail}</p>
-                    </div>
-                    <div className="flex shrink-0 items-center gap-2">
-                      <Badge variant="outline" className={cn(
-                        "text-[10px] capitalize",
-                        tone === "danger" ? "border-rose-500/30 text-rose-700 dark:text-rose-400" : "",
-                        tone === "warning" ? "border-amber-500/30 text-amber-700 dark:text-amber-400" : "",
-                      )}>{item.severity}</Badge>
-                      <ArrowRight className="h-3 w-3 text-muted-foreground" />
-                    </div>
-                  </button>
-                );
-              })}
-            </CardContent>
-          </Card>
-        ) : (
-          <Card className="border-emerald-500/30 bg-emerald-50/50 dark:bg-emerald-950/20">
-            <CardHeader className="flex flex-row items-center gap-2 pb-2">
-              <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-              <span className="text-sm font-semibold">All clear</span>
+          {/* Attention Center — derived items, or explicit all-clear */}
+          {attentionItems.length > 0 && attentionItems[0].id !== "all-clear" ? (
+            <Card className="border-amber-500/30 bg-amber-50/40 dark:bg-amber-950/15">
+              <CardHeader className="flex flex-row items-center justify-between gap-2 pb-2">
+                <div className="flex items-center gap-2">
+                  <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+                  <h2 className="text-sm font-semibold text-foreground">
+                    {attentionItems.length} item{attentionItems.length === 1 ? "" : "s"} need attention
+                  </h2>
+                </div>
+                <span className="text-xs text-muted-foreground">
+                  Ranked by severity
+                </span>
+              </CardHeader>
+              <CardContent className="p-0">
+                <div className="divide-y divide-border/70 border-t border-border/70">
+                  {attentionItems.map((item) => {
+                    const Icon = severityIcon[item.severity];
+                    const tone = severityTone(item.severity);
+                    const accessible = canOpenView(item.navigateTo);
+
+                    const content = (
+                      <>
+                        <Icon
+                          className={cn(
+                            "h-4 w-4 shrink-0",
+                            tone === "danger"
+                              ? "text-rose-600 dark:text-rose-400"
+                              : tone === "warning"
+                                ? "text-amber-600 dark:text-amber-400"
+                                : "text-muted-foreground",
+                          )}
+                        />
+                        <div className="min-w-0 flex-1">
+                          <p className="text-sm font-medium text-foreground">{item.title}</p>
+                          <p className="truncate text-xs text-muted-foreground">{item.detail}</p>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-2.5">
+                          <StatusBadge tone={tone} className="capitalize">
+                            {item.severity}
+                          </StatusBadge>
+                          {accessible ? (
+                            <span className="hidden sm:inline-flex items-center gap-1 text-xs font-medium text-foreground">
+                              {item.cta}
+                              <ArrowRight className="h-3.5 w-3.5 text-muted-foreground" />
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+                              <Lock className="h-3 w-3" />
+                              Super Admin / Security
+                            </span>
+                          )}
+                        </div>
+                      </>
+                    );
+
+                    if (!accessible) {
+                      return (
+                        <div
+                          key={item.id}
+                          className="flex w-full items-center gap-3 px-4 py-3 text-left opacity-85"
+                        >
+                          {content}
+                        </div>
+                      );
+                    }
+
+                    return (
+                      <button
+                        type="button"
+                        key={item.id}
+                        onClick={() => navigate(item.navigateTo, item.navigateParams)}
+                        className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-background/70"
+                      >
+                        {content}
+                      </button>
+                    );
+                  })}
+                </div>
+              </CardContent>
+            </Card>
+          ) : (
+            <Card className="border-emerald-500/30 bg-emerald-50/40 dark:bg-emerald-950/15">
+              <CardHeader className="flex flex-row items-center gap-2 pb-1.5">
+                <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                <h2 className="text-sm font-semibold">All clear</h2>
+              </CardHeader>
+              <CardContent>
+                <p className="text-sm text-muted-foreground">
+                  No services, queues, approvals, or backups have breached operational thresholds right now.
+                </p>
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Platform health KPIs */}
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <MetricCard
+              label="Services Operational"
+              value={`${operationalCount}/${PLATFORM_SERVICES.length}`}
+              icon={CheckCircle2}
+              tone={downCount > 0 ? "negative" : degradedCount > 0 ? "warning" : "positive"}
+              onClick={canSystemHealth ? () => navigate("system-health") : undefined}
+            />
+            <MetricCard
+              label="Services With Issues"
+              value={issueServiceCount}
+              icon={AlertTriangle}
+              tone={downCount > 0 ? "negative" : issueServiceCount > 0 ? "warning" : "positive"}
+              onClick={() => setServiceFilter(issueServiceCount > 0 ? "issues" : "all")}
+            />
+            <MetricCard
+              label="Active Tenants"
+              value={activeTenants}
+              icon={Activity}
+              tone="positive"
+              onClick={() => navigate("tenants", { status: "active" })}
+            />
+            <MetricCard
+              label="Suspended Tenants"
+              value={suspendedTenants}
+              icon={XCircle}
+              tone={suspendedTenants > 0 ? "negative" : "positive"}
+              onClick={() => navigate("tenants", { status: "suspended" })}
+            />
+          </div>
+
+          {/* Service health grid with filter */}
+          <Card>
+            <CardHeader className="flex flex-col gap-3 pb-3 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <h2 className="text-sm font-semibold text-foreground">Platform Service Health</h2>
+                <p className="text-xs text-muted-foreground">
+                  Degraded services are pinned first. Select any service to inspect heartbeat and latency.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="flex items-center gap-1 rounded-md border bg-muted/40 p-0.5 text-xs">
+                  {(
+                    [
+                      { id: "all", label: `All (${PLATFORM_SERVICES.length})` },
+                      { id: "issues", label: `Issues (${issueServiceCount})` },
+                      { id: "operational", label: `Healthy (${operationalCount})` },
+                    ] as const
+                  ).map((tab) => (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setServiceFilter(tab.id)}
+                      className={cn(
+                        "rounded px-2.5 py-1 transition-colors",
+                        serviceFilter === tab.id
+                          ? "bg-background font-medium text-foreground shadow-xs"
+                          : "text-muted-foreground hover:text-foreground",
+                      )}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
+                </div>
+                {canSystemHealth ? (
+                  <Button size="sm" variant="ghost" onClick={() => navigate("system-health")}>
+                    System Health <ArrowRight className="ml-1 h-3.5 w-3.5" />
+                  </Button>
+                ) : null}
+              </div>
             </CardHeader>
             <CardContent>
-              <p className="text-sm text-muted-foreground">
-                No payouts, queues, services or backups need attention right now.
-                Attention items appear here when an SLA or health threshold is
-                crossed, and link straight to the workspace that can resolve them.
-              </p>
+              {visibleServices.length === 0 ? (
+                <div className="rounded-md border border-dashed py-8 text-center text-xs text-muted-foreground">
+                  All {PLATFORM_SERVICES.length} platform services are currently operational.
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                  {visibleServices.map((s) => {
+                    const Icon = serviceIcon[s.id] ?? Server;
+                    return (
+                      <button
+                        type="button"
+                        key={s.id}
+                        onClick={() => setSelectedService(s)}
+                        className={cn(
+                          "flex w-full items-center gap-2.5 rounded-md border px-3 py-2.5 text-left transition-colors hover:bg-muted/40",
+                          s.status !== "operational" && "border-amber-500/40 bg-amber-50/30 dark:bg-amber-950/10",
+                        )}
+                        aria-label={`Inspect ${s.name}`}
+                      >
+                        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
+                          <Icon className="h-4 w-4" />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-xs font-medium text-foreground">{s.name}</p>
+                          <p className="text-[11px] text-muted-foreground tabular-nums">
+                            {s.latencyMs !== null ? `${s.latencyMs}ms` : "—"} · {s.lastHeartbeatAt}
+                          </p>
+                        </div>
+                        <StatusBadge tone={statusTone[s.status]} className="shrink-0">
+                          {statusLabel[s.status]}
+                        </StatusBadge>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </CardContent>
           </Card>
-        )}
 
-        {/* Platform health KPIs */}
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <MetricCard label="Services Operational" value={`${operationalCount}/${PLATFORM_SERVICES.length}`} icon={CheckCircle2} tone={downCount > 0 ? "negative" : degradedCount > 0 ? "warning" : "positive"} />
-          <MetricCard label="Degraded Services" value={degradedCount} icon={AlertTriangle} tone={degradedCount > 0 ? "warning" : "positive"} />
-          <MetricCard label="Active Tenants" value={activeTenants} icon={Activity} tone="positive" onClick={() => navigate("tenants", { status: "active" })} />
-          <MetricCard label="Suspended" value={suspendedTenants} icon={XCircle} tone={suspendedTenants > 0 ? "negative" : "positive"} onClick={() => navigate("tenants", { status: "suspended" })} />
-        </div>
+          {/* Operational signals & Cross-tenant queues */}
+          <div className="grid gap-4 lg:grid-cols-2">
+            <Card>
+              <CardHeader className="pb-2">
+                <h2 className="text-sm font-semibold text-foreground">Operational Signals</h2>
+                <p className="text-xs text-muted-foreground">
+                  Live indicators derived from platform jobs, telemetry, and approvals.
+                </p>
+              </CardHeader>
+              <CardContent className="p-0">
+                <div className="divide-y divide-border/70 border-t border-border/70">
+                  {signals.map((s) => {
+                    const accessible = canOpenView(s.navigateTo);
+                    const inner = (
+                      <>
+                        <div className="min-w-0">
+                          <p className="text-xs font-medium text-foreground">{s.label}</p>
+                          <p className="truncate text-[11px] text-muted-foreground">{s.detail}</p>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-2">
+                          <StatusBadge tone={s.tone} className="tabular-nums">
+                            {s.value}
+                          </StatusBadge>
+                          {accessible ? (
+                            <ArrowRight className="h-3.5 w-3.5 text-muted-foreground" />
+                          ) : (
+                            <Lock className="h-3 w-3 text-muted-foreground/70" />
+                          )}
+                        </div>
+                      </>
+                    );
 
-        {/* Service health grid */}
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <span className="text-sm font-medium">Platform service health</span>
-            <Button size="sm" variant="ghost" onClick={() => navigate("system-health")}>
-              View details <ArrowRight className="ml-1 h-3 w-3" />
-            </Button>
-          </CardHeader>
-          <CardContent>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-              {sortedServices.map((s) => {
-                const Icon = serviceIcon[s.id] ?? Server;
-                return (
-                  <button
-                    type="button"
-                    key={s.id}
-                    onClick={() => setSelectedService(s)}
-                    className="flex w-full items-center gap-2 rounded-md border p-2 text-left transition hover:bg-muted/40"
-                    aria-label={`Inspect ${s.name}`}
-                  >
-                    <div className="rounded-md bg-muted p-1.5"><Icon className="h-3.5 w-3.5" /></div>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-xs font-medium">{s.name}</p>
-                      <p className="text-[10px] text-muted-foreground">
-                        {s.latencyMs !== null ? `${s.latencyMs}ms` : "—"} · {s.lastHeartbeatAt}
-                      </p>
-                    </div>
-                    <span className={cn(
-                      "h-2 w-2 shrink-0 rounded-full",
-                      s.status === "operational" ? "bg-emerald-500" : s.status === "degraded" ? "bg-amber-500" : "bg-rose-500",
-                    )} />
-                    <span className={cn(
-                      "text-[9px] font-semibold uppercase tracking-wide",
-                      s.status === "operational" ? "text-emerald-600" : s.status === "degraded" ? "text-amber-600" : "text-rose-600",
-                    )}>{statusWord[s.status]}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </CardContent>
-        </Card>
+                    if (!accessible) {
+                      return (
+                        <div
+                          key={s.label}
+                          className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left"
+                          title="Restricted to Super Admin / Security Officer"
+                        >
+                          {inner}
+                        </div>
+                      );
+                    }
 
-        {/* Operational signals */}
-        <div className="grid gap-4 lg:grid-cols-2">
-          <Card>
-            <CardHeader className="pb-2"><span className="text-sm font-medium">Operational signals</span></CardHeader>
-            <CardContent className="space-y-1.5">
-              {signals.map((s) => (
-                <button
-                  type="button"
-                  key={s.label}
-                  onClick={() => navigate(s.navigateTo, s.navigateParams)}
-                  className="flex w-full items-center justify-between rounded-md px-2 py-1 text-xs transition hover:bg-muted/40"
+                    return (
+                      <button
+                        type="button"
+                        key={s.label}
+                        onClick={() => navigate(s.navigateTo, s.navigateParams)}
+                        className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/40"
+                      >
+                        {inner}
+                      </button>
+                    );
+                  })}
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between pb-2">
+                <div>
+                  <h2 className="text-sm font-semibold text-foreground">Cross-Tenant Queues</h2>
+                  <p className="text-xs text-muted-foreground">
+                    Open operational workload across all active prop firms.
+                  </p>
+                </div>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => navigate("cross-tenant-queues")}
                 >
-                  <span className="text-muted-foreground">{s.label}</span>
-                  <Badge variant="outline" className={cn(
-                    "text-[10px]",
-                    s.tone === "positive" ? "border-emerald-500/30 text-emerald-700 dark:text-emerald-400" : "",
-                    s.tone === "warning" ? "border-amber-500/30 text-amber-700 dark:text-amber-400" : "",
-                    s.tone === "negative" ? "border-rose-500/30 text-rose-700 dark:text-rose-400" : "",
-                  )}>{s.value}</Badge>
-                </button>
-              ))}
-            </CardContent>
-          </Card>
+                  View all <ArrowRight className="ml-1 h-3.5 w-3.5" />
+                </Button>
+              </CardHeader>
+              <CardContent className="p-0">
+                <div className="divide-y divide-border/70 border-t border-border/70">
+                  {queueRows.map((row) => (
+                    <button
+                      type="button"
+                      key={row.queue}
+                      onClick={() => navigate("cross-tenant-queues", { queue: row.queue })}
+                      className="flex w-full items-center justify-between px-4 py-3 text-left text-xs transition-colors hover:bg-muted/40"
+                    >
+                      <span className="font-medium text-foreground">{row.label}</span>
+                      <span className="inline-flex items-center gap-2 font-mono text-xs font-semibold tabular-nums text-foreground">
+                        {row.count}
+                        <ArrowRight className="h-3.5 w-3.5 text-muted-foreground" />
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          </div>
 
+          {/* Infrastructure facts — hairline divided strip instead of nested boxes */}
           <Card>
-            <CardHeader className="pb-2"><span className="text-sm font-medium">Cross-tenant queues</span></CardHeader>
-            <CardContent className="space-y-2">
-              <div className="flex items-center justify-between text-xs">
-                <span className="text-muted-foreground">Pending KYC reviews</span>
-                <button onClick={() => navigate("cross-tenant-queues", { queue: "kyc" })} className="font-medium text-foreground hover:underline">{pendingKycAll}</button>
+            <CardHeader className="flex flex-row items-center justify-between pb-3">
+              <div>
+                <h2 className="text-sm font-semibold text-foreground">Release &amp; Recovery Posture</h2>
+                <p className="text-xs text-muted-foreground">
+                  Active platform build version and latest verified backup checkpoint.
+                </p>
               </div>
-              <div className="flex items-center justify-between text-xs">
-                <span className="text-muted-foreground">Pending payouts</span>
-                <button onClick={() => navigate("cross-tenant-queues", { queue: "payouts" })} className="font-medium text-foreground hover:underline">{pendingPayoutsAll}</button>
-              </div>
-              <div className="flex items-center justify-between text-xs">
-                <span className="text-muted-foreground">Open breaches</span>
-                <button onClick={() => navigate("cross-tenant-queues", { queue: "risk" })} className="font-medium text-foreground hover:underline">{openBreachesAll}</button>
-              </div>
-              <div className="flex items-center justify-between text-xs">
-                <span className="text-muted-foreground">Open support tickets</span>
-                <button onClick={() => navigate("cross-tenant-queues", { queue: "support" })} className="font-medium text-foreground hover:underline">{openTicketsAll}</button>
+              {canFullInfra ? (
+                <div className="flex items-center gap-1.5">
+                  <Button size="sm" variant="ghost" onClick={() => navigate("deployments")}>
+                    <GitBranch className="mr-1.5 h-3.5 w-3.5" /> Deployments
+                  </Button>
+                  <Button size="sm" variant="ghost" onClick={() => navigate("backups-dr")}>
+                    <Database className="mr-1.5 h-3.5 w-3.5" /> Backups
+                  </Button>
+                </div>
+              ) : null}
+            </CardHeader>
+            <CardContent className="p-0">
+              <div className="grid grid-cols-2 divide-y border-t border-border/70 sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+                <div className="px-4 py-3.5">
+                  <p className="text-xs text-muted-foreground">Current Version</p>
+                  <p className="mt-1 font-mono text-sm font-semibold tabular-nums text-foreground">
+                    {PLATFORM_FACTS.platformVersion}
+                  </p>
+                </div>
+                <div className="px-4 py-3.5">
+                  <p className="text-xs text-muted-foreground">Last Deployment</p>
+                  <p className="mt-1 text-sm font-semibold tabular-nums text-foreground">
+                    {deployAgeH}h ago
+                  </p>
+                </div>
+                <div className="px-4 py-3.5">
+                  <p className="text-xs text-muted-foreground">Last Backup</p>
+                  <p className="mt-1 text-sm font-semibold tabular-nums text-foreground">
+                    {backupAgeH}h ago
+                  </p>
+                </div>
+                <div className="px-4 py-3.5">
+                  <p className="text-xs text-muted-foreground">Recovery Target (RPO)</p>
+                  <div className="mt-1">
+                    <StatusBadge tone={rpoOk ? "success" : "warning"}>
+                      {rpoOk ? "Within target" : "Overdue"}
+                    </StatusBadge>
+                  </div>
+                </div>
               </div>
             </CardContent>
           </Card>
-        </div>
-
-        {/* Infrastructure — shared PLATFORM_FACTS, formatted at render */}
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <span className="text-sm font-medium">Infrastructure</span>
-            <div className="flex items-center gap-2">
-              <Button size="sm" variant="ghost" onClick={() => navigate("deployments")}>
-                <GitBranch className="mr-1 h-3 w-3" /> Deployments
-              </Button>
-              <Button size="sm" variant="ghost" onClick={() => navigate("backups-dr")}>
-                <Database className="mr-1 h-3 w-3" /> Backups
-              </Button>
-            </div>
-          </CardHeader>
-          <CardContent>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              <div className="rounded-lg border p-3">
-                <p className="text-[10px] uppercase tracking-wide text-muted-foreground">Current version</p>
-                <p className="text-sm font-semibold tabular-nums">{PLATFORM_FACTS.platformVersion}</p>
-              </div>
-              <div className="rounded-lg border p-3">
-                <p className="text-[10px] uppercase tracking-wide text-muted-foreground">Last deployment</p>
-                <p className="text-sm font-semibold">{deployAgeH}h ago</p>
-              </div>
-              <div className="rounded-lg border p-3">
-                <p className="text-[10px] uppercase tracking-wide text-muted-foreground">Last backup</p>
-                <p className="text-sm font-semibold">{backupAgeH}h ago</p>
-              </div>
-              <div className="rounded-lg border p-3">
-                <p className="text-[10px] uppercase tracking-wide text-muted-foreground">RPO status</p>
-                <StatusBadge tone={rpoOk ? "success" : "warning"}>
-                  {rpoOk ? "Within target" : "Overdue"}
-                </StatusBadge>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
         </PageAsyncBoundary>
       </PageContent>
 
@@ -480,49 +727,60 @@ export function PlatformOperationsPage() {
         open={selectedService !== null}
         onOpenChange={(open) => !open && setSelectedService(null)}
       >
-        <SheetContent className="w-full sm:max-w-md overflow-y-auto">
+        <SheetContent className="w-full overflow-y-auto sm:max-w-md">
           {selectedService && (
             <>
               <SheetHeader>
                 <SheetTitle>{selectedService.name}</SheetTitle>
-                <SheetDescription>Service ID: {selectedService.id}</SheetDescription>
+                <SheetDescription>Service identifier: {selectedService.id}</SheetDescription>
               </SheetHeader>
-              <div className="mt-4 space-y-3 text-xs">
-                <div className="grid grid-cols-2 gap-2">
-                  <div className="rounded-md border p-2.5">
-                    <p className="text-muted-foreground">Status</p>
-                    <p className="font-semibold uppercase">{statusWord[selectedService.status]}</p>
+              <div className="mt-4 space-y-4 text-xs">
+                <div className="divide-y rounded-md border">
+                  <div className="flex items-center justify-between px-3 py-2.5">
+                    <span className="text-muted-foreground">Status</span>
+                    <StatusBadge tone={statusTone[selectedService.status]}>
+                      {statusLabel[selectedService.status]}
+                    </StatusBadge>
                   </div>
-                  <div className="rounded-md border p-2.5">
-                    <p className="text-muted-foreground">Latency</p>
-                    <p className="font-mono font-semibold">
+                  <div className="flex items-center justify-between px-3 py-2.5">
+                    <span className="text-muted-foreground">Response Latency</span>
+                    <span className="font-mono font-semibold tabular-nums">
                       {selectedService.latencyMs !== null ? `${selectedService.latencyMs}ms` : "—"}
-                    </p>
+                    </span>
                   </div>
-                  <div className="rounded-md border p-2.5 col-span-2">
-                    <p className="text-muted-foreground">Last Heartbeat</p>
-                    <p className="font-medium">{selectedService.lastHeartbeatAt}</p>
+                  <div className="flex items-center justify-between px-3 py-2.5">
+                    <span className="text-muted-foreground">Last Heartbeat</span>
+                    <span className="font-medium tabular-nums">{selectedService.lastHeartbeatAt}</span>
                   </div>
                 </div>
-                <div className="flex flex-col gap-2 pt-2">
-                  <Button
-                    onClick={() => {
-                      setSelectedService(null);
-                      navigate("system-health");
-                    }}
-                  >
-                    Open System Health
-                    <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
-                  </Button>
-                  <Button
-                    variant="outline"
-                    onClick={() => {
-                      setSelectedService(null);
-                      navigate("incident-center");
-                    }}
-                  >
-                    Open Incident Center
-                  </Button>
+                <div className="flex flex-col gap-2 pt-1">
+                  {canSystemHealth ? (
+                    <Button
+                      onClick={() => {
+                        setSelectedService(null);
+                        navigate("system-health");
+                      }}
+                    >
+                      Open System Health
+                      <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
+                    </Button>
+                  ) : null}
+                  {canIncidents ? (
+                    <Button
+                      variant="outline"
+                      onClick={() => {
+                        setSelectedService(null);
+                        navigate("incident-center");
+                      }}
+                    >
+                      Open Incident Center
+                    </Button>
+                  ) : null}
+                  {!canSystemHealth && !canIncidents ? (
+                    <p className="rounded-md border bg-muted/40 p-3 text-xs text-muted-foreground">
+                      Deep service diagnostics and incident timelines are managed by Super Admin and Security Officer roles.
+                    </p>
+                  ) : null}
                 </div>
               </div>
             </>

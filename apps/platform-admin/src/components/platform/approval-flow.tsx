@@ -166,15 +166,15 @@ export function ApprovalRequestCard({ request, onDecided, id }: ApprovalRequestC
           <ApprovalCountdown expiresAt={request.expiresAt} status={request.status} />
         </div>
 
-        <div className="mt-3 rounded-md border bg-muted/30 p-2.5">
-          <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-            Blast radius
+        <div className="mt-3 rounded-md border bg-muted/30 p-3">
+          <p className="text-xs font-medium text-foreground">
+            Expected impact
           </p>
-          <ul className="mt-1 space-y-0.5 text-xs">
+          <ul className="mt-1.5 space-y-1 text-xs text-muted-foreground">
             {request.blastRadius.map((line) => (
               <li key={line} className="flex gap-1.5">
-                <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0 text-amber-600" />
-                {line}
+                <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
+                <span>{line}</span>
               </li>
             ))}
           </ul>
@@ -199,14 +199,14 @@ export function ApprovalRequestCard({ request, onDecided, id }: ApprovalRequestC
         ) : null}
 
         {isPending ? (
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-3">
             <p className="text-xs text-muted-foreground">
               {isInitiator ? (
-                <span className="font-medium text-amber-600">
-                  You initiated this request — a different operator must approve it.
+                <span className="font-medium text-amber-700 dark:text-amber-400">
+                  You submitted this request — a different operator must approve it.
                 </span>
               ) : (
-                <>Approving requires your 2FA. Window closes in 10 minutes.</>
+                <>Ready for your decision. Approval requires 2FA verification.</>
               )}
             </p>
             <div className="flex gap-2">
@@ -217,7 +217,7 @@ export function ApprovalRequestCard({ request, onDecided, id }: ApprovalRequestC
                 size="sm"
                 onClick={() => { setDecisionError(null); setOtpOpen(true); }}
                 disabled={isInitiator || !can("platform.approvals.approve", user)}
-                title={isInitiator ? "Self-approval is structurally denied (403)" : undefined}
+                title={isInitiator ? "Another operator must approve a request you initiated" : undefined}
               >
                 <CheckCircle2 className="mr-1 h-3.5 w-3.5" /> Approve
               </Button>
