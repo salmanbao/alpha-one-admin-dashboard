@@ -11,77 +11,20 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  derivePayoutSummary,
+  formatUsdAmount,
+  type PayoutBlocker,
+  type PayoutCriterion,
+  type PayoutSummary,
+  type PayoutSummaryStatus,
+} from "./payout-summary-helpers";
 
-export type PayoutSummaryStatus =
-  | "eligible"
-  | "ready"
-  | "blocked"
-  | "pending"
-  | "processing"
-  | "paid"
-  | "warning";
-
-export interface PayoutBlocker {
-  id: string;
-  label: string;
-  detail?: string;
-  href?: string;
-  severity?: "hard" | "soft" | "warn";
-}
-
-export interface PayoutRuleItem {
-  id: string;
-  label: string;
-  passed: boolean;
-  value?: string;
-  target?: string;
-  detail?: string;
-}
-
-export type PayoutGateItem = PayoutRuleItem;
-export type PayoutGateRule = PayoutRuleItem;
-export type ComplianceRule = PayoutRuleItem;
-
-export interface PayoutSummaryMetric {
-  id: string;
-  label: string;
-  value: string;
-  sublabel?: string;
-  tone?: "positive" | "warning" | "negative" | "neutral";
-}
-
-export interface PayoutSlaState {
-  targetHours: number;
-  elapsedHours?: number;
-  status: "on-track" | "at-risk" | "met" | "breached";
-  label?: string;
-}
-
-export interface PayoutSummary {
-  accountId?: string;
-  status: PayoutSummaryStatus;
-  eligible: boolean;
-  withdrawableUsd: number;
-  profitSplitPct: number;
-  nextWindowLabel?: string;
-  nextPayoutDate?: string;
-  blockers: PayoutBlocker[];
-  rules?: PayoutRuleItem[];
-  metrics?: PayoutSummaryMetric[];
-  sla?: PayoutSlaState;
-}
-
-export type PayoutSummaryData = PayoutSummary;
-export type PayoutSummaryState = PayoutSummary;
-export type PayoutSummaryValues = PayoutSummary;
-export type PayoutProgress = PayoutSummary;
-export type PayoutSnapshot = PayoutSummary;
-export type PayoutReadiness = PayoutSummary;
-export type PayoutEligibility = PayoutSummary;
-export type PayoutSummaryItem = PayoutSummaryMetric;
+export * from "./payout-summary-helpers";
 
 export interface PayoutSummaryStripProps {
   summary?: PayoutSummary;
+  criteria?: PayoutCriterion[];
   accountId?: string;
   withdrawableUsd?: number;
   profitSplitPct?: number;
@@ -95,50 +38,9 @@ export interface PayoutSummaryStripProps {
   className?: string;
 }
 
-export function derivePayoutSummary(input: Partial<PayoutSummary>): PayoutSummary {
-  const blockers = input.blockers ?? [];
-  const withdrawableUsd = input.withdrawableUsd ?? 0;
-  const eligible = input.eligible ?? (blockers.length === 0 && withdrawableUsd > 0);
-  const status: PayoutSummaryStatus =
-    input.status ?? (eligible ? "eligible" : blockers.length > 0 ? "blocked" : "pending");
-  return {
-    accountId: input.accountId,
-    status,
-    eligible,
-    withdrawableUsd,
-    profitSplitPct: input.profitSplitPct ?? 80,
-    nextWindowLabel: input.nextWindowLabel ?? "Next payout window open",
-    nextPayoutDate: input.nextPayoutDate,
-    blockers,
-    rules: input.rules ?? [],
-    metrics: input.metrics ?? [],
-    sla: input.sla,
-  };
-}
-
-export function formatPayoutSummary(summary: PayoutSummary): string {
-  const formatted = `$${summary.withdrawableUsd.toLocaleString("en-US", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })}`;
-  if (summary.eligible) {
-    return `${formatted} eligible (${summary.profitSplitPct}% split)`;
-  }
-  const blockerCount = summary.blockers.length;
-  return blockerCount > 0
-    ? `${formatted} held — ${blockerCount} compliance check${blockerCount === 1 ? "" : "s"} pending`
-    : `${formatted} pending window`;
-}
-
-function formatUsdAmount(amount: number): string {
-  return `$${amount.toLocaleString("en-US", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })}`;
-}
-
 export function PayoutSummaryStrip({
   summary,
+  criteria,
   accountId,
   withdrawableUsd,
   profitSplitPct,
@@ -153,6 +55,7 @@ export function PayoutSummaryStrip({
 }: PayoutSummaryStripProps) {
   const resolved = derivePayoutSummary({
     ...summary,
+    criteria: criteria ?? summary?.criteria,
     accountId: accountId ?? summary?.accountId,
     withdrawableUsd: withdrawableUsd ?? summary?.withdrawableUsd,
     profitSplitPct: profitSplitPct ?? summary?.profitSplitPct,
