@@ -42,7 +42,7 @@ import { users as allUsers } from "@/lib/platform/mock-data";
 import { buildCrossAppHandoffUrl, getPropAdminBaseUrl } from "@pfaas/platform-core";
 import {
   Eye, AlertTriangle, Lock, User, Building2,
-  Timer, RefreshCw, LogOut, ExternalLink,
+  Timer, RefreshCw, LogOut, Copy,
 } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
@@ -110,7 +110,7 @@ export function TenantViewAsPage() {
     setTenant(pt ?? { id: "platform", name: "PFaaS Platform", plan: "enterprise", status: "active", application: "super-admin" } as TenantContext);
   };
 
-  const openTenantConsole = (targetTenantId: string, targetTenantName: string, expiresMs?: number) => {
+  const copyTenantConsoleLink = (targetTenantId: string, targetTenantName: string, expiresMs?: number) => {
     const expiresAt = new Date(expiresMs ?? Date.now() + 15 * 60 * 1000).toISOString();
     const url = buildCrossAppHandoffUrl(getPropAdminBaseUrl(), {
       source: "platform-admin",
@@ -123,10 +123,12 @@ export function TenantViewAsPage() {
       returnUrl: typeof window !== "undefined" ? window.location.href : undefined,
       expiresAt,
     });
-    window.open(url, "_blank", "noopener");
+    if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+      void navigator.clipboard.writeText(url);
+    }
     toast({
-      title: "Opened Tenant Console",
-      description: `Launched read-only prop-admin handoff for ${targetTenantName} in a new tab.`,
+      title: "Tenant console handoff link copied",
+      description: `Copied signed 15-minute read-only handoff link for ${targetTenantName} to your clipboard.`,
     });
   };
 
@@ -218,14 +220,14 @@ export function TenantViewAsPage() {
                     variant="secondary"
                     data-readonly-allow
                     onClick={() =>
-                      openTenantConsole(
+                      copyTenantConsoleLink(
                         activeSession.tenantId,
                         activeSession.tenantName,
                         activeSession.expiresAt,
                       )
                     }
                   >
-                    <ExternalLink className="mr-1 h-3.5 w-3.5" /> Open Tenant Console
+                    <Copy className="mr-1 h-3.5 w-3.5" /> Copy Console Handoff Link
                   </Button>
                   <Button size="sm" variant="outline" data-readonly-allow onClick={renew}>
                     <RefreshCw className="mr-1 h-3.5 w-3.5" /> Renew 15 min

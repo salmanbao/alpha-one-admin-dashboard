@@ -277,7 +277,7 @@ export function CreateRolePage() {
         onApprovalInitiated={() =>
           toast({
             title: "Role creation pending approval",
-            description: "Operator B must approve within 10 minutes — Approval Center.",
+            description: "A peer Super Admin must approve within 10 minutes in the Approval Center.",
           })
         }
       />

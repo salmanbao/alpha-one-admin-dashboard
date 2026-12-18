@@ -640,14 +640,16 @@ export function TenantDetailPage() {
                   returnUrl: typeof window !== "undefined" ? window.location.href : undefined,
                   expiresAt,
                 });
-                window.open(url, "_blank", "noopener");
+                if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+                  void navigator.clipboard.writeText(url);
+                }
                 toast({
-                  title: "Opened Tenant Console",
-                  description: `Synchronized read-only View-As session and launched ${localTenant.name} prop-admin console.`,
+                  title: "Tenant console handoff link copied",
+                  description: `Synchronized read-only View-As session and copied the signed ${localTenant.name} console link to your clipboard.`,
                 });
               }}
             >
-              <ExternalLink className="mr-1 h-4 w-4" />Open Tenant Console
+              <Copy className="mr-1 h-4 w-4" />Copy Console Link
             </Button>
 
             {/* Login-as / impersonate — privileged action with audit-trail

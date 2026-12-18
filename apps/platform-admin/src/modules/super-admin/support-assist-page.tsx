@@ -28,9 +28,17 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { EmptyState } from "@/components/platform/guards";
 import { recordAudit } from "@/lib/platform/console-store";
 import { impersonationDenyReason } from "@/lib/platform/impersonation-policy";
+import { can } from "@/lib/platform/permission-engine";
 import { cn } from "@/lib/utils";
 import { useEscapeKey } from "@/hooks/use-escape-key";
 import {
@@ -98,20 +106,6 @@ const statusLabel = (s: string) => STATUS_LABELS[s] ?? s;
 
 const priorityTone = (p: SupportTicket["priority"]) =>
   p === "urgent" ? "destructive" : p === "high" ? "default" : "secondary";
-
-/** Tenant lifecycle dot for the scope picker (report §P1-5). */
-const TENANT_STATUS_DOT: Record<string, string> = {
-  active: "bg-emerald-500",
-  trial: "bg-teal-500",
-  invited: "bg-teal-500",
-  offboarding: "bg-amber-500",
-  provisioning: "bg-sky-500",
-  onboarding: "bg-sky-500",
-  suspended: "bg-rose-500",
-  provisioning_failed: "bg-rose-500",
-  terminated: "bg-slate-400",
-  rolled_back: "bg-slate-400",
-};
 
 const formatDate = (iso: string) => {
   const d = new Date(iso);
@@ -249,9 +243,9 @@ export function SupportAssistPage() {
       severity: "info",
       detail: tenant
         ? denyReason
-          ? `Read-only support view opened for ${tenant.name} (${count} tickets) — CON-27 impersonation pattern [impersonation-exempt: ${denyReason}]`
-          : `Read-only support view opened for ${tenant.name} (${count} tickets) — CON-27 impersonation pattern`
-        : `Cross-tenant support view opened (all tenants, ${count} tickets) — CON-27 impersonation pattern`,
+          ? `Read-only support view opened for ${tenant.name} (${count} tickets; View-As restricted: ${denyReason})`
+          : `Read-only support view opened for ${tenant.name} (${count} tickets)`
+        : `Cross-tenant support view opened (all tenants, ${count} tickets)`,
     });
   }, [scopeKey, tenant, tickets.length, user.name, denyReason]);
 
@@ -275,15 +269,17 @@ export function SupportAssistPage() {
   const togglePriority = (p: string) =>
     setPriorityFilter((cur) => (cur === p ? undefined : p));
 
+  const canOpenTenantDetail = can("platform.tenants.read", user);
+
   return (
     <Page>
       <PageHeader
-        title="Support assist"
-        description="Cross-tenant, read-only view of tenant support tickets (CON-27). The console mirrors the impersonation pattern — there is no reply or resolve here; triage happens in the tenant's own support panel (docs/18)."
+        title="Support Assist"
+        description="Read-only cross-tenant ticket queue for platform support and incident triage. Replies and ticket resolution remain inside each firm's own support desk."
         icon={Inbox}
         actions={
           <Badge variant="outline" className="gap-1 text-muted-foreground">
-            <Lock className="h-3 w-3" /> Read-only
+            <Lock className="h-3 w-3" /> Read-only mirror
           </Badge>
         }
       />
@@ -298,23 +294,24 @@ export function SupportAssistPage() {
           {tenantsWithTickets.length === 0 ? (
             <EmptyState
               title="No support tickets on record"
-              description="No tenant has raised a ticket yet. Tickets appear here as soon as a trader or operator opens one in their tenant's support panel (docs/18)."
+              description="No firm has raised a ticket yet. Tickets appear here automatically as soon as a trader or firm operator opens one."
               icon={Inbox}
             />
           ) : (
             <>
-              {/* Scope picker — all-tenants aggregate + per-tenant scopes,
-                  each carrying its lifecycle dot (report §P1-5). */}
+              {/* Scope picker — all-tenants aggregate + per-tenant scopes */}
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-xs font-medium text-muted-foreground">Scope:</span>
+                <span className="text-xs font-medium text-muted-foreground">Firm scope:</span>
                 <Button
                   size="sm"
                   variant={isAggregate ? "default" : "outline"}
                   onClick={() => setTenantId(null)}
                   data-readonly-allow
                 >
-                  All tenants
-                  <span className="text-[10px] opacity-70">{supportTickets.length}</span>
+                  All firms
+                  <span className="ml-1 text-[11px] tabular-nums opacity-75">
+                    {supportTickets.length}
+                  </span>
                 </Button>
                 {tenantsWithTickets.map((t) => (
                   <Button
@@ -325,23 +322,19 @@ export function SupportAssistPage() {
                     data-readonly-allow
                   >
                     {t.name}
-                    <span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: "currentColor" }} />
-                    <span className="text-[10px] opacity-70">
+                    <span className="ml-1 text-[11px] capitalize opacity-75">
                       · {t.status.replace("_", " ")}
                     </span>
                   </Button>
                 ))}
               </div>
 
-              {/* P1-1 — impersonation-denied tenants stay visible here:
-                  the deny reason is surfaced, not silently swallowed. */}
               {tenant && denyReason && (
                 <div className="flex items-start gap-2 rounded-md border border-amber-500/40 bg-amber-50/70 px-3 py-2 text-xs text-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
                   <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
                   <span>
-                    <span className="font-medium">View-As blocked for {tenant.name}:</span>{" "}
-                    {denyReason}. Support Assist is exempt (CON-27) — this read-only mirror
-                    stays available; only the impersonated session is refused.
+                    <span className="font-medium">View-As restricted for {tenant.name}:</span>{" "}
+                    {denyReason}. Read-only ticket visibility stays available here so support can still assist.
                   </span>
                 </div>
               )}
@@ -396,88 +389,84 @@ export function SupportAssistPage() {
                     </MetricScope>
                   </div>
 
-                  {/* Filters — status/priority chips, sort toggle, clear,
-                      as-of stamp + refresh (report §P1-4 / §P2-2). */}
-                  <div className="flex flex-col gap-3">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Input
-                        value={query}
-                        onChange={(e) => setQuery(e.target.value)}
-                        placeholder={
-                          isAggregate
-                            ? "Search all tickets by subject, trader, tenant, or id…"
-                            : `Search ${tenant?.name ?? "tenant"} tickets by subject, trader, or id…`
-                        }
-                        aria-label="Search support tickets"
-                        className="h-8 max-w-sm text-sm"
+                  {/* Unified filter toolbar */}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Input
+                      value={query}
+                      onChange={(e) => setQuery(e.target.value)}
+                      placeholder={
+                        isAggregate
+                          ? "Search by subject, trader, firm, or ticket ID…"
+                          : `Search ${tenant?.name ?? "firm"} tickets by subject, trader, or ID…`
+                      }
+                      aria-label="Search support tickets"
+                      className="h-9 w-full text-sm sm:max-w-xs"
+                      data-readonly-allow
+                    />
+                    <Select
+                      value={statusFilter ?? "all"}
+                      onValueChange={(val) => setStatusFilter(val === "all" ? undefined : val)}
+                    >
+                      <SelectTrigger className="h-9 w-[150px] text-xs" data-readonly-allow>
+                        <SelectValue placeholder="All statuses" />
+                      </SelectTrigger>
+                      <SelectContent data-readonly-allow>
+                        <SelectItem value="all">All statuses</SelectItem>
+                        {statuses.map((s) => (
+                          <SelectItem key={s} value={s}>
+                            {statusLabel(s)}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <Select
+                      value={priorityFilter ?? "all"}
+                      onValueChange={(val) => setPriorityFilter(val === "all" ? undefined : val)}
+                    >
+                      <SelectTrigger className="h-9 w-[145px] text-xs" data-readonly-allow>
+                        <SelectValue placeholder="All priorities" />
+                      </SelectTrigger>
+                      <SelectContent data-readonly-allow>
+                        <SelectItem value="all">All priorities</SelectItem>
+                        {priorities.map((p) => (
+                          <SelectItem key={p} value={p} className="capitalize">
+                            {p.charAt(0).toUpperCase() + p.slice(1)} priority
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="h-9"
+                      onClick={() =>
+                        setSortDirection((d) => (d === "newest" ? "priority" : "newest"))
+                      }
+                      data-readonly-allow
+                    >
+                      <ArrowUpDown className="mr-1.5 h-3.5 w-3.5" aria-hidden />
+                      {sortDirection === "newest" ? "Newest first" : "Priority first"}
+                    </Button>
+                    {hasFilters && (
+                      <Button size="sm" variant="ghost" className="h-9" onClick={handleClearFilters} data-readonly-allow>
+                        <X className="mr-1 h-3.5 w-3.5" aria-hidden />
+                        Clear
+                      </Button>
+                    )}
+                    <div className="ml-auto flex items-center gap-2 text-xs text-muted-foreground tabular-nums">
+                      <Clock className="h-3.5 w-3.5" aria-hidden />
+                      <span>Updated {new Date(asOf).toLocaleTimeString()}</span>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-8"
+                        onClick={handleRefresh}
+                        disabled={loading}
                         data-readonly-allow
-                      />
-                      <div className="ml-auto flex items-center gap-2 text-xs text-muted-foreground">
-                        <Clock className="h-3.5 w-3.5" aria-hidden />
-                        <span>As of {new Date(asOf).toLocaleTimeString()}</span>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={handleRefresh}
-                          disabled={loading}
-                          data-readonly-allow
-                        >
-                          <RefreshCw className="h-3.5 w-3.5" aria-hidden />
-                          Refresh
-                        </Button>
-                      </div>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="text-xs font-medium text-muted-foreground">Status:</span>
-                      <ChipButton active={statusFilter === undefined} onClick={() => setStatusFilter(undefined)}>
-                        All
-                      </ChipButton>
-                      {statuses.map((s) => (
-                        <ChipButton
-                          key={s}
-                          active={statusFilter === s}
-                          onClick={() => toggleStatus(s)}
-                        >
-                          {statusLabel(s)}
-                        </ChipButton>
-                      ))}
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="text-xs font-medium text-muted-foreground">Priority:</span>
-                      <ChipButton active={priorityFilter === undefined} onClick={() => setPriorityFilter(undefined)}>
-                        All
-                      </ChipButton>
-                      {priorities.map((p) => (
-                        <ChipButton
-                          key={p}
-                          active={priorityFilter === p}
-                          onClick={() => togglePriority(p)}
-                        >
-                          <span className="capitalize">{p}</span>
-                        </ChipButton>
-                      ))}
-
-                      <div className="ml-auto flex items-center gap-1.5">
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() =>
-                            setSortDirection((d) => (d === "newest" ? "priority" : "newest"))
-                          }
-                          data-readonly-allow
-                        >
-                          <ArrowUpDown className="h-3.5 w-3.5" aria-hidden />
-                          {sortDirection === "newest" ? "Newest first" : "Priority first"}
-                        </Button>
-                        {hasFilters && (
-                          <Button size="sm" variant="ghost" onClick={handleClearFilters} data-readonly-allow>
-                            <X className="h-3.5 w-3.5" aria-hidden />
-                            Clear filters
-                          </Button>
-                        )}
-                      </div>
+                      >
+                        <RefreshCw className="mr-1.5 h-3.5 w-3.5" aria-hidden />
+                        Refresh
+                      </Button>
                     </div>
                   </div>
 
@@ -609,7 +598,7 @@ export function SupportAssistPage() {
                           </dl>
 
                           <div className="rounded-md border bg-muted/30 p-3">
-                            <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                            <p className="text-xs font-medium text-foreground">
                               Thread preview · {selected.messages} message{selected.messages === 1 ? "" : "s"}
                             </p>
                             <div className="mt-2 space-y-2 text-xs">
@@ -638,36 +627,33 @@ export function SupportAssistPage() {
                               )}
                             </div>
                             <p className="mt-2 text-[11px] text-muted-foreground">
-                              The full thread lives in the tenant&apos;s own support panel
-                              (docs/18) — this mirror is read-only.
+                              Full conversation history and replies live in the firm&apos;s own support desk.
                             </p>
                           </div>
 
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            className="w-full"
-                            onClick={() => navigate("tenant-detail", { id: selected.tenantId })}
-                            data-readonly-allow
-                          >
-                            Open tenant detail
-                            <ArrowRight className="h-3.5 w-3.5" aria-hidden />
-                          </Button>
+                          {canOpenTenantDetail ? (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="w-full"
+                              onClick={() => navigate("tenant-detail", { id: selected.tenantId })}
+                              data-readonly-allow
+                            >
+                              Open firm detail
+                              <ArrowRight className="ml-1.5 h-3.5 w-3.5" aria-hidden />
+                            </Button>
+                          ) : null}
                         </CardContent>
                       </Card>
                     )}
                   </div>
 
-                  <div className="rounded-lg border bg-muted/30 p-3 text-xs text-muted-foreground">
-                    <p className="font-medium text-foreground">How support assist works (CON-27)</p>
-                    <p className="mt-1">
-                      The tenant realm has no console access (AUTH-16), so when support needs a
-                      cross-tenant look, the console opens a read-only mirror of the tenant
-                      ticket queue — the same impersonation pattern as View-As (CON-07), minus
-                      the action surface. Every scope open is recorded in the audit trail;
-                      tenants blocked from View-As stay visible here with the reason shown.
-                      Action stays in the tenant&apos;s own support tooling (docs/18).
-                    </p>
+                  <div className="flex items-center gap-2 rounded-lg border bg-muted/30 px-3.5 py-2.5 text-xs text-muted-foreground">
+                    <Lock className="h-3.5 w-3.5 shrink-0 text-foreground" aria-hidden />
+                    <span>
+                      <span className="font-medium text-foreground">Audited read-only access:</span>{" "}
+                      Every firm queue viewed here is logged to the Platform Audit Trail; ticket replies stay in each firm&apos;s support desk.
+                    </span>
                   </div>
                 </>
               )}
@@ -697,33 +683,11 @@ function MetricScope({ children }: { children: React.ReactNode }) {
   );
 }
 
-function ChipButton({
-  active,
-  onClick,
-  children,
-}: {
-  active: boolean;
-  onClick: () => void;
-  children: React.ReactNode;
-}) {
-  return (
-    <Button
-      size="sm"
-      variant={active ? "default" : "outline"}
-      className="h-7 px-2.5 text-xs"
-      onClick={onClick}
-      data-readonly-allow
-    >
-      {children}
-    </Button>
-  );
-}
-
 function DetailField({ label, value }: { label: string; value: string }) {
   return (
     <div className="min-w-0">
-      <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">{label}</dt>
-      <dd className="truncate font-medium">{value}</dd>
+      <dt className="text-[11px] text-muted-foreground">{label}</dt>
+      <dd className="truncate font-medium tabular-nums">{value}</dd>
     </div>
   );
 }

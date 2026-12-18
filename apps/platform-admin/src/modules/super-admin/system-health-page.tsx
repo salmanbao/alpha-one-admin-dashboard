@@ -24,28 +24,28 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "
 import { useEscapeKey } from "@/hooks/use-escape-key";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/platform/status";
-import { PLATFORM_SERVICES, type PlatformService, serviceIcon, statusTones } from "@/lib/platform/operations-signals";
+import { PLATFORM_SERVICES, serviceIcon, statusTones } from "@/lib/platform/operations-signals";
 import { readIncidents, effectiveSeverity } from "@/lib/platform/incident-center-store";
+import { can } from "@/lib/platform/permission-engine";
 import {
-  Globe,
   Server,
-  Database,
   Zap,
-  ShieldCheck,
-  Cpu,
   Activity,
   AlertTriangle,
   CheckCircle2,
   Clock,
-  DollarSign,
-  HardDrive,
-  Network,
-  Cloud,
-  RefreshCw,
 } from "lucide-react";
 
+const STATUS_SORT_RANK: Record<string, number> = {
+  down: 0,
+  degraded: 1,
+  operational: 2,
+};
+
 export function SystemHealthPage() {
-  const { navigate, router } = usePlatform();
+  const { navigate, router, user } = usePlatform();
+  const canOpenIncidents = can("platform.incidents.read", user);
+  const canOpenBridgeSync = can("*", user);
   const [statusFilter, setStatusFilter] = useState<string>(router.params.status ?? "all");
   const [highlightService, setHighlightService] = useState<string | null>(router.params.service ?? null);
   const [selectedService, setSelectedService] = useState<string | null>(router.params.service ?? null);
@@ -83,8 +83,10 @@ export function SystemHealthPage() {
   const services = loadedServices ?? [];
 
   const filtered = useMemo(() => {
-    if (statusFilter === "all") return services;
-    return services.filter((s) => s.status === statusFilter);
+    const base = statusFilter === "all" ? services : services.filter((s) => s.status === statusFilter);
+    return [...base].sort(
+      (a, b) => (STATUS_SORT_RANK[a.status] ?? 9) - (STATUS_SORT_RANK[b.status] ?? 9),
+    );
   }, [services, statusFilter]);
 
   const stats = useMemo(() => {
@@ -100,21 +102,38 @@ export function SystemHealthPage() {
     };
   }, [services]);
 
+  const activeIncidentsCount = readIncidents().filter(
+    (i) => effectiveSeverity(i, {}) !== "resolved",
+  ).length;
+
+  const filterCounts: Record<string, number> = {
+    all: services.length,
+    down: stats.down,
+    degraded: stats.degraded,
+    operational: stats.operational,
+  };
+
   return (
     <Page>
       <PageHeader
         title="System Health"
-        description="Platform service status, latency metrics, and incident monitoring."
+        description="Live service availability, latency snapshots, and incident posture across all platform regions."
         icon={Server}
         actions={
-          <>
-            <Button variant="outline" size="sm" onClick={() => navigate("bridge-sync-log")}>
-              <Activity className="mr-1 h-4 w-4" /> Bridge sync
-            </Button>
-            <Button variant="outline" size="sm" onClick={() => navigate('incident-center')}>
-              <Clock className="mr-1 h-4 w-4" /> Incident History
-            </Button>
-          </>
+          canOpenBridgeSync || canOpenIncidents ? (
+            <>
+              {canOpenBridgeSync ? (
+                <Button variant="outline" size="sm" onClick={() => navigate("bridge-sync-log")}>
+                  <Activity className="mr-1.5 h-4 w-4" /> Bridge Sync
+                </Button>
+              ) : null}
+              {canOpenIncidents ? (
+                <Button variant="outline" size="sm" onClick={() => navigate("incident-center")}>
+                  <Clock className="mr-1.5 h-4 w-4" /> Incident Center
+                </Button>
+              ) : null}
+            </>
+          ) : undefined
         }
       />
       <PageContent>
@@ -125,52 +144,58 @@ export function SystemHealthPage() {
           hasData={loadedServices !== undefined}
           loadingLabel="Loading system health…"
         >
-        {/* Status badges */}
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge variant="default" className="bg-emerald-600 text-white">
-            <CheckCircle2 className="mr-1 h-3 w-3" /> {stats.operational} Operational
-          </Badge>
-          {stats.degraded > 0 && (
-            <Badge variant="default" className="bg-amber-500 text-white">
-              <AlertTriangle className="mr-1 h-3 w-3" /> {stats.degraded} Degraded
-            </Badge>
-          )}
-          {stats.down > 0 && (
-            <Badge variant="default" className="bg-rose-600 text-white">
-              <AlertTriangle className="mr-1 h-3 w-3" /> {stats.down} Down
-            </Badge>
-          )}
-          <Badge variant="outline" className="text-muted-foreground">
-            Avg Latency: {Math.round(stats.avgLatency)}ms
-          </Badge>
-          <Badge variant="outline" className="text-muted-foreground">
-            Avg Uptime: {stats.avgUptime.toFixed(2)}%
-          </Badge>
-        </div>
-
         {/* KPI Row */}
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <MetricCard label="Avg Uptime (snapshot)" value={`${stats.avgUptime.toFixed(2)}%`} delta={0} icon={Server} tone="positive" />
-          <MetricCard label="Avg Latency" value={`${Math.round(stats.avgLatency)}ms`} icon={Zap} />
-          <MetricCard label="Active Incidents" value={readIncidents().filter((i) => effectiveSeverity(i, {}) !== "resolved").length} delta={0} icon={AlertTriangle} tone="warning" />
-          <MetricCard label="Services Monitored" value={services.length} icon={Server} />
+          <MetricCard
+            label="Operational Services"
+            value={`${stats.operational}/${services.length}`}
+            icon={CheckCircle2}
+            tone={stats.down > 0 ? "negative" : stats.degraded > 0 ? "warning" : "positive"}
+            onClick={() => handleStatusChange(stats.degraded > 0 ? "degraded" : "all")}
+          />
+          <MetricCard
+            label="Avg Uptime (30d)"
+            value={`${stats.avgUptime.toFixed(2)}%`}
+            icon={Server}
+            tone="positive"
+          />
+          <MetricCard
+            label="Avg Latency"
+            value={`${Math.round(stats.avgLatency)}ms`}
+            icon={Zap}
+          />
+          <MetricCard
+            label="Active Incidents"
+            value={activeIncidentsCount}
+            icon={AlertTriangle}
+            tone={activeIncidentsCount > 0 ? "warning" : "positive"}
+            onClick={canOpenIncidents ? () => navigate("incident-center") : undefined}
+          />
         </div>
 
         {/* Service status grid */}
         <Card>
           <CardHeader className="pb-2">
-            <div className="flex items-center justify-between">
-              <h2 className="text-base font-semibold">Service Status</h2>
-              <div className="flex items-center gap-2">
-                {["all", "operational", "degraded", "down"].map((s) => (
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-base font-semibold">Service Status</h2>
+                <p className="text-xs text-muted-foreground">
+                  Degraded and offline services are pinned to the top. Click any service to inspect latency and incidents.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {(["all", "down", "degraded", "operational"] as const).map((s) => (
                   <Button
                     key={s}
                     size="sm"
                     variant={statusFilter === s ? "default" : "outline"}
                     onClick={() => handleStatusChange(s)}
-                    className="text-[10px] capitalize"
+                    className="h-7 px-2.5 text-xs capitalize"
                   >
                     {s}
+                    <span className="ml-1 text-[11px] tabular-nums opacity-75">
+                      ({filterCounts[s] ?? 0})
+                    </span>
                   </Button>
                 ))}
               </div>
@@ -300,14 +325,20 @@ export function SystemHealthPage() {
                       ))
                     )}
                   </div>
-                  <div className="flex gap-2">
-                    <Button size="sm" variant="outline" className="flex-1" onClick={() => { setSelectedService(null); navigate("bridge-sync-log"); }}>
-                      Bridge Sync Log
-                    </Button>
-                    <Button size="sm" variant="outline" className="flex-1" onClick={() => { setSelectedService(null); navigate("incident-center"); }}>
-                      Open Incident Center
-                    </Button>
-                  </div>
+                  {canOpenBridgeSync || canOpenIncidents ? (
+                    <div className="flex gap-2">
+                      {canOpenBridgeSync ? (
+                        <Button size="sm" variant="outline" className="flex-1" onClick={() => { setSelectedService(null); navigate("bridge-sync-log"); }}>
+                          Bridge Sync Log
+                        </Button>
+                      ) : null}
+                      {canOpenIncidents ? (
+                        <Button size="sm" variant="outline" className="flex-1" onClick={() => { setSelectedService(null); navigate("incident-center"); }}>
+                          Open Incident Center
+                        </Button>
+                      ) : null}
+                    </div>
+                  ) : null}
                 </div>
               </>
             );

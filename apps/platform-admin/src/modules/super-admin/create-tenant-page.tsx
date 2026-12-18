@@ -1446,7 +1446,7 @@ function BasicsStep({
             </span>
             <span id="contract-sso-hint" className="block text-xs text-muted-foreground">
               {ssoAllowed
-                ? "Runs provisioning sub-step 3a (AUTH-24/25): registers the org's external IdP, assigns SSO roles, and issues the SCIM token. Leave unchecked if the tenant signs in with local credentials only."
+                ? "Registers the organization's external IdP during provisioning, assigns SSO roles, and issues a SCIM token. Leave unchecked if the tenant signs in with local credentials only."
                 : "Requires a Scale or Enterprise plan — switch the plan above to contract SSO."}
             </span>
           </span>
@@ -1910,7 +1910,7 @@ function AdminStep({
         <CardContent className="space-y-2 pt-6 text-xs text-muted-foreground">
           <p>
             <strong className="text-foreground">What happens next?</strong> Creating starts the
-            provisioning saga (CON-03 ← 03 §3.5): the tenant enters{" "}
+            provisioning workflow: the tenant enters{" "}
             <Badge variant="outline" className="text-[9px]">provisioning</Badge> status and you're
             taken to the live saga view. Any step can block (e.g. DNS at step 5) — the view
             surfaces the blocker with a Retry that resumes idempotently. On completion the tenant

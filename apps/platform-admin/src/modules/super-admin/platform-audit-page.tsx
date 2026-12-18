@@ -57,6 +57,7 @@ import {
 } from "lucide-react";
 import { getPlatformAudit } from "@/lib/platform/mock-data";
 import { exportToCsv } from "@/lib/platform/export-utils";
+import { can } from "@/lib/platform/permission-engine";
 import type { AuditEntry } from "@/lib/platform/types";
 import type { AuditRecord } from "@/lib/platform/console-store";
 
@@ -152,12 +153,15 @@ const formatTimestamp = (iso: string): string => {
 /* ------------------------------------------------------------------ */
 
 export function PlatformAuditPage() {
-  const { navigate } = usePlatform();
+  const { navigate, user } = usePlatform();
   const tenants = useTenants();
   const consoleStore = useConsoleStore();
   const [tenantFilter, setTenantFilter] = useState<string>("all");
-  const [search, setSearch] = useState("");
+  const [severityFilter, setSeverityFilter] = useState<"all" | "critical" | "warning" | "info">("all");
   const [selectedEvent, setSelectedEvent] = useState<AuditEntry | null>(null);
+
+  const canOpenTenantDetail = can("platform.tenants.read", user);
+  const canOpenModelAudit = can("*", user);
 
   const tenantName = useMemo(
     () => makeTenantName(tenants),
@@ -185,25 +189,16 @@ export function PlatformAuditPage() {
   const filtered = useMemo(() => {
     return allEvents.filter((e) => {
       if (tenantFilter === "platform") {
-        // Seeded platform entries carry tenantId="platform"; live console
-        // records without a tenant scope are platform-wide too.
         if (e.tenantId !== "platform" && e.tenantId !== undefined) return false;
       } else if (tenantFilter !== "all" && e.tenantId !== tenantFilter) {
         return false;
       }
-      if (search.trim()) {
-        const q = search.toLowerCase();
-        return (
-          e.actor?.toLowerCase().includes(q) ||
-          e.action?.toLowerCase().includes(q) ||
-          e.summary?.toLowerCase().includes(q) ||
-          e.entity?.toLowerCase().includes(q) ||
-          (tenantName(e.tenantId) ?? "").toLowerCase().includes(q)
-        );
+      if (severityFilter !== "all" && e.severity !== severityFilter) {
+        return false;
       }
       return true;
     });
-  }, [allEvents, tenantFilter, search]);
+  }, [allEvents, tenantFilter, severityFilter]);
 
   // KPI counts derived from the UNFILTERED stream so the headline numbers
   // stay stable regardless of the operator's current tenant filter / search.
@@ -220,7 +215,7 @@ export function PlatformAuditPage() {
       key: "timestamp",
       header: "Timestamp",
       cell: (e) => (
-        <span className="text-xs text-muted-foreground">
+        <span className="text-xs text-muted-foreground tabular-nums">
           {formatTimestamp(e.timestamp)}
         </span>
       ),
@@ -359,15 +354,16 @@ export function PlatformAuditPage() {
         icon={ScrollText}
         actions={
           <>
-            {/* Audit chain: platform-wide → event log → model/change history */}
             <Button size="sm" variant="ghost" onClick={() => navigate("audit-log")}>
               Event log
             </Button>
-            <Button size="sm" variant="ghost" onClick={() => navigate("model-audit-log")}>
-              Model audit
-            </Button>
+            {canOpenModelAudit ? (
+              <Button size="sm" variant="ghost" onClick={() => navigate("model-audit-log")}>
+                Model audit
+              </Button>
+            ) : null}
             <Button size="sm" variant="outline" onClick={handleExport}>
-              <Download className="mr-1 h-4 w-4" /> Export CSV
+              <Download className="mr-1.5 h-4 w-4" /> Export CSV
             </Button>
           </>
         }
@@ -380,37 +376,41 @@ export function PlatformAuditPage() {
           hasData={seeded !== undefined}
           loadingLabel="Loading audit trail…"
         >
-        {/* KPI row — visual hierarchy per spec §41 */}
+        {/* KPI row — click to filter by severity */}
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <MetricCard label="Total Events" value={totalEvents} icon={Activity} tone="default" />
+          <MetricCard
+            label="Total Events"
+            value={totalEvents}
+            icon={Activity}
+            tone="default"
+            onClick={() => setSeverityFilter("all")}
+          />
           <MetricCard
             label="Critical"
             value={criticalCount}
             icon={ShieldAlert}
             tone={criticalCount > 0 ? "negative" : "positive"}
+            onClick={() => setSeverityFilter((prev) => (prev === "critical" ? "all" : "critical"))}
           />
           <MetricCard
             label="Warnings"
             value={warningCount}
             icon={ShieldQuestion}
             tone={warningCount > 0 ? "warning" : "positive"}
+            onClick={() => setSeverityFilter((prev) => (prev === "warning" ? "all" : "warning"))}
           />
           <MetricCard label="Last 24h" value={last24h} icon={Clock} tone="default" />
         </div>
 
-        {/* Tenant filter + free-text search — DataTable owns its own
-         * built-in search box (searchableText below) so we keep the
-         * external Select for tenant scoping and let DataTable handle
-         * the actor/action/entity free-text.
-         */}
-        <div className="flex flex-wrap items-center gap-2 md:justify-between">
+        {/* Scope & severity bar — DataTable owns the single search input below */}
+        <div className="flex flex-wrap items-center gap-2">
           <Select value={tenantFilter} onValueChange={setTenantFilter}>
-            <SelectTrigger className="h-9 w-full md:w-[220px] text-sm">
-              <SelectValue placeholder="All tenants" />
+            <SelectTrigger className="h-9 w-full sm:w-[220px] text-sm">
+              <SelectValue placeholder="All firms" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All Tenants</SelectItem>
-              <SelectItem value="platform">Platform (platform-wide)</SelectItem>
+              <SelectItem value="all">All firms & platform</SelectItem>
+              <SelectItem value="platform">Platform-wide only</SelectItem>
               {tenants
                 .filter((t) => t.id !== "platform")
                 .map((t) => (
@@ -420,16 +420,26 @@ export function PlatformAuditPage() {
                 ))}
             </SelectContent>
           </Select>
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search actor, action, entity, tenant…"
-            className="h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring md:max-w-sm"
-            aria-label="Search platform audit log"
-          />
-          <span className="ml-auto text-sm text-muted-foreground">
-            {filtered.length} of {allEvents.length}
+
+          <div className="inline-flex items-center rounded-md border bg-muted/30 p-0.5">
+            {(["all", "critical", "warning", "info"] as const).map((sev) => (
+              <button
+                key={sev}
+                type="button"
+                onClick={() => setSeverityFilter(sev)}
+                className={
+                  severityFilter === sev
+                    ? "rounded px-2.5 py-1 text-xs font-medium bg-background text-foreground shadow-xs capitalize"
+                    : "rounded px-2.5 py-1 text-xs font-medium text-muted-foreground hover:text-foreground capitalize"
+                }
+              >
+                {sev === "all" ? "All severities" : sev}
+              </button>
+            ))}
+          </div>
+
+          <span className="ml-auto text-xs text-muted-foreground tabular-nums">
+            Showing {filtered.length} of {allEvents.length} events
           </span>
         </div>
 
@@ -444,9 +454,9 @@ export function PlatformAuditPage() {
               tenantName(e.tenantId) ?? ""
             }`
           }
-          searchPlaceholder="Refine within filter…"
+          searchPlaceholder="Search actor, action, entity, summary, or firm…"
           emptyTitle="No audit events"
-          emptyDescription="No events match the current tenant filter or search."
+          emptyDescription="No events match the current scope, severity, or search query."
         />
         </PageAsyncBoundary>
 
@@ -490,7 +500,7 @@ export function PlatformAuditPage() {
                     <p className="text-xs text-muted-foreground">{selectedEvent.summary}</p>
                   </div>
                   <div className="flex flex-wrap gap-2">
-                    {selectedEvent.tenantId && selectedEvent.tenantId !== "platform" ? (
+                    {canOpenTenantDetail && selectedEvent.tenantId && selectedEvent.tenantId !== "platform" ? (
                       <Button
                         size="sm"
                         onClick={() => {
@@ -499,7 +509,7 @@ export function PlatformAuditPage() {
                           navigate("tenant-detail", { id: tid });
                         }}
                       >
-                        <Building2 className="mr-1.5 h-3.5 w-3.5" /> Open Tenant Detail
+                        <Building2 className="mr-1.5 h-3.5 w-3.5" /> Open Firm Detail
                       </Button>
                     ) : null}
                     <Button

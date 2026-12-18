@@ -7,7 +7,6 @@ import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -21,6 +20,9 @@ import {
 import { DataTable, type Column } from "@/components/platform/data-table";
 import { StatusBadge } from "@/components/platform/status";
 import { recordAudit } from "@/lib/platform/console-store";
+import { usePlatform } from "@/lib/platform/platform-context";
+import { can } from "@/lib/platform/permission-engine";
+import { cn } from "@/lib/utils";
 import { Eye, Clock, Shield, AlertTriangle, CheckCircle2, UserCheck, Flag } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 
@@ -71,13 +73,15 @@ function loadOverrides(): {
 }
 
 export function ImpersonationAuditPage() {
+  const { user } = usePlatform();
+  const canReviewImpersonation = can(["*", "platform.audit.*"], user);
   const {
     data: baseEntries = [],
     loading,
     error,
     retry,
   } = useAsyncMock(() => mockAsync(() => initialEntries, { delayMs: 320 }), []);
-  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState<"all" | ImpersonationEntry["status"]>("all");
   const [overrides, setOverrides] = useState<{
     statusById: Record<string, { status: ImpersonationEntry["status"]; reviewNote?: string }>;
     added: ImpersonationEntry[];
@@ -107,16 +111,16 @@ export function ImpersonationAuditPage() {
     });
   }, [baseEntries, overrides]);
 
-  const filtered = entries.filter((e) => {
-    const q = search.toLowerCase();
-    return !search || e.operator.toLowerCase().includes(q) || e.targetTenant.toLowerCase().includes(q) || e.targetAdmin.toLowerCase().includes(q) || e.id.toLowerCase().includes(q);
-  });
+  const filtered = useMemo(
+    () => (statusFilter === "all" ? entries : entries.filter((e) => e.status === statusFilter)),
+    [entries, statusFilter],
+  );
 
   const flagged = entries.filter((e) => e.status === "flagged").length;
   const audited = entries.filter((e) => e.status === "audited").length;
   const totalSessions = entries.filter((e) => e.action === "impersonate" || e.action === "view_as").length;
 
-  const statusTone = (s: ImpersonationEntry["status"]) => s === "flagged" ? "danger" : s === "audited" ? "warning" : "success";
+  const statusTone = (s: ImpersonationEntry["status"]) => (s === "flagged" ? "danger" : s === "audited" ? "warning" : "success");
 
   const openInspector = (entry: ImpersonationEntry) => {
     setSelectedEntry(entry);
@@ -124,6 +128,7 @@ export function ImpersonationAuditPage() {
   };
 
   const updateSessionStatus = (entry: ImpersonationEntry, nextStatus: ImpersonationEntry["status"]) => {
+    if (!canReviewImpersonation) return;
     const trimmed = reviewNote.trim();
     const nextOverrides = {
       ...overrides,
@@ -134,7 +139,7 @@ export function ImpersonationAuditPage() {
     };
     persistOverrides(nextOverrides);
     recordAudit({
-      actor: "Console operator",
+      actor: user.name,
       action: nextStatus === "audited" ? "security.impersonation_audited" : "security.impersonation_flagged",
       target: entry.id,
       severity: nextStatus === "flagged" ? "warning" : "info",
@@ -148,12 +153,13 @@ export function ImpersonationAuditPage() {
   };
 
   const handleAuditNow = () => {
+    if (!canReviewImpersonation) return;
     const sweepId = `IMP-AUD-${String(overrides.added.length + 1).padStart(3, "0")}`;
     const flaggedCount = entries.filter((e) => e.status === "flagged").length;
     const sweepEntry: ImpersonationEntry = {
       id: sweepId,
-      operator: "Console operator",
-      operatorRole: "super-admin",
+      operator: user.name,
+      operatorRole: user.roles[0] ?? "super-admin",
       targetTenant: "All tenants",
       targetAdmin: "—",
       action: "approved",
@@ -168,7 +174,7 @@ export function ImpersonationAuditPage() {
       added: [sweepEntry, ...overrides.added],
     });
     recordAudit({
-      actor: "Console operator",
+      actor: user.name,
       action: "security.impersonation_sweep",
       target: sweepId,
       severity: flaggedCount > 0 ? "warning" : "info",
@@ -181,12 +187,12 @@ export function ImpersonationAuditPage() {
   };
 
   const columns: Column<ImpersonationEntry>[] = [
-    { key: "id", header: "ID", cell: (e) => <Badge variant="outline" className="text-[9px] font-mono">{e.id}</Badge>, sortValue: (e) => e.id },
+    { key: "id", header: "ID", cell: (e) => <Badge variant="outline" className="text-[10px] font-mono">{e.id}</Badge>, sortValue: (e) => e.id },
     { key: "operator", header: "Operator", cell: (e) => <span className="font-medium">{e.operator}</span>, sortValue: (e) => e.operator },
-    { key: "operatorRole", header: "Role", cell: (e) => <Badge variant="outline" className="text-[9px]">{e.operatorRole}</Badge>, sortValue: (e) => e.operatorRole },
+    { key: "operatorRole", header: "Role", cell: (e) => <Badge variant="outline" className="text-[10px]">{e.operatorRole}</Badge>, sortValue: (e) => e.operatorRole },
     { key: "targetTenant", header: "Target Tenant", cell: (e) => <span className="text-xs">{e.targetTenant}</span>, sortValue: (e) => e.targetTenant },
     { key: "targetAdmin", header: "Target Admin", cell: (e) => <span className="text-xs font-mono">{e.targetAdmin}</span>, sortValue: (e) => e.targetAdmin },
-    { key: "action", header: "Action", cell: (e) => <Badge variant="outline" className="text-[9px] capitalize">{e.action.replace(/_/g, " ")}</Badge>, sortValue: (e) => e.action },
+    { key: "action", header: "Action", cell: (e) => <Badge variant="outline" className="text-[10px] capitalize">{e.action.replace(/_/g, " ")}</Badge>, sortValue: (e) => e.action },
     { key: "duration", header: "Duration", cell: (e) => <span className="text-xs tabular-nums">{e.duration}</span>, sortValue: (e) => e.duration },
     { key: "reason", header: "Reason", cell: (e) => <span className="text-xs text-muted-foreground">{e.reason}</span> },
     { key: "status", header: "Status", cell: (e) => <StatusBadge tone={statusTone(e.status)}>{e.status}</StatusBadge>, sortValue: (e) => e.status },
@@ -217,9 +223,13 @@ export function ImpersonationAuditPage() {
         description="All tenant impersonation and view-as sessions with operator, target, duration, and audit status."
         icon={Eye}
         actions={
-          <Button size="sm" variant="outline" onClick={handleAuditNow}>
-            <Shield className="mr-1 h-4 w-4" /> Audit Now
-          </Button>
+          canReviewImpersonation ? (
+            <Button size="sm" variant="outline" onClick={handleAuditNow}>
+              <Shield className="mr-1 h-4 w-4" /> Audit Now
+            </Button>
+          ) : (
+            <Badge variant="outline" className="text-xs">Read-only review</Badge>
+          )
         }
       />
       <PageContent>
@@ -230,69 +240,98 @@ export function ImpersonationAuditPage() {
           hasData={entries.length > 0}
           loadingLabel="Loading impersonation history…"
         >
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <MetricCard label="Total Sessions" value={totalSessions} icon={UserCheck} />
-          <MetricCard label="Flagged" value={flagged} icon={AlertTriangle} tone="negative" />
-          <MetricCard label="Audited" value={audited} icon={Shield} tone="warning" />
-          <MetricCard label="Avg Duration" value="18m" icon={Clock} />
-        </div>
-
-        <div className="rounded-lg border bg-muted/20 p-3 text-xs text-muted-foreground dark:bg-muted/10">
-          <div className="flex items-center gap-2 font-medium text-foreground">
-            <Shield className="h-4 w-4" /> Impersonation Audit: All sessions logged with &quot;impersonated by&quot; flag
-          </div>
-          <p className="mt-1 tabular-nums">{entries.length} entries · {totalSessions} operator sessions · Click any session row to inspect metadata or complete review sign-off.</p>
-        </div>
-
-        <div className="space-y-3">
-          <div className="flex items-center gap-2">
-            <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search operator, tenant, admin…" className="flex-1" />
-          </div>
-
-          {filtered.length === 0 ? (
-            <Card>
-              <CardContent className="py-8 text-center">
-                <Eye className="h-8 w-8 text-muted-foreground mx-auto mb-2" />
-                <p className="text-sm font-medium">No impersonation sessions found</p>
-                <p className="text-xs text-muted-foreground mt-1">Try a different search term.</p>
-              </CardContent>
-            </Card>
-          ) : (
-            <DataTable
-              columns={columns}
-              data={filtered}
-              rowKey={(e) => e.id}
-              onRowClick={openInspector}
-              pageSize={10}
-              searchableText={(e) => `${e.operator} ${e.targetTenant} ${e.targetAdmin} ${e.reason}`}
-              searchPlaceholder="Search impersonation log…"
-              emptyTitle="No entries"
-              emptyDescription="Impersonation sessions will appear here."
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <MetricCard
+              label="Total Sessions"
+              value={totalSessions}
+              icon={UserCheck}
+              onClick={() => setStatusFilter("all")}
+              className={cn(statusFilter === "all" && "ring-1 ring-primary/40")}
             />
-          )}
-        </div>
+            <MetricCard
+              label="Flagged"
+              value={flagged}
+              icon={AlertTriangle}
+              tone={flagged > 0 ? "negative" : "positive"}
+              onClick={() => setStatusFilter((prev) => (prev === "flagged" ? "all" : "flagged"))}
+              className={cn(statusFilter === "flagged" && "ring-1 ring-primary/60")}
+            />
+            <MetricCard
+              label="Audited"
+              value={audited}
+              icon={Shield}
+              tone="warning"
+              onClick={() => setStatusFilter((prev) => (prev === "audited" ? "all" : "audited"))}
+              className={cn(statusFilter === "audited" && "ring-1 ring-primary/60")}
+            />
+            <MetricCard label="Avg Duration" value="18m" icon={Clock} />
+          </div>
 
-        <Card>
-          <CardHeader className="pb-2"><span className="text-sm font-medium">Audit Policy</span></CardHeader>
-          <CardContent className="space-y-2 text-xs">
-            <div className="flex items-center justify-between">
-              <span className="flex items-center gap-1"><CheckCircle2 className="h-3 w-3 text-emerald-500" /> Single-operator start</span>
-              <span className="font-medium">Every action audit-logged</span>
+          <div className="rounded-lg border bg-muted/20 p-3 text-xs text-muted-foreground dark:bg-muted/10">
+            <div className="flex items-center gap-2 font-medium text-foreground">
+              <Shield className="h-4 w-4" /> Every session records both operator identity and target tenant
             </div>
-            <div className="flex items-center justify-between">
-              <span className="flex items-center gap-1"><AlertTriangle className="h-3 w-3 text-amber-500" /> Flagged sessions</span>
-              <span className="font-medium tabular-nums">{flagged} pending review</span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="flex items-center gap-1"><Shield className="h-3 w-3 text-sky-500" /> Audit retention</span>
-              <span className="font-medium">180 days</span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="flex items-center gap-1"><Clock className="h-3 w-3" /> Session timeout</span>
-              <span className="font-medium">24h inactivity</span>
-            </div>
-          </CardContent>
-        </Card>
+            <p className="mt-1 tabular-nums">
+              {entries.length} entries · {totalSessions} operator sessions · Click any session row to inspect metadata
+              {canReviewImpersonation ? " or complete review sign-off." : "."}
+            </p>
+          </div>
+
+          <Card>
+            <CardHeader className="pb-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-sm font-medium">Impersonation &amp; View-As Log</span>
+                <div className="flex flex-wrap items-center gap-1">
+                  {(["all", "flagged", "audited", "normal"] as const).map((status) => (
+                    <Button
+                      key={status}
+                      size="sm"
+                      variant={statusFilter === status ? "default" : "outline"}
+                      onClick={() => setStatusFilter(status)}
+                      className="h-7 px-2.5 text-xs capitalize"
+                    >
+                      {status}
+                    </Button>
+                  ))}
+                </div>
+              </div>
+            </CardHeader>
+            <CardContent>
+              <DataTable
+                columns={columns}
+                data={filtered}
+                rowKey={(e) => e.id}
+                onRowClick={openInspector}
+                pageSize={10}
+                searchableText={(e) => `${e.id} ${e.operator} ${e.targetTenant} ${e.targetAdmin} ${e.reason}`}
+                searchPlaceholder="Search ID, operator, tenant, admin, or reason…"
+                emptyTitle="No matching impersonation sessions"
+                emptyDescription={statusFilter === "all" ? "Impersonation sessions will appear here." : "Try clearing the status filter or search term."}
+              />
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="pb-2"><span className="text-sm font-medium">Audit Policy</span></CardHeader>
+            <CardContent className="space-y-2 text-xs">
+              <div className="flex items-center justify-between">
+                <span className="flex items-center gap-1"><CheckCircle2 className="h-3 w-3 text-emerald-500" /> Single-operator start</span>
+                <span className="font-medium">Every action audit-logged</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="flex items-center gap-1"><AlertTriangle className="h-3 w-3 text-amber-500" /> Flagged sessions</span>
+                <span className="font-medium tabular-nums">{flagged} pending review</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="flex items-center gap-1"><Shield className="h-3 w-3 text-sky-500" /> Audit retention</span>
+                <span className="font-medium">180 days</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="flex items-center gap-1"><Clock className="h-3 w-3" /> Session timeout</span>
+                <span className="font-medium">15 min renewable (24h max)</span>
+              </div>
+            </CardContent>
+          </Card>
         </PageAsyncBoundary>
       </PageContent>
 
@@ -304,7 +343,11 @@ export function ImpersonationAuditPage() {
               <span>Impersonation Session</span>
               {selectedEntry ? <Badge variant="outline" className="font-mono text-xs">{selectedEntry.id}</Badge> : null}
             </SheetTitle>
-            <SheetDescription>Inspect operator context, source IP, and record security review outcome.</SheetDescription>
+            <SheetDescription>
+              {canReviewImpersonation
+                ? "Inspect operator context, source IP, and record security review outcome."
+                : "Inspect operator context, source IP, and recorded review notes."}
+            </SheetDescription>
           </SheetHeader>
           {selectedEntry ? (
             <div className="mt-5 space-y-4">
@@ -346,24 +389,31 @@ export function ImpersonationAuditPage() {
                 <Textarea
                   id="imp-review-note"
                   rows={3}
-                  placeholder="Record verification ticket, anomaly disposition, or sign-off notes…"
+                  disabled={!canReviewImpersonation}
+                  placeholder={
+                    canReviewImpersonation
+                      ? "Record verification ticket, anomaly disposition, or sign-off notes…"
+                      : "No review note recorded."
+                  }
                   value={reviewNote}
                   onChange={(e) => setReviewNote(e.target.value)}
                 />
               </div>
 
-              <SheetFooter className="gap-2 pt-2">
-                {selectedEntry.status !== "flagged" ? (
-                  <Button variant="outline" size="sm" onClick={() => updateSessionStatus(selectedEntry, "flagged")}>
-                    <Flag className="mr-1 h-3.5 w-3.5" /> Flag for Review
-                  </Button>
-                ) : null}
-                {selectedEntry.status !== "audited" ? (
-                  <Button size="sm" onClick={() => updateSessionStatus(selectedEntry, "audited")}>
-                    <CheckCircle2 className="mr-1 h-3.5 w-3.5" /> Mark Audited
-                  </Button>
-                ) : null}
-              </SheetFooter>
+              {canReviewImpersonation ? (
+                <SheetFooter className="gap-2 pt-2">
+                  {selectedEntry.status !== "flagged" ? (
+                    <Button variant="outline" size="sm" onClick={() => updateSessionStatus(selectedEntry, "flagged")}>
+                      <Flag className="mr-1 h-3.5 w-3.5" /> Flag for Review
+                    </Button>
+                  ) : null}
+                  {selectedEntry.status !== "audited" ? (
+                    <Button size="sm" onClick={() => updateSessionStatus(selectedEntry, "audited")}>
+                      <CheckCircle2 className="mr-1 h-3.5 w-3.5" /> Mark Audited
+                    </Button>
+                  ) : null}
+                </SheetFooter>
+              ) : null}
             </div>
           ) : null}
         </SheetContent>

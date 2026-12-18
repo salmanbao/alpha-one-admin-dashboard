@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState, useSyncExternalStore } from "react";
+import Link from "next/link";
 import {
   Button,
   Dialog,
@@ -538,12 +539,10 @@ export function PlatformKybStatusPage() {
         icon={ShieldCheck}
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => window.open("/apply", "_blank", "noopener")}
-            >
-              <ExternalLink className="mr-1.5 h-3.5 w-3.5" /> Preview Founder Intake (/apply)
+            <Button variant="outline" size="sm" asChild>
+              <Link href="/apply">
+                <ExternalLink className="mr-1.5 h-3.5 w-3.5" /> Preview Founder Intake (/apply)
+              </Link>
             </Button>
             <Button variant="outline" size="sm" onClick={handleExportStatusFeed}>
               <Download className="mr-1.5 h-3.5 w-3.5" /> Export Status JSON

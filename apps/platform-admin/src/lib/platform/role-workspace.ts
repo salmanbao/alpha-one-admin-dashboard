@@ -817,3 +817,82 @@ export function canAccessRouteView(
   return hasPermission(route.permission);
 }
 
+export interface LoginRolePersona {
+  id: string;
+  name: string;
+  email: string;
+  roleId: PlatformRoleId;
+  roleTitle: string;
+  badgeLabel: string;
+  accessLevel: RoleWorkspaceProfile["accessLevel"];
+  isPeerSuperAdmin: boolean;
+}
+
+const LOGIN_ROLE_ORDER: PlatformRoleId[] = [
+  "super-admin",
+  "billing-admin",
+  "security-officer",
+  "tenant-operator",
+  "audit-reviewer",
+  "platform-support-agent",
+];
+
+/**
+ * Build a clear, ordered list of platform console personas for the sign-in screen
+ * so Super Admins and sub-roles can immediately recognize every role's scope.
+ */
+export function getLoginRolePersonas(
+  users: ReadonlyArray<Pick<AuthUser, "id" | "name" | "email" | "roles" | "application">>,
+): LoginRolePersona[] {
+  const platformUsers = users.filter((u) => u.application === "super-admin");
+  let superAdminSeen = 0;
+
+  return [...platformUsers]
+    .sort((a, b) => {
+      const ra = LOGIN_ROLE_ORDER.indexOf(resolvePlatformRoleId(a));
+      const rb = LOGIN_ROLE_ORDER.indexOf(resolvePlatformRoleId(b));
+      return (ra === -1 ? 99 : ra) - (rb === -1 ? 99 : rb);
+    })
+    .map((u) => {
+      const roleId = resolvePlatformRoleId(u);
+      const profile = ROLE_WORKSPACE_PROFILES[roleId];
+      const isPeerSuperAdmin = roleId === "super-admin" && superAdminSeen > 0;
+      if (roleId === "super-admin") superAdminSeen += 1;
+      return {
+        id: u.id,
+        name: u.name,
+        email: u.email,
+        roleId,
+        roleTitle: isPeerSuperAdmin ? "Super Admin (Peer)" : profile.title,
+        badgeLabel: profile.badgeLabel,
+        accessLevel: profile.accessLevel,
+        isPeerSuperAdmin,
+      };
+    });
+}
+
+/**
+ * Filter console audit entries down to emergency control engagements,
+ * releases, and escalations for the Emergency Controls activity log.
+ */
+export function filterEmergencyAuditEvents<
+  T extends { action: string; target?: string; detail?: string },
+>(entries: ReadonlyArray<T>): T[] {
+  return entries.filter((entry) => {
+    const target = entry.target ?? "";
+    const detail = (entry.detail ?? "").toLowerCase();
+    return (
+      target.startsWith("control.") ||
+      target === "platform_halt" ||
+      target === "relay_pause" ||
+      target === "maintenance_mode" ||
+      target === "flag_kill_switches" ||
+      detail.includes("platform halt") ||
+      detail.includes("relay pause") ||
+      detail.includes("maintenance mode") ||
+      detail.includes("kill switch")
+    );
+  });
+}
+
+

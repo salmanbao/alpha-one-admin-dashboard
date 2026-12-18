@@ -514,7 +514,7 @@ export function ApiKeysPage() {
           onApprovalInitiated={() =>
             toast({
               title: "Key creation pending approval",
-              description: "Operator B must approve within 10 minutes — Approval Center.",
+              description: "A peer Super Admin must approve within 10 minutes in the Approval Center.",
             })
           }
         />
@@ -560,7 +560,7 @@ export function ApiKeysPage() {
           onApprovalInitiated={() =>
             toast({
               title: keyAction.kind === "rotate" ? "Key rotation pending approval" : "Key revocation pending approval",
-              description: "Operator B must approve within 10 minutes — Approval Center.",
+              description: "A peer Super Admin must approve within 10 minutes in the Approval Center.",
             })
           }
         />

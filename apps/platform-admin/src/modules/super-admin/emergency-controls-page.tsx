@@ -31,15 +31,20 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { SensitiveActionDialog } from "@/components/platform/sensitive-action-dialog";
+import { StatusBadge } from "@/components/platform/status";
 import {
   useConsoleStore,
   setControl,
   type ControlKey,
 } from "@/lib/platform/console-store";
+import { filterEmergencyAuditEvents } from "@/lib/platform/role-workspace";
 import { toast } from "@/hooks/use-toast";
 import {
   AlertOctagon,
   AlertTriangle,
+  ArrowRight,
+  CheckCircle2,
+  Clock,
   Power,
   Wrench,
   Zap,
@@ -154,7 +159,7 @@ export function EmergencyControlsPage() {
     retry,
   } = useAsyncMock(() => mockAsync(() => true, { delayMs: 400 }), []);
   const { user, router, navigate } = usePlatform();
-  const { controls } = useConsoleStore();
+  const { controls, audit } = useConsoleStore();
   const [pending, setPending] = useState<PendingAction | null>(null);
   // Deep-link support: ?control=<key> focuses a specific control card;
   // ?request=<id> focuses a pending approval in the approval center
@@ -203,28 +208,32 @@ export function EmergencyControlsPage() {
   const engagedCount = Object.values(controls).filter((c) => c === "engaged").length;
   const pendingCount = Object.values(controls).filter((c) => c === "pending_approval").length;
   const activeCount = engagedCount + pendingCount;
+  const recentControlEvents = filterEmergencyAuditEvents(audit).slice(0, 8);
 
   return (
     <Page>
       <PageHeader
         title="Emergency Controls"
-        description="Platform-wide break-glass controls. Every action states what stops, what continues, the runbook, and requires 2FA; the nuclear set additionally needs a second operator's approval within 10 minutes."
+        description="Platform-wide break-glass controls with explicit impact previews, 2FA verification, and two-operator approval for high-blast-radius actions."
         icon={AlertOctagon}
         actions={
           <Fragment>
-            <Badge variant={activeCount > 0 ? "destructive" : "outline"}>
-              {activeCount > 0 ? `${activeCount} active` : "All normal"}
-            </Badge>
-            {engagedCount > 0 && (
-              <Badge variant="default" className="mx-2">
-                {engagedCount} engaged
-              </Badge>
-            )}
-            {pendingCount > 0 && (
-              <Badge variant="default" className="mx-2">
-                {pendingCount} pending
-              </Badge>
-            )}
+            <StatusBadge tone={engagedCount > 0 ? "danger" : pendingCount > 0 ? "warning" : "success"}>
+              {engagedCount > 0
+                ? `${engagedCount} engaged`
+                : pendingCount > 0
+                  ? `${pendingCount} pending approval`
+                  : "All systems normal"}
+            </StatusBadge>
+            <Button
+              size="sm"
+              variant={pendingCount > 0 ? "default" : "outline"}
+              onClick={() => navigate("approval-center")}
+            >
+              Approval Center
+              {pendingCount > 0 ? ` (${pendingCount})` : ""}
+              <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
+            </Button>
           </Fragment>
         }
       />
@@ -236,6 +245,40 @@ export function EmergencyControlsPage() {
           hasData={hydrated !== undefined}
           loadingLabel="Loading emergency controls…"
         >
+        {/* Escalation Ladder */}
+        <div className="rounded-lg border bg-card px-4 py-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-foreground">
+              Escalation order — start with the narrowest control
+            </span>
+            <span className="text-[11px] text-muted-foreground">
+              Every engagement is audit-logged and reversible with a release note
+            </span>
+          </div>
+          <div className="mt-2.5 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+            {[
+              { step: "1", title: "Account or Firm Action", desc: "Pause a single trader or firm first" },
+              { step: "2", title: "Maintenance Mode", desc: "Block new purchases; trading stays live" },
+              { step: "3", title: "Relay Pause / Kill-Switch", desc: "Halt automation or event relay (2-operator)" },
+              { step: "4", title: "Platform Halt", desc: "Last resort — stops all trading (2-operator)" },
+            ].map((item, idx) => (
+              <div
+                key={item.step}
+                className={
+                  idx === 3
+                    ? "rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2"
+                    : "rounded-md border bg-muted/30 px-3 py-2"
+                }
+              >
+                <p className={idx === 3 ? "text-xs font-semibold text-destructive" : "text-xs font-semibold text-foreground"}>
+                  {item.step}. {item.title}
+                </p>
+                <p className="mt-0.5 text-[11px] text-muted-foreground">{item.desc}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+
         <div className="grid gap-4 lg:grid-cols-2">
           {CONTROLS.map((spec) => {
             const state = controls[spec.key];
@@ -258,9 +301,9 @@ export function EmergencyControlsPage() {
               >
                 <CardHeader className="pb-2">
                   <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <Icon
-                        className={`h-4 w-4 ${
+                        className={`h-4 w-4 shrink-0 ${
                           engaged ? "text-destructive" : "text-muted-foreground"
                         }`}
                       />
@@ -273,77 +316,80 @@ export function EmergencyControlsPage() {
                               ? "default"
                               : "secondary"
                         }
-                        className="text-[9px]"
+                        className="text-[10px] capitalize"
                       >
                         {spec.severity}
                       </Badge>
                       {spec.twoOperator ? (
-                        <Badge variant="outline" className="text-[9px]">
+                        <Badge variant="outline" className="text-[10px]">
                           2-operator
                         </Badge>
                       ) : null}
                     </div>
-                    <Badge
-                      variant={
-                        engaged
-                          ? "destructive"
-                          : pendingApproval
-                            ? "default"
-                            : "secondary"
-                      }
+                    <StatusBadge
+                      tone={engaged ? "danger" : pendingApproval ? "warning" : "success"}
                     >
-                      {engaged ? "ENGAGED" : pendingApproval ? "pending approval" : "normal"}
-                    </Badge>
+                      {engaged ? "Engaged" : pendingApproval ? "Pending approval" : "Normal"}
+                    </StatusBadge>
                   </div>
                   <p className="text-xs text-muted-foreground">{spec.summary}</p>
                 </CardHeader>
 
                 <CardContent className="space-y-3">
-                  {/* In-flight strip: visible when a control has a pending approval request */}
                   {pendingApproval && (
-                    <div className="flex items-center gap-2 border-l-4 border-amber-500 bg-amber-50/50 p-2 mb-3 rounded-r-md">
-                      <AlertTriangle className="h-3 w-3 text-amber-600 shrink-0" />
-                      <div className="min-w-0">
-                        <p className="text-xs font-medium text-amber-700">
-                          Approval in flight
-                        </p>
-                        <p className="text-[10px] text-muted-foreground">
-                          Pending second-operator approval · expires in 10 min
-                        </p>
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-500/40 bg-amber-50/70 px-3 py-2 dark:bg-amber-950/30">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <AlertTriangle className="h-3.5 w-3.5 text-amber-600 shrink-0" />
+                        <div className="min-w-0">
+                          <p className="text-xs font-medium text-amber-800 dark:text-amber-200">
+                            Approval in flight
+                          </p>
+                          <p className="text-[11px] text-muted-foreground">
+                            Waiting for a peer operator to approve within 10 minutes
+                          </p>
+                        </div>
                       </div>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-7 text-xs"
+                        onClick={() => navigate("approval-center")}
+                      >
+                        Open Approval Center <ArrowRight className="ml-1 h-3 w-3" />
+                      </Button>
                     </div>
                   )}
                   <div className="grid gap-2 sm:grid-cols-2">
-                    <div className="rounded-md border border-destructive/30 bg-destructive/5 p-2">
-                      <p className="text-[10px] font-semibold uppercase tracking-wide text-destructive">
+                    <div className="rounded-md border border-destructive/30 bg-destructive/5 p-2.5">
+                      <p className="text-xs font-semibold text-destructive">
                         What stops
                       </p>
-                      <ul className="mt-1 space-y-0.5 text-xs">
+                      <ul className="mt-1.5 space-y-1 text-xs">
                         {spec.whatStops.map((l) => (
                           <li key={l} className="flex gap-1.5">
                             <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-destructive" />
-                            {l}
+                            <span>{l}</span>
                           </li>
                         ))}
                       </ul>
                     </div>
-                    <div className="rounded-md border bg-muted/30 p-2">
-                      <p className="text-[10px] font-semibold uppercase tracking-wide text-emerald-600">
-                        What continues
+                    <div className="rounded-md border bg-muted/30 p-2.5">
+                      <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                        What keeps running
                       </p>
-                      <ul className="mt-1 space-y-0.5 text-xs">
+                      <ul className="mt-1.5 space-y-1 text-xs">
                         {spec.whatContinues.map((l) => (
                           <li key={l} className="flex gap-1.5">
                             <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-emerald-600" />
-                            {l}
+                            <span>{l}</span>
                           </li>
                         ))}
                       </ul>
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="text-[10px] text-muted-foreground">{spec.runbook}</p>
+                  <div className="flex items-center justify-between gap-2 pt-1">
+                    <p className="text-[11px] font-mono text-muted-foreground">{spec.runbook}</p>
                     {engaged ? (
                       <Button size="sm" variant="outline" onClick={() => releaseDirect(spec)}>
                         Release with note
@@ -355,7 +401,7 @@ export function EmergencyControlsPage() {
                         onClick={() => engage(spec, "engage")}
                         disabled={pendingApproval}
                       >
-                        Engage
+                        Engage control
                       </Button>
                     )}
                   </div>
@@ -365,63 +411,70 @@ export function EmergencyControlsPage() {
           })}
         </div>
 
-        {/* ── Recent control activity list (§61) ── */}
-        <Card className="mt-4">
-          <CardHeader>
-            <h3 className="text-sm font-medium">Recent control activity</h3>
+        {/* Real recent emergency control audit log */}
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <div>
+              <h3 className="text-sm font-semibold">Recent emergency control activity</h3>
+              <p className="text-xs text-muted-foreground">
+                Live audit trail of break-glass engagements, releases, and approval requests.
+              </p>
+            </div>
+            <Button
+              size="sm"
+              variant="ghost"
+              className="text-xs"
+              onClick={() => navigate("platform-audit")}
+            >
+              Full audit log <ArrowRight className="ml-1 h-3.5 w-3.5" />
+            </Button>
           </CardHeader>
-          <CardContent className="space-y-2 p-3">
-            <div className="grid gap-2 md:grid-cols-2">
-              {CONTROLS.map((spec) => {
-                const state = controls[spec.key];
-                const engaged = state === "engaged";
-                const pendingApproval = state === "pending_approval";
-                return (
+          <CardContent>
+            {recentControlEvents.length === 0 ? (
+              <div className="flex items-center gap-2.5 rounded-md border border-dashed px-4 py-5 text-xs text-muted-foreground">
+                <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+                <span>
+                  No emergency control transitions have been triggered in this session. All {CONTROLS.length} break-glass controls are in their normal state ({activeCount} active).
+                </span>
+              </div>
+            ) : (
+              <div className="divide-y rounded-md border">
+                {recentControlEvents.map((ev) => (
                   <div
-                    key={`activity-${spec.key}`}
-                    className="flex items-center justify-between p-2 rounded-md border bg-muted/30"
+                    key={ev.id}
+                    className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 text-xs"
                   >
                     <div className="min-w-0 flex-1">
-                      <p className="text-xs font-medium text-foreground truncate">
-                        {spec.title}
+                      <p className="font-medium text-foreground">
+                        {ev.detail ?? ev.action}
                       </p>
-                      <p className="text-[10px] text-muted-foreground truncate">
-                        {spec.summary}
+                      <p className="mt-0.5 text-[11px] text-muted-foreground">
+                        {ev.actor} · <span className="font-mono">{ev.action}</span>
                       </p>
                     </div>
-                    <Badge
-                      variant={
-                        engaged
-                          ? "destructive"
-                          : pendingApproval
-                            ? "default"
-                            : "secondary"
-                      }
-                      className="text-[9px]"
-                    >
-                      {engaged
-                        ? "ENGAGED"
-                        : pendingApproval
-                          ? "pending approval"
-                          : "normal"}
-                    </Badge>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <StatusBadge
+                        tone={
+                          ev.severity === "critical"
+                            ? "danger"
+                            : ev.severity === "warning"
+                              ? "warning"
+                              : "info"
+                        }
+                      >
+                        {ev.severity}
+                      </StatusBadge>
+                      <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground tabular-nums">
+                        <Clock className="h-3 w-3" />
+                        {new Date(ev.at).toLocaleTimeString()}
+                      </span>
+                    </div>
                   </div>
-                );
-              })}
-            </div>
+                ))}
+              </div>
+            )}
           </CardContent>
         </Card>
-
-        <div className="rounded-lg border bg-muted/30 p-3 text-xs text-muted-foreground">
-          <p className="font-medium text-foreground">Incident ladder (CON-15)</p>
-          <p className="mt-1">
-            Escalate in order: individual account actions → maintenance mode → relay pause /
-            kill-switch → <span className="font-medium text-destructive">platform halt</span>.
-            Each engagement is audit-logged (actor, reason, timestamp) and reversible with a
-            release note. Platform Halt additionally requires type-to-confirm and a second
-            operator&apos;s approval — see the Approval Center for the live queue.
-          </p>
-        </div>
         </PageAsyncBoundary>
       </PageContent>
 

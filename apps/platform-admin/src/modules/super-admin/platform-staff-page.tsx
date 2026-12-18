@@ -61,6 +61,7 @@ import { useTenants } from "@/lib/platform/tenant-store";
 import { toast } from "@/hooks/use-toast";
 import {
   Users,
+  Shield,
   ShieldCheck,
   Plus,
   Search,
@@ -97,6 +98,7 @@ export function PlatformStaffPage() {
   const tenants = useTenants();
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [roleFilter, setRoleFilter] = useState<string>("all");
 
   /* ── Invite flow (S-09): form dialog → 2FA → staged request ── */
   const [inviteOpen, setInviteOpen] = useState(false);
@@ -133,6 +135,11 @@ export function PlatformStaffPage() {
      
   }, [router.params.invite]);
 
+  const uniqueRoles = useMemo(
+    () => Array.from(new Set(staff.map((s) => s.role))).sort(),
+    [staff],
+  );
+
   const filtered = useMemo(() => {
     return staff.filter((s) => {
       const matchesSearch =
@@ -142,9 +149,10 @@ export function PlatformStaffPage() {
         s.role.toLowerCase().includes(search.toLowerCase());
       const matchesStatus =
         statusFilter === "all" || s.status === statusFilter;
-      return matchesSearch && matchesStatus;
+      const matchesRole = roleFilter === "all" || s.role === roleFilter;
+      return matchesSearch && matchesStatus && matchesRole;
     });
-  }, [staff, search, statusFilter]);
+  }, [staff, search, statusFilter, roleFilter]);
 
   const stats = useMemo(() => ({
     total: staff.length,
@@ -174,7 +182,9 @@ export function PlatformStaffPage() {
         icon={Users}
         actions={
           <>
-            {/* Directory (operator profiles) lives behind Platform Staff */}
+            <Button size="sm" variant="outline" onClick={() => navigate("platform-roles")}>
+              <Shield className="mr-1.5 h-3.5 w-3.5" /> Platform Roles
+            </Button>
             <Button size="sm" variant="outline" onClick={() => navigate("operator-directory")}>
               Directory
             </Button>
@@ -194,35 +204,78 @@ export function PlatformStaffPage() {
         >
         {/* Stats */}
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <MetricCard label="Total Staff" value={stats.total} icon={Users} />
-          <MetricCard label="Active Now" value={stats.active} delta={8} icon={ShieldCheck} tone="positive" />
-          <MetricCard label="Inactive" value={stats.inactive} icon={LogOut} tone="warning" />
-          <MetricCard label="Suspended" value={stats.suspended} icon={ShieldAlert} tone="negative" />
+          <MetricCard
+            label="Total Staff"
+            value={stats.total}
+            icon={Users}
+            onClick={() => {
+              setStatusFilter("all");
+              setRoleFilter("all");
+            }}
+          />
+          <MetricCard
+            label="Active"
+            value={stats.active}
+            icon={ShieldCheck}
+            tone="positive"
+            onClick={() => setStatusFilter((cur) => (cur === "active" ? "all" : "active"))}
+          />
+          <MetricCard
+            label="Inactive"
+            value={stats.inactive}
+            icon={LogOut}
+            tone={stats.inactive > 0 ? "warning" : "default"}
+            onClick={() => setStatusFilter((cur) => (cur === "inactive" ? "all" : "inactive"))}
+          />
+          <MetricCard
+            label="Suspended"
+            value={stats.suspended}
+            icon={ShieldAlert}
+            tone={stats.suspended > 0 ? "negative" : "positive"}
+            onClick={() => setStatusFilter((cur) => (cur === "suspended" ? "all" : "suspended"))}
+          />
         </div>
 
         {/* Search + filters */}
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="relative flex-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative flex-1 min-w-[200px]">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
-              placeholder="Search by name, email, or role..."
+              placeholder="Search by name, email, or role…"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="pl-9"
+              className="h-9 pl-9 text-sm"
             />
           </div>
-          <div className="flex items-center gap-2">
-            {["all", "active", "invited", "inactive", "suspended", "offboarded"].map((s) => (
-              <Button
-                key={s}
-                size="sm"
-                variant={statusFilter === s ? "default" : "outline"}
-                onClick={() => setStatusFilter(s)}
-              >
-                {s.charAt(0).toUpperCase() + s.slice(1)}
-              </Button>
-            ))}
-          </div>
+          <Select value={roleFilter} onValueChange={setRoleFilter}>
+            <SelectTrigger className="h-9 w-[180px] text-xs">
+              <SelectValue placeholder="All roles" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All roles</SelectItem>
+              {uniqueRoles.map((role) => (
+                <SelectItem key={role} value={role}>
+                  {role}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Select value={statusFilter} onValueChange={setStatusFilter}>
+            <SelectTrigger className="h-9 w-[150px] text-xs">
+              <SelectValue placeholder="All statuses" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All statuses</SelectItem>
+              <SelectItem value="active">Active</SelectItem>
+              <SelectItem value="invited">Invited</SelectItem>
+              <SelectItem value="inactive">Inactive</SelectItem>
+              <SelectItem value="suspended">Suspended</SelectItem>
+              <SelectItem value="offboarded">Offboarded</SelectItem>
+            </SelectContent>
+          </Select>
+          <span className="ml-auto text-xs text-muted-foreground tabular-nums">
+            Showing {filtered.length} of {staff.length}
+          </span>
         </div>
 
         {/* Role distribution */}
@@ -251,18 +304,18 @@ export function PlatformStaffPage() {
         {/* Staff table */}
         <Card>
           <CardContent className="p-0">
-            <div className="overflow-hidden">
-              <table className="w-full">
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[760px]">
                 <thead>
-                  <tr className="border-b bg-muted/50">
-                    <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Staff</th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Role</th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Level</th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Tenant Access</th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Permissions</th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Last Active</th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Status</th>
-                    <th className="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wider text-muted-foreground">Actions</th>
+                  <tr className="border-b bg-muted/40">
+                    <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Operator</th>
+                    <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Role</th>
+                    <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Level</th>
+                    <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Firm Scope</th>
+                    <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Permissions</th>
+                    <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Last Active</th>
+                    <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Status</th>
+                    <th className="px-4 py-3 text-right text-xs font-medium text-muted-foreground">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y">
@@ -271,7 +324,7 @@ export function PlatformStaffPage() {
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-3">
                           <div
-                            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-bold text-white"
+                            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-semibold text-white"
                             style={{ background: s.color }}
                           >
                             {s.initials}
@@ -285,26 +338,20 @@ export function PlatformStaffPage() {
                         </div>
                       </td>
                       <td className="px-4 py-3">
-                        <Badge
-                          variant="outline"
-                          className="text-[10px] capitalize"
-                          style={{ borderColor: s.color, color: s.color }}
-                        >
+                        <Badge variant="outline" className="text-[11px] font-medium">
                           {s.role}
                         </Badge>
                       </td>
                       <td className="px-4 py-3">
-                        <Badge variant="secondary" className="text-[10px] font-mono">{s.level}</Badge>
+                        <Badge variant="secondary" className="text-[11px] font-mono">{s.level}</Badge>
                       </td>
                       <td className="px-4 py-3 text-sm text-muted-foreground">{s.tenantAccess}</td>
                       <td className="px-4 py-3">
-                        <div className="flex items-center gap-2">
-                          <div className="flex items-center gap-1 text-xs text-muted-foreground">
-                            <Key className="h-3 w-3" /> {s.permissions}
-                          </div>
+                        <div className="flex items-center gap-1 text-xs text-muted-foreground tabular-nums">
+                          <Key className="h-3 w-3" /> {s.permissions}
                         </div>
                       </td>
-                      <td className="px-4 py-3 text-xs text-muted-foreground">{s.lastActive}</td>
+                      <td className="px-4 py-3 text-xs text-muted-foreground tabular-nums">{s.lastActive}</td>
                       <td className="px-4 py-3">
                         <StatusBadge tone={staffTone[s.status] ?? "muted"}>
                           {s.status}
@@ -353,10 +400,10 @@ export function PlatformStaffPage() {
                 </tbody>
               </table>
               {filtered.length === 0 && (
-                <div className="flex items-center justify-center p-8 text-center">
-                  <Users className="h-8 w-8 text-muted-foreground mx-auto" />
-                  <p className="mt-2 font-medium">No staff members found</p>
-                  <p className="text-sm text-muted-foreground">Try adjusting your search or filter.</p>
+                <div className="flex flex-col items-center justify-center gap-1.5 p-8 text-center">
+                  <Users className="h-8 w-8 text-muted-foreground" />
+                  <p className="font-medium">No staff members match</p>
+                  <p className="text-xs text-muted-foreground">Try clearing your search, role, or status filter.</p>
                 </div>
               )}
             </div>
@@ -480,7 +527,7 @@ export function PlatformStaffPage() {
           onApprovalInitiated={() =>
             toast({
               title: "Staff invite pending approval",
-              description: "Operator B must approve within 10 minutes — Approval Center.",
+              description: "A peer Super Admin must approve within 10 minutes in the Approval Center.",
             })
           }
         />
@@ -530,7 +577,7 @@ export function PlatformStaffPage() {
           onApprovalInitiated={() =>
             toast({
               title: `${lifecycleFlow.kind === "activate" ? "Reactivation" : lifecycleFlow.kind === "suspend" ? "Suspension" : "Offboarding"} pending approval`,
-              description: "Operator B must approve within 10 minutes — Approval Center.",
+              description: "A peer Super Admin must approve within 10 minutes in the Approval Center.",
             })
           }
         />

@@ -25,6 +25,7 @@ import { useMemo, useState } from "react";
 import { useAsyncMock, mockAsync } from "@/lib/platform/async-mock";
 import { PageAsyncBoundary } from "@/components/platform/guards";
 import { usePlatform } from "@/lib/platform/platform-context";
+import { can } from "@/lib/platform/permission-engine";
 import { useTenants } from "@/lib/platform/tenant-store";
 import type { TenantContext } from "@/lib/platform/types";
 import { soonestLimit } from "@/lib/platform/usage-forecast";
@@ -34,8 +35,8 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Progress } from "@/components/ui/progress";
 import { EmptyState } from "@/components/platform/guards";
+import { cn } from "@/lib/utils";
 import { toast } from "@/hooks/use-toast";
 import {
   areUsageAlertsArmed,
@@ -119,13 +120,15 @@ export function UsageMeteringPage() {
     error,
     retry,
   } = useAsyncMock(() => mockAsync(() => true, { delayMs: 400 }), []);
-  const { navigate } = usePlatform();
-const tenants = useTenants();
+  const { navigate, user } = usePlatform();
+  const canManageBilling = can("platform.billing.manage", user);
+  const canReadTenants = can("platform.tenants.read", user);
+  const tenants = useTenants();
   const [query, setQuery] = useState("");
+  const [bandFilter, setBandFilter] = useState<"all" | "over" | "near" | "projected">("all");
 
-  /** Live tenants metered against their plan ceilings (new tenants receive baseline telemetry). */
-  const rows = useMemo(() => {
-    const q = query.trim().toLowerCase();
+  /** Live tenants metered against their plan ceilings. */
+  const allRows = useMemo(() => {
     return tenants
       .filter((t) => t.id !== "platform")
       .map((tenant) => {
@@ -144,7 +147,6 @@ const tenants = useTenants();
           { key: "storageGb", label: "Storage", icon: HardDrive, used: u.storageGb, limit: limits.storageGb, p: pct(u.storageGb, limits.storageGb), fmt: (n) => `${n} GB` },
           { key: "eventsPerDay", label: "Events/day", icon: Server, used: u.eventsPerDay, limit: limits.eventsPerDay, p: pct(u.eventsPerDay, limits.eventsPerDay), fmt: compact },
         ];
-        // finding #4 — which metric hits its ceiling soonest (0 = over now)
         const soon = soonestLimit(
           metrics.map((m) => ({ key: m.key, used: m.used, limit: m.limit, pctUsed: m.p })),
           tenant.id,
@@ -160,26 +162,30 @@ const tenants = useTenants();
           metrics,
           soon,
         };
-      })
-      .filter((r) => {
-        if (!q) return true;
-        return (
-          r.tenant.name.toLowerCase().includes(q) ||
-          r.tenant.id.toLowerCase().includes(q) ||
-          r.tenant.plan.toLowerCase().includes(q)
-        );
       });
-  }, [tenants, query]);
+  }, [tenants]);
 
-  const rowOver = (r: (typeof rows)[number]) => r.metrics.some((m) => m.p >= 100);
-  const rowNear = (r: (typeof rows)[number]) => !rowOver(r) && r.metrics.some((m) => m.p >= 80);
+  const rowOver = (r: (typeof allRows)[number]) => r.metrics.some((m) => m.p >= 100);
+  const rowNear = (r: (typeof allRows)[number]) => !rowOver(r) && r.metrics.some((m) => m.p >= 80);
 
-  const overLimit = rows.filter(rowOver).length;
-  // Per-ROW near/over test: the old global `overLimit === 0 &&` guard
-  // zeroed this KPI whenever ANY tenant was over — hiding exactly the
-  // approaching tenants this dashboard exists to surface (finding #4).
-  const nearLimit = rows.filter(rowNear).length;
-  const projected = rows.filter((r) => r.soon.days <= 90).length;
+  const rows = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return allRows.filter((r) => {
+      if (bandFilter === "over" && !rowOver(r)) return false;
+      if (bandFilter === "near" && !rowNear(r)) return false;
+      if (bandFilter === "projected" && r.soon.days > 90) return false;
+      if (!q) return true;
+      return (
+        r.tenant.name.toLowerCase().includes(q) ||
+        r.tenant.id.toLowerCase().includes(q) ||
+        r.tenant.plan.toLowerCase().includes(q)
+      );
+    });
+  }, [allRows, query, bandFilter]);
+
+  const overLimit = allRows.filter(rowOver).length;
+  const nearLimit = allRows.filter(rowNear).length;
+  const projected = allRows.filter((r) => r.soon.days <= 90).length;
 
   // finding #4 — proactive notification system (arm 80%/95% alerts),
   // persisted via the usage-alerts store so arming survives reload.
@@ -328,7 +334,7 @@ const tenants = useTenants();
     <Page>
       <PageHeader
         title="Tenant Usage & Overage"
-        description="Current usage against plan limits — API calls, storage, events, accounts — with limit forecasts and proactive tools to notify tenants before overages hit (CON-10 feeds CON-05 enforcement and V3 billing)."
+        description="Current usage against plan limits — API calls, storage, events, and accounts — with 90-day forecasts and proactive tenant upgrade tools."
         icon={Gauge}
       />
       <PageContent>
@@ -340,22 +346,74 @@ const tenants = useTenants();
           loadingLabel="Loading usage metering…"
         >
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <MetricCard label="Tenants metered" value={rows.length} icon={Server} />
-          <MetricCard label="Over plan limit" value={overLimit} icon={AlertTriangle} tone={overLimit > 0 ? "negative" : "positive"} />
-          <MetricCard label="Near limit (≥80%)" value={nearLimit} icon={Activity} tone={nearLimit > 0 ? "warning" : "positive"} />
+          <MetricCard
+            label="Tenants metered"
+            value={allRows.length}
+            icon={Server}
+            onClick={() => setBandFilter("all")}
+            className={cn(bandFilter === "all" && "ring-1 ring-primary/40")}
+          />
+          <MetricCard
+            label="Over plan limit"
+            value={overLimit}
+            icon={AlertTriangle}
+            tone={overLimit > 0 ? "negative" : "positive"}
+            onClick={() => setBandFilter((prev) => (prev === "over" ? "all" : "over"))}
+            className={cn(bandFilter === "over" && "ring-1 ring-primary/60")}
+          />
+          <MetricCard
+            label="Near limit (≥80%)"
+            value={nearLimit}
+            icon={Activity}
+            tone={nearLimit > 0 ? "warning" : "positive"}
+            onClick={() => setBandFilter((prev) => (prev === "near" ? "all" : "near"))}
+            className={cn(bandFilter === "near" && "ring-1 ring-primary/60")}
+          />
           <MetricCard
             label="Limit forecast ≤90d"
             value={projected}
             icon={TrendingUp}
             tone={projected > 0 ? "warning" : "positive"}
             deltaLabel="at the current 30-day trend"
+            onClick={() => setBandFilter((prev) => (prev === "projected" ? "all" : "projected"))}
+            className={cn(bandFilter === "projected" && "ring-1 ring-primary/60")}
           />
+        </div>
+
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <div className="relative flex-1 max-w-sm">
+            <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+            <Input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search tenant name or plan…"
+              className="h-8 pl-8 text-xs"
+            />
+          </div>
+          <div className="flex flex-wrap items-center gap-1">
+            {([
+              { id: "all", label: "All tenants" },
+              { id: "over", label: "Over limit" },
+              { id: "near", label: "Near limit" },
+              { id: "projected", label: "Forecast ≤90d" },
+            ] as const).map((tab) => (
+              <Button
+                key={tab.id}
+                size="sm"
+                variant={bandFilter === tab.id ? "default" : "outline"}
+                onClick={() => setBandFilter(tab.id)}
+                className="h-7 px-2.5 text-xs"
+              >
+                {tab.label}
+              </Button>
+            ))}
+          </div>
         </div>
 
         {rows.length === 0 ? (
           <EmptyState
             title="No tenants match"
-            description={query ? `Nothing matches "${query}".` : "No tenants are metered yet."}
+            description={query || bandFilter !== "all" ? "Try clearing the search term or limit filter." : "No tenants are metered yet."}
             icon={Search}
           />
         ) : (
@@ -423,20 +481,23 @@ const tenants = useTenants();
                             </Button>
                           </>
                         ) : null}
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          className="h-7 gap-1 text-xs"
-                          onClick={() => openInvoiceGenerator(row)}
-                        >
-                          <Receipt className="h-3 w-3" /> Generate Invoice
-                        </Button>
-                        <Button size="sm" variant="ghost" onClick={() => navigate("tenant-detail", { id: tenant.id })}>
-                          Tenant detail <ArrowRight className="ml-1 h-3.5 w-3.5" />
-                        </Button>
+                        {canManageBilling ? (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-7 gap-1 text-xs"
+                            onClick={() => openInvoiceGenerator(row)}
+                          >
+                            <Receipt className="h-3 w-3" /> Generate Invoice
+                          </Button>
+                        ) : null}
+                        {canReadTenants ? (
+                          <Button size="sm" variant="ghost" onClick={() => navigate("tenant-detail", { id: tenant.id })}>
+                            Tenant detail <ArrowRight className="ml-1 h-3.5 w-3.5" />
+                          </Button>
+                        ) : null}
                       </div>
                     </div>
-                    {/* finding #4 — limit forecast (approaching indicator) */}
                     <p className="text-[11px] text-muted-foreground">
                       <TrendingUp className="mr-1 inline h-3 w-3 align-[-1px]" />
                       {forecastText}
@@ -444,7 +505,7 @@ const tenants = useTenants();
                     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                       {metrics.map((m) => (
                         <div key={m.label} className="space-y-1">
-                          <p className="flex items-center gap-1 text-[10px] uppercase tracking-wide text-muted-foreground">
+                          <p className="flex items-center gap-1 text-[11px] font-medium text-muted-foreground">
                             <m.icon className="h-3 w-3" /> {m.label}
                           </p>
                           <p className="text-sm font-semibold tabular-nums">
@@ -578,13 +639,11 @@ const tenants = useTenants();
         </Dialog>
 
         <div className="rounded-lg border bg-muted/30 p-3 text-xs text-muted-foreground">
-          <p className="font-medium text-foreground">How metering works (CON-10)</p>
+          <p className="font-medium text-foreground">How usage metering works</p>
           <p className="mt-1">
-            The console reads `GET /v1/console/metering` — per-tenant consumption counters from
-            the platform services. Plan limits come from the tenant&apos;s entitlements (CON-05):
-            when a counter crosses its ceiling, enforcement (feature gating, not hard stops) and
-            billing (V3, CON-24) act on the same numbers. Values here are static mock data for
-            the frontend phase.
+            Per-tenant consumption is measured against each plan&apos;s active entitlements. When a
+            tenant approaches or crosses a ceiling, soft alerts notify operators ahead of billing
+            reconciliation so upgrades can be arranged without disrupting live trading.
           </p>
         </div>
         </PageAsyncBoundary>

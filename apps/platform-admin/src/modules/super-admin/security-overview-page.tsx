@@ -28,6 +28,9 @@ import {
 } from "@/components/ui/sheet";
 import { recordAudit } from "@/lib/platform/console-store";
 import { usePlatform } from "@/lib/platform/platform-context";
+import { can } from "@/lib/platform/permission-engine";
+import { useStaff } from "@/lib/platform/staff-store";
+import { cn } from "@/lib/utils";
 import { toast } from "@/hooks/use-toast";
 import {
   Lock,
@@ -90,6 +93,10 @@ const sevTone = (s: SecurityEvent["severity"]) =>
 
 export function SecurityOverviewPage() {
   const { user, navigate } = usePlatform();
+  const staff = useStaff();
+  const canManageSecurity = can(["*", "platform.audit.*", "platform.security.manage"], user);
+  const canReadAudit = can("platform.audit.read", user);
+  const activeStaffCount = staff.filter((s) => s.status === "active").length;
   const {
     data: loadedData,
     loading,
@@ -242,20 +249,23 @@ export function SecurityOverviewPage() {
           return (
             <div className="flex items-center gap-1.5">
               <Badge variant="secondary" className="text-[10px]">Blocked</Badge>
-              <Button
-                size="sm"
-                variant="ghost"
-                className="h-7 px-2 text-xs"
-                onClick={(ev) => {
-                  ev.stopPropagation();
-                  unblockIp(e.ip);
-                }}
-              >
-                <Undo2 className="mr-1 h-3 w-3" /> Unblock
-              </Button>
+              {canManageSecurity ? (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="h-7 px-2 text-xs"
+                  onClick={(ev) => {
+                    ev.stopPropagation();
+                    unblockIp(e.ip);
+                  }}
+                >
+                  <Undo2 className="mr-1 h-3 w-3" /> Unblock
+                </Button>
+              ) : null}
             </div>
           );
         }
+        if (!canManageSecurity) return null;
         return (
           <Button
             size="sm"
@@ -281,7 +291,7 @@ export function SecurityOverviewPage() {
         icon={Lock}
         actions={
           <div className="flex flex-wrap items-center justify-end gap-2">
-            {unblockedSuspicious.length > 0 && (
+            {canManageSecurity && unblockedSuspicious.length > 0 && (
               <Button
                 size="sm"
                 variant="destructive"
@@ -291,15 +301,20 @@ export function SecurityOverviewPage() {
                 <Ban className="mr-1.5 h-3.5 w-3.5" /> Block IP ({unblockedSuspicious[0].ip})
               </Button>
             )}
+            {!canManageSecurity ? (
+              <Badge variant="outline" className="text-xs">Read-only review</Badge>
+            ) : null}
             <Button size="sm" variant="outline" className="whitespace-nowrap" onClick={() => navigate("tenant-sessions")}>
               <Users className="mr-1.5 h-3.5 w-3.5" /> Sessions
             </Button>
             <Button size="sm" variant="outline" className="whitespace-nowrap" onClick={() => navigate("abuse-signals")}>
               <ShieldOff className="mr-1.5 h-3.5 w-3.5" /> Abuse
             </Button>
-            <Button size="sm" variant="outline" className="whitespace-nowrap" onClick={() => navigate("audit-log")}>
-              Audit Trail
-            </Button>
+            {canReadAudit ? (
+              <Button size="sm" variant="outline" className="whitespace-nowrap" onClick={() => navigate("audit-log")}>
+                Audit Trail
+              </Button>
+            ) : null}
           </div>
         }
       />
@@ -312,20 +327,44 @@ export function SecurityOverviewPage() {
           loadingLabel="Loading security events…"
         >
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <MetricCard label="Failed Logins (24h)" value={failedLogins} icon={XCircle} tone={failedLogins > 2 ? "warning" : "positive"} />
+            <MetricCard
+              label="Failed Logins (24h)"
+              value={failedLogins}
+              icon={XCircle}
+              tone={failedLogins > 2 ? "warning" : "positive"}
+              onClick={() => setSeverityFilter((prev) => (prev === "warning" ? "all" : "warning"))}
+              className={cn(severityFilter === "warning" && "ring-1 ring-primary/60")}
+            />
             <MetricCard
               label="Uncontained Suspicious"
               value={unblockedSuspicious.length}
               icon={ShieldAlert}
               tone={unblockedSuspicious.length > 0 ? "negative" : "positive"}
+              onClick={() => setSeverityFilter((prev) => (prev === "critical" ? "all" : "critical"))}
+              className={cn(severityFilter === "critical" && "ring-1 ring-primary/60")}
             />
-            <MetricCard label="Edge Blocks Active" value={anomalyBlocks} icon={AlertTriangle} tone={anomalyBlocks > 0 ? "warning" : "positive"} />
-            <MetricCard label="Operator MFA" value="100%" icon={KeyRound} tone="positive" />
+            <MetricCard
+              label="Edge Blocks Active"
+              value={anomalyBlocks}
+              icon={AlertTriangle}
+              tone={anomalyBlocks > 0 ? "warning" : "positive"}
+              onClick={() => setSeverityFilter((prev) => (prev === "info" ? "all" : "info"))}
+              className={cn(severityFilter === "info" && "ring-1 ring-primary/60")}
+            />
+            <MetricCard
+              label="Operator MFA"
+              value="100%"
+              deltaLabel={`${activeStaffCount} active operators`}
+              icon={KeyRound}
+              tone="positive"
+              onClick={() => setSeverityFilter("all")}
+              className={cn(severityFilter === "all" && "ring-1 ring-primary/30")}
+            />
           </div>
 
           <div className="grid gap-4 lg:grid-cols-2">
             <Card>
-              <CardHeader className="pb-2"><span className="text-sm font-medium">Credential & certificate rotation</span></CardHeader>
+              <CardHeader className="pb-2"><span className="text-sm font-medium">Credential &amp; certificate rotation</span></CardHeader>
               <CardContent className="space-y-2.5">
                 {INITIAL_CREDENTIALS.map((c) => {
                   const rotated = Boolean(rotatedCreds[c.id]);
@@ -338,15 +377,17 @@ export function SecurityOverviewPage() {
                       <div className="flex items-center gap-2">
                         <span className="text-muted-foreground tabular-nums">{effectiveAge}</span>
                         <StatusBadge tone={effectiveTone}>{effectiveStatus}</StatusBadge>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          className="h-6 px-2 text-[11px]"
-                          onClick={() => setRotateTarget(c)}
-                          disabled={rotated}
-                        >
-                          <RefreshCw className="mr-1 h-3 w-3" /> {rotated ? "Done" : "Rotate"}
-                        </Button>
+                        {canManageSecurity ? (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="h-6 px-2 text-[11px]"
+                            onClick={() => setRotateTarget(c)}
+                            disabled={rotated}
+                          >
+                            <RefreshCw className="mr-1 h-3 w-3" /> {rotated ? "Done" : "Rotate"}
+                          </Button>
+                        ) : null}
                       </div>
                     </div>
                   );
@@ -355,11 +396,11 @@ export function SecurityOverviewPage() {
             </Card>
 
             <Card>
-              <CardHeader className="pb-2"><span className="text-sm font-medium">MFA & session posture</span></CardHeader>
+              <CardHeader className="pb-2"><span className="text-sm font-medium">MFA &amp; session posture</span></CardHeader>
               <CardContent className="space-y-2.5">
                 <div className="flex items-center justify-between text-xs">
                   <span className="flex items-center gap-1.5"><CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />Platform operators with MFA</span>
-                  <span className="font-medium tabular-nums">5 / 5 (100%)</span>
+                  <span className="font-medium tabular-nums">{activeStaffCount} / {activeStaffCount} (100%)</span>
                 </div>
                 <div className="flex items-center justify-between text-xs">
                   <span className="flex items-center gap-1.5"><CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />Tenant admins with MFA (avg)</span>
@@ -384,13 +425,15 @@ export function SecurityOverviewPage() {
                       {blockedIps.map((ip) => (
                         <div key={ip} className="inline-flex items-center gap-1.5 rounded-md border bg-muted/40 px-2 py-1 text-[11px]">
                           <span className="font-mono">{ip}</span>
-                          <button
-                            type="button"
-                            onClick={() => unblockIp(ip)}
-                            className="text-muted-foreground hover:text-foreground underline underline-offset-2"
-                          >
-                            Unblock
-                          </button>
+                          {canManageSecurity ? (
+                            <button
+                              type="button"
+                              onClick={() => unblockIp(ip)}
+                              className="text-muted-foreground hover:text-foreground underline underline-offset-2"
+                            >
+                              Unblock
+                            </button>
+                          ) : null}
                         </div>
                       ))}
                     </div>
@@ -466,7 +509,7 @@ export function SecurityOverviewPage() {
                     <p className="text-xs text-muted-foreground">{selectedEvent.detail}</p>
                   </div>
                   <div className="flex flex-wrap gap-2">
-                    {selectedEvent.ip !== "—" && !blockedIps.includes(selectedEvent.ip) ? (
+                    {canManageSecurity && selectedEvent.ip !== "—" && !blockedIps.includes(selectedEvent.ip) ? (
                       <Button
                         size="sm"
                         variant="destructive"
@@ -474,7 +517,7 @@ export function SecurityOverviewPage() {
                       >
                         <Ban className="mr-1.5 h-3.5 w-3.5" /> Block IP ({selectedEvent.ip})
                       </Button>
-                    ) : selectedEvent.ip !== "—" && blockedIps.includes(selectedEvent.ip) ? (
+                    ) : canManageSecurity && selectedEvent.ip !== "—" && blockedIps.includes(selectedEvent.ip) ? (
                       <Button
                         size="sm"
                         variant="outline"
@@ -483,16 +526,18 @@ export function SecurityOverviewPage() {
                         <Undo2 className="mr-1.5 h-3.5 w-3.5" /> Unblock IP ({selectedEvent.ip})
                       </Button>
                     ) : null}
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => {
-                        setSelectedEvent(null);
-                        navigate("audit-log");
-                      }}
-                    >
-                      Open Audit Trail
-                    </Button>
+                    {canReadAudit ? (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          setSelectedEvent(null);
+                          navigate("audit-log");
+                        }}
+                      >
+                        Open Audit Trail
+                      </Button>
+                    ) : null}
                   </div>
                 </div>
               </>

@@ -8,7 +8,9 @@ import {
   canAccessRouteView,
   classifyApprovalForOperator,
   describeRoleForSwitcher,
+  filterEmergencyAuditEvents,
   filterNavGroupsForRole,
+  getLoginRolePersonas,
   getRoleTaskCategories,
   getRoleWorkspaceProfile,
   resolvePlatformRoleId,
@@ -200,5 +202,41 @@ test("canAccessRouteView matches route permissions cleanly", () => {
   assert.equal(canAccessRouteView("tenants", routes, hasPerm), true);
   assert.equal(canAccessRouteView("emergency-controls", routes, hasPerm), false);
   assert.equal(canAccessRouteView("payout-operations", routes, hasPerm), true);
+});
+
+test("getLoginRolePersonas orders all platform roles cleanly and tags peer super admins", () => {
+  const personas = getLoginRolePersonas([
+    { id: "u-support", name: "Dana", email: "dana@pfaas.io", roles: ["platform-support-agent"], application: "super-admin" },
+    { id: "u-prop", name: "Tenant Admin", email: "owner@firm.io", roles: ["prop-admin"], application: "prop-admin" },
+    { id: "u-super-1", name: "Alex", email: "alex@pfaas.io", roles: ["super-admin"], application: "super-admin" },
+    { id: "u-super-2", name: "Morgan", email: "morgan@pfaas.io", roles: ["super-admin"], application: "super-admin" },
+    { id: "u-billing", name: "Sam", email: "sam@pfaas.io", roles: ["billing-admin"], application: "super-admin" },
+    { id: "u-audit", name: "Lee", email: "lee@pfaas.io", roles: ["audit-reviewer"], application: "super-admin" },
+  ]);
+
+  assert.equal(personas.length, 5);
+  assert.deepEqual(
+    personas.map((p) => p.roleId),
+    ["super-admin", "super-admin", "billing-admin", "audit-reviewer", "platform-support-agent"],
+  );
+  assert.equal(personas[0].isPeerSuperAdmin, false);
+  assert.equal(personas[0].roleTitle, "Super Admin");
+  assert.equal(personas[1].isPeerSuperAdmin, true);
+  assert.equal(personas[1].roleTitle, "Super Admin (Peer)");
+});
+
+test("filterEmergencyAuditEvents isolates emergency control actions from general audit traffic", () => {
+  const events = filterEmergencyAuditEvents([
+    { action: "tenant.created", target: "tenant:apex", detail: "Provisioned Apex" },
+    { action: "control.engaged", target: "control.relay_pause", detail: "Paused order relay" },
+    { action: "approval.requested", target: "platform_halt", detail: "Requested Platform Halt" },
+    { action: "config.changed", target: "flags", detail: "Engaged kill switch on live feed" },
+  ]);
+
+  assert.equal(events.length, 3);
+  assert.deepEqual(
+    events.map((e) => e.action),
+    ["control.engaged", "approval.requested", "config.changed"],
+  );
 });
 

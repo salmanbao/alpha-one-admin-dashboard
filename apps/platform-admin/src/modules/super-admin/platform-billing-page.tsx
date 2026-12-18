@@ -22,9 +22,10 @@ import { formatCurrency, StatusBadge } from "@/components/platform/status";
 import { useInvoices } from "@/lib/platform/invoice-store";
 import { useDunningRecords, escalateDunning, sendReminder, suspendTenant, reinstateTenant, type DunningRecord } from "@/lib/platform/dunning-store";
 import { usePlatform } from "@/lib/platform/platform-context";
+import { can } from "@/lib/platform/permission-engine";
 import { recordAudit } from "@/lib/platform/console-store";
 import { toast } from "@/hooks/use-toast";
-import { Download, AlertCircle, CreditCard, AlertTriangle, FileText, Ban, Play, Layers, TrendingUp, Send, DollarSign, Clock, Scale } from "lucide-react";
+import { Download, AlertCircle, CreditCard, AlertTriangle, FileText, Ban, Play, Layers, TrendingUp, Send, DollarSign, Clock, Scale, Wallet } from "lucide-react";
 
 type PendingDunningConfirm =
   | { type: "remind"; dunningId?: string; tenantId: string; tenantName: string; invoiceNumber: string }
@@ -35,6 +36,8 @@ type BillingStatusFilter = "all" | "paid" | "pending" | "past due" | "disputed";
 
 export function PlatformBillingPage() {
   const { navigate, user } = usePlatform();
+  const canOpenPayouts = can(["payout.read", "payout.*"], user);
+  const canSuspendForBilling = can("platform.tenants.manage", user) || can("platform.billing.*", user);
   const dunningRecords = useDunningRecords();
   const invoices = useInvoices();
 
@@ -125,7 +128,7 @@ export function PlatformBillingPage() {
             </Button>
           </>
         )}
-        {isOverdue && (
+        {isOverdue && canSuspendForBilling && (
           <Button
             size="sm"
             variant="destructive"
@@ -266,7 +269,7 @@ export function PlatformBillingPage() {
     <Page>
       <PageHeader
         title="Billing & Invoices"
-        description="Subscription billing, invoice tracking, and payment status across all tenants."
+        description="Subscription billing, invoice tracking, and dunning collections across all prop firms."
         icon={CreditCard}
         actions={
           <div className="flex flex-wrap items-center gap-2">
@@ -276,6 +279,11 @@ export function PlatformBillingPage() {
             <Button variant="outline" size="sm" onClick={() => navigate("platform-financials")}>
               <TrendingUp className="mr-1.5 h-3.5 w-3.5" /> Financials
             </Button>
+            {canOpenPayouts ? (
+              <Button variant="outline" size="sm" onClick={() => navigate("payout-operations")}>
+                <Wallet className="mr-1.5 h-3.5 w-3.5" /> Payouts
+              </Button>
+            ) : null}
             <Button size="sm" onClick={() => navigate("send-billing")}>
               <Send className="mr-1.5 h-3.5 w-3.5" /> Send Billing Notice
             </Button>
@@ -283,7 +291,7 @@ export function PlatformBillingPage() {
         }
       />
       <PageContent>
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 mb-6">
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <MetricCard
             label="Invoices (30d)"
             value={records.length}
@@ -314,61 +322,74 @@ export function PlatformBillingPage() {
         </div>
 
         {pastDue.length > 0 && (
-          <Card className="mb-6 border-rose-500/30 bg-rose-500/5">
-            <CardHeader className="pb-2"><span className="text-sm font-medium text-rose-700 dark:text-rose-300">Overdue payments — action required</span></CardHeader>
-            <CardContent>
-              <div className="space-y-2">
+          <Card className="border-rose-500/30 bg-rose-500/5">
+            <CardHeader className="pb-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-sm font-semibold text-rose-700 dark:text-rose-300">
+                  Overdue payments — action required ({pastDue.length})
+                </span>
+                <span className="text-xs text-muted-foreground">
+                  Send a reminder, open a dispute, or escalate dunning
+                </span>
+              </div>
+            </CardHeader>
+            <CardContent className="pt-0">
+              <div className="divide-y rounded-md border bg-card">
                 {pastDue.map((r) => {
                   const dunningRecord =
                     dunningRecords.find((dr) => dr.tenantId === r.tenantId && dr.invoiceNumber === r.id) ??
                     dunningRecords.find((dr) => dr.tenantId === r.tenantId);
-                  if (dunningRecord) {
-                    return (
-                      <div key={r.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-card px-3 py-2 border text-xs">
-                        <div>
-                          <span className="font-mono font-medium">{r.id}</span> — <span>{r.tenantName}</span> {r.plan ? `(${r.plan})` : ""}
-                        </div>
-                        <div className="flex items-center gap-3">
-                          <span className="font-bold tabular-nums">{formatCurrency(r.amount, r.currency)}</span>
-                          <span className="text-rose-600 dark:text-rose-400 font-semibold tabular-nums">{r.overdueDays}d overdue</span>
-                          {r.invoiceId && (
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              className="h-6 px-2 text-xs"
-                              onClick={() => setDisputeInvoiceId(r.invoiceId!)}
-                            >
-                              <Scale className="h-3 w-3 mr-1" /> Dispute / SLA
-                            </Button>
-                          )}
-                          {dunningActions(dunningRecord)}
-                        </div>
-                      </div>
-                    );
-                  }
                   return (
-                    <div key={r.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-card px-3 py-2 border text-xs">
-                      <div>
-                        <span className="font-mono font-medium">{r.id}</span> — <span>{r.tenantName}</span> {r.plan ? `(${r.plan})` : ""}
+                    <div
+                      key={r.id}
+                      className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 text-xs"
+                    >
+                      <div className="min-w-0">
+                        <span className="font-mono font-medium">{r.id}</span>
+                        <span className="mx-1.5 text-muted-foreground">·</span>
+                        <span className="font-medium text-foreground">{r.tenantName}</span>
+                        {r.plan ? (
+                          <span className="ml-1.5 text-muted-foreground">({r.plan})</span>
+                        ) : null}
                       </div>
-                      <div className="flex items-center gap-3">
-                        <span className="font-bold tabular-nums">{formatCurrency(r.amount, r.currency)}</span>
-                        <span className="text-rose-600 dark:text-rose-400 font-semibold tabular-nums">{r.overdueDays}d overdue</span>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          className="h-6 px-2 text-xs"
-                          onClick={() =>
-                            setPendingConfirm({
-                              type: "remind",
-                              tenantId: r.tenantId,
-                              tenantName: r.tenantName,
-                              invoiceNumber: r.id,
-                            })
-                          }
-                        >
-                          Remind
-                        </Button>
+                      <div className="flex flex-wrap items-center gap-3">
+                        <span className="font-semibold tabular-nums">
+                          {formatCurrency(r.amount, r.currency)}
+                        </span>
+                        <span className="font-medium text-rose-600 dark:text-rose-400 tabular-nums">
+                          {r.overdueDays}d overdue
+                        </span>
+                        {dunningRecord ? (
+                          <>
+                            {r.invoiceId && (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="h-7 px-2 text-xs"
+                                onClick={() => setDisputeInvoiceId(r.invoiceId!)}
+                              >
+                                <Scale className="mr-1 h-3 w-3" /> Dispute
+                              </Button>
+                            )}
+                            {dunningActions(dunningRecord)}
+                          </>
+                        ) : (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-7 px-2 text-xs"
+                            onClick={() =>
+                              setPendingConfirm({
+                                type: "remind",
+                                tenantId: r.tenantId,
+                                tenantName: r.tenantName,
+                                invoiceNumber: r.id,
+                              })
+                            }
+                          >
+                            Remind
+                          </Button>
+                        )}
                       </div>
                     </div>
                   );

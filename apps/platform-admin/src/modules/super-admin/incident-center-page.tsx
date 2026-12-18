@@ -63,7 +63,7 @@ import {
   BookOpen,
   CheckCircle2,
   Clock,
-  ExternalLink,
+  Copy,
   Eye,
   Megaphone,
   MessageSquare,
@@ -93,6 +93,7 @@ import { providerById, providerName } from "@/lib/platform/provider-catalog";
 import { useTenants } from "@/lib/platform/tenant-store";
 import { SensitiveActionDialog } from "@/components/platform/sensitive-action-dialog";
 import { usePlatform } from "@/lib/platform/platform-context";
+import { can } from "@/lib/platform/permission-engine";
 
 const severityTone = (s: Incident["severity"]) =>
   s === "critical" ? "danger" : s === "high" ? "warning" : s === "medium" ? "info" : "muted";
@@ -172,6 +173,8 @@ export function IncidentCenterPage() {
   const { user, navigate } = usePlatform();
   const consoleStore = useConsoleStore();
   const operator: OperatorRef = { id: user.id, name: user.name };
+  const canOpenProviderRegistry = can("platform.provider-registry.read", user);
+  const canOpenTenantDetail = can("platform.tenants.read", user);
 
   const center = useIncidentCenter();
   const incidents = useMemo(() => readIncidents(), [center]);
@@ -356,7 +359,7 @@ export function IncidentCenterPage() {
       severity: "info",
       detail: `Resolved ${effective.id} — post-incident note: ${reason}`,
     });
-    toast({ title: "Incident resolved", description: `${effective.id} resolved. Post-incident note recorded (CON-28).` });
+    toast({ title: "Incident resolved", description: `${effective.id} resolved and post-incident note logged to the audit trail.` });
   };
 
   const handleAddNote = () => {
@@ -473,18 +476,24 @@ export function IncidentCenterPage() {
                     <span className="text-xs text-muted-foreground">shared root cause in the Provider Registry</span>
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5">
-                    {c.tenantIds.map((id) => (
-                      <Button
-                        key={id}
-                        size="sm"
-                        variant="outline"
-                        className="h-7 gap-1 px-2 text-[10px]"
-                        onClick={() => navigate("tenant-detail", { id, tab: "incidents" })}
-                        title={`Open ${tenantName(id)} — Incidents tab`}
-                      >
-                        {tenantName(id)} <ArrowRight className="h-3 w-3" />
-                      </Button>
-                    ))}
+                    {c.tenantIds.map((id) =>
+                      canOpenTenantDetail ? (
+                        <Button
+                          key={id}
+                          size="sm"
+                          variant="outline"
+                          className="h-7 gap-1 px-2 text-[11px]"
+                          onClick={() => navigate("tenant-detail", { id, tab: "incidents" })}
+                          title={`Open ${tenantName(id)} — Incidents tab`}
+                        >
+                          {tenantName(id)} <ArrowRight className="h-3 w-3" />
+                        </Button>
+                      ) : (
+                        <Badge key={id} variant="outline" className="text-[11px]">
+                          {tenantName(id)}
+                        </Badge>
+                      ),
+                    )}
                     {c.ack ? (
                       <Badge variant="secondary" className="text-[10px]">Acknowledged by {c.ack.by}</Badge>
                     ) : (
@@ -593,60 +602,76 @@ export function IncidentCenterPage() {
               <CardContent className="space-y-3">
                 <div className="grid grid-cols-2 gap-3 text-xs">
                   <div>
-                    <p className="text-[10px] uppercase tracking-wide text-muted-foreground">Affected tenants</p>
+                    <p className="text-[11px] font-medium text-muted-foreground">Affected firms</p>
                     <div className="mt-1 flex flex-wrap gap-1.5">
-                      {effective.affectedTenantIds.map((tid) => (
-                        <button
-                          key={tid}
-                          type="button"
-                          onClick={() => navigate("tenant-detail", { id: tid, tab: "incidents" })}
-                          className="inline-flex items-center gap-1 rounded border bg-muted/40 px-1.5 py-0.5 text-[11px] font-medium text-foreground transition-colors hover:border-primary/40 hover:text-primary"
-                        >
-                          {tenantName(tid)} <ArrowRight className="h-2.5 w-2.5" />
-                        </button>
-                      ))}
+                      {effective.affectedTenantIds.map((tid) =>
+                        canOpenTenantDetail ? (
+                          <button
+                            key={tid}
+                            type="button"
+                            onClick={() => navigate("tenant-detail", { id: tid, tab: "incidents" })}
+                            className="inline-flex items-center gap-1 rounded border bg-muted/40 px-1.5 py-0.5 text-[11px] font-medium text-foreground transition-colors hover:border-primary/40 hover:text-primary"
+                          >
+                            {tenantName(tid)} <ArrowRight className="h-2.5 w-2.5" />
+                          </button>
+                        ) : (
+                          <span
+                            key={tid}
+                            className="inline-flex items-center rounded border bg-muted/40 px-1.5 py-0.5 text-[11px] font-medium text-foreground"
+                          >
+                            {tenantName(tid)}
+                          </span>
+                        ),
+                      )}
                     </div>
                   </div>
                   <div>
-                    <p className="text-[10px] uppercase tracking-wide text-muted-foreground">Affected services</p>
+                    <p className="text-[11px] font-medium text-muted-foreground">Affected services</p>
                     <p className="mt-1 font-medium">{effective.affectedServices.join(", ")}</p>
                   </div>
                   <div>
-                    <p className="text-[10px] uppercase tracking-wide text-muted-foreground">Owner</p>
-                    <p className="flex items-center gap-1 font-medium"><User className="h-3 w-3" />{effective.owner}</p>
+                    <p className="text-[11px] font-medium text-muted-foreground">Owner</p>
+                    <p className="mt-0.5 flex items-center gap-1 font-medium"><User className="h-3 w-3" />{effective.owner}</p>
                   </div>
                   <div>
-                    <p className="text-[10px] uppercase tracking-wide text-muted-foreground">Runbook</p>
-                    <p className="flex items-center gap-1 font-mono"><BookOpen className="h-3 w-3" />{effective.runbook}</p>
+                    <p className="text-[11px] font-medium text-muted-foreground">Runbook</p>
+                    <p className="mt-0.5 flex items-center gap-1 font-mono"><BookOpen className="h-3 w-3" />{effective.runbook}</p>
                   </div>
                   <div className="col-span-2">
-                    <p className="text-[10px] uppercase tracking-wide text-muted-foreground">Provider root cause</p>
+                    <p className="text-[11px] font-medium text-muted-foreground">Provider root cause</p>
                     {effective.providerId ? (
-                      <p className="flex items-center gap-2 font-medium">
-                        {providerName(effective.providerId)}
+                      <div className="mt-0.5 flex flex-wrap items-center gap-2 font-medium">
+                        <span>{providerName(effective.providerId)}</span>
                         {providerById(effective.providerId) ? (
                           <StatusBadge tone={providerTone(providerById(effective.providerId)?.status)}>
                             {providerById(effective.providerId)?.status}
                           </StatusBadge>
                         ) : null}
-                        <Button size="sm" variant="ghost" className="h-6 gap-1 px-1.5 text-[10px]" onClick={() => navigate("provider-registry", { provider: effective.providerId! })}>
-                          Registry <ArrowRight className="h-3 w-3" />
-                        </Button>
-                      </p>
+                        {canOpenProviderRegistry ? (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="h-6 gap-1 px-1.5 text-[11px]"
+                            onClick={() => navigate("provider-registry", { provider: effective.providerId! })}
+                          >
+                            Open Registry <ArrowRight className="h-3 w-3" />
+                          </Button>
+                        ) : null}
+                      </div>
                     ) : (
-                      <p className="font-medium text-muted-foreground">Not linked to a provider-registry entry</p>
+                      <p className="mt-0.5 font-medium text-muted-foreground">Not linked to a provider-registry entry</p>
                     )}
                   </div>
                 </div>
 
                 <div>
-                  <p className="text-[10px] uppercase tracking-wide text-muted-foreground">Current impact</p>
-                  <p className="text-xs">{effective.currentImpact}</p>
+                  <p className="text-[11px] font-medium text-muted-foreground">Current impact</p>
+                  <p className="mt-0.5 text-xs">{effective.currentImpact}</p>
                 </div>
 
                 <div>
-                  <p className="text-[10px] uppercase tracking-wide text-muted-foreground">Related alerts</p>
-                  <ul className="space-y-0.5">
+                  <p className="text-[11px] font-medium text-muted-foreground">Related alerts</p>
+                  <ul className="mt-0.5 space-y-0.5">
                     {effective.relatedAlerts.map((a) => (
                       <li key={a} className="flex items-center gap-1 text-xs text-muted-foreground">
                         <ArrowRight className="h-3 w-3" />{a}
@@ -674,7 +699,7 @@ export function IncidentCenterPage() {
 
                 {/* Operator notes */}
                 <div className="space-y-2 border-t pt-3">
-                  <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                  <p className="text-[11px] font-medium text-muted-foreground">
                     Operator notes ({incidentNotes.length})
                   </p>
                   {incidentNotes.length > 0 && (
@@ -742,7 +767,7 @@ export function IncidentCenterPage() {
             consequence="Marks the incident resolved and files a post-incident note to the audit trail. Monitoring stays on for recurrence."
             blastRadius={[
               "Removes the incident from the active rail",
-              "Files a post-incident note (required — CON-28)",
+              "Files a mandatory post-incident note to the audit trail",
               "Alerts linked to this incident stop firing",
             ]}
             detail={`Runbook ${effective.runbook} · ${effective.affectedServices.join(", ")}`}
@@ -769,8 +794,8 @@ export function IncidentCenterPage() {
           <div className="space-y-4 py-2">
             {/* Quick-Fill Presets */}
             <div className="space-y-1.5">
-              <Label className="text-[11px] uppercase tracking-wide text-muted-foreground">
-                Quick-Fill Presets (1-Click)
+              <Label className="text-xs font-medium text-muted-foreground">
+                Quick-fill presets
               </Label>
               <div className="flex flex-wrap gap-1.5">
                 {BANNER_PRESETS.map((preset) => (
@@ -945,23 +970,27 @@ export function IncidentCenterPage() {
                     <div className="space-y-2 pt-1">
                       {showProp && (
                         <div className="space-y-1">
-                          <div className="flex items-center justify-between text-[10px] text-muted-foreground">
-                            <span className="font-semibold uppercase tracking-wide">
-                              Prop Firm Operator (`prop-admin`) Header
+                          <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+                            <span className="font-medium text-foreground">
+                              Prop Firm Operator Header
                             </span>
                             <Button
                               type="button"
                               size="sm"
                               variant="ghost"
-                              className="h-5 px-1.5 text-[10px] gap-1"
-                              onClick={() => window.open(getPropAdminBaseUrl(), "_blank", "noopener")}
+                              className="h-6 px-1.5 text-[11px] gap-1"
+                              onClick={() => {
+                                const url = getPropAdminBaseUrl();
+                                void navigator.clipboard?.writeText(url);
+                                toast({ title: "Operator URL copied", description: url });
+                              }}
                             >
-                              Open App <ExternalLink className="h-2.5 w-2.5" />
+                              Copy URL <Copy className="h-3 w-3" />
                             </Button>
                           </div>
                           <div className={cn("rounded-md border px-2.5 py-2 text-[11px]", barTone)}>
                             <div className="flex flex-wrap items-center gap-1.5 font-semibold">
-                              <span className="rounded bg-black/15 px-1.5 py-0.5 text-[9px] uppercase">
+                              <span className="rounded bg-black/15 px-1.5 py-0.5 text-[10px]">
                                 {BANNER_CATEGORY_LABELS[previewCat]}
                               </span>
                               <span>{previewTitle}</span>
@@ -969,42 +998,44 @@ export function IncidentCenterPage() {
                                 <span className="ml-auto text-[10px] opacity-85">ETA: {previewEta}</span>
                               )}
                             </div>
-                            <p className="mt-1 text-[10px] opacity-90 line-clamp-2">{previewMsg}</p>
+                            <p className="mt-1 text-[11px] opacity-90 line-clamp-2">{previewMsg}</p>
                           </div>
                         </div>
                       )}
 
                       {showTrader && (
                         <div className="space-y-1">
-                          <div className="flex items-center justify-between text-[10px] text-muted-foreground">
-                            <span className="font-semibold uppercase tracking-wide">
-                              Trader Portal &amp; Terminal (`trader`) Header
+                          <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+                            <span className="font-medium text-foreground">
+                              Trader Portal &amp; Terminal Header
                             </span>
                             <Button
                               type="button"
                               size="sm"
                               variant="ghost"
-                              className="h-5 px-1.5 text-[10px] gap-1"
-                              onClick={() =>
-                                window.open(`${getTraderPortalBaseUrl()}/web-terminal`, "_blank", "noopener")
-                              }
+                              className="h-6 px-1.5 text-[11px] gap-1"
+                              onClick={() => {
+                                const url = `${getTraderPortalBaseUrl()}/web-terminal`;
+                                void navigator.clipboard?.writeText(url);
+                                toast({ title: "Terminal URL copied", description: url });
+                              }}
                             >
-                              Open Terminal <ExternalLink className="h-2.5 w-2.5" />
+                              Copy URL <Copy className="h-3 w-3" />
                             </Button>
                           </div>
                           <div className={cn("rounded-md border px-2.5 py-2 text-[11px]", barTone)}>
                             <div className="flex flex-wrap items-center gap-1.5 font-semibold">
-                              <span className="rounded bg-black/15 px-1.5 py-0.5 text-[9px] uppercase">
+                              <span className="rounded bg-black/15 px-1.5 py-0.5 text-[10px]">
                                 {BANNER_CATEGORY_LABELS[previewCat]}
                               </span>
                               <span>{previewTitle}</span>
                               {previewSev === "info" ? (
-                                <span className="ml-auto text-[9px] opacity-80">Dismissible</span>
+                                <span className="ml-auto text-[10px] opacity-80">Dismissible</span>
                               ) : (
-                                <span className="ml-auto text-[9px] opacity-80">Pinned until resolved</span>
+                                <span className="ml-auto text-[10px] opacity-80">Pinned until resolved</span>
                               )}
                             </div>
-                            <p className="mt-1 text-[10px] opacity-90 line-clamp-2">{previewMsg}</p>
+                            <p className="mt-1 text-[11px] opacity-90 line-clamp-2">{previewMsg}</p>
                           </div>
                         </div>
                       )}

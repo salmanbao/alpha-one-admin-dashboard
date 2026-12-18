@@ -104,6 +104,7 @@ export function MetricCard({
   tone = "default",
   onClick,
   href,
+  className,
 }: {
   label: string;
   value: string | number;
@@ -113,6 +114,7 @@ export function MetricCard({
   tone?: "default" | "positive" | "negative" | "warning";
   onClick?: () => void;
   href?: string;
+  className?: string;
 }) {
   const toneColor =
     tone === "positive"
@@ -127,6 +129,7 @@ export function MetricCard({
   const sharedClass = cn(
     "group flex w-full flex-col justify-between rounded-lg border border-border/80 bg-card p-4 text-left transition-colors",
     isInteractive && "cursor-pointer hover:border-primary/40 hover:bg-muted/30",
+    className,
   );
 
   const inner = (

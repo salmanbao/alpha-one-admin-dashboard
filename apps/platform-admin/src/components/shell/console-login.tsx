@@ -31,8 +31,9 @@ import {
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@pfaas/ui/input-otp";
 import { DEMO_FAILING_CODE } from "@/components/platform/two-factor-dialog";
 import { users as mockUsers } from "@/lib/platform/mock-data";
+import { getLoginRolePersonas } from "@/lib/platform/role-workspace";
 import { toast } from "@/hooks/use-toast";
-import { Loader2, ShieldCheck, KeyRound, ArrowLeft, Building2, Sparkles } from "lucide-react";
+import { Loader2, ShieldCheck, KeyRound, ArrowLeft, Building2, Sparkles, Check } from "lucide-react";
 import {
   AccountLockedPage,
   LOCKED_OPERATOR_EMAIL,
@@ -63,6 +64,7 @@ export function ConsoleLogin({ onLogin }: { onLogin: () => void }) {
   const [forgotEmail, setForgotEmail] = useState(DEMO_EMAIL);
 
   const superAdminUsers = mockUsers.filter((u) => u.application === "super-admin");
+  const rolePersonas = getLoginRolePersonas(mockUsers);
 
   useEffect(() => {
     if (step !== "otp" || resendIn <= 0) return;
@@ -72,6 +74,9 @@ export function ConsoleLogin({ onLogin }: { onLogin: () => void }) {
 
   const matchedUser = superAdminUsers.find(
     (u) => u.email.toLowerCase() === email.trim().toLowerCase(),
+  );
+  const matchedPersona = rolePersonas.find(
+    (p) => p.email.toLowerCase() === email.trim().toLowerCase(),
   );
 
   const submitCredentials = () => {
@@ -167,16 +172,16 @@ export function ConsoleLogin({ onLogin }: { onLogin: () => void }) {
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background p-4">
-      <div className="w-full max-w-sm space-y-6">
+      <div className="w-full max-w-md space-y-5">
         {/* Brand */}
         <div className="flex flex-col items-center gap-2 text-center">
           <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary text-primary-foreground">
             <Building2 className="h-5 w-5" />
           </span>
           <div>
-            <h1 className="text-lg font-semibold">PFaaS Platform Console</h1>
+            <h1 className="text-lg font-semibold tracking-tight">PFaaS Platform Console</h1>
             <p className="text-xs text-muted-foreground">
-              Platform operations · super-admin realm
+              Platform Operations · Role-Based Access
             </p>
           </div>
         </div>
@@ -186,12 +191,12 @@ export function ConsoleLogin({ onLogin }: { onLogin: () => void }) {
             <div className="space-y-1">
               <h2 className="text-sm font-semibold">Sign in</h2>
               <p className="text-xs text-muted-foreground">
-                Use your operator credentials. Two-factor verification follows on the next step.
+                Choose a platform role below or enter your operator credentials. Two-factor verification follows next.
               </p>
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="login-email" className="text-xs">Email</Label>
+              <Label htmlFor="login-email" className="text-xs">Operator email</Label>
               <Input
                 id="login-email"
                 type="email"
@@ -200,9 +205,9 @@ export function ConsoleLogin({ onLogin }: { onLogin: () => void }) {
                 autoComplete="username"
                 autoFocus
               />
-              {matchedUser ? (
-                <p className="text-[11px] text-emerald-700 dark:text-emerald-400">
-                  Matched persona: {matchedUser.name} ({matchedUser.roles[0]})
+              {matchedPersona ? (
+                <p className="text-xs text-emerald-700 dark:text-emerald-400">
+                  Signing in as <span className="font-medium">{matchedPersona.name}</span> · {matchedPersona.roleTitle} ({matchedPersona.badgeLabel})
                 </p>
               ) : null}
             </div>
@@ -212,7 +217,7 @@ export function ConsoleLogin({ onLogin }: { onLogin: () => void }) {
                 <Label htmlFor="login-password" className="text-xs">Password</Label>
                 <button
                   type="button"
-                  className="text-[11px] text-primary underline-offset-2 hover:underline"
+                  className="text-xs text-primary underline-offset-2 hover:underline"
                   onClick={() => {
                     setForgotEmail(email.trim() || DEMO_EMAIL);
                     setForgotOpen(true);
@@ -231,41 +236,74 @@ export function ConsoleLogin({ onLogin }: { onLogin: () => void }) {
               />
             </div>
 
-            <div className="h-4 text-xs font-medium text-destructive" role="alert">
-              {credError}
-            </div>
+            {credError ? (
+              <div className="text-xs font-medium text-destructive" role="alert">
+                {credError}
+              </div>
+            ) : null}
 
             <Button className="w-full" onClick={submitCredentials} disabled={submitting}>
               {submitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-              {submitting ? "Checking credentials…" : "Continue"}
+              {submitting ? "Checking credentials…" : "Continue to 2FA"}
             </Button>
 
-            <div className="space-y-1.5 pt-1">
-              <p className="text-center text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
-                Quick Demo Operator Personas
-              </p>
-              <div className="flex flex-wrap justify-center gap-1">
-                {superAdminUsers.slice(0, 4).map((u) => (
-                  <button
-                    key={u.id}
-                    type="button"
-                    onClick={() => {
-                      setEmail(u.email);
-                      setPassword(DEMO_PASSWORD);
-                      setCredError(null);
-                    }}
-                    className="rounded border bg-muted/40 px-2 py-0.5 font-mono text-[10px] text-muted-foreground hover:border-primary/40 hover:text-foreground"
-                  >
-                    {u.email}
-                  </button>
-                ))}
+            <div className="space-y-2 border-t pt-3.5">
+              <div className="flex items-center justify-between">
+                <p className="text-xs font-medium text-foreground">
+                  Quick switch platform role
+                </p>
+                <span className="text-[11px] text-muted-foreground">
+                  {rolePersonas.length} personas
+                </span>
+              </div>
+              <div className="grid grid-cols-2 gap-1.5">
+                {rolePersonas.map((persona) => {
+                  const selected =
+                    email.trim().toLowerCase() === persona.email.toLowerCase();
+                  return (
+                    <button
+                      key={persona.id}
+                      type="button"
+                      onClick={() => {
+                        setEmail(persona.email);
+                        setPassword(DEMO_PASSWORD);
+                        setCredError(null);
+                      }}
+                      className={
+                        selected
+                          ? "flex flex-col items-start gap-0.5 rounded-lg border border-primary bg-primary/5 px-2.5 py-2 text-left transition-colors"
+                          : "flex flex-col items-start gap-0.5 rounded-lg border bg-muted/25 px-2.5 py-2 text-left transition-colors hover:border-primary/40 hover:bg-muted/50"
+                      }
+                    >
+                      <span className="flex w-full items-center justify-between gap-1 text-xs font-medium text-foreground">
+                        <span className="truncate">{persona.roleTitle}</span>
+                        {selected ? (
+                          <Check className="h-3.5 w-3.5 shrink-0 text-primary" />
+                        ) : null}
+                      </span>
+                      <span className="w-full truncate text-[11px] text-muted-foreground">
+                        {persona.name} · {persona.badgeLabel}
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
             <p className="text-center text-[11px] text-muted-foreground">
-              Demo: credentials are prefilled — just press Continue. Use{" "}
-              <span className="font-mono">{LOCKED_OPERATOR_EMAIL}</span> to see a
-              restricted account.
+              Credentials are prefilled — press Continue to enter. Test a locked account with{" "}
+              <button
+                type="button"
+                className="font-mono text-foreground underline-offset-2 hover:underline"
+                onClick={() => {
+                  setEmail(LOCKED_OPERATOR_EMAIL);
+                  setPassword(DEMO_PASSWORD);
+                  setCredError(null);
+                }}
+              >
+                {LOCKED_OPERATOR_EMAIL}
+              </button>
+              .
             </p>
           </div>
         ) : (
@@ -355,7 +393,7 @@ export function ConsoleLogin({ onLogin }: { onLogin: () => void }) {
             New Prop Firm? Apply for Onboarding →
           </Link>
           <p className="text-[11px] text-muted-foreground">
-            Sessions time out after 15 minutes of inactivity (CON-30).
+            Sessions automatically time out after 15 minutes of inactivity.
           </p>
         </div>
       </div>

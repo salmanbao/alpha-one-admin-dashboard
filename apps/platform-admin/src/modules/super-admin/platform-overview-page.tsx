@@ -10,6 +10,7 @@
 
 import { useMemo, useState } from "react";
 import { usePlatform } from "@/lib/platform/platform-context";
+import { can } from "@/lib/platform/permission-engine";
 import { useAsyncMock, mockAsync } from "@/lib/platform/async-mock";
 import { usePlans } from "@/lib/platform/plan-catalog-store";
 import { PageAsyncBoundary } from "@/components/platform/guards";
@@ -85,6 +86,10 @@ const tenantStatusTone = (s: string) =>
 
 export function PlatformOverviewPage() {
   const { navigate, user } = usePlatform();
+  const canManageTenants = can("platform.tenants.manage", user);
+  const canReadTenants = can("platform.tenants.read", user);
+  const canReadQueues = can("platform.queues.read", user);
+  const canReadIncidents = can("platform.incidents.read", user);
   const [alertsOpen, setAlertsOpen] = useState(false);
   const [alertChannel, setAlertChannel] = useState<"email" | "slack" | "pagerduty">("email");
   const [alertTarget, setAlertTarget] = useState(user.email || "ops@pfaas.io");
@@ -252,10 +257,12 @@ export function PlatformOverviewPage() {
             <Button variant="outline" size="sm" onClick={() => setExportOpen(true)}>
               <Package className="mr-1 h-4 w-4" /> Export Platform Report
             </Button>
-            <Button size="sm" onClick={() => navigate("create-tenant")}>
-              <Building2 className="mr-1 h-4 w-4" /> Create Tenant
-              <ChevronRight className="ml-1 h-4 w-4" />
-            </Button>
+            {canManageTenants ? (
+              <Button size="sm" onClick={() => navigate("create-tenant")}>
+                <Building2 className="mr-1 h-4 w-4" /> Create Tenant
+                <ChevronRight className="ml-1 h-4 w-4" />
+              </Button>
+            ) : null}
           </>
         }
       />
@@ -299,10 +306,21 @@ export function PlatformOverviewPage() {
 
         {/* KPI Row */}
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <MetricCard label="Active Prop Firms" value={`${activeTenants} / ${allTenants.length}`} delta={2} icon={Building2} tone="positive" />
-          <MetricCard label="Total Active Traders" value={formatCompact(totalTraders)} delta={14} icon={Users} />
-          <MetricCard label="Platform MRR" value={formatCurrency(totalRevenue * 100)} delta={18} icon={DollarSign} tone="positive" />
-          <MetricCard label="Module Catalog" value={`${tenantFacingModules.length} / ${tenantFacingModules.length}`} delta={0} icon={Package} />
+          <MetricCard
+            label="Active Prop Firms"
+            value={`${activeTenants} / ${allTenants.length}`}
+            icon={Building2}
+            tone="positive"
+            onClick={canReadTenants ? () => navigate("tenants") : undefined}
+          />
+          <MetricCard label="Total Active Traders" value={formatCompact(totalTraders)} icon={Users} />
+          <MetricCard label="Platform MRR" value={formatCurrency(totalRevenue * 100)} icon={DollarSign} tone="positive" />
+          <MetricCard
+            label="Module Catalog"
+            value={`${tenantFacingModules.length} / ${tenantFacingModules.length}`}
+            icon={Package}
+            onClick={() => navigate("module-catalog")}
+          />
         </div>
 
         {/* Cross-Tenant Operations — unified roll-up (finding #5) */}
@@ -330,8 +348,9 @@ export function PlatformOverviewPage() {
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <button
                 type="button"
+                disabled={!canReadQueues}
                 onClick={() => navigate("cross-tenant-queues")}
-                className="rounded-lg border p-3 text-left transition-colors hover:bg-muted/50"
+                className="rounded-lg border p-3 text-left transition-colors hover:bg-muted/50 disabled:cursor-default disabled:hover:bg-transparent"
               >
                 <div className="flex items-center gap-2 text-xs text-muted-foreground">
                   <ShieldCheck className="h-3.5 w-3.5" /> KYC awaiting review
@@ -340,8 +359,9 @@ export function PlatformOverviewPage() {
               </button>
               <button
                 type="button"
+                disabled={!canReadQueues}
                 onClick={() => navigate("cross-tenant-queues")}
-                className="rounded-lg border p-3 text-left transition-colors hover:bg-muted/50"
+                className="rounded-lg border p-3 text-left transition-colors hover:bg-muted/50 disabled:cursor-default disabled:hover:bg-transparent"
               >
                 <div className="flex items-center gap-2 text-xs text-muted-foreground">
                   <AlertTriangle className="h-3.5 w-3.5" /> Open risk breaches
@@ -350,8 +370,9 @@ export function PlatformOverviewPage() {
               </button>
               <button
                 type="button"
+                disabled={!canReadQueues}
                 onClick={() => navigate("cross-tenant-queues")}
-                className="rounded-lg border p-3 text-left transition-colors hover:bg-muted/50"
+                className="rounded-lg border p-3 text-left transition-colors hover:bg-muted/50 disabled:cursor-default disabled:hover:bg-transparent"
               >
                 <div className="flex items-center gap-2 text-xs text-muted-foreground">
                   <Wallet className="h-3.5 w-3.5" /> Pending payouts
@@ -360,8 +381,9 @@ export function PlatformOverviewPage() {
               </button>
               <button
                 type="button"
+                disabled={!canReadQueues}
                 onClick={() => navigate("cross-tenant-queues")}
-                className="rounded-lg border p-3 text-left transition-colors hover:bg-muted/50"
+                className="rounded-lg border p-3 text-left transition-colors hover:bg-muted/50 disabled:cursor-default disabled:hover:bg-transparent"
               >
                 <div className="flex items-center gap-2 text-xs text-muted-foreground">
                   <LifeBuoy className="h-3.5 w-3.5" /> Open support tickets
@@ -371,10 +393,12 @@ export function PlatformOverviewPage() {
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-xs font-medium text-muted-foreground">Quick access:</span>
-              <Button size="sm" variant="outline" onClick={() => navigate("cross-tenant-queues")}>
-                <ArrowRightLeft className="mr-1.5 h-3.5 w-3.5" /> Operational queues
-                <ChevronRight className="ml-1 h-3.5 w-3.5" />
-              </Button>
+              {canReadQueues ? (
+                <Button size="sm" variant="outline" onClick={() => navigate("cross-tenant-queues")}>
+                  <ArrowRightLeft className="mr-1.5 h-3.5 w-3.5" /> Operational queues
+                  <ChevronRight className="ml-1 h-3.5 w-3.5" />
+                </Button>
+              ) : null}
               <Button size="sm" variant="outline" onClick={() => navigate("tenant-health")}>
                 <ShieldCheck className="mr-1.5 h-3.5 w-3.5" /> Tenant health
                 <ChevronRight className="ml-1 h-3.5 w-3.5" />
@@ -395,7 +419,7 @@ export function PlatformOverviewPage() {
                 <h2 className="text-base font-semibold">MRR Trajectory &amp; Subscription Revenue Breakdown</h2>
                 <p className="text-xs text-muted-foreground mt-0.5">Continuous growth trajectory across {allTenants.length} institutional PFaaS tenancies with tiered volume add-ons.</p>
               </div>
-              <Badge variant="secondary" className="text-[10px]">12-MONTH RECORD</Badge>
+              <Badge variant="secondary" className="text-[11px]">12-month history</Badge>
             </div>
           </CardHeader>
           <CardContent>
@@ -695,9 +719,11 @@ export function PlatformOverviewPage() {
               </div>
             ))}
             <div className="flex flex-wrap gap-2 pt-2">
-              <Button size="sm" onClick={() => { setMeshOpen(false); navigate("incident-center"); }}>
-                Open Incident Center
-              </Button>
+              {canReadIncidents ? (
+                <Button size="sm" onClick={() => { setMeshOpen(false); navigate("incident-center"); }}>
+                  Open Incident Center
+                </Button>
+              ) : null}
               <Button size="sm" variant="outline" onClick={() => { setMeshOpen(false); navigate("broker-servers"); }}>
                 Manage Trading Servers
               </Button>
