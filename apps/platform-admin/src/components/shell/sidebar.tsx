@@ -43,6 +43,7 @@ import {
   Plug,
   Server,
   Settings2,
+  ShieldAlert,
   Users,
   type LucideIcon,
 } from "lucide-react";
@@ -58,10 +59,18 @@ import { Badge } from "@/components/ui/badge";
 /** Used for children that declare no `group` (legacy / single-group lists). */
 const FALLBACK_GROUP = "General";
 /** Per-operator open/closed state, so the rail survives F5. */
-const OPEN_GROUPS_KEY = "pfaas:navOpenGroups";
+const OPEN_GROUPS_KEY = "pfaas:navOpenGroups:v2";
 
-/** One icon per manifest `group` label — what the collapsed rail shows. */
+/** One icon per manifest `group` label — 7 role-scoped Command Hubs. */
 const GROUP_ICONS: Record<string, LucideIcon> = {
+  "Command Center": Activity,
+  "Tenants & Channels": Building2,
+  "Fleet Risk & Compliance": ShieldAlert,
+  "Treasury, Billing & Payouts": CreditCard,
+  "Trading Infra & Releases": Server,
+  "Platform Config & Ecosystem": Settings2,
+  "Analytics, Content & Docs": BarChart3,
+  // Legacy aliases kept for backwards-compatible callers
   "Tenant Management": Building2,
   Operations: Activity,
   Observability: Server,

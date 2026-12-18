@@ -925,6 +925,104 @@ export const viewRegistry: Record<string, ViewComponent> = {
       })),
     { loading: ViewSkeleton },
   ),
+  "holding-groups": dynamic(
+    () =>
+      import("@/modules/super-admin/holding-groups-page").then((m) => ({
+        default: m.HoldingGroupsPage,
+      })),
+    { loading: ViewSkeleton },
+  ),
+  "reseller-partners": dynamic(
+    () =>
+      import("@/modules/super-admin/reseller-partners-page").then((m) => ({
+        default: m.ResellerPartnersPage,
+      })),
+    { loading: ViewSkeleton },
+  ),
+  "deal-desk": dynamic(
+    () =>
+      import("@/modules/super-admin/deal-desk-page").then((m) => ({
+        default: m.DealDeskPage,
+      })),
+    { loading: ViewSkeleton },
+  ),
+  "tenant-blueprints": dynamic(
+    () =>
+      import("@/modules/super-admin/tenant-blueprints-page").then((m) => ({
+        default: m.TenantBlueprintsPage,
+      })),
+    { loading: ViewSkeleton },
+  ),
+  "systemic-symbol-radar": dynamic(
+    () =>
+      import("@/modules/super-admin/systemic-symbol-radar-page").then((m) => ({
+        default: m.SystemicSymbolRadarPage,
+      })),
+    { loading: ViewSkeleton },
+  ),
+  "global-market-calendar": dynamic(
+    () =>
+      import("@/modules/super-admin/global-market-calendar-page").then((m) => ({
+        default: m.GlobalMarketCalendarPage,
+      })),
+    { loading: ViewSkeleton },
+  ),
+  "exchange-data-compliance": dynamic(
+    () =>
+      import("@/modules/super-admin/exchange-data-compliance-page").then((m) => ({
+        default: m.ExchangeDataCompliancePage,
+      })),
+    { loading: ViewSkeleton },
+  ),
+  "jurisdiction-matrix": dynamic(
+    () =>
+      import("@/modules/super-admin/jurisdiction-matrix-page").then((m) => ({
+        default: m.JurisdictionMatrixPage,
+      })),
+    { loading: ViewSkeleton },
+  ),
+  "fleet-vamp-reserves": dynamic(
+    () =>
+      import("@/modules/super-admin/fleet-vamp-reserves-page").then((m) => ({
+        default: m.FleetVampReservesPage,
+      })),
+    { loading: ViewSkeleton },
+  ),
+  "vendor-payables": dynamic(
+    () =>
+      import("@/modules/super-admin/vendor-payables-page").then((m) => ({
+        default: m.VendorPayablesPage,
+      })),
+    { loading: ViewSkeleton },
+  ),
+  "dunning-collections": dynamic(
+    () =>
+      import("@/modules/super-admin/dunning-collections-page").then((m) => ({
+        default: m.DunningCollectionsPage,
+      })),
+    { loading: ViewSkeleton },
+  ),
+  "public-status-publisher": dynamic(
+    () =>
+      import("@/modules/super-admin/public-status-publisher-page").then((m) => ({
+        default: m.PublicStatusPublisherPage,
+      })),
+    { loading: ViewSkeleton },
+  ),
+  "dsar-legal-hold": dynamic(
+    () =>
+      import("@/modules/super-admin/dsar-legal-hold-page").then((m) => ({
+        default: m.DsarLegalHoldPage,
+      })),
+    { loading: ViewSkeleton },
+  ),
+  "release-rings": dynamic(
+    () =>
+      import("@/modules/super-admin/release-rings-page").then((m) => ({
+        default: m.ReleaseRingsPage,
+      })),
+    { loading: ViewSkeleton },
+  ),
 };
 
 export function resolveView(viewId: string): ViewComponent | null {

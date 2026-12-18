@@ -1,0 +1,878 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Platform Super Admin Deep Audit — Missing Enterprise PFaaS Screens, Features &amp; IA Blueprint</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Utilitarian / Deep Research · Compact answer-first hero · Verdict -> 13-Group Footprint SVG -> Existing Coverage Table -> Multi-Layer PFaaS Stack SVG -> 14 New Screens & Features across 4 Pillars -> Prioritized Matrix Table -> Full-Bleed IA Rationalization Band -> Phased Rollout Table · Space Grotesk + IBM Plex Sans + IBM Plex Mono · Crisp White #FFFFFF + Deep Violet #5B21B6/#4C1D95 + Forest #166534 · 0px radius · Emphasis KPI strip · Signature 13-group footprint + PFaaS control stack SVGs */
+
+:root {
+  --paper: #FFFFFF;
+  --ink: #0F172A;
+  --ink2: #334155;
+  --mute: #475569;
+  --hair: #CBD5E1;
+  --accent: #5B21B6;
+  --accent-text: #4C1D95;
+  --accent-2: #15803D;
+  --accent-2-text: #166534;
+  --band-bg: #F4F3F8;
+  --pad-x: clamp(24px, 10.4vw, 112px);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 16px;
+  line-height: 1.62;
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  margin: 0;
+  padding: 56px var(--pad-x) 88px;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+main {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  column-gap: 24px;
+}
+
+.span-12 { grid-column: 1 / -1; }
+.measure { max-width: 70ch; }
+
+h1, h2, h3, h4 {
+  font-family: 'Space Grotesk', sans-serif;
+  color: var(--ink);
+  margin: 0;
+  text-wrap: pretty;
+}
+
+h1 {
+  font-size: clamp(34px, 3.8vw, 50px);
+  line-height: 1.09;
+  letter-spacing: -0.025em;
+  font-weight: 700;
+}
+
+h2 {
+  font-size: clamp(24px, 2.3vw, 31px);
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  font-weight: 700;
+  margin-bottom: 14px;
+}
+
+h3 {
+  font-size: 19px;
+  line-height: 1.28;
+  letter-spacing: -0.01em;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+
+p {
+  margin: 0 0 14px;
+  color: var(--ink2);
+}
+
+p:last-child { margin-bottom: 0; }
+strong { color: var(--ink); font-weight: 600; }
+
+code {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 13.5px;
+  color: var(--accent-text);
+}
+
+.deck {
+  font-size: 18px;
+  line-height: 1.56;
+  color: var(--ink2);
+  margin-top: 16px;
+  max-width: 74ch;
+}
+
+.sec-first {
+  margin-top: 44px;
+  padding-top: 28px;
+  border-top: 2px solid var(--ink);
+}
+
+.sec-s {
+  margin-top: 64px;
+  padding-top: 28px;
+  border-top: 1px solid var(--hair);
+}
+
+/* Emphasis KPI Strip (0 Cards) */
+.kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 24px;
+  margin-top: 32px;
+  padding-top: 20px;
+  border-top: 1px solid var(--hair);
+}
+
+.kpi-num {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: clamp(32px, 3.4vw, 46px);
+  line-height: 1.05;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  color: var(--accent-text);
+  white-space: nowrap;
+}
+
+.kpi-num.alt { color: var(--ink); }
+.kpi-num.grn { color: var(--accent-2-text); }
+
+.kpi-desc {
+  margin-top: 6px;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--mute);
+}
+
+/* Figures & Charts */
+figure { margin: 28px 0 0; padding: 0; }
+
+.fig-title {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 20px;
+  line-height: 1.3;
+  font-weight: 700;
+  color: var(--ink);
+  margin-bottom: 14px;
+  text-wrap: pretty;
+}
+
+figcaption {
+  margin-top: 10px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--mute);
+}
+
+svg { display: block; width: 100%; height: auto; }
+svg .bar { transition: opacity 0.15s ease; }
+svg:hover .bar { opacity: 0.72; }
+svg .bar:hover { opacity: 1; }
+
+/* Open Tables (max 3) */
+.table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  margin-top: 20px;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  line-height: 1.48;
+}
+
+thead th {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+  color: var(--ink);
+  padding: 10px 12px 10px 0;
+  border-bottom: 2px solid var(--ink);
+  vertical-align: bottom;
+}
+
+tbody td {
+  padding: 12px 12px 12px 0;
+  border-bottom: 1px solid var(--hair);
+  color: var(--ink2);
+  vertical-align: top;
+}
+
+tbody tr:last-child td { border-bottom: 1px solid var(--ink); }
+
+td.num, th.num {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 13px;
+  white-space: nowrap;
+  color: var(--ink);
+}
+
+.p0 { font-family: 'IBM Plex Mono', monospace; font-size: 12px; font-weight: 600; color: #991B1B; white-space: nowrap; }
+.p1 { font-family: 'IBM Plex Mono', monospace; font-size: 12px; font-weight: 600; color: var(--accent-text); white-space: nowrap; }
+.p2 { font-family: 'IBM Plex Mono', monospace; font-size: 12px; font-weight: 600; color: var(--accent-2-text); white-space: nowrap; }
+
+/* Asymmetric Pillar Splits */
+.pillar {
+  margin-top: 40px;
+  padding-top: 24px;
+  border-top: 1px solid var(--hair);
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 20px 28px;
+}
+
+.pillar-left { grid-column: 1 / span 4; }
+.pillar-right { grid-column: 5 / -1; }
+
+.cols-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 22px 30px;
+}
+
+.cols-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 22px 28px;
+  margin-top: 20px;
+}
+
+.item {
+  padding-top: 12px;
+  border-top: 1px solid var(--hair);
+}
+
+.meta-line {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 12px;
+  color: var(--accent-text);
+  margin-bottom: 6px;
+}
+
+/* Single Full-Bleed Band */
+.band {
+  grid-column: 1 / -1;
+  margin-top: 64px;
+  margin-inline: calc(-1 * var(--pad-x));
+  padding: 44px var(--pad-x);
+  background: var(--band-bg);
+  border-top: 1px solid var(--hair);
+  border-bottom: 1px solid var(--hair);
+}
+
+blockquote.verdict {
+  margin: 36px 0 0;
+  padding: 0 0 0 24px;
+  border-left: 3px solid var(--accent);
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: clamp(21px, 2.1vw, 27px);
+  line-height: 1.34;
+  font-weight: 600;
+  color: var(--ink);
+  max-width: 58ch;
+}
+
+@media screen and (max-width: 900px) {
+  .kpi-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pillar-left, .pillar-right { grid-column: 1 / -1; }
+  .cols-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media screen and (max-width: 640px) {
+  .kpi-strip, .cols-2, .cols-3 { grid-template-columns: 1fr; }
+}
+
+@media print {
+  @page { size: A4; margin: 12mm 8mm; background: var(--paper, #fff); }
+  :root { --pad-x: 4mm; }
+  html, body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { margin: 0 !important; padding: 0 var(--pad-x) !important; }
+  *:not(.img-wrap) { overflow: visible !important; }
+  * { white-space: normal !important; }
+  section, .sec, .sec-s { margin-top: 32px !important; }
+  table { display: table !important; width: 100% !important; max-width: 100% !important; table-layout: auto !important; border-collapse: collapse; font-size: 12px; }
+  thead { display: table-header-group; }
+  tfoot { display: table-row-group; }
+  th, td { overflow-wrap: break-word; padding: 6px 8px !important; }
+  img, svg { max-width: 100% !important; max-height: 185mm; height: auto; }
+  pre, code { white-space: pre-wrap !important; overflow-wrap: break-word; }
+  tr, li, dt, dd, img, svg, figure, blockquote, pre, article, section > div > div, section > div:has(> h2:last-child, > h3:last-child) { break-inside: avoid; }
+  .kpi-strip, .cols-2, .cols-3, .pillar { break-inside: avoid; }
+  h1, h2, h3, h4, h5, h6, dt, :first-child:has(+ h2, + h3, + h4) { break-after: avoid; break-inside: avoid; }
+  p { orphans: 3; widows: 3; }
+  main > :last-child, section:last-child, ol:last-child, ul:last-child, li:last-child { margin-bottom: 0 !important; }
+}
+</style>
+</head>
+<body>
+<main>
+
+  <!-- HERO: ANSWER-FIRST VERDICT -->
+  <header class="span-12">
+    <h1>Platform Super Admin covers single-tenant operations well, but lacks 14 fleet-scale PFaaS control consoles</h1>
+    <p class="deck">
+      Deep product and operational audit of <code>apps/platform-admin</code> (commit <code>e6e02aee</code>, December 18, 2026). The dashboard already ships <strong>120 registered views</strong> across <strong>13 sidebar groups</strong>—covering KYB, tenant provisioning, broker sharding, rev-share margin, fraud consortium, and sandboxes. Yet running a real B2B Prop-Firm-as-a-Service (PFaaS) business managing 50–500 independent prop firms requires 14 additional enterprise consoles that do not exist today: multi-brand holding groups, white-label reseller channels, a B2B deal desk, fleet-wide Visa VAMP/rolling-reserve defense, cross-tenant toxic-flow radar, global market-hours/CME redistribution compliance, wholesale vendor AP reconciliation, and a public status/RCA publisher.
+    </p>
+
+    <div class="kpi-strip">
+      <div class="kpi-item">
+        <div class="kpi-num">120</div>
+        <div class="kpi-desc">Registered views in <code>apps/platform-admin</code> (105 sidebar items across 13 groups + 21 route-only views + 4 top-level routes)</div>
+      </div>
+      <div class="kpi-item">
+        <div class="kpi-num alt">14</div>
+        <div class="kpi-desc">Missing enterprise PFaaS screens &amp; operational consoles verified at 0–2 file hits across the current codebase</div>
+      </div>
+      <div class="kpi-item">
+        <div class="kpi-num grn">4</div>
+        <div class="kpi-desc">Executive gaps posing existential platform risk: VAMP contagion, systemic symbol exposure, CME audits, and vendor AP drift</div>
+      </div>
+      <div class="kpi-item">
+        <div class="kpi-num">13 → 7</div>
+        <div class="kpi-desc">Recommended sidebar consolidation from 105 scattered links into 7 role-scoped command hubs for faster operator triage</div>
+      </div>
+    </div>
+  </header>
+
+  <!-- SECTION 1: CURRENT 13-GROUP FOOTPRINT SVG -->
+  <section class="span-12 sec-first">
+    <div class="measure">
+      <h2>Current navigation footprint is heavy on Finance and Tenant CRUD while leaving fleet-scale controls absent</h2>
+      <p>
+        Inspecting <code>apps/platform-admin/src/modules/super-admin/super-admin-module.ts</code> reveals 105 visible sidebar entries spread across 13 groups, plus 21 route-only views (including redundant overview routes <code>super-overview</code> and <code>platform-overview</code>). Finance alone holds 17 sidebar items and Tenant Management holds 16—creating a flat directory where an operator must hunt across multiple groups to manage a single prop firm's commercial, risk, and infrastructure health.
+      </p>
+    </div>
+
+    <figure>
+      <div class="fig-title">Finance (17) and Tenant Management (16) consume nearly a third of Platform Admin's 105 sidebar links</div>
+      <svg viewBox="0 0 720 430" width="100%" role="img" aria-label="Horizontal bar chart of sidebar link counts across all 13 Platform Admin navigation groups">
+        <!-- Vertical gridlines: x=210 (0) to x=635 (17), scale = 25px per item -->
+        <line x1="210" y1="24" x2="210" y2="385" stroke="#CBD5E1" stroke-width="1"/>
+        <line x1="335" y1="24" x2="335" y2="385" stroke="#CBD5E1" stroke-width="1" stroke-dasharray="3 3"/>
+        <line x1="460" y1="24" x2="460" y2="385" stroke="#CBD5E1" stroke-width="1" stroke-dasharray="3 3"/>
+        <line x1="585" y1="24" x2="585" y2="385" stroke="#CBD5E1" stroke-width="1" stroke-dasharray="3 3"/>
+
+        <!-- Rows (13 groups, 27px spacing) -->
+        <g class="bar"><title>Finance: 17 sidebar links</title><text x="198" y="42" text-anchor="end" font-family="IBM Plex Sans, sans-serif" font-size="13" font-weight="600" fill="#0F172A">Finance</text><rect x="210" y="29" width="425" height="18" fill="#5B21B6"/><text x="644" y="42" font-family="IBM Plex Mono, sans-serif" font-size="13" font-weight="600" fill="#0F172A">17</text></g>
+        <g class="bar"><title>Tenant Management: 16 sidebar links</title><text x="198" y="69" text-anchor="end" font-family="IBM Plex Sans, sans-serif" font-size="13" font-weight="600" fill="#0F172A">Tenant Management</text><rect x="210" y="56" width="400" height="18" fill="#5B21B6"/><text x="619" y="69" font-family="IBM Plex Mono, sans-serif" font-size="13" font-weight="600" fill="#0F172A">16</text></g>
+        <g class="bar"><title>Platform Config: 12 sidebar links</title><text x="198" y="96" text-anchor="end" font-family="IBM Plex Sans, sans-serif" font-size="13" font-weight="600" fill="#0F172A">Platform Config</text><rect x="210" y="83" width="300" height="18" fill="#6D28D9"/><text x="519" y="96" font-family="IBM Plex Mono, sans-serif" font-size="13" font-weight="600" fill="#0F172A">12</text></g>
+        <g class="bar"><title>Operations: 11 sidebar links</title><text x="198" y="123" text-anchor="end" font-family="IBM Plex Sans, sans-serif" font-size="13" font-weight="600" fill="#0F172A">Operations</text><rect x="210" y="110" width="275" height="18" fill="#6D28D9"/><text x="494" y="123" font-family="IBM Plex Mono, sans-serif" font-size="13" font-weight="600" fill="#0F172A">11</text></g>
+        <g class="bar"><title>Security: 8 sidebar links</title><text x="198" y="150" text-anchor="end" font-family="IBM Plex Sans, sans-serif" font-size="13" fill="#334155">Security</text><rect x="210" y="137" width="200" height="18" fill="#7C3AED"/><text x="419" y="150" font-family="IBM Plex Mono, sans-serif" font-size="13" fill="#334155">8</text></g>
+        <g class="bar"><title>Observability: 7 sidebar links</title><text x="198" y="177" text-anchor="end" font-family="IBM Plex Sans, sans-serif" font-size="13" fill="#334155">Observability</text><rect x="210" y="164" width="175" height="18" fill="#7C3AED"/><text x="394" y="177" font-family="IBM Plex Mono, sans-serif" font-size="13" fill="#334155">7</text></g>
+        <g class="bar"><title>Infrastructure: 7 sidebar links</title><text x="198" y="204" text-anchor="end" font-family="IBM Plex Sans, sans-serif" font-size="13" fill="#334155">Infrastructure</text><rect x="210" y="191" width="175" height="18" fill="#7C3AED"/><text x="394" y="204" font-family="IBM Plex Mono, sans-serif" font-size="13" fill="#334155">7</text></g>
+        <g class="bar"><title>Content &amp; Marketing: 7 sidebar links</title><text x="198" y="231" text-anchor="end" font-family="IBM Plex Sans, sans-serif" font-size="13" fill="#334155">Content &amp; Marketing</text><rect x="210" y="218" width="175" height="18" fill="#7C3AED"/><text x="394" y="231" font-family="IBM Plex Mono, sans-serif" font-size="13" fill="#334155">7</text></g>
+        <g class="bar"><title>Governance: 5 sidebar links</title><text x="198" y="258" text-anchor="end" font-family="IBM Plex Sans, sans-serif" font-size="13" fill="#334155">Governance</text><rect x="210" y="245" width="125" height="18" fill="#94A3B8"/><text x="344" y="258" font-family="IBM Plex Mono, sans-serif" font-size="13" fill="#334155">5</text></g>
+        <g class="bar"><title>Developer: 4 sidebar links</title><text x="198" y="285" text-anchor="end" font-family="IBM Plex Sans, sans-serif" font-size="13" fill="#334155">Developer</text><rect x="210" y="272" width="100" height="18" fill="#94A3B8"/><text x="319" y="285" font-family="IBM Plex Mono, sans-serif" font-size="13" fill="#334155">4</text></g>
+        <g class="bar"><title>Integrations: 4 sidebar links</title><text x="198" y="312" text-anchor="end" font-family="IBM Plex Sans, sans-serif" font-size="13" fill="#334155">Integrations</text><rect x="210" y="299" width="100" height="18" fill="#94A3B8"/><text x="319" y="312" font-family="IBM Plex Mono, sans-serif" font-size="13" fill="#334155">4</text></g>
+        <g class="bar"><title>Platform Docs: 4 sidebar links</title><text x="198" y="339" text-anchor="end" font-family="IBM Plex Sans, sans-serif" font-size="13" fill="#334155">Platform Docs</text><rect x="210" y="326" width="100" height="18" fill="#94A3B8"/><text x="319" y="339" font-family="IBM Plex Mono, sans-serif" font-size="13" fill="#334155">4</text></g>
+        <g class="bar"><title>Analytics: 3 sidebar links</title><text x="198" y="366" text-anchor="end" font-family="IBM Plex Sans, sans-serif" font-size="13" fill="#334155">Analytics</text><rect x="210" y="353" width="75" height="18" fill="#94A3B8"/><text x="294" y="366" font-family="IBM Plex Mono, sans-serif" font-size="13" fill="#334155">3</text></g>
+
+        <!-- Axis labels -->
+        <text x="210" y="408" text-anchor="middle" font-family="IBM Plex Mono, sans-serif" font-size="12" fill="#475569">0</text>
+        <text x="335" y="408" text-anchor="middle" font-family="IBM Plex Mono, sans-serif" font-size="12" fill="#475569">5</text>
+        <text x="460" y="408" text-anchor="middle" font-family="IBM Plex Mono, sans-serif" font-size="12" fill="#475569">10</text>
+        <text x="585" y="408" text-anchor="middle" font-family="IBM Plex Mono, sans-serif" font-size="12" fill="#475569">15</text>
+      </svg>
+      <figcaption>Units: visible sidebar navigation items per group. Source: <code>apps/platform-admin/src/modules/super-admin/super-admin-module.ts</code> (commit <code>e6e02aee</code>).</figcaption>
+    </figure>
+  </section>
+
+  <!-- SECTION 2: COMPLETE EXISTING COVERAGE VS MISSING CAPABILITIES (TABLE 1 OF 3) -->
+  <section class="span-12 sec-s">
+    <div class="measure">
+      <h2>Audit of all existing Platform Super Admin domains and what each still lacks</h2>
+      <p>
+        Before proposing net-new screens, every existing group in <code>apps/platform-admin</code> was audited to pinpoint where capabilities already exist (such as per-tenant dunning in <code>dunning-store.ts</code> or GDPR compliance reports) versus where fleet-wide PFaaS workflows are genuinely missing.
+      </p>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Existing Group</th>
+            <th class="num">Views</th>
+            <th>What Works Well Today</th>
+            <th>What Is Still Missing at Fleet Scale</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Tenant Management</strong></td>
+            <td class="num">16</td>
+            <td><code>/apply</code> KYB funnel, <code>tenant-detail</code> (11 tabs), provisioning saga, go-live wizard, offboarding, custom domains/SSL/SMTP, benchmarking.</td>
+            <td>No <strong>Parent Holding Group / Multi-Brand</strong> hierarchy, no <strong>B2B Deal Desk</strong> pre-KYB, no <strong>Golden Blueprint Cloning</strong> or config-drift detector.</td>
+          </tr>
+          <tr>
+            <td><strong>Finance &amp; Payouts</strong></td>
+            <td class="num">17</td>
+            <td>Plans, billing/invoices, <code>rev-share-margin</code>, 10 payout governance views, tax/currency, send-based billing, churn prevention.</td>
+            <td>No <strong>Fleet Chargeback / Visa VAMP &amp; Rolling Reserve</strong> console, no <strong>Wholesale Vendor AP Ledger</strong>, no fleet-wide <strong>Dunning &amp; Collections Queue</strong>.</td>
+          </tr>
+          <tr>
+            <td><strong>Platform Config &amp; Risk</strong></td>
+            <td class="num">12</td>
+            <td>Module catalog, feature flags, global defaults, challenge programs, Battle Arena, <code>fleet-risk-exposure</code> (funded capital totals).</td>
+            <td>No <strong>Cross-Tenant Systemic Symbol Exposure &amp; Toxic-Flow Radar</strong>, no <strong>Global Market Hours / Holiday / Symbol-Halt Broadcaster</strong>.</td>
+          </tr>
+          <tr>
+            <td><strong>Operations &amp; Support</strong></td>
+            <td class="num">11</td>
+            <td>Operations Home, AI Copilot, four-eyes Approval Center, emergency kill switches, internal Incident Center, Support Assist, Provider Runbook.</td>
+            <td>No <strong>Public Status Page &amp; RCA Post-Mortem Publisher</strong>, no <strong>White-Label Reseller / Agency Partner Channel</strong> console.</td>
+          </tr>
+          <tr>
+            <td><strong>Infrastructure &amp; Observability</strong></td>
+            <td class="num">14</td>
+            <td><code>broker-servers</code>, <code>broker-sharding</code>, <code>tenant-sandbox</code>, <code>mobile-releases</code>, backups/DR, SLA monitoring, bridge sync log, usage metering.</td>
+            <td>No <strong>Futures Exchange (CME/Rithmic) Redistribution Audit Console</strong>, no <strong>Tenant UI/API Version Pinning &amp; Canary Ring Manager</strong>.</td>
+          </tr>
+          <tr>
+            <td><strong>Security, Governance &amp; Privacy</strong></td>
+            <td class="num">13</td>
+            <td>Fraud Consortium Shield, impersonation audit, tenant sessions, platform roles, prop-firm role templates, certificate governance, data residency.</td>
+            <td>No <strong>Global Jurisdiction &amp; Geo-Fence Regulatory Matrix</strong> (CFD vs. Futures), no <strong>Cross-Tenant DSAR (Right-to-Erasure) &amp; Legal Hold Orchestrator</strong>.</td>
+          </tr>
+          <tr>
+            <td><strong>Developer, Integrations, Analytics &amp; Marketing</strong></td>
+            <td class="num">22</td>
+            <td>API keys, rate limits, webhooks + DLQ, provider pool, marketplace app review, AI quota, eDiscovery archive, global consent ledger.</td>
+            <td>Strong coverage; main need is consolidating into role-scoped hubs and tying wholesale vendor usage directly into the Vendor AP Ledger.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- SECTION 3: MULTI-LAYER ENTERPRISE PFAAS ARCHITECTURE SVG -->
+  <section class="span-12 sec-s">
+    <div class="measure">
+      <h2>The missing enterprise layers between the PFaaS operator and individual prop firms</h2>
+      <p>
+        Today, <code>apps/platform-admin</code> assumes a flat 1-to-N relationship: <em>Platform → Independent Tenant</em>. Real PFaaS companies operate a richer hierarchy where holding companies own 3–5 sister brands, launch agencies resell the platform to dozens of sub-tenants, and fleet-wide risk (Visa VAMP contagion, synchronized XAUUSD exposure, CME exchange audits) cuts horizontally across every tenant.
+      </p>
+    </div>
+
+    <figure>
+      <div class="fig-title">Enterprise PFaaS requires four horizontal fleet layers above individual prop-firm tenant records</div>
+      <svg viewBox="0 0 720 340" width="100%" role="img" aria-label="Four-layer enterprise PFaaS architecture diagram showing Commercial Hierarchy, Fleet Risk & Regulatory Control, Platform Treasury & Vendor AP, and Child Prop Firm Tenants">
+        <defs>
+          <marker id="arr-v" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#5B21B6"/>
+          </marker>
+        </defs>
+
+        <!-- Layer 1: B2B Commercial Hierarchy -->
+        <rect x="20" y="18" width="680" height="58" fill="#F5F3FF" stroke="#5B21B6" stroke-width="1.5"/>
+        <text x="36" y="42" font-family="Space Grotesk, sans-serif" font-size="14" font-weight="700" fill="#4C1D95">1. B2B COMMERCIAL HIERARCHY (MISSING)</text>
+        <text x="36" y="62" font-family="IBM Plex Sans, sans-serif" font-size="13" fill="#334155">B2B Deal Desk &amp; Quotes  ·  Parent Holding Groups (Multi-Brand)  ·  White-Label Reseller / Agency Channels</text>
+
+        <!-- Layer 2: Fleet Risk, Market Ops & Regulatory -->
+        <rect x="20" y="96" width="680" height="58" fill="#FEF2F2" stroke="#B91C1C" stroke-width="1.5"/>
+        <text x="36" y="120" font-family="Space Grotesk, sans-serif" font-size="14" font-weight="700" fill="#991B1B">2. FLEET-WIDE RISK, MARKET OPS &amp; REGULATORY SHIELD (MISSING)</text>
+        <text x="36" y="140" font-family="IBM Plex Sans, sans-serif" font-size="13" fill="#334155">Cross-Tenant Systemic Symbol Radar  ·  Global Market Hours &amp; Halts  ·  CME Redistribution Audits  ·  Jurisdiction Geo-Fence Matrix</text>
+
+        <!-- Layer 3: Treasury, VAMP & Vendor AP -->
+        <rect x="20" y="174" width="680" height="58" fill="#F0FDF4" stroke="#15803D" stroke-width="1.5"/>
+        <text x="36" y="198" font-family="Space Grotesk, sans-serif" font-size="14" font-weight="700" fill="#166534">3. PLATFORM TREASURY, VAMP RESERVES &amp; RELEASE CONTROL (MISSING)</text>
+        <text x="36" y="218" font-family="IBM Plex Sans, sans-serif" font-size="13" fill="#334155">Fleet VAMP &amp; Rolling Reserves  ·  Wholesale Vendor AP Ledger  ·  Fleet Dunning Queue  ·  Public Status/RCA  ·  DSAR &amp; UI Pinning</text>
+
+        <!-- Layer 4: Existing Individual Prop Firm Tenants -->
+        <rect x="20" y="266" width="212" height="54" fill="#FFFFFF" stroke="#475569" stroke-width="1.5"/>
+        <text x="126" y="289" text-anchor="middle" font-family="Space Grotesk, sans-serif" font-size="14" font-weight="700" fill="#0F172A">Prop Firm A (CFD)</text>
+        <text x="126" y="307" text-anchor="middle" font-family="IBM Plex Mono, sans-serif" font-size="12" fill="#475569">existing tenant-detail</text>
+
+        <rect x="254" y="266" width="212" height="54" fill="#FFFFFF" stroke="#475569" stroke-width="1.5"/>
+        <text x="360" y="289" text-anchor="middle" font-family="Space Grotesk, sans-serif" font-size="14" font-weight="700" fill="#0F172A">Prop Firm B (Futures)</text>
+        <text x="360" y="307" text-anchor="middle" font-family="IBM Plex Mono, sans-serif" font-size="12" fill="#475569">existing tenant-detail</text>
+
+        <rect x="488" y="266" width="212" height="54" fill="#FFFFFF" stroke="#475569" stroke-width="1.5"/>
+        <text x="594" y="289" text-anchor="middle" font-family="Space Grotesk, sans-serif" font-size="14" font-weight="700" fill="#0F172A">Sister Brand C (Crypto)</text>
+        <text x="594" y="307" text-anchor="middle" font-family="IBM Plex Mono, sans-serif" font-size="12" fill="#475569">existing tenant-detail</text>
+
+        <!-- Downward arrows -->
+        <line x1="360" y1="76" x2="360" y2="92" stroke="#5B21B6" stroke-width="1.8" marker-end="url(#arr-v)"/>
+        <line x1="360" y1="154" x2="360" y2="170" stroke="#5B21B6" stroke-width="1.8" marker-end="url(#arr-v)"/>
+        <line x1="126" y1="232" x2="126" y2="262" stroke="#5B21B6" stroke-width="1.8" marker-end="url(#arr-v)"/>
+        <line x1="360" y1="232" x2="360" y2="262" stroke="#5B21B6" stroke-width="1.8" marker-end="url(#arr-v)"/>
+        <line x1="594" y1="232" x2="594" y2="262" stroke="#5B21B6" stroke-width="1.8" marker-end="url(#arr-v)"/>
+      </svg>
+      <figcaption>Target multi-tenant hierarchy for <code>apps/platform-admin</code> connecting B2B commercial channels, horizontal risk/regulatory shields, and treasury controls down to individual prop firms.</figcaption>
+    </figure>
+  </section>
+
+  <!-- SECTION 4: DEEP DIVE INTO ALL 14 NEW SCREENS & FEATURES -->
+  <section class="span-12 sec-s">
+    <div class="measure">
+      <h2>Deep-dive specification: 14 new Platform Super Admin screens and workflows</h2>
+      <p>
+        Organized into four executive pillars, each specification below details the exact operational gap, proposed view ID, primary Super-Admin persona, and concrete UI controls required to run a production PFaaS fleet.
+      </p>
+    </div>
+
+    <!-- PILLAR A -->
+    <div class="pillar">
+      <div class="pillar-left">
+        <h3>A. B2B Growth, Holding Groups &amp; Reseller Channels</h3>
+        <p>
+          How the PFaaS company acquires, contracts, structures, and scales multi-brand prop firm clients and white-label distribution partners.
+        </p>
+      </div>
+      <div class="pillar-right">
+        <div class="cols-2">
+          <div class="item">
+            <div class="meta-line">VIEW: holding-groups · P0 · ACCOUNT MGMT</div>
+            <h4>1. Parent Holding Groups &amp; Multi-Brand Hierarchy</h4>
+            <p>
+              Enterprise prop operators frequently run 2–5 sister brands (e.g., a global CFD brand, a US Futures brand, and a Crypto brand) under one holding entity. Provides a parent-child organization tree with <strong>consolidated parent invoicing</strong>, <strong>shared operator SSO across child brands</strong>, aggregate GMV volume discounts, and cross-brand trader analytics.
+            </p>
+          </div>
+          <div class="item">
+            <div class="meta-line">VIEW: reseller-partners · P1 · CHANNEL SALES</div>
+            <h4>2. White-Label Reseller &amp; Agency Partner Console</h4>
+            <p>
+              Prop-firm launch agencies and liquidity brokers resell PFaaS infrastructure to dozens of new firm founders. Adds partner onboarding, wholesale seat/GMV pricing tiers, sub-tenant assignment tree, co-branded <code>/apply?partner=xyz</code> intake links, and automated recurring partner commission statements.
+            </p>
+          </div>
+          <div class="item">
+            <div class="meta-line">VIEW: deal-desk · P1 · B2B SALES / REVOPS</div>
+            <h4>3. B2B Sales Deal Desk &amp; Enterprise Quote Builder</h4>
+            <p>
+              Bridges the gap before <code>/apply</code> KYB: lets sales reps build custom enterprise quotes (setup fee, monthly platform fee, tiered GMV rev-share, included MT5/TradeLocker servers, KYC pass-through rates), route discounts &gt; 20% through Approval Center, send MSA/SOW for e-signature, and convert signed deals into provisioned tenants in 1 click.
+            </p>
+          </div>
+          <div class="item">
+            <div class="meta-line">VIEW: tenant-blueprints · P2 · SOLUTIONS ENG</div>
+            <h4>4. Golden Blueprint Cloning &amp; Config Drift Detector</h4>
+            <p>
+              Clone a proven prop firm's full configuration—challenge catalog, drawdown rules, email templates, roles, certificates, and checkout stack—to launch a sister brand or agency sub-tenant in 60 seconds. Includes a side-by-side <strong>Config Drift Diff</strong> across brands in the same holding group.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PILLAR B -->
+    <div class="pillar">
+      <div class="pillar-left">
+        <h3>B. Fleet Risk, Market Ops &amp; Regulatory Defense</h3>
+        <p>
+          Horizontal trading, market-data, and compliance controls that protect the entire platform from systemic market shocks, exchange audits, and regulatory enforcement.
+        </p>
+      </div>
+      <div class="pillar-right">
+        <div class="cols-2">
+          <div class="item">
+            <div class="meta-line">VIEW: systemic-symbol-radar · P0 · CHIEF RISK OFFICER</div>
+            <h4>5. Cross-Tenant Systemic Symbol &amp; Toxic-Flow Radar</h4>
+            <p>
+              Extends <code>fleet-risk-exposure</code> beyond funded-capital totals into <strong>real-time net symbol concentration across all prop firms</strong> (e.g., flagging when 35+ tenants are collectively net long 18,000 lots of XAUUSD ahead of CPI/NFP). Detects synchronized <strong>cross-tenant toxic-flow syndicates</strong> (identical entries within 500ms across 5+ firms) and pushes instant risk alerts to affected tenants.
+            </p>
+          </div>
+          <div class="item">
+            <div class="meta-line">VIEW: global-market-calendar · P0 · TRADING OPS</div>
+            <h4>6. Global Market Hours, Holiday &amp; Symbol-Halt Broadcaster</h4>
+            <p>
+              One authoritative schedule for CME/FX/Indices/Crypto holidays, early closes, DST rollovers, emergency exchange halts, and high-impact news-embargo windows. Changes broadcast atomically to every tenant's broker servers, Prop Admin risk engines, and Trader economic calendars—eliminating manual per-tenant holiday errors.
+            </p>
+          </div>
+          <div class="item">
+            <div class="meta-line">VIEW: exchange-data-compliance · P1 · FUTURES COMPLIANCE</div>
+            <h4>7. Futures Exchange (CME) Redistribution Audit Console</h4>
+            <p>
+              Futures prop firms must report monthly Non-Professional vs. Professional market-data subscribers to CME/CBOT/NYMEX/COMEX via Rithmic/Tradovate/CQG. Aggregates all tenant attestations into audit-ready monthly exchange reports, flags Professional-status discrepancies, and reconciles exchange seat fees against tenant billing.
+            </p>
+          </div>
+          <div class="item">
+            <div class="meta-line">VIEW: jurisdiction-matrix · P1 · GENERAL COUNSEL</div>
+            <h4>8. Global Regulatory &amp; Jurisdiction Geo-Fence Matrix</h4>
+            <p>
+              Authoritative policy grid mapping legality and mandatory disclaimers by country/US state across product models (<strong>CFD vs. Futures vs. Crypto</strong>—e.g., US CFD restrictions, EU ESMA/MiFID warnings, UK FCA, India FEMA, OFAC). Enforces non-overridable platform geo-fences on tenant checkouts and logs versioned legal acceptances.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PILLAR C -->
+    <div class="pillar">
+      <div class="pillar-left">
+        <h3>C. Platform Treasury, VAMP Reserves &amp; Vendor AP</h3>
+        <p>
+          Protecting the PFaaS company's master payment partnerships, cash flow, and unit-economics margin across every wholesale third-party vendor.
+        </p>
+      </div>
+      <div class="pillar-right">
+        <div class="cols-2">
+          <div class="item">
+            <div class="meta-line">VIEW: fleet-vamp-reserves · P0 · PLATFORM FINANCE / RISK</div>
+            <h4>9. Fleet Chargeback (VAMP/ECP) &amp; Rolling Reserve Console</h4>
+            <p>
+              If a single prop firm tenant breaches Visa's VAMP (0.9%) or Mastercard's ECP threshold on a platform-facilitated PSP/orchestrator, it threatens the entire platform's merchant standing. Displays a real-time <strong>Tenant Chargeback Ratio Leaderboard</strong>, triggers automated card-checkout throttling at 0.8%, and manages <strong>Tenant Rolling Reserves / Security Deposits</strong> (e.g., 5–10% held 90 days) to cover chargeback contagion.
+            </p>
+          </div>
+          <div class="item">
+            <div class="meta-line">VIEW: vendor-payables · P1 · PLATFORM CFO</div>
+            <h4>10. Wholesale Vendor Payables (AP) &amp; COGS Reconciliation</h4>
+            <p>
+              Complements <code>rev-share-margin</code> (which bills tenants) with an outbound <strong>Vendor Accounts Payable Ledger</strong> reconciling monthly wholesale bills from Sumsub, Veriff, Riseworks, MetaQuotes/TradeLocker/Rithmic, Postmark, DocuSign, and AWS against actual metered tenant consumption—catching unbilled leakage and negative-margin contracts immediately.
+            </p>
+          </div>
+          <div class="item">
+            <div class="meta-line">VIEW: dunning-collections · P1 · BILLING OPS</div>
+            <h4>11. Fleet-Wide Dunning, Collections &amp; Soft-Lock Queue</h4>
+            <p>
+              Elevates per-tenant <code>dunning-store.ts</code> into a global collections workbench: tracks all overdue SaaS and rev-share invoices across Day 1/3/7/14 automated retry schedules, previews upcoming tenant <strong>soft-locks</strong> (disable new challenge sales while keeping existing traders live), and lets Finance grant audited grace extensions or dispatch 1-click payment links.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PILLAR D -->
+    <div class="pillar">
+      <div class="pillar-left">
+        <h3>D. Release Safety, Public Status &amp; Privacy Orchestration</h3>
+        <p>
+          Enterprise-grade operational transparency, safe fleet-wide software rollouts, and legally defensible privacy execution across all tenants.
+        </p>
+      </div>
+      <div class="pillar-right">
+        <div class="cols-2">
+          <div class="item">
+            <div class="meta-line">VIEW: public-status-publisher · P1 · SRE / INCIDENT CMD</div>
+            <h4>12. Public Status Page, Maintenance &amp; RCA Publisher</h4>
+            <p>
+              Extends internal <code>incident-center</code> with a customer-facing <code>status.&lt;platform&gt;.com</code> control panel: toggle live component status (Trader Portal, MT5/TradeLocker Bridges, Checkout Cashier, Rise/Crypto Payouts, Sumsub KYC), schedule timezone-aware maintenance windows, notify subscribed firm owners, and publish downloadable post-mortem RCAs.
+            </p>
+          </div>
+          <div class="item">
+            <div class="meta-line">VIEW: dsar-legal-hold · P1 · DPO / LEGAL</div>
+            <h4>13. Cross-Tenant DSAR (Right-to-Erasure) &amp; Legal Hold</h4>
+            <p>
+              Orchestrates GDPR/CCPA data-subject access and deletion requests across Trader, Prop Admin, Postgres, S3 backups, and external vendors (Sumsub/Klaviyo) while automatically respecting <strong>Statutory AML/Tax Legal Holds</strong> (e.g., anonymizing marketing PII while preserving 7-year payout/STR audit records with a cryptographic proof-of-erasure certificate).
+            </p>
+          </div>
+          <div class="item">
+            <div class="meta-line">VIEW: release-rings · P2 · RELEASE ENG</div>
+            <h4>14. Tenant UI/API Version Pinning &amp; Canary Rollout Rings</h4>
+            <p>
+              High-volume prop firms cannot absorb surprise Trader Portal UI changes during peak promo weekends. Assigns tenants to <strong>Canary (5%) → Early Adopter (20%) → GA → Enterprise LTS Pinned</strong> rings for Trader, Prop Admin, and API releases, with 1-click ring rollback and automatic error-rate gating.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 5: PRIORITIZED MATRIX TABLE (TABLE 2 OF 3) -->
+  <section class="span-12 sec-s">
+    <div class="measure">
+      <h2>Prioritized master backlog for Platform Super Admin</h2>
+      <p>
+        Ranked strictly by existential risk mitigation (VAMP contagion, systemic symbol exposure, holiday/halt outages) and B2B revenue expansion (multi-brand holding groups, resellers, deal desk).
+      </p>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Pri</th>
+            <th>New Screen / Console</th>
+            <th>View ID</th>
+            <th>Primary Persona</th>
+            <th>Strategic Impact</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="p0">P0</td>
+            <td><strong>Fleet Chargeback (VAMP/ECP) &amp; Rolling Reserves</strong></td>
+            <td><code>fleet-vamp-reserves</code></td>
+            <td>Platform Risk / CFO</td>
+            <td>Prevents one rogue tenant from triggering Visa VAMP termination of master PSP rails; holds automated rolling reserves.</td>
+          </tr>
+          <tr>
+            <td class="p0">P0</td>
+            <td><strong>Cross-Tenant Systemic Symbol &amp; Toxic-Flow Radar</strong></td>
+            <td><code>systemic-symbol-radar</code></td>
+            <td>Chief Risk Officer</td>
+            <td>Detects correlated fleet-wide XAUUSD/NAS100 exposure and synchronized multi-firm latency-arb syndicates in real time.</td>
+          </tr>
+          <tr>
+            <td class="p0">P0</td>
+            <td><strong>Parent Holding Groups &amp; Multi-Brand Hierarchy</strong></td>
+            <td><code>holding-groups</code></td>
+            <td>Enterprise Account Mgr</td>
+            <td>Unlocks enterprise deals where one corporate owner operates 2–5 CFD/Futures/Crypto brands with unified billing &amp; SSO.</td>
+          </tr>
+          <tr>
+            <td class="p0">P0</td>
+            <td><strong>Global Market Hours, Holiday &amp; Symbol-Halt Broadcaster</strong></td>
+            <td><code>global-market-calendar</code></td>
+            <td>Trading Ops / SRE</td>
+            <td>Eliminates manual per-tenant DST/holiday misconfigurations and enables 1-click emergency symbol halts across all servers.</td>
+          </tr>
+          <tr>
+            <td class="p1">P1</td>
+            <td><strong>B2B Sales Deal Desk &amp; Enterprise Quote Builder</strong></td>
+            <td><code>deal-desk</code></td>
+            <td>RevOps / Sales</td>
+            <td>Formalizes custom setup fees, tiered rev-share quotes, discount approvals, and 1-click MSA-to-tenant provisioning.</td>
+          </tr>
+          <tr>
+            <td class="p1">P1</td>
+            <td><strong>White-Label Reseller &amp; Agency Partner Console</strong></td>
+            <td><code>reseller-partners</code></td>
+            <td>Channel Partnerships</td>
+            <td>Turns launch agencies and liquidity brokers into a scalable B2B distribution force with sub-tenant commission ledgers.</td>
+          </tr>
+          <tr>
+            <td class="p1">P1</td>
+            <td><strong>Futures Exchange (CME) Redistribution Audit Console</strong></td>
+            <td><code>exchange-data-compliance</code></td>
+            <td>Futures Compliance</td>
+            <td>Automates mandatory monthly CME Non-Professional vs. Professional subscriber reporting and seat-fee reconciliation.</td>
+          </tr>
+          <tr>
+            <td class="p1">P1</td>
+            <td><strong>Wholesale Vendor Payables (AP) &amp; COGS Ledger</strong></td>
+            <td><code>vendor-payables</code></td>
+            <td>Platform CFO</td>
+            <td>Reconciles outbound Sumsub, Rise, MetaQuotes, Postmark, and AWS bills against metered tenant invoices to stop leakage.</td>
+          </tr>
+          <tr>
+            <td class="p1">P1</td>
+            <td><strong>Fleet-Wide Dunning, Collections &amp; Soft-Lock Queue</strong></td>
+            <td><code>dunning-collections</code></td>
+            <td>Billing Ops</td>
+            <td>Centralizes overdue SaaS/rev-share collections with automated Day 1/3/7/14 escalation and non-destructive checkout soft-locks.</td>
+          </tr>
+          <tr>
+            <td class="p1">P1</td>
+            <td><strong>Global Regulatory &amp; Jurisdiction Geo-Fence Matrix</strong></td>
+            <td><code>jurisdiction-matrix</code></td>
+            <td>General Counsel</td>
+            <td>Enforces mandatory country/state restrictions (CFD vs. Futures vs. Crypto) and versioned legal disclosures fleet-wide.</td>
+          </tr>
+          <tr>
+            <td class="p1">P1</td>
+            <td><strong>Public Status Page, Maintenance &amp; RCA Publisher</strong></td>
+            <td><code>public-status-publisher</code></td>
+            <td>SRE / Incident Cmd</td>
+            <td>Publishes live component uptime, scheduled maintenance, and post-mortem RCAs to prop firm owners, cutting P0 ticket storms.</td>
+          </tr>
+          <tr>
+            <td class="p1">P1</td>
+            <td><strong>Cross-Tenant DSAR &amp; Legal Hold Orchestrator</strong></td>
+            <td><code>dsar-legal-hold</code></td>
+            <td>DPO / Legal</td>
+            <td>Automates GDPR/CCPA erasure across apps and vendors while protecting mandatory 7-year AML/tax legal holds.</td>
+          </tr>
+          <tr>
+            <td class="p2">P2</td>
+            <td><strong>Golden Blueprint Cloning &amp; Config Drift Detector</strong></td>
+            <td><code>tenant-blueprints</code></td>
+            <td>Solutions Engineering</td>
+            <td>Launches sister brands in 60 seconds from golden templates and flags config drift across multi-brand groups.</td>
+          </tr>
+          <tr>
+            <td class="p2">P2</td>
+            <td><strong>Tenant UI/API Version Pinning &amp; Canary Rings</strong></td>
+            <td><code>release-rings</code></td>
+            <td>Release Engineering</td>
+            <td>Protects enterprise firms during peak promos via Canary/GA/LTS version rings with automated error-rate rollback.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- FULL-BLEED BAND (1 MAX): IA RATIONALIZATION (13 GROUPS -> 7 HUBS) -->
+  <section class="band">
+    <div class="measure">
+      <h2>Information architecture fix: collapse 13 groups (105 links) into 7 role-scoped command hubs</h2>
+      <p>
+        Adding 14 new screens on top of 105 existing sidebar items would push <code>apps/platform-admin</code> to 119 links—making daily triage unusable. Instead, retire duplicate routes (<code>platform-overview</code> vs. <code>super-overview</code>), promote tabbed workspaces, and reorganize the sidebar into <strong>7 persona-aligned command hubs</strong> filtered by operator role.
+      </p>
+    </div>
+
+    <div class="cols-3">
+      <div class="col-item">
+        <h3>1. Command Center (Home)</h3>
+        <p>Unified executive overview, Operations Home, AI Copilot, Pending Tasks, Four-Eyes Approval Center, and Public Status Publisher.</p>
+      </div>
+      <div class="col-item">
+        <h3>2. Tenants &amp; Channels</h3>
+        <p>Deal Desk, KYB Intake, Holding Groups, Reseller Partners, Tenant Directory (11-tab workspace), Blueprints, Go-Live &amp; Offboarding.</p>
+      </div>
+      <div class="col-item">
+        <h3>3. Fleet Risk &amp; Compliance</h3>
+        <p>Systemic Symbol Radar, Fleet Risk &amp; Capital, Fraud Consortium Shield, Global Market Calendar, Jurisdiction Matrix, CME Audits, DSAR &amp; eDiscovery.</p>
+      </div>
+      <div class="col-item">
+        <h3>4. Treasury, Billing &amp; Payouts</h3>
+        <p>Plans &amp; Rev-Share Margin, Fleet VAMP &amp; Rolling Reserves, Billing &amp; Dunning Queue, Vendor AP Ledger, and consolidated Payout Operations hub.</p>
+      </div>
+      <div class="col-item">
+        <h3>5. Trading Infra &amp; Releases</h3>
+        <p>Trading Servers &amp; Sharding, Bridge Sync Log, Tenant Sandboxes, Release Rings, Mobile Releases, Deployments, Backups/DR &amp; Kill Switches.</p>
+      </div>
+      <div class="col-item">
+        <h3>6. Platform Config &amp; Ecosystem</h3>
+        <p>Service Catalog, Feature Flags, Global Defaults, Provider Registry &amp; Pool, Webhooks/DLQ, API Keys/Limits, and Role/Certificate Governance.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 6: PHASED IMPLEMENTATION ROADMAP (TABLE 3 OF 3) -->
+  <section class="span-12 sec-s">
+    <div class="measure">
+      <h2>Recommended 3-phase rollout for Platform Super Admin</h2>
+      <p>
+        Sequence delivery to lock down existential multi-tenant risk first, unlock enterprise B2B sales velocity second, and harden long-term operational scale third.
+      </p>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Phase &amp; Objective</th>
+            <th>Screens &amp; Workflows Delivered</th>
+            <th>Verification &amp; Exit Criteria</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Phase 1 · Existential Risk &amp; Multi-Brand Core</strong></td>
+            <td><code>fleet-vamp-reserves</code>, <code>systemic-symbol-radar</code>, <code>holding-groups</code>, <code>global-market-calendar</code>, plus IA consolidation (13 groups → 7 role-scoped hubs; remove duplicate overview).</td>
+            <td>Automated VAMP throttle tested at 0.8%; net symbol concentration alerts fire across ≥ 2 tenants; holding group rolls up 2+ child brands on 1 invoice; holiday calendar broadcasts to Prop Admin &amp; Trader.</td>
+          </tr>
+          <tr>
+            <td><strong>Phase 2 · B2B Growth, Treasury &amp; Compliance</strong></td>
+            <td><code>deal-desk</code>, <code>reseller-partners</code>, <code>vendor-payables</code>, <code>dunning-collections</code>, <code>exchange-data-compliance</code>, <code>jurisdiction-matrix</code>.</td>
+            <td>Signed deal-desk quote provisions tenant in 1 click; reseller sub-tenant commission settles automatically; vendor AP reconciles Sumsub/Rise/bridge COGS; CME monthly Non-Pro export validates.</td>
+          </tr>
+          <tr>
+            <td><strong>Phase 3 · Operational Moat &amp; Release Safety</strong></td>
+            <td><code>public-status-publisher</code>, <code>dsar-legal-hold</code>, <code>tenant-blueprints</code>, <code>release-rings</code>.</td>
+            <td>Incident in <code>incident-center</code> publishes to public status component; DSAR erasure respects 7-year AML legal hold; blueprint clones full tenant in &lt; 60s; canary rollback verified.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <blockquote class="verdict">
+      A world-class Platform Super Admin is not just a list of tenant settings—it is the risk firewall, treasury clearinghouse, and B2B growth engine that lets a single PFaaS operator safely run 500 independent prop firms without losing a master PSP, failing a CME audit, or drowning in 105 flat sidebar links.
+    </blockquote>
+  </section>
+
+</main>
+</body>
+</html>
