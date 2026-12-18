@@ -1,0 +1,913 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Prop Firm Admin Deep Audit — Complete Trader-Management Screens, Workflows &amp; Desk Blueprint</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Utilitarian / Deep Research · Compact answer-first hero · Verdict -> Trader Lifecycle Coverage SVG -> Existing 27-Module Audit Table -> Pre-Payout Risk & Deduction Workflow SVG -> 14 New Screens across 4 Pillars -> Prioritized Backlog Table -> Full-Bleed Role Workbench & Sidebar Diet Band -> 3-Phase Rollout Table · Space Grotesk + IBM Plex Sans + IBM Plex Mono · Crisp White #FFFFFF + Deep Emerald #047857/#065F46 + Navy #1E3A8A · 0px radius · Emphasis KPI strip · Lifecycle & pre-payout SVGs */
+
+:root {
+  --paper: #FFFFFF;
+  --ink: #0F172A;
+  --ink2: #334155;
+  --mute: #475569;
+  --hair: #CBD5E1;
+  --accent: #047857;
+  --accent-text: #065F46;
+  --accent-2: #1D4ED8;
+  --accent-2-text: #1E3A8A;
+  --band-bg: #F0FDF4;
+  --pad-x: clamp(24px, 10.4vw, 112px);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 16px;
+  line-height: 1.62;
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  margin: 0;
+  padding: 56px var(--pad-x) 88px;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+main {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  column-gap: 24px;
+}
+
+.span-12 { grid-column: 1 / -1; }
+.measure { max-width: 70ch; }
+
+h1, h2, h3, h4 {
+  font-family: 'Space Grotesk', sans-serif;
+  color: var(--ink);
+  margin: 0;
+  text-wrap: pretty;
+}
+
+h1 {
+  font-size: clamp(34px, 3.8vw, 50px);
+  line-height: 1.09;
+  letter-spacing: -0.025em;
+  font-weight: 700;
+}
+
+h2 {
+  font-size: clamp(24px, 2.3vw, 31px);
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  font-weight: 700;
+  margin-bottom: 14px;
+}
+
+h3 {
+  font-size: 19px;
+  line-height: 1.28;
+  letter-spacing: -0.01em;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+
+p {
+  margin: 0 0 14px;
+  color: var(--ink2);
+}
+
+p:last-child { margin-bottom: 0; }
+strong { color: var(--ink); font-weight: 600; }
+
+code {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 13.5px;
+  color: var(--accent-text);
+}
+
+.deck {
+  font-size: 18px;
+  line-height: 1.56;
+  color: var(--ink2);
+  margin-top: 16px;
+  max-width: 74ch;
+}
+
+.sec-first {
+  margin-top: 44px;
+  padding-top: 28px;
+  border-top: 2px solid var(--ink);
+}
+
+.sec-s {
+  margin-top: 64px;
+  padding-top: 28px;
+  border-top: 1px solid var(--hair);
+}
+
+/* Emphasis KPI Strip (0 Cards) */
+.kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 24px;
+  margin-top: 32px;
+  padding-top: 20px;
+  border-top: 1px solid var(--hair);
+}
+
+.kpi-num {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: clamp(32px, 3.4vw, 46px);
+  line-height: 1.05;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  color: var(--accent-text);
+  white-space: nowrap;
+}
+
+.kpi-num.alt { color: var(--ink); }
+.kpi-num.navy { color: var(--accent-2-text); }
+
+.kpi-desc {
+  margin-top: 6px;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--mute);
+}
+
+/* Figures & SVGs */
+figure { margin: 28px 0 0; padding: 0; }
+
+.fig-title {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 20px;
+  line-height: 1.3;
+  font-weight: 700;
+  color: var(--ink);
+  margin-bottom: 14px;
+  text-wrap: pretty;
+}
+
+figcaption {
+  margin-top: 10px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--mute);
+}
+
+svg { display: block; width: 100%; height: auto; }
+
+/* Open Tables (max 3) */
+.table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  margin-top: 20px;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  line-height: 1.48;
+}
+
+thead th {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+  color: var(--ink);
+  padding: 10px 12px 10px 0;
+  border-bottom: 2px solid var(--ink);
+  vertical-align: bottom;
+}
+
+tbody td {
+  padding: 12px 12px 12px 0;
+  border-bottom: 1px solid var(--hair);
+  color: var(--ink2);
+  vertical-align: top;
+}
+
+tbody tr:last-child td { border-bottom: 1px solid var(--ink); }
+
+td.num, th.num {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 13px;
+  white-space: nowrap;
+  color: var(--ink);
+}
+
+.p0 { font-family: 'IBM Plex Mono', monospace; font-size: 12px; font-weight: 600; color: #991B1B; white-space: nowrap; }
+.p1 { font-family: 'IBM Plex Mono', monospace; font-size: 12px; font-weight: 600; color: var(--accent-2-text); white-space: nowrap; }
+.p2 { font-family: 'IBM Plex Mono', monospace; font-size: 12px; font-weight: 600; color: var(--accent-text); white-space: nowrap; }
+
+/* Asymmetric Pillar Splits */
+.pillar {
+  margin-top: 40px;
+  padding-top: 24px;
+  border-top: 1px solid var(--hair);
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 20px 28px;
+}
+
+.pillar-left { grid-column: 1 / span 4; }
+.pillar-right { grid-column: 5 / -1; }
+
+.cols-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 22px 30px;
+}
+
+.cols-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 22px 28px;
+  margin-top: 20px;
+}
+
+.item {
+  padding-top: 12px;
+  border-top: 1px solid var(--hair);
+}
+
+.meta-line {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 12px;
+  color: var(--accent-text);
+  margin-bottom: 6px;
+}
+
+/* Single Full-Bleed Band */
+.band {
+  grid-column: 1 / -1;
+  margin-top: 64px;
+  margin-inline: calc(-1 * var(--pad-x));
+  padding: 44px var(--pad-x);
+  background: var(--band-bg);
+  border-top: 1px solid var(--hair);
+  border-bottom: 1px solid var(--hair);
+}
+
+blockquote.verdict {
+  margin: 36px 0 0;
+  padding: 0 0 0 24px;
+  border-left: 3px solid var(--accent);
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: clamp(21px, 2.1vw, 27px);
+  line-height: 1.34;
+  font-weight: 600;
+  color: var(--ink);
+  max-width: 58ch;
+}
+
+@media screen and (max-width: 900px) {
+  .kpi-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pillar-left, .pillar-right { grid-column: 1 / -1; }
+  .cols-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media screen and (max-width: 640px) {
+  .kpi-strip, .cols-2, .cols-3 { grid-template-columns: 1fr; }
+}
+
+@media print {
+  @page { size: A4; margin: 12mm 8mm; background: var(--paper, #fff); }
+  :root { --pad-x: 4mm; }
+  html, body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { margin: 0 !important; padding: 0 var(--pad-x) !important; }
+  *:not(.img-wrap) { overflow: visible !important; }
+  * { white-space: normal !important; }
+  section, .sec, .sec-s { margin-top: 32px !important; }
+  table { display: table !important; width: 100% !important; max-width: 100% !important; table-layout: auto !important; border-collapse: collapse; font-size: 12px; }
+  thead { display: table-header-group; }
+  tfoot { display: table-row-group; }
+  th, td { overflow-wrap: break-word; padding: 6px 8px !important; }
+  img, svg { max-width: 100% !important; max-height: 185mm; height: auto; }
+  pre, code { white-space: pre-wrap !important; overflow-wrap: break-word; }
+  tr, li, dt, dd, img, svg, figure, blockquote, pre, article, section > div > div, section > div:has(> h2:last-child, > h3:last-child) { break-inside: avoid; }
+  .kpi-strip, .cols-2, .cols-3, .pillar { break-inside: avoid; }
+  h1, h2, h3, h4, h5, h6, dt, :first-child:has(+ h2, + h3, + h4) { break-after: avoid; break-inside: avoid; }
+  p { orphans: 3; widows: 3; }
+  main > :last-child, section:last-child, ol:last-child, ul:last-child, li:last-child { margin-bottom: 0 !important; }
+}
+</style>
+</head>
+<body>
+<main>
+
+  <!-- HERO: ANSWER-FIRST VERDICT -->
+  <header class="span-12">
+    <h1>Prop Firm Admin spans 364 views, yet still lacks 14 daily trader-desk, risk-audit, and bulk-ops screens</h1>
+    <p class="deck">
+      Complete product and operational audit of <code>apps/prop-admin</code> (commit <code>977be340</code>, December 18, 2026) from the perspective of a COO, Head of Risk, and Support Lead running a 50,000–250,000 trader prop firm. The dashboard already excels at core infrastructure—A/B book exposure, bridge mapping, chargeback defense, Sim-to-Live graduation, Futures billing, affiliates, certificates, and AML—but is missing the high-frequency trader-management consoles that risk analysts, finance checkers, and support agents actually live in every hour: a <strong>Pre-Payout Trading Behavior &amp; Profit-Deduction Workbench</strong>, <strong>Admin Tick-Level Trade Replay</strong>, <strong>Live Near-Breach Radar</strong>, <strong>Account Merge Execution Queue</strong>, <strong>30-Day Inactivity Sweeper</strong>, <strong>Bulk Outage Compensation</strong>, and <strong>Read-Only View-As-Trader Shadowing</strong>.
+    </p>
+
+    <div class="kpi-strip">
+      <div class="kpi-item">
+        <div class="kpi-num">364</div>
+        <div class="kpi-desc">Registered views across 27 modules in <code>apps/prop-admin</code> (with all 124 orphaned Stitch files now cleanly retired)</div>
+      </div>
+      <div class="kpi-item">
+        <div class="kpi-num alt">14</div>
+        <div class="kpi-desc">Missing daily trader-management screens &amp; operational consoles verified at 0–2 hits in current source</div>
+      </div>
+      <div class="kpi-item">
+        <div class="kpi-num navy">4</div>
+        <div class="kpi-desc">Unclosed Trader → Prop Admin loops where Trader already has a UI (Merge, Outage Claim, Contracts/Tax, Trade Replay) but Admin lacks the counterpart</div>
+      </div>
+      <div class="kpi-item">
+        <div class="kpi-num">5</div>
+        <div class="kpi-desc">Role-tailored desk workbenches needed (CEO, Risk, Finance, Support/KYC, Growth) to replace the single generic overview</div>
+      </div>
+    </div>
+  </header>
+
+  <!-- SECTION 1: END-TO-END TRADER LIFECYCLE COVERAGE MAP (SVG) -->
+  <section class="span-12 sec-first">
+    <div class="measure">
+      <h2>Mapping every stage of a trader's lifecycle exposes four blind spots in Prop Admin</h2>
+      <p>
+        When you walk through a trader's complete journey inside a prop firm—from signup and checkout through active evaluation trading, breach/appeal or funding, ongoing funded risk surveillance, payout review, and VIP retention—<code>apps/prop-admin</code> is strongest at the edges (marketing acquisition, KYC, payout disbursement) and thinnest in the <strong>active-trading &amp; pre-payout forensic middle</strong>. Even more critically, four features already shipped in <code>apps/trader</code> (<code>/account-merge</code>, <code>/outage-claim</code>, <code>/funded-agreement</code>, and <code>/trade-replay</code>) still lack dedicated operational consoles on the Prop Admin side.
+      </p>
+    </div>
+
+    <figure>
+      <div class="fig-title">Four active-trader stages—near-breach radar, pre-payout behavior audit, merge/inactivity ops, and VIP retention—remain unbuilt</div>
+      <svg viewBox="0 0 720 275" width="100%" role="img" aria-label="Six-stage horizontal trader lifecycle map showing existing Prop Admin coverage in emerald and missing operational desks in crimson dashed boxes">
+        <defs>
+          <marker id="arr-g" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#047857"/>
+          </marker>
+        </defs>
+
+        <!-- Row 1: Implemented Core Stages -->
+        <text x="16" y="22" font-family="Space Grotesk, sans-serif" font-size="13" font-weight="700" fill="#065F46">IMPLEMENTED IN PROP ADMIN (EXISTING SCREENS)</text>
+
+        <rect x="16" y="34" width="106" height="58" fill="#ECFDF5" stroke="#047857" stroke-width="1.5"/>
+        <text x="69" y="57" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="12.5" font-weight="600" fill="#065F46">1. Acquire</text>
+        <text x="69" y="75" text-anchor="middle" font-family="IBM Plex Mono, sans-serif" font-size="11.5" fill="#334155">CRM · Affiliates</text>
+
+        <rect x="134" y="34" width="106" height="58" fill="#ECFDF5" stroke="#047857" stroke-width="1.5"/>
+        <text x="187" y="57" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="12.5" font-weight="600" fill="#065F46">2. Onboard</text>
+        <text x="187" y="75" text-anchor="middle" font-family="IBM Plex Mono, sans-serif" font-size="11.5" fill="#334155">Purchase · KYC</text>
+
+        <rect x="252" y="34" width="106" height="58" fill="#ECFDF5" stroke="#047857" stroke-width="1.5"/>
+        <text x="305" y="57" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="12.5" font-weight="600" fill="#065F46">3. Monitor</text>
+        <text x="305" y="75" text-anchor="middle" font-family="IBM Plex Mono, sans-serif" font-size="11.5" fill="#334155">Exposure · Bridge</text>
+
+        <rect x="370" y="34" width="106" height="58" fill="#ECFDF5" stroke="#047857" stroke-width="1.5"/>
+        <text x="423" y="57" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="12.5" font-weight="600" fill="#065F46">4. Review</text>
+        <text x="423" y="75" text-anchor="middle" font-family="IBM Plex Mono, sans-serif" font-size="11.5" fill="#334155">Breaches · Appeals</text>
+
+        <rect x="488" y="34" width="106" height="58" fill="#ECFDF5" stroke="#047857" stroke-width="1.5"/>
+        <text x="541" y="57" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="12.5" font-weight="600" fill="#065F46">5. Payout</text>
+        <text x="541" y="75" text-anchor="middle" font-family="IBM Plex Mono, sans-serif" font-size="11.5" fill="#334155">Withdrawals · RDR</text>
+
+        <rect x="606" y="34" width="100" height="58" fill="#ECFDF5" stroke="#047857" stroke-width="1.5"/>
+        <text x="656" y="57" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="12.5" font-weight="600" fill="#065F46">6. Scale</text>
+        <text x="656" y="75" text-anchor="middle" font-family="IBM Plex Mono, sans-serif" font-size="11.5" fill="#334155">Sim-to-Live</text>
+
+        <!-- Arrows Row 1 -->
+        <line x1="122" y1="63" x2="131" y2="63" stroke="#047857" stroke-width="1.5" marker-end="url(#arr-g)"/>
+        <line x1="240" y1="63" x2="249" y2="63" stroke="#047857" stroke-width="1.5" marker-end="url(#arr-g)"/>
+        <line x1="358" y1="63" x2="367" y2="63" stroke="#047857" stroke-width="1.5" marker-end="url(#arr-g)"/>
+        <line x1="476" y1="63" x2="485" y2="63" stroke="#047857" stroke-width="1.5" marker-end="url(#arr-g)"/>
+        <line x1="594" y1="63" x2="603" y2="63" stroke="#047857" stroke-width="1.5" marker-end="url(#arr-g)"/>
+
+        <!-- Divider -->
+        <line x1="16" y1="122" x2="706" y2="122" stroke="#CBD5E1" stroke-width="1"/>
+        <text x="16" y="144" font-family="Space Grotesk, sans-serif" font-size="13" font-weight="700" fill="#991B1B">MISSING OPERATIONAL DESKS AT EACH STAGE (0–2 FILES IN REPO)</text>
+
+        <!-- Row 2: Missing Operational Desks -->
+        <rect x="16" y="158" width="106" height="88" fill="#FEF2F2" stroke="#B91C1C" stroke-width="1.5" stroke-dasharray="4 3"/>
+        <text x="69" y="180" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="12" font-weight="600" fill="#991B1B">Instant / Trial</text>
+        <text x="69" y="198" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="12" fill="#334155">Pay-After-Pass</text>
+        <text x="69" y="216" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="12" fill="#334155">Payout Proof</text>
+        <text x="69" y="234" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="12" fill="#334155">Publisher</text>
+
+        <rect x="134" y="158" width="106" height="88" fill="#FEF2F2" stroke="#B91C1C" stroke-width="1.5" stroke-dasharray="4 3"/>
+        <text x="187" y="180" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="12" font-weight="600" fill="#991B1B">Contracts Vault</text>
+        <text x="187" y="198" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="12" fill="#334155">Per-Trader</text>
+        <text x="187" y="216" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="12" fill="#334155">W-8/W-9 &amp;</text>
+        <text x="187" y="234" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="12" fill="#334155">Re-Sign Gate</text>
+
+        <rect x="252" y="158" width="106" height="88" fill="#FEF2F2" stroke="#B91C1C" stroke-width="1.5" stroke-dasharray="4 3"/>
+        <text x="305" y="180" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="12" font-weight="600" fill="#991B1B">Near-Breach</text>
+        <text x="305" y="198" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="12" fill="#334155">Live Radar</text>
+        <text x="305" y="216" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="12" fill="#334155">News Embargo</text>
+        <text x="305" y="234" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="12" fill="#334155">30d Sweeper</text>
+
+        <rect x="370" y="158" width="106" height="88" fill="#FEF2F2" stroke="#B91C1C" stroke-width="1.5" stroke-dasharray="4 3"/>
+        <text x="423" y="180" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="12" font-weight="600" fill="#991B1B">Tick Replay</text>
+        <text x="423" y="198" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="12" fill="#334155">Outage Bulk</text>
+        <text x="423" y="216" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="12" fill="#334155">Compensation</text>
+        <text x="423" y="234" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="12" fill="#334155">View-As Trader</text>
+
+        <rect x="488" y="158" width="106" height="88" fill="#FEF2F2" stroke="#B91C1C" stroke-width="1.5" stroke-dasharray="4 3"/>
+        <text x="541" y="180" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="12" font-weight="600" fill="#991B1B">Pre-Payout</text>
+        <text x="541" y="198" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="12" fill="#334155">Behavior Audit</text>
+        <text x="541" y="216" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="12" fill="#334155">&amp; Profit</text>
+        <text x="541" y="234" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="12" fill="#334155">Deductions</text>
+
+        <rect x="606" y="158" width="100" height="88" fill="#FEF2F2" stroke="#B91C1C" stroke-width="1.5" stroke-dasharray="4 3"/>
+        <text x="656" y="180" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="12" font-weight="600" fill="#991B1B">Merge Queue</text>
+        <text x="656" y="198" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="12" fill="#334155">Bulk Fleet Ops</text>
+        <text x="656" y="216" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="12" fill="#334155">VIP / Whale</text>
+        <text x="656" y="234" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="12" fill="#334155">Desk</text>
+      </svg>
+      <figcaption>Lifecycle gap map derived from static audit of all 27 modules and 364 views in <code>apps/prop-admin/src</code> (commit <code>977be340</code>).</figcaption>
+    </figure>
+  </section>
+
+  <!-- SECTION 2: EXISTING 27-MODULE AUDIT TABLE (TABLE 1 OF 3) -->
+  <section class="span-12 sec-s">
+    <div class="measure">
+      <h2>Current Prop Firm Admin module baseline and exact trader-management blind spots</h2>
+      <p>
+        Grouping all 27 modules in <code>apps/prop-admin</code> into 6 operational areas clarifies what is already production-grade versus where daily trader operations stall.
+      </p>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Prop Admin Operational Area</th>
+            <th>Strong Existing Capabilities</th>
+            <th>Verified Missing Trader-Management Workflows</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Trading, Accounts &amp; Bridge</strong><br><code>trading</code>, <code>economics</code></td>
+            <td>Trader/account workspace, orders, live positions, evaluation queue, pauses, migration center, bridge server catalog, A/B book exposure, <code>instrument-specs</code>.</td>
+            <td>No <strong>Account Merge Execution Queue</strong> (0 files), no <strong>30-Day Inactivity Sweeper</strong> (0 files), no <strong>Bulk Fleet Actions</strong> console, no <strong>Admin Tick-Level Trade Replay</strong> (0 files).</td>
+          </tr>
+          <tr>
+            <td><strong>Risk, Surveillance &amp; Appeals</strong><br><code>risk</code>, <code>compliance</code></td>
+            <td>32 risk views: rule engine, copy/inverse trading, correlation clusters, linkage graph, IP/VPN detection, drawdown model, <code>sim-to-live-desk</code>, appeals queue, AML/STR.</td>
+            <td>No <strong>Pre-Payout Trading Behavior Audit &amp; Profit-Deduction Workbench</strong>, no <strong>Live Near-Breach Watchlist Radar</strong>, no <strong>News Embargo &amp; Volatility Leverage Controller</strong>.</td>
+          </tr>
+          <tr>
+            <td><strong>Payouts, Tax &amp; Accounting</strong><br><code>payouts</code>, <code>accounting</code>, <code>kyc</code></td>
+            <td>Enhanced withdrawals, payout fraud queue, failed payouts, reversals, <code>chargeback-defense</code>, P&amp;L, daily cashflow ledger, KYC waterfall &amp; consortium badges.</td>
+            <td>No <strong>Profit-Deduction Split Calculator</strong> inside payout review, no per-trader <strong>Signed Contracts &amp; W-8BEN/W-9 Operational Vault</strong> (only external provider setup exists).</td>
+          </tr>
+          <tr>
+            <td><strong>Challenges &amp; Commercial</strong><br><code>challenges</code>, <code>battle-arena</code></td>
+            <td>1-Step/2-Step challenges, commercial policy, scaling plans, profit-split tiers, checkout methods, <code>futures-billing</code>, competitions, Battle Arena, add-ons.</td>
+            <td>No native <strong>Instant Funding / Pay-After-Pass / Free Trial Funnel</strong> program builder; no self-service reset/extension/add-on fulfillment queue.</td>
+          </tr>
+          <tr>
+            <td><strong>Support, CRM &amp; Retention</strong><br><code>support</code>, <code>crm</code>, <code>affiliates</code></td>
+            <td>Support tickets &amp; SLA, CRM pipeline, abandoned checkout recovery, full affiliate/IB tree, coupons, link tracking, offer management.</td>
+            <td>No <strong>Read-Only "View As Trader" Shadowing</strong>, no <strong>Outage Claims &amp; Bulk Compensation Workbench</strong>, no <strong>VIP / Whale Trader Relationship Desk</strong>.</td>
+          </tr>
+          <tr>
+            <td><strong>Marketing, Overview &amp; Settings</strong><br><code>overview</code>, <code>marketing</code>, <code>settings</code>, <code>integrations</code></td>
+            <td>43 marketing pages, certificate designer, unified 5-step connector wizard, webhook DLQ inspector, <code>saas-billing</code>, <code>esign-tax-integrations</code>, team roles.</td>
+            <td>No <strong>Role-Tailored Overview / Desk Workbenches</strong> (0 files), no <strong>Verified Payout Proof / Trustpilot / Discord Publisher</strong>; 43 marketing screens still crowd navigation.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- SECTION 3: PRE-PAYOUT BEHAVIOR AUDIT & PROFIT-DEDUCTION WORKFLOW SVG -->
+  <section class="span-12 sec-s">
+    <div class="measure">
+      <h2>The single most important missing workflow: Pre-Payout Behavior Audit &amp; Profit-Deduction</h2>
+      <p>
+        In every real-world prop firm, 80% of risk-desk hours are spent on one decision right after a funded trader clicks "Request Payout": <em>Did the trader earn this profit cleanly, or did they violate soft/hard rules (consistency &gt; 30% in one day, ±2m news trading, martingale lot doubling, sub-30s tick scalping, or one-sided gambling)?</em> Today, Prop Admin forces a binary Approve/Reject choice. Real prop firms use a <strong>4-outcome forensic workbench</strong>—especially <strong>Partial Profit Deduction</strong> (stripping violating trades while still paying the clean balance, which protects firm reputation and eliminates Trustpilot backlash).
+      </p>
+    </div>
+
+    <figure>
+      <div class="fig-title">Automated pre-payout scanning turns binary rejections into fair, auditable profit deductions</div>
+      <svg viewBox="0 0 720 225" width="100%" role="img" aria-label="Pre-payout forensic audit workflow showing automated trade rule scanning leading to four Risk Analyst decision outcomes">
+        <defs>
+          <marker id="arr-p" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#047857"/>
+          </marker>
+        </defs>
+
+        <!-- Step 1: Payout Requested -->
+        <rect x="16" y="64" width="128" height="84" fill="#F0FDF4" stroke="#047857" stroke-width="1.5"/>
+        <text x="80" y="90" text-anchor="middle" font-family="Space Grotesk, sans-serif" font-size="13.5" font-weight="700" fill="#065F46">Payout Request</text>
+        <text x="80" y="110" text-anchor="middle" font-family="IBM Plex Mono, sans-serif" font-size="12" fill="#334155">$5,000 gross</text>
+        <text x="80" y="128" text-anchor="middle" font-family="IBM Plex Mono, sans-serif" font-size="12" fill="#334155">80% split</text>
+
+        <!-- Step 2: Automated Behavior Scanner -->
+        <rect x="172" y="24" width="218" height="164" fill="#EFF6FF" stroke="#1D4ED8" stroke-width="1.5"/>
+        <text x="281" y="48" text-anchor="middle" font-family="Space Grotesk, sans-serif" font-size="13.5" font-weight="700" fill="#1E3A8A">Automated Trade Scanner</text>
+        <text x="186" y="72" font-family="IBM Plex Sans, sans-serif" font-size="12.5" fill="#0F172A">• Consistency Rule (best day ≤ 30%)</text>
+        <text x="186" y="94" font-family="IBM Plex Sans, sans-serif" font-size="12.5" fill="#0F172A">• News Embargo (±2m CPI/NFP fills)</text>
+        <text x="186" y="116" font-family="IBM Plex Sans, sans-serif" font-size="12.5" fill="#0F172A">• Martingale / Grid Lot Doubling</text>
+        <text x="186" y="138" font-family="IBM Plex Sans, sans-serif" font-size="12.5" fill="#0F172A">• Tick Scalping (&lt; 30s hold time)</text>
+        <text x="186" y="160" font-family="IBM Plex Sans, sans-serif" font-size="12.5" fill="#0F172A">• All-In / Single-Trade Gambling</text>
+
+        <!-- Step 3: 4 Outcomes -->
+        <rect x="424" y="18" width="280" height="38" fill="#ECFDF5" stroke="#047857" stroke-width="1.5"/>
+        <text x="436" y="42" font-family="IBM Plex Sans, sans-serif" font-size="12.5" font-weight="600" fill="#065F46">1. Clean Pass → Route to Finance ($4,000 net)</text>
+
+        <rect x="424" y="66" width="280" height="44" fill="#EFF6FF" stroke="#1D4ED8" stroke-width="1.8"/>
+        <text x="436" y="85" font-family="IBM Plex Sans, sans-serif" font-size="12.5" font-weight="700" fill="#1E3A8A">2. Deduct Violating Trades (-$820 news fill)</text>
+        <text x="436" y="102" font-family="IBM Plex Mono, sans-serif" font-size="11.5" fill="#334155">Recalc 80% on $4,180 → Pay $3,344 + receipt</text>
+
+        <rect x="424" y="120" width="280" height="38" fill="#FFFBEB" stroke="#B45309" stroke-width="1.5"/>
+        <text x="436" y="144" font-family="IBM Plex Sans, sans-serif" font-size="12.5" font-weight="600" fill="#92400E">3. Soft Warning + 1% Risk Cap Next Cycle</text>
+
+        <rect x="424" y="168" width="280" height="38" fill="#FEF2F2" stroke="#B91C1C" stroke-width="1.5"/>
+        <text x="436" y="192" font-family="IBM Plex Sans, sans-serif" font-size="12.5" font-weight="600" fill="#991B1B">4. Hard Breach + Forfeit (Tick/HFT Abuse)</text>
+
+        <!-- Connectors -->
+        <line x1="144" y1="106" x2="168" y2="106" stroke="#047857" stroke-width="1.8" marker-end="url(#arr-p)"/>
+        <line x1="390" y1="60" x2="420" y2="37" stroke="#047857" stroke-width="1.5" marker-end="url(#arr-p)"/>
+        <line x1="390" y1="96" x2="420" y2="88" stroke="#1D4ED8" stroke-width="1.8" marker-end="url(#arr-p)"/>
+        <line x1="390" y1="128" x2="420" y2="139" stroke="#B45309" stroke-width="1.5" marker-end="url(#arr-p)"/>
+        <line x1="390" y1="162" x2="420" y2="187" stroke="#B91C1C" stroke-width="1.5" marker-end="url(#arr-p)"/>
+      </svg>
+      <figcaption>Recommended Pre-Payout Risk Audit &amp; Profit-Deduction workbench bridging <code>risk</code> and <code>enhanced-withdrawals-page.tsx</code>.</figcaption>
+    </figure>
+  </section>
+
+  <!-- SECTION 4: DEEP DIVE INTO ALL 14 NEW PROP ADMIN SCREENS -->
+  <section class="span-12 sec-s">
+    <div class="measure">
+      <h2>Deep-dive specification: 14 new Prop Firm Admin screens and workflows</h2>
+      <p>
+        Organized into four daily operational pillars covering Dealing Desk &amp; Risk Forensics, Account Lifecycle &amp; Fleet Operations, Contracts/Tax &amp; Support Recovery, and Commercial Growth &amp; Retention.
+      </p>
+    </div>
+
+    <!-- PILLAR A: DEALING DESK & RISK FORENSICS -->
+    <div class="pillar">
+      <div class="pillar-left">
+        <h3>A. Dealing Desk &amp; Real-Time Risk Forensics</h3>
+        <p>
+          The hourly decision tools a Risk Analyst and Head of Trading need to catch breaches before they happen, audit payouts fairly, and resolve execution disputes with tick-level proof.
+        </p>
+      </div>
+      <div class="pillar-right">
+        <div class="cols-2">
+          <div class="item">
+            <div class="meta-line">VIEW: pre-payout-audit · P0 · RISK ANALYST</div>
+            <h4>1. Pre-Payout Trading Behavior Audit &amp; Profit-Deduction Desk</h4>
+            <p>
+              Automatically scores every trade in a payout cycle against consistency rules (&gt; 30% single-day profit), news-window fills, martingale lot doubling, sub-30s tick scalping, and all-in gambling. Lets Risk select violating ticket IDs, deduct their P&amp;L, recalculate the trader's split automatically, adjust the funded balance, and send an itemized deduction receipt.
+            </p>
+          </div>
+          <div class="item">
+            <div class="meta-line">VIEW: execution-forensics · P0 · RISK / DEALING DESK</div>
+            <h4>2. Admin Tick-Level Trade Replay &amp; Slippage Forensics</h4>
+            <p>
+              Counterpart to Trader's <code>/trade-replay</code>: overlays the trader's entry/SL/TP fills on a millisecond bid/ask spread chart alongside reference LP quotes. Enables 1-click "Approve Slippage Refund", "Restore Stopped-Out Position", or "Export Forensic Proof" to close false stop-hunt complaints in under 2 minutes.
+            </p>
+          </div>
+          <div class="item">
+            <div class="meta-line">VIEW: near-breach-radar · P0 · RISK DESK</div>
+            <h4>3. Live Near-Breach Watchlist &amp; Intervention Radar</h4>
+            <p>
+              Real-time ticker ranking every active account within 0.5%–1.5% of Daily Loss Limit or Max Drawdown, sorted by account size and floating P&amp;L. Gives operators 1-click actions: send urgent drawdown ping (email/Telegram/push), toggle <code>Flatten-Only</code> restriction, or shift a high-risk funded trader onto A-Book hedging.
+            </p>
+          </div>
+          <div class="item">
+            <div class="meta-line">VIEW: news-embargo-control · P1 · HEAD OF RISK</div>
+            <h4>4. News Embargo Calendar &amp; Volatility Leverage Controller</h4>
+            <p>
+              Dedicated visual schedule synced with red-folder economic events (CPI, NFP, FOMC, ECB): configure ±2m/±5m opening/closing blackouts per challenge tier, choose auto-deduct vs. hard-breach enforcement, and schedule temporary pre-news leverage drops (e.g., 1:100 → 1:30 for 15 minutes around NFP).
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PILLAR B: ACCOUNT LIFECYCLE & FLEET OPS -->
+    <div class="pillar">
+      <div class="pillar-left">
+        <h3>B. Account Lifecycle &amp; Bulk Fleet Operations</h3>
+        <p>
+          Closing the missing operational queues for account merges, 30-day inactivity enforcement, and mass account interventions during broker incidents.
+        </p>
+      </div>
+      <div class="pillar-right">
+        <div class="cols-2">
+          <div class="item">
+            <div class="meta-line">VIEW: account-merge-queue · P0 · TRADING OPS</div>
+            <h4>5. Account Merge &amp; Split Execution Queue</h4>
+            <p>
+              Direct counterpart to Trader's <code>/account-merge</code> (<code>account.merge-requested</code>). Validates zero open positions, matching program types, and aggregate capital ≤ max allocation cap (e.g., $400K); approves merge with 1 click, archiving source logins and provisioning one combined funded login with recalculated drawdown.
+            </p>
+          </div>
+          <div class="item">
+            <div class="meta-line">VIEW: inactivity-sweeper · P1 · ACCOUNT OPS</div>
+            <h4>6. 30-Day Inactivity &amp; Dormancy Sweeper Queue</h4>
+            <p>
+              Tracks days since last executed trade across every active account. Automates Day 21, Day 27, and Day 29 warning notifications, queues Day 30 dormant accounts for automated inactivity breach/archival, and allows operators to grant audited 7-day medical/holiday grace extensions.
+            </p>
+          </div>
+          <div class="item">
+            <div class="meta-line">VIEW: bulk-fleet-ops · P1 · COO / OPS LEAD</div>
+            <h4>7. Bulk Trader &amp; Account Fleet Operations Console</h4>
+            <p>
+              Select cohorts by server, challenge tier, country, or CSV upload to execute atomic bulk actions—mass time extensions, bulk free retries, batch balance adjustments, or mass broker-group migrations—complete with dry-run preview, four-eyes approval gate, and rollback log.
+            </p>
+          </div>
+          <div class="item">
+            <div class="meta-line">VIEW: commercial-fulfillment · P2 · BILLING OPS</div>
+            <h4>8. Reset, Retry &amp; Post-Checkout Add-On Fulfillment Queue</h4>
+            <p>
+              Tracks paid account resets, discounted breach-recovery retries, 14-day extensions, and mid-account add-on upgrades (e.g., 80% → 90% split), verifying broker balance reset completion and retrying any failed bridge syncs.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PILLAR C: SUPPORT RECOVERY, CONTRACTS & TAX -->
+    <div class="pillar">
+      <div class="pillar-left">
+        <h3>C. Support Recovery, Outage Claims &amp; Legal/Tax Vault</h3>
+        <p>
+          Cutting average ticket resolution time by 50% and giving Compliance a per-trader view of every signed agreement and tax form.
+        </p>
+      </div>
+      <div class="pillar-right">
+        <div class="cols-2">
+          <div class="item">
+            <div class="meta-line">VIEW: outage-compensation · P0 · SUPPORT / RISK LEAD</div>
+            <h4>9. Outage Incident &amp; Bulk Trader Compensation Workbench</h4>
+            <p>
+              Direct counterpart to Trader's <code>/outage-claim</code>. Operator defines an outage window (e.g., MT5 Server 2 freeze 14:02–14:47 UTC), auto-matches all submitted claims and affected SL/margin-out fills inside that window, computes exact reimbursement, and bulk-issues balance credits, breach reversals, or free resets.
+            </p>
+          </div>
+          <div class="item">
+            <div class="meta-line">VIEW: trader-shadow-view · P0 · SUPPORT / RISK</div>
+            <h4>10. Read-Only "View As Trader" Portal Shadowing</h4>
+            <p>
+              Mirrors Platform Admin's <code>tenant-view-as</code> for individual traders: 1-click button on <code>trader-detail</code> opens an audited, read-only mirror of the trader's exact dashboard, objectives, rules, and payout eligibility screen—eliminating screenshot back-and-forth while blocking any order or withdrawal mutation.
+            </p>
+          </div>
+          <div class="item">
+            <div class="meta-line">VIEW: contracts-tax-vault · P1 · COMPLIANCE / FINANCE</div>
+            <h4>11. Per-Trader Funded Contract &amp; Tax Compliance Vault</h4>
+            <p>
+              Operational counterpart to Trader's <code>/funded-agreement</code> (distinct from provider settings in <code>esign-tax-integrations</code>). Lists every funded trader's signed Independent Contractor PDF + IP hash, triggers mandatory re-signature on T&amp;C updates, tracks W-9 TIN-match and 3-year W-8BEN expiries, and exports annual 1099-NEC filing batches.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PILLAR D: COMMERCIAL GROWTH, VIP & SOCIAL PROOF -->
+    <div class="pillar">
+      <div class="pillar-left">
+        <h3>D. Commercial Models, VIP Retention &amp; Social Proof</h3>
+        <p>
+          Expanding acquisition with modern prop business models while maximizing lifetime value from top traders and verified payout proof.
+        </p>
+      </div>
+      <div class="pillar-right">
+        <div class="cols-2">
+          <div class="item">
+            <div class="meta-line">VIEW: vip-trader-desk · P1 · HEAD OF RETENTION</div>
+            <h4>12. VIP &amp; Whale Trader Relationship Desk</h4>
+            <p>
+              Dedicated workbench for the top 1–2% highest-LTV and consistently funded traders: assign personal Account Managers, apply custom profit-split (95%) or weekly-payout overrides, monitor LTV vs. payout ratio, schedule retention check-ins, and trigger VIP merch/event rewards.
+            </p>
+          </div>
+          <div class="item">
+            <div class="meta-line">VIEW: program-models-builder · P1 · PRODUCT / GROWTH</div>
+            <h4>13. Instant Funding, Pay-After-Pass &amp; Free Trial Funnel Builder</h4>
+            <p>
+              Extends <code>challenges</code> beyond classic 1-Step/2-Step templates with native rule &amp; pricing engines for <strong>Instant Funding</strong> (static/trailing DD from day 1), <strong>Pay-After-You-Pass</strong> deferred-fee evaluation, <strong>3-Step Bootcamp</strong>, and <strong>Free 14-Day Demo Trials</strong> with automated paid-conversion nudges.
+            </p>
+          </div>
+          <div class="item">
+            <div class="meta-line">VIEW: social-proof-publisher · P2 · MARKETING / COMMUNITY</div>
+            <h4>14. Verified Payout Proof, Discord Feed &amp; Trustpilot Publisher</h4>
+            <p>
+              Auto-generates anonymized verified payout certificate cards upon <code>payout.paid</code>, pushes live proof to Discord <code>#payouts</code> and the public storefront ticker, and triggers timed Trustpilot/Google review invitations right after successful trader withdrawals.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 5: PRIORITIZED MATRIX TABLE (TABLE 2 OF 3) -->
+  <section class="span-12 sec-s">
+    <div class="measure">
+      <h2>Prioritized master backlog for Prop Firm Admin</h2>
+      <p>
+        P0 screens directly close the 4 unclosed Trader → Prop Admin loops and unblock daily Risk/Support triage; P1 screens unlock high-LTV retention, modern program models, and compliance automation; P2 screens polish commercial fulfillment and social proof.
+      </p>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Pri</th>
+            <th>New Screen / Console</th>
+            <th>View ID</th>
+            <th>Primary Desk Persona</th>
+            <th>Trader App Counterpart / Impact</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="p0">P0</td>
+            <td><strong>Pre-Payout Behavior Audit &amp; Profit-Deduction Desk</strong></td>
+            <td><code>pre-payout-audit</code></td>
+            <td>Risk Analyst / Finance</td>
+            <td>Replaces binary payout rejections with auditable partial deductions; protects firm margin &amp; reputation.</td>
+          </tr>
+          <tr>
+            <td class="p0">P0</td>
+            <td><strong>Admin Tick-Level Trade Replay &amp; Execution Forensics</strong></td>
+            <td><code>execution-forensics</code></td>
+            <td>Dealing Desk / Risk</td>
+            <td>Closes Trader <code>/trade-replay</code> gap; resolves slippage &amp; stop-hunt disputes with LP tick proof.</td>
+          </tr>
+          <tr>
+            <td class="p0">P0</td>
+            <td><strong>Live Near-Breach Watchlist &amp; Intervention Radar</strong></td>
+            <td><code>near-breach-radar</code></td>
+            <td>Risk Desk</td>
+            <td>Proactively monitors accounts within 1.5% of breach with 1-click warning, flatten-only, or A-Book shift.</td>
+          </tr>
+          <tr>
+            <td class="p0">P0</td>
+            <td><strong>Account Merge &amp; Split Execution Queue</strong></td>
+            <td><code>account-merge-queue</code></td>
+            <td>Trading Ops</td>
+            <td>Closes Trader <code>/account-merge</code> (<code>account.merge-requested</code>) loop; enforces max allocation caps.</td>
+          </tr>
+          <tr>
+            <td class="p0">P0</td>
+            <td><strong>Outage Incident &amp; Bulk Compensation Workbench</strong></td>
+            <td><code>outage-compensation</code></td>
+            <td>Support / Risk Lead</td>
+            <td>Closes Trader <code>/outage-claim</code> loop; matches affected trades in outage window for bulk credits/resets.</td>
+          </tr>
+          <tr>
+            <td class="p0">P0</td>
+            <td><strong>Read-Only "View As Trader" Portal Shadowing</strong></td>
+            <td><code>trader-shadow-view</code></td>
+            <td>Support / Risk</td>
+            <td>Cuts ticket handle time by ~40% by showing exact trader dashboard state with zero-mutation audit log.</td>
+          </tr>
+          <tr>
+            <td class="p1">P1</td>
+            <td><strong>Per-Trader Funded Contract &amp; Tax Compliance Vault</strong></td>
+            <td><code>contracts-tax-vault</code></td>
+            <td>Compliance / Finance</td>
+            <td>Closes Trader <code>/funded-agreement</code> loop; manages signed PDFs, re-sign gates, W-8/W-9 &amp; 1099-NEC.</td>
+          </tr>
+          <tr>
+            <td class="p1">P1</td>
+            <td><strong>30-Day Inactivity &amp; Dormancy Sweeper Queue</strong></td>
+            <td><code>inactivity-sweeper</code></td>
+            <td>Account Ops</td>
+            <td>Automates Day 21/27/29 warnings, Day 30 dormancy breaches, and audited operator grace extensions.</td>
+          </tr>
+          <tr>
+            <td class="p1">P1</td>
+            <td><strong>Bulk Trader &amp; Account Fleet Operations Console</strong></td>
+            <td><code>bulk-fleet-ops</code></td>
+            <td>COO / Ops Lead</td>
+            <td>Executes mass extensions, free retries, balance credits, and server migrations with four-eyes approval.</td>
+          </tr>
+          <tr>
+            <td class="p1">P1</td>
+            <td><strong>News Embargo &amp; Volatility Leverage Controller</strong></td>
+            <td><code>news-embargo-control</code></td>
+            <td>Head of Risk</td>
+            <td>Centralizes CPI/NFP/FOMC blackout windows, auto-deduct rules, and temporary pre-news leverage drops.</td>
+          </tr>
+          <tr>
+            <td class="p1">P1</td>
+            <td><strong>VIP &amp; Whale Trader Relationship Desk</strong></td>
+            <td><code>vip-trader-desk</code></td>
+            <td>Head of Retention</td>
+            <td>Retains top 1–2% high-LTV traders via Account Managers, custom split/cycle overrides, and VIP rewards.</td>
+          </tr>
+          <tr>
+            <td class="p1">P1</td>
+            <td><strong>Instant Funding, Pay-After-Pass &amp; Free Trial Builder</strong></td>
+            <td><code>program-models-builder</code></td>
+            <td>Product / Growth</td>
+            <td>Expands revenue beyond 1/2-Step challenges into Instant Funding, deferred-fee, and trial-to-paid funnels.</td>
+          </tr>
+          <tr>
+            <td class="p2">P2</td>
+            <td><strong>Reset, Retry &amp; Add-On Fulfillment Queue</strong></td>
+            <td><code>commercial-fulfillment</code></td>
+            <td>Billing Ops</td>
+            <td>Verifies broker balance resets and mid-account add-on upgrades with automated bridge retry.</td>
+          </tr>
+          <tr>
+            <td class="p2">P2</td>
+            <td><strong>Verified Payout Proof, Discord &amp; Trustpilot Publisher</strong></td>
+            <td><code>social-proof-publisher</code></td>
+            <td>Marketing / Community</td>
+            <td>Automates verified payout cards to Discord <code>#payouts</code>, storefront ticker, and post-payout reviews.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- FULL-BLEED BAND (1 MAX): ROLE-TAILORED WORKBENCHES & SIDEBAR DIET -->
+  <section class="band">
+    <div class="measure">
+      <h2>UX &amp; navigation upgrade: replace the single generic overview with 5 role-tailored desk workbenches</h2>
+      <p>
+        With 364 registered views and 43 marketing pages crowding a 150-leaf sidebar cap, a Risk Analyst currently sees the same home screen and navigation tree as a Marketing Manager. Consolidate the 43 marketing pages into 5 tabbed hubs (<em>Campaigns, Automation, Audiences, Pages/Forms, Deliverability</em>) and ship a <strong>Role-Tailored Overview Switcher</strong> inside <code>overview-page.tsx</code> so every team lands directly on their daily queues.
+      </p>
+    </div>
+
+    <div class="cols-3">
+      <div class="col-item">
+        <h3>1. CEO / Executive Workbench</h3>
+        <p>Net Cashflow (Sales − Payouts − Chargebacks), A/B Book Exposure, Pass/Fail Funnel, Cohort LTV, VAMP Ratio, and PFaaS Plan Usage.</p>
+      </div>
+      <div class="col-item">
+        <h3>2. Risk &amp; Dealing Desk Workbench</h3>
+        <p>Live Near-Breach Radar, Pre-Payout Behavior Audit Queue, Copy/Cluster Alerts, Sim-to-Live Candidates, and News Embargo Countdown.</p>
+      </div>
+      <div class="col-item">
+        <h3>3. Finance &amp; Payouts Workbench</h3>
+        <p>Approved Payout Batch (with Rise Treasury Balance), Chargeback RDR Alerts, Failed Payouts, Contracts/W-8/W-9 Holds, and Daily Cashflow Ledger.</p>
+      </div>
+      <div class="col-item">
+        <h3>4. Support &amp; KYC Workbench</h3>
+        <p>SLA Ticket Queue, KYC Review &amp; Consortium Matches, Outage Claims, Account Merge Requests, and 1-Click View-As-Trader Shadowing.</p>
+      </div>
+      <div class="col-item">
+        <h3>5. Growth &amp; Affiliates Workbench</h3>
+        <p>Checkout Conversion, Abandoned Cart Recovery, Top IB/Affiliate Funnel, Active Coupons, VIP Retention Desk, and Verified Payout Proof Feed.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 6: 3-PHASE ROLLOUT PLAN (TABLE 3 OF 3) -->
+  <section class="span-12 sec-s">
+    <div class="measure">
+      <h2>Recommended 3-phase rollout for Prop Firm Admin</h2>
+      <p>
+        Phase 1 closes every unclosed Trader → Prop Admin loop and gives Risk and Support their daily forensic consoles; Phase 2 automates fleet operations, inactivity, and VIP/program growth; Phase 3 completes commercial fulfillment and social-proof loops.
+      </p>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Phase &amp; Theme</th>
+            <th>Screens &amp; Workflows Delivered</th>
+            <th>Operational Success Criteria</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Phase 1 · Daily Risk &amp; Support Triage</strong></td>
+            <td><code>pre-payout-audit</code>, <code>execution-forensics</code>, <code>near-breach-radar</code>, <code>account-merge-queue</code>, <code>outage-compensation</code>, <code>trader-shadow-view</code>.</td>
+            <td>100% of Trader merge &amp; outage requests resolvable in Prop Admin; partial profit deductions recalculate splits cleanly; support handle time drops ≥ 35%.</td>
+          </tr>
+          <tr>
+            <td><strong>Phase 2 · Fleet Ops, Compliance &amp; Growth</strong></td>
+            <td><code>contracts-tax-vault</code>, <code>inactivity-sweeper</code>, <code>bulk-fleet-ops</code>, <code>news-embargo-control</code>, <code>vip-trader-desk</code>, <code>program-models-builder</code>, plus 5 Role Workbenches &amp; Marketing tab consolidation.</td>
+            <td>30-day dormancy automated with zero manual spreadsheets; W-8BEN/1099-NEC export validated; Instant Funding &amp; Free Trial funnels live; sidebar under 95 leaves.</td>
+          </tr>
+          <tr>
+            <td><strong>Phase 3 · Commercial Polish &amp; Social Proof</strong></td>
+            <td><code>commercial-fulfillment</code>, <code>social-proof-publisher</code>.</td>
+            <td>Zero stuck reset/add-on bridge syncs; verified payout cards auto-post to Discord <code>#payouts</code> and trigger post-payout Trustpilot invites.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <blockquote class="verdict">
+      A prop firm's profitability and Trustpilot reputation are decided in the middle of the trader lifecycle: fair pre-payout behavior audits with partial profit deductions, tick-level execution proof, fast outage compensation, and read-only trader shadowing—not by adding more marketing tabs.
+    </blockquote>
+  </section>
+
+</main>
+</body>
+</html>

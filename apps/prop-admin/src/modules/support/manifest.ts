@@ -5,7 +5,7 @@
  * a knowledge base, and SLA metrics. Depends on Trading (trader context).
  */
 
-import { LifeBuoy, MessageSquare, BookOpen, Clock } from "lucide-react";
+import { LifeBuoy, MessageSquare, BookOpen, Clock, ServerCrash, Eye } from "lucide-react";
 import type { FrontendModule, NavigationItem, RouteDefinition, WidgetDefinition } from "@/lib/platform/types";
 import { SupportOverviewWidget, RecentTicketsWidget, TicketPriorityWidget } from "./widgets/support-widgets";
 
@@ -22,6 +22,8 @@ const navigation: NavigationItem[] = [
       { id: "support.overview", label: "Overview", href: "support", icon: LifeBuoy, permission: ["support.read", "support.self"] },
       // "My Tickets" moved to the self-service module (§6.6).
       { id: "support.sla", label: "SLA Management", href: "support-sla", icon: Clock, permission: "support.read", order: 84 },
+      { id: "support.outage-compensation", label: "Outage Compensation", href: "outage-compensation", icon: ServerCrash, permission: "support.read" },
+      { id: "support.trader-shadow-view", label: "View As Trader (Shadow)", href: "trader-shadow-view", icon: Eye, permission: "support.read" },
       { id: "support.knowledge", label: "Knowledge", href: "support-knowledge", icon: BookOpen, permission: ["support.read", "support.self"] },
     ],
   },
@@ -32,6 +34,8 @@ const routes: RouteDefinition[] = [
   { path: "support-tickets", viewId: "support-tickets", label: "Support Tickets", permission: ["support.read", "support.self"], module: "support" },
   { path: "support-knowledge", viewId: "support-knowledge", label: "Knowledge Base", permission: ["support.read", "support.self"], module: "support" },
   { path: "support-sla", viewId: "support-sla", label: "SLA Management", permission: "support.read", module: "support" },
+  { path: "outage-compensation", viewId: "outage-compensation", label: "Outage Incident & Bulk Compensation", permission: "support.read", module: "support" },
+  { path: "trader-shadow-view", viewId: "trader-shadow-view", label: "Read-Only Trader Portal Shadowing", permission: "support.read", module: "support" },
 ];
 
 const widgets: WidgetDefinition[] = [

@@ -3,7 +3,7 @@
  * Includes Breaches (spec section 7 — Breaches is a sub-area of Risk).
  */
 
-import { ShieldAlert, ShieldCheck, Activity, TrendingDown, BarChart3, Radar, TrendingUp, Tag, Globe2, DollarSign, Copy, ArrowLeftRight, MapPin, CalendarClock, Gauge, Landmark, FileText, ScanSearch } from "lucide-react";
+import { ShieldAlert, ShieldCheck, Activity, TrendingDown, BarChart3, Radar, TrendingUp, Tag, Globe2, DollarSign, Copy, ArrowLeftRight, MapPin, CalendarClock, Gauge, Landmark, FileText, ScanSearch, Scale, Microscope } from "lucide-react";
 import type { FrontendModule, NavigationItem, RouteDefinition, WidgetDefinition } from "@/lib/platform/types";
 import { RiskOverviewWidget, RiskDistributionWidget, BreachTrendWidget, OpenBreachesWidget } from "./widgets/risk-widgets";
 
@@ -26,6 +26,12 @@ const navigation: NavigationItem[] = [
       "compliance.screening.manage",
     ],
     children: [
+      // ───────── Dealing Desk & Forensics ─────────
+      { id: "risk.pre-payout-audit", label: "Pre-Payout Audit Desk", href: "pre-payout-audit", icon: Scale, permission: "risk.read", group: "Dealing Desk & Forensics" },
+      { id: "risk.execution-forensics", label: "Execution Forensics", href: "execution-forensics", icon: Microscope, permission: "risk.read", group: "Dealing Desk & Forensics" },
+      { id: "risk.near-breach-radar", label: "Near-Breach Radar", href: "near-breach-radar", icon: Activity, permission: "risk.read", group: "Dealing Desk & Forensics" },
+      { id: "risk.news-embargo-control", label: "News Embargo Control", href: "news-embargo-control", icon: CalendarClock, permission: "risk.read", group: "Dealing Desk & Forensics" },
+
       // ───────── Overview & Breaches ─────────
       { id: "risk.overview", label: "Overview", href: "risk", icon: ShieldCheck, permission: ["risk.read", "risk.self", "breach.self"], group: "Overview & Breaches" },
       { id: "risk.trader-scoring", label: "Trader Risk Scoring", href: "trader-risk-scoring", icon: Gauge, permission: "risk.read", group: "Overview & Breaches" },
@@ -115,6 +121,10 @@ const routes: RouteDefinition[] = [
   { path: "drawdown-model", viewId: "drawdown-model", label: "Drawdown Model", permission: "risk.read", module: "risk" },
   { path: "pre-trade-restrictions", viewId: "pre-trade-restrictions", label: "Pre-Trade Restrictions", permission: "risk.read", module: "risk" },
   { path: "sim-to-live-desk", viewId: "sim-to-live-desk", label: "Sim-to-Live Graduation Desk", permission: "risk.read", module: "risk" },
+  { path: "pre-payout-audit", viewId: "pre-payout-audit", label: "Pre-Payout Behavior Audit & Deductions", permission: "risk.read", module: "risk" },
+  { path: "execution-forensics", viewId: "execution-forensics", label: "Tick-Level Execution & Slippage Forensics", permission: "risk.read", module: "risk" },
+  { path: "near-breach-radar", viewId: "near-breach-radar", label: "Live Near-Breach Watchlist & Radar", permission: "risk.read", module: "risk" },
+  { path: "news-embargo-control", viewId: "news-embargo-control", label: "News Embargo & Volatility Leverage Control", permission: "risk.read", module: "risk" },
 ];
 
 const widgets: WidgetDefinition[] = [

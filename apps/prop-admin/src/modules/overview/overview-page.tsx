@@ -45,6 +45,7 @@ import { effectiveKycStatus, useKycVersion } from "@/modules/kyc/kyc-store";
 import { useEvaluationVersion } from "@/modules/trading/evaluation-store";
 import { useAccountInterventionsVersion } from "@/lib/account-interventions-store";
 import { recordAudit } from "@/lib/audit";
+import { RoleDeskWorkbench } from "./role-desk-workbench";
 
 export function OverviewPage() {
   const { runtime, tenant, user, navigate, setCustomizeOpen, hiddenWidgets } = usePlatform();
@@ -162,6 +163,9 @@ export function OverviewPage() {
         {/* Attention Center — the dashboard is an Operating Center (§4, §11) */}
         {/* "What needs my attention?" is the first question the dashboard answers */}
         <AttentionCenter />
+
+        {/* 5 Role-Tailored Desk Workbenches (CEO, Risk, Finance, Support, Growth) */}
+        <RoleDeskWorkbench currency={tenant.currency} navigate={navigate} />
 
         {/* Collapsible Firm Go-Live Readiness Checklist (7 live store gates) */}
         <GoLiveReadinessChecklist tenantId={tid} navigate={navigate} refreshKey={refreshKey} />

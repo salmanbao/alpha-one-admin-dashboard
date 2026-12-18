@@ -384,6 +384,20 @@ const VIEWS: Record<string, ViewComponent> = {
   "sim-to-live-desk": dynamic(() => import("@/modules/risk/pages/sim-to-live-desk-page").then((m) => ({ default: m.SimToLiveDeskPage })), { loading: ViewSkeleton }),
   "instrument-specs": dynamic(() => import("@/modules/trading/pages/instrument-specs-page").then((m) => ({ default: m.InstrumentSpecsPage })), { loading: ViewSkeleton }),
   "futures-billing": dynamic(() => import("@/modules/challenges/pages/futures-billing-page").then((m) => ({ default: m.FuturesBillingPage })), { loading: ViewSkeleton }),
+  "pre-payout-audit": dynamic(() => import("@/modules/risk/pages/pre-payout-audit-page").then((m) => ({ default: m.PrePayoutAuditPage })), { loading: ViewSkeleton }),
+  "execution-forensics": dynamic(() => import("@/modules/risk/pages/execution-forensics-page").then((m) => ({ default: m.ExecutionForensicsPage })), { loading: ViewSkeleton }),
+  "near-breach-radar": dynamic(() => import("@/modules/risk/pages/near-breach-radar-page").then((m) => ({ default: m.NearBreachRadarPage })), { loading: ViewSkeleton }),
+  "news-embargo-control": dynamic(() => import("@/modules/risk/pages/news-embargo-control-page").then((m) => ({ default: m.NewsEmbargoControlPage })), { loading: ViewSkeleton }),
+  "account-merge-queue": dynamic(() => import("@/modules/trading/pages/account-merge-queue-page").then((m) => ({ default: m.AccountMergeQueuePage })), { loading: ViewSkeleton }),
+  "inactivity-sweeper": dynamic(() => import("@/modules/trading/pages/inactivity-sweeper-page").then((m) => ({ default: m.InactivitySweeperPage })), { loading: ViewSkeleton }),
+  "bulk-fleet-ops": dynamic(() => import("@/modules/trading/pages/bulk-fleet-ops-page").then((m) => ({ default: m.BulkFleetOpsPage })), { loading: ViewSkeleton }),
+  "commercial-fulfillment": dynamic(() => import("@/modules/challenges/pages/commercial-fulfillment-page").then((m) => ({ default: m.CommercialFulfillmentPage })), { loading: ViewSkeleton }),
+  "outage-compensation": dynamic(() => import("@/modules/support/pages/outage-compensation-page").then((m) => ({ default: m.OutageCompensationPage })), { loading: ViewSkeleton }),
+  "trader-shadow-view": dynamic(() => import("@/modules/support/pages/trader-shadow-view-page").then((m) => ({ default: m.TraderShadowViewPage })), { loading: ViewSkeleton }),
+  "contracts-tax-vault": dynamic(() => import("@/modules/compliance/pages/contracts-tax-vault-page").then((m) => ({ default: m.ContractsTaxVaultPage })), { loading: ViewSkeleton }),
+  "vip-trader-desk": dynamic(() => import("@/modules/crm/pages/vip-trader-desk-page").then((m) => ({ default: m.VipTraderDeskPage })), { loading: ViewSkeleton }),
+  "program-models-builder": dynamic(() => import("@/modules/challenges/pages/program-models-builder-page").then((m) => ({ default: m.ProgramModelsBuilderPage })), { loading: ViewSkeleton }),
+  "social-proof-publisher": dynamic(() => import("@/modules/marketing/pages/social-proof-publisher-page").then((m) => ({ default: m.SocialProofPublisherPage })), { loading: ViewSkeleton }),
 };
 
 export function resolveView(viewId: string): ViewComponent | undefined {

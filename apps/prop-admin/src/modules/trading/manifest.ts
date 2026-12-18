@@ -5,7 +5,7 @@
  * Registered into the platform module registry at app boot.
  */
 
-import { CandlestickChart, LineChart, Users, CreditCard, Activity, Archive, ShoppingCart, Server, RefreshCw, ClipboardCheck, History } from "lucide-react";
+import { CandlestickChart, LineChart, Users, CreditCard, Activity, Archive, ShoppingCart, Server, RefreshCw, ClipboardCheck, History, GitMerge, Clock, Layers } from "lucide-react";
 import type { FrontendModule, NavigationItem, RouteDefinition, WidgetDefinition } from "@/lib/platform/types";
 // Eager-load the evaluation store at boot so the sidebar "Evaluation
 // Queue" count badge (PRD §4.6.2 pending_evaluations) is seeded before
@@ -42,6 +42,9 @@ const navigation: NavigationItem[] = [
       { id: "trading.bridge-sync-log", label: "Bridge Sync Log", href: "bridge-sync-log", icon: RefreshCw, permission: "account.read", group: "Operations" },
       { id: "trading.migration-center", label: "Migration Center", href: "tenant-migration-center", icon: History, permission: "account.write", group: "Operations" },
       { id: "trading.instrument-specs", label: "Instrument Specs & Markups", href: "instrument-specs", icon: CandlestickChart, permission: "account.write", group: "Operations" },
+      { id: "trading.account-merge-queue", label: "Account Merge Queue", href: "account-merge-queue", icon: GitMerge, permission: "account.write", group: "Operations" },
+      { id: "trading.inactivity-sweeper", label: "30-Day Inactivity Sweeper", href: "inactivity-sweeper", icon: Clock, permission: "account.write", group: "Operations" },
+      { id: "trading.bulk-fleet-ops", label: "Bulk Fleet Ops Console", href: "bulk-fleet-ops", icon: Layers, permission: "account.write", group: "Operations" },
     ],
   },
 ];
@@ -76,6 +79,9 @@ const routes: RouteDefinition[] = [
   // the Pending Tasks card, not the sidebar.
   { path: "account-pauses", viewId: "account-pauses", label: "Account Pause Requests", permission: "account.write", module: "trading" },
   { path: "instrument-specs", viewId: "instrument-specs", label: "Instrument Specs & Markups", permission: "account.write", module: "trading" },
+  { path: "account-merge-queue", viewId: "account-merge-queue", label: "Account Merge & Split Queue", permission: "account.write", module: "trading" },
+  { path: "inactivity-sweeper", viewId: "inactivity-sweeper", label: "30-Day Inactivity Sweeper", permission: "account.write", module: "trading" },
+  { path: "bulk-fleet-ops", viewId: "bulk-fleet-ops", label: "Bulk Fleet Operations Console", permission: "account.write", module: "trading" },
 ];
 
 const widgets: WidgetDefinition[] = [

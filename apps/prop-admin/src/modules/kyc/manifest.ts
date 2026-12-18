@@ -5,7 +5,7 @@
  * verification, document reviews, and risk assessment. Depends on Trading.
  */
 
-import { ShieldCheck, FileSearch, AlertTriangle, FileCheck } from "lucide-react";
+import { ShieldCheck, FileSearch, AlertTriangle, FileCheck, FileSignature } from "lucide-react";
 import type { FrontendModule, NavigationItem, RouteDefinition, WidgetDefinition } from "@/lib/platform/types";
 import { KycOverviewWidget, KycQueueWidget } from "./widgets/kyc-widgets";
 
@@ -24,6 +24,7 @@ const navigation: NavigationItem[] = [
 
       // ───────── AML Operations (M9/M13) ─────────
       { id: "kyc.rejected-queue", label: "Rejected Queue", href: "kyc-rejected-queue", icon: AlertTriangle, permission: "kyc.read", group: "AML Operations" },
+      { id: "kyc.contracts-tax-vault", label: "Contracts & Tax Vault", href: "contracts-tax-vault", icon: FileSignature, permission: "kyc.read", group: "AML Operations" },
     ],
   },
 ];
@@ -38,6 +39,7 @@ const routes: RouteDefinition[] = [
   { path: "kyc-rejected-queue", viewId: "kyc-rejected-queue", label: "Rejected Queue", permission: "kyc.read", module: "kyc" },
   // R10 W1 — gap-closure operator pages (route-only; nav cap is 150/150)
   { path: "portfolio-screening", viewId: "portfolio-screening", label: "Portfolio Screening", permission: "kyc.read", module: "kyc" },
+  { path: "contracts-tax-vault", viewId: "contracts-tax-vault", label: "Funded Contracts & Tax Vault", permission: "kyc.read", module: "kyc" },
 ];
 
 const widgets: WidgetDefinition[] = [

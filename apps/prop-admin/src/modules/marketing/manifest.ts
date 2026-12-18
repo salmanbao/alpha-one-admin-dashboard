@@ -5,7 +5,7 @@
  * spend, channel performance and ROI. Depends on Trading.
  */
 
-import { Megaphone, LayoutList, TrendingUp, Target, BarChart3, Mail, CreditCard, Crown, Plug, CalendarDays, Workflow, LayoutTemplate, Layers, ShieldCheck, Activity, GitBranch, Server, HeartPulse, CheckCircle, Shield, FileEdit, Image } from "lucide-react";
+import { Megaphone, LayoutList, Target, Workflow, Layers, HeartPulse, FileEdit } from "lucide-react";
 import type { FrontendModule, NavigationItem, RouteDefinition, WidgetDefinition } from "@/lib/platform/types";
 import {
   MarketingOverviewWidget,
@@ -45,29 +45,13 @@ const navigation: NavigationItem[] = [
       "marketing.links.manage",
     ],
     children: [
-      // ───────── Campaigns ─────────
-      { id: "marketing.overview", label: "Overview", href: "marketing", icon: Megaphone, permission: "marketing.read", group: "Campaigns" },
-      { id: "marketing.campaigns", label: "Campaigns", href: "marketing-campaigns", icon: LayoutList, permission: "marketing.read", group: "Campaigns" },
-      { id: "marketing.email-campaigns", label: "Email Campaigns", href: "marketing-email-campaigns", icon: Mail, permission: "marketing.read", group: "Campaigns" },
-      { id: "marketing.ad-spend", label: "Ad Spend", href: "marketing-ad-spend", icon: Megaphone, permission: "marketing.read", group: "Campaigns" },
-
-      // ───────── Channel Infrastructure & Acquisition ─────────
-      { id: "marketing.channel-providers", label: "Channel Providers & Senders", href: "channel-providers", icon: Server, permission: ["marketing.configure", "settings.manage"], group: "Channels" },
-      { id: "marketing.landing-pages", label: "Landing Pages", href: "landing-pages", icon: FileEdit, permission: ["marketing.pages.manage", "marketing.configure", "settings.manage"], group: "Acquisition" },
-
-      // ───────── Automation ─────────
-      { id: "marketing.automation-flows", label: "Flows", href: "automation-flows", icon: Workflow, permission: ["marketing.automation.manage", "settings.manage"], group: "Automation" },
-      { id: "marketing.automation-templates", label: "Template Library", href: "marketing-templates", icon: LayoutTemplate, permission: "marketing.read", group: "Automation" },
-
-      // ───────── Analytics & Compliance ─────────
-      { id: "marketing.performance", label: "Performance", href: "marketing-performance", icon: TrendingUp, permission: "marketing.read", group: "Analytics" },
-      { id: "marketing.deliverability", label: "Deliverability", href: "deliverability", icon: HeartPulse, permission: ["marketing.read", "settings.manage"], group: "Analytics" },
-      { id: "compliance.workspace", label: "Compliance Workspace", href: "compliance-workspace", icon: Shield, permission: "compliance.workspace.read", group: "Analytics" },
-
-      // ───────── Audiences & Integrations ─────────
-      { id: "marketing.segments", label: "Segments", href: "segments", icon: Layers, permission: ["marketing.segments.manage", "settings.manage"], group: "Audiences & Creative" },
-      { id: "marketing.consent-center", label: "Consent & Suppression", href: "consent-center", icon: ShieldCheck, permission: ["marketing.segments.manage", "settings.manage"], group: "Audiences & Creative" },
-      { id: "marketing.integrations", label: "Integrations", href: "marketing-integrations", icon: Plug, permission: ["marketing.connect", "settings.manage"], group: "Integrations" },
+      // Sidebar Diet: 5 Consolidated Marketing Hubs + Verified Social Proof Publisher
+      { id: "marketing.campaigns-hub", label: "Campaigns", href: "marketing-campaigns", icon: LayoutList, permission: "marketing.read", group: "Growth Hubs" },
+      { id: "marketing.automation-hub", label: "Automation", href: "automation-flows", icon: Workflow, permission: ["marketing.automation.manage", "settings.manage"], group: "Growth Hubs" },
+      { id: "marketing.audiences-hub", label: "Audiences", href: "segments", icon: Layers, permission: ["marketing.segments.manage", "settings.manage"], group: "Growth Hubs" },
+      { id: "marketing.pages-forms-hub", label: "Pages & Forms", href: "landing-pages", icon: FileEdit, permission: ["marketing.pages.manage", "marketing.configure", "settings.manage"], group: "Growth Hubs" },
+      { id: "marketing.deliverability-hub", label: "Deliverability", href: "deliverability", icon: HeartPulse, permission: ["marketing.read", "settings.manage"], group: "Growth Hubs" },
+      { id: "marketing.social-proof-publisher", label: "Social Proof Publisher", href: "social-proof-publisher", icon: Megaphone, permission: "marketing.read", group: "Growth Hubs" },
     ],
   },
 ];
@@ -134,6 +118,7 @@ const routes: RouteDefinition[] = [
   { path: "form-editor", viewId: "form-editor", label: "Form Editor", permission: ["marketing.forms.manage", "marketing.configure", "settings.manage"], module: "marketing" },
   { path: "marketing-dashboard", viewId: "marketing-dashboard", label: "Marketing Dashboard", permission: "marketing.read", module: "marketing" },
   { path: "connector-custom-new", viewId: "connector-custom-new", label: "Custom Connector Builder", permission: ["marketing.connect", "settings.manage"], module: "marketing" },
+  { path: "social-proof-publisher", viewId: "social-proof-publisher", label: "Verified Payout Proof & Social Publisher", permission: "marketing.read", module: "marketing" },
 ];
 
 const widgets: WidgetDefinition[] = [

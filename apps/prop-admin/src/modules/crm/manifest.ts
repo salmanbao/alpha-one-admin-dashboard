@@ -5,7 +5,7 @@
  * pipeline stages, and lead tracking. Depends on Trading.
  */
 
-import { Contact, Users, GitBranch, BarChart3, SlidersHorizontal } from "lucide-react";
+import { Contact, Users, GitBranch, BarChart3, SlidersHorizontal, Crown } from "lucide-react";
 import type { FrontendModule, NavigationItem, RouteDefinition, WidgetDefinition } from "@/lib/platform/types";
 import { CrmOverviewWidget, PipelineWidget } from "./widgets/crm-widgets";
 
@@ -22,6 +22,7 @@ const navigation: NavigationItem[] = [
       { id: "crm.contacts", label: "Contacts", href: "crm-contacts", icon: Contact, permission: "crm.read" },
       { id: "crm.pipeline", label: "Pipeline", href: "crm-pipeline", icon: GitBranch, permission: "crm.read" },
       { id: "crm.live-rules", label: "Live Rules", href: "crm-live-rules", icon: SlidersHorizontal, permission: "crm.read" },
+      { id: "crm.vip-trader-desk", label: "VIP & Whale Desk", href: "vip-trader-desk", icon: Crown, permission: "crm.read" },
     ],
   },
 ];
@@ -32,6 +33,7 @@ const routes: RouteDefinition[] = [
   { path: "crm-pipeline", viewId: "crm-pipeline", label: "Pipeline", permission: "crm.read", module: "crm" },
   { path: "crm-live-rules", viewId: "crm-live-rules", label: "Live Rule Changes", permission: "crm.read", module: "crm" },
   { path: "abandoned-checkouts", viewId: "abandoned-checkouts", label: "Abandoned Checkouts & Recovery", permission: "crm.read", module: "crm" },
+  { path: "vip-trader-desk", viewId: "vip-trader-desk", label: "VIP & Whale Trader Relationship Desk", permission: "crm.read", module: "crm" },
 ];
 
 const widgets: WidgetDefinition[] = [
