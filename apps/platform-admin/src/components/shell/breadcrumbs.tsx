@@ -8,13 +8,20 @@
  */
 
 import { useEffect, useMemo, useState } from "react";
-import { ChevronRight, Home, Menu } from "lucide-react";
+import { ChevronRight, Compass, Home, Menu, Search, X } from "lucide-react";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { useTenants } from "@/lib/platform/tenant-store";
 import { resolveTermsInString } from "@/lib/platform/terminology";
 import { resolveNavigation, findNavForView } from "@/lib/platform/navigation-engine";
 import { moduleRegistry } from "@/lib/platform/module-registry";
+import {
+  filterNavGroupsForRole,
+  getRoleWorkspaceProfile,
+  resolvePlatformRoleId,
+  type SidebarScopeMode,
+} from "@/lib/platform/role-workspace";
 import type { TenantContext } from "@/lib/platform/types";
+import { openRoleGuideSheet } from "./role-guide-sheet";
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -181,19 +188,32 @@ export function Breadcrumbs({ className }: { className?: string }) {
 export function MobileNav() {
   const { runtime, router, navigate, tenant, user } = usePlatform();
   const [open, setOpen] = useState(false);
+  const [scopeMode, setScopeMode] = useState<SidebarScopeMode>("focused");
+  const [navFilter, setNavFilter] = useState("");
   const items = useMemo(() => resolveNavigation(runtime), [runtime]);
+  const roleId = resolvePlatformRoleId(user);
+  const roleProfile = getRoleWorkspaceProfile(user);
   const directItems = useMemo(() => items.filter((i) => !i.isSection), [items]);
-  const groups = useMemo(
+  const rawGroups = useMemo(
     () => groupChildren(items.flatMap((i) => i.children ?? [])),
     [items],
+  );
+  const { groups, totalPermittedCount } = useMemo(
+    () => filterNavGroupsForRole(rawGroups, roleId, scopeMode, navFilter, baseView(router.view)),
+    [rawGroups, roleId, scopeMode, navFilter, router.view],
   );
 
   const isActive = (href?: string) => !!href && baseView(router.view) === baseView(href);
 
   const [openGroups, setOpenGroups] = useState<Set<string>>(() => {
     const owner = groups.find((g) => g.items.some((c) => isActive(c.href)));
-    return new Set(owner ? [owner.label] : groups.slice(0, 2).map((g) => g.label));
+    return new Set(owner ? [owner.label] : roleProfile.defaultOpenGroups);
   });
+
+  useEffect(() => {
+    setOpenGroups(new Set(roleProfile.defaultOpenGroups));
+    setNavFilter("");
+  }, [roleId, roleProfile.defaultOpenGroups]);
 
   useEffect(() => {
     const owner = groups.find((g) => g.items.some((c) => isActive(c.href)));
@@ -215,6 +235,8 @@ export function MobileNav() {
     navigate(view, params);
     setOpen(false);
   };
+
+  const isFiltering = navFilter.trim().length > 0;
 
   return (
     <Sheet open={open} onOpenChange={setOpen}>
@@ -238,14 +260,77 @@ export function MobileNav() {
             >
               {tenant.branding.initials}
             </span>
-            <div className="min-w-0">
+            <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-semibold">{tenant.branding.name}</p>
               <p className="truncate text-[11px] font-normal text-muted-foreground">
-                {user.name} · {user.roles[0]?.replace(/-/g, " ") ?? user.application}
+                {user.name} · {roleProfile.title}
               </p>
             </div>
           </SheetTitle>
         </SheetHeader>
+        <div className="space-y-2 border-b px-3 py-2.5">
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+            <input
+              type="text"
+              value={navFilter}
+              onChange={(e) => setNavFilter(e.target.value)}
+              placeholder="Filter menu…"
+              aria-label="Filter mobile navigation menu"
+              className="h-8 w-full rounded-md border border-border/70 bg-background pl-8 pr-7 text-xs text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
+            />
+            {isFiltering ? (
+              <button
+                type="button"
+                onClick={() => setNavFilter("")}
+                aria-label="Clear mobile menu filter"
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            ) : null}
+          </div>
+          <div className="flex items-center gap-1.5">
+            <div className="grid flex-1 grid-cols-2 gap-1 rounded-md bg-muted/80 p-0.5 text-[11px]">
+              <button
+                type="button"
+                onClick={() => setScopeMode("focused")}
+                className={cn(
+                  "rounded px-2 py-1 font-medium transition-colors",
+                  scopeMode === "focused"
+                    ? "bg-card text-foreground shadow-xs"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {roleId === "super-admin" ? "Essential" : "My Role"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setScopeMode("all")}
+                className={cn(
+                  "rounded px-2 py-1 font-medium tabular-nums transition-colors",
+                  scopeMode === "all"
+                    ? "bg-card text-foreground shadow-xs"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                All ({totalPermittedCount})
+              </button>
+            </div>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              className="h-7 px-2 text-xs text-muted-foreground"
+              onClick={() => {
+                setOpen(false);
+                openRoleGuideSheet();
+              }}
+            >
+              <Compass className="h-3.5 w-3.5" />
+            </Button>
+          </div>
+        </div>
         <nav aria-label="Mobile navigation" className="flex-1 overflow-y-auto px-2 py-2.5">
           <ul className="space-y-1">
             {directItems.map((item) => {
@@ -280,7 +365,7 @@ export function MobileNav() {
 
             {groups.map((group) => {
               const GroupIcon = group.icon;
-              const isOpen = openGroups.has(group.label);
+              const isOpen = isFiltering ? true : openGroups.has(group.label);
               const hasActiveChild = group.items.some((c) => isActive(c.href));
 
               return (

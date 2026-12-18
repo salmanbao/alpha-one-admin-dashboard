@@ -39,16 +39,22 @@ import {
   Sparkles,
   Sun,
   UserCog,
-  Users as UsersIcon,
 } from "lucide-react";
 import { setPlatformCopilotOpen } from "@/lib/platform/ai-copilot-hook";
 import { usePlatform, useUserSwitcher } from "@/lib/platform/platform-context";
 import { resetPlatformMockData } from "@/lib/platform/demo-reset";
-import { can } from "@/lib/platform/permission-engine";
+import { can, hasPermission } from "@/lib/platform/permission-engine";
 import { moduleRegistry } from "@/lib/platform/module-registry";
 import { viewRegistry } from "@/lib/platform/view-router";
+import {
+  describeRoleForSwitcher,
+  getRoleWorkspaceProfile,
+  resolvePlatformRoleId,
+  shouldRedirectOnRoleSwitch,
+} from "@/lib/platform/role-workspace";
 import { pendingApprovals, useApprovalRequests } from "@/components/platform/approval-flow";
 import { users } from "@/lib/platform/mock-data";
+import { openRoleGuideSheet } from "./role-guide-sheet";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -107,6 +113,7 @@ export function Topbar() {
     setCommandOpen,
     setSearchOpen,
     navigate,
+    router,
     user,
   } = usePlatform();
   const { switchUser } = useUserSwitcher();
@@ -130,6 +137,30 @@ export function Topbar() {
 
   const superAdminPersonas = users.filter((u) => u.application === "super-admin");
   const pendingApprovalCount = pendingApprovals(approvals).length;
+  const canReadApprovals = can("platform.approvals.read", user);
+  const currentRoleProfile = getRoleWorkspaceProfile(user);
+
+  const handleRoleSwitch = (targetUser: (typeof superAdminPersonas)[number]) => {
+    const nextProfile = getRoleWorkspaceProfile(targetUser);
+    const currentView = runtime.application === "super-admin" ? router.view : "super-overview";
+    const routeDef = moduleRegistry
+      .getAll()
+      .flatMap((m) => m.routes ?? [])
+      .find((r) => r.viewId === currentView);
+    const canKeepView = !routeDef?.permission || hasPermission(targetUser, routeDef.permission);
+    const willRedirect = shouldRedirectOnRoleSwitch(canKeepView, currentView);
+
+    switchUser(targetUser);
+    if (willRedirect) {
+      navigate("super-overview");
+    }
+    toast({
+      title: `Switched to ${targetUser.name} (${nextProfile.title})`,
+      description: willRedirect
+        ? `${nextProfile.accessLevel} — returned to ${nextProfile.headline} for this role.`
+        : `${nextProfile.accessLevel} · ${nextProfile.badgeLabel}`,
+    });
+  };
 
   // Apply incoming ?demoScenario=... deep-link from another surface on mount
   useEffect(() => {
@@ -305,10 +336,16 @@ export function Topbar() {
                 <ChevronDown className="h-3 w-3 shrink-0 opacity-60" />
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="w-64">
-              <DropdownMenuLabel className="text-xs font-medium text-muted-foreground">
-                Switch tenant context
+            <DropdownMenuContent align="start" className="w-72">
+              <DropdownMenuLabel className="space-y-0.5">
+                <span className="block text-xs font-medium text-foreground">
+                  Operational scope
+                </span>
+                <span className="block text-[11px] font-normal text-muted-foreground">
+                  Choose platform-wide view or inspect a single firm context.
+                </span>
               </DropdownMenuLabel>
+              <DropdownMenuSeparator />
               {availableTenants.map((t) => (
                 <DropdownMenuItem
                   key={t.id}
@@ -382,24 +419,26 @@ export function Topbar() {
             <Sparkles className="h-4 w-4" />
           </Button>
 
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            onClick={() => navigate("approval-center")}
-            className="relative h-8 w-8 text-muted-foreground hover:text-foreground"
-            aria-label={formatApprovalAriaLabel(pendingApprovalCount)}
-            title={formatApprovalAriaLabel(pendingApprovalCount)}
-          >
-            <ShieldAlert className="h-4 w-4" />
-            {pendingApprovalCount > 0 ? (
-              <span className="absolute right-0.5 top-0.5 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-amber-500 px-1 text-[9px] font-semibold leading-none text-slate-950">
-                {pendingApprovalCount}
-              </span>
-            ) : null}
-          </Button>
+          {canReadApprovals ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              onClick={() => navigate("approval-center")}
+              className="relative h-8 w-8 text-muted-foreground hover:text-foreground"
+              aria-label={formatApprovalAriaLabel(pendingApprovalCount)}
+              title={formatApprovalAriaLabel(pendingApprovalCount)}
+            >
+              <ShieldAlert className="h-4 w-4" />
+              {pendingApprovalCount > 0 ? (
+                <span className="absolute right-0.5 top-0.5 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-amber-500 px-1 text-[9px] font-semibold leading-none text-slate-950">
+                  {pendingApprovalCount}
+                </span>
+              ) : null}
+            </Button>
+          ) : null}
 
-          {/* Unified Demo Persona Switcher & 1-Click Reset Mock Data */}
+          {/* Unified Role & Persona Switcher */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button
@@ -407,44 +446,46 @@ export function Topbar() {
                 variant="outline"
                 size="sm"
                 data-readonly-allow
-                className="h-8 gap-1.5 border-border/70 bg-card/80 px-2 text-xs font-medium shadow-none hover:bg-card"
-                aria-label={`Demo persona: ${roleLabel} — switch role or reset mock data`}
-                title="Switch Demo Persona or Reset Mock Data"
+                className="h-8 gap-1.5 border-border/70 bg-card/80 px-2.5 text-xs font-medium shadow-none hover:bg-card whitespace-nowrap shrink-0"
+                aria-label={`Active role: ${currentRoleProfile.title} — switch role or open guide`}
+                title="Switch Role Perspective or Open Role Guide"
               >
-                <UserCog className="h-3.5 w-3.5 text-primary shrink-0" />
-                <span className="hidden sm:inline max-w-[120px] truncate">{roleLabel}</span>
-                <ChevronDown className="h-3 w-3 opacity-60 shrink-0" />
+                <UserCog className="h-3.5 w-3.5 shrink-0 text-primary" />
+                <span className="hidden max-w-[130px] truncate sm:inline">
+                  {currentRoleProfile.shortTitle}
+                </span>
+                <ChevronDown className="h-3 w-3 shrink-0 opacity-60" />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent
               align="end"
-              className="w-80 max-h-[82vh] overflow-y-auto"
+              className="max-h-[82vh] w-80 overflow-y-auto"
               data-readonly-allow
             >
               <DropdownMenuLabel className="flex items-center justify-between text-xs">
-                <span>Demo Persona &amp; RBAC Role</span>
-                <Badge variant="secondary" className="text-[10px] font-normal">
-                  {user.permissions.includes("*") ? "Full *" : `${user.permissions.length} perms`}
-                </Badge>
+                <span>Role &amp; Operator Perspective</span>
+                <span className="text-[11px] font-normal text-muted-foreground">
+                  {currentRoleProfile.badgeLabel}
+                </span>
               </DropdownMenuLabel>
+              <DropdownMenuItem
+                onClick={openRoleGuideSheet}
+                className="gap-2 text-xs font-medium text-primary focus:text-primary"
+              >
+                <Compass className="h-3.5 w-3.5" />
+                Open Role &amp; Access Guide
+              </DropdownMenuItem>
               <DropdownMenuSeparator />
               {superAdminPersonas.map((u) => {
                 const isCurrent = u.id === user.id;
-                const personaRole = formatRoleLabel(u.roles[0]);
-                const scopeHint = u.permissions.includes("*")
-                  ? "Unrestricted wildcard (*)"
-                  : `${u.permissions.length} scoped permissions`;
+                const pRoleId = resolvePlatformRoleId(u);
+                const pProfile = getRoleWorkspaceProfile(u);
+                const scopeHint = describeRoleForSwitcher(pRoleId);
                 return (
                   <DropdownMenuItem
                     key={u.id}
-                    onClick={() => {
-                      switchUser(u);
-                      toast({
-                        title: `Switched persona to ${u.name}`,
-                        description: `${personaRole} · ${scopeHint}`,
-                      });
-                    }}
-                    className="flex items-start gap-2 py-2"
+                    onClick={() => handleRoleSwitch(u)}
+                    className="flex items-start gap-2.5 py-2"
                   >
                     <Avatar className="mt-0.5 h-6 w-6 shrink-0">
                       {u.avatarUrl ? (
@@ -455,14 +496,9 @@ export function Topbar() {
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5">
                         <span className="truncate text-xs font-medium">{u.name}</span>
-                        <Badge
-                          variant={isCurrent ? "default" : "outline"}
-                          className="h-4 px-1.5 text-[9px] shrink-0"
-                        >
-                          {personaRole}
-                        </Badge>
+                        <span className="text-[11px] text-muted-foreground">· {pProfile.shortTitle}</span>
                       </div>
-                      <p className="truncate text-[10px] text-muted-foreground">{scopeHint}</p>
+                      <p className="truncate text-[11px] text-muted-foreground">{scopeHint}</p>
                     </div>
                     {isCurrent ? <Check className="mt-1 h-3.5 w-3.5 shrink-0 text-primary" /> : null}
                   </DropdownMenuItem>
@@ -830,44 +866,10 @@ export function Topbar() {
                 </DropdownMenuSubContent>
               </DropdownMenuSub>
 
-              <DropdownMenuSub>
-                <DropdownMenuSubTrigger className="gap-2">
-                  <UsersIcon className="h-3.5 w-3.5" />
-                  Switch Operator
-                </DropdownMenuSubTrigger>
-                <DropdownMenuSubContent className="w-64">
-                  <DropdownMenuLabel className="text-[11px] font-medium text-muted-foreground">
-                    Super-admin operators
-                  </DropdownMenuLabel>
-                  {users
-                    .filter((u) => u.application === "super-admin")
-                    .map((u) => (
-                      <DropdownMenuItem
-                        key={u.id}
-                        onClick={() => switchUser(u)}
-                        className="flex flex-col items-start gap-0.5 py-1.5"
-                      >
-                        <span className="flex w-full items-center gap-2">
-                          <Avatar className="h-5 w-5">
-                            {u.avatarUrl ? (
-                              <AvatarImage
-                                src={u.avatarUrl}
-                                alt={u.name}
-                                className="object-cover"
-                              />
-                            ) : null}
-                            <AvatarFallback className="text-[9px]">{u.initials}</AvatarFallback>
-                          </Avatar>
-                          <span className="flex-1 truncate text-xs font-medium">{u.name}</span>
-                          {u.id === user.id ? <Check className="h-3 w-3" /> : null}
-                        </span>
-                        <span className="pl-7 text-[10px] text-muted-foreground">
-                          {formatRoleLabel(u.roles[0])}
-                        </span>
-                      </DropdownMenuItem>
-                    ))}
-                </DropdownMenuSubContent>
-              </DropdownMenuSub>
+              <DropdownMenuItem onClick={openRoleGuideSheet} className="gap-2">
+                <Compass className="h-3.5 w-3.5" />
+                Role &amp; Access Guide
+              </DropdownMenuItem>
 
               <DropdownMenuSeparator />
               <DropdownMenuItem onClick={() => navigate("profile")}>Profile</DropdownMenuItem>

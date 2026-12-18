@@ -21,10 +21,12 @@ import {
 import { usePlatform, useUserSwitcher } from "@/lib/platform/platform-context";
 import { resetPlatformMockData } from "@/lib/platform/demo-reset";
 import { resolveNavigation } from "@/lib/platform/navigation-engine";
+import { hasPermission } from "@/lib/platform/permission-engine";
 import { superAdminModule } from "@/modules/super-admin/super-admin-module";
 import { users as allUsers } from "@/lib/platform/mock-data";
 import { DEMO_SCENARIOS, buildDemoScenarioUrl } from "@pfaas/platform-core";
 import { formatRoleLabel } from "./topbar-helpers";
+import { openRoleGuideSheet } from "./role-guide-sheet";
 import {
   LayoutDashboard,
   Settings as SettingsIcon,
@@ -95,9 +97,10 @@ export function CommandMenu() {
       }
     }
 
-    // Index every registered route from superAdminModule.routes (covers all 21 hidden views)
+    // Index permitted routes from superAdminModule.routes (so sub-roles never pick unauthorized dead ends)
     for (const route of superAdminModule.routes ?? []) {
       if (!route.viewId || indexedViewIds.has(route.viewId)) continue;
+      if (route.permission && !hasPermission(user, route.permission)) continue;
       indexedViewIds.add(route.viewId);
       out.push({
         id: `route-${route.viewId}`,
@@ -130,6 +133,14 @@ export function CommandMenu() {
 
     // Quick actions
     out.push(
+      {
+        id: "qa-role-guide",
+        label: "Open Role & Access Guide",
+        group: "Quick actions",
+        icon: Compass,
+        keywords: ["role", "permissions", "guide", "access", "scope", "help"],
+        run: () => openRoleGuideSheet(),
+      },
       {
         id: "qa-dashboard",
         label: "Go to dashboard",

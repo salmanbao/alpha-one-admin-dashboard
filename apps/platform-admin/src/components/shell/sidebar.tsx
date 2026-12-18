@@ -1,28 +1,12 @@
 "use client";
 
 /**
- * PFaaS Platform — Dynamic Sidebar
+ * PFaaS Platform — Role-Aware Dynamic Sidebar
  *
- * Spec sections 9, 17, 18, 48. Sidebar is generated dynamically from the
- * module registry navigation engine. Supports collapse, mobile sheet,
- * section grouping, active highlighting.
- *
- * IA (platform-admin): the super-admin manifest declares ONE navigation
- * section ("Platform") whose ~83 children each carry a `group` label
- * (Tenant Management, Operations, Observability, …). Rendering that as a
- * single accordion produced an 83-row list whose only structure was
- * non-interactive `role="separator"` divs, plus a collapsed rail that
- * rendered `items.slice(0, 10)` — with a single top-level item that is one
- * icon, i.e. the rail was effectively empty.
- *
- * This component buckets the section's children by `group` and renders each
- * bucket as its own collapsible, so:
- *   • every group opens/closes independently, and its state persists
- *   • the group holding the active route auto-opens
- *   • the collapsed rail exposes one icon per group, with a tooltip
- *
- * `resolveNavigation()` is deliberately untouched, so breadcrumbs, the
- * command menu and global search keep their existing contract.
+ * Buckets manifest navigation by `group`, adapts automatically to the signed-in
+ * role (Super Admin + 5 specialized sub-roles), provides Focus vs All scope
+ * switching, and includes an inline quick-filter so operators never hunt
+ * through 120+ links.
  */
 
 import { useEffect, useMemo, useState } from "react";
@@ -33,6 +17,7 @@ import {
   Building2,
   ChevronRight,
   CircleDot,
+  Compass,
   CreditCard,
   Database,
   Key,
@@ -41,25 +26,35 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Plug,
+  Search,
   Server,
   Settings2,
   ShieldAlert,
   Users,
+  X,
   type LucideIcon,
 } from "lucide-react";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { resolveNavigation } from "@/lib/platform/navigation-engine";
 import { makeTermResolver, resolveTermsInString } from "@/lib/platform/terminology";
+import {
+  filterNavGroupsForRole,
+  getRoleWorkspaceProfile,
+  resolvePlatformRoleId,
+  type SidebarScopeMode,
+} from "@/lib/platform/role-workspace";
 import type { NavigationItem, TenantContext } from "@/lib/platform/types";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Badge } from "@/components/ui/badge";
+import { openRoleGuideSheet } from "./role-guide-sheet";
 
 /** Used for children that declare no `group` (legacy / single-group lists). */
 const FALLBACK_GROUP = "General";
-/** Per-operator open/closed state, so the rail survives F5. */
-const OPEN_GROUPS_KEY = "pfaas:navOpenGroups:v2";
+/** Per-role open/closed state, so each role keeps a clean, uncluttered rail. */
+const OPEN_GROUPS_KEY_PREFIX = "pfaas:navOpenGroups:v3:";
+const SCOPE_MODE_KEY_PREFIX = "pfaas:navScopeMode:v1:";
 
 /** One icon per manifest `group` label — 7 role-scoped Command Hubs. */
 const GROUP_ICONS: Record<string, LucideIcon> = {
@@ -89,9 +84,7 @@ const GROUP_ICONS: Record<string, LucideIcon> = {
 /**
  * Parse a navigation href that may include a query string (e.g.
  * `"settings?tab=branding"`) into the view id + params object expected by
- * `navigate(view, params)`. Lets sidebar items deep-link to a specific
- * tab/section without requiring a separate `params` field on
- * NavigationItem. Hrefs without `?` are passed through unchanged.
+ * `navigate(view, params)`.
  */
 export function parseHref(href: string): { view: string; params?: Record<string, string> } {
   const qIdx = href.indexOf("?");
@@ -99,7 +92,9 @@ export function parseHref(href: string): { view: string; params?: Record<string,
   const view = href.slice(0, qIdx);
   const params: Record<string, string> = {};
   const search = new URLSearchParams(href.slice(qIdx + 1));
-  search.forEach((v, k) => { params[k] = v; });
+  search.forEach((v, k) => {
+    params[k] = v;
+  });
   return { view, params: Object.keys(params).length ? params : undefined };
 }
 
@@ -114,8 +109,7 @@ export interface NavGroup {
 
 /**
  * Bucket a section's children by their `group` label, preserving the
- * manifest's first-appearance order (which is the intended reading order:
- * Tenant Management → Operations → Observability → …).
+ * manifest's first-appearance order.
  */
 export function groupChildren(children: NavigationItem[]): NavGroup[] {
   const order: string[] = [];
@@ -135,15 +129,25 @@ export function groupChildren(children: NavigationItem[]): NavGroup[] {
   }));
 }
 
-function readOpenGroups(): Set<string> | null {
-  if (typeof window === "undefined") return null;
+function readOpenGroupsForRole(roleId: string, fallback: string[]): Set<string> {
+  if (typeof window === "undefined") return new Set(fallback);
   try {
-    const raw = window.localStorage.getItem(OPEN_GROUPS_KEY);
-    if (!raw) return null;
+    const raw = window.localStorage.getItem(`${OPEN_GROUPS_KEY_PREFIX}${roleId}`);
+    if (!raw) return new Set(fallback);
     const parsed: unknown = JSON.parse(raw);
-    return Array.isArray(parsed) ? new Set(parsed.map(String)) : null;
+    return Array.isArray(parsed) ? new Set(parsed.map(String)) : new Set(fallback);
   } catch {
-    return null;
+    return new Set(fallback);
+  }
+}
+
+function readScopeModeForRole(roleId: string): SidebarScopeMode {
+  if (typeof window === "undefined") return "focused";
+  try {
+    const raw = window.localStorage.getItem(`${SCOPE_MODE_KEY_PREFIX}${roleId}`);
+    return raw === "all" ? "all" : "focused";
+  } catch {
+    return "focused";
   }
 }
 
@@ -151,27 +155,36 @@ export function Sidebar() {
   const { runtime, router, navigate, sidebarCollapsed, setSidebarCollapsed, tenant, user } = usePlatform();
   const t = makeTermResolver(tenant);
   const items = useMemo(() => resolveNavigation(runtime), [runtime]);
+  const roleId = resolvePlatformRoleId(user);
+  const roleProfile = getRoleWorkspaceProfile(user);
 
-  // Sections become groups; direct links (no children) stay top-level.
   const directItems = useMemo(() => items.filter((i) => !i.isSection), [items]);
-  const groups = useMemo(
+  const rawGroups = useMemo(
     () => groupChildren(items.flatMap((i) => i.children ?? [])),
     [items],
   );
 
-  // Open state: persisted if the operator has already toggled something,
-  // otherwise everything starts open (a 13-group rail with all groups shut
-  // would look empty on first run).
-  const [openGroups, setOpenGroups] = useState<Set<string>>(
-    () => readOpenGroups() ?? new Set(groups.map((g) => g.label)),
+  const [scopeMode, setScopeMode] = useState<SidebarScopeMode>(() => readScopeModeForRole(roleId));
+  const [navFilter, setNavFilter] = useState("");
+  const [openGroups, setOpenGroups] = useState<Set<string>>(() =>
+    readOpenGroupsForRole(roleId, roleProfile.defaultOpenGroups),
   );
 
-  const isActive = (href?: string) =>
-    !!href && baseView(router.view) === baseView(href);
+  // Sync sidebar open groups & scope mode cleanly whenever the active role changes
+  useEffect(() => {
+    setScopeMode(readScopeModeForRole(roleId));
+    setOpenGroups(readOpenGroupsForRole(roleId, roleProfile.defaultOpenGroups));
+    setNavFilter("");
+  }, [roleId, roleProfile.defaultOpenGroups]);
 
-  // The group holding the active route must never be the one that is shut —
-  // otherwise a deep link (or a notification jump) lands on a blank page.
-  // Deliberate sync from external state; only fires when the view changes.
+  const { groups, totalPermittedCount, visibleCount, hiddenByFocusCount } = useMemo(
+    () => filterNavGroupsForRole(rawGroups, roleId, scopeMode, navFilter, baseView(router.view)),
+    [rawGroups, roleId, scopeMode, navFilter, router.view],
+  );
+
+  const isActive = (href?: string) => !!href && baseView(router.view) === baseView(href);
+
+  // Ensure the group containing the active route is always expanded
   useEffect(() => {
     const owner = groups.find((g) => g.items.some((c) => isActive(c.href)));
     if (!owner) return;
@@ -181,11 +194,20 @@ export function Sidebar() {
   useEffect(() => {
     if (typeof window === "undefined") return;
     try {
-      window.localStorage.setItem(OPEN_GROUPS_KEY, JSON.stringify([...openGroups]));
+      window.localStorage.setItem(`${OPEN_GROUPS_KEY_PREFIX}${roleId}`, JSON.stringify([...openGroups]));
     } catch {
-      /* storage full / private mode — nav state is best-effort */
+      /* ignore storage errors */
     }
-  }, [openGroups]);
+  }, [openGroups, roleId]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      window.localStorage.setItem(`${SCOPE_MODE_KEY_PREFIX}${roleId}`, scopeMode);
+    } catch {
+      /* ignore storage errors */
+    }
+  }, [scopeMode, roleId]);
 
   const toggleGroup = (label: string) =>
     setOpenGroups((prev) => {
@@ -195,18 +217,17 @@ export function Sidebar() {
       return next;
     });
 
-  // Wrapper that accepts hrefs with optional `?key=value` query strings
-  // (e.g. "settings?tab=branding") and forwards the parsed params to
-  // navigate(view, params).
   const go = (href: string | undefined) => {
     if (!href) return;
     const { view, params } = parseHref(href);
     navigate(view, params);
   };
 
+  const isFiltering = navFilter.trim().length > 0;
+
   if (sidebarCollapsed) {
     return (
-      <aside className="hidden md:flex h-dvh w-14 shrink-0 flex-col items-center gap-1 border-r bg-sidebar py-3 fixed top-0 left-0 z-40 overflow-y-auto">
+      <aside className="fixed left-0 top-0 z-40 hidden h-dvh w-14 shrink-0 flex-col items-center gap-1 overflow-y-auto border-r bg-sidebar py-3 md:flex">
         <Button
           variant="ghost"
           size="icon"
@@ -215,7 +236,6 @@ export function Sidebar() {
         >
           <PanelLeftOpen className="h-4 w-4" />
         </Button>
-        {/* One icon per group (was `items.slice(0, 10)` — one icon total). */}
         {groups.map((group) => {
           const Icon = group.icon;
           const active = group.items.some((c) => isActive(c.href));
@@ -226,7 +246,7 @@ export function Sidebar() {
               size="icon"
               className="h-9 w-9"
               onClick={() => go(group.items[0]?.href)}
-              title={group.label}
+              title={`${group.label} (${group.items.length})`}
               aria-label={group.label}
             >
               <Icon className="h-4 w-4" />
@@ -250,51 +270,191 @@ export function Sidebar() {
             </Button>
           );
         })}
+        <div className="mt-auto pt-2">
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-9 w-9 text-muted-foreground hover:text-foreground"
+            onClick={openRoleGuideSheet}
+            title="Role & Access Guide"
+            aria-label="Open role and access guide"
+          >
+            <Compass className="h-4 w-4" />
+          </Button>
+        </div>
       </aside>
     );
   }
 
   return (
-    <aside className="hidden md:flex w-60 shrink-0 flex-col border-r bg-sidebar fixed top-0 left-0 z-40 h-dvh overflow-y-auto">
-      <SidebarHeader />
-      <SidebarBrand tenantName={tenant.branding.name} tagline={tenant.branding.tagline} initials={tenant.branding.initials} primaryColor={tenant.branding.primaryColor} />
+    <aside className="fixed left-0 top-0 z-40 hidden h-dvh w-64 shrink-0 flex-col border-r bg-sidebar md:flex">
+      <SidebarHeader
+        roleTitle={roleProfile.title}
+        accessLevel={roleProfile.accessLevel}
+        onOpenGuide={openRoleGuideSheet}
+      />
+
+      <SidebarBrand
+        tenantName={tenant.branding.name}
+        tagline={tenant.branding.tagline}
+        initials={tenant.branding.initials}
+        primaryColor={tenant.branding.primaryColor}
+        onHome={() => navigate("super-overview")}
+      />
+
+      {/* Navigation controls: inline quick-filter + Focus vs All segmented switch */}
+      <div className="space-y-2 border-b border-border/60 px-2.5 py-2.5">
+        <div className="relative">
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+          <input
+            type="text"
+            value={navFilter}
+            onChange={(e) => setNavFilter(e.target.value)}
+            placeholder="Filter menu…"
+            aria-label="Filter navigation menu"
+            className="h-8 w-full rounded-md border border-border/70 bg-background/80 pl-8 pr-7 text-xs text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
+          />
+          {isFiltering ? (
+            <button
+              type="button"
+              onClick={() => setNavFilter("")}
+              aria-label="Clear menu filter"
+              className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          ) : null}
+        </div>
+
+        <div
+          className="grid grid-cols-2 gap-1 rounded-md bg-muted/80 p-0.5 text-[11px]"
+          role="group"
+          aria-label="Sidebar view density"
+        >
+          <button
+            type="button"
+            onClick={() => setScopeMode("focused")}
+            className={cn(
+              "rounded px-2 py-1 font-medium whitespace-nowrap transition-colors",
+              scopeMode === "focused"
+                ? "bg-card text-foreground shadow-xs"
+                : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            {roleId === "super-admin" ? "Essential" : "My Role"}
+          </button>
+          <button
+            type="button"
+            onClick={() => setScopeMode("all")}
+            className={cn(
+              "rounded px-2 py-1 font-medium whitespace-nowrap transition-colors tabular-nums",
+              scopeMode === "all"
+                ? "bg-card text-foreground shadow-xs"
+                : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            All ({totalPermittedCount})
+          </button>
+        </div>
+      </div>
+
       <nav aria-label="Main" className="scrollbar-thin flex-1 overflow-y-auto px-2 py-2">
-        <ul className="space-y-0.5">
-          {directItems.map((item, idx) => (
-            <SidebarLeaf
-              key={`${item.id}-${idx}`}
-              href={item.effectiveHref}
-              label={item.termKey ? t(item.termKey) : item.label}
-              icon={item.icon}
-              active={isActive(item.effectiveHref)}
-              badge={item.badge}
-              onClick={go}
-            />
-          ))}
-          {groups.map((group) => (
-            <SidebarGroup
-              key={group.label}
-              group={group}
-              open={openGroups.has(group.label)}
-              onToggle={() => toggleGroup(group.label)}
-              tenant={tenant}
-              isActive={isActive}
-              go={go}
-            />
-          ))}
-        </ul>
+        {groups.length === 0 && directItems.length === 0 ? (
+          <div className="px-3 py-8 text-center">
+            <p className="text-xs font-medium text-foreground">No matching views</p>
+            <p className="mt-1 text-[11px] text-muted-foreground">
+              Try a different keyword or clear the menu filter.
+            </p>
+            {isFiltering ? (
+              <Button
+                size="sm"
+                variant="outline"
+                className="mt-3 h-7 text-xs"
+                onClick={() => setNavFilter("")}
+              >
+                Clear filter
+              </Button>
+            ) : null}
+          </div>
+        ) : (
+          <ul className="space-y-0.5">
+            {directItems.map((item, idx) => (
+              <SidebarLeaf
+                key={`${item.id}-${idx}`}
+                href={item.effectiveHref}
+                label={item.termKey ? t(item.termKey) : item.label}
+                icon={item.icon}
+                active={isActive(item.effectiveHref)}
+                badge={item.badge}
+                onClick={go}
+              />
+            ))}
+            {groups.map((group) => (
+              <SidebarGroup
+                key={group.label}
+                group={group}
+                open={isFiltering ? true : openGroups.has(group.label)}
+                onToggle={() => toggleGroup(group.label)}
+                tenant={tenant}
+                isActive={isActive}
+                go={go}
+              />
+            ))}
+          </ul>
+        )}
+
+        {!isFiltering && scopeMode === "focused" && hiddenByFocusCount > 0 ? (
+          <div className="mt-3 border-t border-border/50 px-2 pt-2.5">
+            <button
+              type="button"
+              onClick={() => setScopeMode("all")}
+              className="flex w-full items-center justify-between rounded-md px-2 py-1.5 text-[11px] text-muted-foreground transition-colors hover:bg-sidebar-accent/50 hover:text-foreground"
+            >
+              <span>Show {hiddenByFocusCount} more tools</span>
+              <span className="font-mono text-[10px] tabular-nums">{visibleCount}/{totalPermittedCount}</span>
+            </button>
+          </div>
+        ) : null}
       </nav>
-      <SidebarFooter userName={user.name} userEmail={user.email} userInitials={user.initials} roleName={user.roles[0]} onCollapse={() => setSidebarCollapsed(true)} />
+
+      <SidebarFooter
+        userName={user.name}
+        userEmail={user.email}
+        userInitials={user.initials}
+        roleTitle={roleProfile.shortTitle}
+        onOpenGuide={openRoleGuideSheet}
+        onCollapse={() => setSidebarCollapsed(true)}
+      />
     </aside>
   );
 }
 
-function SidebarHeader() {
+function SidebarHeader({
+  roleTitle,
+  accessLevel,
+  onOpenGuide,
+}: {
+  roleTitle: string;
+  accessLevel: string;
+  onOpenGuide: () => void;
+}) {
   return (
-    <div className="flex h-14 items-center justify-between border-b border-border/70 px-3">
-      <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-        Super Admin
-      </span>
+    <div className="flex h-14 items-center justify-between gap-2 border-b border-border/70 px-3">
+      <div className="min-w-0">
+        <p className="truncate text-xs font-semibold text-foreground">{roleTitle}</p>
+        <p className="truncate text-[11px] text-muted-foreground">{accessLevel}</p>
+      </div>
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        onClick={onOpenGuide}
+        className="h-7 gap-1 px-2 text-[11px] text-muted-foreground hover:text-foreground whitespace-nowrap shrink-0"
+        title="Open Role & Access Guide"
+      >
+        <Compass className="h-3.5 w-3.5" />
+        Guide
+      </Button>
     </div>
   );
 }
@@ -304,16 +464,22 @@ function SidebarBrand({
   tagline,
   initials,
   primaryColor,
+  onHome,
 }: {
   tenantName: string;
   tagline?: string;
   initials: string;
   primaryColor: string;
+  onHome: () => void;
 }) {
   return (
-    <div className="flex items-center gap-3 border-b px-3 py-3">
+    <button
+      type="button"
+      onClick={onHome}
+      className="flex w-full items-center gap-2.5 border-b border-border/60 px-3 py-2.5 text-left transition-colors hover:bg-sidebar-accent/40"
+    >
       <div
-        className="flex h-9 w-9 items-center justify-center rounded-md text-sm font-bold text-white"
+        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-xs font-bold text-white"
         style={{ background: primaryColor }}
       >
         {initials}
@@ -324,14 +490,12 @@ function SidebarBrand({
           <p className="truncate text-[11px] text-muted-foreground">{tagline}</p>
         ) : null}
       </div>
-    </div>
+    </button>
   );
 }
 
 /**
- * One manifest `group` rendered as a collapsible section. Replaces the old
- * `role="separator"` div, which labelled a run of rows but could neither be
- * focused nor collapsed.
+ * One manifest `group` rendered as a collapsible section.
  */
 function SidebarGroup({
   group,
@@ -356,41 +520,43 @@ function SidebarGroup({
       <Collapsible open={open} onOpenChange={onToggle}>
         <CollapsibleTrigger asChild>
           <button
+            type="button"
             aria-expanded={open}
             className={cn(
-              "group flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-sm font-medium transition-all",
+              "group flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-[13px] font-medium transition-colors",
               active
                 ? "bg-sidebar-accent text-sidebar-accent-foreground"
-                : "text-sidebar-foreground/70 hover:bg-sidebar-accent/40 hover:text-sidebar-foreground",
+                : "text-sidebar-foreground/75 hover:bg-sidebar-accent/40 hover:text-sidebar-foreground",
             )}
           >
             <Icon className={cn("h-4 w-4 shrink-0 transition-colors", active ? "opacity-100" : "opacity-70 group-hover:opacity-100")} />
-            <span className="flex-1 text-left">{group.label}</span>
-            <span className="text-[10px] tabular-nums text-muted-foreground/70">
+            <span className="flex-1 truncate text-left">{group.label}</span>
+            <span className="text-[11px] tabular-nums text-muted-foreground/75">
               {group.items.length}
             </span>
-            <ChevronRight className={cn("h-3.5 w-3.5 opacity-50 transition-transform", open && "rotate-90", active && "opacity-100")} />
+            <ChevronRight className={cn("h-3.5 w-3.5 shrink-0 opacity-50 transition-transform", open && "rotate-90", active && "opacity-100")} />
           </button>
         </CollapsibleTrigger>
         <CollapsibleContent>
-          <ul className="ml-4 mt-0.5 space-y-0.5 border-l pl-2">
+          <ul className="ml-3.5 mt-0.5 space-y-0.5 border-l border-border/60 pl-2">
             {group.items.map((c, idx) => {
               const CIcon = c.icon;
               const cActive = isActive(c.href);
               return (
                 <li key={`${c.id}-${idx}`}>
                   <button
+                    type="button"
                     onClick={() => go(c.href)}
                     aria-current={cActive ? "page" : undefined}
                     className={cn(
                       "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-[13px] transition-colors",
                       cActive
-                        ? "bg-sidebar-accent text-sidebar-accent-foreground font-medium"
+                        ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground"
                         : "text-sidebar-foreground/70 hover:bg-sidebar-accent/40 hover:text-sidebar-foreground",
                     )}
                   >
-                    {CIcon ? <CIcon className="h-3.5 w-3.5" /> : <span className="h-1 w-1 rounded-full bg-current opacity-60" />}
-                    <span className="flex-1 text-left">{resolveTermsInString(c.label, tenant)}</span>
+                    {CIcon ? <CIcon className="h-3.5 w-3.5 shrink-0" /> : <span className="h-1 w-1 rounded-full bg-current opacity-60" />}
+                    <span className="flex-1 truncate text-left">{resolveTermsInString(c.label, tenant)}</span>
                     {c.badge ? (
                       <Badge variant="secondary" className="h-4 px-1 text-[9px]">{c.badge}</Badge>
                     ) : null}
@@ -405,7 +571,6 @@ function SidebarGroup({
   );
 }
 
-/** Top-level link with no children (none in the platform manifest today). */
 function SidebarLeaf({
   href,
   label,
@@ -425,18 +590,16 @@ function SidebarLeaf({
   return (
     <li>
       <button
+        type="button"
         onClick={() => onClick(href)}
         aria-current={active ? "page" : undefined}
         className={cn(
-          "group relative flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-sm font-medium transition-all",
+          "group relative flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-sm font-medium transition-colors",
           active
-            ? "bg-sidebar-primary text-sidebar-primary-foreground shadow-sm"
+            ? "bg-sidebar-primary text-sidebar-primary-foreground shadow-xs"
             : "text-sidebar-foreground/70 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground",
         )}
       >
-        {active ? (
-          <span className="absolute inset-y-1 left-0 w-0.5 rounded-r-full bg-sidebar-primary-foreground" />
-        ) : null}
         {Icon ? (
           <Icon className={cn("h-4 w-4 shrink-0 transition-colors", active ? "opacity-100" : "opacity-70 group-hover:opacity-100")} />
         ) : (
@@ -455,27 +618,41 @@ function SidebarFooter({
   userName,
   userEmail,
   userInitials,
-  roleName,
+  roleTitle,
+  onOpenGuide,
   onCollapse,
 }: {
   userName: string;
   userEmail: string;
   userInitials: string;
-  roleName?: string;
+  roleTitle: string;
+  onOpenGuide: () => void;
   onCollapse: () => void;
 }) {
   return (
-    <div className="flex items-center justify-between gap-2 border-t px-2 py-2">
-      <div className="flex min-w-0 items-center gap-2">
-        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold">
+    <div className="flex items-center justify-between gap-2 border-t border-border/70 px-2.5 py-2.5">
+      <button
+        type="button"
+        onClick={onOpenGuide}
+        className="flex min-w-0 flex-1 items-center gap-2 rounded-md px-1 py-0.5 text-left transition-colors hover:bg-sidebar-accent/40"
+        title={`${userName} (${userEmail}) — View Role Guide`}
+      >
+        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold text-foreground">
           {userInitials}
         </div>
         <div className="min-w-0">
           <p className="truncate text-xs font-medium text-sidebar-foreground">{userName}</p>
-          <p className="truncate text-[10px] text-muted-foreground">{roleName ? roleName.replace("-", " ") : userEmail}</p>
+          <p className="truncate text-[11px] text-muted-foreground">{roleTitle}</p>
         </div>
-      </div>
-      <Button variant="ghost" size="icon" className="h-7 w-7" onClick={onCollapse} aria-label="Collapse sidebar">
+      </button>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon"
+        className="h-7 w-7 shrink-0"
+        onClick={onCollapse}
+        aria-label="Collapse sidebar"
+      >
         <PanelLeftClose className="h-3.5 w-3.5" />
       </Button>
     </div>

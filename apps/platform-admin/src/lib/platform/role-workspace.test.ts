@@ -1,0 +1,145 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import {
+  ROLE_WORKSPACE_PROFILES,
+  describeRoleForSwitcher,
+  filterNavGroupsForRole,
+  getRoleWorkspaceProfile,
+  resolvePlatformRoleId,
+  shouldRedirectOnRoleSwitch,
+  type PlatformRoleId,
+} from "./role-workspace";
+import type { NavigationItem } from "./types";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+
+function readViewRegistryKeys(): Set<string> {
+  const src = fs.readFileSync(path.join(ROOT, "lib/platform/view-router.tsx"), "utf8");
+  const match = src.match(/export const viewRegistry[^=]*=\s*\{([\s\S]*?)\n\};/);
+  assert.ok(match, "viewRegistry block not found");
+  const keys = new Set<string>();
+  for (const line of match[1].split("\n")) {
+    const m = line.match(/^\s*(?:"([a-z0-9-]+)"|([a-z0-9-]+)):\s*dynamic\(/i);
+    if (m) keys.add(m[1] ?? m[2]);
+  }
+  return keys;
+}
+
+test("every viewId referenced across all 6 role workspace profiles resolves in viewRegistry", () => {
+  const registryKeys = readViewRegistryKeys();
+  const allRoleIds = Object.keys(ROLE_WORKSPACE_PROFILES) as PlatformRoleId[];
+  assert.equal(allRoleIds.length, 6);
+
+  for (const roleId of allRoleIds) {
+    const profile = ROLE_WORKSPACE_PROFILES[roleId];
+    assert.ok(
+      registryKeys.has(profile.primaryAction.viewId),
+      `[${roleId}] primaryAction.viewId "${profile.primaryAction.viewId}" missing from viewRegistry`,
+    );
+    if (profile.secondaryAction.viewId) {
+      assert.ok(
+        registryKeys.has(profile.secondaryAction.viewId),
+        `[${roleId}] secondaryAction.viewId "${profile.secondaryAction.viewId}" missing from viewRegistry`,
+      );
+    }
+    assert.equal(profile.shortcuts.length, 4, `[${roleId}] should define exactly 4 workspace shortcuts`);
+    for (const sc of profile.shortcuts) {
+      assert.ok(
+        registryKeys.has(sc.viewId),
+        `[${roleId}] shortcut "${sc.viewId}" missing from viewRegistry`,
+      );
+    }
+    for (const v of profile.essentialViews) {
+      assert.ok(
+        registryKeys.has(v),
+        `[${roleId}] essentialView "${v}" missing from viewRegistry`,
+      );
+    }
+    for (const v of profile.roleRelevantViews ?? []) {
+      assert.ok(
+        registryKeys.has(v),
+        `[${roleId}] roleRelevantView "${v}" missing from viewRegistry`,
+      );
+    }
+  }
+});
+
+test("resolvePlatformRoleId and getRoleWorkspaceProfile resolve known roles and fall back safely", () => {
+  assert.equal(resolvePlatformRoleId({ roles: ["billing-admin"] }), "billing-admin");
+  assert.equal(resolvePlatformRoleId({ roles: ["audit-reviewer"] }), "audit-reviewer");
+  assert.equal(resolvePlatformRoleId({ roles: ["unknown-role"] }), "super-admin");
+  assert.equal(resolvePlatformRoleId(null), "super-admin");
+
+  const billing = getRoleWorkspaceProfile({ roles: ["billing-admin"] });
+  assert.equal(billing.headline, "Treasury & Billing Desk");
+  assert.equal(
+    describeRoleForSwitcher("audit-reviewer"),
+    "Read-only review · Read-Only Audit",
+  );
+});
+
+test("filterNavGroupsForRole trims Super Admin in focused mode, scopes sub-roles, and preserves active route + search", () => {
+  const sampleGroups = [
+    {
+      label: "Command Center",
+      items: [
+        { id: "1", label: "Overview", href: "super-overview" },
+        { id: "2", label: "Approval Center", href: "approval-center" },
+        { id: "3", label: "Public Status Publisher", href: "public-status-publisher" },
+      ] as NavigationItem[],
+    },
+    {
+      label: "Treasury, Billing & Payouts",
+      items: [
+        { id: "4", label: "Billing & Invoices", href: "platform-billing" },
+        { id: "5", label: "Payout Operations", href: "payout-operations" },
+      ] as NavigationItem[],
+    },
+    {
+      label: "Trading Infra & Releases",
+      items: [
+        { id: "6", label: "Broker Sharding & Ranges", href: "broker-sharding" },
+        { id: "7", label: "Mobile App Releases", href: "mobile-releases" },
+      ] as NavigationItem[],
+    },
+  ];
+
+  // Super Admin focused mode hides non-essential deep views unless active
+  const superFocused = filterNavGroupsForRole(sampleGroups, "super-admin", "focused", "", "super-overview");
+  assert.equal(superFocused.visibleCount, 4);
+  assert.equal(superFocused.hiddenByFocusCount, 3);
+
+  // Active deep view stays visible even in focused mode
+  const superActiveDeep = filterNavGroupsForRole(sampleGroups, "super-admin", "focused", "", "mobile-releases");
+  assert.ok(
+    superActiveDeep.groups.some((g) => g.items.some((i) => i.href === "mobile-releases")),
+    "Active route must stay visible in focused sidebar",
+  );
+
+  // Super Admin "all" mode shows everything
+  const superAll = filterNavGroupsForRole(sampleGroups, "super-admin", "all", "");
+  assert.equal(superAll.visibleCount, 7);
+  assert.equal(superAll.hiddenByFocusCount, 0);
+
+  // Billing Admin focused mode hides Trading Infra & Releases completely
+  const billingFocused = filterNavGroupsForRole(sampleGroups, "billing-admin", "focused", "");
+  assert.equal(
+    billingFocused.groups.some((g) => g.label === "Trading Infra & Releases"),
+    false,
+  );
+  assert.equal(billingFocused.visibleCount, 3); // Overview + Billing + Payout Ops
+
+  // Inline search finds deep/advanced views even when in focused mode
+  const searched = filterNavGroupsForRole(sampleGroups, "super-admin", "focused", "sharding");
+  assert.equal(searched.visibleCount, 1);
+  assert.equal(searched.groups[0].items[0].href, "broker-sharding");
+});
+
+test("shouldRedirectOnRoleSwitch protects operators from landing on unauthorized routes after switching roles", () => {
+  assert.equal(shouldRedirectOnRoleSwitch(true, "platform-billing"), false);
+  assert.equal(shouldRedirectOnRoleSwitch(false, "super-overview"), false);
+  assert.equal(shouldRedirectOnRoleSwitch(false, "emergency-controls"), true);
+});

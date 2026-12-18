@@ -115,50 +115,64 @@ export function MetricCard({
   href?: string;
 }) {
   const toneColor =
-    tone === "positive" ? "#059669" : tone === "negative" ? "#e11d48" : tone === "warning" ? "#d97706" : "var(--brand-primary)";
-  const deltaClass = delta === undefined ? "" : delta >= 0 ? "text-emerald-600" : "text-rose-600";
-  const isInteractive = onClick || href;
-  const Tag = href ? "a" : "div";
-  const className = cn(
-    "group relative overflow-hidden rounded-lg border bg-card p-4 transition-shadow",
-    isInteractive ? "cursor-pointer hover:shadow-sm" : "hover:shadow-sm",
+    tone === "positive"
+      ? "#15803d"
+      : tone === "negative"
+        ? "#b91c1c"
+        : tone === "warning"
+          ? "#b45309"
+          : "var(--brand-primary)";
+  const deltaClass = delta === undefined ? "" : delta >= 0 ? "text-emerald-700 dark:text-emerald-400" : "text-rose-700 dark:text-rose-400";
+  const isInteractive = Boolean(onClick || href);
+  const sharedClass = cn(
+    "group flex w-full flex-col justify-between rounded-lg border border-border/80 bg-card p-4 text-left transition-colors",
+    isInteractive && "cursor-pointer hover:border-primary/40 hover:bg-muted/30",
   );
-  return (
-    <Tag
-      className={className}
-      href={href}
-      onClick={onClick}
-    >
-      {/* Accent strip on the left */}
-      <span className="absolute inset-y-0 left-0 w-1" style={{ background: toneColor }} />
-      <div className="flex items-start justify-between pl-2">
-        <div className="min-w-0 flex-1">
-          <p className="line-clamp-2 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-            {label}
-          </p>
-          <p className="mt-1.5 text-2xl font-bold tracking-tight text-foreground tabular-nums">
-            {value}
-          </p>
-          {delta !== undefined || deltaLabel ? (
-            <div className="mt-1.5 flex items-center gap-1.5 text-[11px]">
-              {delta !== undefined ? (
-                <span className={`inline-flex items-center gap-0.5 font-semibold ${deltaClass}`}>
-                  {delta >= 0 ? "▲" : "▼"} {Math.abs(delta)}%
-                </span>
-              ) : null}
-              {deltaLabel ? (
-                <span className="text-muted-foreground/80">{deltaLabel}</span>
-              ) : null}
-            </div>
-          ) : null}
-        </div>
-        {Icon ? (
-          <div className="ml-2 shrink-0 rounded-md bg-muted/50 p-1.5 transition-colors group-hover:bg-muted">
-            <Icon className="h-4 w-4 text-muted-foreground" style={{ color: toneColor }} />
+
+  const inner = (
+    <div className="flex items-start justify-between gap-2">
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-xs font-medium text-muted-foreground">
+          {label}
+        </p>
+        <p className="mt-1.5 text-2xl font-semibold tracking-tight text-foreground tabular-nums">
+          {value}
+        </p>
+        {delta !== undefined || deltaLabel ? (
+          <div className="mt-1.5 flex items-center gap-1.5 text-xs">
+            {delta !== undefined ? (
+              <span className={`inline-flex items-center gap-0.5 font-medium tabular-nums ${deltaClass}`}>
+                {delta >= 0 ? "+" : "-"}{Math.abs(delta)}%
+              </span>
+            ) : null}
+            {deltaLabel ? (
+              <span className="truncate text-muted-foreground">{deltaLabel}</span>
+            ) : null}
           </div>
         ) : null}
       </div>
-    </Tag>
+      {Icon ? (
+        <div className="shrink-0 rounded-md bg-muted/60 p-2 transition-colors group-hover:bg-muted">
+          <Icon className="h-4 w-4" style={{ color: toneColor }} />
+        </div>
+      ) : null}
+    </div>
   );
+
+  if (href) {
+    return (
+      <a href={href} onClick={onClick} className={sharedClass}>
+        {inner}
+      </a>
+    );
+  }
+  if (onClick) {
+    return (
+      <button type="button" onClick={onClick} className={sharedClass}>
+        {inner}
+      </button>
+    );
+  }
+  return <div className={sharedClass}>{inner}</div>;
 }
 

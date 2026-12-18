@@ -23,6 +23,7 @@ import { SessionExpiryBanner } from "@/components/platform/session-expiry-banner
 import { ReadOnlyGuard } from "@/components/platform/read-only-guard";
 import { ApprovalBridge } from "@/components/platform/approval-bridge";
 import { PlatformAiCopilotDrawer } from "./ai-copilot-drawer";
+import { RoleGuideSheetHost } from "./role-guide-sheet";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -67,7 +68,7 @@ function AuthenticatedAppShell({ children }: { children: React.ReactNode }) {
           staff mutations exactly once, from any screen. Renders null. */}
       <ApprovalBridge />
       <Sidebar />
-      <div className={`flex min-w-0 flex-1 flex-col overflow-x-hidden ${sidebarCollapsed ? "md:ml-14" : "md:ml-60"}`}>
+      <div className={`flex min-w-0 flex-1 flex-col overflow-x-hidden ${sidebarCollapsed ? "md:ml-14" : "md:ml-64"}`}>
         <Topbar />
         <ImpersonationBanner />
         <main id="main-content" tabIndex={-1} className="flex-1 px-4 py-4 md:px-6 md:py-5">
@@ -92,6 +93,7 @@ function AuthenticatedAppShell({ children }: { children: React.ReactNode }) {
       <KeyboardShortcutsHelp />
       <OnboardingWizard />
       <PlatformAiCopilotDrawer />
+      <RoleGuideSheetHost />
     </div>
   );
 }

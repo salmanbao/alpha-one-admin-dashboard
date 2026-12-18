@@ -191,10 +191,41 @@ export function ErrorState({
 }
 
 export function ForbiddenState({ message }: { message?: string }) {
+  const { user, navigate } = usePlatform();
+  const roleLabel = (user.roles[0] ?? "operator")
+    .split("-")
+    .map((p) => p.charAt(0).toUpperCase() + p.slice(1))
+    .join(" ");
+
   return (
-    <div className="flex flex-col items-center justify-center gap-3 rounded-lg border border-dashed border-border bg-muted/20 p-8 text-center">
-      <Lock className="h-8 w-8 text-muted-foreground" />
-      <p className="font-medium text-foreground">{message ?? "You don't have permission to access this."}</p>
+    <div className="mx-auto my-8 flex max-w-md flex-col items-center justify-center gap-3 rounded-lg border border-border bg-card p-8 text-center">
+      <div className="flex h-10 w-10 items-center justify-center rounded-full bg-muted text-muted-foreground">
+        <Lock className="h-5 w-5" />
+      </div>
+      <div className="space-y-1">
+        <p className="text-base font-semibold text-foreground">
+          {message ?? "This section is outside your role scope."}
+        </p>
+        <p className="text-xs leading-relaxed text-muted-foreground">
+          You are currently signed in as <strong className="font-medium text-foreground">{user.name}</strong> ({roleLabel}). Ask a Super Admin if you need temporary access, or return to your role workspace.
+        </p>
+      </div>
+      <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
+        <Button size="sm" onClick={() => navigate("super-overview")}>
+          Return to Overview
+        </Button>
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={() => {
+            if (typeof window !== "undefined") {
+              window.dispatchEvent(new Event("pfaas:open-role-guide"));
+            }
+          }}
+        >
+          Open Role Guide
+        </Button>
+      </div>
     </div>
   );
 }
