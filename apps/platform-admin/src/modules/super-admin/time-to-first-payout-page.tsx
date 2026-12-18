@@ -96,7 +96,7 @@ export function TimeToFirstPayoutPage() {
     <Page>
       <PageHeader
         title="Time-to-First-Payout"
-        description="Track time-to-first-payout per tenant as a proxy for firm health and trader satisfaction. (R10 PU-05)"
+        description="Track time-to-first-payout per tenant as an indicator of firm health and trader satisfaction."
         icon={TrendingUp}
         actions={
           <Button variant="outline" size="sm" onClick={handleExport} disabled={tenantData.length === 0}>

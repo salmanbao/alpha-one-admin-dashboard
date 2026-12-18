@@ -215,7 +215,7 @@ export function PayoutLedgerPage() {
     <Page>
       <PageHeader
         title="Payout Money-Movement Ledger"
-        description="Append-only journal of payout entries — request, hold, release, approve, execute, fail, retry, clawback. Per-currency totals, never summed across currencies (R10 PS-08)."
+        description="Append-only journal of payout entries — request, hold, release, approve, execute, fail, retry, and clawback. Per-currency totals only."
         icon={ArrowRight}
         actions={
           <Button variant="outline" size="sm" onClick={exportCsv} disabled={filtered.length === 0}>

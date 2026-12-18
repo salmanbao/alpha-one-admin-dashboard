@@ -34,6 +34,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { TwoFactorDialog } from "@/components/platform/two-factor-dialog";
+import { usePlatform } from "@/lib/platform/platform-context";
+import { can } from "@/lib/platform/permission-engine";
 import { tenants, users } from "@/lib/platform/mock-data";
 import { useTenantSessions, revokeSession, type TenantUserSession } from "@/lib/platform/tenant-sessions-store";
 import { timeAgo } from "@/hooks/use-countdown";
@@ -103,6 +105,8 @@ export function TenantSessionsPage() {
     error,
     retry,
   } = useAsyncMock(() => mockAsync(() => true, { delayMs: 400 }), []);
+  const { user } = usePlatform();
+  const canManageSessions = can(["*", "platform.audit.*", "platform.security.manage"], user);
   const { sessions } = useTenantSessions();
   const [tenantFilter, setTenantFilter] = useState("all");
   const [activityFilter, setActivityFilter] = useState<"all" | Activity>("all");
@@ -157,6 +161,13 @@ export function TenantSessionsPage() {
         title="Tenant Sessions"
         description="Active user sessions per tenant — see who from each firm is signed in, from where, and flag stale or unusual-location sessions. Your own console devices are under My Sessions."
         icon={Users}
+        actions={
+          !canManageSessions ? (
+            <Badge variant="outline" className="text-xs font-normal text-muted-foreground">
+              Read-only review
+            </Badge>
+          ) : undefined
+        }
       />
       <PageContent>
         <PageAsyncBoundary
@@ -167,13 +178,21 @@ export function TenantSessionsPage() {
           loadingLabel="Loading tenant sessions…"
         >
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <MetricCard label="Sessions Shown" value={filtered.length} icon={Activity} />
+          <MetricCard
+            label="Sessions Shown"
+            value={filtered.length}
+            icon={Activity}
+            onClick={() => setActivityFilter("all")}
+            className={activityFilter === "all" ? "ring-1 ring-primary/40" : undefined}
+          />
           <MetricCard label="Tenants" value={tenantCount} icon={Users} />
           <MetricCard
             label="Stale (≥24h)"
             value={stale.length}
             icon={AlertTriangle}
             tone={stale.length > 0 ? "warning" : "positive"}
+            onClick={() => setActivityFilter((f) => (f === "stale" ? "all" : "stale"))}
+            className={activityFilter === "stale" ? "ring-1 ring-primary/40" : undefined}
           />
           <MetricCard
             label="Unusual Location"
@@ -309,14 +328,16 @@ export function TenantSessionsPage() {
                             {timeAgo(s.lastSeenAt, now)} · signed in {timeAgo(s.createdAt, now)}
                           </p>
                         </div>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          className="shrink-0 gap-1 text-rose-600 hover:text-rose-600"
-                          onClick={() => setRevokeTarget(s)}
-                        >
-                          <LogOut className="h-3.5 w-3.5" /> Revoke
-                        </Button>
+                        {canManageSessions ? (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="shrink-0 gap-1 text-rose-600 hover:text-rose-600"
+                            onClick={() => setRevokeTarget(s)}
+                          >
+                            <LogOut className="h-3.5 w-3.5" /> Revoke
+                          </Button>
+                        ) : null}
                       </div>
                     );
                   })}
@@ -327,12 +348,12 @@ export function TenantSessionsPage() {
         </Card>
 
         <div className="rounded-lg border bg-card p-3 text-xs text-muted-foreground">
-          <p className="font-medium text-foreground">Session visibility (CON-30)</p>
+          <p className="font-medium text-foreground">Session visibility policy</p>
           <p className="mt-1">
             Tenant sessions time out after 15 minutes of inactivity and expire absolutely after
             24 hours. <strong>Stale</strong> marks sessions idle beyond that window;{" "}
-            <strong>Unusual location</strong> marks a session from somewhere other than the user's
-            usual region. Revoking forces that user to sign in again, requires 2FA (CON-01), and is
+            <strong>Unusual location</strong> marks a session from somewhere other than the user&apos;s
+            usual region. Revoking forces that user to sign in again, requires 2FA verification, and is
             recorded in the platform audit trail. Your own console devices are managed under{" "}
             <strong>My Sessions</strong>.
           </p>

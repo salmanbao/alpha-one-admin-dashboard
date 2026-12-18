@@ -9,6 +9,7 @@
  */
 
 import { useEffect } from "react";
+import { useRouter as useNextRouter } from "next/navigation";
 import {
   CommandDialog,
   CommandEmpty,
@@ -22,9 +23,15 @@ import { usePlatform, useUserSwitcher } from "@/lib/platform/platform-context";
 import { resetPlatformMockData } from "@/lib/platform/demo-reset";
 import { resolveNavigation } from "@/lib/platform/navigation-engine";
 import { hasPermission } from "@/lib/platform/permission-engine";
+import { moduleRegistry } from "@/lib/platform/module-registry";
+import {
+  getRoleWorkspaceProfile,
+  shouldRedirectOnRoleSwitch,
+} from "@/lib/platform/role-workspace";
 import { superAdminModule } from "@/modules/super-admin/super-admin-module";
 import { users as allUsers } from "@/lib/platform/mock-data";
 import { DEMO_SCENARIOS, buildDemoScenarioUrl } from "@pfaas/platform-core";
+import { toast } from "@/hooks/use-toast";
 import { formatRoleLabel } from "./topbar-helpers";
 import { openRoleGuideSheet } from "./role-guide-sheet";
 import {
@@ -53,6 +60,7 @@ export function CommandMenu() {
     setCommandOpen,
     runtime,
     navigate,
+    router,
     setThemeMode,
     themeMode,
     user,
@@ -60,7 +68,31 @@ export function CommandMenu() {
     setTenant,
   } = usePlatform();
   const { switchUser } = useUserSwitcher();
+  const nextRouter = useNextRouter();
   const users = allUsers;
+  const canReadAudit = hasPermission(user, "platform.audit.read");
+
+  const handlePersonaSwitch = (targetUser: (typeof users)[number]) => {
+    const nextProfile = getRoleWorkspaceProfile(targetUser);
+    const currentView = runtime.application === "super-admin" ? router.view : "super-overview";
+    const routeDef = moduleRegistry
+      .getAll()
+      .flatMap((m) => m.routes ?? [])
+      .find((r) => r.viewId === currentView);
+    const canKeepView = !routeDef?.permission || hasPermission(targetUser, routeDef.permission);
+    const willRedirect = shouldRedirectOnRoleSwitch(canKeepView, currentView);
+
+    switchUser(targetUser);
+    if (willRedirect) {
+      navigate("super-overview");
+    }
+    toast({
+      title: `Switched to ${targetUser.name} (${nextProfile.title})`,
+      description: willRedirect
+        ? `${nextProfile.accessLevel} — returned to ${nextProfile.headline} for this role.`
+        : `${nextProfile.accessLevel} · ${nextProfile.badgeLabel}`,
+    });
+  };
 
   // Build navigation-based actions + all registered routes (including hidden views)
   const navItems = resolveNavigation(runtime);
@@ -112,13 +144,14 @@ export function CommandMenu() {
       });
     }
 
-    // Explicit audit chain shortcuts
-    for (const [viewId, label] of [
-      ["platform-audit", "Platform Audit"],
-      ["audit-log", "Audit Log"],
-      ["model-audit-log", "Model Audit Log (change history)"],
-    ] as const) {
-      if (!indexedViewIds.has(viewId)) {
+    // Explicit audit chain shortcuts (permission-gated so sub-roles never hit ForbiddenState)
+    const auditShortcuts: Array<readonly [string, string, boolean]> = [
+      ["platform-audit", "Platform Audit", canReadAudit],
+      ["audit-log", "Audit Log", canReadAudit],
+      ["model-audit-log", "Model Audit Log (change history)", true],
+    ];
+    for (const [viewId, label, allowed] of auditShortcuts) {
+      if (allowed && !indexedViewIds.has(viewId)) {
         indexedViewIds.add(viewId);
         out.push({
           id: `nav-${viewId}`,
@@ -155,11 +188,7 @@ export function CommandMenu() {
         group: "Quick actions",
         icon: ExternalLink,
         keywords: ["apply", "onboarding", "kyb", "founder", "intake"],
-        run: () => {
-          if (typeof window !== "undefined") {
-            window.open("/apply", "_blank", "noopener");
-          }
-        },
+        run: () => nextRouter.push("/apply"),
       },
       {
         id: "qa-profile",
@@ -183,13 +212,17 @@ export function CommandMenu() {
         icon: Bell,
         run: () => navigate("notifications"),
       },
-      {
-        id: "qa-audit",
-        label: "View audit log",
-        group: "Quick actions",
-        icon: History,
-        run: () => navigate("platform-audit"),
-      },
+      ...(canReadAudit
+        ? [
+            {
+              id: "qa-audit",
+              label: "View audit log",
+              group: "Quick actions",
+              icon: History,
+              run: () => navigate("platform-audit"),
+            } satisfies CommandAction,
+          ]
+        : []),
       {
         id: "qa-theme-toggle",
         label: `Toggle ${themeMode === "dark" ? "light" : "dark"} mode`,
@@ -199,19 +232,39 @@ export function CommandMenu() {
       },
     );
 
-    // 3-Surface Demo Scenarios
+    // 3-Surface Scenarios (in-app routing for Platform Admin; clipboard copy for external surfaces)
     for (const sc of DEMO_SCENARIOS) {
       out.push({
         id: `scenario-${sc.id}`,
-        label: `3-Surface Scenario → ${sc.label} (${sc.surfaceLabel})`,
+        label: `${sc.label} (${sc.surfaceLabel})`,
         group: "3-Surface Scenarios",
         icon: Layers,
-        keywords: [sc.id, sc.surface, sc.surfaceLabel, sc.description, "demo", "scenario"],
+        keywords: [sc.id, sc.surface, sc.surfaceLabel, sc.description, "scenario"],
         run: () => {
-          const url = buildDemoScenarioUrl(sc.id);
-          if (typeof window !== "undefined") {
-            window.open(url, "_blank", "noopener");
+          if (sc.surface === "platform-admin") {
+            if (sc.path === "/apply") {
+              nextRouter.push("/apply");
+              return;
+            }
+            const matchedPersona = users.find((u) => u.id === sc.personaHint);
+            if (matchedPersona) {
+              switchUser(matchedPersona);
+            }
+            navigate(sc.viewHint ?? "super-overview");
+            toast({
+              title: `Switched to ${sc.label}`,
+              description: sc.description,
+            });
+            return;
           }
+          const url = buildDemoScenarioUrl(sc.id);
+          if (typeof navigator !== "undefined" && navigator.clipboard) {
+            void navigator.clipboard.writeText(url);
+          }
+          toast({
+            title: "Scenario link copied",
+            description: `${sc.surfaceLabel} — ${sc.label}. Paste into your browser to open.`,
+          });
         },
       });
     }
@@ -239,20 +292,20 @@ export function CommandMenu() {
     for (const u of users.filter((u) => u.application === "super-admin")) {
       out.push({
         id: `user-${u.id}`,
-        label: `Switch persona → ${u.name} (${formatRoleLabel(u.roles[0])})`,
-        group: "Demo Personas",
+        label: `Switch role → ${u.name} (${formatRoleLabel(u.roles[0])})`,
+        group: "Role Perspectives",
         icon: Users,
         keywords: [u.roles[0] ?? "", u.email, "persona", "role"],
-        run: () => switchUser(u),
+        run: () => handlePersonaSwitch(u),
       });
     }
 
     out.push({
       id: "qa-reset-mock-data",
-      label: "Reset mock data (restore seeded fixtures)",
+      label: "Reset workspace state",
       group: "Quick actions",
       icon: RotateCcw,
-      keywords: ["reset", "clear", "demo", "seed", "localStorage"],
+      keywords: ["reset", "clear", "workspace", "restore", "localStorage"],
       run: () => resetPlatformMockData(),
     });
 

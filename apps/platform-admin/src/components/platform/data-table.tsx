@@ -369,7 +369,7 @@ export function DataTable<T>({
                   <TableHead
                     key={c.key}
                     aria-sort={c.sortValue ? (view.sortKey === c.key ? (view.sortDir === "asc" ? "ascending" : "descending") : "none") : undefined}
-                    className={`${c.className ?? ""} ${c.numeric ? "text-right tabular-nums" : ""} h-9 px-3 text-xs uppercase tracking-wide`}
+                    className={`${c.className ?? ""} ${c.numeric ? "text-right tabular-nums" : ""} h-9 px-3 text-xs font-medium text-muted-foreground`}
                     style={c.width ? { width: c.width } : undefined}
                   >
                     {c.sortValue ? (
@@ -571,7 +571,7 @@ export function DataTable<T>({
                               key={c.key}
                               className="flex items-baseline justify-between gap-3 sm:flex-col sm:items-start sm:gap-0.5"
                             >
-                              <dt className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                              <dt className="text-[11px] font-medium text-muted-foreground">
                                 {label}
                               </dt>
                               <dd className="min-w-0 text-right sm:text-left">

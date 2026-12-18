@@ -216,7 +216,7 @@ export function TraderDisputesPage() {
     <Page>
       <PageHeader
         title="Trader Disputes"
-        description="Trader disputes a payout (amount, split percentage or non-arrival) and escalates beyond the tenant firm; the platform operator must adjudicate cross-tenant. (R10 PU-01)"
+        description="Cross-tenant adjudication queue for payout disputes escalated beyond the tenant firm (amount, split percentage, or non-arrival)."
         icon={AlertTriangle}
         actions={
           <Button variant="outline" size="sm" onClick={handleExport} disabled={disputeCandidates.length === 0}>

@@ -428,7 +428,7 @@ export function PayoutOperationsPage() {
     <Page>
       <PageHeader
         title="Payout Operations Console"
-        description="Cross-tenant payout rows with money-denominated liability, filters and audited interventions (R10 PS-01 / PF-01 / PW-01)."
+        description="Cross-tenant payout queue with per-currency liability tracking, unified filters, and audited interventions."
         icon={Wallet}
         actions={
           <>
@@ -442,7 +442,6 @@ export function PayoutOperationsPage() {
         }
       />
       <PageContent>
-        {/* PF-01 — the number a CFO, auditor or incident commander needs first */}
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 mb-6">
           <MetricCard
             label="Pending liability (in-flight)"
@@ -456,26 +455,42 @@ export function PayoutOperationsPage() {
             icon={Banknote}
             tone={liability.rows > 0 ? "warning" : "default"}
           />
-          <MetricCard label="In-flight rows" value={inFlightTotal} icon={Wallet} />
-          <MetricCard label="Rows in view" value={filteredTotal} icon={Search} />
+          <MetricCard
+            label="In-flight rows"
+            value={inFlightTotal}
+            icon={Wallet}
+            onClick={() => setStatusFilter((s) => (s === "pending" ? "all" : "pending"))}
+            className={statusFilter === "pending" ? "ring-1 ring-primary/40" : undefined}
+          />
+          <MetricCard
+            label="Rows in view"
+            value={filteredTotal}
+            icon={Search}
+            onClick={() => {
+              setStatusFilter("all");
+              setComplianceFilter("all");
+            }}
+            className={statusFilter === "all" && complianceFilter === "all" ? "ring-1 ring-primary/40" : undefined}
+          />
           <MetricCard
             label="Failed"
             value={failedTotal}
             icon={XCircle}
             tone={failedTotal > 0 ? "negative" : "default"}
+            onClick={() => setStatusFilter((s) => (s === "failed" ? "all" : "failed"))}
+            className={statusFilter === "failed" ? "ring-1 ring-primary/40" : undefined}
           />
         </div>
 
         {Object.keys(liability.byCurrency).length > 1 && (
           <p className="-mt-4 mb-4 text-xs text-muted-foreground">
-            Amounts are reported per currency — no FX conversion is invented (same honesty rule as
-            the published payout methodology).
+            Totals are reported per native currency without synthetic FX conversion.
           </p>
         )}
 
-        {/* Filters */}
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center mb-4">
-          <div className="relative flex-1">
+        {/* Unified Filter Bar */}
+        <div className="mb-4 flex flex-wrap items-center gap-2.5">
+          <div className="relative min-w-[220px] flex-1">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               placeholder="Search reference, trader, tenant…"
@@ -485,7 +500,7 @@ export function PayoutOperationsPage() {
             />
           </div>
           <Select value={tenantFilter} onValueChange={setTenantFilter}>
-            <SelectTrigger className="w-[180px]">
+            <SelectTrigger className="w-[165px]" aria-label="Filter by tenant">
               <SelectValue placeholder="Tenant" />
             </SelectTrigger>
             <SelectContent>
@@ -500,7 +515,7 @@ export function PayoutOperationsPage() {
             </SelectContent>
           </Select>
           <Select value={statusFilter} onValueChange={setStatusFilter}>
-            <SelectTrigger className="w-[150px]">
+            <SelectTrigger className="w-[140px]" aria-label="Filter by status">
               <SelectValue placeholder="Status" />
             </SelectTrigger>
             <SelectContent>
@@ -524,7 +539,7 @@ export function PayoutOperationsPage() {
             </SelectContent>
           </Select>
           <Select value={methodFilter} onValueChange={setMethodFilter}>
-            <SelectTrigger className="w-[150px]">
+            <SelectTrigger className="w-[140px]" aria-label="Filter by method">
               <SelectValue placeholder="Method" />
             </SelectTrigger>
             <SelectContent>
@@ -537,7 +552,7 @@ export function PayoutOperationsPage() {
             </SelectContent>
           </Select>
           <Select value={ageFilter} onValueChange={setAgeFilter}>
-            <SelectTrigger className="w-[140px]">
+            <SelectTrigger className="w-[125px]" aria-label="Filter by age">
               <SelectValue placeholder="Age" />
             </SelectTrigger>
             <SelectContent>
@@ -548,42 +563,39 @@ export function PayoutOperationsPage() {
               <SelectItem value="7d+">7d+</SelectItem>
             </SelectContent>
           </Select>
-        </div>
-
-        {/* Compliance Queue (P1 PW-02+PS-06) */}
-        <div className="mt-3 rounded-lg border bg-muted/10 p-3">
-          <p className="text-sm font-medium mb-2 flex items-center gap-2">
-            <Shield className="h-4 w-4" /> Compliance Queue
-          </p>
           <Select value={complianceFilter} onValueChange={setComplianceFilter}>
-            <SelectTrigger className="w-[180px]">
-              <SelectValue placeholder="Compliance filter" />
+            <SelectTrigger className="w-[175px]" aria-label="Compliance queue filter">
+              <div className="flex items-center gap-1.5 truncate">
+                <Shield className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                <SelectValue placeholder="Compliance" />
+              </div>
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All payouts</SelectItem>
+              <SelectItem value="all">All compliance</SelectItem>
               <SelectItem value="on-hold">On Hold</SelectItem>
               <SelectItem value="compliance-hold">Compliance Hold</SelectItem>
               <SelectItem value="review-needed">Review Needed (7d+)</SelectItem>
             </SelectContent>
           </Select>
-          {complianceFilter !== "all" && (
-            <p className="mt-2 text-xs text-muted-foreground">
-              {complianceFilter === "review-needed"
-                ? "Payouts in-flight for 7+ days requiring compliance review"
-                : `Showing payouts with status: ${complianceFilter}`}
-            </p>
-          )}
         </div>
+
+        {complianceFilter !== "all" && (
+          <p className="-mt-2 mb-3 text-xs text-muted-foreground">
+            {complianceFilter === "review-needed"
+              ? "Showing in-flight payouts older than 7 days requiring compliance review."
+              : `Compliance queue filter active: ${complianceFilter}.`}
+          </p>
+        )}
 
         {/* Selection summary */}
         {selected.size > 0 && (
-          <div className="mb-3 rounded-lg border bg-muted/40 px-4 py-2 text-sm">
+          <div className="mb-3 rounded-lg border bg-muted/40 px-4 py-2 text-sm tabular-nums">
             {selected.size} selected ·{" "}
             {formatCurrency(
               selectedRows.reduce((s, p) => s + p.amount, 0),
               selectedRows[0]?.currency ?? "USD",
             )}{" "}
-            <span className="text-muted-foreground">(first selected row's currency shown — export for per-currency totals)</span>
+            <span className="text-muted-foreground">(first selected row&apos;s currency shown — export CSV for per-currency totals)</span>
           </div>
         )}
 
@@ -594,20 +606,19 @@ export function PayoutOperationsPage() {
               data={filtered}
               rowKey={(p) => p.id}
               pageSize={20}
-              searchableText={(p) => `${p.reference} ${p.traderName} ${p.tenantName ?? ""}`}
               onRowClick={(p) => setDetail(p)}
               emptyTitle="No payouts match"
-              emptyDescription="Adjust the filters — every row on this page comes from the payout store, so runtime state changes appear immediately."
+              emptyDescription="Adjust the filters above to broaden your view."
             />
           </CardContent>
         </Card>
 
         <div className="mt-4 rounded-lg border bg-muted/40 p-4 text-sm text-muted-foreground">
-          <p className="font-medium mb-1">How this console stays honest</p>
+          <p className="font-medium text-foreground mb-1">Operational safeguards</p>
           <ul className="list-disc list-inside space-y-1">
-            <li>Rows are live from the payout store — approve, hold or reject here and reload: state + audit row agree.</li>
-            <li>Every mutation records actor, reason and timestamp in the payout&apos;s transition history (PW-09).</li>
-            <li>Liability is per currency; ages are computed from the request timestamp, not a hard-coded SLA.</li>
+            <li>Approve, hold, release, or reject actions update the live payout queue and write immediately to the audit log.</li>
+            <li>Every state change records actor, reason, and timestamp in the payout&apos;s transition history.</li>
+            <li>Liability is tracked per native currency, and queue ages are calculated from each request timestamp.</li>
           </ul>
         </div>
       </PageContent>

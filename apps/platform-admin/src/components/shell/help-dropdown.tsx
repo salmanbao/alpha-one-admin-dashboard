@@ -20,6 +20,8 @@ import {
   Boxes,
   MessageSquare,
   Info,
+  Compass,
+  BookOpen,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -33,6 +35,7 @@ import {
 import { usePlatform } from "@/lib/platform/platform-context";
 import { moduleRegistry } from "@/lib/platform/module-registry";
 import { toast } from "@/hooks/use-toast";
+import { openRoleGuideSheet } from "./role-guide-sheet";
 
 const PLATFORM_VERSION = "v1.8.0";
 
@@ -92,7 +95,7 @@ export function HelpDropdown() {
   const showAbout = () => {
     toast({
       title: `PFaaS Platform ${PLATFORM_VERSION}`,
-      description: "Multi-tenant Prop Firm as a Service dashboard. Built with Next.js + Terra palette.",
+      description: "Enterprise Prop Firm as a Service operations console.",
     });
   };
 
@@ -109,9 +112,23 @@ export function HelpDropdown() {
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-56">
-        <DropdownMenuLabel className="text-xs uppercase tracking-wide text-muted-foreground">
-          Help
+        <DropdownMenuLabel className="text-xs font-medium text-muted-foreground">
+          Help &amp; Orientation
         </DropdownMenuLabel>
+        <DropdownMenuItem
+          onClick={openRoleGuideSheet}
+          className="gap-2"
+        >
+          <Compass className="h-4 w-4" />
+          <span>Role &amp; Access Guide</span>
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          onClick={() => navigate("getting-started")}
+          className="gap-2"
+        >
+          <BookOpen className="h-4 w-4" />
+          <span>Getting Started</span>
+        </DropdownMenuItem>
         <DropdownMenuItem
           onClick={openArchitectureOverview}
           className="gap-2"

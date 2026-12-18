@@ -221,7 +221,7 @@ export function PayoutComplianceHoldPage() {
     <Page>
       <PageHeader
         title="Payout Compliance Hold Queue"
-        description="Payouts on hold for compliance, KYC, or AML review — and in-flight payouts exceeding 7 days requiring review. (R10 PS-06)"
+        description="Payouts on hold for compliance, KYC, or AML review — and in-flight payouts exceeding 7 days requiring review."
         icon={Gavel}
         actions={
           <Button variant="outline" size="sm" onClick={exportCsv} disabled={filtered.length === 0}>
@@ -231,9 +231,30 @@ export function PayoutComplianceHoldPage() {
       />
       <PageContent>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 mb-6">
-          <MetricCard label="On Hold" value={totalOnHold} icon={AlertTriangle} tone={totalOnHold > 0 ? "warning" : "default"} />
-          <MetricCard label="Compliance Holds" value={totalCompliance} icon={Gavel} tone={totalCompliance > 0 ? "negative" : "default"} />
-          <MetricCard label="Review Needed (7d+)" value={totalReview} icon={Clock} tone={totalReview > 0 ? "warning" : "default"} />
+          <MetricCard
+            label="On Hold"
+            value={totalOnHold}
+            icon={AlertTriangle}
+            tone={totalOnHold > 0 ? "warning" : "default"}
+            onClick={() => setHoldTypeFilter("all")}
+            className={holdTypeFilter === "all" ? "ring-1 ring-primary/40" : undefined}
+          />
+          <MetricCard
+            label="Compliance Holds"
+            value={totalCompliance}
+            icon={Gavel}
+            tone={totalCompliance > 0 ? "negative" : "default"}
+            onClick={() => setHoldTypeFilter((f) => (f === "compliance" ? "all" : "compliance"))}
+            className={holdTypeFilter === "compliance" ? "ring-1 ring-primary/40" : undefined}
+          />
+          <MetricCard
+            label="Review Needed (7d+)"
+            value={totalReview}
+            icon={Clock}
+            tone={totalReview > 0 ? "warning" : "default"}
+            onClick={() => setHoldTypeFilter((f) => (f === "review-needed" ? "all" : "review-needed"))}
+            className={holdTypeFilter === "review-needed" ? "ring-1 ring-primary/40" : undefined}
+          />
           <MetricCard
             label="Total Amount"
             value={Object.keys(byCurrency).length === 0 ? "—" : Object.entries(byCurrency).map(([c, a]) => formatCurrency(a, c)).join(" · ")}
@@ -277,7 +298,6 @@ export function PayoutComplianceHoldPage() {
               rowKey={(p) => p.id}
               pageSize={20}
               onRowClick={(p) => setActiveCasePayoutId(p.id)}
-              searchableText={(p) => `${p.reference} ${p.traderName} ${p.tenantName ?? ""}`}
               emptyTitle="No payouts on hold"
               emptyDescription="No payouts match the current filters."
             />
@@ -285,14 +305,14 @@ export function PayoutComplianceHoldPage() {
         </Card>
 
         <div className="mt-4 rounded-lg border bg-muted/40 p-4 text-sm text-muted-foreground">
-          <p className="font-medium mb-1 flex items-center gap-1">
+          <p className="font-medium text-foreground mb-1 flex items-center gap-1">
             <Gavel className="h-4 w-4" /> Compliance Hold Queue — Scope
           </p>
           <ul className="list-disc list-inside space-y-1">
-            <li>Compliance holds: payouts explicitly placed on hold for compliance, KYC, or AML reasons.</li>
-            <li>Review needed: in-flight payouts older than 7 days with no hold reason — potential SLA breach (PW-07).</li>
-            <li>Release action writes an audit row and returns the payout to its prior queue stage.</li>
-            <li>This queue is distinct from R9's legal-hold console, which scopes data/audit artifacts, not money movement.</li>
+            <li>Compliance holds: payouts explicitly placed on hold for compliance, KYC, or AML review.</li>
+            <li>Review needed: in-flight payouts older than 7 days with no hold reason — potential SLA breach.</li>
+            <li>Releasing a hold writes an audit entry and returns the payout to its prior queue stage.</li>
+            <li>This queue governs payout settlement holds and is separate from the Legal Hold console for data and audit retention.</li>
           </ul>
         </div>
       </PageContent>

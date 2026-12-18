@@ -162,7 +162,7 @@ export function MySessionsPage() {
         </Card>
 
         <div className="rounded-lg border border-amber-500/20 bg-amber-50/30 p-3 text-xs text-muted-foreground dark:bg-amber-950/10">
-          <p className="font-medium text-foreground">Session security (CON-30)</p>
+          <p className="font-medium text-foreground">Session security policy</p>
           <p className="mt-1">
             Sessions time out after <strong>{SESSION_IDLE_MIN} minutes of inactivity</strong> and
             expire absolutely after 24 hours. The operator cannot revoke their own current session

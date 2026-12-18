@@ -1269,7 +1269,7 @@ export function GoLiveWizardPage() {
                   <button type="button" className="underline underline-offset-2" onClick={() => navigate("create-tenant")}>
                     Create Tenant
                   </button>{" "}
-                  (CON-03) — not here.
+                  — not here.
                 </p>
               </div>
             ) : (
@@ -1332,7 +1332,7 @@ export function GoLiveWizardPage() {
                   <button type="button" className="underline underline-offset-2" onClick={() => navigate("create-tenant")}>
                     Create Tenant
                   </button>{" "}
-                  provisions it — and runs the 9-step saga this wizard skips (CON-03).
+                  provisions it and runs the 9-step provisioning saga.
                 </p>
               </div>
             )}
@@ -2042,7 +2042,7 @@ export function GoLiveWizardPage() {
               )}
               {tenant && !provisioningJob && (
                 <p>
-                  The 9-step provisioning saga has not run for this firm — this wizard does not start it (CON-03);
+                  The 9-step provisioning saga has not run for this firm — this wizard does not start it;
                   Create Tenant owns provisioning.
                 </p>
               )}

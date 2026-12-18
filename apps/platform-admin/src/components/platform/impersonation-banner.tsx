@@ -1,9 +1,10 @@
 "use client";
 import { useEffect, useState } from "react";
 import { buildCrossAppHandoffUrl, getPropAdminBaseUrl } from "@pfaas/platform-core";
-import { ExternalLink, ShieldAlert } from "lucide-react";
+import { Copy, ShieldAlert } from "lucide-react";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { Button } from "@/components/ui/button";
+import { toast } from "@/hooks/use-toast";
 
 export function ImpersonationBanner() {
   const { isImpersonating, impersonationSession, endImpersonation, renewImpersonation, user } =
@@ -21,7 +22,7 @@ export function ImpersonationBanner() {
 
   if (!isImpersonating || !impersonationSession) return null;
 
-  const openTenantConsole = () => {
+  const copyTenantConsoleLink = () => {
     const url = buildCrossAppHandoffUrl(getPropAdminBaseUrl(), {
       source: "platform-admin",
       tenantId: impersonationSession.tenantId,
@@ -33,7 +34,13 @@ export function ImpersonationBanner() {
       returnUrl: typeof window !== "undefined" ? window.location.href : undefined,
       expiresAt: new Date(impersonationSession.expires).toISOString(),
     });
-    window.open(url, "_blank", "noopener");
+    if (typeof navigator !== "undefined" && navigator.clipboard) {
+      void navigator.clipboard.writeText(url);
+    }
+    toast({
+      title: "Tenant console link copied",
+      description: `Read-only handoff link for ${impersonationSession.tenantName ?? impersonationSession.tenantId} copied to clipboard.`,
+    });
   };
 
   return (
@@ -43,7 +50,7 @@ export function ImpersonationBanner() {
     >
       <ShieldAlert className="h-4 w-4 shrink-0" />
       <span className="font-medium">View-As session active — read-only.</span>
-      <span className="text-xs opacity-80">
+      <span className="text-xs opacity-80 tabular-nums">
         Tenant: {impersonationSession.tenantName ?? impersonationSession.tenantId} ·{" "}
         {remaining > 0 ? `${Math.floor(remaining / 60)}m ${remaining % 60}s left` : "expiring"}
       </span>
@@ -53,10 +60,10 @@ export function ImpersonationBanner() {
           variant="secondary"
           data-readonly-allow
           className="h-7 px-2.5 text-xs gap-1"
-          onClick={openTenantConsole}
+          onClick={copyTenantConsoleLink}
         >
-          <ExternalLink className="h-3.5 w-3.5" />
-          Open Tenant Console
+          <Copy className="h-3.5 w-3.5" />
+          Copy Console Link
         </Button>
         <Button
           size="sm"

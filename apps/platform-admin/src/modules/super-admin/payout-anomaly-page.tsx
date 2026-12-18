@@ -212,7 +212,7 @@ export function PayoutAnomalyPage() {
     <Page>
       <PageHeader
         title="Payout Anomaly Review Board"
-        description="Cross-tenant payout patterns: same beneficiary, velocity spikes, amount outliers, split % outliers, instant withdrawals. (R10 PS-07 / PF-10)"
+        description="Cross-tenant payout anomaly patterns: shared beneficiaries, velocity spikes, amount outliers, split outliers, and instant withdrawals."
         icon={Share2}
         actions={
           <Button variant="outline" size="sm" onClick={exportTab} disabled={active.count === 0}>

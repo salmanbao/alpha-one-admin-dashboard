@@ -118,7 +118,7 @@ export function PayoutProfitSplitPage() {
     <Page>
       <PageHeader
         title="Profit-Split Governance"
-        description="Review profit-split configurations across tenants. Flag outlier splits and uneven distribution. (R10 PF-06)"
+        description="Review profit-split configurations across tenants and flag outlier splits or uneven distribution."
         icon={DollarSign}
         actions={
           <Button variant="outline" size="sm" onClick={handleExport} disabled={tenantStats.length === 0}>
@@ -195,8 +195,8 @@ export function PayoutProfitSplitPage() {
           <ul className="list-disc list-inside space-y-1">
             <li>Profit-split percentage is the trader&apos;s share paid out by the tenant firm.</li>
             <li>Average split across all tenants: {avgSplitAll.toFixed(1)}%.</li>
-            <li>Outliers are flagged using IQR method per tenant.</li>
-            <li>This view supports PF-06: reviewing profit-split configurations for fairness and compliance.</li>
+            <li>Outliers are flagged using the interquartile range (IQR) method per tenant.</li>
+            <li>Click any tenant row to inspect individual payout split records and compliance flags.</li>
           </ul>
         </div>
       </PageContent>

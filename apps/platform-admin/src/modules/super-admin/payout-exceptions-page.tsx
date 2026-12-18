@@ -333,7 +333,7 @@ export function PayoutExceptionsPage() {
     <Page>
       <PageHeader
         title="Payout Exception Console"
-        description="Failed and stuck payouts with reason codes, aging, retry history and per-reason bulk retry (R10 PS-03 / PW-03)."
+        description="Failed and stuck payouts with reason codes, aging, retry history, and per-reason bulk retry."
         icon={AlertTriangle}
       />
       <PageContent>
@@ -366,7 +366,7 @@ export function PayoutExceptionsPage() {
           <CardContent>
             {byReason.length === 0 ? (
               <p className="text-sm text-muted-foreground">
-                No failed payouts — the rail has rejected nothing in the current store state.
+                No failed payouts — all payment rails are clear.
               </p>
             ) : (
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -414,7 +414,7 @@ export function PayoutExceptionsPage() {
               onRowClick={(p) => navigate("payout-detail", { payoutId: p.id })}
               searchableText={(p) => `${p.reference} ${p.traderName} ${p.tenantName ?? ""}`}
               emptyTitle="No failed payouts"
-              emptyDescription="Failures appear here the moment a payout is marked failed with a reason code (PW-03)."
+              emptyDescription="Failed payouts appear here automatically when a payment rail returns a rejection code."
             />
           </CardContent>
         </Card>

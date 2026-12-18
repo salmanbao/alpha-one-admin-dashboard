@@ -105,7 +105,7 @@ export function PayoutStageCompositionPage() {
     <Page>
       <PageHeader
         title="Payout Stage Composition"
-        description="Request vs execution split: intake (trader asks), adjudication (firm approves) and execution (money moves) are separated for analysis. (R10 PW-10)"
+        description="Breakdown of payout lifecycle stages — intake (trader request), adjudication (firm review), and execution (settlement)."
         icon={Clock}
         actions={
           <Button variant="outline" size="sm" onClick={handleExport} disabled={byStage.length === 0}>

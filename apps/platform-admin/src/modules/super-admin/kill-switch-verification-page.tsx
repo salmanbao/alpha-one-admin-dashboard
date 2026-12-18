@@ -194,7 +194,7 @@ export function KillSwitchVerificationPage() {
     <Page>
       <PageHeader
         title="Kill-Switch Verification"
-        description="Verify emergency kill-switches actually stop in-flight payouts (R10 PW-08)"
+        description="Capture a pre-activation baseline and verify that emergency kill-switches drain in-flight payouts."
         icon={Shield}
       />
       <PageContent>
@@ -311,8 +311,8 @@ export function KillSwitchVerificationPage() {
                 <ul className="list-disc list-inside space-y-1">
                   <li>Snapshot captures in-flight count and per-currency liability before activation.</li>
                   <li>Verification compares current vs. snapshot to confirm drain progress.</li>
-                  <li>Every comparison is logged to the audit trail (PW-09).</li>
-                  <li>If drain stalls (no reduction), escalate via compliance queue (PS-06).</li>
+                  <li>Every verification check is recorded in the platform audit trail.</li>
+                  <li>If drain stalls with no reduction, escalate via the Payout Compliance Hold Queue.</li>
                 </ul>
               </div>
             </div>

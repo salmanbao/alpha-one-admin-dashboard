@@ -21,6 +21,7 @@ import {
 import {
   ArrowUpRight,
   Bell,
+  BookOpen,
   Boxes,
   Check,
   CheckCheck,
@@ -28,6 +29,7 @@ import {
   Circle,
   Command as CommandIcon,
   Compass,
+  Copy,
   Info,
   Keyboard,
   LifeBuoy,
@@ -203,12 +205,12 @@ export function Topbar() {
       return;
     }
     const url = buildDemoScenarioUrl(scenario.id);
-    if (typeof window !== "undefined") {
-      window.open(url, "_blank", "noopener,noreferrer");
+    if (typeof navigator !== "undefined" && navigator.clipboard) {
+      void navigator.clipboard.writeText(url);
     }
     toast({
-      title: `Launching ${scenario.surfaceLabel} — ${scenario.label}`,
-      description: `Opened in a new tab (${scenario.shortLabel}).`,
+      title: `Scenario link copied — ${scenario.label}`,
+      description: `${scenario.surfaceLabel} (${scenario.shortLabel}) link copied to clipboard.`,
     });
   };
 
@@ -517,7 +519,7 @@ export function Topbar() {
               </DropdownMenuLabel>
               {scenarioGroups.map((group) => (
                 <div key={group.surface} className="py-0.5">
-                  <p className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                  <p className="px-2 py-1 text-[11px] font-medium text-muted-foreground">
                     {group.heading}
                   </p>
                   {group.items.map((scenario) => {
@@ -535,7 +537,7 @@ export function Topbar() {
                           </p>
                         </div>
                         {isExternal ? (
-                          <ArrowUpRight className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                          <Copy className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                         ) : (
                           <Badge variant="secondary" className="mt-0.5 h-4 shrink-0 px-1 text-[9px]">
                             In-App
@@ -552,14 +554,14 @@ export function Topbar() {
                 className="gap-2 text-rose-600 focus:text-rose-600"
                 onClick={() => {
                   toast({
-                    title: "Resetting mock data…",
-                    description: "Clearing local state and restoring seeded platform fixtures.",
+                    title: "Resetting workspace…",
+                    description: "Clearing local changes and restoring default workspace state.",
                   });
                   resetPlatformMockData();
                 }}
               >
                 <RotateCcw className="h-3.5 w-3.5" />
-                Reset Mock Data (1-Click)
+                Reset Workspace State
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -824,6 +826,13 @@ export function Topbar() {
                   Help &amp; Resources
                 </DropdownMenuSubTrigger>
                 <DropdownMenuSubContent className="w-56">
+                  <DropdownMenuItem
+                    onClick={() => navigate("getting-started")}
+                    className="gap-2"
+                  >
+                    <BookOpen className="h-3.5 w-3.5" />
+                    Getting Started
+                  </DropdownMenuItem>
                   <DropdownMenuItem
                     onClick={() => navigate("platform-architecture")}
                     className="gap-2"

@@ -439,7 +439,7 @@ export function OperatorDirectoryPage() {
                   : flow.kind === "activate"
                     ? "Reactivation pending approval"
                     : "Operator update pending approval",
-              description: "Operator B must approve within 10 minutes — Approval Center.",
+              description: "A peer Super Admin must approve within 10 minutes in the Approval Center.",
             })
           }
         />

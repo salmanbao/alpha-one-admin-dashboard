@@ -132,7 +132,7 @@ export function PayoutCurrencyExposurePage() {
     <Page>
       <PageHeader
         title="Payout Currency Exposure"
-        description="Aggregate payout obligations by currency across all tenants. Per-currency totals only; no FX conversion. (R10 PF-08)"
+        description="Aggregate payout obligations by native currency across all tenants without synthetic FX conversion."
         icon={Globe}
         actions={
           <Button variant="outline" size="sm" onClick={handleExport} disabled={byCurrency.length === 0}>
@@ -242,15 +242,13 @@ export function PayoutCurrencyExposurePage() {
         </div>
 
         <div className="mt-4 rounded-lg border bg-muted/40 p-4 text-sm text-muted-foreground">
-          <p className="font-medium mb-1 flex items-center gap-1">
+          <p className="font-medium text-foreground mb-1 flex items-center gap-1">
             <AlertTriangle className="h-4 w-4" /> Methodology
           </p>
           <ul className="list-disc list-inside space-y-1">
-            <li>Currency exposure is shown per-currency; no FX conversion is performed.</li>
-            <li>Published methodology refuses FX conversion for honest demo reasons.</li>
-            <li>Amounts are in the payout's native currency as seeded (USD, GBP).</li>
-            <li>Multi-currency liability and funding-shortfall risk are unobservable without FX rates.</li>
-            <li>Supports PF-08: payout currency exposure view.</li>
+            <li>Currency exposure is reported in each payout&apos;s native settlement currency without synthetic FX conversion.</li>
+            <li>Cross-currency liquidity netting requires live treasury FX feeds configured in Settlement Integrations.</li>
+            <li>Click any currency row to inspect per-tenant exposure and open individual firm ledgers.</li>
           </ul>
         </div>
       </PageContent>

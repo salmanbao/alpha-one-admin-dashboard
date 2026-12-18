@@ -207,7 +207,7 @@ export function ProviderIncidentRunbookPage() {
     <Page>
       <PageHeader
         title="Provider Incident Runbook"
-        description="Rapid response workflow for provider outages affecting payouts (R10 PU-02)"
+        description="Rapid response workflow for payment provider outages affecting payouts."
         icon={ArrowRight}
       />
       <PageContent>
