@@ -130,7 +130,7 @@ export function MakerCheckerDiffViewer({
     <div className={cn("rounded-lg border bg-card/80 overflow-hidden", className)}>
       <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-muted/40 px-3 py-2">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-foreground">
+          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-foreground">
             <GitCompareArrows className="h-3.5 w-3.5 text-primary" />
             {title}
           </span>
@@ -207,11 +207,11 @@ export function MakerCheckerDiffViewer({
         <div className={cn("overflow-x-auto", compact ? "max-h-56 overflow-y-auto" : "")}>
           <table className="w-full border-collapse text-left text-xs">
             <thead>
-              <tr className="border-b bg-muted/20 text-[10px] uppercase tracking-wide text-muted-foreground">
-                <th className="px-3 py-1.5 font-semibold">Field</th>
-                <th className="px-3 py-1.5 font-semibold">Before (Current)</th>
-                <th className="px-3 py-1.5 font-semibold">After (Proposed)</th>
-                <th className="px-3 py-1.5 text-right font-semibold">Delta</th>
+              <tr className="border-b bg-muted/20 text-xs text-muted-foreground">
+                <th className="px-3 py-1.5 font-medium">Field</th>
+                <th className="px-3 py-1.5 font-medium">Before (Current)</th>
+                <th className="px-3 py-1.5 font-medium">After (Proposed)</th>
+                <th className="px-3 py-1.5 text-right font-medium">Delta</th>
               </tr>
             </thead>
             <tbody className="divide-y">
@@ -263,7 +263,7 @@ export function MakerCheckerDiffViewer({
                       <Badge
                         variant="outline"
                         className={cn(
-                          "h-4 px-1.5 text-[9px] uppercase",
+                          "h-4 px-1.5 text-[10px] capitalize",
                           row.status === "changed" &&
                             "border-amber-400/70 text-amber-700 dark:text-amber-300",
                           row.status === "added" &&
@@ -290,7 +290,7 @@ export function MakerCheckerDiffViewer({
           )}
         >
           <div className="p-2.5">
-            <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wide text-rose-700 dark:text-rose-400">
+            <p className="mb-1.5 text-xs font-medium text-rose-700 dark:text-rose-400">
               Before (Current JSON)
             </p>
             <pre className="overflow-x-auto whitespace-pre leading-relaxed">
@@ -311,7 +311,7 @@ export function MakerCheckerDiffViewer({
             </pre>
           </div>
           <div className="p-2.5">
-            <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-400">
+            <p className="mb-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-400">
               After (Proposed JSON)
             </p>
             <pre className="overflow-x-auto whitespace-pre leading-relaxed">

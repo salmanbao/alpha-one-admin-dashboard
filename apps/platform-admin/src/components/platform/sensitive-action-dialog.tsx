@@ -224,7 +224,7 @@ export function SensitiveActionDialog({
 
               <div className="space-y-3">
                 <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-3">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-destructive">
+                  <p className="text-xs font-medium text-destructive">
                     Impact
                   </p>
                   <ul className="mt-1.5 space-y-1 text-sm text-foreground">

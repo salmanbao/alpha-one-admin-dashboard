@@ -8,10 +8,12 @@ import {
   Lock,
   Play,
   Plus,
+  Search,
   Shield,
 } from "lucide-react";
 import { Page, PageContent, PageHeader, MetricCard } from "@/components/platform/page";
 import { StatusBadge } from "@/components/platform/status";
+import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -41,6 +43,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { usePlatform } from "@/lib/platform/platform-context";
+import { can } from "@/lib/platform/permission-engine";
 import { toast } from "@/hooks/use-toast";
 import {
   createDsarRequest,
@@ -52,8 +55,11 @@ import { evaluateDsarLegalHold } from "@/lib/platform/enterprise-fleet-logic";
 
 export function DsarLegalHoldPage() {
   const { user } = usePlatform();
+  const canManageDsar = can(["*", "platform.security.manage", "platform.audit.*"], user);
   const { dsarRequests } = useEnterpriseFleet();
 
+  const [searchQuery, setSearchQuery] = useState("");
+  const [queueFilter, setQueueFilter] = useState<"all" | "open" | "legal_hold" | "completed">("all");
   const [newDialogOpen, setNewDialogOpen] = useState(false);
   const [regulation, setRegulation] = useState<DsarRequest["regulation"]>("GDPR");
   const [requestType, setRequestType] = useState<DsarRequest["requestType"]>("erasure");
@@ -78,6 +84,28 @@ export function DsarLegalHoldPage() {
     ).length;
     return { open, legalHolds, completed };
   }, [dsarRequests]);
+
+  const filteredRequests = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return dsarRequests.filter((r) => {
+      const dec = evaluateDsarLegalHold({
+        requestId: r.id,
+        traderEmail: r.traderEmail,
+        lastPayoutYear: r.lastPayoutYear,
+        hasActiveDispute: r.hasActiveDispute,
+      });
+      if (queueFilter === "open" && r.status !== "intake" && r.status !== "verifying") return false;
+      if (queueFilter === "legal_hold" && !dec.mustPreserveAmlTaxLedger) return false;
+      if (queueFilter === "completed" && r.status !== "completed" && r.status !== "legal_hold_partial") return false;
+      if (!q) return true;
+      return (
+        r.id.toLowerCase().includes(q) ||
+        r.traderName.toLowerCase().includes(q) ||
+        r.traderEmail.toLowerCase().includes(q) ||
+        r.regulation.toLowerCase().includes(q)
+      );
+    });
+  }, [dsarRequests, searchQuery, queueFilter]);
 
   const handleLogRequest = () => {
     if (!traderName.trim() || !traderEmail.trim()) {
@@ -164,10 +192,16 @@ export function DsarLegalHoldPage() {
         description="Execute GDPR/CCPA access and deletion workflows across Trader Portal, Prop Admin, Postgres, S3 backups, Sumsub, and Klaviyo while automatically protecting mandatory 7-year AML/tax legal holds."
         icon={Shield}
         actions={
-          <Button size="sm" onClick={() => setNewDialogOpen(true)}>
-            <Plus className="mr-1.5 h-3.5 w-3.5" />
-            Log DSAR Request
-          </Button>
+          canManageDsar ? (
+            <Button size="sm" onClick={() => setNewDialogOpen(true)}>
+              <Plus className="mr-1.5 h-3.5 w-3.5" />
+              Log DSAR Request
+            </Button>
+          ) : (
+            <Badge variant="outline" className="text-xs font-normal text-muted-foreground">
+              Read-only review
+            </Badge>
+          )
         }
       />
 
@@ -179,6 +213,8 @@ export function DsarLegalHoldPage() {
             deltaLabel="Tracked against 30-day SLA"
             icon={Shield}
             tone={summary.open > 0 ? "warning" : "positive"}
+            onClick={() => setQueueFilter((f) => (f === "open" ? "all" : "open"))}
+            className={queueFilter === "open" ? "ring-1 ring-primary/40" : undefined}
           />
           <MetricCard
             label="AML/Tax Legal Holds"
@@ -186,6 +222,8 @@ export function DsarLegalHoldPage() {
             deltaLabel="7-year financial records locked"
             icon={Lock}
             tone="warning"
+            onClick={() => setQueueFilter((f) => (f === "legal_hold" ? "all" : "legal_hold"))}
+            className={queueFilter === "legal_hold" ? "ring-1 ring-primary/40" : undefined}
           />
           <MetricCard
             label="Completed & Certified"
@@ -193,27 +231,55 @@ export function DsarLegalHoldPage() {
             deltaLabel="Cryptographic proof issued"
             icon={FileCheck2}
             tone="positive"
+            onClick={() => setQueueFilter((f) => (f === "completed" ? "all" : "completed"))}
+            className={queueFilter === "completed" ? "ring-1 ring-primary/40" : undefined}
           />
           <MetricCard
             label="Downstream Connectors"
             value="4 Systems"
             deltaLabel="Klaviyo · Tickets · Sumsub · Ledger"
             icon={CheckCircle2}
+            onClick={() => setQueueFilter("all")}
+            className={queueFilter === "all" ? "ring-1 ring-primary/40" : undefined}
           />
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative min-w-[220px] flex-1">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search request ID, trader name, email, or regulation…"
+              className="pl-8"
+              aria-label="Search DSAR requests"
+            />
+          </div>
+          <Select value={queueFilter} onValueChange={(v) => setQueueFilter(v as typeof queueFilter)}>
+            <SelectTrigger className="w-[180px]" aria-label="Filter DSAR queue">
+              <SelectValue placeholder="All requests" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All requests</SelectItem>
+              <SelectItem value="open">Open queue</SelectItem>
+              <SelectItem value="legal_hold">AML/Tax legal holds</SelectItem>
+              <SelectItem value="completed">Completed &amp; certified</SelectItem>
+            </SelectContent>
+          </Select>
         </div>
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Data Subject Requests & Automated Legal Hold Matrix</CardTitle>
+            <CardTitle className="text-base">Data Subject Requests &amp; Automated Legal Hold Matrix</CardTitle>
             <CardDescription>
               Traders with funded payouts within the last 7 years or open chargeback disputes have their marketing PII anonymized while AML/KYC and W-8BEN/1099 ledgers remain immutably preserved.
             </CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="overflow-x-auto">
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Request & Data Subject</TableHead>
+                  <TableHead>Request &amp; Data Subject</TableHead>
                   <TableHead>Regulation / SLA</TableHead>
                   <TableHead>AML / Tax Hold Policy</TableHead>
                   <TableHead>Downstream Orchestration</TableHead>
@@ -222,7 +288,13 @@ export function DsarLegalHoldPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {dsarRequests.map((req) => {
+                {filteredRequests.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={6} className="py-8 text-center text-sm text-muted-foreground">
+                      No DSAR requests match the current filters.
+                    </TableCell>
+                  </TableRow>
+                ) : filteredRequests.map((req) => {
                   const dec = evaluateDsarLegalHold({
                     requestId: req.id,
                     traderEmail: req.traderEmail,
@@ -294,11 +366,13 @@ export function DsarLegalHoldPage() {
                             <Download className="mr-1.5 h-3.5 w-3.5" />
                             Proof Cert
                           </Button>
-                        ) : (
+                        ) : canManageDsar ? (
                           <Button size="sm" onClick={() => handleExecute(req)}>
                             <Play className="mr-1.5 h-3.5 w-3.5" />
                             Run Erasure
                           </Button>
+                        ) : (
+                          <span className="text-xs text-muted-foreground">Pending security officer</span>
                         )}
                       </TableCell>
                     </TableRow>

@@ -10,11 +10,13 @@
 
 import { useMemo, useState } from "react";
 import { usePlatform } from "@/lib/platform/platform-context";
+import { can } from "@/lib/platform/permission-engine";
 import { useTenants } from "@/lib/platform/tenant-store";
 import type { TenantContext } from "@/lib/platform/types";
 import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
 import { DataTable, type Column } from "@/components/platform/data-table";
 import { StatusBadge, formatCurrency } from "@/components/platform/status";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -71,6 +73,8 @@ const RENEWAL_META: Record<
 
 export function TenantContractsPage() {
   const { router, navigate, user } = usePlatform();
+  const canEditContracts = can(["*", "platform.tenants.write", "platform.billing.*"], user);
+  const canCreateTenant = can(["*", "platform.tenants.write"], user);
   const tenants = useTenants();
   const tenantFilterId = router.params.tenant || "";
 
@@ -126,6 +130,7 @@ export function TenantContractsPage() {
   }, [roster, tenantFilterId, planFilter, renewalFilter]);
 
   const openEditor = (t: TenantContext) => {
+    if (!canEditContracts) return;
     const eff = effectiveEntitlements(t);
     setEditing(t);
     setPlan(t.plan);
@@ -388,17 +393,31 @@ export function TenantContractsPage() {
       header: "",
       cell: (t) => (
         <div className="flex justify-end gap-1 whitespace-nowrap">
-          <Button
-            size="sm"
-            variant="outline"
-            className="h-7 px-2.5 text-xs whitespace-nowrap shrink-0"
-            onClick={(e) => {
-              e.stopPropagation();
-              openEditor(t);
-            }}
-          >
-            <Sliders className="h-3 w-3 mr-1" /> Edit terms
-          </Button>
+          {canEditContracts ? (
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-7 px-2.5 text-xs whitespace-nowrap shrink-0"
+              onClick={(e) => {
+                e.stopPropagation();
+                openEditor(t);
+              }}
+            >
+              <Sliders className="h-3 w-3 mr-1" /> Edit terms
+            </Button>
+          ) : (
+            <Button
+              size="sm"
+              variant="ghost"
+              className="h-7 px-2.5 text-xs whitespace-nowrap shrink-0"
+              onClick={(e) => {
+                e.stopPropagation();
+                navigate("tenant-detail", { id: t.id });
+              }}
+            >
+              Inspect
+            </Button>
+          )}
         </div>
       ),
     },
@@ -412,6 +431,11 @@ export function TenantContractsPage() {
         icon={FileSpreadsheet}
         actions={
           <div className="flex items-center gap-2">
+            {!canEditContracts ? (
+              <Badge variant="outline" className="text-xs font-normal text-muted-foreground">
+                Read-only view
+              </Badge>
+            ) : null}
             {tenantFilterId ? (
               <Button
                 variant="outline"
@@ -422,13 +446,15 @@ export function TenantContractsPage() {
                 Show all tenants
               </Button>
             ) : null}
-            <Button
-              size="sm"
-              className="whitespace-nowrap shrink-0"
-              onClick={() => navigate("create-tenant")}
-            >
-              <Plus className="h-3.5 w-3.5 mr-1" /> Provision firm
-            </Button>
+            {canCreateTenant ? (
+              <Button
+                size="sm"
+                className="whitespace-nowrap shrink-0"
+                onClick={() => navigate("create-tenant")}
+              >
+                <Plus className="h-3.5 w-3.5 mr-1" /> Provision firm
+              </Button>
+            ) : null}
           </div>
         }
       />

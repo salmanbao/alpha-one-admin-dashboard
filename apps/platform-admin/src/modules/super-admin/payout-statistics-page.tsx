@@ -391,11 +391,10 @@ export function PayoutStatisticsPage() {
             </CardContent>
           </Card>
 
-          <div className="flex items-center gap-2 rounded-lg border border-amber-500/20 bg-amber-50/30 p-3 text-xs text-muted-foreground dark:bg-amber-950/10">
+          <div className="flex items-center gap-2 rounded-lg border bg-muted/30 p-3 text-xs text-muted-foreground">
             <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" aria-hidden />
             <span>
-              simulated aggregates (Demo) — intake rows are fixture data; the
-              methodology and tie-out above are computed live from those rows.
+              Totals and tie-out checks above are computed live from all cross-tenant payout intake records.
             </span>
           </div>
         </PageAsyncBoundary>

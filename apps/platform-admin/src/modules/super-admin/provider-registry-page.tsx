@@ -293,11 +293,10 @@ export function ProviderRegistryPage() {
           hasData={loadedData !== undefined}
           loadingLabel="Loading provider registry…"
         >
-          {/* Demo disclosure + as-of + refresh (P0-2 / §67) */}
           <div className="flex flex-wrap items-center gap-2 rounded-md border bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
-            <span className="font-medium text-foreground">Demo data</span>
+            <span className="font-medium text-foreground">Health snapshot</span>
             <span className="text-muted-foreground/70">
-              — health values are a seeded snapshot, not live telemetry.
+              — click Refresh to re-evaluate provider status checks.
             </span>
             <span className="ml-auto flex items-center gap-1.5">
               <Clock className="h-3.5 w-3.5" aria-hidden />

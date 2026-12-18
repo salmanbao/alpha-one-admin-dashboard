@@ -26,6 +26,7 @@ import {
 } from "@/components/ui/sheet";
 import { DataTable, type Column } from "@/components/platform/data-table";
 import { StatusBadge } from "@/components/platform/status";
+import { usePlatform } from "@/lib/platform/platform-context";
 import { recordAudit } from "@/lib/platform/console-store";
 import { Shield, Eye, Clock, AlertTriangle, CheckCircle2, KeyRound, RotateCcw, GitBranch, AlertCircle, Download, Copy } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -55,6 +56,7 @@ const initialEntries: ModelAuditEntry[] = [
 ];
 
 export function ModelAuditLogPage() {
+  const { user } = usePlatform();
   const {
     data: entries = [],
     loading,
@@ -63,15 +65,22 @@ export function ModelAuditLogPage() {
   } = useAsyncMock(() => mockAsync(() => initialEntries, { delayMs: 320 }), []);
   const [search, setSearch] = useState("");
   const [modelFilter, setModelFilter] = useState("all");
+  const [statusFilter, setStatusFilter] = useState<"all" | ModelAuditEntry["status"]>("all");
   const [certOpen, setCertOpen] = useState(false);
   const [selectedEntry, setSelectedEntry] = useState<ModelAuditEntry | null>(null);
   const [verifiedAt, setVerifiedAt] = useState<string | null>(null);
 
   const models = Array.from(new Set(entries.map((e) => e.model)));
   const filtered = entries.filter((e) => {
-    const matchSearch = !search || e.model.toLowerCase().includes(search.toLowerCase()) || e.id.toLowerCase().includes(search.toLowerCase()) || e.details.toLowerCase().includes(search.toLowerCase());
+    const matchSearch =
+      !search ||
+      e.model.toLowerCase().includes(search.toLowerCase()) ||
+      e.id.toLowerCase().includes(search.toLowerCase()) ||
+      e.action.toLowerCase().includes(search.toLowerCase()) ||
+      e.details.toLowerCase().includes(search.toLowerCase());
     const matchModel = modelFilter === "all" || e.model === modelFilter;
-    return matchSearch && matchModel;
+    const matchStatus = statusFilter === "all" || e.status === statusFilter;
+    return matchSearch && matchModel && matchStatus;
   });
 
   const critical = entries.filter((e) => e.status === "critical").length;
@@ -111,7 +120,7 @@ export function ModelAuditLogPage() {
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
     recordAudit({
-      actor: "Console operator",
+      actor: user.name,
       action: "security.model_certificate_exported",
       target: "CERT-MODEL-WORM-2026-11",
       severity: "info",
@@ -124,7 +133,7 @@ export function ModelAuditLogPage() {
     const stamp = new Date().toISOString();
     setVerifiedAt(stamp);
     recordAudit({
-      actor: "Console operator",
+      actor: user.name,
       action: "security.model_chain_verified",
       target: merkleRoot,
       severity: "info",
@@ -165,10 +174,37 @@ export function ModelAuditLogPage() {
           loadingLabel="Loading model audit entries…"
         >
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <MetricCard label="Total Events" value={entries.length} icon={GitBranch} />
-          <MetricCard label="Successes" value={successes} icon={CheckCircle2} tone="positive" />
-          <MetricCard label="Warnings" value={warnings} icon={AlertTriangle} tone="warning" />
-          <MetricCard label="Critical" value={critical} icon={AlertCircle} tone="negative" />
+          <MetricCard
+            label="Total Events"
+            value={entries.length}
+            icon={GitBranch}
+            onClick={() => setStatusFilter("all")}
+            className={statusFilter === "all" ? "ring-1 ring-primary/40" : undefined}
+          />
+          <MetricCard
+            label="Successes"
+            value={successes}
+            icon={CheckCircle2}
+            tone="positive"
+            onClick={() => setStatusFilter((s) => (s === "success" ? "all" : "success"))}
+            className={statusFilter === "success" ? "ring-1 ring-primary/40" : undefined}
+          />
+          <MetricCard
+            label="Warnings"
+            value={warnings}
+            icon={AlertTriangle}
+            tone="warning"
+            onClick={() => setStatusFilter((s) => (s === "warning" ? "all" : "warning"))}
+            className={statusFilter === "warning" ? "ring-1 ring-primary/40" : undefined}
+          />
+          <MetricCard
+            label="Critical"
+            value={critical}
+            icon={AlertCircle}
+            tone="negative"
+            onClick={() => setStatusFilter((s) => (s === "critical" ? "all" : "critical"))}
+            className={statusFilter === "critical" ? "ring-1 ring-primary/40" : undefined}
+          />
         </div>
 
         <div className="rounded-lg border bg-muted/20 p-3 text-xs text-muted-foreground dark:bg-muted/10">
@@ -179,13 +215,23 @@ export function ModelAuditLogPage() {
         </div>
 
         <div className="space-y-3">
-          <div className="flex items-center gap-2">
-            <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search model, version, action…" className="flex-1" />
+          <div className="flex flex-wrap items-center gap-2">
+            <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search model, version, action, or details…" className="min-w-[200px] flex-1" />
             <Select value={modelFilter} onValueChange={(v) => setModelFilter(v)}>
-              <SelectTrigger className="w-[160px]"><SelectValue placeholder="All models" /></SelectTrigger>
+              <SelectTrigger className="w-[180px]" aria-label="Filter by model"><SelectValue placeholder="All models" /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All models</SelectItem>
                 {models.map((m) => <SelectItem key={m} value={m}>{m}</SelectItem>)}
+              </SelectContent>
+            </Select>
+            <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v as "all" | ModelAuditEntry["status"])}>
+              <SelectTrigger className="w-[140px]" aria-label="Filter by severity"><SelectValue placeholder="All severities" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All severities</SelectItem>
+                <SelectItem value="success">Success</SelectItem>
+                <SelectItem value="warning">Warning</SelectItem>
+                <SelectItem value="critical">Critical</SelectItem>
+                <SelectItem value="info">Info</SelectItem>
               </SelectContent>
             </Select>
           </div>
@@ -205,8 +251,6 @@ export function ModelAuditLogPage() {
               rowKey={(e) => e.id}
               onRowClick={(e) => setSelectedEntry(e)}
               pageSize={10}
-              searchableText={(e) => `${e.model} ${e.action} ${e.details}`}
-              searchPlaceholder="Search audit log…"
               emptyTitle="No entries"
               emptyDescription="Model audit events will appear here."
             />

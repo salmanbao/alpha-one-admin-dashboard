@@ -38,10 +38,10 @@ export function PermissionPicker({ catalog, selected, onToggle, disabled }: Perm
           <div key={group}>
             <div className="mb-1.5 flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                <h4 className="text-xs font-medium text-muted-foreground">
                   {group}
                 </h4>
-                <Badge variant="secondary" className="text-[9px]">
+                <Badge variant="secondary" className="text-[10px] tabular-nums">
                   {selectedInGroup}/{options.length}
                 </Badge>
               </div>

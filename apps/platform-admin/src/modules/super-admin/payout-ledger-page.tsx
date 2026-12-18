@@ -276,8 +276,7 @@ export function PayoutLedgerPage() {
 
         {Object.keys(totals.byCurrency).length > 1 && (
           <p className="-mt-4 mb-4 text-xs text-muted-foreground">
-            Amounts are reported per currency — no FX conversion is invented (same honesty rule as
-            the published payout methodology).
+            Totals are reported per native currency without synthetic FX conversion.
           </p>
         )}
 
@@ -358,7 +357,6 @@ export function PayoutLedgerPage() {
               rowKey={(e) => e.id}
               onRowClick={(e) => navigate("payout-detail", { payoutId: e.payoutId })}
               pageSize={25}
-              searchableText={(e) => `${e.reference} ${e.traderName} ${e.reason}`}
               emptyTitle="No ledger entries"
               emptyDescription="Entries appear when payouts are created, approved, held, executed, failed, retried, clawed back, or annotated."
             />
@@ -366,15 +364,15 @@ export function PayoutLedgerPage() {
         </Card>
 
         <div className="mt-4 rounded-lg border bg-muted/40 p-4 text-sm text-muted-foreground">
-          <p className="font-medium mb-1 flex items-center gap-1">
-            <ArrowRight className="h-4 w-4" /> What this ledger guarantees
+          <p className="font-medium text-foreground mb-1 flex items-center gap-1">
+            <ArrowRight className="h-4 w-4" /> Ledger guarantees
           </p>
           <ul className="list-disc list-inside space-y-1">
             <li>Append-only — entries are never edited or deleted, only added.</li>
-            <li>Every payout mutation (approve, hold, execute, fail, retry, clawback, reissue, evidence, note, beneficiary) writes a matching ledger row.</li>
-            <li>Signed amounts: positive for inflows (request, approve, execute, retry, reissue), negative for outflows (clawback, fail as reversal).</li>
-            <li>Per-currency totals — no FX conversion is invented; the honest methodology applies.</li>
-            <li>Reconciliation source for provider health (PS-04) and auditor evidence packs (PU-03).</li>
+            <li>Every payout state change (approve, hold, execute, fail, retry, clawback, reissue, evidence, note, or beneficiary update) writes a matching ledger row.</li>
+            <li>Signed amounts: positive for inflows (request, approve, execute, retry, reissue), negative for outflows (clawback and failure reversals).</li>
+            <li>Per-currency totals are tracked natively without synthetic FX conversion.</li>
+            <li>Primary reconciliation source for payment provider health checks and auditor evidence packs.</li>
           </ul>
         </div>
       </PageContent>

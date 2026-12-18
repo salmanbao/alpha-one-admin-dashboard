@@ -138,7 +138,7 @@ export function KeyboardShortcutsHelp() {
         <div className="space-y-4 py-2">
           {Object.entries(grouped).map(([group, shortcuts]) => (
             <div key={group}>
-              <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{group}</p>
+              <p className="mb-2 text-xs font-medium text-muted-foreground">{group}</p>
               <div className="space-y-1.5">
                 {shortcuts.map((s) => {
                   const Icon = s.icon;
@@ -162,7 +162,7 @@ export function KeyboardShortcutsHelp() {
           <ul className="mt-1 space-y-0.5">
             <li>• The command menu (⌘K) also supports fuzzy search across pages, tenants, and users.</li>
             <li>• Global search (/) searches across {resolveTermsInString("traders", tenant).toLowerCase()}, accounts, {resolveTermsInString("payouts", tenant).toLowerCase()}, and more.</li>
-            <li>• Switch tenants instantly from the top bar — the entire UI re-composes.</li>
+            <li>• Switch workspace scope from the top bar to jump straight into a firm or return to the platform view.</li>
           </ul>
         </div>
       </DialogContent>

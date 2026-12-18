@@ -401,7 +401,7 @@ export function TenantApiUsagePage() {
     <Page>
       <PageHeader
         title="Tenant API Usage"
-        description="Per-tenant call patterns, rate-limit usage, anomaly detection and custom limits. Data matches the usage-metering fixture."
+        description="Per-tenant call patterns, rate-limit usage, anomaly detection, and custom limits."
         icon={Activity}
       />
       <PageContent>

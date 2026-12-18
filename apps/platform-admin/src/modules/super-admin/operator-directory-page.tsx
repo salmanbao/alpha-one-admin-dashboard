@@ -334,7 +334,7 @@ export function OperatorDirectoryPage() {
               )}
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="op-mfa" className="text-xs">MFA status (S-02 — per operator, honest)</Label>
+              <Label htmlFor="op-mfa" className="text-xs">MFA status</Label>
               <Select value={editMfa} onValueChange={setEditMfa}>
                 <SelectTrigger id="op-mfa">
                   <SelectValue />

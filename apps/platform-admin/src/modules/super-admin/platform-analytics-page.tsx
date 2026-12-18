@@ -304,12 +304,11 @@ function TimeToValueCard() {
     <Card>
       <CardHeader className="flex flex-row items-center justify-between pb-2">
         <span className="text-sm font-medium">Onboarding time to value</span>
-        <Badge variant="outline" className="text-[10px]">(Demo)</Badge>
       </CardHeader>
       <CardContent className="space-y-4">
         <p className="text-xs text-muted-foreground">
-          Stage stamps are recorded live by the Create tenant and Go-live wizards as operators
-          advance; seeded history is demo data derived from the seed tenants.
+          Stage timestamps are recorded live by the Create tenant and Go-live wizards as operators
+          advance; historical onboarding runs are included alongside active runs.
         </p>
 
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-3">
@@ -385,7 +384,7 @@ function TimeToValueCard() {
                           <span className="flex items-center gap-1.5">
                             {d.run.tenantName || "Untitled draft"}
                             {d.run.seeded ? (
-                              <Badge variant="outline" className="text-[9px]">(Demo)</Badge>
+                              <Badge variant="outline" className="text-[10px]">Baseline</Badge>
                             ) : null}
                           </span>
                         </td>

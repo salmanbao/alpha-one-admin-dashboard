@@ -18,8 +18,10 @@ import {
 } from "@/components/ui/sheet";
 import { DataTable, type Column } from "@/components/platform/data-table";
 import { StatusBadge } from "@/components/platform/status";
+import { usePlatform } from "@/lib/platform/platform-context";
+import { can } from "@/lib/platform/permission-engine";
 import { recordAudit } from "@/lib/platform/console-store";
-import { Activity, Clock, RefreshCw, AlertTriangle, CheckCircle2, XCircle, Server } from "lucide-react";
+import { Activity, RefreshCw, AlertTriangle, CheckCircle2, XCircle, Server } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "@/hooks/use-toast";
 
@@ -64,6 +66,8 @@ function loadOverrides(): Record<string, Partial<BridgeSyncEntry>> {
 }
 
 export function BridgeSyncLogPage() {
+  const { user } = usePlatform();
+  const canRetryBridge = can(["*", "platform.tenants.write", "platform.incidents.*"], user);
   const {
     data: baseEntries = [],
     loading,
@@ -72,6 +76,7 @@ export function BridgeSyncLogPage() {
   } = useAsyncMock(() => mockAsync(() => initialEntries, { delayMs: 320 }), []);
   const [search, setSearch] = useState("");
   const [bridgeFilter, setBridgeFilter] = useState("all");
+  const [statusFilter, setStatusFilter] = useState<"all" | BridgeSyncEntry["status"]>("all");
   const [statusOverrides, setStatusOverrides] = useState<Record<string, Partial<BridgeSyncEntry>>>(loadOverrides);
   const [selectedEntry, setSelectedEntry] = useState<BridgeSyncEntry | null>(null);
 
@@ -90,9 +95,15 @@ export function BridgeSyncLogPage() {
 
   const bridges = Array.from(new Set(entries.map((e) => e.bridge)));
   const filtered = entries.filter((e) => {
-    const matchSearch = !search || e.bridge.toLowerCase().includes(search.toLowerCase()) || e.id.toLowerCase().includes(search.toLowerCase()) || (e.error && e.error.toLowerCase().includes(search.toLowerCase()));
+    const matchSearch =
+      !search ||
+      e.bridge.toLowerCase().includes(search.toLowerCase()) ||
+      e.id.toLowerCase().includes(search.toLowerCase()) ||
+      e.source.toLowerCase().includes(search.toLowerCase()) ||
+      (e.error && e.error.toLowerCase().includes(search.toLowerCase()));
     const matchBridge = bridgeFilter === "all" || e.bridge === bridgeFilter;
-    return matchSearch && matchBridge;
+    const matchStatus = statusFilter === "all" || e.status === statusFilter;
+    return matchSearch && matchBridge && matchStatus;
   });
 
   const successes = entries.filter((e) => e.status === "success").length;
@@ -120,7 +131,7 @@ export function BridgeSyncLogPage() {
     }
     setStatusOverrides(nextOverrides);
     recordAudit({
-      actor: "Console operator",
+      actor: user.name,
       action: "bridge.sync_retry",
       target: targets.map((t) => t.id).join(","),
       severity: "info",
@@ -176,14 +187,20 @@ export function BridgeSyncLogPage() {
         description="Real-time bridge synchronization, replay, retry, and failover events with record counts and hashes."
         icon={Activity}
         actions={
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={failed === 0 && entries.every((e) => e.status !== "pending")}
-            onClick={() => retryEntries(entries.filter((e) => e.status === "failed" || e.status === "pending"))}
-          >
-            <RefreshCw className="mr-1 h-4 w-4" /> Retry Failed
-          </Button>
+          canRetryBridge ? (
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={failed === 0 && entries.every((e) => e.status !== "pending")}
+              onClick={() => retryEntries(entries.filter((e) => e.status === "failed" || e.status === "pending"))}
+            >
+              <RefreshCw className="mr-1 h-4 w-4" /> Retry Failed
+            </Button>
+          ) : (
+            <Badge variant="outline" className="text-xs font-normal text-muted-foreground">
+              Read-only view
+            </Badge>
+          )
         }
       />
       <PageContent>
@@ -195,10 +212,37 @@ export function BridgeSyncLogPage() {
           loadingLabel="Loading bridge sync log…"
         >
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <MetricCard label="Total Events" value={entries.length} icon={Server} />
-          <MetricCard label="Successes" value={successes} icon={CheckCircle2} tone="positive" />
-          <MetricCard label="In Progress" value={inProgress} icon={RefreshCw} tone="warning" />
-          <MetricCard label="Failed" value={failed} icon={XCircle} tone="negative" />
+          <MetricCard
+            label="Total Events"
+            value={entries.length}
+            icon={Server}
+            onClick={() => setStatusFilter("all")}
+            className={statusFilter === "all" ? "ring-1 ring-primary/40" : undefined}
+          />
+          <MetricCard
+            label="Successes"
+            value={successes}
+            icon={CheckCircle2}
+            tone="positive"
+            onClick={() => setStatusFilter((s) => (s === "success" ? "all" : "success"))}
+            className={statusFilter === "success" ? "ring-1 ring-primary/40" : undefined}
+          />
+          <MetricCard
+            label="In Progress"
+            value={inProgress}
+            icon={RefreshCw}
+            tone="warning"
+            onClick={() => setStatusFilter((s) => (s === "in_progress" ? "all" : "in_progress"))}
+            className={statusFilter === "in_progress" ? "ring-1 ring-primary/40" : undefined}
+          />
+          <MetricCard
+            label="Failed"
+            value={failed}
+            icon={XCircle}
+            tone="negative"
+            onClick={() => setStatusFilter((s) => (s === "failed" ? "all" : "failed"))}
+            className={statusFilter === "failed" ? "ring-1 ring-primary/40" : undefined}
+          />
         </div>
 
         <div className="rounded-lg border bg-muted/20 p-3 text-xs text-muted-foreground dark:bg-muted/10">
@@ -209,13 +253,23 @@ export function BridgeSyncLogPage() {
         </div>
 
         <div className="space-y-3">
-          <div className="flex items-center gap-2">
-            <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search bridge, error…" className="flex-1" />
+          <div className="flex flex-wrap items-center gap-2">
+            <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search bridge, source, ID, or error…" className="min-w-[200px] flex-1" />
             <Select value={bridgeFilter} onValueChange={(v) => setBridgeFilter(v)}>
-              <SelectTrigger className="w-[160px]"><SelectValue placeholder="All bridges" /></SelectTrigger>
+              <SelectTrigger className="w-[160px]" aria-label="Filter by bridge"><SelectValue placeholder="All bridges" /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All bridges</SelectItem>
                 {bridges.map((b) => <SelectItem key={b} value={b}>{b}</SelectItem>)}
+              </SelectContent>
+            </Select>
+            <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v as "all" | BridgeSyncEntry["status"])}>
+              <SelectTrigger className="w-[140px]" aria-label="Filter by status"><SelectValue placeholder="All statuses" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All statuses</SelectItem>
+                <SelectItem value="success">Success</SelectItem>
+                <SelectItem value="in_progress">In Progress</SelectItem>
+                <SelectItem value="pending">Pending</SelectItem>
+                <SelectItem value="failed">Failed</SelectItem>
               </SelectContent>
             </Select>
           </div>
@@ -235,8 +289,6 @@ export function BridgeSyncLogPage() {
               rowKey={(e) => e.id}
               onRowClick={(e) => setSelectedEntry(e)}
               pageSize={10}
-              searchableText={(e) => `${e.bridge} ${e.direction} ${e.source} ${e.error ?? ""}`}
-              searchPlaceholder="Search sync log…"
               emptyTitle="No entries"
               emptyDescription="Bridge sync events will appear here."
             />
@@ -320,17 +372,19 @@ export function BridgeSyncLogPage() {
                   <p className="mt-1">{selectedEntry.error}</p>
                 </div>
               ) : null}
-              <SheetFooter className="pt-2">
-                <Button
-                  size="sm"
-                  onClick={() => {
-                    retryEntries([selectedEntry]);
-                    setSelectedEntry(null);
-                  }}
-                >
-                  <RefreshCw className="mr-1 h-3.5 w-3.5" /> Replay Sync
-                </Button>
-              </SheetFooter>
+              {canRetryBridge ? (
+                <SheetFooter className="pt-2">
+                  <Button
+                    size="sm"
+                    onClick={() => {
+                      retryEntries([selectedEntry]);
+                      setSelectedEntry(null);
+                    }}
+                  >
+                    <RefreshCw className="mr-1 h-3.5 w-3.5" /> Replay Sync
+                  </Button>
+                </SheetFooter>
+              ) : null}
             </div>
           ) : null}
         </SheetContent>

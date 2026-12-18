@@ -707,8 +707,7 @@ export function PayoutOperationsPage() {
                     </ol>
                   ) : (
                     <p className="text-xs text-muted-foreground">
-                      No recorded transitions yet — the row is in its seeded state. Any action you
-                      take below starts the trail.
+                      No recorded transitions yet. Any action taken below starts the audit trail.
                     </p>
                   )}
                 </div>

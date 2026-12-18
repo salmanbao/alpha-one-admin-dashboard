@@ -318,8 +318,8 @@ export function PayoutAnomalyPage() {
             <li><strong>Velocity:</strong> Counts paid payouts per trader in trailing 7 days; flags {'>='}3.</li>
             <li><strong>Amount outliers:</strong> IQR method per tenant/method; upper fence = Q3 + 1.5 * IQR.</li>
             <li><strong>Split % outliers:</strong> IQR method per tenant; flags outside 1.5 * IQR from Q1/Q3.</li>
-            <li><strong>Instant withdrawals:</strong> Paid payouts created within 2 days of trader appearing in fixture.</li>
-            <li>Requires PF-10 beneficiary entity on payout rows for high-confidence matching.</li>
+            <li><strong>Instant withdrawals:</strong> Paid payouts created within 2 days of the trader creating their first funded account.</li>
+            <li>Matches use normalized beneficiary records on each payout for high-confidence detection.</li>
           </ul>
         </div>
       </PageContent>

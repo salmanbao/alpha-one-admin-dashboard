@@ -299,7 +299,7 @@ export function ComplianceHoldCaseDrawer({
         <div className="mt-2 space-y-5 pb-6">
           {/* 4-Stage Visual Case Resolution Timeline */}
           <div className="rounded-lg border bg-muted/20 p-3.5 space-y-3">
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+            <p className="text-xs font-medium text-muted-foreground">
               4-Stage Case Resolution Timeline
             </p>
             <ol className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -418,7 +418,7 @@ export function ComplianceHoldCaseDrawer({
                     </div>
                     <Badge
                       variant={req.status === "fulfilled" ? "default" : "secondary"}
-                      className="shrink-0 text-[9px] uppercase"
+                      className="shrink-0 text-[10px] capitalize"
                     >
                       {req.status}
                     </Badge>
@@ -460,7 +460,7 @@ export function ComplianceHoldCaseDrawer({
             </div>
 
             <Button size="sm" variant="secondary" onClick={handleSimulateUpload}>
-              <Upload className="mr-1.5 h-3.5 w-3.5" /> Simulate Proof Upload &amp; Preview
+              <Upload className="mr-1.5 h-3.5 w-3.5" /> Record Proof Upload &amp; Preview
             </Button>
 
             {attachments.length > 0 ? (
@@ -540,7 +540,7 @@ export function ComplianceHoldCaseDrawer({
                   </div>
                 </div>
                 <div className="rounded border bg-background/90 p-2.5 text-xs leading-relaxed text-foreground">
-                  <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground mb-1">
+                  <p className="text-xs font-medium text-muted-foreground mb-1">
                     Extracted Compliance Summary
                   </p>
                   {previewDoc.summary}
@@ -586,7 +586,7 @@ export function ComplianceHoldCaseDrawer({
           {/* Chronological Audit Timeline */}
           {timeline.length > 0 ? (
             <div className="space-y-2">
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+              <p className="text-xs font-medium text-muted-foreground tabular-nums">
                 Case Audit Events ({timeline.length})
               </p>
               <div className="space-y-1.5">

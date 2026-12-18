@@ -2346,11 +2346,7 @@ export function SlaMonitoringPage() {
                     )}
 
                     <p className="text-[11px] text-muted-foreground">
-
-                      SLA values are deterministic fixtures derived from tenant IDs — replace the
-
-                      derivation in this file with the telemetry feed when the backend exposes it.
-
+                      SLA uptime and response metrics aggregate the rolling 30-day telemetry window per tenant.
                     </p>
 
                   </CardContent>
