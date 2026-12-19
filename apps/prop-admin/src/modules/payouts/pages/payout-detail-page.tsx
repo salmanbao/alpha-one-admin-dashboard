@@ -357,7 +357,7 @@ export function PayoutDetailPage() {
     return (
       <div className="rounded-xl border border-dashed p-8 text-center space-y-3">
         <p className="text-sm font-semibold">Payout not found</p>
-        <p className="text-xs text-muted-foreground">No payout matching reference {reference || "—"} exists for {tenant.branding.name}.</p>
+        <p className="text-xs text-muted-foreground">No payout matching reference {reference || "—"} exists for {runtime.tenant?.branding.name ?? "this firm"}.</p>
         <button
           type="button"
           className="whitespace-nowrap rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground"
