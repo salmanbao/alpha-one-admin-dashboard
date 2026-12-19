@@ -353,8 +353,7 @@ export function Topbar() {
     if (!supportEnabled) {
       toast({
         title: "Support module not enabled",
-        description:
-          "This tenant doesn't have the Support module enabled. Contact your firm administrator.",
+        description: `${tenant.branding.name} doesn't have the Support module enabled. Contact your firm administrator.`,
         variant: "destructive",
       });
       return;
@@ -446,7 +445,7 @@ export function Topbar() {
                   variant="outline"
                   size="sm"
                   className="h-8 w-auto min-w-0 max-w-[155px] shrink justify-between gap-1.5 border-border/70 bg-card/80 px-2.5 text-xs font-medium shadow-none hover:bg-card sm:max-w-[220px] sm:gap-2"
-                  aria-label={`Active tenant ${tenantLabel} — switch tenant`}
+                  aria-label={`Active firm workspace ${tenantLabel} — switch firm`}
                 >
                   <span className="flex min-w-0 items-center gap-2">
                     <span
@@ -461,7 +460,7 @@ export function Topbar() {
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start" className="w-64">
                 <DropdownMenuLabel className="text-xs font-medium text-muted-foreground">
-                  Switch tenant
+                  Switch firm workspace
                 </DropdownMenuLabel>
                 {availableTenants.map((t) => (
                   <DropdownMenuItem
@@ -827,6 +826,7 @@ export function Topbar() {
                               : Server;
                     const viewMatch = moduleRegistry
                       .getAll()
+                      .filter((m) => m.manifest.id !== "stitch")
                       .flatMap((m) =>
                         (m.routes ?? []).map((r) => ({
                           viewId: r.viewId,
@@ -836,9 +836,10 @@ export function Topbar() {
                       )
                       .find((r) => r.viewId === n.actionHref);
                     const moduleEnabled =
-                      !viewMatch?.moduleId || enabledModuleIds.has(viewMatch.moduleId);
+                      !!viewMatch && enabledModuleIds.has(viewMatch.moduleId);
                     const hasRoutePerm =
-                      !viewMatch?.permission || hasPermission(user, viewMatch.permission);
+                      !!viewMatch &&
+                      (!viewMatch.permission || hasPermission(user, viewMatch.permission));
                     const dest = moduleEnabled && hasRoutePerm ? n.actionHref : "notifications";
 
                     return (
@@ -1025,7 +1026,7 @@ export function Topbar() {
                   {canManageSettings ? (
                     <DropdownMenuItem onClick={openSetupWizard} className="gap-2">
                       <Sparkles className="h-3.5 w-3.5" />
-                      Tenant Setup Wizard
+                      Firm Setup Wizard
                     </DropdownMenuItem>
                   ) : null}
                   <DropdownMenuItem
@@ -1078,7 +1079,13 @@ export function Topbar() {
                       return (
                         <DropdownMenuItem
                           key={u.id}
-                          onClick={() => switchUser(u)}
+                          onClick={() => {
+                            switchUser(u);
+                            toast({
+                              title: `Active role: ${profile.label}`,
+                              description: `Signed in as ${u.name}. Navigation and queues updated for this role.`,
+                            });
+                          }}
                           className="flex flex-col items-start gap-0.5 py-1.5"
                         >
                           <span className="flex w-full items-center gap-2">

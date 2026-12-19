@@ -357,10 +357,10 @@ export function PayoutDetailPage() {
     return (
       <div className="rounded-xl border border-dashed p-8 text-center space-y-3">
         <p className="text-sm font-semibold">Payout not found</p>
-        <p className="text-xs text-muted-foreground">No payout matching reference {reference || "—"} exists in this tenant.</p>
+        <p className="text-xs text-muted-foreground">No payout matching reference {reference || "—"} exists for {tenant.branding.name}.</p>
         <button
           type="button"
-          className="rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground"
+          className="whitespace-nowrap rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground"
           onClick={() => navigate("payouts")}
         >
           Back to Payouts
@@ -726,8 +726,8 @@ export function PayoutDetailPage() {
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-bold uppercase tracking-wide">{s.title}</span>
-                      <span className="font-mono text-[11px] text-muted-foreground">{s.ts}</span>
+                      <span className="font-semibold text-foreground">{s.title}</span>
+                      <span className="font-mono text-[11px] tabular-nums text-muted-foreground">{s.ts}</span>
                     </div>
                     <p className="mt-1 text-muted-foreground">{s.desc}</p>
                   </div>

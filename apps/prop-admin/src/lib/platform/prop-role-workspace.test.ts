@@ -478,4 +478,133 @@ test("getRepresentativeRolePersonas excludes non-prop-admin accounts and dedupli
   assert.equal(personas.every((u) => u.application === "prop-admin"), true);
 });
 
+test("getTradingRoleCapabilities strictly gates audit, trader writes, exports, account writes, and position interventions per role", async () => {
+  const mod = await import("./prop-role-workspace");
 
+  const admin = mod.getTradingRoleCapabilities(makeUser("prop-admin", ["*"]));
+  assert.equal(admin.canReadAudit, true);
+  assert.equal(admin.canManageInfra, true);
+  assert.equal(admin.canManageTraders, true);
+  assert.equal(admin.canMessageTraders, true);
+  assert.equal(admin.canImportTraders, true);
+  assert.equal(admin.canExportTraders, true);
+  assert.equal(admin.canImpersonateTrader, true);
+  assert.equal(admin.canWriteAccounts, true);
+  assert.equal(admin.canIntervenePositions, true);
+
+  const risk = mod.getTradingRoleCapabilities(
+    makeUser("risk-manager", ["risk.read", "risk.configure", "trader.read", "trader.export", "account.read"]),
+  );
+  assert.equal(risk.canReadAudit, false);
+  assert.equal(risk.canManageInfra, true);
+  assert.equal(risk.canManageTraders, false);
+  assert.equal(risk.canImportTraders, false);
+  assert.equal(risk.canExportTraders, true);
+  assert.equal(risk.canImpersonateTrader, false);
+  assert.equal(risk.canWriteAccounts, false);
+  assert.equal(risk.canIntervenePositions, true);
+  assert.equal(risk.canNotifyTraderFromPosition, true);
+
+  const finance = mod.getTradingRoleCapabilities(
+    makeUser("finance-manager", ["payout.read", "payout.approve", "trader.read", "trader.export", "account.read"]),
+  );
+  assert.equal(finance.canReadAudit, false);
+  assert.equal(finance.canManageInfra, false);
+  assert.equal(finance.canManageTraders, false);
+  assert.equal(finance.canMessageTraders, false);
+  assert.equal(finance.canExportTraders, true);
+  assert.equal(finance.canWriteAccounts, false);
+  assert.equal(finance.canIntervenePositions, false);
+  assert.equal(finance.canNotifyTraderFromPosition, false);
+
+  const marketing = mod.getTradingRoleCapabilities(
+    makeUser("marketing-manager", ["marketing.read", "affiliate.read", "trader.read", "trader.export"]),
+  );
+  assert.equal(marketing.canInspectAccounts, false);
+  assert.equal(marketing.canManageInfra, false);
+  assert.equal(marketing.canManageTraders, false);
+  assert.equal(marketing.canExportTraders, true);
+  assert.equal(marketing.canIntervenePositions, false);
+
+  const support = mod.getTradingRoleCapabilities(
+    makeUser("support-agent", ["support.read", "support.configure", "trader.read", "account.read"]),
+  );
+  assert.equal(support.canReadAudit, false);
+  assert.equal(support.canManageInfra, false);
+  assert.equal(support.canManageTraders, false);
+  assert.equal(support.canMessageTraders, true);
+  assert.equal(support.canImportTraders, false);
+  assert.equal(support.canExportTraders, false);
+  assert.equal(support.canExportAccounts, false);
+  assert.equal(support.canImpersonateTrader, false);
+  assert.equal(support.canWriteAccounts, false);
+  assert.equal(support.canIntervenePositions, false);
+  assert.equal(support.canNotifyTraderFromPosition, true);
+});
+
+test("getRiskRoleCapabilities restricts risk case mutations and breach resolution strictly to risk.configure", async () => {
+  const mod = await import("./prop-role-workspace");
+
+  const admin = mod.getRiskRoleCapabilities(makeUser("prop-admin", ["*"]));
+  assert.equal(admin.canConfigureRisk, true);
+  assert.equal(admin.canManageRiskCases, true);
+  assert.equal(admin.canResolveBreaches, true);
+  assert.equal(admin.canInspectTraders, true);
+
+  const risk = mod.getRiskRoleCapabilities(
+    makeUser("risk-manager", ["risk.read", "risk.configure", "breach.read", "trader.read"]),
+  );
+  assert.equal(risk.canConfigureRisk, true);
+  assert.equal(risk.canManageRiskCases, true);
+  assert.equal(risk.canResolveBreaches, true);
+
+  const readOnlyObserver = mod.getRiskRoleCapabilities(
+    makeUser("support-agent", ["breach.read", "trader.read"]),
+  );
+  assert.equal(readOnlyObserver.canConfigureRisk, false);
+  assert.equal(readOnlyObserver.canManageRiskCases, false);
+  assert.equal(readOnlyObserver.canResolveBreaches, false);
+  assert.equal(readOnlyObserver.canInspectTraders, true);
+
+  const finance = mod.getRiskRoleCapabilities(
+    makeUser("finance-manager", ["payout.read", "payout.approve"]),
+  );
+  assert.equal(finance.canManageRiskCases, false);
+  assert.equal(finance.canInspectTraders, false);
+});
+
+test("getSupportRoleCapabilities gates ticket mutations, macros, appeals handoff, and knowledge base writes", async () => {
+  const mod = await import("./prop-role-workspace");
+
+  const admin = mod.getSupportRoleCapabilities(makeUser("prop-admin", ["*"]));
+  assert.equal(admin.canCreateTicket, true);
+  assert.equal(admin.canManageTickets, true);
+  assert.equal(admin.canManageMacros, true);
+  assert.equal(admin.canEscalateToAppeal, true);
+  assert.equal(admin.canManageKnowledgeBase, true);
+
+  const support = mod.getSupportRoleCapabilities(
+    makeUser("support-agent", ["support.read", "support.configure", "trader.read"]),
+  );
+  assert.equal(support.canCreateTicket, true);
+  assert.equal(support.canManageTickets, true);
+  assert.equal(support.canManageMacros, true);
+  assert.equal(support.canEscalateToAppeal, true);
+  assert.equal(support.canManageKnowledgeBase, true);
+
+  const readOnlySupport = mod.getSupportRoleCapabilities(
+    makeUser("finance-manager", ["support.read"]),
+  );
+  assert.equal(readOnlySupport.canCreateTicket, true);
+  assert.equal(readOnlySupport.canManageTickets, false);
+  assert.equal(readOnlySupport.canManageMacros, false);
+  assert.equal(readOnlySupport.canEscalateToAppeal, false);
+  assert.equal(readOnlySupport.canManageKnowledgeBase, false);
+
+  const marketing = mod.getSupportRoleCapabilities(
+    makeUser("marketing-manager", ["marketing.read"]),
+  );
+  assert.equal(marketing.canCreateTicket, false);
+  assert.equal(marketing.canManageTickets, false);
+  assert.equal(marketing.canManageKnowledgeBase, false);
+});

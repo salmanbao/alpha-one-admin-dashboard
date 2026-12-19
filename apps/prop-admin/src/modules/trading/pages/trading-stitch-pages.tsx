@@ -22,6 +22,7 @@ import {
 } from "@pfaas/platform-core";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { hasPermission } from "@/lib/platform/permission-engine";
+import { getTradingRoleCapabilities } from "@/lib/platform/prop-role-workspace";
 import { DemoDataStamp } from "@/components/platform/demo-data";
 import { makeTermResolver, plural } from "@/lib/platform/terminology";
 import {
@@ -114,26 +115,22 @@ export function TradingOverviewStitchPage() {
   const openKpiDrill = (title: string, rows: { login: string; trader: string; status: string; statusTone: StitchTone; passDay: string }[]) =>
     setKpiSheet({ title, rows: rows.slice(0, 12) });
 
-  const canManageInfra =
-    hasPermission(runtime.user, "settings.manage") ||
-    hasPermission(runtime.user, "risk.read");
-  const canInspectPositions = hasPermission(runtime.user, "account.read");
-  const canBulkAccountOps = hasPermission(runtime.user, "account.write");
+  const caps = getTradingRoleCapabilities(runtime.user);
 
   const executionShortcuts: Array<{ label: string; icon: string; viewId: string }> = [
-    ...(canManageInfra
+    ...(caps.canManageInfra
       ? [
           { label: "Server Catalog & A/B Routing", icon: "dns", viewId: "server-catalog" },
           { label: "Bridge Sync Log", icon: "sync", viewId: "bridge-sync-log" },
         ]
       : []),
-    ...(canInspectPositions
+    ...(caps.canInspectAccounts
       ? [{ label: "Live Position Inspector", icon: "candlestick_chart", viewId: "position-detail-live" }]
       : []),
-    ...(canBulkAccountOps
+    ...(caps.canWriteAccounts
       ? [{ label: "Bulk Account Ops", icon: "layers", viewId: "bulk-account-operations" }]
       : []),
-    ...(canInspectPositions
+    ...(caps.canInspectAccounts
       ? [{ label: "Closed Positions", icon: "history", viewId: "closed-positions" }]
       : []),
   ];
@@ -265,14 +262,14 @@ export function TradingOverviewStitchPage() {
               <div className="flex flex-col">
                 <span className="text-xs font-medium text-ink-variant">Max Drawdown (30d)</span>
                 <div className="mt-1 flex items-baseline gap-2">
-                  <span className="font-serif text-base font-bold text-ink">1.82%</span>
-                  <StitchPill tone="positive">Low Risk</StitchPill>
+                  <span className="font-serif text-base font-bold tabular-nums text-ink">1.82%</span>
+                  <span className="text-xs font-semibold text-tp">Low risk</span>
                 </div>
               </div>
               <div className="flex flex-col">
                 <span className="text-xs font-medium text-ink-variant">Average Margin Level</span>
                 <div className="mt-1 flex items-baseline gap-2">
-                  <span className="font-serif text-base font-bold text-ink">412.6%</span>
+                  <span className="font-serif text-base font-bold tabular-nums text-ink">412.6%</span>
                   <span className="text-xs text-ink-variant">Coverage ratio</span>
                 </div>
               </div>
@@ -281,7 +278,7 @@ export function TradingOverviewStitchPage() {
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <StitchCard>
-              <StitchCardHeader icon="shield" title="Book Exposure Balance" right={<span className="text-xs font-semibold text-tp">A-Book 78%</span>} />
+              <StitchCardHeader icon="shield" title="Book Exposure Balance" right={<span className="text-xs font-semibold tabular-nums text-tp">A-Book 78%</span>} />
               <p className="text-xs leading-relaxed text-ink-variant">
                 Institutional STP coverage is routing smoothly with zero backpressures across FX and Commodity liquidity hubs.
               </p>
@@ -289,22 +286,21 @@ export function TradingOverviewStitchPage() {
                 <div className="h-full bg-tp" style={{ width: "78%" }} />
                 <div className="h-full bg-tt-container" style={{ width: "22%" }} />
               </div>
-              <div className="mt-2 flex items-center justify-between text-[11px] font-medium text-ink-variant">
+              <div className="mt-2 flex items-center justify-between text-[11px] font-medium tabular-nums text-ink-variant">
                 <span>A-Book: Direct STP ({formatMoney(totalEquity * 0.78, currency)})</span>
                 <span>B-Book: Internalized ({formatMoney(totalEquity * 0.22, currency)})</span>
               </div>
             </StitchCard>
             <StitchCard>
-              <StitchCardHeader icon="speed" title="Execution Latency" right={<span className="text-xs font-bold text-ink">14.2 ms avg</span>} />
+              <StitchCardHeader icon="speed" title="Execution Latency" right={<span className="text-xs font-bold tabular-nums text-ink">14.2 ms avg</span>} />
               <p className="text-xs leading-relaxed text-ink-variant">
                 LD4 Equinix and NY4 cross-connects performing within nominal SLA thresholds. Zero slippage incidents reported.
               </p>
-              <div className="mt-4 flex items-center gap-4 pt-1">
+              <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 pt-1">
                 {["London: 6ms", "New York: 22ms", "Tokyo: 68ms"].map((l) => (
-                  <div key={l} className="flex items-center gap-1.5 text-xs font-semibold text-ink">
-                    <span className="h-2 w-2 rounded-full bg-tp" />
+                  <span key={l} className="text-xs font-semibold tabular-nums text-ink">
                     {l}
-                  </div>
+                  </span>
                 ))}
               </div>
             </StitchCard>
@@ -313,23 +309,29 @@ export function TradingOverviewStitchPage() {
 
         <aside className="flex flex-col gap-6 lg:col-span-4">
           <StitchCard className="p-6">
-            <div className="flex items-center justify-between pb-5">
-              <div className="flex items-center gap-2.5">
+            <div className="flex items-center justify-between gap-2 pb-5">
+              <div className="flex items-baseline gap-2">
                 <h2 className="font-serif text-lg font-bold text-ink">Recent Activity</h2>
-                <span className="rounded-full bg-sfc-high px-2 py-0.5 text-xs font-bold text-ink">6 events</span>
+                <span className="text-xs font-medium tabular-nums text-ink-variant">6 events</span>
               </div>
-              <button className="text-xs font-bold text-tp transition-colors hover:text-tp/80" onClick={() => navigate("audit-user-events")}>
-                View Audit Log
-              </button>
+              {caps.canReadAudit ? (
+                <button
+                  type="button"
+                  className="whitespace-nowrap text-xs font-bold text-tp transition-colors hover:text-tp/80"
+                  onClick={() => navigate("audit-user-events")}
+                >
+                  View Audit Log
+                </button>
+              ) : null}
             </div>
             <StitchTimeline
               items={[
-                { dotClass: "bg-tp", title: "Deposit Confirmed", time: "2m ago", body: <>Alex Morgan (ACC-8921) deposited <strong className="text-ink">$25,000</strong> via Wire.</>, meta: <><span className="rounded bg-sfc px-1.5 py-0.5 text-[10px] font-semibold text-ink-variant">Cleared</span><span className="text-[10px] text-ink-variant">Treasury Vault A</span></> },
-                { dotClass: "bg-tsc", title: "High Leverage Position", time: "14m ago", body: <>Liam Vance (ACC-4410) opened <strong className="text-ink">15.0 lots EUR/USD</strong> on MT5.</>, meta: <><span className="rounded bg-tsc-container px-1.5 py-0.5 text-[10px] font-semibold text-tsc">1:200 Lev</span><span className="text-[10px] text-ink-variant">Risk Monitor Notified</span></> },
-                { dotClass: "bg-tt", title: "Stop-Out Triggered", time: "38m ago", body: <>Account <strong className="text-ink">ACC-1902</strong> hit 50% margin stop level on DXTrade.</>, meta: <><span className="rounded bg-tt-fixed px-1.5 py-0.5 text-[10px] font-semibold text-tt-fixed-variant">Liquidation</span><span className="text-[10px] text-ink-variant">Auto-Closed 2 Orders</span></> },
-                { dotClass: "bg-ink-muted", title: "New MT5 Account", time: "1h ago", body: <>Sarah Chen registered a new live hedging sub-account (ACC-9940).</>, meta: <span className="rounded bg-sfc px-1.5 py-0.5 text-[10px] font-semibold text-ink-variant">Hedging Desk</span> },
-                { dotClass: "bg-tp", title: "Withdrawal Approved", time: "2h ago", body: <>David K. (ACC-7714) payout of <strong className="text-ink">$8,200</strong> processed via SEPA.</>, meta: <span className="rounded bg-sfc px-1.5 py-0.5 text-[10px] font-semibold text-ink-variant">2FA Confirmed</span> },
-                { icon: <span className="flex h-6 w-6 items-center justify-center rounded-full bg-tp-fixed"><StitchPill tone="positive" icon="verified" > </StitchPill></span>, title: "KYC Verification Complete", time: "3h ago", body: <>Trader <strong className="text-ink">Elena Rostova</strong> upgraded to Tier 2 trading limits ($100k+).</>, meta: <span className="rounded bg-tp-fixed px-1.5 py-0.5 text-[10px] font-bold text-tp-fixed-variant">Tier 2 Approved</span> },
+                { dotClass: "bg-tp", title: "Deposit Confirmed", time: "2m ago", body: <>Alex Morgan (ACC-8921) deposited <strong className="tabular-nums text-ink">$25,000</strong> via Wire.</>, meta: <span className="text-[11px] text-ink-variant">Cleared · Treasury Vault A</span> },
+                { dotClass: "bg-tsc", title: "High Leverage Position", time: "14m ago", body: <>Liam Vance (ACC-4410) opened <strong className="tabular-nums text-ink">15.0 lots EUR/USD</strong> on MT5.</>, meta: <span className="text-[11px] text-ink-variant">1:200 Lev · Risk Monitor Notified</span> },
+                { dotClass: "bg-tt", title: "Stop-Out Triggered", time: "38m ago", body: <>Account <strong className="text-ink">ACC-1902</strong> hit 50% margin stop level on DXTrade.</>, meta: <span className="text-[11px] font-medium text-tt-fixed-variant">Liquidation · Auto-Closed 2 Orders</span> },
+                { dotClass: "bg-ink-muted", title: "New MT5 Account", time: "1h ago", body: <>Sarah Chen registered a new live hedging sub-account (ACC-9940).</>, meta: <span className="text-[11px] text-ink-variant">Hedging Desk</span> },
+                { dotClass: "bg-tp", title: "Withdrawal Approved", time: "2h ago", body: <>David K. (ACC-7714) payout of <strong className="tabular-nums text-ink">$8,200</strong> processed via SEPA.</>, meta: <span className="text-[11px] text-ink-variant">2FA Confirmed</span> },
+                { dotClass: "bg-tp", title: "KYC Verification Complete", time: "3h ago", body: <>Trader <strong className="text-ink">Elena Rostova</strong> upgraded to Tier 2 trading limits ($100k+).</>, meta: <span className="text-[11px] font-semibold text-tp">Tier 2 Approved</span> },
               ]}
             />
           </StitchCard>
@@ -341,12 +343,9 @@ export function TradingOverviewStitchPage() {
                 { name: "DXTrade Cloud", up: "100% Uptime" },
                 { name: "FIX API Liquidity Bridge", up: "0 Dropped Packets" },
               ].map((s) => (
-                <div key={s.name} className="flex items-center justify-between text-xs">
-                  <span className="flex items-center gap-2 font-medium text-ink">
-                    <span className="h-2 w-2 rounded-full bg-tp" />
-                    {s.name}
-                  </span>
-                  <span className="font-semibold text-ink">{s.up}</span>
+                <div key={s.name} className="flex items-center justify-between gap-2 text-xs">
+                  <span className="font-medium text-ink">{s.name}</span>
+                  <span className="font-semibold tabular-nums text-tp">{s.up}</span>
                 </div>
               ))}
             </div>
@@ -632,40 +631,39 @@ export function TradersStitchPage() {
   const activeCount =
     (statusFilter !== "all" ? 1 : 0) + (phaseFilter !== "all" ? 1 : 0) + (countryFilter !== "all" ? 1 : 0);
 
-  const canImportTraders =
-    hasPermission(runtime.user, "settings.manage") ||
-    hasPermission(runtime.user, "trader.update");
-  const canExportTraders = hasPermission(runtime.user, "trader.export");
+  const caps = getTradingRoleCapabilities(runtime.user);
+  const canBulkAct = caps.canMessageTraders || caps.canExportTraders || caps.canManageTraders;
 
   return (
     <div className="flex flex-col gap-6">
       <StitchPageHeader
         icon="badge"
         title={plural(term("trader"))}
-        subtitle={`${traders.length.toLocaleString()} ${plural(term("trader")).toLowerCase()} in this firm.`}
+        subtitle={`${traders.length.toLocaleString()} ${plural(term("trader")).toLowerCase()} at ${tenant.branding.name}.`}
         actions={
           <>
-            {canImportTraders ? (
+            {caps.canImportTraders ? (
               <StitchButton
                 variant="surface"
                 icon="upload_file"
+                className="whitespace-nowrap"
                 onClick={() => navigate("tenant-migration-center")}
               >
                 Import {plural(term("trader"))}
               </StitchButton>
             ) : null}
-            {canExportTraders ? (
-              <StitchButton variant="surface" icon="download" onClick={handleExportAll}>
+            {caps.canExportTraders ? (
+              <StitchButton variant="surface" icon="download" className="whitespace-nowrap" onClick={handleExportAll}>
                 Export
               </StitchButton>
             ) : null}
             <div className="relative">
-              <StitchButton variant="surface" icon="view_column" onClick={() => setColumnsOpen((o) => !o)}>
+              <StitchButton variant="surface" icon="view_column" className="whitespace-nowrap" onClick={() => setColumnsOpen((o) => !o)}>
                 Columns
               </StitchButton>
               {columnsOpen ? (
                 <div className="absolute right-0 top-10 z-40 w-44 rounded-xl bg-sfc-lowest p-2 shadow-xl ring-1 ring-sfc-high">
-                  <p className="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-ink-variant">Visible Columns</p>
+                  <p className="px-2 py-1 text-xs font-semibold text-ink-variant">Visible Columns</p>
                   {[
                     ["country", "Country"],
                     ["status", "Status"],
@@ -683,15 +681,16 @@ export function TradersStitchPage() {
                 </div>
               ) : null}
             </div>
-            <StitchButton variant="primary" icon="person_add" onClick={() => setAddOpen(true)}>
-              Add {term("account")}
-            </StitchButton>
+            {caps.canManageTraders ? (
+              <StitchButton variant="primary" icon="person_add" className="whitespace-nowrap" onClick={() => setAddOpen(true)}>
+                Add {term("trader")}
+              </StitchButton>
+            ) : null}
           </>
         }
       />
 
-      {/* Saved views (R2-W3-05) — real persistence replaces the old
-          "Save View" button that only toasted without saving anything. */}
+      {/* Saved views (R2-W3-05) */}
       <SavedViewsBar
         views={views}
         currentFilters={traderFilters}
@@ -700,7 +699,7 @@ export function TradersStitchPage() {
           saveView(name, filters);
           toast({
             title: "View saved",
-            description: `“${name}” persists to localStorage — it survives a reload.`,
+            description: `“${name}” has been saved to your view presets.`,
           });
         }}
         onDelete={deleteView}
@@ -740,38 +739,58 @@ export function TradersStitchPage() {
             </StitchButton>
           ) : null}
         </div>
-        <span className="text-xs text-ink-variant" aria-live="polite">
+        <span className="text-xs tabular-nums text-ink-variant" aria-live="polite">
           {filtered.length} of {traders.length} shown
         </span>
       </div>
 
-      {/* Bulk actions (R2-W3-05) — shared bar + shared selection state */}
-      <BulkActionsBar count={selection.count} total={filtered.length} onClear={selection.clear}>
-        <StitchButton variant="surface" icon="mail" onClick={() => setBulkEmailOpen(true)}>Email Selected</StitchButton>
-        <StitchButton variant="surface" icon="download" onClick={exportSelected}>Export Selected</StitchButton>
-        <StitchButton variant="destructive" icon="pause_circle" onClick={() => setBulkSuspendOpen(true)}>Suspend Selected</StitchButton>
-      </BulkActionsBar>
+      {/* Bulk actions — strictly scoped to operator permissions */}
+      {canBulkAct ? (
+        <BulkActionsBar count={selection.count} total={filtered.length} onClear={selection.clear}>
+          {caps.canMessageTraders ? (
+            <StitchButton variant="surface" icon="mail" className="whitespace-nowrap" onClick={() => setBulkEmailOpen(true)}>
+              Email Selected
+            </StitchButton>
+          ) : null}
+          {caps.canExportTraders ? (
+            <StitchButton variant="surface" icon="download" className="whitespace-nowrap" onClick={exportSelected}>
+              Export Selected
+            </StitchButton>
+          ) : null}
+          {caps.canManageTraders ? (
+            <StitchButton variant="destructive" icon="pause_circle" className="whitespace-nowrap" onClick={() => setBulkSuspendOpen(true)}>
+              Suspend Selected
+            </StitchButton>
+          ) : null}
+        </BulkActionsBar>
+      ) : null}
 
       {/* Table */}
       <StitchCard className="p-0">
         {filtered.length === 0 ? (
           <StitchEmpty
             icon={traders.length === 0 ? "group_off" : "filter_alt_off"}
-            title={traders.length === 0 ? `No ${plural(term("account")).toLowerCase()} yet` : "No results match your filters"}
+            title={traders.length === 0 ? `No ${plural(term("trader")).toLowerCase()} yet` : "No results match your filters"}
             body={
               traders.length === 0
-                ? `When ${plural(term("account")).toLowerCase()} join this tenant, they will appear here with status, phase and performance.`
+                ? `When ${plural(term("trader")).toLowerCase()} join ${tenant.branding.name}, they will appear here with status, phase and performance.`
                 : "Try clearing a filter or adjusting your search to see more results."
             }
             action={
-              <div className="flex flex-wrap items-center justify-center gap-2">
-                <StitchButton variant="surface" icon="upload_file" onClick={() => navigate("tenant-migration-center")}>
-                  Import Traders
-                </StitchButton>
-                <StitchButton variant="primary" onClick={() => setAddOpen(true)}>
-                  Add {term("account")}
-                </StitchButton>
-              </div>
+              caps.canImportTraders || caps.canManageTraders ? (
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  {caps.canImportTraders ? (
+                    <StitchButton variant="surface" icon="upload_file" onClick={() => navigate("tenant-migration-center")}>
+                      Import {plural(term("trader"))}
+                    </StitchButton>
+                  ) : null}
+                  {caps.canManageTraders ? (
+                    <StitchButton variant="primary" onClick={() => setAddOpen(true)}>
+                      Add {term("trader")}
+                    </StitchButton>
+                  ) : null}
+                </div>
+              ) : undefined
             }
           />
         ) : (
@@ -781,29 +800,33 @@ export function TradersStitchPage() {
             rows={filtered}
             pageSize={10}
             columns={[
+              ...(canBulkAct
+                ? [
+                    {
+                      header: (
+                        <Checkbox
+                          aria-label="Select all traders"
+                          checked={selection.isAllSelected(filteredIds)}
+                          onCheckedChange={() => selection.toggleAll(filteredIds)}
+                          className="border-ink-variant/40"
+                          onClick={(e: React.MouseEvent) => e.stopPropagation()}
+                        />
+                      ),
+                      cell: (t: Trader) => (
+                        <Checkbox
+                          aria-label={`Select ${t.name}`}
+                          checked={selection.isSelected(t.id)}
+                          onCheckedChange={() => selection.toggle(t.id)}
+                          className="border-ink-variant/40"
+                          onClick={(e: React.MouseEvent) => e.stopPropagation()}
+                        />
+                      ),
+                      className: "w-10",
+                    },
+                  ]
+                : []),
               {
-                header: (
-                  <Checkbox
-                    aria-label="Select all traders"
-                    checked={selection.isAllSelected(filteredIds)}
-                    onCheckedChange={() => selection.toggleAll(filteredIds)}
-                    className="border-ink-variant/40"
-                    onClick={(e: React.MouseEvent) => e.stopPropagation()}
-                  />
-                ),
-                cell: (t) => (
-                  <Checkbox
-                    aria-label={`Select ${t.name}`}
-                    checked={selection.isSelected(t.id)}
-                    onCheckedChange={() => selection.toggle(t.id)}
-                    className="border-ink-variant/40"
-                    onClick={(e: React.MouseEvent) => e.stopPropagation()}
-                  />
-                ),
-                className: "w-10",
-              },
-              {
-                header: term("account"),
+                header: term("trader"),
                 cell: (t) => (
                   <div className="flex items-center gap-2">
                     <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-tp/15 text-[10px] font-bold text-tp">
@@ -819,13 +842,13 @@ export function TradersStitchPage() {
               ...(visibleCols.has("country") ? [{ header: "Country", cell: (t: Trader) => <span className="text-xs font-medium text-ink-variant">{t.country}</span> }] : []),
               ...(visibleCols.has("status") ? [{ header: "Status", cell: (t: Trader) => <StitchStateBadge state={effectiveTraderStatus(t)} tone={statusTone(effectiveTraderStatus(t))} meaning={`${effectiveTraderStatus(t)} trader`} /> }] : []),
               ...(visibleCols.has("phase") ? [{ header: "Phase", cell: (t: Trader) => <span className="text-xs font-medium capitalize text-ink-variant">{(t.challengePhase ?? "none").replace("-", " ")}</span> }] : []),
-              ...(visibleCols.has("trades") ? [{ header: "Trades", cell: (t: Trader) => t.trades, numeric: true }] : []),
-              ...(visibleCols.has("winRate") ? [{ header: "Win %", cell: (t: Trader) => `${t.winRate}%`, numeric: true }] : []),
-              ...(visibleCols.has("equity") ? [{ header: "Equity", cell: (t: Trader) => formatMoney(t.equity, currency), numeric: true }] : []),
+              ...(visibleCols.has("trades") ? [{ header: "Trades", cell: (t: Trader) => <span className="tabular-nums">{t.trades}</span>, numeric: true }] : []),
+              ...(visibleCols.has("winRate") ? [{ header: "Win %", cell: (t: Trader) => <span className="tabular-nums">{t.winRate}%</span>, numeric: true }] : []),
+              ...(visibleCols.has("equity") ? [{ header: "Equity", cell: (t: Trader) => <span className="tabular-nums">{formatMoney(t.equity, currency)}</span>, numeric: true }] : []),
               ...(visibleCols.has("totalPnl") ? [{
                 header: "Total P&L",
                 cell: (t: Trader) => (
-                  <span className={cn("font-semibold", t.totalPnl >= 0 ? "text-tp" : "text-terr")}>
+                  <span className={cn("font-semibold tabular-nums", t.totalPnl >= 0 ? "text-tp" : "text-terr")}>
                     {t.totalPnl >= 0 ? "+" : ""}
                     {formatMoney(t.totalPnl, currency)}
                   </span>
@@ -834,7 +857,19 @@ export function TradersStitchPage() {
               }] : []),
               {
                 header: "",
-                cell: (t) => <TraderRowMenu trader={t} onSuspend={() => setSuspendTarget(t)} onReactivate={() => setReactivateTarget(t)} onReset={() => setResetTarget(t)} onMessage={() => setMessageTarget(t)} onImpersonate={() => setImpersonateTarget(t)} />,
+                cell: (t) => (
+                  <TraderRowMenu
+                    trader={t}
+                    canManage={caps.canManageTraders}
+                    canMessage={caps.canMessageTraders}
+                    canImpersonate={caps.canImpersonateTrader}
+                    onSuspend={() => setSuspendTarget(t)}
+                    onReactivate={() => setReactivateTarget(t)}
+                    onReset={() => setResetTarget(t)}
+                    onMessage={() => setMessageTarget(t)}
+                    onImpersonate={() => setImpersonateTarget(t)}
+                  />
+                ),
                 className: "w-10",
               },
             ]}
@@ -858,7 +893,7 @@ export function TradersStitchPage() {
       <AddTraderSheet
         open={addOpen}
         onOpenChange={setAddOpen}
-        termLabel={term("account")}
+        termLabel={term("trader")}
         onCreate={(newTrader) => {
           setAddedTraders((prev) => [{ ...newTrader, tenantId: tid }, ...prev]);
           recordAudit({ action: "trader.create", entity: "trader", entityId: newTrader.id, summary: `Created ${newTrader.name} (${newTrader.email})`, module: "trading" });
@@ -868,7 +903,7 @@ export function TradersStitchPage() {
         open={!!suspendTarget}
         onOpenChange={(o) => !o && setSuspendTarget(null)}
         icon="pause_circle"
-        title={`Suspend ${suspendTarget?.name ?? "account"}?`}
+        title={`Suspend ${suspendTarget?.name ?? "trader"}?`}
         body="All trading will halt immediately. Open positions will remain open. This is reversible from the trader profile."
         confirmLabel="Suspend Trader"
         onConfirm={() => {
@@ -913,7 +948,7 @@ export function TradersStitchPage() {
           selection.selectedIds.forEach((id) => applyTraderStatus(id, "suspended"));
           toast({
             title: "Traders suspended",
-            description: `${selection.count} accounts suspended — persisted, the status survives a reload.`,
+            description: `${selection.count} trader accounts suspended and logged in the audit trail.`,
           });
           selection.clear();
         }}
@@ -961,8 +996,21 @@ export function TradersStitchPage() {
 }
 
 /* Per-row kebab menu (traders_directory) */
-function TraderRowMenu({ trader, onSuspend, onReactivate, onReset, onMessage, onImpersonate }: {
+function TraderRowMenu({
+  trader,
+  canManage,
+  canMessage,
+  canImpersonate,
+  onSuspend,
+  onReactivate,
+  onReset,
+  onMessage,
+  onImpersonate,
+}: {
   trader: Trader;
+  canManage: boolean;
+  canMessage: boolean;
+  canImpersonate: boolean;
   onSuspend: () => void;
   onReactivate: () => void;
   onReset: () => void;
@@ -977,22 +1025,26 @@ function TraderRowMenu({ trader, onSuspend, onReactivate, onReset, onMessage, on
     document.addEventListener("mousedown", h);
     return () => document.removeEventListener("mousedown", h);
   }, []);
-  // PRD §4.8.1/§4.8.2 — Suspend and Reactivate are the same status toggle
-  // seen from both ends: suspended/breached traders offer Reactivate.
   const status = effectiveTraderStatus(trader);
   const suspended = status === "suspended" || status === "breached";
   const items: { label: string; icon: string; action: () => void; danger?: boolean }[] = [
-    // Overlay pattern: profile opens on top of the directory.
     { label: "View Profile", icon: "person", action: () => openPanel("trader-detail", { id: trader.id }) },
-    // New-tab pattern: same profile in a fresh browser tab.
     { label: "Open in New Tab", icon: "open_in_new", action: () => openViewInNewTab("trader-detail", { id: trader.id }) },
-    { label: "Edit Trader", icon: "edit", action: () => openPanel("trader-detail", { id: trader.id }) },
-    { label: "Reset Password", icon: "lock_reset", action: onReset },
-    { label: "Message Trader", icon: "mail", action: onMessage },
-    { label: "Impersonate", icon: "swap_horiz", action: onImpersonate, danger: true },
-    suspended
-      ? { label: "Reactivate", icon: "play_circle", action: onReactivate }
-      : { label: "Suspend", icon: "pause_circle", action: onSuspend, danger: true },
+    ...(canManage
+      ? [
+          { label: "Edit Trader", icon: "edit", action: () => openPanel("trader-detail", { id: trader.id }) },
+          { label: "Reset Password", icon: "lock_reset", action: onReset },
+        ]
+      : []),
+    ...(canMessage ? [{ label: "Message Trader", icon: "mail", action: onMessage }] : []),
+    ...(canImpersonate ? [{ label: "View as Trader", icon: "swap_horiz", action: onImpersonate, danger: true }] : []),
+    ...(canManage
+      ? [
+          suspended
+            ? { label: "Reactivate", icon: "play_circle", action: onReactivate }
+            : { label: "Suspend", icon: "pause_circle", action: onSuspend, danger: true },
+        ]
+      : []),
   ];
   return (
     <div ref={ref} className="relative" onClick={(e) => e.stopPropagation()}>
@@ -1313,35 +1365,45 @@ export function AccountsStitchPage() {
       return n;
     });
 
+  const caps = getTradingRoleCapabilities(runtime.user);
+  const canBulkAct = caps.canWriteAccounts || caps.canExportAccounts;
+
   return (
     <div className="flex flex-col gap-6">
       <StitchPageHeader
         icon="account_balance_wallet"
         title="Trader Accounts"
-        subtitle="MT5 / MT4 / DXTrade accounts for this trader tenant."
+        subtitle={`MT5 / MT4 / DXTrade accounts at ${tenant.branding.name}.`}
         actions={
           <>
-            <StitchButton
-              variant="surface"
-              icon="download"
-              onClick={() => exportToCsv(
-                filtered,
-                [
-                  { key: "login", header: "Login", value: (a) => a.login },
-                  { key: "traderName", header: "Trader", value: (a) => a.traderName },
-                  { key: "platform", header: "Platform", value: (a) => a.platform },
-                  { key: "type", header: "Type", value: (a) => a.type },
-                  { key: "phase", header: "Phase", value: (a) => a.phase },
-                  { key: "balance", header: "Balance", value: (a) => a.balance },
-                  { key: "equity", header: "Equity", value: (a) => a.equity },
-                  { key: "status", header: "Status", value: (a) => a.status },
-                ],
-                `accounts-${Date.now()}.csv`,
-              )}
-            >
-              Export
-            </StitchButton>
-            <StitchButton variant="primary" icon="add" onClick={() => navigate("trading-add-account")}>Add Account</StitchButton>
+            {caps.canExportAccounts ? (
+              <StitchButton
+                variant="surface"
+                icon="download"
+                className="whitespace-nowrap"
+                onClick={() => exportToCsv(
+                  filtered,
+                  [
+                    { key: "login", header: "Login", value: (a) => a.login },
+                    { key: "traderName", header: "Trader", value: (a) => a.traderName },
+                    { key: "platform", header: "Platform", value: (a) => a.platform },
+                    { key: "type", header: "Type", value: (a) => a.type },
+                    { key: "phase", header: "Phase", value: (a) => a.phase },
+                    { key: "balance", header: "Balance", value: (a) => a.balance },
+                    { key: "equity", header: "Equity", value: (a) => a.equity },
+                    { key: "status", header: "Status", value: (a) => a.status },
+                  ],
+                  `accounts-${Date.now()}.csv`,
+                )}
+              >
+                Export
+              </StitchButton>
+            ) : null}
+            {caps.canWriteAccounts ? (
+              <StitchButton variant="primary" icon="add" className="whitespace-nowrap" onClick={() => navigate("trading-add-account")}>
+                Add Account
+              </StitchButton>
+            ) : null}
           </>
         }
       />
@@ -1356,49 +1418,59 @@ export function AccountsStitchPage() {
             <StitchButton variant="ghost" icon="restart_alt" onClick={() => { setStatusFilter("all"); setPlatformFilter("all"); setPhaseFilter("all"); setQuery(""); }}>Clear all</StitchButton>
           ) : null}
         </div>
-        <span className="text-xs text-ink-variant" aria-live="polite">{filtered.length} of {accounts.length} shown</span>
+        <span className="text-xs tabular-nums text-ink-variant" aria-live="polite">{filtered.length} of {accounts.length} shown</span>
       </div>
 
-      {selected.size > 0 ? (
+      {canBulkAct && selected.size > 0 ? (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-tp-fixed/60 px-4 py-2.5 text-xs font-semibold text-tp-fixed-variant shadow-sm">
-          <span>{selected.size} selected</span>
-          <div className="flex gap-2">
-            <StitchButton
-              variant="surface"
-              icon="sync"
-              onClick={() => {
-                recordAudit({
-                  action: "accounts.bulk_sync",
-                  entity: "trading-account",
-                  entityId: `${selected.size}-accounts`,
-                  summary: `Queued bridge equity & position sync for ${selected.size} account(s).`,
-                  module: "trading",
-                });
-                toast({ title: "Bridge sync queued", description: `${selected.size} accounts synced.` });
-                setSelected(new Set());
-              }}
-            >
-              Sync Selected
-            </StitchButton>
-            <StitchButton
-              variant="surface"
-              icon="download"
-              onClick={() => exportToCsv(
-                filtered.filter((a) => selected.has(a.id)),
-                [
-                  { key: "login", header: "Login", value: (a) => a.login },
-                  { key: "traderName", header: "Trader", value: (a) => a.traderName },
-                  { key: "platform", header: "Platform", value: (a) => a.platform },
-                  { key: "balance", header: "Balance", value: (a) => a.balance },
-                  { key: "equity", header: "Equity", value: (a) => a.equity },
-                  { key: "status", header: "Status", value: (a) => a.status },
-                ],
-                `accounts-selected-${Date.now()}.csv`,
-              )}
-            >
-              Export Selected
-            </StitchButton>
-            <StitchButton variant="destructive" icon="block" onClick={() => setBulkBlockOpen(true)}>Block Selected</StitchButton>
+          <span className="tabular-nums">{selected.size} selected</span>
+          <div className="flex flex-wrap gap-2">
+            {caps.canWriteAccounts ? (
+              <StitchButton
+                variant="surface"
+                icon="sync"
+                className="whitespace-nowrap"
+                onClick={() => {
+                  recordAudit({
+                    action: "accounts.bulk_sync",
+                    entity: "trading-account",
+                    entityId: `${selected.size}-accounts`,
+                    summary: `Queued bridge equity & position sync for ${selected.size} account(s).`,
+                    module: "trading",
+                  });
+                  toast({ title: "Bridge sync queued", description: `${selected.size} accounts synced.` });
+                  setSelected(new Set());
+                }}
+              >
+                Sync Selected
+              </StitchButton>
+            ) : null}
+            {caps.canExportAccounts ? (
+              <StitchButton
+                variant="surface"
+                icon="download"
+                className="whitespace-nowrap"
+                onClick={() => exportToCsv(
+                  filtered.filter((a) => selected.has(a.id)),
+                  [
+                    { key: "login", header: "Login", value: (a) => a.login },
+                    { key: "traderName", header: "Trader", value: (a) => a.traderName },
+                    { key: "platform", header: "Platform", value: (a) => a.platform },
+                    { key: "balance", header: "Balance", value: (a) => a.balance },
+                    { key: "equity", header: "Equity", value: (a) => a.equity },
+                    { key: "status", header: "Status", value: (a) => a.status },
+                  ],
+                  `accounts-selected-${Date.now()}.csv`,
+                )}
+              >
+                Export Selected
+              </StitchButton>
+            ) : null}
+            {caps.canWriteAccounts ? (
+              <StitchButton variant="destructive" icon="block" className="whitespace-nowrap" onClick={() => setBulkBlockOpen(true)}>
+                Block Selected
+              </StitchButton>
+            ) : null}
           </div>
         </div>
       ) : null}
@@ -1409,7 +1481,11 @@ export function AccountsStitchPage() {
             icon={accounts.length === 0 ? "wallet" : "filter_alt_off"}
             title={accounts.length === 0 ? "No accounts yet" : "No results match your filters"}
             body={accounts.length === 0 ? "Provisioned trading accounts appear here with live balance, equity and bridge state." : "Try clearing a filter or adjusting your search."}
-            action={<StitchButton variant="primary" onClick={() => navigate("trading-add-account")}>Add Account</StitchButton>}
+            action={
+              caps.canWriteAccounts ? (
+                <StitchButton variant="primary" onClick={() => navigate("trading-add-account")}>Add Account</StitchButton>
+              ) : undefined
+            }
           />
         ) : (
           <StitchTable
@@ -1430,26 +1506,29 @@ export function AccountsStitchPage() {
                   </button>
                 ),
               },
-              { header: "Platform", cell: (a) => <StitchPill tone="muted">{a.platform}</StitchPill> },
-              { header: "Type", cell: (a) => <StitchPill tone="info">{a.type}</StitchPill> },
-              { header: "Phase", cell: (a) => <StitchPill tone="muted">{a.phase}</StitchPill> },
-              { header: "Balance", cell: (a) => formatMoney(a.balance, currency), numeric: true },
-              { header: "Equity", cell: (a) => formatMoney(a.equity, currency), numeric: true },
+              { header: "Platform", cell: (a) => <span className="text-xs font-medium text-ink">{a.platform}</span> },
+              { header: "Type", cell: (a) => <span className="text-xs capitalize text-ink-variant">{a.type}</span> },
+              { header: "Phase", cell: (a) => <span className="text-xs capitalize text-ink-variant">{a.phase.replace("-", " ")}</span> },
+              { header: "Balance", cell: (a) => <span className="tabular-nums">{formatMoney(a.balance, currency)}</span>, numeric: true },
+              { header: "Equity", cell: (a) => <span className="tabular-nums">{formatMoney(a.equity, currency)}</span>, numeric: true },
               { header: "Status", cell: (a) => <StitchStateBadge state={a.status} tone={statusTone(a.status)} /> },
               {
                 header: "",
                 cell: (a) => (
                   <div className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
-                    <StitchButton
-                      variant="outline"
-                      icon="tune"
-                      className="h-7 px-2 text-[11px]"
-                      onClick={() => setInterveneTarget(a)}
-                    >
-                      Intervene
-                    </StitchButton>
+                    {caps.canWriteAccounts ? (
+                      <StitchButton
+                        variant="outline"
+                        icon="tune"
+                        className="h-7 whitespace-nowrap px-2 text-[11px]"
+                        onClick={() => setInterveneTarget(a)}
+                      >
+                        Intervene
+                      </StitchButton>
+                    ) : null}
                     <AccountRowMenu
                       account={a}
+                      canWriteAccounts={caps.canWriteAccounts}
                       onIntervene={() => setInterveneTarget(a)}
                       onBlock={() => setBlockTarget(a)}
                       onReset={() => setResetTarget(a)}
@@ -1457,7 +1536,7 @@ export function AccountsStitchPage() {
                     />
                   </div>
                 ),
-                className: "w-32",
+                className: caps.canWriteAccounts ? "w-32" : "w-12",
               },
             ]}
           />
@@ -1494,8 +1573,9 @@ export function AccountsStitchPage() {
   );
 }
 
-function AccountRowMenu({ account, onIntervene, onBlock, onReset, onRotate }: {
+function AccountRowMenu({ account, canWriteAccounts, onIntervene, onBlock, onReset, onRotate }: {
   account: TradingAccount;
+  canWriteAccounts: boolean;
   onIntervene: () => void;
   onBlock: () => void;
   onReset: () => void;
@@ -1510,13 +1590,19 @@ function AccountRowMenu({ account, onIntervene, onBlock, onReset, onRotate }: {
   }, []);
   const { navigate } = usePlatform();
   const items: { label: string; icon: string; action: () => void; danger?: boolean }[] = [
-    { label: "Intervene (Drawer)", icon: "tune", action: onIntervene },
+    ...(canWriteAccounts ? [{ label: "Intervene (Drawer)", icon: "tune", action: onIntervene }] : []),
     { label: "Open Workspace", icon: "open_in_new", action: () => navigate("account-workspace", { id: account.id }) },
-    { label: "Sync Account", icon: "sync", action: () => toast({ title: "Syncing account", description: `Bridge sync for ${account.login} in progress…` }) },
+    ...(canWriteAccounts
+      ? [{ label: "Sync Account", icon: "sync", action: () => toast({ title: "Syncing account", description: `Bridge sync for ${account.login} in progress…` }) }]
+      : []),
     { label: "View Events", icon: "history", action: () => navigate("account-events") },
-    { label: "Rotate Password", icon: "key", action: onRotate },
-    { label: "Reset Account", icon: "restart_alt", action: onReset, danger: true },
-    { label: "Block Account", icon: "block", action: onBlock, danger: true },
+    ...(canWriteAccounts
+      ? [
+          { label: "Rotate Password", icon: "key", action: onRotate },
+          { label: "Reset Account", icon: "restart_alt", action: onReset, danger: true },
+          { label: "Block Account", icon: "block", action: onBlock, danger: true },
+        ]
+      : []),
   ];
   return (
     <div ref={ref} className="relative" onClick={(e) => e.stopPropagation()}>
@@ -1659,35 +1745,44 @@ export function PositionsStitchPage() {
       return n;
     });
 
+  const caps = getTradingRoleCapabilities(runtime.user);
+
   return (
     <div className="flex flex-col gap-6">
       <StitchPageHeader
         icon="candlestick_chart"
         title="Open Positions"
-        subtitle={`${positions.length} positions currently open across all traders.`}
+        subtitle={`${positions.length} positions currently open across ${tenant.branding.name}.`}
         actions={
           <>
             <DemoDataStamp label="Simulated positions" />
-            <StitchButton
-              variant="surface"
-              icon="download"
-              onClick={() => exportToCsv(
-                filtered,
-                [
-                  { key: "id", header: "Position ID", value: (p) => p.id },
-                  { key: "symbol", header: "Symbol", value: (p) => p.symbol },
-                  { key: "side", header: "Side", value: (p) => p.side },
-                  { key: "volume", header: "Volume", value: (p) => p.volume },
-                  { key: "entry", header: "Entry", value: (p) => p.entryPrice },
-                  { key: "current", header: "Current", value: (p) => p.currentPrice },
-                  { key: "pnl", header: "P&L", value: (p) => p.pnl },
-                ],
-                `open-positions-${Date.now()}.csv`,
-              )}
-            >
-              Export CSV
-            </StitchButton>
-            <StitchButton variant="destructive" icon="dangerous" disabled={selected.size === 0} onClick={() => setBulkCloseOpen(true)}>Bulk Close All</StitchButton>
+            {caps.canExportAccounts ? (
+              <StitchButton
+                variant="surface"
+                icon="download"
+                className="whitespace-nowrap"
+                onClick={() => exportToCsv(
+                  filtered,
+                  [
+                    { key: "id", header: "Position ID", value: (p) => p.id },
+                    { key: "symbol", header: "Symbol", value: (p) => p.symbol },
+                    { key: "side", header: "Side", value: (p) => p.side },
+                    { key: "volume", header: "Volume", value: (p) => p.volume },
+                    { key: "entry", header: "Entry", value: (p) => p.entryPrice },
+                    { key: "current", header: "Current", value: (p) => p.currentPrice },
+                    { key: "pnl", header: "P&L", value: (p) => p.pnl },
+                  ],
+                  `open-positions-${Date.now()}.csv`,
+                )}
+              >
+                Export CSV
+              </StitchButton>
+            ) : null}
+            {caps.canIntervenePositions ? (
+              <StitchButton variant="destructive" icon="dangerous" className="whitespace-nowrap" disabled={selected.size === 0} onClick={() => setBulkCloseOpen(true)}>
+                Bulk Close Selected
+              </StitchButton>
+            ) : null}
           </>
         }
       />
@@ -1701,13 +1796,13 @@ export function PositionsStitchPage() {
             <StitchButton variant="ghost" icon="restart_alt" onClick={() => { setSideFilter("all"); setSymbolFilter("all"); setPnlFilter("all"); }}>Clear all</StitchButton>
           ) : null}
         </div>
-        <span className="text-xs text-ink-variant" aria-live="polite">{filtered.length} of {positions.length} shown</span>
+        <span className="text-xs tabular-nums text-ink-variant" aria-live="polite">{filtered.length} of {positions.length} shown</span>
       </div>
 
-      {selected.size > 0 ? (
+      {caps.canIntervenePositions && selected.size > 0 ? (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-terr-container/50 px-4 py-2.5 text-xs font-semibold text-terr shadow-sm">
-          <span>{selected.size} positions selected</span>
-          <StitchButton variant="destructive" icon="dangerous" onClick={() => setBulkCloseOpen(true)}>Close Selected</StitchButton>
+          <span className="tabular-nums">{selected.size} positions selected</span>
+          <StitchButton variant="destructive" icon="dangerous" className="whitespace-nowrap" onClick={() => setBulkCloseOpen(true)}>Close Selected</StitchButton>
         </div>
       ) : null}
 
@@ -1724,21 +1819,25 @@ export function PositionsStitchPage() {
             onRowClick={(p) => setDetail(p)}
             rows={filtered}
             columns={[
-              {
-                header: (
-                  <Checkbox
-                    aria-label="Select all positions"
-                    checked={selected.size === filtered.length && filtered.length > 0}
-                    onCheckedChange={() => setSelected((prev) => (prev.size === filtered.length ? new Set() : new Set(filtered.map((p) => p.id))))}
-                    className="border-ink-variant/40"
-                    onClick={(e: React.MouseEvent) => e.stopPropagation()}
-                  />
-                ),
-                cell: (p) => (
-                  <Checkbox aria-label={`Select ${p.symbol}`} checked={selected.has(p.id)} onCheckedChange={() => toggleOne(p.id)} className="border-ink-variant/40" onClick={(e: React.MouseEvent) => e.stopPropagation()} />
-                ),
-                className: "w-10",
-              },
+              ...(caps.canIntervenePositions
+                ? [
+                    {
+                      header: (
+                        <Checkbox
+                          aria-label="Select all positions"
+                          checked={selected.size === filtered.length && filtered.length > 0}
+                          onCheckedChange={() => setSelected((prev) => (prev.size === filtered.length ? new Set() : new Set(filtered.map((p) => p.id))))}
+                          className="border-ink-variant/40"
+                          onClick={(e: React.MouseEvent) => e.stopPropagation()}
+                        />
+                      ),
+                      cell: (p: Position) => (
+                        <Checkbox aria-label={`Select ${p.symbol}`} checked={selected.has(p.id)} onCheckedChange={() => toggleOne(p.id)} className="border-ink-variant/40" onClick={(e: React.MouseEvent) => e.stopPropagation()} />
+                      ),
+                      className: "w-10",
+                    },
+                  ]
+                : []),
               { header: "Symbol", cell: (p) => <StitchMonoChip>{p.symbol}</StitchMonoChip> },
               {
                 header: "Side",
@@ -1749,35 +1848,41 @@ export function PositionsStitchPage() {
                   </span>
                 ),
               },
-              { header: "Volume", cell: (p) => p.volume, numeric: true },
-              { header: "Entry", cell: (p) => p.entryPrice, numeric: true },
-              { header: "Current", cell: (p) => p.currentPrice, numeric: true },
+              { header: "Volume", cell: (p) => <span className="tabular-nums">{p.volume}</span>, numeric: true },
+              { header: "Entry", cell: (p) => <span className="tabular-nums">{p.entryPrice}</span>, numeric: true },
+              { header: "Current", cell: (p) => <span className="tabular-nums">{p.currentPrice}</span>, numeric: true },
               {
                 header: "P&L",
                 cell: (p) => (
-                  <span role="img" aria-label={`Profit and loss: ${p.pnl >= 0 ? "profit" : "loss"} of ${formatMoney(Math.abs(p.pnl), currency)}`} className={cn("font-bold", p.pnl >= 0 ? "text-tp" : "text-terr")}>
+                  <span role="img" aria-label={`Profit and loss: ${p.pnl >= 0 ? "profit" : "loss"} of ${formatMoney(Math.abs(p.pnl), currency)}`} className={cn("font-bold tabular-nums", p.pnl >= 0 ? "text-tp" : "text-terr")}>
                     {p.pnl >= 0 ? "+" : ""}
                     {formatMoney(p.pnl, currency)}
                   </span>
                 ),
                 numeric: true,
               },
-              { header: "Opened", cell: (p) => p.openedAt, className: "text-ink-variant" },
+              { header: "Opened", cell: (p) => <span className="tabular-nums">{p.openedAt}</span>, className: "text-ink-variant" },
               {
                 header: "",
                 cell: (p) => (
                   <div className="flex items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
-                    <StitchButton variant="destructive" className="h-7 px-2" onClick={() => setCloseTarget(p)}>Close</StitchButton>
+                    {caps.canIntervenePositions ? (
+                      <StitchButton variant="destructive" className="h-7 whitespace-nowrap px-2" onClick={() => setCloseTarget(p)}>
+                        Close
+                      </StitchButton>
+                    ) : null}
                     <RowIconMenu
                       items={[
                         { label: "Inspect Live", icon: "monitoring", action: () => navigate("position-detail-live", { id: p.id }) },
-                        { label: "Modify SL/TP", icon: "tune", action: () => { setSltpTarget(p); setSlInput(""); setTpInput(""); setSltpReason(""); } },
+                        ...(caps.canIntervenePositions
+                          ? [{ label: "Modify SL/TP", icon: "tune", action: () => { setSltpTarget(p); setSlInput(""); setTpInput(""); setSltpReason(""); } }]
+                          : []),
                         { label: "View Account", icon: "open_in_new", action: () => navigate("account-workspace") },
                       ]}
                     />
                   </div>
                 ),
-                className: "w-40",
+                className: caps.canIntervenePositions ? "w-40" : "w-12",
               },
             ]}
           />
@@ -1795,9 +1900,13 @@ export function PositionsStitchPage() {
         wide
         footer={
           <>
-            <StitchButton variant="surface" icon="mail" onClick={() => { if (detail) { recordAudit({ action: "position.notify_trader", entity: "position", entityId: detail.id, summary: `Notified trader on ${detail.symbol} (${detail.volume} lots).`, module: "trading" }); toast({ title: "Trader notified", description: `Margin & position alert sent for ${detail.symbol}.` }); } }}>Notify Trader</StitchButton>
+            {caps.canNotifyTraderFromPosition ? (
+              <StitchButton variant="surface" icon="mail" onClick={() => { if (detail) { recordAudit({ action: "position.notify_trader", entity: "position", entityId: detail.id, summary: `Notified trader on ${detail.symbol} (${detail.volume} lots).`, module: "trading" }); toast({ title: "Trader notified", description: `Margin & position alert sent for ${detail.symbol}.` }); } }}>Notify Trader</StitchButton>
+            ) : null}
             <StitchButton variant="surface" icon="open_in_new" onClick={() => { setDetail(null); navigate("account-workspace"); }}>Open Account</StitchButton>
-            <StitchButton variant="destructive" icon="dangerous" onClick={() => { setCloseTarget(detail); setDetail(null); }}>Close at Market</StitchButton>
+            {caps.canIntervenePositions ? (
+              <StitchButton variant="destructive" icon="dangerous" onClick={() => { setCloseTarget(detail); setDetail(null); }}>Close at Market</StitchButton>
+            ) : null}
           </>
         }
       >
@@ -1808,16 +1917,18 @@ export function PositionsStitchPage() {
             <StitchDetailRow label="Volume" value={`${detail.volume} lots`} />
             <StitchDetailRow label="Entry" value={detail.entryPrice} />
             <StitchDetailRow label="Current" value={detail.currentPrice} />
-            <StitchDetailRow label="P&L" value={<span className={detail.pnl >= 0 ? "text-tp" : "text-terr"}>{formatMoney(detail.pnl, currency)}</span>} />
+            <StitchDetailRow label="P&L" value={<span className={cn("tabular-nums", detail.pnl >= 0 ? "text-tp" : "text-terr")}>{formatMoney(detail.pnl, currency)}</span>} />
             <StitchDetailRow label="Stop Loss" value={"—"} />
             <StitchDetailRow label="Take Profit" value={"—"} />
-            <div className="sm:col-span-2 rounded-lg bg-sfc-low p-3">
-              <p className="mb-2 text-xs font-bold text-ink">Modify SL/TP</p>
-              <div className="grid grid-cols-2 gap-2">
-                <Input className="stitch-input" placeholder="Stop Loss" />
-                <Input className="stitch-input" placeholder="Take Profit" />
+            {caps.canIntervenePositions ? (
+              <div className="sm:col-span-2 rounded-lg bg-sfc-low p-3">
+                <p className="mb-2 text-xs font-bold text-ink">Modify SL/TP</p>
+                <div className="grid grid-cols-2 gap-2">
+                  <Input className="stitch-input" placeholder="Stop Loss" />
+                  <Input className="stitch-input" placeholder="Take Profit" />
+                </div>
               </div>
-            </div>
+            ) : null}
           </div>
         ) : null}
       </StitchSheet>

@@ -20,9 +20,9 @@
 
 import { useState } from "react";
 import { usePlatform } from "@/lib/platform/platform-context";
+import { getRiskRoleCapabilities } from "@/lib/platform/prop-role-workspace";
 import { Page, PageContent } from "@/components/platform/page";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/platform/status";
 import { Textarea } from "@/components/ui/textarea";
@@ -186,6 +186,7 @@ function workflowStageIndex(status: RiskCase["status"]): number {
 export function RiskCaseDetailPage() {
   const { runtime, navigate, router, user, pushNotification } = usePlatform();
   const tid = runtime.tenant?.id ?? "platform";
+  const caps = getRiskRoleCapabilities(user);
   useRiskCaseVersion(); // re-render after every workflow action
 
   const id = router.params.id ?? "";
@@ -215,9 +216,9 @@ export function RiskCaseDetailPage() {
             <ShieldAlert className="h-8 w-8 text-muted-foreground" />
             <p className="font-medium text-foreground">Risk case not found</p>
             <p className="text-sm text-muted-foreground">
-              The case you&apos;re looking for no longer exists or belongs to another tenant.
+              The case you&apos;re looking for no longer exists or belongs to another firm workspace.
             </p>
-            <Button size="sm" variant="outline" onClick={close}>
+            <Button size="sm" variant="outline" className="whitespace-nowrap" onClick={close}>
               <ArrowRight className="mr-1 h-4 w-4 rotate-180" /> Back to Risk Cases
             </Button>
           </div>
@@ -276,13 +277,15 @@ export function RiskCaseDetailPage() {
         >
           <CardHeader className="flex flex-row items-center justify-between pb-2">
             <div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <StatusBadge tone={sevTone(riskCase.severity)}>{riskCase.severity}</StatusBadge>
                 <StatusBadge tone={statusTone(riskCase.status)}>{riskCase.status}</StatusBadge>
-                <Badge variant="outline" className="text-[10px] font-mono">{riskCase.id}</Badge>
+                <span className="font-mono text-xs tabular-nums text-muted-foreground">
+                  {riskCase.id}
+                </span>
               </div>
               <p className="mt-1 text-sm font-semibold">{riskCase.signal}</p>
-              <p className="text-xs text-muted-foreground">Opened {riskCase.opened}</p>
+              <p className="text-xs tabular-nums text-muted-foreground">Opened {riskCase.opened}</p>
             </div>
           </CardHeader>
           <CardContent className="space-y-3">
@@ -300,7 +303,7 @@ export function RiskCaseDetailPage() {
                   <li key={s} className="flex flex-1 items-center gap-1">
                     <span
                       className={cn(
-                        "flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-bold",
+                        "flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-bold tabular-nums",
                         done && "bg-emerald-600 text-white",
                         current && "bg-primary text-primary-foreground ring-2 ring-primary/30",
                         !done && !current && "bg-muted text-muted-foreground",
@@ -311,7 +314,7 @@ export function RiskCaseDetailPage() {
                     </span>
                     <span
                       className={cn(
-                        "text-[10px] font-medium uppercase tracking-wide",
+                        "text-[11px] font-medium whitespace-nowrap",
                         current ? "text-foreground" : "text-muted-foreground",
                       )}
                     >
@@ -325,71 +328,95 @@ export function RiskCaseDetailPage() {
               })}
               {/* Escalated / action-required variants show on the strip */}
               {riskCase.status === "escalated" && (
-                <Badge variant="outline" className="ml-1 border-amber-500/40 text-[10px] text-amber-700 dark:text-amber-400">
-                  Escalated
-                </Badge>
+                <span className="ml-1 shrink-0 whitespace-nowrap text-[11px] font-medium text-amber-700 dark:text-amber-400">
+                  · Escalated
+                </span>
               )}
               {riskCase.status === "action-required" && (
-                <Badge variant="outline" className="ml-1 border-rose-500/40 text-[10px] text-rose-700 dark:text-rose-400">
-                  Action required
-                </Badge>
+                <span className="ml-1 shrink-0 whitespace-nowrap text-[11px] font-medium text-rose-700 dark:text-rose-400">
+                  · Action required
+                </span>
               )}
               {riskCase.status === "dismissed" && (
-                <Badge variant="outline" className="ml-1 text-[10px] text-muted-foreground">
-                  Dismissed
-                </Badge>
+                <span className="ml-1 shrink-0 whitespace-nowrap text-[11px] font-medium text-muted-foreground">
+                  · Dismissed
+                </span>
               )}
             </ol>
 
             {/* Reviewer assignment (PRD assigned_to) */}
             <div className="flex items-center gap-2">
-              <p className="text-[10px] uppercase tracking-wide text-muted-foreground">Assigned to</p>
-              <Select
-                value={riskCase.assignedTo}
-                onValueChange={(v) => {
-                  assignRiskCase(tid, riskCase.id, v);
-                  toast({ title: "Reviewer assigned", description: `${v} assigned to ${riskCase.id}.` });
-                }}
-              >
-                <SelectTrigger className="h-7 w-[160px] text-xs">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {reviewers.map((r) => (
-                    <SelectItem key={r} value={r}>{r}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <p className="text-xs font-medium text-muted-foreground">Assigned to</p>
+              {caps.canManageRiskCases ? (
+                <Select
+                  value={riskCase.assignedTo}
+                  onValueChange={(v) => {
+                    assignRiskCase(tid, riskCase.id, v);
+                    toast({ title: "Reviewer assigned", description: `${v} assigned to ${riskCase.id}.` });
+                  }}
+                >
+                  <SelectTrigger className="h-7 w-[160px] text-xs">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {reviewers.map((r) => (
+                      <SelectItem key={r} value={r}>{r}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              ) : (
+                <span className="text-xs font-medium text-foreground">{riskCase.assignedTo}</span>
+              )}
             </div>
 
             {/* Trader */}
-            <div className="grid grid-cols-2 gap-2 text-xs">
-              <div><p className="text-[10px] uppercase tracking-wide text-muted-foreground">Trader</p>
-                <button onClick={() => navigate("trader-detail", { id: riskCase.traderId })} className="flex items-center gap-1 font-medium text-primary hover:underline">
-                  <User className="h-3 w-3" />{riskCase.traderName}
-                </button>
+            <div className="grid grid-cols-2 gap-3 text-xs">
+              <div>
+                <p className="text-[11px] font-medium text-muted-foreground">Trader</p>
+                {caps.canInspectTraders ? (
+                  <button
+                    type="button"
+                    onClick={() => navigate("trader-detail", { id: riskCase.traderId })}
+                    className="mt-0.5 flex items-center gap-1 font-medium text-primary hover:underline"
+                  >
+                    <User className="h-3 w-3" />{riskCase.traderName}
+                  </button>
+                ) : (
+                  <p className="mt-0.5 font-medium text-foreground">{riskCase.traderName}</p>
+                )}
               </div>
-              <div><p className="text-[10px] uppercase tracking-wide text-muted-foreground">Accounts</p>
-                <p className="font-medium">{riskCase.accountIds.length > 0 ? riskCase.accountIds.join(", ") : "—"}</p>
+              <div>
+                <p className="text-[11px] font-medium text-muted-foreground">Accounts</p>
+                <p className="mt-0.5 font-mono font-medium tabular-nums">
+                  {riskCase.accountIds.length > 0 ? riskCase.accountIds.join(", ") : "—"}
+                </p>
               </div>
-              <div><p className="text-[10px] uppercase tracking-wide text-muted-foreground">Exposure</p>
-                <p className="font-medium tabular-nums">${riskCase.currentExposure.toLocaleString()}</p>
+              <div>
+                <p className="text-[11px] font-medium text-muted-foreground">Exposure</p>
+                <p className="mt-0.5 font-medium tabular-nums">${riskCase.currentExposure.toLocaleString()}</p>
               </div>
-              <div><p className="text-[10px] uppercase tracking-wide text-muted-foreground">Payout hold</p>
-                {riskCase.payoutHold ? <Badge variant="outline" className="border-amber-500/30 text-amber-700 text-[10px] dark:text-amber-400">${riskCase.payoutHoldAmount.toLocaleString()} held</Badge> : <span className="text-muted-foreground">None</span>}
+              <div>
+                <p className="text-[11px] font-medium text-muted-foreground">Payout hold</p>
+                {riskCase.payoutHold ? (
+                  <p className="mt-0.5 font-medium tabular-nums text-amber-700 dark:text-amber-400">
+                    ${riskCase.payoutHoldAmount.toLocaleString()} held
+                  </p>
+                ) : (
+                  <p className="mt-0.5 text-muted-foreground">None</p>
+                )}
               </div>
             </div>
 
             {/* Signal detail */}
-            <div className="rounded-md border p-2">
-              <p className="text-[10px] uppercase tracking-wide text-muted-foreground">Signal</p>
-              <p className="text-xs">{riskCase.signalDetail}</p>
+            <div className="rounded-md border p-2.5">
+              <p className="text-[11px] font-medium text-muted-foreground">Signal</p>
+              <p className="mt-0.5 text-xs">{riskCase.signalDetail}</p>
             </div>
 
             {/* Why this fired — rule → trigger → impact → action
                 (audit finding #5: breach explanation) */}
-            <div className="rounded-md border border-primary/25 bg-primary/5 p-2">
-              <p className="mb-1.5 text-[10px] uppercase tracking-wide text-primary">
+            <div className="rounded-md border border-primary/25 bg-primary/5 p-2.5">
+              <p className="mb-1.5 text-[11px] font-semibold text-primary">
                 Why this fired
               </p>
               <dl className="space-y-1.5 text-[11px] leading-relaxed">
@@ -412,16 +439,14 @@ export function RiskCaseDetailPage() {
                   <dd className="text-muted-foreground">{explainSignal(riskCase.signal).action}</dd>
                 </div>
               </dl>
-              {/* R2-W3-03: "Review this rule in the Risk Rules Editor" was a
-                  dead-end into the stitch poster — removed. */}
             </div>
 
             {/* Evidence — review checklist gates Resolve (audit fix #5) */}
             <div>
-              <p className="mb-1 flex items-center gap-1 text-[10px] uppercase tracking-wide text-muted-foreground">
+              <p className="mb-1 flex items-center gap-1 text-[11px] font-medium text-muted-foreground">
                 <FileText className="h-3 w-3" />Evidence
                 {riskCase.status !== "resolved" && riskCase.status !== "dismissed" && (
-                  <span className="ml-auto font-mono normal-case">
+                  <span className="ml-auto font-mono tabular-nums">
                     {reviewedCount}/{riskCase.evidence.length} reviewed
                   </span>
                 )}
@@ -430,17 +455,18 @@ export function RiskCaseDetailPage() {
                 {riskCase.evidence.map((e, i) => {
                   const done = reviewedKeys.has(evKey(i));
                   const closed = riskCase.status === "resolved" || riskCase.status === "dismissed";
+                  const readOnlyEvidence = closed || !caps.canManageRiskCases;
                   return (
                     <li key={i}>
                       <label
                         className={cn(
                           "flex items-start gap-1.5 rounded px-1 py-0.5 text-[11px] text-muted-foreground",
-                          !closed && "cursor-pointer hover:bg-muted/40",
+                          !readOnlyEvidence && "cursor-pointer hover:bg-muted/40",
                         )}
                       >
                         <Checkbox
                           checked={done || closed}
-                          disabled={closed}
+                          disabled={readOnlyEvidence}
                           onCheckedChange={() => toggleEvidence(i)}
                           className="mt-0.5"
                           aria-label={`Mark reviewed: ${e}`}
@@ -455,9 +481,9 @@ export function RiskCaseDetailPage() {
 
             {/* Resolution (visible once resolved — PRD resolution + action taken) */}
             {riskCase.status === "resolved" && riskCase.resolution ? (
-              <div className="rounded-md border border-emerald-500/30 bg-emerald-50/50 p-2 dark:bg-emerald-950/20">
-                <p className="text-[10px] uppercase tracking-wide text-muted-foreground">Resolution</p>
-                <p className="text-xs">{riskCase.resolution}</p>
+              <div className="rounded-md border border-emerald-500/30 bg-emerald-50/50 p-2.5 dark:bg-emerald-950/20">
+                <p className="text-[11px] font-medium text-muted-foreground">Resolution</p>
+                <p className="mt-0.5 text-xs">{riskCase.resolution}</p>
                 {riskCase.actionTaken ? (
                   <p className="mt-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
                     Action taken: {actionTakenLabel[riskCase.actionTaken]}
@@ -465,16 +491,16 @@ export function RiskCaseDetailPage() {
                 ) : null}
               </div>
             ) : riskCase.status === "dismissed" ? (
-              <div className="rounded-md border p-2">
-                <p className="text-[10px] uppercase tracking-wide text-muted-foreground">Dismissed</p>
-                <p className="text-xs text-muted-foreground">Closed without further action.</p>
+              <div className="rounded-md border p-2.5">
+                <p className="text-[11px] font-medium text-muted-foreground">Dismissed</p>
+                <p className="mt-0.5 text-xs text-muted-foreground">Closed without further action.</p>
               </div>
             ) : null}
 
             {/* Notes */}
             {riskCase.notes.length > 0 && (
               <div>
-                <p className="mb-1 text-[10px] uppercase tracking-wide text-muted-foreground">Internal notes</p>
+                <p className="mb-1 text-[11px] font-medium text-muted-foreground">Internal notes</p>
                 <div className="space-y-1">
                   {riskCase.notes.map((n, i) => (
                     <div key={i} className="rounded-md border bg-muted/30 p-2 text-[11px]">{n}</div>
@@ -484,21 +510,27 @@ export function RiskCaseDetailPage() {
             )}
 
             {/* Add note */}
-            <div>
-              <Textarea placeholder="Add internal note…" value={note} onChange={(e) => setNote(e.target.value)} rows={2} className="text-xs" />
-              <Button size="sm" variant="outline" className="mt-1" disabled={!note.trim()} onClick={() => {
-                addRiskCaseNote(tid, riskCase.id, note);
-                toast({ title: "Note added", description: `Note on ${riskCase.id} logged.` });
-                setNote("");
-              }}>Add note</Button>
-            </div>
+            {caps.canManageRiskCases ? (
+              <div>
+                <Textarea placeholder="Add internal note…" value={note} onChange={(e) => setNote(e.target.value)} rows={2} className="text-xs" />
+                <Button size="sm" variant="outline" className="mt-1.5 whitespace-nowrap" disabled={!note.trim()} onClick={() => {
+                  addRiskCaseNote(tid, riskCase.id, note);
+                  toast({ title: "Note added", description: `Note on ${riskCase.id} logged.` });
+                  setNote("");
+                }}>Add note</Button>
+              </div>
+            ) : null}
 
             {/* Actions */}
-            <div className="flex flex-wrap gap-2 border-t pt-2">
-              {riskCase.status !== "resolved" && riskCase.status !== "dismissed" && (
+            <div className="flex flex-wrap gap-2 border-t pt-2.5">
+              {!caps.canManageRiskCases ? (
+                <p className="text-xs text-muted-foreground">
+                  Read-only case view — Risk Manager or Firm Admin access is required to assign, escalate, resolve, or dismiss cases.
+                </p>
+              ) : riskCase.status !== "resolved" && riskCase.status !== "dismissed" ? (
                 <>
                   {riskCase.status !== "investigating" && (
-                    <Button size="sm" variant="outline" onClick={() => {
+                    <Button size="sm" variant="outline" className="whitespace-nowrap" onClick={() => {
                       setRiskCaseStatus(tid, riskCase.id, "investigating");
                       if (riskCase.assignedTo === "Unassigned" && user?.name) {
                         assignRiskCase(tid, riskCase.id, user.name);
@@ -509,7 +541,7 @@ export function RiskCaseDetailPage() {
                     </Button>
                   )}
                   {riskCase.status !== "escalated" && (
-                    <Button size="sm" variant="outline" className="text-amber-700" onClick={() => {
+                    <Button size="sm" variant="outline" className="whitespace-nowrap text-amber-700 dark:text-amber-400" onClick={() => {
                       setRiskCaseStatus(tid, riskCase.id, "escalated");
                       toast({ title: "Case escalated", description: `${riskCase.id} escalated to senior risk review.` });
                     }}>
@@ -517,7 +549,7 @@ export function RiskCaseDetailPage() {
                     </Button>
                   )}
                   {riskCase.status !== "action-required" && (
-                    <Button size="sm" variant="outline" className="text-rose-700" onClick={() => {
+                    <Button size="sm" variant="outline" className="whitespace-nowrap text-rose-700 dark:text-rose-400" onClick={() => {
                       setRiskCaseStatus(tid, riskCase.id, "action-required");
                       toast({ title: "Action required", description: `${riskCase.id} marked as action required.` });
                     }}>
@@ -527,7 +559,7 @@ export function RiskCaseDetailPage() {
                   <Button
                     size="sm"
                     variant="outline"
-                    className="text-emerald-700"
+                    className="whitespace-nowrap text-emerald-700 dark:text-emerald-400"
                     disabled={!allEvidenceReviewed}
                     title={allEvidenceReviewed ? undefined : `Review all ${riskCase.evidence.length} evidence items first`}
                     onClick={() => setResolveOpen(true)}
@@ -535,13 +567,13 @@ export function RiskCaseDetailPage() {
                     <CheckCircle2 className="mr-1 h-3 w-3" /> Resolve
                   </Button>
                   {!allEvidenceReviewed && (
-                    <span className="self-center text-[10px] text-muted-foreground">
+                    <span className="self-center text-[11px] tabular-nums text-muted-foreground">
                       Review evidence ({reviewedCount}/{riskCase.evidence.length}) to resolve
                     </span>
                   )}
                   <AlertDialog>
                     <AlertDialogTrigger asChild>
-                      <Button size="sm" variant="ghost" className="text-muted-foreground">
+                      <Button size="sm" variant="ghost" className="whitespace-nowrap text-muted-foreground">
                         <XCircle className="mr-1 h-3 w-3" /> Dismiss
                       </Button>
                     </AlertDialogTrigger>
@@ -565,7 +597,7 @@ export function RiskCaseDetailPage() {
                     </AlertDialogContent>
                   </AlertDialog>
                 </>
-              )}
+              ) : null}
             </div>
           </CardContent>
         </Card>

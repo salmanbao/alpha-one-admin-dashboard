@@ -7,7 +7,7 @@
     "packages/*"
   ],
   "scripts": {
-    "dev": "cd apps/trader && rm -f .next/dev/lock && if [ -x ./node_modules/.bin/next ]; then exec ./node_modules/.bin/next dev -p 3000 -H 0.0.0.0; else exec ../../node_modules/.bin/next dev -p 3000 -H 0.0.0.0; fi",
+    "dev": "cd apps/prop-admin && rm -f .next/dev/lock && if [ -x ./node_modules/.bin/next ]; then exec ./node_modules/.bin/next dev -p 3000 -H 0.0.0.0; else exec ../../node_modules/.bin/next dev -p 3000 -H 0.0.0.0; fi",
     "build": "npm run build --workspace=apps/trader",
     "start": "npm run start --workspace=apps/trader",
     "lint": "npm run lint --workspace=apps/trader",

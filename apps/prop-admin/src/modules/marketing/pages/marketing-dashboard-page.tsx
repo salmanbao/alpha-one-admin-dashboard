@@ -351,12 +351,7 @@ export function MarketingDashboardPage() {
     {
       key: "country",
       header: "Country",
-      cell: (r) => (
-        <div className="flex items-center gap-2">
-          <Globe className="h-3.5 w-3.5 text-muted-foreground" />
-          <span className="font-medium">{r.country}</span>
-        </div>
-      ),
+      cell: (r) => <span className="font-medium">{r.country}</span>,
       sortValue: (r) => r.country,
     },
     {

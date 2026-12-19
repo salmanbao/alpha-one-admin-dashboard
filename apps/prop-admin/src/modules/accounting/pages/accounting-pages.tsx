@@ -89,7 +89,7 @@ export function AccountingOverviewPage() {
     <Page>
       <PageHeader
         title="Accounting"
-        description={`${term("account")} financial ledger and bank reconciliation.`}
+        description={`Financial ledger, daily cash-flow, and bank reconciliation for ${tenant.branding.name}.`}
         icon={Calculator}
         actions={
           canReadAccounting ? (
@@ -196,7 +196,6 @@ export function AccountingOverviewPage() {
 
 export function TransactionsPage() {
   const { runtime, tenant, navigate } = usePlatform();
-  const term = makeTermResolver(tenant);
   const tid = runtime.tenant?.id ?? "platform";
   const reconVersion = useReconciliationVersion();
   const txns = useMemo(() => {
@@ -217,12 +216,13 @@ export function TransactionsPage() {
       cell: (t) => {
         const isOutflow = t.type === "payout" || t.type === "refund" || t.type === "commission";
         return (
-          <span className={isOutflow ? "font-medium text-rose-600" : "font-medium text-emerald-600"}>
+          <span className={isOutflow ? "font-medium tabular-nums text-rose-600" : "font-medium tabular-nums text-emerald-600"}>
             {isOutflow ? "-" : "+"}{formatCurrency(t.amount, t.currency)}
           </span>
         );
       },
       sortValue: (t) => t.amount,
+      numeric: true,
     },
     { key: "category", header: "Category", cell: (t) => <span className="capitalize">{t.category}</span>, sortValue: (t) => t.category },
     {
@@ -231,7 +231,7 @@ export function TransactionsPage() {
       cell: (t) => <StatusBadge tone={transactionStatusTone(t.status)} className="capitalize">{t.status}</StatusBadge>,
       sortValue: (t) => t.status,
     },
-    { key: "date", header: "Date", cell: (t) => <span className="text-xs text-muted-foreground">{new Date(t.date).toLocaleDateString()}</span>, sortValue: (t) => t.date },
+    { key: "date", header: "Date", cell: (t) => <span className="text-xs tabular-nums text-muted-foreground">{new Date(t.date).toLocaleDateString()}</span>, sortValue: (t) => t.date },
     { key: "account", header: "Account", cell: (t) => <span className="text-xs">{t.account}</span>, sortValue: (t) => t.account },
   ];
 
@@ -239,16 +239,17 @@ export function TransactionsPage() {
     <Page>
       <PageHeader
         title="Transactions"
-        description={`All ${term("account").toLowerCase()} financial transactions.`}
+        description={`All financial transactions for ${tenant.branding.name}.`}
         icon={Receipt}
         actions={
           <div className="flex items-center gap-2">
-            <Button size="sm" variant="outline" onClick={() => navigate("accounting-reconciliation")}>
+            <Button size="sm" variant="outline" className="whitespace-nowrap" onClick={() => navigate("accounting-reconciliation")}>
               Reconcile Queue
             </Button>
             <Button
               size="sm"
               variant="outline"
+              className="whitespace-nowrap"
               onClick={() =>
                 exportToCsv(
                   txns,
@@ -280,7 +281,7 @@ export function TransactionsPage() {
           searchableText={(t) => `${t.reference} ${t.type} ${t.description} ${t.category} ${t.status}`}
           searchPlaceholder="Search transactions…"
           emptyTitle="No transactions"
-          emptyDescription="This tenant has no financial transactions yet."
+          emptyDescription={`${tenant.branding.name} has no financial transactions yet.`}
         />
       </PageContent>
     </Page>
@@ -293,7 +294,6 @@ export function TransactionsPage() {
 
 export function ReconciliationPage() {
   const { runtime, tenant, navigate, user } = usePlatform();
-  const term = makeTermResolver(tenant);
   const tid = runtime.tenant?.id ?? "platform";
   const currency = runtime.tenant?.currency ?? "USD";
   const operatorName = runtime.user?.name ?? "finance-operator";
@@ -402,8 +402,9 @@ export function ReconciliationPage() {
     {
       key: "amount",
       header: "Amount",
-      cell: (t) => <span className="font-medium">{formatCurrency(t.amount, t.currency)}</span>,
+      cell: (t) => <span className="font-medium tabular-nums">{formatCurrency(t.amount, t.currency)}</span>,
       sortValue: (t) => t.amount,
+      numeric: true,
     },
     { key: "account", header: "Account", cell: (t) => <span className="text-xs">{t.account}</span>, sortValue: (t) => t.account },
     {
@@ -419,11 +420,12 @@ export function ReconciliationPage() {
         <Button
           size="sm"
           variant="outline"
+          className="whitespace-nowrap"
           disabled={!canConfigure}
           title={configureTitle}
           onClick={() => openMatchModal([t])}
         >
-          <CheckCircle2 className="mr-1 h-4 w-4" /> Match & Reconcile
+          <CheckCircle2 className="mr-1 h-4 w-4" /> Match &amp; Reconcile
         </Button>
       ),
     },
@@ -435,13 +437,14 @@ export function ReconciliationPage() {
     <Page>
       <PageHeader
         title="Reconciliation"
-        description={`Match ${term("account").toLowerCase()} ledger entries against bank statements.`}
+        description={`Match ${tenant.branding.name} ledger entries against bank statements.`}
         icon={ArrowLeftRight}
         actions={
           <div className="flex items-center gap-2">
             {selectedTargets.length > 0 && (
               <Button
                 size="sm"
+                className="whitespace-nowrap tabular-nums"
                 disabled={!canConfigure}
                 title={configureTitle}
                 onClick={() => openMatchModal(selectedTargets)}
@@ -449,7 +452,7 @@ export function ReconciliationPage() {
                 <CheckCircle2 className="mr-1 h-4 w-4" /> Reconcile Selected ({selectedTargets.length})
               </Button>
             )}
-            <Button size="sm" variant="outline" onClick={() => navigate("reconciled-transactions")}>
+            <Button size="sm" variant="outline" className="whitespace-nowrap tabular-nums" onClick={() => navigate("reconciled-transactions")}>
               View Cleared ({reconciled.length})
             </Button>
           </div>
@@ -589,7 +592,7 @@ export function ReconciledTransactionsPage() {
       ),
     },
     { key: "type", header: "Type", cell: (t) => <span className="capitalize text-xs">{t.type}</span>, sortValue: (t) => t.type },
-    { key: "amount", header: "Amount", cell: (t) => <span className="font-medium">{formatCurrency(t.amount, t.currency)}</span>, sortValue: (t) => t.amount },
+    { key: "amount", header: "Amount", cell: (t) => <span className="font-medium tabular-nums">{formatCurrency(t.amount, t.currency)}</span>, sortValue: (t) => t.amount, numeric: true },
     {
       key: "clearedBy",
       header: "Cleared By",
@@ -603,7 +606,7 @@ export function ReconciledTransactionsPage() {
           <Button
             size="sm"
             variant="ghost"
-            className="h-7 text-xs"
+            className="h-7 whitespace-nowrap text-xs"
             disabled={!canConfigure}
             title={configureTitle}
             onClick={() => {
@@ -628,12 +631,13 @@ export function ReconciledTransactionsPage() {
         icon={CheckCircle2}
         actions={
           <div className="flex items-center gap-2">
-            <Button size="sm" variant="outline" onClick={() => navigate("accounting-reconciliation")}>
+            <Button size="sm" variant="outline" className="whitespace-nowrap" onClick={() => navigate("accounting-reconciliation")}>
               Reconciliation Queue
             </Button>
             <Button
               size="sm"
               variant="outline"
+              className="whitespace-nowrap"
               onClick={() =>
                 exportToCsv(
                   reconciled,

@@ -55,7 +55,6 @@ import { EmptyState } from "@/components/platform/guards";
 import { Wallet, Banknote, Clock, CheckCircle2, Timer, ExternalLink, AlertTriangle, FileSearch, ShieldCheck, UserCheck } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { useDetailOverlay } from "@/components/platform/detail-overlay";
@@ -126,7 +125,7 @@ const TRADE_REVIEW_ATTESTATIONS = [
         variant="ghost"
         disabled={!canDecide}
         title={canDecide ? undefined : "Requires Payout Approval access"}
-        className="text-rose-600 hover:text-rose-700"
+        className="whitespace-nowrap text-rose-600 hover:text-rose-700"
         onClick={() =>
           setRejectTarget({
             reference: p.reference,
@@ -215,7 +214,7 @@ function PayoutsTable({
       </span>
     ), sortValue: (p) => p.reference },
     { key: "account", header: term("trader"), cell: (p) => <span className="font-medium">{p.accountName}</span>, sortValue: (p) => p.accountName ?? "" },
-    { key: "amount", header: "Amount", cell: (p) => <span className="font-semibold tabular-nums">{formatCurrency(p.amount, p.currency)}</span>, sortValue: (p) => p.amount },
+    { key: "amount", header: "Amount", numeric: true, cell: (p) => <span className="font-semibold tabular-nums">{formatCurrency(p.amount, p.currency)}</span>, sortValue: (p) => p.amount },
     {
       // Audit #3 fix #2 — performance context for the payout decision.
       key: "performance",
@@ -224,7 +223,7 @@ function PayoutsTable({
       sortValue: (p) => perfByTrader.get(p.traderId)?.totalPnl ?? 0,
     },
     { key: "method", header: "Method", cell: (p) => p.method, sortValue: (p) => p.method },
-    { key: "split", header: "Split", cell: (p) => <span className="tabular-nums">{p.profitSplit}%</span>, sortValue: (p) => p.profitSplit },
+    { key: "split", header: "Split", numeric: true, cell: (p) => <span className="tabular-nums">{p.profitSplit}%</span>, sortValue: (p) => p.profitSplit },
     {
       key: "status",
       header: "Status",
@@ -277,7 +276,7 @@ function PayoutsTable({
       header: "",
       cell: (p) => (
         <div className="flex items-center gap-1">
-          <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={(e) => { e.stopPropagation(); openPanel("payout-detail", { id: p.reference }); }}>
+          <Button size="sm" variant="ghost" className="h-7 whitespace-nowrap px-2 text-xs" onClick={(e) => { e.stopPropagation(); openPanel("payout-detail", { id: p.reference }); }}>
             Details
           </Button>
           <Button
@@ -513,7 +512,7 @@ export function PayoutsOverviewPage() {
   const handleExport = () => {
     exportToCsv(
       pays,
-      payoutExportColumns(term("account")),
+      payoutExportColumns(term("trader")),
       `payouts-overview-${Date.now()}.csv`,
     );
   };
@@ -728,19 +727,24 @@ function AutomationSummaryCard({
           <p className="text-xs text-muted-foreground">
             Incoming payout requests are decided by the first matching enabled rule
             (auto-approve / auto-reject / escalate). Every decision is audit-logged and
-            the trader receives an inbox receipt (Demo).
+            the trader receives an inbox receipt.
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          <Badge variant={enabled.length ? "default" : "secondary"}>
+        <div className="flex items-center gap-3">
+          <span
+            className={cn(
+              "text-xs font-medium tabular-nums",
+              enabled.length ? "text-emerald-700 dark:text-emerald-400" : "text-muted-foreground",
+            )}
+          >
             {enabled.length} of {rules.length} rules enabled
-          </Badge>
-          <Button size="sm" variant="outline" className="h-8 text-xs" onClick={onManage}>
+          </span>
+          <Button size="sm" variant="outline" className="h-8 whitespace-nowrap text-xs" onClick={onManage}>
             Manage rules
           </Button>
         </div>
       </div>
-      <div className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-xs text-muted-foreground">
+      <div className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-xs tabular-nums text-muted-foreground">
         <span>
           <span className="font-medium text-foreground">{matches}</span> of {pending.length}{" "}
           pending rows would auto-approve right now
@@ -809,11 +813,20 @@ function PayoutSlaPanel({ tid, pending }: { tid: string; pending: Payout[] }) {
             Every pending request tracked against its promised payout window.
           </p>
         </div>
-        <Badge variant={onTimePct === null ? "secondary" : onTimePct >= 90 ? "default" : "destructive"}>
+        <span
+          className={cn(
+            "text-xs font-semibold tabular-nums",
+            onTimePct === null
+              ? "text-muted-foreground"
+              : onTimePct >= 90
+                ? "text-emerald-700 dark:text-emerald-400"
+                : "text-rose-600 dark:text-rose-400",
+          )}
+        >
           {onTimePct === null ? "No paid history" : `${onTimePct}% on time`}
-        </Badge>
+        </span>
       </div>
-      <div className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-xs text-muted-foreground">
+      <div className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-xs tabular-nums text-muted-foreground">
         <span><span className="font-medium text-foreground">{fresh}</span> fresh (&lt;6h)</span>
         <span><span className="font-medium text-foreground">{aging}</span> aging (6–24h)</span>
         <span><span className="font-medium text-foreground">{stale}</span> stale (24h+)</span>
@@ -1201,7 +1214,7 @@ export function PendingPayoutsPage() {
             saveView(name, filters);
             toast({
               title: "View saved",
-              description: `“${name}” persists to localStorage — it survives a reload.`,
+              description: `“${name}” saved to your queue views.`,
             });
           }}
           onDelete={deleteView}
@@ -1217,29 +1230,29 @@ export function PendingPayoutsPage() {
         />
 
         {/* ── Bulk actions (R2-W3-05) — shared bar + shared state ────── */}
-        <BulkActionsBar
-          count={selection.count}
-          total={pendingPayouts.length}
-          onClear={selection.clear}
-          className="mb-4"
-        >
-          <Button
-            variant="default"
-            disabled={!canDecide}
-            title={canDecide ? undefined : "Requires Payout Approval access"}
-            onClick={handleBatchApprove}
+        {canDecide ? (
+          <BulkActionsBar
+            count={selection.count}
+            total={pendingPayouts.length}
+            onClear={selection.clear}
+            className="mb-4"
           >
-            Approve Selected ({selection.count})
-          </Button>
-          <Button
-            variant="destructive"
-            disabled={!canDecide}
-            title={canDecide ? undefined : "Requires Payout Approval access"}
-            onClick={handleBatchReject}
-          >
-            Reject Selected ({selection.count})
-          </Button>
-        </BulkActionsBar>
+            <Button
+              variant="default"
+              className="whitespace-nowrap tabular-nums"
+              onClick={handleBatchApprove}
+            >
+              Approve Selected ({selection.count})
+            </Button>
+            <Button
+              variant="destructive"
+              className="whitespace-nowrap tabular-nums"
+              onClick={handleBatchReject}
+            >
+              Reject Selected ({selection.count})
+            </Button>
+          </BulkActionsBar>
+        ) : null}
 
         {/* ── Pre-flight dialog (R2-W1-04) ─────────────────────────── */}
         <Dialog open={preflight !== null} onOpenChange={(o) => { if (!o) { setPreflight(null); setStaging(false); } }}>
@@ -1313,22 +1326,24 @@ export function PendingPayoutsPage() {
         {pendingPayouts.length > 0 ? (
           <div className="space-y-2">
             {/* Select-all checkbox row */}
-            <div className="flex items-center gap-2 px-2 py-1.5 text-xs text-muted-foreground">
-              <input
-                type="checkbox"
-                checked={allSelected}
-                onChange={() => selection.toggleAll(pendingIds)}
-                className="cursor-pointer accent-primary"
-                aria-label={allSelected ? "Deselect all" : "Select all"}
-              />
-              <span className="font-medium text-foreground">
-                {allSelected ? "Deselect all" : "Select all"}
-              </span>
-              <span className="text-muted-foreground">({selection.count} selected)</span>
-            </div>
+            {canDecide ? (
+              <div className="flex items-center gap-2 px-2 py-1.5 text-xs text-muted-foreground">
+                <input
+                  type="checkbox"
+                  checked={allSelected}
+                  onChange={() => selection.toggleAll(pendingIds)}
+                  className="cursor-pointer accent-primary"
+                  aria-label={allSelected ? "Deselect all" : "Select all"}
+                />
+                <span className="font-medium text-foreground">
+                  {allSelected ? "Deselect all" : "Select all"}
+                </span>
+                <span className="tabular-nums text-muted-foreground">({selection.count} selected)</span>
+              </div>
+            ) : null}
             {pendingPayouts.map((p) => {
               const perf = perfByTrader.get(p.traderId);
-              const isSelected = selection.isSelected(p.reference);
+              const isSelected = canDecide && selection.isSelected(p.reference);
               return (
                 <div
                   key={p.id}
@@ -1339,13 +1354,15 @@ export function PendingPayoutsPage() {
                 >
                   {/* Trader performance summary — crisp unnested header bar */}
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-md bg-muted/40 px-3 py-2 text-xs">
-                    <input
-                      type="checkbox"
-                      checked={isSelected}
-                      onChange={() => selection.toggle(p.reference)}
-                      className="cursor-pointer accent-primary"
-                      aria-label={isSelected ? `Deselect ${p.traderName}` : `Select ${p.traderName}`}
-                    />
+                    {canDecide ? (
+                      <input
+                        type="checkbox"
+                        checked={isSelected}
+                        onChange={() => selection.toggle(p.reference)}
+                        className="cursor-pointer accent-primary"
+                        aria-label={isSelected ? `Deselect ${p.traderName}` : `Select ${p.traderName}`}
+                      />
+                    ) : null}
                     <span className="font-semibold text-foreground">{p.traderName}</span>
                     {perf ? (
                       <>
@@ -1422,9 +1439,9 @@ export function PendingPayoutsPage() {
                           );
                         })()}
                         {perf.status === "breached" ? (
-                          <Badge variant="destructive" className="text-[10px]">
+                          <span className="font-semibold text-rose-600 dark:text-rose-400">
                             Account breached
-                          </Badge>
+                          </span>
                         ) : null}
                       </>
                     ) : (
@@ -1435,7 +1452,7 @@ export function PendingPayoutsPage() {
                       <Button
                         size="sm"
                         variant="outline"
-                        className="h-7 px-2 text-xs"
+                        className="h-7 whitespace-nowrap px-2 text-xs"
                         onClick={() => openTradeReview(p)}
                       >
                         <FileSearch className="mr-1 h-3 w-3" />
@@ -1444,7 +1461,7 @@ export function PendingPayoutsPage() {
                       <Button
                         size="sm"
                         variant="ghost"
-                        className="h-7 px-2 text-xs"
+                        className="h-7 whitespace-nowrap px-2 text-xs"
                         title="Open the full trader detail view"
                         onClick={() => navigate("trader-detail", { id: p.traderId })}
                       >
@@ -1470,20 +1487,20 @@ export function PendingPayoutsPage() {
                           <ShieldCheck className="h-4 w-4 text-amber-600 dark:text-amber-400" />
                           <span className="font-semibold text-foreground">4-Eyes Dual Control (≥ $5,000)</span>
                           {pendingChecker ? (
-                            <Badge variant="outline" className="border-amber-500/50 bg-amber-500/10 text-[10px] text-amber-800 dark:text-amber-300">
-                              Awaiting Distinct Checker (Maker: {pendingChecker.makerOperatorName})
-                            </Badge>
+                            <span className="font-medium text-amber-800 dark:text-amber-300">
+                              · Awaiting distinct checker (Maker: {pendingChecker.makerOperatorName})
+                            </span>
                           ) : (
-                            <Badge variant="outline" className="text-[10px]">
-                              Stage 1 Pending
-                            </Badge>
+                            <span className="text-muted-foreground">
+                              · Stage 1 pending
+                            </span>
                           )}
                         </div>
                         <div className="flex items-center gap-1.5">
                           {pendingChecker ? (
                             <Button
                               size="sm"
-                              className="h-7 text-xs"
+                              className="h-7 whitespace-nowrap text-xs"
                               disabled={blocked || isSameMaker}
                               title={
                                 isSameMaker
@@ -1514,7 +1531,7 @@ export function PendingPayoutsPage() {
                             <Button
                               size="sm"
                               variant="secondary"
-                              className="h-7 text-xs"
+                              className="h-7 whitespace-nowrap text-xs"
                               disabled={blocked}
                               title={!canDecide ? "Requires Payout Approval access" : undefined}
                               onClick={() => {
@@ -1552,7 +1569,7 @@ export function PendingPayoutsPage() {
         ) : (
           <EmptyState
             title={`No pending ${plural(term("payout")).toLowerCase()}`}
-            description={`When ${plural(term("account")).toLowerCase()} request ${plural(term("payout")).toLowerCase()}, they will appear here for review.`}
+            description={`When ${plural(term("trader")).toLowerCase()} request ${plural(term("payout")).toLowerCase()}, they will appear here for review.`}
             icon={Clock}
             hint={`Enable ${plural(term("payout")).toLowerCase()} requests from your ${term("challenge").toLowerCase()} settings`}
           />
@@ -1661,9 +1678,15 @@ export function PendingPayoutsPage() {
                               {tr.pnl >= 0 ? "+" : ""}{formatCurrency(tr.pnl, tradeReviewPayout.currency)}
                             </td>
                             <td className="px-3 py-2 text-right">
-                              <Badge variant={tr.flag === "Clean" ? "outline" : "destructive"} className="text-[10px]">
+                              <span
+                                className={
+                                  tr.flag === "Clean"
+                                    ? "font-medium text-emerald-700 dark:text-emerald-400"
+                                    : "font-semibold text-rose-600 dark:text-rose-400"
+                                }
+                              >
                                 {tr.flag}
-                              </Badge>
+                              </span>
                             </td>
                           </tr>
                         ))}
@@ -1826,14 +1849,14 @@ export function PayoutHistoryPage() {
   const handleExport = () => {
     exportToCsv(
       historyPayouts,
-      payoutExportColumns(term("account")),
+      payoutExportColumns(term("trader")),
       `payout-history-${Date.now()}.csv`,
     );
   };
 
   return (
     <Page>
-      <PageHeader title={`${term("payout")} History`} description="All processed payouts." icon={CheckCircle2} actions={<Button size="sm" variant="outline" onClick={handleExport}>Export</Button>} />
+      <PageHeader title={`${term("payout")} History`} description="All processed payouts." icon={CheckCircle2} actions={<Button size="sm" variant="outline" className="whitespace-nowrap" onClick={handleExport}>Export</Button>} />
       <PageContent>
         <PayoutsTable filter={(p) => p.status === "paid" || p.status === "rejected"} />
       </PageContent>

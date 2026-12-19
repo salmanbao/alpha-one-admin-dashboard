@@ -96,6 +96,7 @@ export function RoleDeskWorkbench({
     );
     const map = new Map<string, boolean>();
     for (const mod of moduleRegistry.getAll()) {
+      if (mod.manifest.id === "stitch") continue;
       const modEnabled = enabledIds.has(mod.manifest.id);
       for (const r of mod.routes ?? []) {
         const permitted = modEnabled && hasPermission(user, r.permission);
@@ -105,10 +106,7 @@ export function RoleDeskWorkbench({
     return map;
   }, [runtime, user]);
 
-  const canOpenView = (viewId: string) => {
-    if (!routeAccessMap.has(viewId)) return true;
-    return routeAccessMap.get(viewId) === true;
-  };
+  const canOpenView = (viewId: string) => routeAccessMap.get(viewId) === true;
 
   // Live firm metrics for Finance, Support, and Growth sub-roles
   const tid = tenant.id;

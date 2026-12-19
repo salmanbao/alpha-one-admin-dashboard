@@ -900,7 +900,7 @@ function BreachesTable({
       cell: (b) => <StatusBadge tone={b.status === "open" ? "warning" : "success"} className="capitalize">{b.status}</StatusBadge>,
       sortValue: (b) => b.status,
     },
-    { key: "triggered", header: "Triggered", cell: (b) => <span className="whitespace-nowrap text-xs text-muted-foreground">{new Date(b.triggeredAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}</span>, sortValue: (b) => b.triggeredAt },
+    { key: "triggered", header: "Triggered", cell: (b) => <span className="whitespace-nowrap text-xs tabular-nums text-muted-foreground">{new Date(b.triggeredAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}</span>, sortValue: (b) => b.triggeredAt },
     {
       key: "actions",
       header: "Actions",
@@ -1044,16 +1044,16 @@ function BreachesTable({
       searchableText={(b) => `${b.traderName} ${b.type} ${b.rule}`}
       searchPlaceholder="Search breaches…"
       toolbar={filters}
-      selectable={enableBulk}
+      selectable={enableBulk && canResolve}
       selectedIds={selected}
       onSelectionChange={setSelected}
       bulkToolbar={
         enableBulk && canResolve && selectedOpen.length > 0 ? (
           <>
-            <Button size="sm" variant="outline" className="h-7 text-[11px]" onClick={runBulkResolve}>
+            <Button size="sm" variant="outline" className="h-7 whitespace-nowrap text-[11px] tabular-nums" onClick={runBulkResolve}>
               <CheckCircle2 className="mr-1 h-3 w-3" /> Resolve selected ({selectedOpen.length})
             </Button>
-            <Button size="sm" variant="destructive" className="h-7 text-[11px]" onClick={runBulkEscalate}>
+            <Button size="sm" variant="destructive" className="h-7 whitespace-nowrap text-[11px] tabular-nums" onClick={runBulkEscalate}>
               <AlertTriangle className="mr-1 h-3 w-3" /> Escalate selected ({selectedOpen.length})
             </Button>
           </>

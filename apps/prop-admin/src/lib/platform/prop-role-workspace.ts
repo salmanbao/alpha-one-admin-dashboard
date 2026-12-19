@@ -1029,6 +1029,109 @@ export function getRepresentativeRolePersonas(
     .map(([, persona]) => persona);
 }
 
+export interface TradingRoleCapabilities {
+  canReadAudit: boolean;
+  canInspectAccounts: boolean;
+  canManageInfra: boolean;
+  canManageTraders: boolean;
+  canMessageTraders: boolean;
+  canImportTraders: boolean;
+  canExportTraders: boolean;
+  canExportAccounts: boolean;
+  canImpersonateTrader: boolean;
+  canWriteAccounts: boolean;
+  canIntervenePositions: boolean;
+  canNotifyTraderFromPosition: boolean;
+}
 
+/**
+ * Computes exact Trading module UI capabilities from an operator's RBAC
+ * permissions so Prop Firm Admins, Risk Managers, Finance Managers,
+ * Marketing Managers, and Support Agents never see unauthorized mutation
+ * controls or dead-end links.
+ */
+export function getTradingRoleCapabilities(
+  user: AuthUser | null | undefined,
+): TradingRoleCapabilities {
+  const u = user ?? undefined;
+  const canInspectAccounts = hasPermission(u, "account.read");
+  const canWriteAccounts = hasPermission(u, "account.write");
+  const canManageTraders = hasPermission(u, "trader.update");
+  const canExportTraders = hasPermission(u, "trader.export");
+  const canConfigureRisk = hasPermission(u, "risk.configure");
+  const canConfigureSupport = hasPermission(u, "support.configure");
 
+  return {
+    canReadAudit: hasPermission(u, "audit.read"),
+    canInspectAccounts,
+    canManageInfra:
+      canInspectAccounts &&
+      (hasPermission(u, "settings.manage") || hasPermission(u, "risk.read")),
+    canManageTraders,
+    canMessageTraders: canManageTraders || canConfigureSupport,
+    canImportTraders: canWriteAccounts,
+    canExportTraders,
+    canExportAccounts: canExportTraders || canWriteAccounts,
+    canImpersonateTrader: hasPermission(u, "impersonation.start"),
+    canWriteAccounts,
+    canIntervenePositions: canWriteAccounts || canConfigureRisk,
+    canNotifyTraderFromPosition:
+      canWriteAccounts || canConfigureRisk || canConfigureSupport,
+  };
+}
 
+export interface RiskRoleCapabilities {
+  canConfigureRisk: boolean;
+  canManageRiskCases: boolean;
+  canResolveBreaches: boolean;
+  canInspectTraders: boolean;
+}
+
+/**
+ * Computes exact Risk desk & Risk Case adjudication capabilities from RBAC
+ * permissions so read-only breach observers never see case assignment,
+ * evidence sign-off, escalation, resolve, or dismiss controls.
+ */
+export function getRiskRoleCapabilities(
+  user: AuthUser | null | undefined,
+): RiskRoleCapabilities {
+  const u = user ?? undefined;
+  const canConfigureRisk = hasPermission(u, "risk.configure");
+  return {
+    canConfigureRisk,
+    canManageRiskCases: canConfigureRisk,
+    canResolveBreaches: canConfigureRisk,
+    canInspectTraders: hasPermission(u, "trader.read"),
+  };
+}
+
+export interface SupportRoleCapabilities {
+  canCreateTicket: boolean;
+  canManageTickets: boolean;
+  canManageMacros: boolean;
+  canEscalateToAppeal: boolean;
+  canManageKnowledgeBase: boolean;
+}
+
+/**
+ * Computes exact Support desk & Knowledge Base capabilities from RBAC
+ * permissions so Support Agents and Firm Admins can handle tickets, macros,
+ * appeals handoffs, and SOP articles while read-only observers stay safe.
+ */
+export function getSupportRoleCapabilities(
+  user: AuthUser | null | undefined,
+): SupportRoleCapabilities {
+  const u = user ?? undefined;
+  const canConfigureSupport = hasPermission(u, "support.configure");
+  const canReplyOrUpdate =
+    canConfigureSupport ||
+    hasPermission(u, "support.update") ||
+    hasPermission(u, "support.reply");
+  return {
+    canCreateTicket: canReplyOrUpdate || hasPermission(u, "support.read"),
+    canManageTickets: canReplyOrUpdate,
+    canManageMacros: canConfigureSupport,
+    canEscalateToAppeal: canReplyOrUpdate || hasPermission(u, "risk.configure"),
+    canManageKnowledgeBase: canConfigureSupport,
+  };
+}

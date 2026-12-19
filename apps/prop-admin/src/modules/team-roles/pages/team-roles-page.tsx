@@ -1278,7 +1278,7 @@ export function TeamRolesPage() {
                 type="button"
                 size="sm"
                 onClick={handleOpenCreateRole}
-                className="h-8 gap-1.5 text-xs"
+                className="h-8 gap-1.5 whitespace-nowrap text-xs"
               >
                 <Plus className="h-3.5 w-3.5" />
                 <span>New Custom Role</span>
@@ -1327,7 +1327,7 @@ export function TeamRolesPage() {
                               {role.description}
                             </p>
                           </div>
-                          <span className="shrink-0 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+                          <span className="shrink-0 text-[11px] font-medium text-muted-foreground">
                             {PROP_ROLE_TYPE_META[role.roleType].shortLabel}
                           </span>
                         </div>
@@ -1410,7 +1410,7 @@ export function TeamRolesPage() {
                             type="button"
                             variant="outline"
                             size="sm"
-                            className="h-8 gap-1.5 text-xs"
+                            className="h-8 gap-1.5 whitespace-nowrap text-xs"
                             onClick={() => handleOpenEditRole(selectedRole)}
                           >
                             <Edit3 className="h-3.5 w-3.5" />
@@ -1420,7 +1420,7 @@ export function TeamRolesPage() {
                             type="button"
                             variant="outline"
                             size="sm"
-                            className="h-8 gap-1.5 text-xs"
+                            className="h-8 gap-1.5 whitespace-nowrap text-xs"
                             onClick={() => handleCloneRole(selectedRole)}
                           >
                             <Copy className="h-3.5 w-3.5" />
@@ -1485,7 +1485,7 @@ export function TeamRolesPage() {
                           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
                           <div>
                             <p className="font-semibold">
-                              Tenant Module Entitlement Notice ({selectedRoleGaps.length})
+                              Firm Module Entitlement Notice ({selectedRoleGaps.length})
                             </p>
                             <p className="mt-0.5 text-[11px] opacity-90">
                               This role grants access to{" "}
@@ -1502,7 +1502,7 @@ export function TeamRolesPage() {
                       {/* Assigned Operators Strip */}
                       {selectedRoleStaff.length > 0 ? (
                         <div className="space-y-1.5">
-                          <h3 className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                          <h3 className="text-xs font-medium text-muted-foreground tabular-nums">
                             Assigned Staff Operators ({selectedRoleStaff.length})
                           </h3>
                           <div className="flex flex-wrap gap-2">
@@ -1540,7 +1540,7 @@ export function TeamRolesPage() {
                               key={category}
                               className="overflow-hidden rounded-lg border border-border"
                             >
-                              <div className="border-b border-border bg-muted/30 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                              <div className="border-b border-border bg-muted/30 px-3 py-1.5 text-xs font-medium text-muted-foreground">
                                 {PROP_MODULE_CATEGORY_LABELS[category]}
                               </div>
                               <div className="divide-y divide-border/60">
@@ -1699,7 +1699,7 @@ export function TeamRolesPage() {
                         <tr key={`cat-${category}`} className="bg-muted/20">
                           <td
                             colSpan={store.roles.length + 1}
-                            className="px-4 py-1.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground"
+                            className="px-4 py-1.5 text-xs font-medium text-muted-foreground"
                           >
                             {PROP_MODULE_CATEGORY_LABELS[category]}
                           </td>

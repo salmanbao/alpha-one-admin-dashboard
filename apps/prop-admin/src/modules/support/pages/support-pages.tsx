@@ -7,6 +7,7 @@ import {
   type SupportMacroTemplate,
 } from "@pfaas/platform-core";
 import { usePlatform, useRouter } from "@/lib/platform/platform-context";
+import { getSupportRoleCapabilities } from "@/lib/platform/prop-role-workspace";
 import { makeTermResolver, plural, resolveTermsInString } from "@/lib/platform/terminology";
 import { getTenantTickets, getTraderForUser, hashStr } from "@/lib/platform/mock-data";
 import { resolveTicket, escalateTicket, appendTicketReply, effectiveTicketStatus, effectiveTicketMessages, useTicketVersion, createSupportTicket, getCreatedTickets } from "@/modules/support/support-store";
@@ -270,6 +271,7 @@ export function SupportOverviewPage() {
   const term = makeTermResolver(tenant);
   const tid = runtime.tenant?.id ?? "platform";
   const trader = getTraderForUser(user);
+  const caps = getSupportRoleCapabilities(user);
   useTicketVersion();
   const tickets = [...getCreatedTickets(tid), ...getTenantTickets(tid)]
     .filter((t) => !trader || t.traderName === trader.name)
@@ -320,12 +322,14 @@ export function SupportOverviewPage() {
     <Page>
       <PageHeader
         title="Support"
-        description={`Ticketing and ${term("account").toLowerCase()} assistance across this tenant.`}
+        description={`Ticketing and ${term("trader").toLowerCase()} assistance across ${tenant.branding.name}.`}
         icon={LifeBuoy}
         actions={
-          <Button size="sm" onClick={() => setNewOpen(true)}>
-            <Inbox className="mr-1.5 h-4 w-4" /> New Ticket
-          </Button>
+          caps.canCreateTicket ? (
+            <Button size="sm" className="whitespace-nowrap" onClick={() => setNewOpen(true)}>
+              <Inbox className="mr-1.5 h-4 w-4" /> New Ticket
+            </Button>
+          ) : undefined
         }
       />
       <PageContent>
@@ -342,7 +346,7 @@ export function SupportOverviewPage() {
               <Button
                 size="sm"
                 variant="ghost"
-                className="h-7 px-2 text-xs"
+                className="h-7 whitespace-nowrap px-2 text-xs"
                 onClick={() => navigate("support-tickets")}
               >
                 View all tickets <ArrowRight className="ml-1 h-3 w-3" />
@@ -351,10 +355,10 @@ export function SupportOverviewPage() {
             <DataTable
               columns={[
                 { key: "subject", header: "Subject", cell: (t) => <span className="font-medium text-foreground">{t.subject}</span> },
-                { key: "traderName", header: term("account"), cell: (t) => <span className="text-muted-foreground">{t.accountName}</span> },
+                { key: "traderName", header: term("trader"), cell: (t) => <span className="text-muted-foreground">{t.accountName}</span> },
                 { key: "priority", header: "Priority", cell: (t) => <StatusBadge tone={ticketPriorityTone(t.priority)}>{t.priority}</StatusBadge> },
                 { key: "status", header: "Status", cell: (t) => <StatusBadge tone={ticketStatusTone(t.status)}>{t.status}</StatusBadge> },
-                { key: "created", header: "Created", cell: (t) => <span className="text-xs text-muted-foreground">{relativeTime(t.createdAt)}</span>, sortValue: (t) => t.createdAt },
+                { key: "created", header: "Created", cell: (t) => <span className="text-xs tabular-nums text-muted-foreground">{relativeTime(t.createdAt)}</span>, sortValue: (t) => t.createdAt },
               ]}
               data={recent}
               rowKey={(t) => t.id}
@@ -446,6 +450,7 @@ export function SupportTicketsPage() {
   const term = makeTermResolver(tenant);
   const tid = runtime.tenant?.id ?? "platform";
   const trader = getTraderForUser(user);
+  const caps = getSupportRoleCapabilities(user);
   useTicketVersion();
   const tickets = [...getCreatedTickets(tid), ...getTenantTickets(tid)]
     .filter((t) => !trader || t.traderName === trader.name)
@@ -578,7 +583,7 @@ export function SupportTicketsPage() {
     escalateTicket(escalating.id);
     toast({
       title: "Escalated to appeal",
-      description: `${escalating.id} → ${appeal.id}. Evidence packet is in the Appeals Queue (Demo).`,
+      description: `${escalating.id} → ${appeal.id}. Evidence packet is in the Appeals Queue.`,
     });
     setEscalating(null);
     setBreachLink("");
@@ -606,13 +611,13 @@ export function SupportTicketsPage() {
         </span>
       ),
     },
-    { key: "traderName", header: term("account"), cell: (t) => <span className="text-muted-foreground">{t.accountName}</span> },
+    { key: "traderName", header: term("trader"), cell: (t) => <span className="text-muted-foreground">{t.accountName}</span> },
     { key: "category", header: "Category", cell: (t) => <span className="capitalize text-muted-foreground">{t.category}</span>, sortValue: (t) => t.category },
     { key: "priority", header: "Priority", cell: (t) => <StatusBadge tone={ticketPriorityTone(t.priority)}>{t.priority}</StatusBadge>, sortValue: (t) => t.priority },
     { key: "status", header: "Status", cell: (t) => <StatusBadge tone={ticketStatusTone(t.status)}>{t.status}</StatusBadge>, sortValue: (t) => t.status },
     { key: "assignee", header: "Assignee", cell: (t) => <span className="text-muted-foreground">{t.assignee ?? "Unassigned"}</span> },
-    { key: "created", header: "Created", cell: (t) => <span className="text-xs text-muted-foreground">{relativeTime(t.createdAt)}</span>, sortValue: (t) => t.createdAt },
-    { key: "messages", header: "Messages", cell: (t) => <span className="text-xs text-muted-foreground">{t.messages}</span>, sortValue: (t) => t.messages },
+    { key: "created", header: "Created", cell: (t) => <span className="text-xs tabular-nums text-muted-foreground">{relativeTime(t.createdAt)}</span>, sortValue: (t) => t.createdAt },
+    { key: "messages", header: "Messages", numeric: true, cell: (t) => <span className="text-xs tabular-nums text-muted-foreground">{t.messages}</span>, sortValue: (t) => t.messages },
   ];
 
   // Derived conversation thread for the currently-selected ticket — memoised
@@ -631,12 +636,14 @@ export function SupportTicketsPage() {
     <Page>
       <PageHeader
         title="Support Tickets"
-        description={`All ${term("account").toLowerCase()} support tickets.`}
+        description={`All ${term("trader").toLowerCase()} support tickets for ${tenant.branding.name}.`}
         icon={Inbox}
         actions={
-          <Button size="sm" onClick={() => setNewOpen(true)}>
-            <Inbox className="mr-1.5 h-4 w-4" /> New Ticket
-          </Button>
+          caps.canCreateTicket ? (
+            <Button size="sm" className="whitespace-nowrap" onClick={() => setNewOpen(true)}>
+              <Inbox className="mr-1.5 h-4 w-4" /> New Ticket
+            </Button>
+          ) : undefined
         }
       />
       <PageContent>
@@ -746,7 +753,7 @@ export function SupportTicketsPage() {
                 <div className="rounded-lg border p-2 text-center">
                   <MessageSquare className="h-3 w-3 mx-auto text-rose-600 mb-1" />
                   <div className="text-[10px] text-muted-foreground">Messages</div>
-                  <div className="text-xs font-medium">{effectiveTicketMessages(selectedTicket)}</div>
+                  <div className="text-xs font-medium tabular-nums">{effectiveTicketMessages(selectedTicket)}</div>
                 </div>
               </div>
 
@@ -829,182 +836,202 @@ export function SupportTicketsPage() {
                 </Collapsible>
 
                 {/* Reply box */}
-                <div className="mt-4 space-y-2">
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    multiple
-                    className="hidden"
-                    onChange={(e) => {
-                      const files = Array.from(e.target.files ?? []).map((f) => f.name);
-                      if (files.length > 0) {
-                        setAttachedFiles((prev) => [...prev, ...files]);
-                      }
-                      e.target.value = "";
-                    }}
-                  />
-                  {cannedOpen ? (
-                    <div className="rounded-lg border bg-muted/30 p-2.5 space-y-2">
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-semibold">Canned Replies &amp; Macros</span>
-                        <Button size="sm" variant="ghost" className="h-6 px-2 text-xs" onClick={() => setCannedOpen(false)}>
-                          Close
-                        </Button>
-                      </div>
-                      <div className="grid gap-1.5 max-h-40 overflow-y-auto">
-                        {allMacros.map((macro) => (
-                          <button
-                            key={macro.id}
-                            type="button"
-                            onClick={() => {
-                              const interpolated = interpolateSupportMacro(macro.body, {
-                                traderName: selectedTicket.traderName,
-                                ticketId: selectedTicket.id,
-                                accountId: selectedTicket.id.replace("tkt-", "ACC-"),
-                              });
-                              setReply((prev) => (prev.trim() ? `${prev}\n\n${interpolated}` : interpolated));
-                              setCannedOpen(false);
-                              toast({ title: `Inserted "${macro.title}"` });
-                            }}
-                            className="rounded border bg-background p-2 text-left hover:bg-muted/50 transition"
-                          >
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="text-xs font-semibold text-foreground">{macro.title}</span>
-                              <Badge variant="outline" className="text-[10px] uppercase">{macro.category}</Badge>
-                            </div>
-                            <p className="mt-0.5 line-clamp-2 text-[11px] text-muted-foreground">{macro.body}</p>
-                          </button>
-                        ))}
-                      </div>
-                      <div className="border-t pt-2 space-y-1.5">
-                        <div className="text-[11px] font-medium text-muted-foreground">Save New Team Macro</div>
-                        <div className="flex gap-1.5">
-                          <Input
-                            placeholder="Macro title"
-                            value={newMacroTitle}
-                            onChange={(e) => setNewMacroTitle(e.target.value)}
-                            className="h-7 text-xs"
-                          />
-                          <Button type="button" size="sm" variant="outline" className="h-7 text-xs shrink-0" onClick={handleSaveMacro}>
-                            Save Macro
+                {caps.canManageTickets ? (
+                  <div className="mt-4 space-y-2">
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      multiple
+                      className="hidden"
+                      onChange={(e) => {
+                        const files = Array.from(e.target.files ?? []).map((f) => f.name);
+                        if (files.length > 0) {
+                          setAttachedFiles((prev) => [...prev, ...files]);
+                        }
+                        e.target.value = "";
+                      }}
+                    />
+                    {cannedOpen ? (
+                      <div className="rounded-lg border bg-muted/30 p-2.5 space-y-2">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-semibold">Canned Replies &amp; Macros</span>
+                          <Button size="sm" variant="ghost" className="h-6 px-2 text-xs" onClick={() => setCannedOpen(false)}>
+                            Close
                           </Button>
                         </div>
-                        <Input
-                          placeholder="Template body (supports {{traderName}}, {{ticketId}})"
-                          value={newMacroBody}
-                          onChange={(e) => setNewMacroBody(e.target.value)}
-                          className="h-7 text-xs"
-                        />
+                        <div className="grid gap-1.5 max-h-40 overflow-y-auto">
+                          {allMacros.map((macro) => (
+                            <button
+                              key={macro.id}
+                              type="button"
+                              onClick={() => {
+                                const interpolated = interpolateSupportMacro(macro.body, {
+                                  traderName: selectedTicket.traderName,
+                                  ticketId: selectedTicket.id,
+                                  accountId: selectedTicket.id.replace("tkt-", "ACC-"),
+                                });
+                                setReply((prev) => (prev.trim() ? `${prev}\n\n${interpolated}` : interpolated));
+                                setCannedOpen(false);
+                                toast({ title: `Inserted "${macro.title}"` });
+                              }}
+                              className="rounded border bg-background p-2 text-left hover:bg-muted/50 transition"
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-xs font-semibold text-foreground">{macro.title}</span>
+                                <span className="text-[11px] capitalize text-muted-foreground">{macro.category}</span>
+                              </div>
+                              <p className="mt-0.5 line-clamp-2 text-[11px] text-muted-foreground">{macro.body}</p>
+                            </button>
+                          ))}
+                        </div>
+                        {caps.canManageMacros ? (
+                          <div className="border-t pt-2 space-y-1.5">
+                            <div className="text-[11px] font-medium text-muted-foreground">Save New Team Macro</div>
+                            <div className="flex gap-1.5">
+                              <Input
+                                placeholder="Macro title"
+                                value={newMacroTitle}
+                                onChange={(e) => setNewMacroTitle(e.target.value)}
+                                className="h-7 text-xs"
+                              />
+                              <Button type="button" size="sm" variant="outline" className="h-7 whitespace-nowrap text-xs shrink-0" onClick={handleSaveMacro}>
+                                Save Macro
+                              </Button>
+                            </div>
+                            <Input
+                              placeholder="Template body (supports {{traderName}}, {{ticketId}})"
+                              value={newMacroBody}
+                              onChange={(e) => setNewMacroBody(e.target.value)}
+                              className="h-7 text-xs"
+                            />
+                          </div>
+                        ) : null}
                       </div>
-                    </div>
-                  ) : null}
+                    ) : null}
 
-                  {attachedFiles.length > 0 ? (
-                    <div className="flex flex-wrap gap-1.5">
-                      {attachedFiles.map((fileName, idx) => (
-                        <Badge key={`${fileName}-${idx}`} variant="secondary" className="gap-1 text-[11px]">
-                          <Paperclip className="h-3 w-3" />
-                          <span>{fileName}</span>
-                          <button
-                            type="button"
-                            aria-label={`Remove ${fileName}`}
-                            onClick={() => setAttachedFiles((prev) => prev.filter((_, i) => i !== idx))}
-                            className="ml-1 text-muted-foreground hover:text-foreground"
-                          >
-                            ×
-                          </button>
-                        </Badge>
-                      ))}
-                    </div>
-                  ) : null}
+                    {attachedFiles.length > 0 ? (
+                      <div className="flex flex-wrap gap-1.5">
+                        {attachedFiles.map((fileName, idx) => (
+                          <Badge key={`${fileName}-${idx}`} variant="secondary" className="gap-1 text-[11px]">
+                            <Paperclip className="h-3 w-3" />
+                            <span>{fileName}</span>
+                            <button
+                              type="button"
+                              aria-label={`Remove ${fileName}`}
+                              onClick={() => setAttachedFiles((prev) => prev.filter((_, i) => i !== idx))}
+                              className="ml-1 text-muted-foreground hover:text-foreground"
+                            >
+                              ×
+                            </button>
+                          </Badge>
+                        ))}
+                      </div>
+                    ) : null}
 
-                  <Textarea
-                    value={reply}
-                    onChange={(e) => setReply(e.target.value)}
-                    placeholder="Type your reply..."
-                    className="min-h-[80px]"
-                    aria-label="Reply to ticket"
-                  />
-                  <div className="flex items-center justify-between mt-2 gap-2">
-                    <div className="flex gap-1">
+                    <Textarea
+                      value={reply}
+                      onChange={(e) => setReply(e.target.value)}
+                      placeholder="Type your reply..."
+                      className="min-h-[80px]"
+                      aria-label="Reply to ticket"
+                    />
+                    <div className="flex items-center justify-between mt-2 gap-2">
+                      <div className="flex gap-1">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          className="whitespace-nowrap"
+                          onClick={() => fileInputRef.current?.click()}
+                          aria-label="Attach file"
+                        >
+                          <Paperclip className="h-3 w-3" /> Attach
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant={cannedOpen ? "secondary" : "ghost"}
+                          className="whitespace-nowrap tabular-nums"
+                          onClick={() => setCannedOpen((v) => !v)}
+                        >
+                          <FileText className="h-3 w-3" /> Canned ({allMacros.length})
+                        </Button>
+                      </div>
                       <Button
-                        type="button"
                         size="sm"
-                        variant="ghost"
-                        onClick={() => fileInputRef.current?.click()}
-                        aria-label="Attach file"
+                        className="whitespace-nowrap"
+                        disabled={!reply.trim()}
+                        onClick={() => {
+                          const attachmentSuffix =
+                            attachedFiles.length > 0
+                              ? `\n[Attachments: ${attachedFiles.join(", ")}]`
+                              : "";
+                          const finalBody = `${reply.trim()}${attachmentSuffix}`;
+                          appendTicketReply(selectedTicket.id);
+                          setSentReplies((r) => [
+                            ...r,
+                            { body: finalBody, timestamp: new Date().toISOString() },
+                          ]);
+                          toast({
+                            title: "Reply sent",
+                            description: `Reply posted to ${selectedTicket.id}${attachedFiles.length > 0 ? ` with ${attachedFiles.length} attachment(s)` : ""}.`,
+                          });
+                          setReply("");
+                          setAttachedFiles([]);
+                        }}
                       >
-                        <Paperclip className="h-3 w-3" /> Attach
-                      </Button>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant={cannedOpen ? "secondary" : "ghost"}
-                        onClick={() => setCannedOpen((v) => !v)}
-                      >
-                        <FileText className="h-3 w-3" /> Canned ({allMacros.length})
+                        <Send className="h-3 w-3" /> Send
                       </Button>
                     </div>
-                    <Button
-                      size="sm"
-                      disabled={!reply.trim()}
-                      onClick={() => {
-                        const attachmentSuffix =
-                          attachedFiles.length > 0
-                            ? `\n[Attachments: ${attachedFiles.join(", ")}]`
-                            : "";
-                        const finalBody = `${reply.trim()}${attachmentSuffix}`;
-                        appendTicketReply(selectedTicket.id);
-                        setSentReplies((r) => [
-                          ...r,
-                          { body: finalBody, timestamp: new Date().toISOString() },
-                        ]);
-                        toast({
-                          title: "Reply sent",
-                          description: `Reply posted to ${selectedTicket.id}${attachedFiles.length > 0 ? ` with ${attachedFiles.length} attachment(s)` : ""}.`,
-                        });
-                        setReply("");
-                        setAttachedFiles([]);
-                      }}
-                    >
-                      <Send className="h-3 w-3" /> Send
-                    </Button>
                   </div>
-                </div>
+                ) : (
+                  <p className="mt-4 rounded-md border bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
+                    Read-only ticket view. Replying and resolving tickets requires Support Desk write access.
+                  </p>
+                )}
               </div>
 
-              <SheetFooter className="mt-auto flex-row gap-2 border-t pt-4">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => {
-                    // R9 W1 UC-O9 — opens the escalation dialog: the ticket
-                    // becomes a breach-dispute appeal (optional linked
-                    // breach joins the evidence packet), audited on both
-                    // sides, AND moves to the Tier-2 queue.
-                    setBreachLink("");
-                    setEscalating(selectedTicket);
-                  }}
-                >
-                  <AlertCircle className="h-3 w-3" /> Escalate to appeal
-                </Button>
-                <Button
-                  variant="default"
-                  size="sm"
-                  onClick={() => {
-                    // Mutate the shared store — the row flips to resolved and
-                    // every ticket KPI recomputes.
-                    resolveTicket(selectedTicket.id);
-                    toast({
-                      title: "Resolved",
-                      description: `Ticket ${selectedTicket.id} marked as resolved.`,
-                    });
-                    setSelectedTicket(null);
-                    setReply("");
-                  }}
-                >
-                  <CheckCircle2 className="h-3 w-3" /> Resolve
-                </Button>
+              <SheetFooter className="mt-auto flex-row items-center gap-2 border-t pt-4">
+                {caps.canEscalateToAppeal ? (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="whitespace-nowrap"
+                    onClick={() => {
+                      // R9 W1 UC-O9 — opens the escalation dialog: the ticket
+                      // becomes a breach-dispute appeal (optional linked
+                      // breach joins the evidence packet), audited on both
+                      // sides, AND moves to the Tier-2 queue.
+                      setBreachLink("");
+                      setEscalating(selectedTicket);
+                    }}
+                  >
+                    <AlertCircle className="h-3 w-3" /> Escalate to appeal
+                  </Button>
+                ) : null}
+                {caps.canManageTickets ? (
+                  <Button
+                    variant="default"
+                    size="sm"
+                    className="whitespace-nowrap"
+                    onClick={() => {
+                      // Mutate the shared store — the row flips to resolved and
+                      // every ticket KPI recomputes.
+                      resolveTicket(selectedTicket.id);
+                      toast({
+                        title: "Resolved",
+                        description: `Ticket ${selectedTicket.id} marked as resolved.`,
+                      });
+                      setSelectedTicket(null);
+                      setReply("");
+                    }}
+                  >
+                    <CheckCircle2 className="h-3 w-3" /> Resolve
+                  </Button>
+                ) : null}
+                {!caps.canManageTickets && !caps.canEscalateToAppeal ? (
+                  <span className="text-xs text-muted-foreground">Read-only access</span>
+                ) : null}
               </SheetFooter>
             </div>
           )}
@@ -1013,8 +1040,7 @@ export function SupportTicketsPage() {
 
       {/* R9 W1 UC-O9 — escalate a ticket into a breach-dispute appeal.
           Optionally link the open breach it disputes; the evidence
-          packet (rule, threshold vs observed) joins the appeal. Audited
-          on both sides (Demo). */}
+          packet (rule, threshold vs observed) joins the appeal. */}
       <Dialog open={!!escalating} onOpenChange={(o) => { if (!o) setEscalating(null); }}>
         <DialogContent>
           <DialogHeader>
@@ -1022,7 +1048,7 @@ export function SupportTicketsPage() {
             <DialogDescription>
               Opens a breach-dispute appeal carrying this ticket&apos;s subject and details as the
               initial notes, moves the ticket to the Tier-2 queue, and notifies the trader&apos;s
-              inbox. Audited on both sides (Demo).
+              inbox. Audited on both sides.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
@@ -1235,9 +1261,10 @@ function loadKbArticles(tid: string): KbArticle[] {
 }
 
 export function SupportKnowledgePage() {
-  const { runtime, tenant } = usePlatform();
+  const { runtime, tenant, user } = usePlatform();
   const term = makeTermResolver(tenant);
   const tid = runtime.tenant?.id ?? "platform";
+  const caps = getSupportRoleCapabilities(user);
 
   const [articles, setArticles] = useState<KbArticle[]>(() => loadKbArticles(tid));
   const [searchQuery, setSearchQuery] = useState("");
@@ -1380,12 +1407,14 @@ export function SupportKnowledgePage() {
     <Page>
       <PageHeader
         title="Knowledge Base"
-        description={`Searchable self-service guides, FAQs, and internal SOPs for ${plural(term("account")).toLowerCase()}.`}
+        description={`Searchable self-service guides, FAQs, and internal SOPs for ${plural(term("trader")).toLowerCase()}.`}
         icon={BookOpen}
         actions={
-          <Button size="sm" onClick={openCreateModal}>
-            <Plus className="mr-1.5 h-4 w-4" /> New Article
-          </Button>
+          caps.canManageKnowledgeBase ? (
+            <Button size="sm" className="whitespace-nowrap" onClick={openCreateModal}>
+              <Plus className="mr-1.5 h-4 w-4" /> New Article
+            </Button>
+          ) : undefined
         }
       />
       <PageContent className="space-y-4">
@@ -1405,7 +1434,7 @@ export function SupportKnowledgePage() {
             <Button
               size="sm"
               variant={categoryFilter === "all" ? "default" : "outline"}
-              className="h-7 px-2.5 text-xs"
+              className="h-7 whitespace-nowrap px-2.5 text-xs tabular-nums"
               onClick={() => setCategoryFilter("all")}
             >
               All ({articles.length})
@@ -1418,7 +1447,7 @@ export function SupportKnowledgePage() {
                   key={cat}
                   size="sm"
                   variant={categoryFilter === cat ? "default" : "outline"}
-                  className="h-7 px-2.5 text-xs"
+                  className="h-7 whitespace-nowrap px-2.5 text-xs tabular-nums"
                   onClick={() => setCategoryFilter(cat)}
                 >
                   {resolveTermsInString(cat, tenant)} ({count})
@@ -1431,7 +1460,9 @@ export function SupportKnowledgePage() {
         {filteredArticles.length === 0 ? (
           <Card>
             <CardContent className="p-8 text-center text-sm text-muted-foreground">
-              No knowledge base articles match &ldquo;{searchQuery}&rdquo;. Try clearing your search or create a new article.
+              {caps.canManageKnowledgeBase
+                ? `No knowledge base articles match “${searchQuery}”. Try clearing your search or creating a new article.`
+                : `No knowledge base articles match “${searchQuery}”. Try clearing your search or picking another category.`}
             </CardContent>
           </Card>
         ) : (
@@ -1448,30 +1479,40 @@ export function SupportKnowledgePage() {
                       )}
                     </div>
                     <div className="flex items-center gap-1">
-                      <Badge variant={f.audience === "internal" ? "secondary" : "outline"} className="text-[10px] capitalize">
+                      <span
+                        className={
+                          f.audience === "internal"
+                            ? "text-xs font-medium text-amber-700 dark:text-amber-400"
+                            : "text-xs font-medium text-muted-foreground"
+                        }
+                      >
                         {f.audience === "internal" ? "Internal SOP" : "Public FAQ"}
-                      </Badge>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        className="h-7 w-7 p-0"
-                        aria-label={`Edit ${f.question}`}
-                        onClick={() => openEditModal(f)}
-                      >
-                        <Pencil className="h-3.5 w-3.5" />
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        className="h-7 w-7 p-0 text-destructive"
-                        aria-label={`Delete ${f.question}`}
-                        onClick={() => handleDeleteArticle(f)}
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </Button>
+                      </span>
+                      {caps.canManageKnowledgeBase ? (
+                        <>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="h-7 w-7 p-0"
+                            aria-label={`Edit ${f.question}`}
+                            onClick={() => openEditModal(f)}
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="h-7 w-7 p-0 text-destructive"
+                            aria-label={`Delete ${f.question}`}
+                            onClick={() => handleDeleteArticle(f)}
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </Button>
+                        </>
+                      ) : null}
                     </div>
                   </div>
-                  <span className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+                  <span className="text-xs text-muted-foreground tabular-nums">
                     {resolveTermsInString(f.category, tenant)} · Updated {f.updatedAt}
                   </span>
                   <CardTitle className="text-base">{resolveTermsInString(f.question, tenant)}</CardTitle>

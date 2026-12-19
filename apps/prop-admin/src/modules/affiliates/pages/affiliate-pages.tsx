@@ -3,7 +3,6 @@
 import * as React from "react";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { hasPermission } from "@/lib/platform/permission-engine";
-import { makeTermResolver } from "@/lib/platform/terminology";
 import { getTenantAffiliates, affiliateCampaigns, type Affiliate, type AffiliateCampaign } from "@/lib/platform/mock-data";
 import { payCommission, useAffiliatePayouts } from "@/modules/affiliates/affiliate-payouts-store";
 import {
@@ -102,7 +101,6 @@ function affiliateStatusTone(status: string) {
 
 export function AffiliatesOverviewPage() {
   const { runtime, tenant } = usePlatform();
-  const term = makeTermResolver(tenant);
   const tid = runtime.tenant?.id ?? "platform";
   const currency = runtime.tenant?.currency ?? "USD";
   const aff = getTenantAffiliates(tid);
@@ -134,12 +132,13 @@ export function AffiliatesOverviewPage() {
     <Page>
       <PageHeader
         title="Affiliates"
-        description={`Affiliate partners, campaigns, and commission performance for this ${term("account").toLowerCase()} tenant.`}
+        description={`Affiliate partners, campaigns, and commission performance for ${tenant.branding.name}.`}
         icon={Megaphone}
         actions={
           <Button
             size="sm"
             variant="outline"
+            className="whitespace-nowrap"
             onClick={handleExport}
           >
             <Download className="mr-1 h-4 w-4" /> Export
@@ -174,10 +173,10 @@ export function AffiliatesOverviewPage() {
             columns={[
               { key: "name", header: "Campaign", cell: (c) => <span className="font-medium">{c.name}</span>, sortValue: (c) => c.name },
               { key: "affiliate", header: "Affiliate", cell: (c) => c.affiliateName, sortValue: (c) => c.affiliateName },
-              { key: "clicks", header: "Clicks", cell: (c) => formatCompact(c.clicks), sortValue: (c) => c.clicks },
-              { key: "signups", header: "Signups", cell: (c) => c.signups, sortValue: (c) => c.signups },
-              { key: "conversions", header: "Conv.", cell: (c) => c.conversions, sortValue: (c) => c.conversions },
-              { key: "revenue", header: "Revenue", cell: (c) => <span className="font-medium">{formatCurrency(c.revenue, currency)}</span>, sortValue: (c) => c.revenue },
+              { key: "clicks", header: "Clicks", cell: (c) => <span className="tabular-nums">{formatCompact(c.clicks)}</span>, sortValue: (c) => c.clicks, numeric: true },
+              { key: "signups", header: "Signups", cell: (c) => <span className="tabular-nums">{c.signups}</span>, sortValue: (c) => c.signups, numeric: true },
+              { key: "conversions", header: "Conv.", cell: (c) => <span className="tabular-nums">{c.conversions}</span>, sortValue: (c) => c.conversions, numeric: true },
+              { key: "revenue", header: "Revenue", cell: (c) => <span className="font-medium tabular-nums">{formatCurrency(c.revenue, currency)}</span>, sortValue: (c) => c.revenue, numeric: true },
               {
                 key: "status",
                 header: "Status",
@@ -204,7 +203,7 @@ export function AffiliatesOverviewPage() {
 /* ---------------------------------------------------------------- */
 
 export function AffiliatesListPage() {
-  const { runtime } = usePlatform();
+  const { runtime, tenant } = usePlatform();
   const tid = runtime.tenant?.id ?? "platform";
   const currency = runtime.tenant?.currency ?? "USD";
   const actor = runtime.user?.name ?? "Affiliate Ops";
@@ -260,13 +259,14 @@ export function AffiliatesListPage() {
       cell: (a) => <StatusBadge tone={tierTone(a.tier)} className="capitalize">{a.tier}</StatusBadge>,
       sortValue: (a) => a.tier,
     },
-    { key: "referrals", header: "Referrals", cell: (a) => a.referrals, sortValue: (a) => a.referrals },
-    { key: "conversions", header: "Conversions", cell: (a) => a.conversions, sortValue: (a) => a.conversions },
+    { key: "referrals", header: "Referrals", cell: (a) => <span className="tabular-nums">{a.referrals}</span>, sortValue: (a) => a.referrals, numeric: true },
+    { key: "conversions", header: "Conversions", cell: (a) => <span className="tabular-nums">{a.conversions}</span>, sortValue: (a) => a.conversions, numeric: true },
     {
       key: "commission",
       header: "Commission Earned",
-      cell: (a) => <span className="font-medium">{formatCurrency(a.commissionEarned, currency)}</span>,
+      cell: (a) => <span className="font-medium tabular-nums">{formatCurrency(a.commissionEarned, currency)}</span>,
       sortValue: (a) => a.commissionEarned,
+      numeric: true,
     },
     {
       key: "rate",
@@ -391,7 +391,7 @@ export function AffiliatesListPage() {
               searchableText={(a) => `${a.name} ${a.code} ${a.tier} ${a.status}`}
               searchPlaceholder="Search affiliates…"
               emptyTitle="No affiliates"
-              emptyDescription="This tenant has no affiliate partners yet."
+              emptyDescription={`${tenant.branding.name} has no affiliate partners yet.`}
             />
           </TabsContent>
 
@@ -416,40 +416,42 @@ export function AffiliatesListPage() {
                     <dl className="mt-3 space-y-1.5 text-xs">
                       <div className="flex items-center justify-between">
                         <dt className="text-muted-foreground">CPA per Qualified Sale</dt>
-                        <dd className="font-mono font-semibold text-foreground">
+                        <dd className="font-mono font-semibold tabular-nums text-foreground">
                           {formatCurrency(tier.cpaUsd, currency)}
                         </dd>
                       </div>
                       <div className="flex items-center justify-between">
                         <dt className="text-muted-foreground">Recurring Rev-Share</dt>
-                        <dd className="font-mono font-semibold text-emerald-600 dark:text-emerald-400">
+                        <dd className="font-mono font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">
                           {tier.recurringRevSharePct}%
                         </dd>
                       </div>
                       <div className="flex items-center justify-between">
                         <dt className="text-muted-foreground">Tier-2 Sub-IB Override</dt>
-                        <dd className="font-mono font-semibold text-foreground">
+                        <dd className="font-mono font-semibold tabular-nums text-foreground">
                           {tier.subIbOverridePct}%
                         </dd>
                       </div>
                       <div className="flex items-center justify-between">
                         <dt className="text-muted-foreground">Min Monthly Conv.</dt>
-                        <dd className="font-mono text-foreground">{tier.minMonthlyConversions}</dd>
+                        <dd className="font-mono tabular-nums text-foreground">{tier.minMonthlyConversions}</dd>
                       </div>
                       <div className="flex items-center justify-between">
                         <dt className="text-muted-foreground">Payout Cycle</dt>
-                        <dd className="font-mono text-foreground">Every {tier.payoutWindowDays}d</dd>
+                        <dd className="font-mono tabular-nums text-foreground">Every {tier.payoutWindowDays}d</dd>
                       </div>
                     </dl>
                   </div>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="mt-4 w-full text-xs"
-                    onClick={() => setEditingTier({ ...tier })}
-                  >
-                    Configure Tier
-                  </Button>
+                  {canConfigureAffiliates ? (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="mt-4 w-full whitespace-nowrap text-xs"
+                      onClick={() => setEditingTier({ ...tier })}
+                    >
+                      Configure Tier
+                    </Button>
+                  ) : null}
                 </div>
               ))}
             </div>
@@ -486,14 +488,14 @@ export function AffiliatesListPage() {
                           ) : (
                             <ChevronRight className="h-4 w-4 text-muted-foreground" />
                           )}
-                          <Badge className="text-[10px]">Tier 1 Master IB</Badge>
+                          <span className="text-[11px] font-semibold text-primary">Tier 1 Master IB</span>
                           <span className="text-sm font-semibold text-foreground">{master.name}</span>
                           <span className="font-mono text-xs text-muted-foreground">({master.code})</span>
                           <StatusBadge tone={tierTone(master.tier)} className="capitalize">
                             {master.tier}
                           </StatusBadge>
                         </button>
-                        <div className="flex flex-wrap items-center gap-3 text-xs">
+                        <div className="flex flex-wrap items-center gap-3 text-xs tabular-nums">
                           <span>
                             Volume: <strong className="font-mono">{formatCurrency(master.totalVolumeUsd, currency)}</strong>
                           </span>
@@ -507,7 +509,7 @@ export function AffiliatesListPage() {
                       </div>
 
                       {isMasterOpen ? (
-                        <div className="mt-3 space-y-2.5 border-l-2 border-primary/30 pl-4">
+                        <div className="mt-3 space-y-2.5 border-l border-border pl-4">
                           {master.subIbs.map((sub) => {
                             const isSubOpen = expandedSubs[sub.id] ?? false;
                             return (
@@ -525,14 +527,14 @@ export function AffiliatesListPage() {
                                     ) : (
                                       <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" />
                                     )}
-                                    <Badge variant="secondary" className="text-[10px]">Tier 2 Sub-IB</Badge>
+                                    <span className="text-[11px] font-medium text-muted-foreground">Tier 2 Sub-IB</span>
                                     <span className="text-xs font-semibold text-foreground">{sub.name}</span>
                                     <span className="font-mono text-[11px] text-muted-foreground">{sub.code}</span>
-                                    <span className="text-[11px] text-muted-foreground">
+                                    <span className="text-[11px] tabular-nums text-muted-foreground">
                                       · {sub.traders.length} referred traders
                                     </span>
                                   </button>
-                                  <div className="flex flex-wrap items-center gap-3 text-[11px]">
+                                  <div className="flex flex-wrap items-center gap-3 text-[11px] tabular-nums">
                                     <span>Vol: <strong className="font-mono">{formatCurrency(sub.volumeUsd, currency)}</strong></span>
                                     <span>Direct: <strong className="font-mono text-emerald-600">{formatCurrency(sub.directCommissionUsd, currency)}</strong></span>
                                     <span>Master Override: <strong className="font-mono text-amber-600">{formatCurrency(sub.masterOverrideUsd, currency)}</strong></span>
@@ -542,13 +544,13 @@ export function AffiliatesListPage() {
                                 {isSubOpen ? (
                                   <div className="mt-2.5 overflow-x-auto border-t pt-2">
                                     <table className="w-full text-left text-xs">
-                                      <thead className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                                      <thead className="text-[11px] font-medium text-muted-foreground">
                                         <tr>
-                                          <th className="py-1 pr-3">Tier 3 Referred Trader</th>
-                                          <th className="py-1 pr-3">Challenge</th>
-                                          <th className="py-1 pr-3">Signup IP</th>
-                                          <th className="py-1 pr-3 text-right">Volume</th>
-                                          <th className="py-1 text-right">Generated Comm.</th>
+                                          <th className="py-1 pr-3 font-medium">Tier 3 Referred Trader</th>
+                                          <th className="py-1 pr-3 font-medium">Challenge</th>
+                                          <th className="py-1 pr-3 font-medium">Signup IP</th>
+                                          <th className="py-1 pr-3 text-right font-medium">Volume</th>
+                                          <th className="py-1 text-right font-medium">Generated Comm.</th>
                                         </tr>
                                       </thead>
                                       <tbody className="divide-y">
@@ -635,12 +637,15 @@ export function AffiliatesListPage() {
                     <div className="space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="font-mono text-xs font-bold text-foreground">{alert.id}</span>
-                        <Badge
-                          variant={alert.severity === "critical" ? "destructive" : "outline"}
-                          className="uppercase text-[10px]"
+                        <span
+                          className={
+                            alert.severity === "critical"
+                              ? "text-xs font-semibold capitalize text-rose-600 dark:text-rose-400"
+                              : "text-xs font-medium capitalize text-amber-700 dark:text-amber-400"
+                          }
                         >
                           {alert.severity} risk
-                        </Badge>
+                        </span>
                         <StatusBadge
                           tone={
                             alert.status === "cleared"
@@ -660,8 +665,8 @@ export function AffiliatesListPage() {
                       </p>
                     </div>
                     <div className="text-right">
-                      <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Commission at risk</p>
-                      <p className="font-mono text-sm font-bold text-rose-600 dark:text-rose-400">
+                      <p className="text-[11px] font-medium text-muted-foreground">Commission at risk</p>
+                      <p className="font-mono text-sm font-bold tabular-nums text-rose-600 dark:text-rose-400">
                         {formatCurrency(alert.commissionAtRiskUsd, currency)}
                       </p>
                     </div>
@@ -669,15 +674,15 @@ export function AffiliatesListPage() {
 
                   <div className="grid gap-2 rounded-lg border bg-muted/30 p-3 text-xs sm:grid-cols-3">
                     <div>
-                      <span className="text-[10px] uppercase text-muted-foreground">Partner Login IP</span>
+                      <span className="text-[11px] font-medium text-muted-foreground">Partner Login IP</span>
                       <p className="font-mono font-semibold text-rose-600 dark:text-rose-400">{alert.affiliateLoginIp}</p>
                     </div>
                     <div>
-                      <span className="text-[10px] uppercase text-muted-foreground">Referred Trader IP</span>
+                      <span className="text-[11px] font-medium text-muted-foreground">Referred Trader IP</span>
                       <p className="font-mono font-semibold text-rose-600 dark:text-rose-400">{alert.referredTraderIp}</p>
                     </div>
                     <div>
-                      <span className="text-[10px] uppercase text-muted-foreground">Shared Device Fingerprint</span>
+                      <span className="text-[11px] font-medium text-muted-foreground">Shared Device Fingerprint</span>
                       <p className="font-mono text-foreground">{alert.sharedDeviceFingerprint}</p>
                     </div>
                   </div>
@@ -933,7 +938,7 @@ export function AffiliatesListPage() {
 /* ---------------------------------------------------------------- */
 
 export function AffiliateCampaignsPage() {
-  const { runtime } = usePlatform();
+  const { runtime, tenant } = usePlatform();
   const tid = runtime.tenant?.id ?? "platform";
   const currency = runtime.tenant?.currency ?? "USD";
   const campaigns = affiliateCampaigns.filter((c) => c.tenantId === tid);
@@ -941,19 +946,20 @@ export function AffiliateCampaignsPage() {
   const columns: Column<AffiliateCampaign>[] = [
     { key: "name", header: "Campaign", cell: (c) => <span className="font-medium">{c.name}</span>, sortValue: (c) => c.name },
     { key: "affiliate", header: "Affiliate", cell: (c) => c.affiliateName, sortValue: (c) => c.affiliateName },
-    { key: "clicks", header: "Clicks", cell: (c) => formatCompact(c.clicks), sortValue: (c) => c.clicks },
-    { key: "signups", header: "Signups", cell: (c) => c.signups, sortValue: (c) => c.signups },
-    { key: "conversions", header: "Conv.", cell: (c) => c.conversions, sortValue: (c) => c.conversions },
-    { key: "spend", header: "Spend", cell: (c) => formatCurrency(c.spend, currency), sortValue: (c) => c.spend },
-    { key: "revenue", header: "Revenue", cell: (c) => <span className="font-medium">{formatCurrency(c.revenue, currency)}</span>, sortValue: (c) => c.revenue },
+    { key: "clicks", header: "Clicks", cell: (c) => <span className="tabular-nums">{formatCompact(c.clicks)}</span>, sortValue: (c) => c.clicks, numeric: true },
+    { key: "signups", header: "Signups", cell: (c) => <span className="tabular-nums">{c.signups}</span>, sortValue: (c) => c.signups, numeric: true },
+    { key: "conversions", header: "Conv.", cell: (c) => <span className="tabular-nums">{c.conversions}</span>, sortValue: (c) => c.conversions, numeric: true },
+    { key: "spend", header: "Spend", cell: (c) => <span className="tabular-nums">{formatCurrency(c.spend, currency)}</span>, sortValue: (c) => c.spend, numeric: true },
+    { key: "revenue", header: "Revenue", cell: (c) => <span className="font-medium tabular-nums">{formatCurrency(c.revenue, currency)}</span>, sortValue: (c) => c.revenue, numeric: true },
     {
       key: "roi",
       header: "ROI",
       cell: (c) => {
         const roi = c.spend > 0 ? Math.round(((c.revenue - c.spend) / c.spend) * 100) : 0;
-        return <span className={roi >= 0 ? "font-medium text-emerald-600" : "font-medium text-rose-600"}>{roi >= 0 ? "+" : ""}{roi}%</span>;
+        return <span className={roi >= 0 ? "font-medium tabular-nums text-emerald-600" : "font-medium tabular-nums text-rose-600"}>{roi >= 0 ? "+" : ""}{roi}%</span>;
       },
       sortValue: (c) => c.spend > 0 ? Math.round(((c.revenue - c.spend) / c.spend) * 100) : 0,
+      numeric: true,
     },
     {
       key: "status",
@@ -965,7 +971,7 @@ export function AffiliateCampaignsPage() {
 
   return (
     <Page>
-      <PageHeader title="Campaigns" description="Affiliate marketing campaigns and ROI." icon={Megaphone} />
+      <PageHeader title="Campaigns" description={`Affiliate marketing campaigns and ROI for ${tenant.branding.name}.`} icon={Megaphone} />
       <PageContent>
         <DataTable
           columns={columns}
@@ -974,7 +980,7 @@ export function AffiliateCampaignsPage() {
           searchableText={(c) => `${c.name} ${c.affiliateName} ${c.status}`}
           searchPlaceholder="Search campaigns…"
           emptyTitle="No campaigns"
-          emptyDescription="This tenant has no affiliate campaigns yet."
+          emptyDescription={`${tenant.branding.name} has no affiliate campaigns yet.`}
         />
       </PageContent>
     </Page>
@@ -986,10 +992,14 @@ export function AffiliateCampaignsPage() {
 /* ---------------------------------------------------------------- */
 
 export function AffiliateCommissionsPage() {
-  const { runtime } = usePlatform();
+  const { runtime, tenant } = usePlatform();
   const tid = runtime.tenant?.id ?? "platform";
   const currency = runtime.tenant?.currency ?? "USD";
   const actor = runtime.user?.name ?? "Finance Ops";
+  const canManageWithdrawals =
+    hasPermission(runtime.user, "affiliate.configure") ||
+    hasPermission(runtime.user, "payout.approve");
+  const canExportRailCsv = canManageWithdrawals || hasPermission(runtime.user, "trader.export");
   const aff = getTenantAffiliates(tid);
   const paidPayouts = useAffiliatePayouts(tid);
   const ibState = useAffiliateIbState();
@@ -1248,35 +1258,39 @@ export function AffiliateCommissionsPage() {
                 </span>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="h-8 gap-1.5 text-xs"
-                  onClick={handleExportRailCsv}
-                  disabled={railExportTargets.length === 0}
-                >
-                  <Download className="h-3.5 w-3.5" />
-                  Export Rail CSV ({railExportTargets.length})
-                </Button>
-                <Button
-                  size="sm"
-                  className="h-8 gap-1.5 text-xs"
-                  onClick={handleBatchApproveClean}
-                  disabled={batchApprovalTargets.length === 0}
-                >
-                  <CheckCircle2 className="h-3.5 w-3.5" />
-                  {validSelectedIds.length > 0
-                    ? `Approve Selected (${batchApprovalTargets.length} · ${formatCurrency(batchApprovalTotal, currency)})`
-                    : `Approve Clean Batch (${batchApprovalTargets.length} · ${formatCurrency(batchApprovalTotal, currency)})`}
-                </Button>
+                {canExportRailCsv ? (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-8 gap-1.5 whitespace-nowrap text-xs tabular-nums"
+                    onClick={handleExportRailCsv}
+                    disabled={railExportTargets.length === 0}
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    Export Rail CSV ({railExportTargets.length})
+                  </Button>
+                ) : null}
+                {canManageWithdrawals ? (
+                  <Button
+                    size="sm"
+                    className="h-8 gap-1.5 whitespace-nowrap text-xs tabular-nums"
+                    onClick={handleBatchApproveClean}
+                    disabled={batchApprovalTargets.length === 0}
+                  >
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    {validSelectedIds.length > 0
+                      ? `Approve Selected (${batchApprovalTargets.length} · ${formatCurrency(batchApprovalTotal, currency)})`
+                      : `Approve Clean Batch (${batchApprovalTargets.length} · ${formatCurrency(batchApprovalTotal, currency)})`}
+                  </Button>
+                ) : null}
               </div>
             </div>
 
             {ibState.withdrawals.map((w) => {
               const fraud = linkedAlertFor(w);
               const fraudOpen = fraud && fraud.status !== "cleared";
-              const actionable = w.status === "pending" || w.status === "under_review" || w.status === "held";
-              const cleanBatchable = isCleanPending(w);
+              const actionable = canManageWithdrawals && (w.status === "pending" || w.status === "under_review" || w.status === "held");
+              const cleanBatchable = canManageWithdrawals && isCleanPending(w);
               const isSelected = validSelectedIds.includes(w.id);
               return (
                 <div
@@ -1302,10 +1316,10 @@ export function AffiliateCommissionsPage() {
                           <StatusBadge tone={tierTone(w.tier)} className="capitalize">
                             {w.tier}
                           </StatusBadge>
-                          {cleanBatchable ? (
-                            <Badge variant="outline" className="border-emerald-500/40 text-emerald-700 dark:text-emerald-400 text-[10px]">
-                              Clean · Batch Eligible
-                            </Badge>
+                          {isCleanPending(w) ? (
+                            <span className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
+                              Clean · Batch eligible
+                            </span>
                           ) : null}
                           {fraudOpen ? (
                             <Badge variant="destructive" className="gap-1 text-[10px]">
@@ -1323,7 +1337,7 @@ export function AffiliateCommissionsPage() {
                       </div>
                     </div>
                     <div className="text-right">
-                      <p className="font-mono text-base font-bold text-foreground">
+                      <p className="font-mono text-base font-bold tabular-nums text-foreground">
                         {formatCurrency(w.amountUsd, currency)}
                       </p>
                       {w.decidedBy ? (
@@ -1351,7 +1365,7 @@ export function AffiliateCommissionsPage() {
                       <Button
                         size="sm"
                         variant="outline"
-                        className="h-7 gap-1 text-xs"
+                        className="h-7 gap-1 whitespace-nowrap text-xs"
                         onClick={() => {
                           setDecisionTarget({ withdrawal: w, action: "approved" });
                           setDecisionNote("");
@@ -1363,7 +1377,7 @@ export function AffiliateCommissionsPage() {
                       <Button
                         size="sm"
                         variant="outline"
-                        className="h-7 gap-1 text-xs text-amber-700 dark:text-amber-400"
+                        className="h-7 gap-1 whitespace-nowrap text-xs text-amber-700 dark:text-amber-400"
                         onClick={() => {
                           setDecisionTarget({ withdrawal: w, action: "held" });
                           setDecisionNote("Placed on compliance hold pending IP & device review.");
@@ -1375,7 +1389,7 @@ export function AffiliateCommissionsPage() {
                       <Button
                         size="sm"
                         variant="destructive"
-                        className="h-7 gap-1 text-xs"
+                        className="h-7 gap-1 whitespace-nowrap text-xs"
                         onClick={() => {
                           setDecisionTarget({ withdrawal: w, action: "rejected" });
                           setDecisionNote("");
@@ -1399,7 +1413,7 @@ export function AffiliateCommissionsPage() {
               searchableText={(a) => `${a.name} ${a.tier} ${a.status}`}
               searchPlaceholder="Search commissions…"
               emptyTitle="No commissions"
-              emptyDescription="This tenant has no affiliate commission records."
+              emptyDescription={`${tenant.branding.name} has no affiliate commission records.`}
             />
           </TabsContent>
         </Tabs>
@@ -1499,7 +1513,6 @@ const DEFAULT_KPIS: DemoAffiliateKpi[] = [
 
 export function AffiliatePerformancePage() {
   const { runtime, tenant } = usePlatform();
-  const term = makeTermResolver(tenant);
   const tid = runtime.tenant?.id ?? "platform";
   const currency = runtime.tenant?.currency ?? "USD";
   const aff = getTenantAffiliates(tid);
@@ -1992,10 +2005,10 @@ export function AffiliatePerformancePage() {
     <Page>
       <PageHeader
         title="Performance"
-        description={`Partner and campaign performance — conversion, concentration and return on spend for this ${term("account").toLowerCase()} tenant.`}
+        description={`Partner and campaign performance — conversion, concentration and return on spend for ${tenant.branding.name}.`}
         icon={LineChart}
         actions={
-          <Button size="sm" variant="outline" onClick={handleExport} disabled={empty}>
+          <Button size="sm" variant="outline" className="whitespace-nowrap" onClick={handleExport} disabled={empty}>
             <Download className="mr-1 h-4 w-4" /> Export
           </Button>
         }
@@ -2005,7 +2018,7 @@ export function AffiliatePerformancePage() {
           <EmptyState
             icon={LineChart}
             title="No affiliate performance yet"
-            description="Performance is computed from partner referrals and campaign traffic — nothing has been recorded for this tenant yet."
+            description={`Performance is computed from partner referrals and campaign traffic — nothing has been recorded for ${tenant.branding.name} yet.`}
             hint="Add affiliates from the Affiliates list and launch a campaign; conversions, funnel rates and commission trends will appear here."
           />
         ) : (
@@ -2501,7 +2514,7 @@ export function AffiliatePerformancePage() {
                 searchableText={(a) => `${a.name} ${a.tier} ${a.status}`}
                 searchPlaceholder="Search affiliates…"
                 emptyTitle="No affiliates"
-                emptyDescription="This tenant has no affiliate records yet."
+                emptyDescription={`${tenant.branding.name} has no affiliate records yet.`}
                 pageSize={10}
               />
             </div>
