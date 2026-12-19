@@ -1,4 +1,12 @@
-export type MarketAssetClass = "FX" | "Metals" | "Indices" | "Crypto";
+export type MarketAssetClass =
+  | "FX"
+  | "Metals"
+  | "Indices"
+  | "Energies"
+  | "Futures"
+  | "Equities"
+  | "Options"
+  | "Crypto";
 
 export interface TerminalQueryPrefill {
   symbol: string;
@@ -42,9 +50,59 @@ export function parseTerminalQueryParams(
   return { symbol, side, lots, slPips };
 }
 
+const FUTURES_ROOT_SET = new Set([
+  "ES",
+  "NQ",
+  "MES",
+  "MNQ",
+  "YM",
+  "MYM",
+  "RTY",
+  "ZB",
+  "ZN",
+  "ZF",
+  "CL",
+  "MCL",
+  "GC",
+  "MGC",
+  "SI",
+]);
+
+const EQUITY_TICKER_SET = new Set([
+  "AAPL",
+  "NVDA",
+  "MSFT",
+  "TSLA",
+  "SPY",
+  "QQQ",
+  "AMD",
+  "META",
+  "AMZN",
+  "GOOGL",
+  "IWM",
+]);
+
 export function classifyMarketAsset(symbol: string): MarketAssetClass {
-  const upper = symbol.toUpperCase();
+  const upper = symbol.trim().toUpperCase();
+  if (
+    /\s+\d+(?:\.\d+)?[CP]$/.test(upper) ||
+    /^[A-Z]{1,6}\d{6}[CP]\d{8}$/.test(upper)
+  ) {
+    return "Options";
+  }
   if (upper.startsWith("XAU") || upper.startsWith("XAG")) return "Metals";
+  if (
+    upper.includes("USOIL") ||
+    upper.includes("UKOIL") ||
+    upper.includes("WTI") ||
+    upper.includes("BRENT") ||
+    upper === "XTIUSD" ||
+    upper === "XBRUSD" ||
+    upper === "NGAS" ||
+    upper === "NG"
+  ) {
+    return "Energies";
+  }
   if (
     upper.includes("NAS") ||
     upper.includes("US30") ||
@@ -55,6 +113,13 @@ export function classifyMarketAsset(symbol: string): MarketAssetClass {
   }
   if (upper.includes("BTC") || upper.includes("ETH") || upper.includes("SOL")) {
     return "Crypto";
+  }
+  const futuresRoot = upper.replace(/[FGHJKMNQUVXZ]\d{1,2}$/, "");
+  if (FUTURES_ROOT_SET.has(upper) || (futuresRoot !== upper && FUTURES_ROOT_SET.has(futuresRoot))) {
+    return "Futures";
+  }
+  if (EQUITY_TICKER_SET.has(upper)) {
+    return "Equities";
   }
   return "FX";
 }

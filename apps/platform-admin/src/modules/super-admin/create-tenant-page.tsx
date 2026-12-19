@@ -30,7 +30,14 @@
  */
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { readPlatformGovernance } from "@pfaas/platform-core";
+import {
+  readPlatformGovernance,
+  PROP_FIRM_TYPE_CATALOG,
+  PROP_FIRM_TYPE_ORDER,
+  DRAWDOWN_MODEL_LABELS,
+  updateTenantFirmProfile,
+  type PropFirmTypeId,
+} from "@pfaas/platform-core";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { moduleRegistry } from "@/lib/platform/module-registry";
 import type { TenantContext } from "@/lib/platform/types";
@@ -140,6 +147,7 @@ interface WizardState {
   slug: string;
   tagline: string;
   plan: TenantContext["plan"];
+  firmType: PropFirmTypeId;
   currency: string;
   timezone: string;
   /** Tenant shell locale (P2-9) — was hardcoded to `en-US` at create. */
@@ -177,6 +185,7 @@ const INITIAL_STATE: WizardState = {
   slug: "",
   tagline: "",
   plan: "growth",
+  firmType: "fx_cfd",
   currency: "USD",
   timezone: "UTC",
   locale: "en-US",
@@ -769,6 +778,11 @@ export function CreateTenantPage() {
         enabledFeatures,
         terminology: {},
         plan: state.plan,
+        firmType: state.firmType,
+        supportedPlatforms: [...PROP_FIRM_TYPE_CATALOG[state.firmType].defaultPlatforms],
+        dataFeeds: [PROP_FIRM_TYPE_CATALOG[state.firmType].defaultDataFeed],
+        marketSchedule: PROP_FIRM_TYPE_CATALOG[state.firmType].marketSchedule,
+        drawdownModel: PROP_FIRM_TYPE_CATALOG[state.firmType].defaultDrawdownModel,
         owner,
         ownerEmail,
         moduleRollout,
@@ -806,6 +820,7 @@ export function CreateTenantPage() {
       // tenant starts `provisioning` (03 §3.5 step 2) and the saga runner
       // drives it to `onboarding` on completion.
       registerTenant(newTenant);
+      updateTenantFirmProfile(id, { firmType: state.firmType }, actor);
 
       // P1-4 — creation is the highest-consequence action on this screen;
       // record it in the Platform Audit Log, not just in a toast.
@@ -1270,6 +1285,41 @@ function BasicsStep({
           </ul>
         </div>
       )}
+
+      <div>
+        <RequiredLabel>Prop firm type</RequiredLabel>
+        <p className="text-xs text-muted-foreground">
+          Sets default execution platforms, data feeds, drawdown mechanics, and market hours.
+        </p>
+      </div>
+      <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+        {PROP_FIRM_TYPE_ORDER.map((typeId) => {
+          const spec = PROP_FIRM_TYPE_CATALOG[typeId];
+          const active = state.firmType === typeId;
+          return (
+            <button
+              key={typeId}
+              type="button"
+              onClick={() => update({ firmType: typeId })}
+              className={cn(
+                "rounded-lg border p-3 text-left transition-colors",
+                active ? "border-primary bg-primary/5" : "border-border hover:bg-muted/40",
+              )}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-foreground">{spec.shortLabel}</span>
+                {active ? <Check className="h-3.5 w-3.5 text-primary" /> : null}
+              </div>
+              <p className="mt-1 text-[11px] text-muted-foreground">
+                {spec.defaultPlatforms.slice(0, 2).join(" · ")}
+              </p>
+              <p className="mt-0.5 text-[10px] text-muted-foreground/80">
+                {DRAWDOWN_MODEL_LABELS[spec.defaultDrawdownModel]}
+              </p>
+            </button>
+          );
+        })}
+      </div>
 
       <div>
         <RequiredLabel>Tenant basics</RequiredLabel>
@@ -2008,6 +2058,14 @@ function ReviewStep({
           <ReviewRow label="Slug" value={state.slug} mono />
           <ReviewRow label="Tagline" value={state.tagline || "—"} />
           <ReviewRow label="Plan" value={<Badge variant="outline" className="text-[10px] capitalize">{state.plan}</Badge>} />
+          <ReviewRow
+            label="Firm type"
+            value={
+              <span className="text-xs font-medium">
+                {PROP_FIRM_TYPE_CATALOG[state.firmType].label}
+              </span>
+            }
+          />
           <ReviewRow label="Currency" value={state.currency} />
           <ReviewRow label="Timezone" value={state.timezone} />
           <ReviewRow label="Locale" value={state.locale} />

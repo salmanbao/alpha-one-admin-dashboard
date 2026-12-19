@@ -11,7 +11,12 @@ import {
   type ClusterUtilizationRow,
 } from "@/lib/platform/fleet-governance";
 import { recordAudit } from "@/lib/platform/console-store";
-import { publishCrossAppEvent } from "@pfaas/platform-core";
+import {
+  publishCrossAppEvent,
+  PROP_FIRM_TYPE_CATALOG,
+  PROP_FIRM_TYPE_ORDER,
+  getCompatibleFirmTypesForEngine,
+} from "@pfaas/platform-core";
 import { exportToCsv } from "@/lib/platform/export-utils";
 import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
 import { DataTable, type Column } from "@/components/platform/data-table";
@@ -57,7 +62,10 @@ function readClusters(): BrokerServerCluster[] {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return DEFAULT_BROKER_CLUSTERS;
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) && parsed.length > 0 ? parsed : DEFAULT_BROKER_CLUSTERS;
+    if (!Array.isArray(parsed) || parsed.length === 0) return DEFAULT_BROKER_CLUSTERS;
+    const existingIds = new Set(parsed.map((c: BrokerServerCluster) => c.id));
+    const missing = DEFAULT_BROKER_CLUSTERS.filter((c) => !existingIds.has(c.id));
+    return missing.length > 0 ? [...parsed, ...missing] : parsed;
   } catch {
     return DEFAULT_BROKER_CLUSTERS;
   }
@@ -91,6 +99,12 @@ export function BrokerServersPage() {
 
   const filteredRows = useMemo(() => {
     if (engineFilter === "all") return rows;
+    if (engineFilter.startsWith("type:")) {
+      const targetType = engineFilter.slice(5);
+      return rows.filter((r) =>
+        getCompatibleFirmTypesForEngine(r.engine).some((t) => t === targetType),
+      );
+    }
     return rows.filter((r) => r.engine === engineFilter);
   }, [rows, engineFilter]);
 
@@ -325,17 +339,26 @@ export function BrokerServersPage() {
                 Select any cluster to fail over its bridge, drain connections, or assign prop firms.
               </p>
             </div>
-            <div className="inline-flex flex-wrap gap-0.5 rounded-md border bg-muted/40 p-0.5" role="group" aria-label="Filter by trading engine">
-              {["all", "MT5", "DXTrade", "cTrader", "Match-Trader"].map((eng) => (
+            <div className="inline-flex flex-wrap gap-0.5 rounded-md border bg-muted/40 p-0.5" role="group" aria-label="Filter by firm type or engine">
+              <Button
+                type="button"
+                size="sm"
+                variant={engineFilter === "all" ? "default" : "ghost"}
+                className="h-7 px-2.5 text-xs"
+                onClick={() => setEngineFilter("all")}
+              >
+                All ({rows.length})
+              </Button>
+              {PROP_FIRM_TYPE_ORDER.map((typeId) => (
                 <Button
-                  key={eng}
+                  key={typeId}
                   type="button"
                   size="sm"
-                  variant={engineFilter === eng ? "default" : "ghost"}
+                  variant={engineFilter === `type:${typeId}` ? "default" : "ghost"}
                   className="h-7 px-2.5 text-xs"
-                  onClick={() => setEngineFilter(eng)}
+                  onClick={() => setEngineFilter(`type:${typeId}`)}
                 >
-                  {eng === "all" ? "All engines" : eng}
+                  {PROP_FIRM_TYPE_CATALOG[typeId].shortLabel}
                 </Button>
               ))}
             </div>

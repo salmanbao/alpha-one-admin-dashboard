@@ -52,7 +52,18 @@ export type AccountPhase =
   | "breached"
   | "locked";
 
-export type TradingPlatformType = "MetaTrader 5" | "cTrader" | "TradeLocker";
+export type TradingPlatformType =
+  | "MetaTrader 4"
+  | "MetaTrader 5"
+  | "cTrader"
+  | "TradeLocker"
+  | "Rithmic"
+  | "Tradovate"
+  | "CQG"
+  | "DAS Trader"
+  | "Sterling Trader"
+  | "DXtrade"
+  | "Bybit Institutional";
 
 export interface BreachCausingTrade {
   ticketId: string;

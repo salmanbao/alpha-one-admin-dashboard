@@ -41,6 +41,12 @@ export interface TenantContext {
   moduleRollout?: Record<string, number>;
   terminology: Record<string, string>;
   plan: "starter" | "growth" | "scale" | "enterprise";
+  /** Prop firm business archetype (fx_cfd, futures, equities_options, crypto) */
+  firmType?: "fx_cfd" | "futures" | "equities_options" | "crypto";
+  supportedPlatforms?: string[];
+  dataFeeds?: string[];
+  marketSchedule?: string;
+  drawdownModel?: "static" | "trailing_eod" | "trailing_intraday" | "margin_buying_power";
   status:
     | "active"
     | "trial"

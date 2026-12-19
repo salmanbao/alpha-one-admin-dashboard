@@ -22,6 +22,7 @@
 import { usePlatform } from "@/lib/platform/platform-context";
 import { resolveTermsInString } from "@/lib/platform/terminology";
 import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
+import { FirmModelSummaryBar } from "@/components/platform/firm-model-summary-bar";
 import { EmptyState } from "@/components/platform/guards";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -213,6 +214,7 @@ export function SettingsPage() {
       />
 
       <PageContent>
+        <FirmModelSummaryBar tenantId={tenant.id} initialFirmType={tenant.firmType} />
         {/* KPI row — §9 KPI rules (value + meaning, not bare metrics) */}
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
           <button

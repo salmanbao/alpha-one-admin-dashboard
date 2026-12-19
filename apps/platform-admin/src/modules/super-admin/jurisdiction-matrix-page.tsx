@@ -61,6 +61,7 @@ export function JurisdictionMatrixPage() {
   const [editing, setEditing] = useState<JurisdictionPolicy | null>(null);
   const [cfdStatus, setCfdStatus] = useState<ProductStatus>("geo_blocked");
   const [futuresStatus, setFuturesStatus] = useState<ProductStatus>("allowed");
+  const [equitiesOptionsStatus, setEquitiesOptionsStatus] = useState<ProductStatus>("disclaimer_required");
   const [cryptoStatus, setCryptoStatus] = useState<ProductStatus>("allowed");
   const [nonOverridable, setNonOverridable] = useState(true);
   const [disclaimer, setDisclaimer] = useState("");
@@ -76,6 +77,7 @@ export function JurisdictionMatrixPage() {
     setEditing(j);
     setCfdStatus(j.cfdStatus);
     setFuturesStatus(j.futuresStatus);
+    setEquitiesOptionsStatus(j.equitiesOptionsStatus ?? "disclaimer_required");
     setCryptoStatus(j.cryptoStatus);
     setNonOverridable(j.nonOverridableCheckoutBlock);
     setDisclaimer(j.mandatoryDisclaimer);
@@ -88,6 +90,7 @@ export function JurisdictionMatrixPage() {
       {
         cfdStatus,
         futuresStatus,
+        equitiesOptionsStatus,
         cryptoStatus,
         nonOverridableCheckoutBlock: nonOverridable,
         mandatoryDisclaimer: disclaimer.trim() || editing.mandatoryDisclaimer,
@@ -105,7 +108,7 @@ export function JurisdictionMatrixPage() {
     <Page>
       <PageHeader
         title="Global Regulatory & Jurisdiction Geo-Fence Matrix"
-        description="Platform-wide legality matrix across CFD, Futures, and Crypto per jurisdiction (US CFTC, UK FCA, EU ESMA, India FEMA, OFAC) with non-overridable checkout enforcement."
+        description="Platform-wide legality matrix across CFD, Futures, Equities & Options, and Crypto per jurisdiction with non-overridable checkout enforcement."
         icon={Scale}
       />
 
@@ -153,6 +156,7 @@ export function JurisdictionMatrixPage() {
                   <TableHead>Jurisdiction & Regulator</TableHead>
                   <TableHead>CFD / FX</TableHead>
                   <TableHead>CME Futures</TableHead>
+                  <TableHead>Equities & Options</TableHead>
                   <TableHead>Crypto</TableHead>
                   <TableHead>Checkout Lock</TableHead>
                   <TableHead>Legal Version</TableHead>
@@ -179,6 +183,11 @@ export function JurisdictionMatrixPage() {
                     <TableCell>
                       <StatusBadge tone={statusTone(j.futuresStatus)}>
                         {j.futuresStatus.replace(/_/g, " ")}
+                      </StatusBadge>
+                    </TableCell>
+                    <TableCell>
+                      <StatusBadge tone={statusTone(j.equitiesOptionsStatus ?? "disclaimer_required")}>
+                        {(j.equitiesOptionsStatus ?? "disclaimer_required").replace(/_/g, " ")}
                       </StatusBadge>
                     </TableCell>
                     <TableCell>
@@ -229,7 +238,7 @@ export function JurisdictionMatrixPage() {
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
                 <Label>CFD / FX</Label>
                 <Select value={cfdStatus} onValueChange={(v) => setCfdStatus(v as ProductStatus)}>
@@ -244,6 +253,17 @@ export function JurisdictionMatrixPage() {
               <div className="space-y-1">
                 <Label>Futures</Label>
                 <Select value={futuresStatus} onValueChange={(v) => setFuturesStatus(v as ProductStatus)}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="allowed">Allowed</SelectItem>
+                    <SelectItem value="disclaimer_required">Disclaimer Req.</SelectItem>
+                    <SelectItem value="geo_blocked">Geo-Blocked</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1">
+                <Label>Equities & Options</Label>
+                <Select value={equitiesOptionsStatus} onValueChange={(v) => setEquitiesOptionsStatus(v as ProductStatus)}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="allowed">Allowed</SelectItem>

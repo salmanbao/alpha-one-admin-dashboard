@@ -40,7 +40,7 @@ const defaults: DefaultSetting[] = [
   { id: "d2", category: "Tenant", name: "Default currency", value: "USD", type: "select", options: ["USD", "EUR", "GBP", "AED", "JPY"], description: "Currency assigned to new tenants." },
   { id: "d3", category: "Tenant", name: "Default timezone", value: "UTC", type: "text", description: "Timezone for new tenants." },
   { id: "d4", category: "Trading", name: "Default leverage", value: "1:100", type: "text", description: "Default leverage for new trading accounts." },
-  { id: "d5", category: "Trading", name: "Default platform", value: "MT5", type: "select", options: ["MT5", "MT4", "DXTrade"], description: "Default broker platform." },
+  { id: "d5", category: "Trading", name: "Default platform", value: "MT5", type: "select", options: ["MT5", "MT4", "cTrader", "TradeLocker", "Rithmic", "Tradovate", "CQG", "DAS Trader", "Sterling Trader", "DXTrade", "Bybit Institutional"], description: "Default execution platform for new firms." },
   { id: "d6", category: "Risk", name: "Daily drawdown limit", value: "5", type: "number", description: "Default daily drawdown percentage." },
   { id: "d7", category: "Risk", name: "Max drawdown limit", value: "10", type: "number", description: "Default max drawdown percentage." },
   { id: "d8", category: "Finance", name: "Min payout amount", value: "50", type: "number", description: "Minimum withdrawal request amount." },

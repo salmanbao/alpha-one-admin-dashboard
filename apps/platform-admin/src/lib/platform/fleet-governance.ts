@@ -125,7 +125,19 @@ export function computeFleetRiskExposure(
 export interface BrokerServerCluster {
   id: string;
   name: string;
-  engine: "MT5" | "DXTrade" | "cTrader" | "Match-Trader";
+  engine:
+    | "MT4"
+    | "MT5"
+    | "cTrader"
+    | "TradeLocker"
+    | "DXTrade"
+    | "Match-Trader"
+    | "Rithmic"
+    | "Tradovate"
+    | "CQG"
+    | "DAS Trader"
+    | "Sterling Trader"
+    | "Bybit Institutional";
   region: string;
   primaryBridge: string;
   failoverBridge: string;
@@ -138,6 +150,19 @@ export interface BrokerServerCluster {
 
 export const DEFAULT_BROKER_CLUSTERS: BrokerServerCluster[] = [
   {
+    id: "srv-mt4-ld4",
+    name: "MT4-Live-LD4-Cluster-A",
+    engine: "MT4",
+    region: "eu-west-1 (LD4)",
+    primaryBridge: "oneZero Hub LD4",
+    failoverBridge: "PrimeXM LD4",
+    status: "operational",
+    latencyMs: 16,
+    tickRatePerSec: 3420,
+    licenseCapacity: 4000,
+    assignedTenantIds: ["tenant-alpha"],
+  },
+  {
     id: "srv-mt5-ny4",
     name: "MT5-Live-NY4-Cluster-A",
     engine: "MT5",
@@ -148,7 +173,7 @@ export const DEFAULT_BROKER_CLUSTERS: BrokerServerCluster[] = [
     latencyMs: 14,
     tickRatePerSec: 4820,
     licenseCapacity: 5000,
-    assignedTenantIds: ["tenant-alpha", "tenant-gamma"],
+    assignedTenantIds: ["tenant-alpha"],
   },
   {
     id: "srv-mt5-ld4",
@@ -164,6 +189,19 @@ export const DEFAULT_BROKER_CLUSTERS: BrokerServerCluster[] = [
     assignedTenantIds: ["tenant-beta"],
   },
   {
+    id: "srv-trl-eu",
+    name: "TradeLocker-FX-EU-01",
+    engine: "TradeLocker",
+    region: "eu-central-1 (FR2)",
+    primaryBridge: "TradeLocker Bridge",
+    failoverBridge: "oneZero Hub LD4",
+    status: "operational",
+    latencyMs: 18,
+    tickRatePerSec: 2380,
+    licenseCapacity: 3500,
+    assignedTenantIds: ["tenant-alpha"],
+  },
+  {
     id: "srv-dxt-us",
     name: "DXTrade-Inst-US-01",
     engine: "DXTrade",
@@ -174,7 +212,7 @@ export const DEFAULT_BROKER_CLUSTERS: BrokerServerCluster[] = [
     latencyMs: 19,
     tickRatePerSec: 2650,
     licenseCapacity: 3000,
-    assignedTenantIds: ["tenant-alpha", "tenant-beta", "tenant-gamma"],
+    assignedTenantIds: ["tenant-alpha", "tenant-beta", "tenant-delta"],
   },
   {
     id: "srv-ctr-ty3",
@@ -187,7 +225,7 @@ export const DEFAULT_BROKER_CLUSTERS: BrokerServerCluster[] = [
     latencyMs: 27,
     tickRatePerSec: 2140,
     licenseCapacity: 2500,
-    assignedTenantIds: ["tenant-gamma"],
+    assignedTenantIds: ["tenant-alpha"],
   },
   {
     id: "srv-mtr-eu",
@@ -201,6 +239,84 @@ export const DEFAULT_BROKER_CLUSTERS: BrokerServerCluster[] = [
     tickRatePerSec: 1790,
     licenseCapacity: 2000,
     assignedTenantIds: [],
+  },
+  {
+    id: "srv-rith-chi",
+    name: "Rithmic-CME-Aurora-01",
+    engine: "Rithmic",
+    region: "us-central-1 (Aurora IL)",
+    primaryBridge: "CME Globex Rithmic",
+    failoverBridge: "CQG Aurora Backup",
+    status: "operational",
+    latencyMs: 6,
+    tickRatePerSec: 9120,
+    licenseCapacity: 6000,
+    assignedTenantIds: ["tenant-gamma"],
+  },
+  {
+    id: "srv-trdv-chi",
+    name: "Tradovate-CME-01",
+    engine: "Tradovate",
+    region: "us-central-1 (Aurora IL)",
+    primaryBridge: "Tradovate Execution API",
+    failoverBridge: "CME Globex Rithmic",
+    status: "operational",
+    latencyMs: 9,
+    tickRatePerSec: 6440,
+    licenseCapacity: 4000,
+    assignedTenantIds: ["tenant-gamma"],
+  },
+  {
+    id: "srv-cqg-chi",
+    name: "CQG-Futures-01",
+    engine: "CQG",
+    region: "us-central-1 (Chicago)",
+    primaryBridge: "CQG Integrated Client",
+    failoverBridge: "Rithmic Aurora Backup",
+    status: "operational",
+    latencyMs: 11,
+    tickRatePerSec: 5280,
+    licenseCapacity: 3000,
+    assignedTenantIds: ["tenant-gamma"],
+  },
+  {
+    id: "srv-das-nj",
+    name: "DAS-Equities-NJ2-01",
+    engine: "DAS Trader",
+    region: "us-east-1 (Carteret NJ2)",
+    primaryBridge: "Nasdaq TotalView + OPRA",
+    failoverBridge: "CTA/UTP SIP Backup",
+    status: "operational",
+    latencyMs: 8,
+    tickRatePerSec: 8250,
+    licenseCapacity: 2500,
+    assignedTenantIds: ["tenant-delta"],
+  },
+  {
+    id: "srv-stl-ny",
+    name: "Sterling-Options-NY4-01",
+    engine: "Sterling Trader",
+    region: "us-east-1 (NY4)",
+    primaryBridge: "OPRA Direct + Locate API",
+    failoverBridge: "Cboe One Feed",
+    status: "operational",
+    latencyMs: 12,
+    tickRatePerSec: 5940,
+    licenseCapacity: 2000,
+    assignedTenantIds: ["tenant-delta"],
+  },
+  {
+    id: "srv-byb-sg",
+    name: "Bybit-Crypto-SG1-01",
+    engine: "Bybit Institutional",
+    region: "ap-southeast-1 (SG1)",
+    primaryBridge: "Bybit UTA WebSocket",
+    failoverBridge: "Coinbase Prime FIX",
+    status: "operational",
+    latencyMs: 15,
+    tickRatePerSec: 11400,
+    licenseCapacity: 8000,
+    assignedTenantIds: ["tenant-beta"],
   },
 ];
 

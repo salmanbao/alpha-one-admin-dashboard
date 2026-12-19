@@ -55,6 +55,7 @@ import {
 } from "@/lib/platform/mock-data";
 import { PayoutsTab } from "@/modules/super-admin/tenant-payouts-tab";
 import { TenantCheckoutMethodsWorkspace } from "@/modules/super-admin/tenant-checkout-methods-page";
+import { TenantFirmTypePanel } from "@/modules/super-admin/tenant-firm-type-panel";
 import type { AuthUser, TenantContext } from "@/lib/platform/types";
 import { moduleRegistry } from "@/lib/platform/module-registry";
 import { usePlatformPropFirmRoles } from "@/lib/platform-prop-firm-roles-store";
@@ -1009,6 +1010,13 @@ export function TenantDetailPage() {
           <TenantIncidentsPanel tenantId={localTenant.id} />
         </TabsContent>
         <TabsContent value="configuration">
+          <TenantFirmTypePanel
+            tenantId={localTenant.id}
+            tenantName={localTenant.name}
+            initialFirmType={localTenant.firmType}
+            actorName={user.name}
+            onSyncTenantMeta={(patch) => persistTenant(patch)}
+          />
           <ConfigurationTab tenant={localTenant} onChange={(draft: Partial<TenantContext>) => setLocalDraft(draft)} onPersist={persistTenant} />
         </TabsContent>
         <TabsContent value="risk">

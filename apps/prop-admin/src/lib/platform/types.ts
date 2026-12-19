@@ -57,6 +57,11 @@ export interface TenantContext {
   terminology: Record<string, string>;
   /** Plan tier */
   plan: "starter" | "growth" | "scale" | "enterprise";
+  firmType?: "fx_cfd" | "futures" | "equities_options" | "crypto";
+  supportedPlatforms?: string[];
+  dataFeeds?: string[];
+  marketSchedule?: string;
+  drawdownModel?: "static" | "trailing_eod" | "trailing_intraday" | "margin_buying_power";
   status: "active" | "trial" | "suspended" | "invited" | "terminated";
   createdAt: string;
 }

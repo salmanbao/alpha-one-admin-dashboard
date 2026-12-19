@@ -94,6 +94,7 @@ import {
   useUtcRolloverCountdown,
 } from "@/components/trader/shared";
 import { latestVersion, newerVersions, useRulesStore } from "@/lib/rules/rules-store";
+import { FirmMarketContextLine } from "@/components/trader/firm-market-context-line";
 
 const MAX_FIRM_ALLOCATION_USD = 400_000;
 
@@ -227,6 +228,8 @@ export function MyAccountsPage() {
           </Button>
         }
       />
+
+      <FirmMarketContextLine tenantId={store.profile.tenantId} />
 
       <div className="grid gap-4 sm:grid-cols-3">
         <KpiMetricCard

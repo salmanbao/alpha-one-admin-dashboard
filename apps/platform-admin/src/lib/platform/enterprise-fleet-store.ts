@@ -170,6 +170,7 @@ export interface JurisdictionPolicy {
   regulator: string;
   cfdStatus: "allowed" | "disclaimer_required" | "geo_blocked";
   futuresStatus: "allowed" | "disclaimer_required" | "geo_blocked";
+  equitiesOptionsStatus?: "allowed" | "disclaimer_required" | "geo_blocked";
   cryptoStatus: "allowed" | "disclaimer_required" | "geo_blocked";
   nonOverridableCheckoutBlock: boolean;
   legalVersion: string;
@@ -675,6 +676,7 @@ const SEED_STATE: EnterpriseFleetState = {
       regulator: "CFTC / NFA",
       cfdStatus: "geo_blocked",
       futuresStatus: "disclaimer_required",
+      equitiesOptionsStatus: "disclaimer_required",
       cryptoStatus: "disclaimer_required",
       nonOverridableCheckoutBlock: true,
       legalVersion: "US-FUT-2026.4",
@@ -689,6 +691,7 @@ const SEED_STATE: EnterpriseFleetState = {
       regulator: "FCA",
       cfdStatus: "disclaimer_required",
       futuresStatus: "allowed",
+      equitiesOptionsStatus: "disclaimer_required",
       cryptoStatus: "geo_blocked",
       nonOverridableCheckoutBlock: true,
       legalVersion: "UK-FCA-2026.2",
@@ -703,6 +706,7 @@ const SEED_STATE: EnterpriseFleetState = {
       regulator: "ESMA / MiFID II",
       cfdStatus: "disclaimer_required",
       futuresStatus: "allowed",
+      equitiesOptionsStatus: "allowed",
       cryptoStatus: "disclaimer_required",
       nonOverridableCheckoutBlock: false,
       legalVersion: "EU-ESMA-2026.3",
@@ -717,6 +721,7 @@ const SEED_STATE: EnterpriseFleetState = {
       regulator: "RBI / FEMA",
       cfdStatus: "disclaimer_required",
       futuresStatus: "disclaimer_required",
+      equitiesOptionsStatus: "geo_blocked",
       cryptoStatus: "geo_blocked",
       nonOverridableCheckoutBlock: false,
       legalVersion: "IN-FEMA-2026.1",
@@ -731,6 +736,7 @@ const SEED_STATE: EnterpriseFleetState = {
       regulator: "US Treasury OFAC / EU Sanctions",
       cfdStatus: "geo_blocked",
       futuresStatus: "geo_blocked",
+      equitiesOptionsStatus: "geo_blocked",
       cryptoStatus: "geo_blocked",
       nonOverridableCheckoutBlock: true,
       legalVersion: "OFAC-2026.11",
@@ -1685,7 +1691,7 @@ export function flagCmeTenantAuditNotice(auditId: string, actor: string): void {
 
 export function updateJurisdictionPolicy(
   id: string,
-  patch: Partial<Pick<JurisdictionPolicy, "cfdStatus" | "futuresStatus" | "cryptoStatus" | "nonOverridableCheckoutBlock" | "mandatoryDisclaimer">>,
+  patch: Partial<Pick<JurisdictionPolicy, "cfdStatus" | "futuresStatus" | "equitiesOptionsStatus" | "cryptoStatus" | "nonOverridableCheckoutBlock" | "mandatoryDisclaimer">>,
   actor: string,
 ): void {
   const s = hydrateOnce();

@@ -108,10 +108,17 @@ import {
 import { AccountContextBar, PageHeader, formatUsd } from "@/components/trader/shared";
 import { QrCodeSvg } from "@/components/trader/qr-code-svg";
 
-const PLATFORM_DOWNLOADS: Record<
-  TradingPlatformType,
-  Array<{ os: string; label: string; url: string; note: string }>
+const PLATFORM_DOWNLOADS: Partial<
+  Record<
+    TradingPlatformType,
+    Array<{ os: string; label: string; url: string; note: string }>
+  >
 > = {
+  "MetaTrader 4": [
+    { os: "Windows", label: "MT4 Desktop (.exe)", url: "https://www.metatrader4.com/en/download", note: "Legacy EA compatible" },
+    { os: "iOS", label: "App Store (MT4)", url: "https://apps.apple.com/app/metatrader-4/id496212596", note: "Standard FX/CFD" },
+    { os: "Android", label: "Google Play (MT4)", url: "https://play.google.com/store/apps/details?id=net.metaquotes.metatrader4", note: "Instant login" },
+  ],
   "MetaTrader 5": [
     { os: "Windows", label: "MT5 Desktop (.exe)", url: "https://www.metatrader5.com/en/download", note: "Build 4580 · 64-bit" },
     { os: "macOS", label: "MT5 for macOS (.dmg)", url: "https://www.metatrader5.com/en/download", note: "Apple Silicon & Intel" },
@@ -129,6 +136,30 @@ const PLATFORM_DOWNLOADS: Record<
     { os: "macOS / Win", label: "Desktop PWA", url: "https://tradelocker.com/download/", note: "Zero install footprint" },
     { os: "iOS", label: "TradeLocker iOS", url: "https://tradelocker.com/download/", note: "SL/TP drag on chart" },
     { os: "Android", label: "TradeLocker Android", url: "https://tradelocker.com/download/", note: "Risk calculator built-in" },
+  ],
+  Rithmic: [
+    { os: "Windows", label: "R | Trader Pro", url: "https://www.rithmic.com/rtraderpro", note: "CME Globex low-latency feed" },
+    { os: "Bridge", label: "NinjaTrader / Quantower Plugin", url: "https://www.rithmic.com", note: "Use Rithmic credentials" },
+  ],
+  Tradovate: [
+    { os: "Web", label: "Tradovate Web", url: "https://trader.tradovate.com", note: "Cloud-hosted futures" },
+    { os: "macOS / Win", label: "Tradovate Desktop", url: "https://www.tradovate.com/downloads/", note: "TradingView integration" },
+  ],
+  CQG: [
+    { os: "Web", label: "CQG Desktop", url: "https://m.cqg.com", note: "Exchange futures & rates" },
+    { os: "Windows", label: "CQG Integrated Client", url: "https://www.cqg.com", note: "Institutional DOM" },
+  ],
+  "DAS Trader": [
+    { os: "Windows", label: "DAS Trader Pro", url: "https://dastrader.com", note: "Direct-access US equities" },
+  ],
+  "Sterling Trader": [
+    { os: "Windows", label: "Sterling Trader Pro", url: "https://www.sterlingtradingtech.com", note: "Equities & options routing" },
+  ],
+  DXtrade: [
+    { os: "Web", label: "DXtrade Web Terminal", url: "https://dx.trade", note: "Multi-asset & crypto perps" },
+  ],
+  "Bybit Institutional": [
+    { os: "Web", label: "Bybit Unified Account", url: "https://www.bybit.com", note: "24/7 spot & perpetuals" },
   ],
 };
 
@@ -1195,7 +1226,7 @@ export function TradingCredentialsPage() {
   }, [acc.id, agreementsVersion]);
   const masterPwd = acc.credentials?.masterPassword ?? `ApX#${acc.loginId.slice(-4)}!Trd`;
   const investorPwd = acc.credentials?.investorPassword ?? `Inv#${acc.loginId.slice(-4)}!Obs`;
-  const downloads = PLATFORM_DOWNLOADS[acc.platform] ?? PLATFORM_DOWNLOADS["MetaTrader 5"];
+  const downloads = PLATFORM_DOWNLOADS[acc.platform] ?? PLATFORM_DOWNLOADS["MetaTrader 5"] ?? [];
 
   const copyText = (label: string, val: string, isSecret = false) => {
     if (typeof navigator !== "undefined" && navigator.clipboard) {

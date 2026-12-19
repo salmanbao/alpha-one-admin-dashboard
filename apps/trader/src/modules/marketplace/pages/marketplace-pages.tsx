@@ -103,6 +103,7 @@ import {
   formatUsd,
 } from "@/components/trader/shared";
 import { QrCodeSvg } from "@/components/trader/qr-code-svg";
+import { FirmMarketContextLine } from "@/components/trader/firm-market-context-line";
 
 const FX_RATES: Record<string, { rate: number; symbol: string }> = {
   USD: { rate: 1.0, symbol: "$" },
@@ -228,6 +229,8 @@ export function MarketplacePage() {
           </Button>
         }
       />
+
+      <FirmMarketContextLine tenantId={store.profile.tenantId} />
 
       <Card className="border-primary/25 bg-gradient-to-r from-primary/[0.06] via-card to-emerald-500/[0.05]">
         <CardContent className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
@@ -1615,9 +1618,17 @@ export function CheckoutPage() {
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="MetaTrader 5">MetaTrader 5</SelectItem>
+                      <SelectItem value="MetaTrader 4">MetaTrader 4 (FX/CFD)</SelectItem>
+                      <SelectItem value="MetaTrader 5">MetaTrader 5 (Multi-Asset)</SelectItem>
                       <SelectItem value="cTrader">cTrader</SelectItem>
                       <SelectItem value="TradeLocker">TradeLocker</SelectItem>
+                      <SelectItem value="Rithmic">Rithmic (Futures)</SelectItem>
+                      <SelectItem value="Tradovate">Tradovate (Futures)</SelectItem>
+                      <SelectItem value="CQG">CQG (Futures)</SelectItem>
+                      <SelectItem value="DAS Trader">DAS Trader (Equities)</SelectItem>
+                      <SelectItem value="Sterling Trader">Sterling Trader (Options)</SelectItem>
+                      <SelectItem value="DXtrade">DXtrade</SelectItem>
+                      <SelectItem value="Bybit Institutional">Bybit Institutional (Crypto)</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
@@ -2682,10 +2693,13 @@ export function PurchaseCompletedPage() {
   const isInstantOrder = purchase?.planName.toLowerCase().includes("instant");
   const refundableBase = !isResetOrder && !isInstantOrder;
 
-  const platformDownloadLinks: Record<
-    TradingPlatformType,
-    Array<{ label: string; href: string }>
+  const platformDownloadLinks: Partial<
+    Record<TradingPlatformType, Array<{ label: string; href: string }>>
   > = {
+    "MetaTrader 4": [
+      { label: "MT4 Desktop", href: "https://www.metatrader4.com/en/download" },
+      { label: "Launch Web Terminal", href: "/web-terminal" },
+    ],
     "MetaTrader 5": [
       { label: "MT5 Windows / macOS", href: "https://www.metatrader5.com/en/download" },
       { label: "MT5 iOS / Android", href: "https://www.metatrader5.com/en/mobile-trading" },
@@ -2701,9 +2715,37 @@ export function PurchaseCompletedPage() {
       { label: "TradeLocker Mobile", href: "https://tradelocker.com/download" },
       { label: "Launch Web Terminal", href: "/web-terminal" },
     ],
+    Rithmic: [
+      { label: "R | Trader Pro", href: "https://www.rithmic.com/rtraderpro" },
+      { label: "Futures Hub", href: "/futures-hub" },
+    ],
+    Tradovate: [
+      { label: "Tradovate Web", href: "https://trader.tradovate.com" },
+      { label: "Futures Hub", href: "/futures-hub" },
+    ],
+    CQG: [
+      { label: "CQG Desktop", href: "https://m.cqg.com" },
+      { label: "Futures Hub", href: "/futures-hub" },
+    ],
+    "DAS Trader": [
+      { label: "DAS Trader Pro", href: "https://dastrader.com" },
+      { label: "Launch Web Terminal", href: "/web-terminal" },
+    ],
+    "Sterling Trader": [
+      { label: "Sterling Trader Pro", href: "https://www.sterlingtradingtech.com" },
+      { label: "Launch Web Terminal", href: "/web-terminal" },
+    ],
+    DXtrade: [
+      { label: "DXtrade Web", href: "https://dx.trade" },
+      { label: "Launch Web Terminal", href: "/web-terminal" },
+    ],
+    "Bybit Institutional": [
+      { label: "Bybit Unified Account", href: "https://www.bybit.com" },
+      { label: "Launch Web Terminal", href: "/web-terminal" },
+    ],
   };
 
-  const downloads = platformDownloadLinks[platformName] ?? platformDownloadLinks["MetaTrader 5"];
+  const downloads = platformDownloadLinks[platformName] ?? platformDownloadLinks["MetaTrader 5"] ?? [];
 
   return (
     <div className="space-y-6">

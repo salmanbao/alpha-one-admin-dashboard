@@ -52,14 +52,30 @@ test("classifyMarketAsset and filterMarketQuotes classify and filter instruments
   assert.equal(classifyMarketAsset("XAUUSD"), "Metals");
   assert.equal(classifyMarketAsset("NAS100"), "Indices");
   assert.equal(classifyMarketAsset("BTCUSD"), "Crypto");
+  assert.equal(classifyMarketAsset("USOIL"), "Energies");
+  assert.equal(classifyMarketAsset("WTI"), "Energies");
+  assert.equal(classifyMarketAsset("ES"), "Futures");
+  assert.equal(classifyMarketAsset("NQZ26"), "Futures");
+  assert.equal(classifyMarketAsset("AAPL"), "Equities");
+  assert.equal(classifyMarketAsset("SPY"), "Equities");
+  assert.equal(classifyMarketAsset("SPY 520C"), "Options");
+  assert.equal(classifyMarketAsset("AAPL260619C00200000"), "Options");
 
   const quotes = [
     { symbol: "EURUSD", session: "London / NY" },
     { symbol: "XAUUSD", session: "Global Metals" },
     { symbol: "NAS100", session: "New York" },
     { symbol: "BTCUSD", session: "24/7 Crypto" },
+    { symbol: "USOIL", session: "NYMEX / Energy" },
+    { symbol: "ESZ26", session: "CME Globex" },
+    { symbol: "NVDA", session: "US RTH" },
+    { symbol: "SPY 520C", session: "OPRA Options" },
   ];
   assert.equal(filterMarketQuotes(quotes, "Metals", "").length, 1);
+  assert.equal(filterMarketQuotes(quotes, "Energies", "").length, 1);
+  assert.equal(filterMarketQuotes(quotes, "Futures", "").length, 1);
+  assert.equal(filterMarketQuotes(quotes, "Equities", "").length, 1);
+  assert.equal(filterMarketQuotes(quotes, "Options", "").length, 1);
   assert.equal(filterMarketQuotes(quotes, "ALL", "nas").length, 1);
   assert.equal(filterMarketQuotes(quotes, "FX", "gold").length, 0);
 });

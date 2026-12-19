@@ -587,6 +587,35 @@ export {
   type CryptoPartialPayCase,
 } from "./external-integrations";
 
+export {
+  DRAWDOWN_MODEL_LABELS,
+  PROP_FIRM_TYPE_ORDER,
+  PROP_FIRM_TYPE_CATALOG,
+  TENANT_FIRM_PROFILES_STORAGE_KEY,
+  TENANT_FIRM_PROFILES_EVENT,
+  getPropFirmTypeSpec,
+  isValidPropFirmType,
+  isValidDrawdownModel,
+  inferPropFirmType,
+  isPlatformCompatibleWithFirmType,
+  mapEngineToPlatformName,
+  getCompatibleFirmTypesForEngine,
+  buildDefaultFirmProfileConfig,
+  normalizeFirmProfileConfig,
+  summarizeFirmTypeMix,
+  getAllTenantFirmProfiles,
+  readTenantFirmProfile,
+  updateTenantFirmProfile,
+  subscribeTenantFirmProfiles,
+  getTenantFirmProfilesVersion,
+  resetTenantFirmProfilesStore,
+  type PropFirmTypeId,
+  type DrawdownModelId,
+  type PropFirmTypeSpec,
+  type TenantFirmProfileConfig,
+  type FirmTypeMixSummary,
+} from "./prop-firm-types";
+
 
 
 

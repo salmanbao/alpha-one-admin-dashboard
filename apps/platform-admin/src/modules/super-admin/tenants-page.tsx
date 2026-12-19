@@ -64,6 +64,17 @@ import { recordAudit } from "@/lib/platform/console-store";
 import { toast } from "@/hooks/use-toast";
 import type { TenantContext } from "@/lib/platform/types";
 import {
+  PROP_FIRM_TYPE_CATALOG,
+  PROP_FIRM_TYPE_ORDER,
+  inferPropFirmType,
+  readTenantFirmProfile,
+  summarizeFirmTypeMix,
+  subscribeTenantFirmProfiles,
+  getTenantFirmProfilesVersion,
+  type PropFirmTypeId,
+} from "@pfaas/platform-core";
+import { useSyncExternalStore } from "react";
+import {
   Activity,
   AlertTriangle,
   Ban,
@@ -104,6 +115,7 @@ interface TenantsFilters {
   q: string;
   status: string[];
   plan: string;
+  firmType: string;
   application: string;
   region: string;
   health: string;
@@ -125,6 +137,7 @@ function parseFilters(params: Record<string, string>): TenantsFilters {
     q: params.q ?? "",
     status: params.status ? params.status.split(",").filter(Boolean) : [],
     plan: params.plan ?? "all",
+    firmType: params.firmType ?? "all",
     application: params.application ?? "all",
     region: params.region ?? "all",
     health: params.health ?? "all",
@@ -143,6 +156,7 @@ function filtersToParams(f: TenantsFilters): Record<string, string> {
   if (f.q) p.q = f.q;
   if (f.status.length) p.status = f.status.join(",");
   if (f.plan !== "all") p.plan = f.plan;
+  if (f.firmType !== "all") p.firmType = f.firmType;
   if (f.application !== "all") p.application = f.application;
   if (f.region !== "all") p.region = f.region;
   if (f.health !== "all") p.health = f.health;
@@ -340,6 +354,33 @@ export function TenantsPage() {
   const tenants = useTenants();
   const plans = usePlans();
   const provisioning = useProvisioningStore();
+  const firmProfilesVersion = useSyncExternalStore(
+    subscribeTenantFirmProfiles,
+    getTenantFirmProfilesVersion,
+    () => 0,
+  );
+
+  const firmTypeByTenantId = useMemo(() => {
+    void firmProfilesVersion;
+    const map = new Map<string, ReturnType<typeof readTenantFirmProfile>>();
+    for (const t of tenants) {
+      map.set(t.id, readTenantFirmProfile(t.id, t.firmType ?? inferPropFirmType(t)));
+    }
+    return map;
+  }, [tenants, firmProfilesVersion]);
+
+  const firmTypeMix = useMemo(
+    () =>
+      summarizeFirmTypeMix(
+        tenants.map((t) => ({
+          id: t.id,
+          name: t.name,
+          slug: t.slug,
+          firmType: firmTypeByTenantId.get(t.id)?.firmType ?? t.firmType,
+        })),
+      ),
+    [tenants, firmTypeByTenantId],
+  );
 
   /* ---- URL-backed view state ------------------------------------- */
   const filters = useMemo(() => parseFilters(router.params), [router.params]);
@@ -360,6 +401,7 @@ export function TenantsPage() {
     (filters.q ? 1 : 0) +
     (filters.status.length ? 1 : 0) +
     (filters.plan !== "all" ? 1 : 0) +
+    (filters.firmType !== "all" ? 1 : 0) +
     (filters.application !== "all" ? 1 : 0) +
     (filters.region !== "all" ? 1 : 0) +
     (filters.health !== "all" ? 1 : 0) +
@@ -458,6 +500,11 @@ export function TenantsPage() {
       tenants.filter((t) => {
         if (filters.status.length && !filters.status.includes(t.status)) return false;
         if (filters.plan !== "all" && t.plan !== filters.plan) return false;
+        if (filters.firmType !== "all") {
+          const profileType =
+            firmTypeByTenantId.get(t.id)?.firmType ?? inferPropFirmType(t);
+          if (profileType !== filters.firmType) return false;
+        }
         if (filters.application !== "all" && t.application !== filters.application) return false;
         if (filters.region !== "all") {
           if (filters.region === "unpinned" ? t.region : t.region !== filters.region) return false;
@@ -468,8 +515,10 @@ export function TenantsPage() {
       }),
     [
       tenants,
+      firmTypeByTenantId,
       filters.status,
       filters.plan,
+      filters.firmType,
       filters.application,
       filters.region,
       filters.health,
@@ -749,6 +798,25 @@ export function TenantsPage() {
         </div>
       ),
       sortValue: (t) => t.name,
+    },
+    {
+      key: "firmType",
+      header: "Firm type & platform",
+      cell: (t) => {
+        const profile =
+          firmTypeByTenantId.get(t.id) ??
+          readTenantFirmProfile(t.id, t.firmType ?? inferPropFirmType(t));
+        const spec = PROP_FIRM_TYPE_CATALOG[profile.firmType];
+        return (
+          <div className="min-w-0">
+            <p className="truncate text-xs font-medium text-foreground">{spec.shortLabel}</p>
+            <p className="truncate text-[11px] text-muted-foreground">
+              {profile.primaryPlatform} · {profile.is24x7 ? "24/7" : spec.id === "futures" ? "CME" : spec.id === "equities_options" ? "US RTH" : "24/5"}
+            </p>
+          </div>
+        );
+      },
+      sortValue: (t) => firmTypeByTenantId.get(t.id)?.firmType ?? inferPropFirmType(t),
     },
     {
       key: "status",
@@ -1089,6 +1157,20 @@ export function TenantsPage() {
         </SelectContent>
       </Select>
 
+      <Select value={filters.firmType} onValueChange={(v) => applyFilters({ firmType: v, page: 1 })}>
+        <SelectTrigger className="h-8 w-[160px] text-xs" aria-label="Filter by firm type">
+          <SelectValue placeholder="Firm type" />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="all">All firm types</SelectItem>
+          {PROP_FIRM_TYPE_ORDER.map((typeId: PropFirmTypeId) => (
+            <SelectItem key={typeId} value={typeId}>
+              {PROP_FIRM_TYPE_CATALOG[typeId].shortLabel} ({firmTypeMix.byType[typeId]})
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+
       <Select
         value={filters.application}
         onValueChange={(v) => applyFilters({ application: v, page: 1 })}
@@ -1321,6 +1403,36 @@ export function TenantsPage() {
               </button>
             ))}
           </div>
+
+          {!rosterEmpty ? (
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-b pb-3 text-xs text-muted-foreground">
+              <button
+                type="button"
+                onClick={() => applyFilters({ firmType: "all", page: 1 })}
+                className={`whitespace-nowrap pb-0.5 transition-colors hover:text-foreground ${
+                  filters.firmType === "all" ? "font-semibold text-foreground border-b-2 border-primary" : ""
+                }`}
+              >
+                All models <span className="tabular-nums">({firmTypeMix.total})</span>
+              </button>
+              {PROP_FIRM_TYPE_ORDER.map((typeId) => {
+                const active = filters.firmType === typeId;
+                return (
+                  <button
+                    key={typeId}
+                    type="button"
+                    onClick={() => applyFilters({ firmType: active ? "all" : typeId, page: 1 })}
+                    className={`whitespace-nowrap pb-0.5 transition-colors hover:text-foreground ${
+                      active ? "font-semibold text-foreground border-b-2 border-primary" : ""
+                    }`}
+                  >
+                    {PROP_FIRM_TYPE_CATALOG[typeId].shortLabel}{" "}
+                    <span className="tabular-nums">({firmTypeMix.byType[typeId]})</span>
+                  </button>
+                );
+              })}
+            </div>
+          ) : null}
 
           <DataTable
             columns={columns}
