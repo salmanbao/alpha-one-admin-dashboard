@@ -104,6 +104,12 @@ import {
 } from "@/components/trader/shared";
 import { QrCodeSvg } from "@/components/trader/qr-code-svg";
 import { FirmMarketContextLine } from "@/components/trader/firm-market-context-line";
+import {
+  PROP_FIRM_TYPE_CATALOG,
+  getTenantFirmProfilesVersion,
+  readTenantFirmProfile,
+  subscribeTenantFirmProfiles,
+} from "@pfaas/platform-core";
 
 const FX_RATES: Record<string, { rate: number; symbol: string }> = {
   USD: { rate: 1.0, symbol: "$" },
@@ -1139,9 +1145,30 @@ export function CheckoutPage() {
         ? (params.get("plan") as string)
         : defaultPopularPlan.id,
   );
-  const [platform, setPlatform] = useState<TradingPlatformType>(
-    resetAccount?.platform ?? "MetaTrader 5",
+  const firmProfilesVersion = useSyncExternalStore(
+    subscribeTenantFirmProfiles,
+    getTenantFirmProfilesVersion,
+    () => 0,
   );
+  void firmProfilesVersion;
+  const resolvedFirmTenantId =
+    store.profile.tenantId === "apex-markets" ? "tenant-alpha" : store.profile.tenantId;
+  const firmProfile = readTenantFirmProfile(resolvedFirmTenantId);
+  const firmTypeSpec = PROP_FIRM_TYPE_CATALOG[firmProfile.firmType];
+  const allowedPlatforms = (
+    firmProfile.supportedPlatforms.length > 0
+      ? firmProfile.supportedPlatforms
+      : firmTypeSpec.defaultPlatforms
+  ) as TradingPlatformType[];
+
+  const [platform, setPlatform] = useState<TradingPlatformType>(
+    resetAccount?.platform && allowedPlatforms.includes(resetAccount.platform)
+      ? resetAccount.platform
+      : allowedPlatforms[0] ?? "MetaTrader 5",
+  );
+  const effectivePlatform: TradingPlatformType = allowedPlatforms.includes(platform)
+    ? platform
+    : allowedPlatforms[0] ?? "MetaTrader 5";
   const [spreadProfile, setSpreadProfile] = useState<"raw_ecn" | "standard">("raw_ecn");
   const [swapFreeIslamic, setSwapFreeIslamic] = useState(false);
 
@@ -1519,7 +1546,7 @@ export function CheckoutPage() {
 
     const result = completeChallengePurchase({
       challengeId: plan.id,
-      platform,
+      platform: effectivePlatform,
       paymentMethodLabel: paymentLabel,
       amountPaidUsd: finalTotalUsd,
       discountCode: effectiveCouponCode ?? undefined,
@@ -1609,26 +1636,20 @@ export function CheckoutPage() {
                   </Select>
                 </div>
                 <div className="min-w-0 space-y-1.5">
-                  <Label>Trading Platform</Label>
+                  <Label>Trading Platform ({firmTypeSpec.shortLabel})</Label>
                   <Select
-                    value={platform}
+                    value={effectivePlatform}
                     onValueChange={(v) => setPlatform(v as TradingPlatformType)}
                   >
                     <SelectTrigger className="w-full truncate">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="MetaTrader 4">MetaTrader 4 (FX/CFD)</SelectItem>
-                      <SelectItem value="MetaTrader 5">MetaTrader 5 (Multi-Asset)</SelectItem>
-                      <SelectItem value="cTrader">cTrader</SelectItem>
-                      <SelectItem value="TradeLocker">TradeLocker</SelectItem>
-                      <SelectItem value="Rithmic">Rithmic (Futures)</SelectItem>
-                      <SelectItem value="Tradovate">Tradovate (Futures)</SelectItem>
-                      <SelectItem value="CQG">CQG (Futures)</SelectItem>
-                      <SelectItem value="DAS Trader">DAS Trader (Equities)</SelectItem>
-                      <SelectItem value="Sterling Trader">Sterling Trader (Options)</SelectItem>
-                      <SelectItem value="DXtrade">DXtrade</SelectItem>
-                      <SelectItem value="Bybit Institutional">Bybit Institutional (Crypto)</SelectItem>
+                      {allowedPlatforms.map((plat) => (
+                        <SelectItem key={plat} value={plat}>
+                          {plat}
+                        </SelectItem>
+                      ))}
                     </SelectContent>
                   </Select>
                 </div>

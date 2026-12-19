@@ -764,6 +764,10 @@ export const MARKET_WATCH_QUOTES = [
   { symbol: "XAGUSD", bid: 31.425, ask: 31.448, spreadPips: 2.3, changePct: 1.04, pipValuePerLot: 5, contractSizeUsd: 50_000, session: "Global Metals", swapLong: -8.2, swapShort: 2.4, sessionOpen: true, sessionWindow: "23/5 Metals Open" },
   { symbol: "BTCUSD", bid: 96420.0, ask: 96452.0, spreadPips: 32.0, changePct: 2.15, pipValuePerLot: 1, contractSizeUsd: 96_400, session: "24/7 Crypto", swapLong: -24.0, swapShort: -12.0, sessionOpen: true, sessionWindow: "24/7 Live" },
   { symbol: "ETHUSD", bid: 3642.5, ask: 3644.8, spreadPips: 2.3, changePct: 1.78, pipValuePerLot: 1, contractSizeUsd: 36_400, session: "24/7 Crypto", swapLong: -16.0, swapShort: -8.5, sessionOpen: true, sessionWindow: "24/7 Live" },
+  { symbol: "USOIL", bid: 71.42, ask: 71.45, spreadPips: 3.0, changePct: 0.94, pipValuePerLot: 10, contractSizeUsd: 71_420, session: "NYMEX / Energy", swapLong: -6.2, swapShort: 1.4, sessionOpen: true, sessionWindow: "23/5 Energy Open" },
+  { symbol: "ESZ26", bid: 6058.25, ask: 6058.50, spreadPips: 1.0, changePct: 0.58, pipValuePerLot: 12.5, contractSizeUsd: 302_913, session: "CME Globex", swapLong: 0, swapShort: 0, sessionOpen: true, sessionWindow: "CME 23/5 Open" },
+  { symbol: "NVDA", bid: 138.45, ask: 138.47, spreadPips: 2.0, changePct: 2.41, pipValuePerLot: 1, contractSizeUsd: 13_845, session: "US RTH Equities", swapLong: -4.1, swapShort: -6.8, sessionOpen: true, sessionWindow: "09:30–16:00 ET" },
+  { symbol: "SPY 520C", bid: 14.65, ask: 14.72, spreadPips: 7.0, changePct: 4.12, pipValuePerLot: 1, contractSizeUsd: 1_465, session: "OPRA Options", swapLong: 0, swapShort: 0, sessionOpen: true, sessionWindow: "09:30–16:00 ET" },
 ] as const;
 
 export const ECONOMIC_CALENDAR_EVENTS: EconomicCalendarItem[] = [

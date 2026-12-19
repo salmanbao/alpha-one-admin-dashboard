@@ -67,14 +67,32 @@ import {
 /* ------------------------------------------------------------------ */
 
 const BROKER_TYPES = [
+  { id: "MT4", label: "MetaTrader 4 (MT4)" },
   { id: "MT5", label: "MetaTrader 5 (MT5)" },
+  { id: "cTrader", label: "cTrader" },
+  { id: "TradeLocker", label: "TradeLocker" },
+  { id: "Rithmic", label: "Rithmic (CME Futures)" },
+  { id: "Tradovate", label: "Tradovate (Futures)" },
+  { id: "CQG", label: "CQG (Futures)" },
+  { id: "DAS Trader", label: "DAS Trader (Equities)" },
+  { id: "Sterling Trader", label: "Sterling Trader (Options)" },
   { id: "DXTrade", label: "DXTrade" },
+  { id: "Bybit Institutional", label: "Bybit Institutional (Crypto)" },
 ] as const;
 
 const SERVERS = [
+  "mt4-ld4.pfaas-bridge.com:443",
   "mt5-alpha.acmebroker.com:443",
   "mt5-beta.acmebroker.com:443",
+  "ctrader-sg1.pfaas-bridge.com:443",
+  "tradelocker-fr2.pfaas-bridge.com:443",
+  "rithmic-aurora.cme-bridge.com:443",
+  "tradovate-chi.cme-bridge.com:443",
+  "cqg-chi.cme-bridge.com:443",
+  "das-nj2.equities-bridge.com:443",
+  "sterling-ny4.options-bridge.com:443",
   "dxtrade.acmebroker.com",
+  "bybit-uta-sg1.crypto-bridge.com:443",
 ];
 
 /**

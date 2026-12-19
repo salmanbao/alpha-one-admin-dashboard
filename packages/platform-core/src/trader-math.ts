@@ -629,17 +629,38 @@ export interface InstrumentQuoteSpec {
 }
 
 export function getSymbolPipStep(symbol: string): number {
-  const s = symbol.toUpperCase();
+  const s = symbol.trim().toUpperCase();
   if (s.includes("JPY")) return 0.01;
   if (s === "XAUUSD" || s === "XAGUSD") return 0.1;
   if (s === "NAS100" || s === "US30" || s === "SPX500" || s === "BTCUSD" || s === "ETHUSD") return 1;
+  if (/^ES|^NQ|^MES|^MNQ|^YM/.test(s)) return 0.25;
+  if (
+    s.includes("OIL") ||
+    s.includes("WTI") ||
+    s.includes("BRENT") ||
+    /\s+\d+(?:\.\d+)?[CP]$/.test(s) ||
+    ["AAPL", "NVDA", "MSFT", "TSLA", "SPY", "QQQ", "AMD", "META", "AMZN", "GOOGL"].includes(s)
+  ) {
+    return 0.01;
+  }
   return 0.0001;
 }
 
 export function getSymbolDecimals(symbol: string): number {
-  const s = symbol.toUpperCase();
+  const s = symbol.trim().toUpperCase();
   if (s.includes("JPY")) return 3;
-  if (s === "XAUUSD" || s === "BTCUSD") return 2;
+  if (
+    s === "XAUUSD" ||
+    s === "BTCUSD" ||
+    s.includes("OIL") ||
+    s.includes("WTI") ||
+    s.includes("BRENT") ||
+    /^ES|^NQ|^MES|^MNQ|^YM/.test(s) ||
+    /\s+\d+(?:\.\d+)?[CP]$/.test(s) ||
+    ["AAPL", "NVDA", "MSFT", "TSLA", "SPY", "QQQ", "AMD", "META", "AMZN", "GOOGL"].includes(s)
+  ) {
+    return 2;
+  }
   if (s === "NAS100" || s === "US30" || s === "SPX500") return 1;
   return 5;
 }

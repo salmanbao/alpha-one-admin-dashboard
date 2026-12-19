@@ -304,10 +304,12 @@ export function GlobalMarketCalendarPage() {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="CME">CME</SelectItem>
-                    <SelectItem value="FX / London-NY">FX / London-NY</SelectItem>
+                    <SelectItem value="CME">CME (Futures)</SelectItem>
+                    <SelectItem value="FX / London-NY">FX / London-NY (CFD)</SelectItem>
                     <SelectItem value="US Indices">US Indices</SelectItem>
-                    <SelectItem value="Crypto">Crypto</SelectItem>
+                    <SelectItem value="US Equities / Options">US Equities / Options</SelectItem>
+                    <SelectItem value="Energy / Commodities">Energy / Commodities</SelectItem>
+                    <SelectItem value="Crypto">Crypto (24/7)</SelectItem>
                   </SelectContent>
                 </Select>
               </div>

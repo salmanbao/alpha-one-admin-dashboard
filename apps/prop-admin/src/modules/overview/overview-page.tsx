@@ -3,6 +3,7 @@
 import { usePlatform } from "@/lib/platform/platform-context";
 import { DashboardGrid, CustomizeDashboardDialog } from "@/components/platform/gridstack-dashboard";
 import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
+import { FirmModelSummaryBar } from "@/components/platform/firm-model-summary-bar";
 import { AttentionCenter } from "@/components/platform/attention-center";
 import { LiveActivityFeedWidget } from "@/components/platform/live-activity-feed";
 import { LiveEquityCurveWidget } from "@/components/platform/live-equity-curve";
@@ -199,6 +200,7 @@ export function OverviewPage() {
           />
         ) : (
           <>
+            <FirmModelSummaryBar tenantId={tenant.id} initialFirmType={tenant.firmType} />
             {/* Segmented Overview Switcher — keeps daily operations crisp and gives charts full breathing room */}
             <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3">
               <div

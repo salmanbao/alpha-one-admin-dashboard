@@ -87,7 +87,12 @@ export interface TenantBlueprint {
   name: string;
   sourceTenantId: string;
   sourceTenantName: string;
-  assetFocus: "CFD & FX" | "CME Futures" | "Hybrid Multi-Asset";
+  assetFocus:
+    | "CFD & FX"
+    | "CME Futures"
+    | "Equities & Options"
+    | "Crypto Derivatives"
+    | "Hybrid Multi-Asset";
   version: string;
   lastSyncedAt: string;
   goldenConfig: BlueprintConfigSnapshot;
@@ -103,7 +108,15 @@ export interface TenantBlueprint {
 export interface SystemicSymbolPosition {
   id: string;
   symbol: string;
-  assetClass: "Metals" | "Indices" | "FX" | "Crypto";
+  assetClass:
+    | "Metals"
+    | "Indices"
+    | "FX"
+    | "Energies"
+    | "Futures"
+    | "Equities"
+    | "Options"
+    | "Crypto";
   longNotionalUsd: number;
   shortNotionalUsd: number;
   activeTenants: number;
@@ -128,7 +141,13 @@ export interface ToxicSyndicateCluster {
 export interface MarketScheduleEvent {
   id: string;
   title: string;
-  venue: "CME" | "FX / London-NY" | "US Indices" | "Crypto";
+  venue:
+    | "CME"
+    | "FX / London-NY"
+    | "US Indices"
+    | "US Equities / Options"
+    | "Energy / Commodities"
+    | "Crypto";
   category: "holiday" | "early_close" | "dst_rollover" | "news_embargo";
   startsAt: string;
   endsAt: string;
@@ -144,7 +163,12 @@ export interface SymbolHaltRule {
   symbol: string;
   reason: string;
   halted: boolean;
-  scope: "all_tenants" | "futures_only" | "cfd_only";
+  scope:
+    | "all_tenants"
+    | "futures_only"
+    | "cfd_only"
+    | "equities_options_only"
+    | "crypto_only";
   updatedBy: string;
   updatedAt: string;
 }
@@ -483,6 +507,66 @@ const SEED_STATE: EnterpriseFleetState = {
         },
       ],
     },
+    {
+      id: "bp-cme-futures",
+      name: "CME Futures Evaluation Standard v2.1",
+      sourceTenantId: "tenant-gamma",
+      sourceTenantName: "Gamma Futures",
+      assetFocus: "CME Futures",
+      version: "2.1.0",
+      lastSyncedAt: "2026-11-16T08:30:00Z",
+      goldenConfig: {
+        challengeCatalogVersion: "v2.1-futures",
+        dailyDrawdownLimitPct: 3,
+        maxDrawdownLimitPct: 6,
+        payoutSplitCapPct: 90,
+        kycProvider: "Veriff",
+        checkoutStack: ["Stripe", "ACH / Wire"],
+        emailTemplatesVersion: "futures-v2.1",
+        rbacTemplateVersion: "prop-ops-v2.4",
+      },
+      siblings: [],
+    },
+    {
+      id: "bp-equities-options",
+      name: "Equities & Options Margin Program v1.4",
+      sourceTenantId: "tenant-delta",
+      sourceTenantName: "Delta Equities",
+      assetFocus: "Equities & Options",
+      version: "1.4.0",
+      lastSyncedAt: "2026-11-15T15:00:00Z",
+      goldenConfig: {
+        challengeCatalogVersion: "v1.4-eq-opt",
+        dailyDrawdownLimitPct: 2,
+        maxDrawdownLimitPct: 6,
+        payoutSplitCapPct: 80,
+        kycProvider: "Persona",
+        checkoutStack: ["Stripe", "Wire Transfer"],
+        emailTemplatesVersion: "equities-v1.4",
+        rbacTemplateVersion: "prop-ops-v2.4",
+      },
+      siblings: [],
+    },
+    {
+      id: "bp-crypto-perps",
+      name: "24/7 Crypto Derivatives Standard v1.8",
+      sourceTenantId: "tenant-beta",
+      sourceTenantName: "Beta Trading",
+      assetFocus: "Crypto Derivatives",
+      version: "1.8.0",
+      lastSyncedAt: "2026-11-16T12:15:00Z",
+      goldenConfig: {
+        challengeCatalogVersion: "v1.8-crypto-perp",
+        dailyDrawdownLimitPct: 5,
+        maxDrawdownLimitPct: 10,
+        payoutSplitCapPct: 85,
+        kycProvider: "Sumsub",
+        checkoutStack: ["Crypto (NOWPayments)", "Stripe", "Apple Pay"],
+        emailTemplatesVersion: "crypto-v1.8",
+        rbacTemplateVersion: "prop-ops-v2.4",
+      },
+      siblings: [],
+    },
   ],
   symbolExposures: [
     {
@@ -534,6 +618,46 @@ const SEED_STATE: EnterpriseFleetState = {
       activeTenants: 11,
       totalTenants: 16,
       upcomingCatalyst: "Weekend Liquidity Window",
+    },
+    {
+      id: "sym-usoil",
+      symbol: "USOIL",
+      assetClass: "Energies",
+      longNotionalUsd: 14_200_000,
+      shortNotionalUsd: 11_600_000,
+      activeTenants: 10,
+      totalTenants: 16,
+      upcomingCatalyst: "EIA Weekly Crude Inventory",
+    },
+    {
+      id: "sym-es",
+      symbol: "ESZ26 (E-mini S&P 500)",
+      assetClass: "Futures",
+      longNotionalUsd: 42_800_000,
+      shortNotionalUsd: 19_400_000,
+      activeTenants: 6,
+      totalTenants: 16,
+      upcomingCatalyst: "CME Quarterly Rollover",
+    },
+    {
+      id: "sym-nvda",
+      symbol: "NVDA",
+      assetClass: "Equities",
+      longNotionalUsd: 11_900_000,
+      shortNotionalUsd: 8_300_000,
+      activeTenants: 4,
+      totalTenants: 16,
+      upcomingCatalyst: "Quarterly Earnings After-Hours",
+    },
+    {
+      id: "sym-spy-opt",
+      symbol: "SPY 520C",
+      assetClass: "Options",
+      longNotionalUsd: 4_600_000,
+      shortNotionalUsd: 3_100_000,
+      activeTenants: 3,
+      totalTenants: 16,
+      upcomingCatalyst: "OPRA Monthly Expiration",
     },
   ],
   syndicates: [
@@ -600,6 +724,32 @@ const SEED_STATE: EnterpriseFleetState = {
       embargoMinutesAfter: 0,
       broadcasted: false,
     },
+    {
+      id: "mkt-opex",
+      title: "US Monthly Options Expiration (OPEX / Short Locate Freeze)",
+      venue: "US Equities / Options",
+      category: "early_close",
+      startsAt: "2026-12-18T20:00:00Z",
+      endsAt: "2026-12-18T21:00:00Z",
+      affectedSymbols: ["SPY", "QQQ", "NVDA", "AAPL", "SPY 520C"],
+      embargoMinutesBefore: 30,
+      embargoMinutesAfter: 0,
+      broadcasted: true,
+      broadcastedAt: "2026-11-16T09:30:00Z",
+    },
+    {
+      id: "mkt-crypto-funding",
+      title: "24/7 Perpetual Funding Settlement (8h Interval)",
+      venue: "Crypto",
+      category: "news_embargo",
+      startsAt: "2026-12-19T16:00:00Z",
+      endsAt: "2026-12-19T16:05:00Z",
+      affectedSymbols: ["BTCUSD", "ETHUSD", "SOL-PERP"],
+      embargoMinutesBefore: 0,
+      embargoMinutesAfter: 0,
+      broadcasted: true,
+      broadcastedAt: "2026-11-16T08:00:00Z",
+    },
   ],
   symbolHalts: [
     {
@@ -628,6 +778,24 @@ const SEED_STATE: EnterpriseFleetState = {
       scope: "futures_only",
       updatedBy: "System",
       updatedAt: "2026-11-15T14:00:00Z",
+    },
+    {
+      id: "halt-nvda",
+      symbol: "NVDA",
+      reason: "Normal trading — locate pool healthy",
+      halted: false,
+      scope: "equities_options_only",
+      updatedBy: "System",
+      updatedAt: "2026-11-16T08:30:00Z",
+    },
+    {
+      id: "halt-sol-perp",
+      symbol: "SOL-PERP",
+      reason: "Normal 24/7 continuous trading",
+      halted: false,
+      scope: "crypto_only",
+      updatedBy: "System",
+      updatedAt: "2026-11-16T08:30:00Z",
     },
   ],
   cmeAudits: [
@@ -1031,9 +1199,19 @@ function hydrateOnce(): EnterpriseFleetState {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<EnterpriseFleetState>;
+      const mergeById = <T extends { id: string }>(defaults: T[], stored?: T[]): T[] => {
+        if (!Array.isArray(stored) || stored.length === 0) return defaults;
+        const ids = new Set(stored.map((item) => item.id));
+        const missing = defaults.filter((item) => !ids.has(item.id));
+        return missing.length > 0 ? [...stored, ...missing] : stored;
+      };
       cachedState = {
         ...SEED_STATE,
         ...parsed,
+        blueprints: mergeById(SEED_STATE.blueprints, parsed.blueprints),
+        symbolExposures: mergeById(SEED_STATE.symbolExposures, parsed.symbolExposures),
+        marketEvents: mergeById(SEED_STATE.marketEvents, parsed.marketEvents),
+        symbolHalts: mergeById(SEED_STATE.symbolHalts, parsed.symbolHalts),
       };
     }
   } catch {

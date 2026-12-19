@@ -2823,7 +2823,7 @@ export function MarketWatchPage() {
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="inline-flex flex-wrap items-center gap-1 rounded-lg border border-border bg-muted/40 p-1">
-          {(["ALL", "FX", "Metals", "Indices", "Crypto"] as const).map((cls) => (
+          {(["ALL", "FX", "Metals", "Indices", "Energies", "Futures", "Equities", "Options", "Crypto"] as const).map((cls) => (
             <button
               key={cls}
               type="button"

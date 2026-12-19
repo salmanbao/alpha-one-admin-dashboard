@@ -150,6 +150,10 @@ export function TerminalWatchlistPanel({
                   { id: "FX", label: "FX" },
                   { id: "Metals", label: "Metals" },
                   { id: "Indices", label: "Indices" },
+                  { id: "Energies", label: "Energy" },
+                  { id: "Futures", label: "Futures" },
+                  { id: "Equities", label: "Stocks" },
+                  { id: "Options", label: "Options" },
                   { id: "Crypto", label: "Crypto" },
                 ] as const
               ).map((tab) => (

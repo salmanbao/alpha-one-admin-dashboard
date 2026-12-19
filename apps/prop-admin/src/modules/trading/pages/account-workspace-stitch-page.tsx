@@ -458,7 +458,18 @@ function ConfigurationTab({ account, traderEmail, initialBalance, extendedDays, 
             <Field label="Login"><Input className="stitch-input font-mono" value={account.login} readOnly /></Field>
             <Field label="Broker Type">
               <select defaultValue={account.platform} className="h-9 w-full rounded-lg bg-sfc-lowest px-3 text-xs text-ink shadow-sm outline-none focus:ring-1 focus:ring-tp">
-                <option value="MT5">MetaTrader5</option><option value="MT4">MetaTrader4</option><option value="cTrader">cTrader</option><option value="DXTrade">DXTrade</option><option value="TradeLocker">TradeLocker</option><option value="MatchTrader">Match-Trader</option>
+                <option value="MT5">MetaTrader 5</option>
+                <option value="MT4">MetaTrader 4</option>
+                <option value="cTrader">cTrader</option>
+                <option value="TradeLocker">TradeLocker</option>
+                <option value="DXTrade">DXTrade</option>
+                <option value="MatchTrader">Match-Trader</option>
+                <option value="Rithmic">Rithmic (Futures)</option>
+                <option value="Tradovate">Tradovate (Futures)</option>
+                <option value="CQG">CQG (Futures)</option>
+                <option value="DAS Trader">DAS Trader (Equities)</option>
+                <option value="Sterling Trader">Sterling Trader (Options)</option>
+                <option value="Bybit Institutional">Bybit Institutional (Crypto)</option>
               </select>
             </Field>
             <Field label="Platform Login ID"><Input className="stitch-input font-mono" defaultValue={loginDigits} /></Field>
@@ -1108,7 +1119,17 @@ function BrokerDetailsTab({ account, serverGroup, onSync }: { account: ReturnTyp
           <div className="space-y-3">
             <Field label="Broker Type">
               <select disabled={!editing} className="h-9 w-full rounded-lg bg-sfc-lowest px-3 text-xs text-ink shadow-sm outline-none disabled:opacity-50">
-                <option>MT5</option><option>MT4</option><option>DXTrade</option>
+                <option>MT5</option>
+                <option>MT4</option>
+                <option>cTrader</option>
+                <option>TradeLocker</option>
+                <option>DXTrade</option>
+                <option>Rithmic</option>
+                <option>Tradovate</option>
+                <option>CQG</option>
+                <option>DAS Trader</option>
+                <option>Sterling Trader</option>
+                <option>Bybit Institutional</option>
               </select>
             </Field>
             <Field label="Leverage"><Input className="stitch-input" value={account.leverage} readOnly={!editing} disabled={!editing} /></Field>
