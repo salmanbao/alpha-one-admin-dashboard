@@ -57,8 +57,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { PermissionGuard } from "@/components/platform/guards";
-import { hasPermission } from "@/lib/platform/permission-engine";
-import { formatPermissionRequirement } from "@/lib/platform/prop-role-workspace";
+import { formatPermissionRequirement, getKycRoleCapabilities } from "@/lib/platform/prop-role-workspace";
 import { toast } from "@/hooks/use-toast";
 import { exportToCsv } from "@/lib/platform/export-utils";
 import {
@@ -136,9 +135,10 @@ const REQUESTABLE_DOCS = [
 ] as const;
 
 export function KycOverviewPage() {
-  const { runtime, tenant, navigate } = usePlatform();
+  const { runtime, tenant, navigate, user } = usePlatform();
   const term = makeTermResolver(tenant);
   const tid = runtime.tenant?.id ?? "platform";
+  const caps = getKycRoleCapabilities(user);
   useKycVersion(); // KPIs recompute when decisions change
   useLifecycleLog(); // R2-W3-01 — cross-app submissions re-render this queue
   const consortiumVersion = useSyncExternalStore(
@@ -264,14 +264,16 @@ export function KycOverviewPage() {
             <Button size="sm" className="whitespace-nowrap tabular-nums" onClick={() => navigate("kyc-reviews")}>
               Open Review Queue ({pending + inReview})
             </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              className="whitespace-nowrap"
-              onClick={handleExport}
-            >
-              <Download className="mr-1 h-4 w-4" /> Export
-            </Button>
+            {caps.canExportKyc ? (
+              <Button
+                size="sm"
+                variant="outline"
+                className="whitespace-nowrap"
+                onClick={handleExport}
+              >
+                <Download className="mr-1 h-4 w-4" /> Export
+              </Button>
+            ) : null}
           </div>
         }
       />
@@ -404,7 +406,7 @@ function KycDocumentViewer({ record, open, onOpenChange }: {
 }) {
   const { runtime, user } = usePlatform();
   const tid = runtime.tenant?.id ?? "platform";
-  const canApprove = hasPermission(user, "kyc.approve");
+  const canApprove = getKycRoleCapabilities(user).canApproveKyc;
   useKycVersion();
 
   const [activeDoc, setActiveDoc] = useState<"front" | "back" | "selfie">("front");
@@ -540,13 +542,12 @@ function KycDocumentViewer({ record, open, onOpenChange }: {
             <StatusBadge tone={kycStatusTone(effectiveStatus)} className="capitalize">
               {effectiveStatus}
             </StatusBadge>
-            <Badge
-              variant="outline"
-              className="capitalize text-[10px]"
-              style={{ color: RISK_COLOR[record.riskLevel], borderColor: RISK_COLOR[record.riskLevel] }}
+            <span
+              className="text-xs font-medium capitalize"
+              style={{ color: RISK_COLOR[record.riskLevel] }}
             >
-              {record.riskLevel} risk
-            </Badge>
+              · {record.riskLevel} risk
+            </span>
           </DialogTitle>
           <DialogDescription>
             {docLabel} · {record.country} · Submitted {new Date(record.submittedAt).toLocaleString()} · Provider:{" "}
@@ -618,33 +619,33 @@ function KycDocumentViewer({ record, open, onOpenChange }: {
 
             {/* Dynamic Biometric / Tamper / PEP / Sanctions Hit Breakdown */}
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 text-xs">
-              <div className="rounded-md border p-2">
-                <span className="text-[10px] uppercase text-muted-foreground block">Face Match</span>
+              <div className="rounded-md border p-2.5">
+                <span className="block text-[11px] font-medium text-muted-foreground">Face match</span>
                 <span
-                  className={`font-mono text-sm font-bold ${
+                  className={`font-mono text-sm font-bold tabular-nums ${
                     faceMatchScore >= 85 ? "text-emerald-600" : faceMatchScore >= 75 ? "text-amber-600" : "text-rose-600"
                   }`}
                 >
                   {faceMatchScore}%
                 </span>
               </div>
-              <div className="rounded-md border p-2">
-                <span className="text-[10px] uppercase text-muted-foreground block">Tamper Check</span>
-                <span className={`font-semibold text-[11px] ${record.riskLevel === "high" ? "text-rose-600" : "text-emerald-600"}`}>
+              <div className="rounded-md border p-2.5">
+                <span className="block text-[11px] font-medium text-muted-foreground">Tamper check</span>
+                <span className={`text-[11px] font-semibold ${record.riskLevel === "high" ? "text-rose-600" : "text-emerald-600"}`}>
                   {record.riskLevel === "high" ? "Alert" : "Pass"}
                 </span>
-                <p className="text-[10px] text-muted-foreground truncate" title={tamperRisk}>{tamperRisk}</p>
+                <p className="truncate text-[10px] text-muted-foreground" title={tamperRisk}>{tamperRisk}</p>
               </div>
-              <div className="rounded-md border p-2">
-                <span className="text-[10px] uppercase text-muted-foreground block">PEP Screening</span>
-                <span className={`font-semibold text-[11px] ${pepHit ? "text-amber-600" : "text-emerald-600"}`}>
-                  {pepHit ? "Review Required" : "Clear"}
+              <div className="rounded-md border p-2.5">
+                <span className="block text-[11px] font-medium text-muted-foreground">PEP screening</span>
+                <span className={`text-[11px] font-semibold ${pepHit ? "text-amber-600" : "text-emerald-600"}`}>
+                  {pepHit ? "Review required" : "Clear"}
                 </span>
               </div>
-              <div className="rounded-md border p-2">
-                <span className="text-[10px] uppercase text-muted-foreground block">Sanctions / BL</span>
-                <span className={`font-semibold text-[11px] ${sanctionsHit ? "text-rose-600" : "text-emerald-600"}`}>
-                  {sanctionsHit ? "HIT DETECTED" : "Clear"}
+              <div className="rounded-md border p-2.5">
+                <span className="block text-[11px] font-medium text-muted-foreground">Sanctions / list</span>
+                <span className={`text-[11px] font-semibold ${sanctionsHit ? "text-rose-600" : "text-emerald-600"}`}>
+                  {sanctionsHit ? "Match found" : "Clear"}
                 </span>
               </div>
             </div>
@@ -773,7 +774,9 @@ function KycDocumentViewer({ record, open, onOpenChange }: {
         {/* Inline Verdict Action Bar */}
         <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3">
           <span className="text-[11px] text-muted-foreground">
-            {canApprove ? "Decisions persist to KYC store & audit trail." : "Read-only — requires kyc.approve to decide."}
+            {canApprove
+              ? "Decisions are saved and recorded in the audit log."
+              : `Read-only view — ${formatPermissionRequirement("kyc.approve").toLowerCase()} to decide.`}
           </span>
           <div className="flex flex-wrap items-center gap-2">
             <Button
@@ -851,9 +854,9 @@ function KycRecordActions({ record }: { record: KycRecord }) {
   return (
     <div className="flex flex-wrap items-center gap-1">
       {blacklistHit.matched ? (
-        <Badge variant="destructive" className="px-1.5 py-0 text-[10px]" title={blacklistHit.reason}>
-          Blacklist / Sanctions Match
-        </Badge>
+        <span className="text-[11px] font-semibold text-destructive" title={blacklistHit.reason}>
+          Sanctions match ·
+        </span>
       ) : null}
       {/* PRD §4.13 — "Review Documents" opens the document viewer modal
           before the reviewer Approves/Rejects. */}
@@ -1136,7 +1139,7 @@ export function KycReviewsPage() {
 
   // SF-13: bulk decision path — selection via the DataTable API, actions
   // gated behind the same kyc.approve permission as the per-row buttons.
-  const canApprove = hasPermission(user, "kyc.approve");
+  const canApprove = getKycRoleCapabilities(user).canApproveKyc;
   const [selected, setSelected] = useState<string[]>([]);
   const [bulkRejectOpen, setBulkRejectOpen] = useState(false);
   const [bulkRejectReason, setBulkRejectReason] = useState("");
@@ -1192,7 +1195,7 @@ export function KycReviewsPage() {
   };
 
   const columns: Column<KycRecord>[] = [
-    { key: "account", header: term("account"), cell: (r) => <span className="font-medium">{r.accountName}</span>, sortValue: (r) => r.accountName ?? "" },
+    { key: "account", header: term("trader"), cell: (r) => <span className="font-medium">{r.accountName}</span>, sortValue: (r) => r.accountName ?? "" },
     {
       key: "documentType",
       header: "Document",
@@ -1261,7 +1264,7 @@ export function KycReviewsPage() {
 
   return (
     <Page>
-      <PageHeader title={`${term("account")} KYC Reviews`} description={`Identity verification queue and history for ${plural(term("account")).toLowerCase()}.`} icon={FileSearch} />
+      <PageHeader title={`${term("trader")} KYC Reviews`} description={`Identity verification queue and history for ${plural(term("trader")).toLowerCase()} at ${tenant.branding.name}.`} icon={FileSearch} />
       <PageContent>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <button
@@ -1418,7 +1421,7 @@ export function KycRiskPage() {
   const term = makeTermResolver(tenant);
   const tid = runtime.tenant?.id ?? "platform";
   const actor = user?.name ?? "Compliance Operator";
-  const canEditCompliance = hasPermission(user, "kyc.approve");
+  const canEditCompliance = getKycRoleCapabilities(user).canManageComplianceLists;
   const editGuardTitle = canEditCompliance ? undefined : formatPermissionRequirement("kyc.approve");
   useKycVersion();
   useKycBlacklistVersion();
@@ -1479,7 +1482,7 @@ export function KycRiskPage() {
   const highRisk = records.filter((r) => r.riskLevel === "high");
 
   const highRiskColumns: Column<KycRecord>[] = [
-    { key: "account", header: term("account"), cell: (r) => <span className="font-medium">{r.accountName}</span>, sortValue: (r) => r.accountName ?? "" },
+    { key: "account", header: term("trader"), cell: (r) => <span className="font-medium">{r.accountName}</span>, sortValue: (r) => r.accountName ?? "" },
     {
       key: "documentType",
       header: "Document",
@@ -1497,16 +1500,16 @@ export function KycRiskPage() {
       key: "riskLevel",
       header: "Risk",
       cell: (r) => (
-        <Badge variant="outline" className="capitalize" style={{ color: RISK_COLOR[r.riskLevel], borderColor: RISK_COLOR[r.riskLevel] }}>
+        <span className="text-xs font-semibold capitalize" style={{ color: RISK_COLOR[r.riskLevel] }}>
           {r.riskLevel}
-        </Badge>
+        </span>
       ),
       sortValue: (r) => r.riskLevel,
     },
     {
       key: "submittedAt",
       header: "Submitted",
-      cell: (r) => <span className="text-xs text-muted-foreground">{new Date(r.submittedAt).toLocaleDateString()}</span>,
+      cell: (r) => <span className="text-xs tabular-nums text-muted-foreground">{new Date(r.submittedAt).toLocaleDateString()}</span>,
       sortValue: (r) => r.submittedAt,
     },
   ];
@@ -1515,7 +1518,7 @@ export function KycRiskPage() {
     <Page>
       <PageHeader
         title="Risk & Blacklist"
-        description={`AML risk distribution, high-risk ${plural(term("account")).toLowerCase()} records, identity blacklist, and blocked jurisdictions.`}
+        description={`AML risk distribution, high-risk ${plural(term("trader")).toLowerCase()} records, identity blacklist, and blocked jurisdictions for ${tenant.branding.name}.`}
         icon={AlertTriangle}
       />
       <PageContent>
@@ -1527,19 +1530,19 @@ export function KycRiskPage() {
           <div className="rounded-lg border bg-card p-4">
             <div className="mb-3 flex items-center justify-between">
               <p className="text-sm font-medium">High-Risk Records</p>
-              <Badge variant="outline" className="border-transparent bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-400">
+              <span className="text-xs font-medium tabular-nums text-rose-700 dark:text-rose-400">
                 {highRisk.length} flagged
-              </Badge>
+              </span>
             </div>
             <DataTable
               columns={highRiskColumns}
               data={highRisk}
               rowKey={(r) => r.id}
               searchableText={(r) => `${r.traderName} ${r.documentType} ${r.country} ${r.status}`}
-              searchPlaceholder={`Search high-risk ${plural(term("account")).toLowerCase()}…`}
+              searchPlaceholder={`Search high-risk ${plural(term("trader")).toLowerCase()}…`}
               pageSize={5}
               emptyTitle="No high-risk records"
-              emptyDescription={`All KYC records are low or medium risk for this ${term("account").toLowerCase()} tenant.`}
+              emptyDescription={`All KYC records are low or medium risk for ${tenant.branding.name}.`}
             />
           </div>
         </div>
@@ -1600,9 +1603,10 @@ export function KycRiskPage() {
                 <div key={entry.id} className="flex flex-wrap items-center justify-between gap-2 p-2.5 text-xs">
                   <div className="min-w-0 space-y-0.5">
                     <div className="flex items-center gap-2">
-                      <Badge variant="outline" className="font-mono text-[10px] uppercase">
+                      <span className="font-mono text-[11px] capitalize text-muted-foreground">
                         {entry.type.replace("_", " ")}
-                      </Badge>
+                      </span>
+                      <span aria-hidden="true" className="text-muted-foreground">·</span>
                       <span className="font-mono font-semibold text-foreground">{entry.value}</span>
                     </div>
                     <p className="text-[11px] text-muted-foreground">

@@ -353,13 +353,14 @@ export function GlobalSearchDialog() {
     const enabledSet = new Set(enabledModuleIds);
     const routeMeta = new Map<string, { moduleId: string; permission?: string | string[] }>();
     for (const m of moduleRegistry.getAll()) {
+      if (m.manifest.id === "stitch") continue;
       for (const r of m.routes ?? []) {
         routeMeta.set(r.viewId, { moduleId: m.manifest.id, permission: r.permission });
       }
     }
     const permittedHits = out.filter((h) => {
       const meta = routeMeta.get(h.navigateTo);
-      if (!meta) return true;
+      if (!meta) return h.navigateTo === "profile";
       if (!enabledSet.has(meta.moduleId)) return false;
       if (meta.permission && !hasPermission(user, meta.permission)) return false;
       return true;

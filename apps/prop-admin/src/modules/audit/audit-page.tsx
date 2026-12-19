@@ -27,7 +27,6 @@ import {
   ChevronDown,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import {
   DropdownMenu,
@@ -304,7 +303,7 @@ export function AuditPage() {
       key: "timestamp",
       header: "Timestamp (UTC)",
       cell: (e) => (
-        <span className="font-mono text-xs text-muted-foreground">
+        <span className="font-mono text-xs tabular-nums text-muted-foreground">
           {new Date(e.timestamp).toLocaleString()}
         </span>
       ),
@@ -557,10 +556,7 @@ export function AuditPage() {
           {selectedEntry && selectedDiff ? (
             <div className="space-y-5">
               <SheetHeader>
-                <div className="flex flex-wrap items-center gap-2">
-                  <Badge variant="outline" className="font-mono text-[10px]">
-                    Block #{selectedEntry.blockIndex}
-                  </Badge>
+                <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                   <StatusBadge
                     tone={
                       selectedEntry.severity === "critical"
@@ -572,12 +568,12 @@ export function AuditPage() {
                   >
                     {selectedEntry.severity}
                   </StatusBadge>
-                  <Badge variant="secondary" className="text-[10px]">
-                    {selectedEntry.module ?? selectedEntry.entity}
-                  </Badge>
+                  <span className="font-mono tabular-nums">Block #{selectedEntry.blockIndex}</span>
+                  <span aria-hidden="true">·</span>
+                  <span className="capitalize">{selectedEntry.module ?? selectedEntry.entity}</span>
                 </div>
                 <SheetTitle className="text-base">{selectedEntry.action}</SheetTitle>
-                <SheetDescription className="font-mono text-xs">
+                <SheetDescription className="font-mono text-xs tabular-nums">
                   {selectedEntry.id} · {new Date(selectedEntry.timestamp).toISOString()}
                 </SheetDescription>
               </SheetHeader>
@@ -585,31 +581,33 @@ export function AuditPage() {
               {/* Actor & Target Metadata */}
               <div className="grid grid-cols-2 gap-3 rounded-lg border bg-muted/20 p-3 text-xs">
                 <div>
-                  <p className="text-[10px] uppercase tracking-wide text-muted-foreground">Actor</p>
+                  <p className="text-[11px] font-medium text-muted-foreground">Actor</p>
                   <p className="mt-0.5 font-semibold text-foreground">{selectedEntry.actor}</p>
                 </div>
                 <div>
-                  <p className="text-[10px] uppercase tracking-wide text-muted-foreground">Tenant Scope</p>
-                  <p className="mt-0.5 font-mono text-foreground">{selectedEntry.tenantId ?? tid}</p>
+                  <p className="text-[11px] font-medium text-muted-foreground">Firm workspace</p>
+                  <p className="mt-0.5 font-medium text-foreground">
+                    {runtime.tenant?.branding.name ?? selectedEntry.tenantId ?? tid}
+                  </p>
                 </div>
                 <div>
-                  <p className="text-[10px] uppercase tracking-wide text-muted-foreground">Entity Type</p>
-                  <p className="mt-0.5 font-medium text-foreground">{selectedEntry.entity}</p>
+                  <p className="text-[11px] font-medium text-muted-foreground">Entity type</p>
+                  <p className="mt-0.5 font-medium capitalize text-foreground">{selectedEntry.entity}</p>
                 </div>
                 <div>
-                  <p className="text-[10px] uppercase tracking-wide text-muted-foreground">Entity ID</p>
-                  <p className="mt-0.5 font-mono text-foreground">{selectedEntry.entityId ?? "—"}</p>
+                  <p className="text-[11px] font-medium text-muted-foreground">Entity ID</p>
+                  <p className="mt-0.5 font-mono tabular-nums text-foreground">{selectedEntry.entityId ?? "—"}</p>
                 </div>
               </div>
 
               {/* Actor Diff */}
               <div className="space-y-2 rounded-lg border p-3 text-xs">
-                <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-                  Actor State Diff ({selectedDiff.field})
+                <p className="text-xs font-medium text-muted-foreground">
+                  State change ({selectedDiff.field})
                 </p>
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
                   <div className="flex-1 rounded-md border border-rose-500/20 bg-rose-500/5 p-2.5">
-                    <p className="text-[9px] font-semibold uppercase tracking-wide text-rose-700 dark:text-rose-400">
+                    <p className="text-[11px] font-medium text-rose-700 dark:text-rose-400">
                       Before
                     </p>
                     <p className="mt-0.5 break-words text-xs text-foreground">
@@ -618,8 +616,8 @@ export function AuditPage() {
                   </div>
                   <ArrowRight className="hidden h-4 w-4 shrink-0 text-muted-foreground sm:block" />
                   <div className="flex-1 rounded-md border border-emerald-500/20 bg-emerald-500/5 p-2.5">
-                    <p className="text-[9px] font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-400">
-                      After / Committed
+                    <p className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
+                      After (committed)
                     </p>
                     <p className="mt-0.5 break-words text-xs font-medium text-foreground">
                       {selectedDiff.after}
@@ -631,21 +629,21 @@ export function AuditPage() {
               {/* Tamper-Evident Hash Proof */}
               <div className="space-y-2 rounded-lg border bg-card p-3 text-xs">
                 <div className="flex items-center justify-between">
-                  <p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                  <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
                     <Fingerprint className="h-3.5 w-3.5 text-emerald-600" />
-                    <span>Tamper-Evident Chain Proof</span>
+                    <span>Tamper-evident chain proof</span>
                   </p>
                   <Button
                     type="button"
                     size="sm"
                     variant="ghost"
-                    className="h-6 gap-1 px-2 text-[11px]"
+                    className="h-6 gap-1 whitespace-nowrap px-2 text-[11px]"
                     onClick={() => {
                       navigator.clipboard?.writeText(selectedEntry.entryHash);
                       toast({ title: "Chain hash copied", description: selectedEntry.entryHash });
                     }}
                   >
-                    <Copy className="h-3 w-3" /> Copy Hash
+                    <Copy className="h-3 w-3" /> Copy hash
                   </Button>
                 </div>
                 <div className="space-y-1.5 font-mono text-[11px]">
@@ -656,7 +654,7 @@ export function AuditPage() {
                     </span>
                   </div>
                   <div>
-                    <span className="text-muted-foreground">Prev Hash: </span>
+                    <span className="text-muted-foreground">Previous hash: </span>
                     <span className="break-all text-muted-foreground">{selectedEntry.prevHash}</span>
                   </div>
                 </div>
@@ -665,14 +663,14 @@ export function AuditPage() {
               {/* CEF Payload */}
               <div className="space-y-2 rounded-lg border bg-muted/30 p-3 text-xs">
                 <div className="flex items-center justify-between">
-                  <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-                    SIEM CEF Event Record
+                  <p className="text-xs font-medium text-muted-foreground">
+                    SIEM CEF event record
                   </p>
                   <Button
                     type="button"
                     size="sm"
                     variant="ghost"
-                    className="h-6 gap-1 px-2 text-[11px]"
+                    className="h-6 gap-1 whitespace-nowrap px-2 text-[11px]"
                     onClick={() => {
                       navigator.clipboard?.writeText(toCefLine(selectedEntry));
                       toast({ title: "CEF record copied" });

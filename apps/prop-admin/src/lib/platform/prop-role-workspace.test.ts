@@ -608,3 +608,41 @@ test("getSupportRoleCapabilities gates ticket mutations, macros, appeals handoff
   assert.equal(marketing.canManageTickets, false);
   assert.equal(marketing.canManageKnowledgeBase, false);
 });
+
+test("getKycRoleCapabilities gates KYC decisions, compliance lists, and exports across firm roles", async () => {
+  const mod = await import("./prop-role-workspace");
+
+  const admin = mod.getKycRoleCapabilities(makeUser("prop-admin", ["*"]));
+  assert.equal(admin.canApproveKyc, true);
+  assert.equal(admin.canManageComplianceLists, true);
+  assert.equal(admin.canExportKyc, true);
+
+  const riskApprover = mod.getKycRoleCapabilities(
+    makeUser("risk-manager", ["kyc.read", "kyc.approve", "risk.configure"]),
+  );
+  assert.equal(riskApprover.canApproveKyc, true);
+  assert.equal(riskApprover.canManageComplianceLists, true);
+  assert.equal(riskApprover.canExportKyc, true);
+
+  const readOnlyObserver = mod.getKycRoleCapabilities(
+    makeUser("support-agent", ["kyc.read", "support.read"]),
+  );
+  assert.equal(readOnlyObserver.canApproveKyc, false);
+  assert.equal(readOnlyObserver.canManageComplianceLists, false);
+  assert.equal(readOnlyObserver.canExportKyc, false);
+
+  const auditor = mod.getKycRoleCapabilities(
+    makeUser("finance-manager", ["kyc.read", "audit.read"]),
+  );
+  assert.equal(auditor.canApproveKyc, false);
+  assert.equal(auditor.canManageComplianceLists, false);
+  assert.equal(auditor.canExportKyc, true);
+
+  const marketing = mod.getKycRoleCapabilities(
+    makeUser("marketing-manager", ["marketing.read"]),
+  );
+  assert.equal(marketing.canApproveKyc, false);
+  assert.equal(marketing.canManageComplianceLists, false);
+  assert.equal(marketing.canExportKyc, false);
+});
+

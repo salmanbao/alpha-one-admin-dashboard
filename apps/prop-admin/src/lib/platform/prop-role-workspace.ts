@@ -1135,3 +1135,27 @@ export function getSupportRoleCapabilities(
     canManageKnowledgeBase: canConfigureSupport,
   };
 }
+
+export interface KycRoleCapabilities {
+  canApproveKyc: boolean;
+  canManageComplianceLists: boolean;
+  canExportKyc: boolean;
+}
+
+/**
+ * Computes exact KYC / AML desk capabilities from RBAC permissions so
+ * reviewers and firm admins can decide submissions and maintain blacklist or
+ * jurisdiction rules while read-only observers see safe, plain-English views.
+ */
+export function getKycRoleCapabilities(
+  user: AuthUser | null | undefined,
+): KycRoleCapabilities {
+  const u = user ?? undefined;
+  const canApproveKyc = hasPermission(u, "kyc.approve");
+  return {
+    canApproveKyc,
+    canManageComplianceLists: canApproveKyc,
+    canExportKyc: canApproveKyc || hasPermission(u, "trader.export") || hasPermission(u, "audit.read"),
+  };
+}
+

@@ -225,7 +225,7 @@ export function TraderDetailStitchPage() {
         className="inline-flex w-fit items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold text-tp transition-colors hover:bg-sfc"
         onClick={() => navigate("trading-traders")}
       >
-        <MsIconSafe name="arrow_back" /> Back to {plural(term("account")).toLowerCase()}
+        <MsIconSafe name="arrow_back" /> Back to {plural(term("trader")).toLowerCase()}
       </button>
 
       <StitchPageHeader
@@ -396,8 +396,8 @@ export function TraderDetailStitchPage() {
               <StitchDetailRow label="Open Breaches" value={openBreaches.length} />
             </div>
             <div className="mt-4 rounded-xl bg-sfc-low p-3">
-              <p className="mb-2 text-[10px] font-bold uppercase tracking-widest text-tsc">Firm context</p>
-              <p className="text-xs text-ink-variant">{tenantData?.name ?? "Tenant"} · payout split 80/20 · currency {tenantCur}</p>
+              <p className="mb-1 text-xs font-medium text-muted-foreground">Firm context</p>
+              <p className="text-xs tabular-nums text-ink-variant">{tenantData?.name ?? "Firm workspace"} · payout split 80/20 · currency {tenantCur}</p>
             </div>
           </StitchCard>
         </div>

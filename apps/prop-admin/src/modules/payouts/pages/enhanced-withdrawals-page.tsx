@@ -473,13 +473,13 @@ export function EnhancedWithdrawalsPage() {
     const overdueBy = Math.ceil((Date.now() - eta.getTime()) / DAY_MS);
     const queuePos = pendingQueue.get(p.id);
     return (
-      <div className="flex flex-col gap-0.5">
+      <div className="flex flex-col gap-0.5 tabular-nums">
         {queuePos ? (
-          <span className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+          <span className="text-[11px] font-medium text-muted-foreground">
             Queue #{queuePos} of {pendingCount}
           </span>
         ) : (
-          <span className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+          <span className="text-[11px] font-medium text-muted-foreground">
             {sla}d method SLA
           </span>
         )}
@@ -711,7 +711,7 @@ export function EnhancedWithdrawalsPage() {
       <button
         type="button"
         className={cn(
-          "inline-flex items-center gap-1 text-xs font-medium uppercase tracking-wide text-muted-foreground hover:text-foreground",
+          "inline-flex items-center gap-1 whitespace-nowrap text-xs font-medium text-muted-foreground hover:text-foreground",
           numeric && "justify-end",
         )}
         onClick={() => toggleSort(k)}
@@ -817,32 +817,32 @@ export function EnhancedWithdrawalsPage() {
             <div className="flex items-center gap-1.5 font-semibold text-foreground">
               <Banknote className="h-4 w-4 text-emerald-600" />
               <span>Riseworks Prefunded Escrow:</span>
-              <span className="font-mono text-emerald-700 dark:text-emerald-400">
+              <span className="font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
                 ${riseTreasury.escrowBalanceUsd.toLocaleString()}
               </span>
             </div>
-            <Badge
-              variant="outline"
+            <span
               className={
                 riseTreasury.escrowBalanceUsd < pendingAmount
-                  ? "border-rose-500/40 text-rose-600 text-[10px]"
-                  : "border-emerald-500/40 text-emerald-700 dark:text-emerald-400 text-[10px]"
+                  ? "text-xs font-medium text-rose-600 dark:text-rose-400"
+                  : "text-xs font-medium text-emerald-700 dark:text-emerald-400"
               }
             >
+              ·{" "}
               {riseTreasury.escrowBalanceUsd < pendingAmount
                 ? "Escrow below pending queue — top up Rise"
                 : "Escrow covers 100% of pending queue"}
-            </Badge>
+            </span>
             {riseAwaitingCount > 0 && (
-              <Badge variant="outline" className="border-amber-500/40 text-amber-700 dark:text-amber-400 text-[10px]">
-                {riseAwaitingCount} Awaiting RiseID Onboarding
-              </Badge>
+              <span className="text-xs font-medium tabular-nums text-amber-700 dark:text-amber-400">
+                · {riseAwaitingCount} awaiting RiseID onboarding
+              </span>
             )}
           </div>
           <Button
             size="sm"
             variant="outline"
-            className="h-7 text-xs"
+            className="h-7 whitespace-nowrap text-xs"
             onClick={() => navigate("payout-provider-status")}
           >
             Manage Riseworks Rail &amp; Invites
@@ -926,13 +926,13 @@ export function EnhancedWithdrawalsPage() {
         </div>
 
         {/* Batch action toolbar */}
-        {selected.size > 0 ? (
+        {canDecide && selected.size > 0 ? (
           <div className="flex flex-wrap items-center gap-2 rounded-lg border border-emerald-500/40 bg-emerald-50 dark:bg-emerald-950/20 p-3">
-            <span className="text-sm font-medium text-emerald-800 dark:text-emerald-300">
+            <span className="text-sm font-medium tabular-nums text-emerald-800 dark:text-emerald-300">
               {selected.size} selected · {formatCurrency(selectedPayouts.reduce((s, p) => s + p.amount, 0), currency)}
             </span>
             <div className="ml-auto flex flex-wrap gap-2">
-              <Button size="sm" variant="default" onClick={() => setApproveOpen(true)} disabled={!canDecide} title={decideTitle} className="bg-emerald-600 hover:bg-emerald-700">
+              <Button size="sm" variant="default" onClick={() => setApproveOpen(true)} className="whitespace-nowrap bg-emerald-600 hover:bg-emerald-700">
                 <CheckCircle2 className="mr-1 h-4 w-4" /> Approve Selected
               </Button>
               <Button
@@ -940,10 +940,6 @@ export function EnhancedWithdrawalsPage() {
                 variant="outline"
                 onClick={() => {
                   if (selectedPayouts.length === 0) return;
-                  // Batch target carries the amount-weighted split blend
-                  // and (for a single payout) the trader snapshot, so the
-                  // shared dialog renders the payout calculation preview
-                  // (audit X #1/#5).
                   const totalAmt = selectedPayouts.reduce((s, p) => s + p.amount, 0);
                   const blended =
                     totalAmt > 0
@@ -959,9 +955,6 @@ export function EnhancedWithdrawalsPage() {
                     currency: selectedPayouts[0].currency,
                     count: selectedPayouts.length,
                     profitSplit: blended,
-                    // Risk context (audit #3) — the batch is gated by its
-                    // riskiest member, so the reject dialog shows that
-                    // trader's breaches, score and account health.
                     risk: worstPayoutRisk(
                       tid,
                       selectedPayouts.map((p) => p.traderId),
@@ -972,16 +965,15 @@ export function EnhancedWithdrawalsPage() {
                         : undefined,
                   });
                 }}
-                disabled={!canDecide || selected.size === 0}
-                title={decideTitle}
-                className="border-rose-500/40 text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/20"
+                disabled={selected.size === 0}
+                className="whitespace-nowrap border-rose-500/40 text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/20"
               >
                 <XCircle className="mr-1 h-4 w-4" /> Reject Selected
               </Button>
-              <Button size="sm" variant="outline" onClick={batchExport}>
+              <Button size="sm" variant="outline" className="whitespace-nowrap" onClick={batchExport}>
                 <Download className="mr-1 h-4 w-4" /> Export Selected
               </Button>
-              <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>
+              <Button size="sm" variant="ghost" className="whitespace-nowrap" onClick={() => setSelected(new Set())}>
                 Clear
               </Button>
             </div>
@@ -993,35 +985,37 @@ export function EnhancedWithdrawalsPage() {
           <Table>
             <TableHeader>
               <TableRow className="bg-muted/40 hover:bg-muted/40">
-                <TableHead className="h-9 px-3" style={{ width: "40px" }}>
-                  <Checkbox
-                    checked={allChecked ? true : someChecked ? "indeterminate" : false}
-                    onCheckedChange={toggleAll}
-                    aria-label="Select all withdrawals"
-                  />
-                </TableHead>
-                <TableHead className="h-9 px-3 text-xs uppercase tracking-wide" aria-sort={sortKey === "login" ? (sortDir === "asc" ? "ascending" : "descending") : "none"}>
+                {canDecide ? (
+                  <TableHead className="h-9 px-3" style={{ width: "40px" }}>
+                    <Checkbox
+                      checked={allChecked ? true : someChecked ? "indeterminate" : false}
+                      onCheckedChange={toggleAll}
+                      aria-label="Select all withdrawals"
+                    />
+                  </TableHead>
+                ) : null}
+                <TableHead className="h-9 px-3 text-xs font-medium whitespace-nowrap" aria-sort={sortKey === "login" ? (sortDir === "asc" ? "ascending" : "descending") : "none"}>
                   <SortHeader k="login" label="Account Login" />
                 </TableHead>
-                <TableHead className="h-9 px-3 text-xs uppercase tracking-wide" aria-sort={sortKey === "name" ? (sortDir === "asc" ? "ascending" : "descending") : "none"}>
+                <TableHead className="h-9 px-3 text-xs font-medium whitespace-nowrap" aria-sort={sortKey === "name" ? (sortDir === "asc" ? "ascending" : "descending") : "none"}>
                   <SortHeader k="name" label="Full Name" />
                 </TableHead>
-                <TableHead className="h-9 px-3 text-xs uppercase tracking-wide">Country</TableHead>
-                <TableHead className="h-9 px-3 text-right text-xs uppercase tracking-wide" aria-sort={sortKey === "amount" ? (sortDir === "asc" ? "ascending" : "descending") : "none"}>
+                <TableHead className="h-9 px-3 text-xs font-medium whitespace-nowrap">Country</TableHead>
+                <TableHead className="h-9 px-3 text-right text-xs font-medium whitespace-nowrap" aria-sort={sortKey === "amount" ? (sortDir === "asc" ? "ascending" : "descending") : "none"}>
                   <SortHeader k="amount" label="Amount" numeric />
                 </TableHead>
-                <TableHead className="h-9 px-3 text-xs uppercase tracking-wide">Size</TableHead>
-                <TableHead className="h-9 px-3 text-xs uppercase tracking-wide">Method</TableHead>
-                <TableHead className="h-9 px-3 text-xs uppercase tracking-wide">KYC Status</TableHead>
-                <TableHead className="h-9 px-3 text-xs uppercase tracking-wide" aria-sort={sortKey === "created" ? (sortDir === "asc" ? "ascending" : "descending") : "none"}>
+                <TableHead className="h-9 px-3 text-xs font-medium whitespace-nowrap">Size</TableHead>
+                <TableHead className="h-9 px-3 text-xs font-medium whitespace-nowrap">Method</TableHead>
+                <TableHead className="h-9 px-3 text-xs font-medium whitespace-nowrap">KYC Status</TableHead>
+                <TableHead className="h-9 px-3 text-xs font-medium whitespace-nowrap" aria-sort={sortKey === "created" ? (sortDir === "asc" ? "ascending" : "descending") : "none"}>
                   <SortHeader k="created" label="Created" />
                 </TableHead>
-                <TableHead className="h-9 px-3 text-xs uppercase tracking-wide">
+                <TableHead className="h-9 px-3 text-xs font-medium whitespace-nowrap">
                   Timing
                   <span className="sr-only"> — queue position and expected completion date</span>
                 </TableHead>
-                <TableHead className="h-9 px-3 text-xs uppercase tracking-wide">Performance</TableHead>
-                <TableHead className="h-9 px-3 text-xs uppercase tracking-wide" aria-sort={sortKey === "status" ? (sortDir === "asc" ? "ascending" : "descending") : "none"}>
+                <TableHead className="h-9 px-3 text-xs font-medium whitespace-nowrap">Performance</TableHead>
+                <TableHead className="h-9 px-3 text-xs font-medium whitespace-nowrap" aria-sort={sortKey === "status" ? (sortDir === "asc" ? "ascending" : "descending") : "none"}>
                   <SortHeader k="status" label="Status" />
                 </TableHead>
               </TableRow>
@@ -1029,7 +1023,7 @@ export function EnhancedWithdrawalsPage() {
             <TableBody>
               {sorted.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={12} className="px-3 py-8 text-center text-sm text-muted-foreground">
+                  <TableCell colSpan={canDecide ? 12 : 11} className="px-3 py-8 text-center text-sm text-muted-foreground">
                     No withdrawals match your filters.
                   </TableCell>
                 </TableRow>
@@ -1049,59 +1043,60 @@ export function EnhancedWithdrawalsPage() {
                       className={cn("cursor-pointer hover:bg-muted/30", isSelected && "bg-emerald-50/50 dark:bg-emerald-950/20")}
                       onClick={() => onRowClick(p)}
                     >
-                      <TableCell className="px-3 py-2.5" onClick={(e) => e.stopPropagation()}>
-                        <Checkbox
-                          checked={isSelected}
-                          disabled={p.status !== "pending"}
-                          onCheckedChange={() => toggleOne(p.id)}
-                          aria-label={`Select withdrawal ${p.reference}`}
-                        />
-                      </TableCell>
-                      <TableCell className="px-3 py-2.5 font-mono text-xs">{loginForPayout(p)}</TableCell>
+                      {canDecide ? (
+                        <TableCell className="px-3 py-2.5" onClick={(e) => e.stopPropagation()}>
+                          <Checkbox
+                            checked={isSelected}
+                            disabled={p.status !== "pending"}
+                            onCheckedChange={() => toggleOne(p.id)}
+                            aria-label={`Select withdrawal ${p.reference}`}
+                          />
+                        </TableCell>
+                      ) : null}
+                      <TableCell className="px-3 py-2.5 font-mono text-xs tabular-nums">{loginForPayout(p)}</TableCell>
                       <TableCell className="px-3 py-2.5 font-medium">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <span>{fullName}</span>
                           {consortiumMatch ? (
-                            <Badge
-                              variant="destructive"
-                              className="px-1.5 py-0 text-[10px]"
+                            <span
+                              className="text-[11px] font-semibold text-destructive"
                               title={`${consortiumMatch.category.replace(/_/g, " ")} — reported by ${consortiumMatch.reportedByTenantLabel} (${consortiumMatch.confirmedIncidents} incidents)`}
                             >
-                              Consortium Match ({consortiumMatch.id})
-                            </Badge>
+                              · Match ({consortiumMatch.id})
+                            </span>
                           ) : null}
                         </div>
                       </TableCell>
-                      <TableCell className="px-3 py-2.5">
-                        <Badge variant="outline" className="text-[10px]">{country}</Badge>
+                      <TableCell className="px-3 py-2.5 text-xs text-muted-foreground">
+                        {country}
                       </TableCell>
                       <TableCell className="px-3 py-2.5 text-right tabular-nums font-semibold">
                         {formatCurrency(p.amount, p.currency)}
                       </TableCell>
                       <TableCell className="px-3 py-2.5">
-                        <Badge
-                          variant="outline"
+                        <span
                           className={cn(
+                            "text-xs font-medium",
                             size.tone === "warning"
-                              ? "border-amber-500/40 text-amber-700 dark:text-amber-400"
+                              ? "text-amber-700 dark:text-amber-400"
                               : size.tone === "success"
-                              ? "border-emerald-500/40 text-emerald-700 dark:text-emerald-400"
-                              : "border-border text-muted-foreground",
+                              ? "text-emerald-700 dark:text-emerald-400"
+                              : "text-muted-foreground",
                           )}
                         >
                           {size.label}
-                        </Badge>
+                        </span>
                       </TableCell>
                       <TableCell className="px-3 py-2.5">
                         <div className="flex items-center gap-1.5">
                           <MethodIcon className="h-3.5 w-3.5 text-muted-foreground" />
-                          <span className="text-xs">{p.method}</span>
+                          <span className="text-xs whitespace-nowrap">{p.method}</span>
                         </div>
                       </TableCell>
                       <TableCell className="px-3 py-2.5">
                         <ExplainableStateBadge status={kycStatus} entityType="kyc" />
                       </TableCell>
-                      <TableCell className="px-3 py-2.5 text-xs text-muted-foreground">
+                      <TableCell className="px-3 py-2.5 text-xs tabular-nums whitespace-nowrap text-muted-foreground">
                         {new Date(p.createdAt).toLocaleDateString()}
                       </TableCell>
                       <TableCell className="px-3 py-2.5">{renderTiming(p)}</TableCell>
@@ -1118,7 +1113,7 @@ export function EnhancedWithdrawalsPage() {
             </TableBody>
           </Table>
           {sorted.length > 50 ? (
-            <div className="border-t px-3 py-2 text-center text-xs text-muted-foreground">
+            <div className="border-t px-3 py-2 text-center text-xs tabular-nums text-muted-foreground">
               Showing 50 of {sorted.length} withdrawals. Refine filters to narrow results.
             </div>
           ) : null}
@@ -1136,9 +1131,9 @@ export function EnhancedWithdrawalsPage() {
                 Average request → paid per method, last 12 months. ETAs above use the same SLA.
               </p>
             </div>
-            <Badge variant="outline" className="text-[10px]">
+            <span className="text-xs font-medium tabular-nums text-muted-foreground">
               {MONTHLY_PROCESSING_DAYS[MONTHLY_PROCESSING_DAYS.length - 1]}d current average
-            </Badge>
+            </span>
           </div>
           <div className="mt-3 grid gap-5 md:grid-cols-2">
             {/* Per-method averages vs target */}

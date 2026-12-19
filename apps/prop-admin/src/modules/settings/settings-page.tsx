@@ -922,7 +922,7 @@ function TerminologyTab() {
     <Card>
       <CardHeader><span className="text-sm font-medium">Terminology</span></CardHeader>
       <CardContent className="space-y-4">
-        <p className="text-xs text-muted-foreground">Customize business terminology for this tenant. Only terms that need white-label customization are configurable.</p>
+        <p className="text-xs text-muted-foreground">Customize business terminology for your firm. Only terms that need white-label customization are configurable.</p>
         <div className="grid gap-3 md:grid-cols-2">
           {keys.map((k) => (
             <div key={k} className="space-y-1.5">
