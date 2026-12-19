@@ -163,7 +163,7 @@ export function TenantFirmTypePanel({
     });
 
     publishCrossAppEvent({
-      type: "tenant.plan_changed",
+      type: "tenant.firm_type_updated",
       source: "platform-admin",
       tenantId,
       actor: actorName,
