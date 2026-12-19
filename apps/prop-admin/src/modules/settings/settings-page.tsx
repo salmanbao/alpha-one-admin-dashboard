@@ -270,125 +270,25 @@ export function SettingsPage() {
           </button>
         </div>
 
-        {/* Search + category filter bar */}
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Filter settings by category">
-            <Button
-              size="sm"
-              variant={categoryFilter === "all" ? "default" : "outline"}
-              className="h-7 px-2.5 text-xs"
-              onClick={() => setCategoryFilter("all")}
-            >
-              All ({SETTINGS_CARDS.length})
-            </Button>
-            {CATEGORY_ORDER.map((cat) => (
-              <Button
-                key={cat}
-                size="sm"
-                variant={categoryFilter === cat ? "default" : "outline"}
-                className="h-7 px-2.5 text-xs"
-                onClick={() => setCategoryFilter(cat)}
-              >
-                {cat}
-              </Button>
-            ))}
-          </div>
-          <div className="relative w-full sm:w-72">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search settings sections…"
-              className="h-8 pl-9 text-xs"
-              aria-label="Search settings sections"
-            />
-          </div>
-        </div>
-
-        {/* Landing grid — grouped by category */}
-        {filtered.length === 0 ? (
-          <EmptyState
-            title="No settings match"
-            description={`No settings sections match "${query}". Try a different term.`}
-            icon={Search}
-            hint="Settings are grouped under Branding, Security, Communications, Certificates, and System."
-          />
-        ) : (
-          <div className="space-y-6">
-            {CATEGORY_ORDER.map((cat) => {
-              const items = grouped.get(cat) ?? [];
-              if (items.length === 0) return null;
-              return (
-                <section key={cat} aria-label={`${cat} settings`}>
-                  <div className="mb-3 flex items-center gap-2">
-                    <h2 className="text-sm font-semibold tracking-tight text-foreground">
-                      {cat}
-                    </h2>
-                    <Badge variant="outline" className="text-[10px]">
-                      {items.length}
-                    </Badge>
-                  </div>
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                    {items.map((card) => {
-                      const Icon = card.icon;
-                      const isQuickEdit = card.viewId === "settings";
-                      return (
-                        <button
-                          key={card.id}
-                          onClick={() =>
-                            isQuickEdit
-                              ? openQuickEdit(card.id)
-                              : navigate(card.viewId)
-                          }
-                          className="group flex h-full flex-col gap-2 rounded-lg border bg-card p-4 text-left transition-colors hover:border-primary/40 hover:bg-accent/40"
-                          aria-label={`Open ${card.title}`}
-                        >
-                          <div className="flex items-start justify-between">
-                            <div className="rounded-md border bg-muted p-1.5">
-                              <Icon className="h-4 w-4 text-foreground" />
-                            </div>
-                            <ChevronRight className="h-4 w-4 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
-                          </div>
-                          <div className="flex-1">
-                            <p className="text-sm font-medium text-foreground">
-                              {card.title}
-                            </p>
-                            <p className="mt-0.5 text-xs text-muted-foreground">
-                              {resolveTermsInString(card.description, tenant)}
-                            </p>
-                          </div>
-                          <span className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground/70">
-                            Open →
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </section>
-              );
-            })}
-          </div>
-        )}
-
-        {/* Quick edit (collapsible 7-tab editor) */}
+        {/* Quick edit (collapsible inline editor — displayed above the grid so opening it is immediately visible) */}
         {showQuickEdit ? (
           <Card>
             <CardHeader className="pb-3">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <div>
-                  <span className="text-sm font-medium">Quick edit</span>
+                  <span className="text-sm font-semibold">Quick edit</span>
                   <p className="text-xs text-muted-foreground">
-                    Inline editors for the 7 most-changed settings groups.
-                    Each card above links to its full-page editor.
+                    Inline editors for the most frequently changed firm settings. Every card below opens its dedicated full-page editor.
                   </p>
                 </div>
                 <Button
                   variant="ghost"
                   size="sm"
+                  className="whitespace-nowrap"
                   onClick={() => setShowQuickEdit(false)}
                   aria-label="Hide quick edit"
                 >
-                  Hide
+                  Close editor
                 </Button>
               </div>
             </CardHeader>
@@ -408,7 +308,9 @@ export function SettingsPage() {
                   <TabsTrigger value="terminology" className="gap-1">
                     <Type className="h-3 w-3" /> Terminology
                   </TabsTrigger>
-                  <TabsTrigger value="diagnostics" className="gap-1"><Search className="h-3 w-3" /> Diagnostics</TabsTrigger>
+                  <TabsTrigger value="diagnostics" className="gap-1">
+                    <Search className="h-3 w-3" /> Diagnostics
+                  </TabsTrigger>
                   <TabsTrigger value="modules" className="gap-1">
                     <Package className="h-3 w-3" /> Modules
                   </TabsTrigger>
@@ -456,6 +358,104 @@ export function SettingsPage() {
             </CardContent>
           </Card>
         ) : null}
+
+        {/* Search + category filter bar */}
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Filter settings by category">
+            <Button
+              size="sm"
+              variant={categoryFilter === "all" ? "default" : "outline"}
+              className="h-7 whitespace-nowrap px-2.5 text-xs tabular-nums"
+              onClick={() => setCategoryFilter("all")}
+            >
+              All ({SETTINGS_CARDS.length})
+            </Button>
+            {CATEGORY_ORDER.map((cat) => (
+              <Button
+                key={cat}
+                size="sm"
+                variant={categoryFilter === cat ? "default" : "outline"}
+                className="h-7 whitespace-nowrap px-2.5 text-xs"
+                onClick={() => setCategoryFilter(cat)}
+              >
+                {cat}
+              </Button>
+            ))}
+          </div>
+          <div className="relative w-full sm:w-72">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search settings sections…"
+              className="h-8 pl-9 text-xs"
+              aria-label="Search settings sections"
+            />
+          </div>
+        </div>
+
+        {/* Landing grid — grouped by category */}
+        {filtered.length === 0 ? (
+          <EmptyState
+            title="No settings match"
+            description={`No settings sections match "${query}". Try a different term.`}
+            icon={Search}
+            hint="Settings are grouped under Branding, Security, Communications, Certificates, and System."
+          />
+        ) : (
+          <div className="space-y-6">
+            {CATEGORY_ORDER.map((cat) => {
+              const items = grouped.get(cat) ?? [];
+              if (items.length === 0) return null;
+              return (
+                <section key={cat} aria-label={`${cat} settings`}>
+                  <div className="mb-3 flex items-baseline gap-2">
+                    <h2 className="text-sm font-semibold tracking-tight text-foreground">
+                      {cat}
+                    </h2>
+                    <span className="text-xs text-muted-foreground tabular-nums">
+                      · {items.length}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                    {items.map((card) => {
+                      const Icon = card.icon;
+                      const isQuickEdit = card.viewId === "settings";
+                      return (
+                        <button
+                          key={card.id}
+                          type="button"
+                          onClick={() =>
+                            isQuickEdit
+                              ? openQuickEdit(card.id)
+                              : navigate(card.viewId)
+                          }
+                          className="group flex h-full flex-col gap-2 rounded-lg border bg-card p-4 text-left transition-colors hover:border-primary/40 hover:bg-accent/40"
+                          aria-label={`Open ${card.title}`}
+                        >
+                          <div className="flex items-start justify-between">
+                            <div className="rounded-md border bg-muted p-1.5">
+                              <Icon className="h-4 w-4 text-foreground" />
+                            </div>
+                            <ChevronRight className="h-4 w-4 text-muted-foreground opacity-50 transition-all group-hover:translate-x-0.5 group-hover:opacity-100" />
+                          </div>
+                          <div className="flex-1">
+                            <p className="text-sm font-medium text-foreground">
+                              {card.title}
+                            </p>
+                            <p className="mt-0.5 text-xs text-muted-foreground">
+                              {resolveTermsInString(card.description, tenant)}
+                            </p>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </section>
+              );
+            })}
+          </div>
+        )}
       </PageContent>
     </Page>
   );

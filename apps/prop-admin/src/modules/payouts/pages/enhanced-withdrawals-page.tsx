@@ -243,7 +243,7 @@ export function EnhancedWithdrawalsPage() {
   // viewing their own withdrawals (or any user without payout.approve)
   // sees the buttons disabled rather than acting on their own request.
   const canDecide = hasPermission(user, "payout.approve");
-  const decideTitle = canDecide ? undefined : "Requires payout.approve";
+  const decideTitle = canDecide ? undefined : "Requires Payout Approval access";
   // Round 7: trader application users see only THEIR OWN withdrawals.
   const trader = getTraderForUser(user);
 

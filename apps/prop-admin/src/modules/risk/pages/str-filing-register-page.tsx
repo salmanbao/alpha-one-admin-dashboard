@@ -196,7 +196,7 @@ export function StrFilingRegisterPage() {
           <Button
             size="sm"
             disabled={!canManage}
-            title={canManage ? undefined : "Requires compliance.str.manage"}
+            title={canManage ? undefined : "Requires STR Filing access"}
             onClick={() => setCreating(true)}
           >
             <FileText className="h-4 w-4" /> New filing from case
@@ -375,7 +375,7 @@ function FilingSheet({
             <Button
               size="sm"
               disabled={!canApprove}
-              title={canApprove ? undefined : "Requires compliance.aml.approve (four-eyes)"}
+              title={canApprove ? undefined : "Requires AML Sign-Off (MLRO) access (four-eyes)"}
               onClick={() => setConfirmSubmit(true)}
             >
               <Send className="h-3.5 w-3.5" /> Submit to regulator
@@ -386,7 +386,7 @@ function FilingSheet({
               size="sm"
               variant="outline"
               disabled={!canManage}
-              title={canManage ? undefined : "Requires compliance.str.manage"}
+              title={canManage ? undefined : "Requires STR Filing access"}
               onClick={() => {
                 if (closeFiling(filing.id, user?.name ?? "operator")) {
                   toast({ title: "Filing closed", description: `${filing.id} marked closed.` });
@@ -527,7 +527,7 @@ function FilingSheet({
                 size="sm"
                 variant="outline"
                 disabled={!canManage || !detail.trim()}
-                title={canManage ? undefined : "Requires compliance.str.manage"}
+                title={canManage ? undefined : "Requires STR Filing access"}
                 onClick={record}
               >
                 Record interaction
@@ -704,7 +704,7 @@ function NewFilingSheet({
         <div className="flex gap-2">
           <Button
             disabled={!canManage || !selectedCase}
-            title={canManage ? undefined : "Requires compliance.str.manage"}
+            title={canManage ? undefined : "Requires STR Filing access"}
             onClick={create}
           >
             Create draft filing

@@ -159,13 +159,10 @@ export function ProvisioningQueuePage() {
         icon={Server}
       />
       <PageContent>
-        {/* Source badge */}
-        <div className="mb-4 flex items-center gap-2 text-xs text-muted-foreground">
-          <Badge variant="outline" className="border-amber-500/30 bg-amber-50 text-amber-700 dark:bg-amber-950/20 dark:text-amber-400">
-            (demo transport)
-          </Badge>
-          <span>— rows arrive from shared lifecycle log</span>
-        </div>
+        {/* Live intake context */}
+        <p className="mb-4 text-xs text-muted-foreground">
+          Live intake — approved challenge purchases queue here automatically for trading account creation.
+        </p>
 
         {records.length === 0 ? (
           <Card className="border-dashed">

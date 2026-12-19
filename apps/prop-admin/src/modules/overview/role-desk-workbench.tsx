@@ -24,12 +24,18 @@ import {
   TrendingUp,
   Wallet,
 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { formatCurrency } from "@/components/platform/status";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { moduleRegistry } from "@/lib/platform/module-registry";
 import { hasPermission } from "@/lib/platform/permission-engine";
+import {
+  getTenantAffiliates,
+  getTenantCampaigns,
+  getTenantPayouts,
+  getTenantTickets,
+} from "@/lib/platform/mock-data";
+import { effectivePayoutStatus, usePayoutVersion } from "@/modules/payouts/payout-store";
 import {
   getDefaultDeskRoleForUser,
   getPropRoleWorkspaceProfile,
@@ -46,7 +52,7 @@ interface DeskAction {
   label: string;
   sublabel: string;
   viewId: string;
-  badge?: string;
+  metric?: string;
   icon: React.ComponentType<{ className?: string }>;
 }
 
@@ -69,8 +75,10 @@ export function RoleDeskWorkbench({
   currency: string;
   navigate: (view: string, params?: Record<string, string>) => void;
 }) {
-  const { user, runtime } = usePlatform();
+  const { user, runtime, tenant } = usePlatform();
   const store = useTraderDeskStore();
+  usePayoutVersion();
+
   const profile = getPropRoleWorkspaceProfile(user.roles[0]);
   const defaultDesk = getDefaultDeskRoleForUser(user);
 
@@ -102,6 +110,24 @@ export function RoleDeskWorkbench({
     return routeAccessMap.get(viewId) === true;
   };
 
+  // Live firm metrics for Finance, Support, and Growth sub-roles
+  const tid = tenant.id;
+  const pendingPayouts = getTenantPayouts(tid).filter((p) => effectivePayoutStatus(p) === "pending");
+  const pendingPayoutVolume = pendingPayouts.reduce((sum, p) => sum + p.amount, 0);
+
+  const openTickets = getTenantTickets(tid).filter(
+    (t) => t.status === "open" || t.status === "in-progress",
+  );
+  const urgentTickets = openTickets.filter((t) => t.priority === "urgent");
+
+  const activeCampaigns = getTenantCampaigns(tid).filter((c) => c.status === "active");
+  const activeAffiliates = getTenantAffiliates(tid).filter((a) => a.status === "active");
+  const pendingAffiliateCommissions = activeAffiliates.reduce(
+    (sum, a) => sum + a.commissionPending,
+    0,
+  );
+
+  // Desk workbench store metrics
   const pendingPrePayout = store.prePayoutCases.filter((c) => c.status === "pending_audit").length;
   const openForensics = store.forensicCases.filter((c) => c.status === "open").length;
   const criticalNearBreach = store.nearBreachWatchlist.filter(
@@ -126,7 +152,6 @@ export function RoleDeskWorkbench({
   const vipCount = store.vipTraders.length;
   const pendingSocialProof = store.socialProofItems.filter((i) => !i.discordPublished).length;
   const liveModels = store.programModels.filter((m) => m.published).length;
-  const totalVipPayouts = store.vipTraders.reduce((s, v) => s + v.totalPayoutsUsd, 0);
 
   const deskConfig: Record<
     OverviewDeskRole,
@@ -139,18 +164,26 @@ export function RoleDeskWorkbench({
   > = {
     ceo: {
       headline: "Executive Firm Command Desk",
-      subtitle: "Cross-desk triage across dealing-desk liability, payout audits, commercial models, and VIP retention.",
+      subtitle: "Cross-desk triage across payout approvals, dealing-desk liability, commercial models, and VIP retention.",
       kpis: [
+        {
+          label: "Pending Payouts",
+          value: `${pendingPayouts.length} (${formatCurrency(pendingPayoutVolume, currency)})`,
+          tone: pendingPayouts.length > 0 ? "text-amber-600 dark:text-amber-400" : undefined,
+        },
         { label: "Pre-Payout Risk Queue", value: `${pendingPrePayout} pending` },
-        { label: "Near-Breach Critical", value: `${criticalNearBreach} accts`, tone: criticalNearBreach > 0 ? "text-rose-600" : undefined },
+        {
+          label: "Near-Breach Critical",
+          value: `${criticalNearBreach} accounts`,
+          tone: criticalNearBreach > 0 ? "text-rose-600 dark:text-rose-400" : undefined,
+        },
         { label: "Published Program Models", value: `${liveModels} live` },
-        { label: "VIP Cumulative Payouts", value: formatCurrency(totalVipPayouts, currency) },
       ],
       actions: [
-        { label: "Pre-Payout Audit Desk", sublabel: "Profit deductions & risk sign-off", viewId: "pre-payout-audit", badge: `${pendingPrePayout} open`, icon: Scale },
-        { label: "Program Models Builder", sublabel: "Instant, Pay-After-Pass & Trials", viewId: "program-models-builder", badge: `${liveModels} live`, icon: Rocket },
-        { label: "VIP & Whale Trader Desk", sublabel: "Top 1–2% LTV accounts & overrides", viewId: "vip-trader-desk", badge: `${vipCount} VIPs`, icon: Crown },
-        { label: "Bulk Fleet Ops Console", sublabel: "4-eyes cohort migrations & retries", viewId: "bulk-fleet-ops", icon: Layers },
+        { label: "Pre-Payout Audit Desk", sublabel: "Profit deductions & risk sign-off", viewId: "pre-payout-audit", metric: `${pendingPrePayout} open`, icon: Scale },
+        { label: "Program Models Builder", sublabel: "Instant, Pay-After-Pass & Trials", viewId: "program-models-builder", metric: `${liveModels} live`, icon: Rocket },
+        { label: "VIP & Whale Trader Desk", sublabel: "Top lifetime-value accounts & perks", viewId: "vip-trader-desk", metric: `${vipCount} VIPs`, icon: Crown },
+        { label: "Bulk Fleet Ops Console", sublabel: "Dual-approval cohort updates & retries", viewId: "bulk-fleet-ops", icon: Layers },
       ],
     },
     risk: {
@@ -158,69 +191,96 @@ export function RoleDeskWorkbench({
       subtitle: "Real-time drawdown radar, pre-payout behavior forensics, tick-level slippage replay, and news blackouts.",
       kpis: [
         { label: "Pre-Payout Audits", value: `${pendingPrePayout} pending` },
-        { label: "Critical Near-Breach", value: `${criticalNearBreach} accts`, tone: "text-rose-600" },
+        {
+          label: "Critical Near-Breach",
+          value: `${criticalNearBreach} accounts`,
+          tone: criticalNearBreach > 0 ? "text-rose-600 dark:text-rose-400" : undefined,
+        },
         { label: "Open Slippage Disputes", value: `${openForensics} cases` },
         { label: "Armed News Embargoes", value: `${activeNews} windows` },
       ],
       actions: [
-        { label: "Pre-Payout Audit & Deductions", sublabel: "Consistency, news & martingale scorer", viewId: "pre-payout-audit", badge: `${pendingPrePayout} open`, icon: Scale },
-        { label: "Near-Breach Radar", sublabel: "Flatten-Only, A-Book shift & pings", viewId: "near-breach-radar", badge: `${criticalNearBreach} crit`, icon: Activity },
-        { label: "Tick Slippage Forensics", sublabel: "Millisecond spread vs. LMAX LP replay", viewId: "execution-forensics", badge: `${openForensics} open`, icon: Microscope },
-        { label: "News Embargo Controller", sublabel: "±2m/±5m blackouts & leverage drops", viewId: "news-embargo-control", badge: `${activeNews} armed`, icon: CalendarClock },
+        { label: "Pre-Payout Audit & Deductions", sublabel: "Consistency, news & martingale scorer", viewId: "pre-payout-audit", metric: `${pendingPrePayout} open`, icon: Scale },
+        { label: "Near-Breach Radar", sublabel: "Flatten-only, A-Book shift & alerts", viewId: "near-breach-radar", metric: `${criticalNearBreach} critical`, icon: Activity },
+        { label: "Tick Slippage Forensics", sublabel: "Millisecond spread vs. liquidity replay", viewId: "execution-forensics", metric: `${openForensics} open`, icon: Microscope },
+        { label: "News Embargo Controller", sublabel: "Blackout windows & leverage limits", viewId: "news-embargo-control", metric: `${activeNews} armed`, icon: CalendarClock },
       ],
     },
     finance: {
       headline: "Finance, Payouts & Settlement Desk",
       subtitle: "Withdrawal queue triage, fraud checks, contract & tax compliance, and accounting ledger reconciliation.",
       kpis: [
-        { label: "Risk-Gated Payouts", value: `${pendingPrePayout} in review` },
-        { label: "Contract / Tax Alerts", value: `${taxAlerts} action req`, tone: taxAlerts > 0 ? "text-amber-600" : undefined },
-        { label: "Account Merge Queue", value: `${pendingMerges} requests` },
-        { label: "Failed Add-On Syncs", value: `${failedFulfillments} retries`, tone: failedFulfillments > 0 ? "text-rose-600" : undefined },
+        {
+          label: "Pending Payouts",
+          value: `${pendingPayouts.length} requests`,
+          tone: pendingPayouts.length > 0 ? "text-amber-600 dark:text-amber-400" : undefined,
+        },
+        { label: "Pending Payout Volume", value: formatCurrency(pendingPayoutVolume, currency) },
+        {
+          label: "Contract & Tax Alerts",
+          value: `${taxAlerts} action needed`,
+          tone: taxAlerts > 0 ? "text-amber-600 dark:text-amber-400" : undefined,
+        },
+        {
+          label: "Failed Add-On Syncs",
+          value: `${failedFulfillments} retries`,
+          tone: failedFulfillments > 0 ? "text-rose-600 dark:text-rose-400" : undefined,
+        },
       ],
       actions: [
-        { label: "Pending Payouts Queue", sublabel: "Approve, hold, or reject trader withdrawals", viewId: "payouts-pending", icon: Wallet },
+        { label: "Pending Payouts Queue", sublabel: "Approve, hold, or reject trader withdrawals", viewId: "payouts-pending", metric: `${pendingPayouts.length} waiting`, icon: Wallet },
         { label: "Payout Fraud Queue", sublabel: "Inspect flagged payment rails & velocity", viewId: "payout-fraud-queue", icon: ShieldAlert },
-        { label: "Contracts & Tax Vault", sublabel: "ICA hashes, W-8BEN expiry & 1099-NEC", viewId: "contracts-tax-vault", badge: `${taxAlerts} alerts`, icon: FileSignature },
-        { label: "Account Merge Queue", sublabel: "Validate flat positions & $400K cap", viewId: "account-merge-queue", badge: `${pendingMerges} pending`, icon: GitMerge },
-        { label: "Reset & Add-On Fulfillment", sublabel: "Verify resets & retry bridge syncs", viewId: "commercial-fulfillment", badge: `${failedFulfillments} failed`, icon: PackageCheck },
+        { label: "Contracts & Tax Vault", sublabel: "Agreements, W-8BEN expiry & 1099-NEC", viewId: "contracts-tax-vault", metric: `${taxAlerts} alerts`, icon: FileSignature },
         { label: "Accounting Ledger", sublabel: "Reconcile fee intake and payout outflows", viewId: "accounting", icon: Layers },
+        { label: "Account Merge Queue", sublabel: "Validate flat positions & allocation cap", viewId: "account-merge-queue", metric: `${pendingMerges} pending`, icon: GitMerge },
+        { label: "Reset & Add-On Fulfillment", sublabel: "Verify resets & retry bridge syncs", viewId: "commercial-fulfillment", metric: `${failedFulfillments} failed`, icon: PackageCheck },
       ],
     },
     support: {
       headline: "Support & Trader Recovery Desk",
-      subtitle: "Ticket resolution, SLA tracking, audited read-only trader shadowing, and outage claim handling.",
+      subtitle: "Ticket resolution, response SLAs, audited read-only trader shadowing, and outage claim handling.",
       kpis: [
-        { label: "Outage Claims Pending", value: `${pendingOutageClaims} claims`, tone: pendingOutageClaims > 0 ? "text-amber-600" : undefined },
-        { label: "Day 30+ Dormant Ready", value: `${dormantReady} accts` },
-        { label: "Shadow Sessions Logged", value: `${store.shadowLogs.length} audited` },
-        { label: "Contract / Tax Alerts", value: `${taxAlerts} alerts` },
+        { label: "Open Support Tickets", value: `${openTickets.length} open` },
+        {
+          label: "Urgent SLA Tickets",
+          value: `${urgentTickets.length} urgent`,
+          tone: urgentTickets.length > 0 ? "text-rose-600 dark:text-rose-400" : undefined,
+        },
+        {
+          label: "Outage Claims Pending",
+          value: `${pendingOutageClaims} claims`,
+          tone: pendingOutageClaims > 0 ? "text-amber-600 dark:text-amber-400" : undefined,
+        },
+        { label: "Shadow Sessions Audited", value: `${store.shadowLogs.length} logged` },
       ],
       actions: [
-        { label: "Support Tickets", sublabel: "Work open and urgent trader requests", viewId: "support-tickets", icon: MessageSquare },
+        { label: "Support Tickets", sublabel: "Work open and urgent trader requests", viewId: "support-tickets", metric: `${openTickets.length} open`, icon: MessageSquare },
         { label: 'Read-Only "View As Trader"', sublabel: "Audited mirror with mutations blocked", viewId: "trader-shadow-view", icon: Eye },
-        { label: "Outage Compensation Workbench", sublabel: "Match window fills & reverse breaches", viewId: "outage-compensation", badge: `${pendingOutageClaims} open`, icon: ServerCrash },
+        { label: "Outage Compensation Workbench", sublabel: "Match window fills & reverse breaches", viewId: "outage-compensation", metric: `${pendingOutageClaims} open`, icon: ServerCrash },
         { label: "SLA Management", sublabel: "Monitor first-response and resolution SLAs", viewId: "support-sla", icon: CalendarClock },
-        { label: "30-Day Inactivity Sweeper", sublabel: "Warnings, +7d grace & dormancy sweep", viewId: "inactivity-sweeper", badge: `${dormantReady} ready`, icon: CalendarClock },
+        { label: "30-Day Inactivity Sweeper", sublabel: "Warnings, grace windows & dormancy sweep", viewId: "inactivity-sweeper", metric: `${dormantReady} ready`, icon: CalendarClock },
         { label: "Contracts & Tax Vault", sublabel: "Re-sign triggers & TIN verification", viewId: "contracts-tax-vault", icon: FileSignature },
       ],
     },
     growth: {
       headline: "Growth, Marketing & Affiliate Desk",
-      subtitle: "Manage campaigns, affiliate tiers, retention funnels, and verified trader payout proof.",
+      subtitle: "Manage acquisition campaigns, affiliate partners, retention funnels, and verified trader payout proof.",
       kpis: [
-        { label: "VIP Whale Roster", value: `${vipCount} traders` },
-        { label: "Alternative Models Live", value: `${liveModels} active` },
+        { label: "Active Campaigns", value: `${activeCampaigns.length} live` },
+        { label: "Affiliate Partners", value: `${activeAffiliates.length} active` },
+        {
+          label: "Pending Commissions",
+          value: formatCurrency(pendingAffiliateCommissions, currency),
+        },
         { label: "Payout Cards Unposted", value: `${pendingSocialProof} ready` },
-        { label: "VIP Cumulative Payouts", value: formatCurrency(totalVipPayouts, currency) },
       ],
       actions: [
-        { label: "Social Proof Publisher", sublabel: "Discord #payouts, Ticker & Trustpilot", viewId: "social-proof-publisher", badge: `${pendingSocialProof} new`, icon: Megaphone },
-        { label: "Marketing Campaigns", sublabel: "Launch promos and track conversion attribution", viewId: "marketing-campaigns", icon: Rocket },
-        { label: "Affiliate Partners", sublabel: "Track partner referrals and commissions", viewId: "affiliates", icon: Crown },
+        { label: "Marketing Campaigns", sublabel: "Launch promos and track conversion attribution", viewId: "marketing-campaigns", metric: `${activeCampaigns.length} live`, icon: Rocket },
+        { label: "Affiliate Partners", sublabel: "Track partner referrals and commissions", viewId: "affiliates", metric: `${activeAffiliates.length} active`, icon: Crown },
+        { label: "Social Proof Publisher", sublabel: "Discord #payouts, Ticker & Trustpilot", viewId: "social-proof-publisher", metric: `${pendingSocialProof} ready`, icon: Megaphone },
         { label: "Firm Analytics", sublabel: "Monitor funnel velocity and cohort retention", viewId: "analytics", icon: TrendingUp },
-        { label: "VIP & Whale Trader Desk", sublabel: "95% splits, AMs & retention perks", viewId: "vip-trader-desk", badge: `${vipCount} VIPs`, icon: Crown },
-        { label: "Program Models Builder", sublabel: "Instant, Pay-After-Pass & 14d Trials", viewId: "program-models-builder", badge: `${liveModels} live`, icon: Rocket },
+        { label: "VIP & Whale Trader Desk", sublabel: "High-tier splits, account managers & perks", viewId: "vip-trader-desk", metric: `${vipCount} VIPs`, icon: Crown },
+        { label: "Program Models Builder", sublabel: "Instant, Pay-After-Pass & 14-day Trials", viewId: "program-models-builder", metric: `${liveModels} live`, icon: Rocket },
       ],
     },
   };
@@ -234,12 +294,10 @@ export function RoleDeskWorkbench({
     <div className="rounded-lg border bg-card p-4 shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-3">
         <div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
             <h2 className="text-sm font-semibold text-foreground">{active.headline}</h2>
             {!profile.canSwitchAllDesks ? (
-              <Badge variant="secondary" className="text-[11px] font-medium">
-                {profile.accessScope}
-              </Badge>
+              <span className="text-xs text-muted-foreground">· {profile.accessScope}</span>
             ) : null}
           </div>
           <p className="mt-0.5 text-xs text-muted-foreground">{active.subtitle}</p>
@@ -261,7 +319,7 @@ export function RoleDeskWorkbench({
                   role="tab"
                   aria-selected={selected}
                   onClick={() => setOverviewDeskRole(tab.id)}
-                  className={`inline-flex items-center gap-1.5 rounded px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                  className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded px-2.5 py-1.5 text-xs font-medium transition-colors ${
                     selected
                       ? "bg-background text-foreground shadow-sm"
                       : "text-muted-foreground hover:text-foreground"
@@ -279,7 +337,7 @@ export function RoleDeskWorkbench({
             size="sm"
             variant="outline"
             onClick={() => openPropRoleGuide()}
-            className="h-8 gap-1.5 text-xs"
+            className="h-8 gap-1.5 whitespace-nowrap text-xs"
           >
             <BookOpen className="h-3.5 w-3.5 text-primary" />
             Role permissions &amp; guide
@@ -307,14 +365,15 @@ export function RoleDeskWorkbench({
             return (
               <Button
                 key={act.viewId + act.label}
+                type="button"
                 variant="outline"
                 onClick={() => navigate(act.viewId)}
                 className="h-auto flex-col items-start justify-between gap-1.5 p-3 text-left"
               >
                 <div className="flex w-full items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground">
-                    <Icon className="h-3.5 w-3.5 text-primary" />
-                    {act.label}
+                  <span className="inline-flex min-w-0 items-center gap-1.5 text-xs font-semibold text-foreground">
+                    <Icon className="h-3.5 w-3.5 shrink-0 text-primary" />
+                    <span className="truncate">{act.label}</span>
                   </span>
                   <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                 </div>
@@ -322,10 +381,10 @@ export function RoleDeskWorkbench({
                   <span className="truncate text-[11px] font-normal text-muted-foreground">
                     {act.sublabel}
                   </span>
-                  {act.badge ? (
-                    <Badge variant="secondary" className="shrink-0 font-mono text-[10px] tabular-nums">
-                      {act.badge}
-                    </Badge>
+                  {act.metric ? (
+                    <span className="shrink-0 font-mono text-[11px] font-medium tabular-nums text-foreground/80">
+                      {act.metric}
+                    </span>
                   ) : null}
                 </div>
               </Button>

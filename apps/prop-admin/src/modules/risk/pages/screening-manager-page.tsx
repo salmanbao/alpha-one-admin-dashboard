@@ -57,7 +57,7 @@ export function ScreeningManagerPage() {
   // Read via route permission; every mutation requires the new
   // compliance.screening.manage (Table 15).
   const canManage = hasPermission(user, "compliance.screening.manage");
-  const manageTitle = canManage ? undefined : "Requires compliance.screening.manage";
+  const manageTitle = canManage ? undefined : "Requires Sanctions & PEP Screening access";
   useScreeningVersion();
 
   const [selectedId, setSelectedId] = useState<string | null>(null);

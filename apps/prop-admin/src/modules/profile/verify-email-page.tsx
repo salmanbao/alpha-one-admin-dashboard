@@ -239,7 +239,7 @@ export function VerifyEmailPage() {
                       setAttempts(0);
                     }}
                   >
-                    Reset (demo)
+                    Re-verify email
                   </Button>
                 </div>
               </>

@@ -241,7 +241,7 @@ export function LeaderboardManagementPage() {
     });
   };
 
-  const lockedTitle = canManage ? undefined : "Requires challenge.update";
+  const lockedTitle = canManage ? undefined : "Requires Challenge Management access";
 
   const columns: Column<BoardTrader>[] = [
     {

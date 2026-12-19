@@ -24,10 +24,17 @@ import {
   X,
   ArrowRight,
   Fingerprint,
+  ChevronDown,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import {
   Select,
   SelectContent,
@@ -374,23 +381,39 @@ export function AuditPage() {
         description="Tamper-evident, hash-chained audit stream of operator, risk, payout, and governance events."
         icon={ScrollText}
         actions={
-          <div className="flex flex-wrap items-center gap-1.5">
-            <Button size="sm" variant="outline" onClick={handleVerifyHashChain} className="gap-1.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={handleVerifyHashChain}
+              className="gap-1.5 whitespace-nowrap"
+            >
               <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
-              <span>Verify Hash Chain</span>
+              <span>Verify Integrity</span>
             </Button>
-            <Button size="sm" variant="outline" onClick={handleExportJsonl} className="gap-1.5">
-              <FileJson className="h-3.5 w-3.5" />
-              <span>JSONL</span>
-            </Button>
-            <Button size="sm" variant="outline" onClick={handleExportCef} className="gap-1.5">
-              <Terminal className="h-3.5 w-3.5" />
-              <span>CEF (SIEM)</span>
-            </Button>
-            <Button size="sm" variant="outline" onClick={handleExportCsv} className="gap-1.5">
-              <Download className="h-3.5 w-3.5" />
-              <span>CSV</span>
-            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button size="sm" variant="outline" className="gap-1.5 whitespace-nowrap">
+                  <Download className="h-3.5 w-3.5" />
+                  <span>Export</span>
+                  <ChevronDown className="h-3.5 w-3.5 opacity-70" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-44">
+                <DropdownMenuItem onClick={handleExportCsv} className="gap-2 text-xs">
+                  <Download className="h-3.5 w-3.5" />
+                  Export CSV
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={handleExportJsonl} className="gap-2 text-xs">
+                  <FileJson className="h-3.5 w-3.5" />
+                  Export JSONL
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={handleExportCef} className="gap-2 text-xs">
+                  <Terminal className="h-3.5 w-3.5" />
+                  Export CEF (SIEM)
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         }
       />
@@ -414,32 +437,32 @@ export function AuditPage() {
           <MetricCard label="Last 24h" value={last24h} icon={Clock} tone="default" />
         </div>
 
-        {/* Tamper-Evident Hash Chain Status Bar */}
+        {/* Tamper-Evident Audit Chain Status Bar */}
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-card px-4 py-2.5 text-xs">
           <div className="flex flex-wrap items-center gap-2.5">
             <span className="inline-flex items-center gap-1.5 font-semibold text-foreground">
               <Fingerprint className="h-4 w-4 text-emerald-600" />
-              <span>Merkle / Hash-Chained Ledger</span>
+              <span>Tamper-Evident Audit Chain</span>
             </span>
-            <Badge variant="outline" className="font-mono text-[10px]">
-              HEAD: {headHash.slice(0, 16)}…
-            </Badge>
-            <span className="text-muted-foreground">
-              {totalEvents} linked blocks
+            <span className="font-mono text-[11px] text-muted-foreground">
+              Head {headHash.slice(0, 14)}…
+            </span>
+            <span className="text-muted-foreground tabular-nums">
+              · {totalEvents} linked records
             </span>
           </div>
           {verificationState ? (
             <div className="flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400">
               <CheckCircle2 className="h-3.5 w-3.5" />
-              <span className="font-medium">
+              <span className="font-medium tabular-nums">
                 {verificationState.status === "verified"
-                  ? `Chain Intact (${verificationState.checkedBlocks}/${verificationState.checkedBlocks} verified at ${new Date(verificationState.verifiedAt).toLocaleTimeString()})`
-                  : "Tamper Alert — Verification Failed"}
+                  ? `Chain intact (${verificationState.checkedBlocks}/${verificationState.checkedBlocks} verified at ${new Date(verificationState.verifiedAt).toLocaleTimeString()})`
+                  : "Tamper alert — verification failed"}
               </span>
             </div>
           ) : (
             <span className="text-muted-foreground">
-              Click any event row to inspect actor diff &amp; cryptographic proof.
+              Click any row to inspect actor changes and chain proof.
             </span>
           )}
         </div>

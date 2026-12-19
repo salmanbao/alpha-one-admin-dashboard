@@ -9,9 +9,11 @@
  */
 
 import { Component, Suspense, type ReactNode } from "react";
-import { AlertTriangle, Ban, Loader2, PackageX, Lock } from "lucide-react";
+import { AlertTriangle, Ban, BookOpen, Loader2, PackageX, Lock } from "lucide-react";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { hasPermission } from "@/lib/platform/permission-engine";
+import { getPropRoleWorkspaceProfile } from "@/lib/platform/prop-role-workspace";
+import { openPropRoleGuide } from "@/components/shell/role-guide-sheet";
 import { isModuleEnabledSafe } from "./guard-utils";
 import { Skeleton } from "@pfaas/ui/skeleton";
 import { Button } from "@pfaas/ui/button";
@@ -189,10 +191,7 @@ export function ErrorState({
 
 export function ForbiddenState({ message }: { message?: string }) {
   const { navigate, user } = usePlatform();
-  const roleLabel = (user.roles[0] ?? "prop-admin")
-    .split("-")
-    .map((p) => p.charAt(0).toUpperCase() + p.slice(1))
-    .join(" ");
+  const profile = getPropRoleWorkspaceProfile(user.roles[0]);
   return (
     <div className="flex flex-col items-center justify-center gap-3 rounded-lg border border-dashed border-border bg-muted/20 p-8 text-center">
       <div className="rounded-full bg-muted p-3">
@@ -203,12 +202,21 @@ export function ForbiddenState({ message }: { message?: string }) {
           {message ?? "This workspace area is outside your role permissions."}
         </p>
         <p className="text-xs text-muted-foreground">
-          Active role: {roleLabel}. Return to your overview or open the Role Workspace Guide to see the queues assigned to your role.
+          Active role: {profile.label} ({profile.accessScope}). Return to your overview or open the Role Workspace Guide to see the queues assigned to your role.
         </p>
       </div>
       <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
-        <Button size="sm" onClick={() => navigate("overview")}>
+        <Button size="sm" onClick={() => navigate("overview")} className="whitespace-nowrap">
           Return to Overview
+        </Button>
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={() => openPropRoleGuide()}
+          className="gap-1.5 whitespace-nowrap"
+        >
+          <BookOpen className="h-3.5 w-3.5 text-primary" />
+          Open Role Guide
         </Button>
       </div>
     </div>

@@ -232,6 +232,7 @@ export function CopyTradingEventsPage() {
   const [expiredToggles, setExpiredToggles] = useState<Set<string>>(new Set());
   const isExpired = (e: CopyEvent) => e.expired !== expiredToggles.has(e.id);
   const toggleExpired = (e: CopyEvent) => {
+    const nextExpired = !isExpired(e);
     setExpiredToggles((prev) => {
       const next = new Set(prev);
       if (next.has(e.id)) next.delete(e.id);
@@ -239,8 +240,8 @@ export function CopyTradingEventsPage() {
       return next;
     });
     toast({
-      title: isExpired(e) ? "Event expired" : "Event re-activated",
-      description: `Copy trading event ${e.id} marked as ${isExpired(e) ? "expired" : "active"} (demo).`,
+      title: nextExpired ? "Event expired" : "Event re-activated",
+      description: `Copy trading event ${e.id} marked as ${nextExpired ? "expired" : "active"}.`,
     });
   };
 

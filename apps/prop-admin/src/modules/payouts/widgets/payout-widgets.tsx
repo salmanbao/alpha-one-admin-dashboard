@@ -46,7 +46,7 @@ export function PayoutQueueWidget() {
   const { runtime, user, pushNotification } = usePlatform();
   // In-page guard — same payout.approve rule as the payouts table.
   const canDecide = hasPermission(user, "payout.approve");
-  const decideTitle = canDecide ? undefined : "Requires payout.approve";
+  const decideTitle = canDecide ? undefined : "Requires Payout Approval access";
   const tid = runtime.tenant?.id ?? "platform";
   const currency = runtime.tenant?.currency ?? "USD";
   usePayoutVersion(); // approved items leave the queue instantly

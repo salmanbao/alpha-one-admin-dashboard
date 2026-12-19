@@ -254,3 +254,228 @@ test("getCopilotDeskFocusForRole aligns default AI copilot lens to each operator
   assert.equal(mod.getCopilotDeskFocusForRole("support-agent"), "growth");
 });
 
+test("isNotificationAllowedForUser and getInboxCategoriesForUser prevent cross-role inbox leaks", async () => {
+  const mod = await import("./prop-role-workspace");
+  const allModules = ["trading", "risk", "payouts", "kyc", "support", "settings", "marketing", "affiliates"];
+
+  const admin = makeUser("prop-admin", ["*"]);
+  const risk = makeUser("risk-manager", ["risk.read", "breach.read", "payout.read", "trader.read"]);
+  const finance = makeUser("finance-manager", ["payout.read", "payout.approve", "accounting.read"]);
+  const support = makeUser("support-agent", ["support.read", "trader.read", "account.read"]);
+  const marketing = makeUser("marketing-manager", ["marketing.read", "affiliate.read", "analytics.read"]);
+
+  // Category classification
+  assert.equal(mod.classifyPropNotificationCategory({ module: "support", title: "Urgent ticket" }), "support");
+  assert.equal(mod.classifyPropNotificationCategory({ module: "risk", title: "Daily drawdown alert" }), "risk");
+  assert.equal(mod.classifyPropNotificationCategory({ module: "payouts", title: "Withdrawal requested" }), "payouts");
+  assert.equal(mod.classifyPropNotificationCategory({ module: "kyc", title: "KYC document submitted" }), "kyc");
+  assert.equal(mod.classifyPropNotificationCategory({ module: "platform", title: "Scheduled maintenance" }), "system");
+
+  // Support Agent sees support & system only — never risk, payouts, kyc, or settings
+  assert.equal(mod.isNotificationAllowedForUser(support, allModules, { module: "support", title: "Urgent ticket" }), true);
+  assert.equal(mod.isNotificationAllowedForUser(support, allModules, { module: "platform", title: "Maintenance" }), true);
+  assert.equal(mod.isNotificationAllowedForUser(support, allModules, { module: "risk", title: "Daily drawdown" }), false);
+  assert.equal(mod.isNotificationAllowedForUser(support, allModules, { module: "payouts", title: "Payout requested" }), false);
+  assert.equal(mod.isNotificationAllowedForUser(support, allModules, { module: "kyc", title: "KYC hold" }), false);
+  assert.equal(mod.isNotificationAllowedForUser(support, allModules, { module: "settings", title: "Webhook rotated" }), false);
+  // Title-based fallback also blocks unscoped payout/risk alerts for support
+  assert.equal(mod.isNotificationAllowedForUser(support, allModules, { title: "Payout hold triggered" }), false);
+
+  // Role-tailored inbox tabs
+  assert.deepEqual(
+    mod.getInboxCategoriesForUser(admin, allModules).map((t) => t.id),
+    ["all", "risk", "payouts", "kyc", "support", "system"],
+  );
+  assert.deepEqual(
+    mod.getInboxCategoriesForUser(risk, allModules).map((t) => t.id),
+    ["all", "risk", "payouts", "system"],
+  );
+  assert.deepEqual(
+    mod.getInboxCategoriesForUser(finance, allModules).map((t) => t.id),
+    ["all", "payouts", "system"],
+  );
+  assert.deepEqual(
+    mod.getInboxCategoriesForUser(support, allModules).map((t) => t.id),
+    ["all", "support", "system"],
+  );
+  assert.deepEqual(
+    mod.getInboxCategoriesForUser(marketing, allModules).map((t) => t.id),
+    ["all", "system"],
+  );
+
+  // Description accurately reflects role's streams
+  assert.match(mod.getInboxDescriptionForUser(support, allModules), /support tickets/i);
+  assert.doesNotMatch(mod.getInboxDescriptionForUser(support, allModules), /payout|kyc|risk/i);
+  assert.match(mod.getInboxDescriptionForUser(marketing, allModules), /relevant to your role/i);
+});
+
+test("summarizePermissionsByDomain translates raw RBAC keys into plain-English domain access levels", async () => {
+  const mod = await import("./prop-role-workspace");
+
+  // Wildcard Firm Admin
+  const adminSummary = mod.summarizePermissionsByDomain(["*"]);
+  assert.equal(adminSummary.length, 1);
+  assert.equal(adminSummary[0].accessLevel, "Full access");
+
+  // Support Agent: Support Desk = View & manage, Trading & Accounts = View only
+  const supportSummary = mod.summarizePermissionsByDomain([
+    "support.read",
+    "support.configure",
+    "trader.read",
+    "account.read",
+  ]);
+  const supportDesk = supportSummary.find((s) => s.id === "support");
+  const trading = supportSummary.find((s) => s.id === "trading");
+  assert.ok(supportDesk);
+  assert.equal(supportDesk.accessLevel, "View & manage");
+  assert.ok(trading);
+  assert.equal(trading.accessLevel, "View only");
+  assert.equal(supportSummary.find((s) => s.id === "payouts"), undefined);
+
+  // Finance Manager: Payouts = View & manage, Accounting = View only
+  const financeSummary = mod.summarizePermissionsByDomain([
+    "payout.read",
+    "payout.approve",
+    "accounting.read",
+  ]);
+  assert.equal(financeSummary.find((s) => s.id === "payouts")?.accessLevel, "View & manage");
+  assert.equal(financeSummary.find((s) => s.id === "accounting")?.accessLevel, "View only");
+});
+
+test("formatPermissionRequirement translates internal RBAC slugs into plain-English labels", async () => {
+  const mod = await import("./prop-role-workspace");
+  assert.equal(mod.formatPermissionRequirement("payout.approve"), "Requires Payout Approval access");
+  assert.equal(mod.formatPermissionRequirement("risk.configure"), "Requires Risk Rule Configuration access");
+  assert.equal(mod.formatPermissionRequirement("challenge.update"), "Requires Challenge Management access");
+  assert.equal(mod.formatPermissionRequirement("kyc.approve"), "Requires KYC & Compliance Approval access");
+  assert.equal(mod.formatPermissionRequirement("compliance.aml.approve"), "Requires AML Sign-Off (MLRO) access");
+  assert.equal(mod.formatPermissionRequirement("custom.feature_edit"), "Requires Custom Feature Edit access");
+  assert.doesNotMatch(mod.formatPermissionRequirement("payout.approve"), /\./);
+});
+
+test("getOverviewRoleCapabilities strictly separates Close-Only from Checkout Pause for Risk Manager", () => {
+  const modules = ["trading", "risk", "payouts", "settings"];
+
+  const riskCaps = getOverviewRoleCapabilities(
+    makeUser("risk-manager", ["risk.read", "risk.configure", "breach.read", "payout.read", "account.read"]),
+    modules,
+  );
+  assert.equal(riskCaps.canUseCloseOnly, true);
+  assert.equal(riskCaps.canPauseCheckout, false);
+  assert.equal(riskCaps.canUseEmergencyDeskControls, true);
+
+  const adminCaps = getOverviewRoleCapabilities(makeUser("prop-admin", ["*"]), modules);
+  assert.equal(adminCaps.canUseCloseOnly, true);
+  assert.equal(adminCaps.canPauseCheckout, true);
+  assert.equal(adminCaps.canSeeGoLiveChecklist, true);
+  assert.equal(adminCaps.canSeeRecentPayouts, true);
+  assert.equal(adminCaps.canSeeRiskAlerts, true);
+});
+
+test("groupSidebarNavItems organizes top-level modules into clear operational groups and drops empty groups", async () => {
+  const mod = await import("./prop-role-workspace");
+  const nav: NavigationItem[] = [
+    { id: "trading", label: "Trading" },
+    { id: "risk", label: "Risk" },
+    { id: "payouts", label: "Payouts" },
+    { id: "settings", label: "Settings" },
+    { id: "pendings", label: "Pending Tasks" },
+  ];
+
+  const grouped = mod.groupSidebarNavItems(nav);
+  assert.deepEqual(
+    grouped.map((g) => g.id),
+    ["operations", "risk-finance", "growth-admin"],
+  );
+  assert.deepEqual(grouped[0].items.map((i) => i.id), ["trading", "pendings"]);
+  assert.deepEqual(grouped[1].items.map((i) => i.id), ["risk", "payouts"]);
+  assert.deepEqual(grouped[2].items.map((i) => i.id), ["settings"]);
+
+  // Single-domain sub-role (e.g. Support Agent) yields just 1 group
+  const supportOnly = mod.groupSidebarNavItems([
+    { id: "support", label: "Support" },
+    { id: "trading", label: "Trading" },
+  ]);
+  assert.equal(supportOnly.length, 1);
+  assert.equal(supportOnly[0].id, "operations");
+});
+
+test("getSwitchablePropAdminUsers isolates prop-admin accounts and puts active firm team first", async () => {
+  const mod = await import("./prop-role-workspace");
+  const list: AuthUser[] = [
+    { ...makeUser("support-agent", ["support.read"]), id: "a-sup", tenantId: "tenant-alpha" },
+    { ...makeUser("prop-admin", ["*"]), id: "b-adm", tenantId: "tenant-beta" },
+    { ...makeUser("prop-admin", ["*"]), id: "a-adm", tenantId: "tenant-alpha" },
+    { ...makeUser("risk-manager", ["risk.read"]), id: "a-rsk", tenantId: "tenant-alpha" },
+    { ...makeUser("trader", ["trader.read"]), id: "t-1", tenantId: "tenant-alpha", application: "trader" },
+  ];
+
+  const grouped = mod.getSwitchablePropAdminUsers(list, "tenant-alpha");
+  assert.equal(grouped.totalCount, 4);
+  assert.deepEqual(
+    grouped.currentFirmUsers.map((u) => u.id),
+    ["a-adm", "a-rsk", "a-sup"],
+  );
+  assert.deepEqual(
+    grouped.otherFirmUsers.map((u) => u.id),
+    ["b-adm"],
+  );
+});
+
+test("prioritizeOverviewKpis orders metrics by active role priorities", async () => {
+  const mod = await import("./prop-role-workspace");
+  const kpis = [
+    { moduleId: "trading", label: "Active Traders" },
+    { moduleId: "support", label: "Open Tickets" },
+    { moduleId: "risk", label: "Open Breaches" },
+    { moduleId: "payouts", label: "Pending Payouts" },
+    { moduleId: "analytics", label: "Revenue" },
+  ];
+
+  assert.equal(mod.prioritizeOverviewKpis(kpis, "support-agent")[0].moduleId, "support");
+  assert.equal(mod.prioritizeOverviewKpis(kpis, "risk-manager")[0].moduleId, "risk");
+  assert.equal(mod.prioritizeOverviewKpis(kpis, "finance-manager")[0].moduleId, "payouts");
+  assert.equal(mod.prioritizeOverviewKpis(kpis, "marketing-manager")[0].moduleId, "analytics");
+});
+
+test("resolvePayoutDestinationForUser prevents read-only payout roles from hitting approval queue", async () => {
+  const mod = await import("./prop-role-workspace");
+  const risk = makeUser("risk-manager", ["risk.read", "payout.read"]);
+  const finance = makeUser("finance-manager", ["payout.read", "payout.approve"]);
+  const admin = makeUser("prop-admin", ["*"]);
+
+  assert.deepEqual(mod.resolvePayoutDestinationForUser(risk), {
+    viewId: "payouts",
+    label: "View payouts",
+  });
+  assert.deepEqual(mod.resolvePayoutDestinationForUser(finance), {
+    viewId: "payouts-pending",
+    label: "Review payouts",
+  });
+  assert.deepEqual(mod.resolvePayoutDestinationForUser(admin), {
+    viewId: "payouts-pending",
+    label: "Review payouts",
+  });
+});
+
+test("getRepresentativeRolePersonas excludes non-prop-admin accounts and deduplicates by firm role", async () => {
+  const mod = await import("./prop-role-workspace");
+  const list: AuthUser[] = [
+    { ...makeUser("super-admin", ["*"]), id: "plat-1", tenantId: "platform", application: "super-admin" },
+    { ...makeUser("trader", ["trader.read"]), id: "trd-1", tenantId: "tenant-alpha", application: "trader" },
+    { ...makeUser("risk-manager", ["risk.read"]), id: "beta-risk", tenantId: "tenant-beta" },
+    { ...makeUser("risk-manager", ["risk.read"]), id: "alpha-risk", tenantId: "tenant-alpha" },
+    { ...makeUser("finance-manager", ["payout.approve"]), id: "beta-fin", tenantId: "tenant-beta" },
+    { ...makeUser("prop-admin", ["*"]), id: "alpha-admin", tenantId: "tenant-alpha" },
+    { ...makeUser("support-agent", ["support.read"]), id: "alpha-sup", tenantId: "tenant-alpha" },
+  ];
+
+  const personas = mod.getRepresentativeRolePersonas(list, "tenant-alpha");
+  assert.deepEqual(
+    personas.map((u) => u.id),
+    ["alpha-admin", "alpha-risk", "beta-fin", "alpha-sup"],
+  );
+  assert.equal(personas.every((u) => u.application === "prop-admin"), true);
+});
+
+

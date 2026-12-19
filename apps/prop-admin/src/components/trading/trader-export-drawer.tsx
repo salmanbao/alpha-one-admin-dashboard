@@ -177,7 +177,7 @@ export function TraderExportDrawer({
     if (piiMode === "unmasked" && !canExportPii) {
       toast({
         title: "Unmasked PII restricted",
-        description: "Requires trader.export_pii permission.",
+        description: "Requires Trader Data Export access.",
         variant: "destructive",
       });
       return;
@@ -617,7 +617,7 @@ export function TraderExportDrawer({
                   title={
                     canExportPii
                       ? "Export raw email and phone (requires justification + 2FA)"
-                      : "Requires trader.export_pii permission"
+                      : "Requires Trader Data Export access"
                   }
                   onClick={() => canExportPii && setPiiMode("unmasked")}
                   className={`rounded-lg border px-3 py-2 text-left text-xs ${
@@ -633,7 +633,7 @@ export function TraderExportDrawer({
                   <span className="block text-[10px] font-normal text-muted-foreground">
                     {canExportPii
                       ? "Step-up 2FA + Audit required"
-                      : "Requires trader.export_pii"}
+                      : "Requires Trader Data Export access"}
                   </span>
                 </button>
               </div>

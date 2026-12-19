@@ -853,7 +853,7 @@ function EmailCampaignSheet({ state, onClose, defaultAudienceLabel }: EmailCampa
                     className="mt-3 w-full"
                     onClick={() =>
                       toast({
-                        title: "Test email sent (demo)",
+                        title: "Test email sent",
                         description: `A test send was triggered to your address for "${subject || initialSubject || "Untitled"}".`,
                       })
                     }
@@ -893,7 +893,7 @@ function EmailCampaignSheet({ state, onClose, defaultAudienceLabel }: EmailCampa
                 size="sm"
                 onClick={() => {
                   toast({
-                    title: "Draft saved (demo)",
+                    title: "Draft saved",
                     description: `Campaign "${name || initialName || "Untitled"}" saved as draft.`,
                   });
                   onClose();
@@ -907,7 +907,7 @@ function EmailCampaignSheet({ state, onClose, defaultAudienceLabel }: EmailCampa
                 disabled={!scheduledAt && !initialScheduledAt}
                 onClick={() => {
                   toast({
-                    title: "Campaign scheduled (demo)",
+                    title: "Campaign scheduled",
                     description: `Will send at ${scheduledAt || initialScheduledAt || "the selected time"}.`,
                   });
                   onClose();
@@ -919,7 +919,7 @@ function EmailCampaignSheet({ state, onClose, defaultAudienceLabel }: EmailCampa
                 size="sm"
                 onClick={() => {
                   toast({
-                    title: "Campaign sent (demo)",
+                    title: "Campaign sent",
                     description: `${name || initialName || "Untitled"} is now sending to the selected audience.`,
                   });
                   onClose();

@@ -58,8 +58,8 @@ export function AdBudgetApprovalsPage() {
   const actor = user?.name ?? "operator";
   const canApprove = hasPermission(user, "marketing.budget.approve");
   const canRequest = hasPermission(user, "marketing.ads.manage");
-  const gateApprove = canApprove ? undefined : "Requires marketing.budget.approve";
-  const gateRequest = canRequest ? undefined : "Requires marketing.ads.manage";
+  const gateApprove = canApprove ? undefined : "Requires Marketing Budget Approval access";
+  const gateRequest = canRequest ? undefined : "Requires Ad Campaign Management access";
 
   useBudgetVersion(); // approvals re-apply caps → re-render queue + metrics
 

@@ -91,7 +91,7 @@ export function PortfolioScreeningPage() {
   const tid = runtime.tenant?.id ?? "platform";
   const actor = user?.name ?? "Compliance Officer";
   const canDecide = hasPermission(user, "kyc.approve");
-  const decideTitle = canDecide ? undefined : "Requires kyc.approve";
+  const decideTitle = canDecide ? undefined : "Requires KYC & Compliance Approval access";
   const version = usePortfolioScreeningVersion();
 
   const [dispositionTarget, setDispositionTarget] = useState<{

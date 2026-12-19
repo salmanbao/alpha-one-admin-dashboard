@@ -7,7 +7,6 @@
  */
 
 import { useEffect } from "react";
-import { useRouter } from "next/navigation";
 import {
   CommandDialog,
   CommandEmpty,
@@ -25,6 +24,10 @@ import { hasPermission } from "@/lib/platform/permission-engine";
 import { resolveTermsInString } from "@/lib/platform/terminology";
 import { users as allUsers } from "@/lib/platform/mock-data";
 import {
+  getPropRoleWorkspaceProfile,
+  getSwitchablePropAdminUsers,
+} from "@/lib/platform/prop-role-workspace";
+import {
   LayoutDashboard,
   Settings as SettingsIcon,
   Bell,
@@ -38,6 +41,7 @@ import {
   Boxes,
   UserCog,
   BookOpen,
+  ArrowRight,
 } from "lucide-react";
 import type { CommandAction } from "@/lib/platform/types";
 import { openPropRoleGuide } from "./role-guide-sheet";
@@ -58,14 +62,31 @@ export function CommandMenu() {
   } = usePlatform();
   const { switchUser } = useUserSwitcher();
   const users = allUsers;
+  const roleProfile = getPropRoleWorkspaceProfile(user.roles[0]);
 
   // Build navigation-based actions
   const navItems = resolveNavigation(runtime);
   const enabledModules = moduleRegistry.getEnabledModules(runtime);
+  const enabledModuleIds = new Set(enabledModules.map((m) => m.manifest.id));
 
   const actions: CommandAction[] = (() => {
     const out: CommandAction[] = [];
     const seenViews = new Set<string>();
+
+    // Role-recommended primary workflows at the top of ⌘K
+    for (const task of roleProfile.quickTasks) {
+      if (task.requiredModule && !enabledModuleIds.has(task.requiredModule)) continue;
+      if (task.requiredPermission && !hasPermission(runtime.user, task.requiredPermission)) continue;
+      out.push({
+        id: `role-task-${task.viewId}`,
+        label: resolveTermsInString(task.label, tenant),
+        group: `Recommended for ${roleProfile.shortLabel}`,
+        icon: ArrowRight,
+        keywords: [task.description, task.viewId, roleProfile.label, roleProfile.shortLabel],
+        run: () => navigate(task.viewId, task.params),
+      });
+    }
+
     // navigate actions
     for (const item of navItems) {
       if (item.effectiveHref) {
@@ -238,31 +259,49 @@ export function CommandMenu() {
         run: () => navigate("audit"),
       });
     }
-    // tenant switching — demo affordance (hidden in production)
+    // firm & role switching — demo affordance (hidden in production)
     if (demoSwitchersEnabled) {
-      for (const t of availableTenants) {
+      const propFirmTenants = availableTenants.filter(
+        (t) => t.application === "prop-admin" && t.id !== "platform",
+      );
+      for (const t of propFirmTenants) {
         out.push({
           id: `tenant-${t.id}`,
-          label: `Switch tenant → ${t.id === "platform" ? "Platform (Super Admin)" : t.name}`,
-          group: "Tenants",
+          label: `Switch firm → ${t.name}`,
+          group: "Firms",
           icon: Building2,
+          keywords: [t.name, t.slug, "tenant", "firm"],
           run: () => {
             setTenant(t);
-            const match = t.id === "platform"
-              ? users.find((u) => u.tenantId === "platform" && u.application === user.application)
-              : users.find((u) => u.tenantId === t.id && u.application === user.application);
+            const match = users.find(
+              (u) => u.tenantId === t.id && u.application === "prop-admin",
+            );
             if (match) switchUser(match);
             navigate("overview");
           },
         });
       }
-      // user switching (switchUser also syncs the tenant & desk to match the user)
-      for (const u of users) {
+      // Role switching scoped strictly to Prop Firm Admin workspace users
+      const { currentFirmUsers, otherFirmUsers } = getSwitchablePropAdminUsers(users, tenant.id);
+      for (const u of currentFirmUsers) {
+        const targetProfile = getPropRoleWorkspaceProfile(u.roles[0]);
         out.push({
           id: `user-${u.id}`,
           label: `Switch role → ${u.name} (${formatRoleLabel(u.roles[0])})`,
           group: "Roles",
           icon: Users,
+          keywords: [u.name, u.roles[0] ?? "", targetProfile.label, targetProfile.accessScope],
+          run: () => switchUser(u),
+        });
+      }
+      for (const u of otherFirmUsers) {
+        const targetProfile = getPropRoleWorkspaceProfile(u.roles[0]);
+        out.push({
+          id: `user-${u.id}`,
+          label: `Switch role → ${u.name} (${formatRoleLabel(u.roles[0])} · Other firm)`,
+          group: "Roles",
+          icon: Users,
+          keywords: [u.name, u.roles[0] ?? "", targetProfile.label, targetProfile.accessScope],
           run: () => switchUser(u),
         });
       }
@@ -316,7 +355,9 @@ export function CommandMenu() {
 
   return (
     <CommandDialog open={commandOpen} onOpenChange={setCommandOpen}>
-      <CommandInput placeholder="Search actions, pages, tenants…" />
+      <CommandInput
+        placeholder={`Search ${roleProfile.shortLabel.toLowerCase()} workflows, pages, actions…`}
+      />
       <CommandList>
         <CommandEmpty>No results found.</CommandEmpty>
         {groups.map(([group, acts]) => (

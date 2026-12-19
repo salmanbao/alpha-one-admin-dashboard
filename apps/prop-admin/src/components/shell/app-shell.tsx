@@ -534,18 +534,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             className="flex flex-wrap items-center justify-between gap-2 border-b bg-amber-500/15 px-4 py-2 text-xs font-semibold text-amber-700 dark:text-amber-400 md:px-6"
           >
             <span className="flex flex-wrap items-center gap-2">
-              <span className="inline-block h-2 w-2 rounded-full bg-amber-500" aria-hidden="true" />
+              <ShieldAlert className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden="true" />
               Impersonating <span className="font-bold">{impersonation.name}</span>
-              <span className="font-normal opacity-70">
+              <span className="font-normal opacity-80">
                 · all actions audited under {impersonation.impersonator} · started{" "}
                 {new Date(impersonation.startedAt).toLocaleTimeString()} · reason:{" "}
                 {impersonation.reason}
               </span>
               <span
-                className="rounded-full bg-amber-500/20 px-2 py-0.5 font-mono text-[11px] tabular-nums"
+                className="font-mono text-[11px] font-semibold tabular-nums"
                 aria-label="Time remaining in impersonation session"
               >
-                expires in {countdownLabel}
+                · expires in {countdownLabel}
               </span>
             </span>
             <div className="flex items-center gap-2">

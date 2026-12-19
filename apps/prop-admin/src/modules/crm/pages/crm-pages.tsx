@@ -16,6 +16,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { usePlatform } from "@/lib/platform/platform-context";
+import { hasPermission } from "@/lib/platform/permission-engine";
 import { makeTermResolver } from "@/lib/platform/terminology";
 import { hashStr, type CrmContact } from "@/lib/platform/mock-data";
 import { updateCrmContact, deleteCrmContact, useCrmContacts } from "@/modules/crm/crm-store";
@@ -365,9 +366,9 @@ function leadScoreTone(score: number): LeadScoreTone {
 }
 
 const LEAD_SCORE_TONE_CLASS: Record<LeadScoreTone, string> = {
-  hot: "border-transparent bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400",
-  warm: "border-transparent bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-400",
-  cold: "border-transparent bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-400",
+  hot: "text-emerald-700 dark:text-emerald-400",
+  warm: "text-amber-700 dark:text-amber-400",
+  cold: "text-rose-700 dark:text-rose-400",
 };
 
 const LEAD_SCORE_TONE_LABEL: Record<LeadScoreTone, string> = {
@@ -386,15 +387,18 @@ function LeadScoreCard({
   const score = computeLeadScore(contact);
   const tone = leadScoreTone(score);
   return (
-    <Badge
-      variant="outline"
-      className={cn("gap-1 px-1.5 text-[10px] font-medium", LEAD_SCORE_TONE_CLASS[tone], className)}
+    <span
+      className={cn(
+        "inline-flex items-center gap-1 whitespace-nowrap text-[11px] font-medium",
+        LEAD_SCORE_TONE_CLASS[tone],
+        className,
+      )}
       title={`Lead score ${score}/100 — ${LEAD_SCORE_TONE_LABEL[tone]}`}
     >
-      <Zap className="h-2.5 w-2.5" />
+      <Zap className="h-3 w-3 shrink-0" />
       <span className="font-mono font-semibold tabular-nums">{score}</span>
-      <span className="opacity-80">· {LEAD_SCORE_TONE_LABEL[tone]}</span>
-    </Badge>
+      <span className="opacity-85">· {LEAD_SCORE_TONE_LABEL[tone]}</span>
+    </span>
   );
 }
 
@@ -677,8 +681,7 @@ function CrmContactSheet({
   contact: CrmContact | null;
   onClose: () => void;
 }) {
-  const { runtime, tenant } = usePlatform();
-  const term = makeTermResolver(tenant);
+  const { runtime } = usePlatform();
   const currency = runtime.tenant?.currency ?? "USD";
 
   return (
@@ -694,7 +697,6 @@ function CrmContactSheet({
             key={contact.id}
             contact={contact}
             currency={currency}
-            term={term}
             onClose={onClose}
           />
         )}
@@ -706,16 +708,15 @@ function CrmContactSheet({
 function CrmContactSheetBody({
   contact,
   currency,
-  term,
   onClose,
 }: {
   contact: CrmContact;
   currency: string;
-  term: ReturnType<typeof makeTermResolver>;
   onClose: () => void;
 }) {
-  const { runtime } = usePlatform();
+  const { runtime, user } = usePlatform();
   const tid = runtime.tenant?.id ?? "platform";
+  const canUpdateCrm = hasPermission(user, "crm.update");
   const [notes, setNotes] = useState(contact.notes ?? "");
 
   const activity = useMemo(() => activityFor(contact), [contact]);
@@ -806,16 +807,16 @@ function CrmContactSheetBody({
             {contact.stage}
           </Badge>
         </div>
-        <div className="flex flex-wrap items-center gap-2 text-[10px] text-muted-foreground">
-          <Badge variant="secondary" className="text-[10px]">
-            {contact.source}
-          </Badge>
+        <div className="flex flex-wrap items-center gap-3 text-[11px] text-muted-foreground">
           <span>
-            Owner: <span className="text-foreground font-medium">{contact.owner}</span>
+            Source: <span className="font-medium text-foreground">{contact.source}</span>
+          </span>
+          <span>
+            Owner: <span className="font-medium text-foreground">{contact.owner}</span>
           </span>
           {contact.phone && (
             <span>
-              Phone: <span className="text-foreground font-medium">{contact.phone}</span>
+              Phone: <span className="font-medium text-foreground tabular-nums">{contact.phone}</span>
             </span>
           )}
         </div>
@@ -826,7 +827,7 @@ function CrmContactSheetBody({
         <div className="rounded-lg border p-2 text-center">
           <DollarSign className="h-3 w-3 mx-auto text-emerald-600 mb-1" />
           <div className="text-[10px] text-muted-foreground">Pipeline Value</div>
-          <div className="text-xs font-medium truncate">
+          <div className="text-xs font-semibold tabular-nums truncate">
             {formatCurrency(contact.value, currency)}
           </div>
         </div>
@@ -926,43 +927,49 @@ function CrmContactSheetBody({
           <Textarea
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
-            placeholder="Add notes about this contact..."
+            readOnly={!canUpdateCrm}
+            placeholder={canUpdateCrm ? "Add notes about this contact..." : "No notes recorded."}
             className="min-h-[80px]"
             aria-label="Contact notes"
           />
-          <div className="flex justify-end mt-2">
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={notes === (contact.notes ?? "")}
-              onClick={() => {
-                patchEffectiveContact(tid, contact.id, { notes });
-                toast({
-                  title: "Notes saved",
-                  description: `Notes updated for ${contact.name}.`,
-                });
-              }}
-            >
-              Save Notes
-            </Button>
-          </div>
+          {canUpdateCrm ? (
+            <div className="flex justify-end mt-2">
+              <Button
+                size="sm"
+                variant="outline"
+                className="whitespace-nowrap"
+                disabled={notes === (contact.notes ?? "")}
+                onClick={() => {
+                  patchEffectiveContact(tid, contact.id, { notes });
+                  toast({
+                    title: "Notes saved",
+                    description: `Notes updated for ${contact.name}.`,
+                  });
+                }}
+              >
+                Save Notes
+              </Button>
+            </div>
+          ) : null}
         </div>
 
         {/* Persisted Follow-up Tasks */}
         <Separator />
         <div>
           <div className="mb-2 flex items-center justify-between">
-            <h4 className="text-sm font-medium">
+            <h4 className="text-sm font-medium tabular-nums">
               Follow-up Tasks ({openTaskCount} open / {tasks.length} total)
             </h4>
-            <Button
-              size="sm"
-              variant="ghost"
-              className="h-6 px-2 text-xs"
-              onClick={() => setTaskDialogOpen(true)}
-            >
-              <Plus className="mr-1 h-3 w-3" /> Add
-            </Button>
+            {canUpdateCrm ? (
+              <Button
+                size="sm"
+                variant="ghost"
+                className="h-6 whitespace-nowrap px-2 text-xs"
+                onClick={() => setTaskDialogOpen(true)}
+              >
+                <Plus className="mr-1 h-3 w-3" /> Add
+              </Button>
+            ) : null}
           </div>
           {tasks.length === 0 ? (
             <p className="text-xs text-muted-foreground">
@@ -975,10 +982,11 @@ function CrmContactSheetBody({
                   key={t.id}
                   className="flex items-center justify-between gap-2 rounded-md border p-2 text-xs"
                 >
-                  <label className="flex items-center gap-2 cursor-pointer min-w-0">
+                  <label className={cn("flex items-center gap-2 min-w-0", canUpdateCrm && "cursor-pointer")}>
                     <input
                       type="checkbox"
                       checked={t.done}
+                      disabled={!canUpdateCrm}
                       onChange={() =>
                         updateTasks((prev) =>
                           prev.map((item) =>
@@ -997,23 +1005,25 @@ function CrmContactSheetBody({
                       {t.title}
                     </span>
                   </label>
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <Badge variant="outline" className="text-[10px] capitalize">
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span className="text-[11px] font-medium capitalize text-muted-foreground">
                       {t.priority}
-                    </Badge>
+                    </span>
                     <span className="text-[10px] text-muted-foreground tabular-nums">
                       {t.dueDate}
                     </span>
-                    <button
-                      type="button"
-                      aria-label={`Delete task ${t.title}`}
-                      className="rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-destructive"
-                      onClick={() =>
-                        updateTasks((prev) => prev.filter((item) => item.id !== t.id))
-                      }
-                    >
-                      <X className="h-3 w-3" />
-                    </button>
+                    {canUpdateCrm ? (
+                      <button
+                        type="button"
+                        aria-label={`Delete task ${t.title}`}
+                        className="rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-destructive"
+                        onClick={() =>
+                          updateTasks((prev) => prev.filter((item) => item.id !== t.id))
+                        }
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    ) : null}
                   </div>
                 </li>
               ))}
@@ -1022,92 +1032,96 @@ function CrmContactSheetBody({
         </div>
       </div>
 
-      <SheetFooter className="mt-auto flex-row gap-2 border-t pt-4">
-        <Button
-          variant="default"
-          size="sm"
-          disabled={contact.stage === "customer"}
-          onClick={() => {
-            patchEffectiveContact(tid, contact.id, {
-              stage: "customer",
-              lastInteraction: new Date().toISOString(),
-            });
-            recordAudit({
-              action: "crm.contact.convert",
-              entity: "crm-contact",
-              entityId: contact.id,
-              summary: `Converted ${contact.name} to customer stage.`,
-              module: "crm",
-              severity: "info",
-              tenantId: tid,
-            });
-            toast({
-              title: `Converted to ${term("account")}`,
-              description: `${contact.name} moved to the customer stage.`,
-            });
-          }}
-        >
-          <UserCheck className="h-3 w-3" />{" "}
-          {contact.stage === "customer" ? "Converted" : `Convert to ${term("account")}`}
-        </Button>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => setTaskDialogOpen(true)}
-        >
-          <Plus className="h-3 w-3" /> Add Task
-        </Button>
-        <AlertDialog>
-          <AlertDialogTrigger asChild>
-            <Button
-              variant="outline"
-              size="sm"
-              className="text-rose-600 hover:text-rose-700"
-            >
-              <Trash2 className="h-3 w-3" /> Delete
-            </Button>
-          </AlertDialogTrigger>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>Delete this contact?</AlertDialogTitle>
-              <AlertDialogDescription>
-                You are about to permanently delete {contact.name} ({contact.email}).
-              </AlertDialogDescription>
-              <div className="rounded-md border border-rose-500/20 bg-rose-50 p-2 text-xs text-rose-700 dark:bg-rose-950/30 dark:text-rose-400">
-                <span className="font-medium">Consequence:</span> The contact record, notes,
-                and deal associations will be removed. This action is irreversible and will
-                be logged in the audit trail.
-              </div>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel>Cancel</AlertDialogCancel>
-              <AlertDialogAction
-                onClick={() => {
-                  removeEffectiveContact(tid, contact.id);
-                  recordAudit({
-                    action: "crm.contact.delete",
-                    entity: "crm-contact",
-                    entityId: contact.id,
-                    summary: `Deleted CRM contact ${contact.name} (${contact.email}).`,
-                    module: "crm",
-                    severity: "warning",
-                    tenantId: tid,
-                  });
-                  toast({
-                    title: "Contact deleted",
-                    description: `${contact.name} has been removed.`,
-                    variant: "destructive",
-                  });
-                  onClose();
-                }}
-                className="bg-rose-600 text-white hover:bg-rose-700"
+      {canUpdateCrm ? (
+        <SheetFooter className="mt-auto flex-row gap-2 border-t pt-4">
+          <Button
+            variant="default"
+            size="sm"
+            className="whitespace-nowrap"
+            disabled={contact.stage === "customer"}
+            onClick={() => {
+              patchEffectiveContact(tid, contact.id, {
+                stage: "customer",
+                lastInteraction: new Date().toISOString(),
+              });
+              recordAudit({
+                action: "crm.contact.convert",
+                entity: "crm-contact",
+                entityId: contact.id,
+                summary: `Converted ${contact.name} to customer stage.`,
+                module: "crm",
+                severity: "info",
+                tenantId: tid,
+              });
+              toast({
+                title: "Converted to Customer",
+                description: `${contact.name} moved to the customer stage.`,
+              });
+            }}
+          >
+            <UserCheck className="h-3 w-3" />{" "}
+            {contact.stage === "customer" ? "Converted" : "Convert to Customer"}
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            className="whitespace-nowrap"
+            onClick={() => setTaskDialogOpen(true)}
+          >
+            <Plus className="h-3 w-3" /> Add Task
+          </Button>
+          <AlertDialog>
+            <AlertDialogTrigger asChild>
+              <Button
+                variant="outline"
+                size="sm"
+                className="whitespace-nowrap text-rose-600 hover:text-rose-700"
               >
-                Delete
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
-      </SheetFooter>
+                <Trash2 className="h-3 w-3" /> Delete
+              </Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Delete this contact?</AlertDialogTitle>
+                <AlertDialogDescription>
+                  You are about to permanently delete {contact.name} ({contact.email}).
+                </AlertDialogDescription>
+                <div className="rounded-md border border-rose-500/20 bg-rose-50 p-2 text-xs text-rose-700 dark:bg-rose-950/30 dark:text-rose-400">
+                  <span className="font-medium">Consequence:</span> The contact record, notes,
+                  and deal associations will be removed. This action is irreversible and will
+                  be logged in the audit trail.
+                </div>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                <AlertDialogAction
+                  onClick={() => {
+                    removeEffectiveContact(tid, contact.id);
+                    recordAudit({
+                      action: "crm.contact.delete",
+                      entity: "crm-contact",
+                      entityId: contact.id,
+                      summary: `Deleted CRM contact ${contact.name} (${contact.email}).`,
+                      module: "crm",
+                      severity: "warning",
+                      tenantId: tid,
+                    });
+                    toast({
+                      title: "Contact deleted",
+                      description: `${contact.name} has been removed.`,
+                      variant: "destructive",
+                    });
+                    onClose();
+                  }}
+                  className="bg-rose-600 text-white hover:bg-rose-700"
+                >
+                  Delete
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+        </SheetFooter>
+      ) : null}
 
       <Dialog open={taskDialogOpen} onOpenChange={setTaskDialogOpen}>
         <DialogContent className="sm:max-w-md">
@@ -1175,9 +1189,9 @@ function CrmContactSheetBody({
 
 export function CrmOverviewPage() {
   const { runtime, tenant, user } = usePlatform();
-  const term = makeTermResolver(tenant);
   const tid = runtime.tenant?.id ?? "platform";
   const currency = runtime.tenant?.currency ?? "USD";
+  const canUpdateCrm = hasPermission(user, "crm.update");
   const contacts = useEffectiveCrmContacts(tid);
   const [createOpen, setCreateOpen] = useState(false);
 
@@ -1223,16 +1237,18 @@ export function CrmOverviewPage() {
     <Page>
       <PageHeader
         title="CRM"
-        description={`Contacts, leads, and pipeline for this ${term("account").toLowerCase()} tenant.`}
+        description={`Contacts, leads, and pipeline for ${tenant.branding.name}.`}
         icon={Contact}
         actions={
           <div className="flex items-center gap-2">
-            <Button size="sm" variant="outline" onClick={handleExport}>
+            <Button size="sm" variant="outline" className="whitespace-nowrap" onClick={handleExport}>
               <Download className="mr-1 h-4 w-4" /> Export
             </Button>
-            <Button size="sm" onClick={() => setCreateOpen(true)}>
-              <Plus className="mr-1 h-4 w-4" /> New Contact
-            </Button>
+            {canUpdateCrm ? (
+              <Button size="sm" className="whitespace-nowrap" onClick={() => setCreateOpen(true)}>
+                <Plus className="mr-1 h-4 w-4" /> New Contact
+              </Button>
+            ) : null}
           </div>
         }
       />
@@ -1279,11 +1295,11 @@ export function CrmOverviewPage() {
             <BarSeries data={pipelineData} xKey="name" yKey="value" color="#0f766e" />
           </div>
           <div className="rounded-lg border bg-card p-4">
-            <div className="mb-2 flex items-center justify-between">
+            <div className="mb-2 flex items-center justify-between gap-2">
               <p className="text-sm font-medium">Pipeline Value</p>
-              <Badge variant="secondary" className="text-xs">
+              <span className="font-mono text-sm font-semibold tabular-nums text-foreground">
                 {formatCurrency(pipelineValue, currency)}
-              </Badge>
+              </span>
             </div>
             <div className="flex flex-col gap-3 pt-2">
               {stages.map((stage) => {
@@ -1296,7 +1312,7 @@ export function CrmOverviewPage() {
                   <div key={stage} className="flex flex-col gap-1">
                     <div className="flex items-center justify-between text-xs">
                       <span className="capitalize text-muted-foreground">{stage}</span>
-                      <span className="font-medium text-foreground">
+                      <span className="font-medium text-foreground tabular-nums">
                         {count} · {formatCurrency(value, currency)}
                       </span>
                     </div>
@@ -1330,9 +1346,10 @@ export function CrmOverviewPage() {
 
 export function CrmContactsPage() {
   const { runtime, tenant, user, navigate } = usePlatform();
-  const term = makeTermResolver(tenant);
   const tid = runtime.tenant?.id ?? "platform";
   const currency = runtime.tenant?.currency ?? "USD";
+  const canUpdateCrm = hasPermission(user, "crm.update");
+  const canImportTraders = hasPermission(user, "account.write");
   const contacts = useEffectiveCrmContacts(tid);
 
   // Store ID only — derive live contact from store so drawer never displays stale snapshots
@@ -1393,14 +1410,14 @@ export function CrmContactsPage() {
     {
       key: "value",
       header: "Value",
-      cell: (c) => <span className="font-semibold">{formatCurrency(c.value, currency)}</span>,
+      cell: (c) => <span className="font-semibold tabular-nums">{formatCurrency(c.value, currency)}</span>,
       sortValue: (c) => c.value,
     },
     {
       key: "lastInteraction",
       header: "Last Interaction",
       cell: (c) => (
-        <span className="text-xs text-muted-foreground">
+        <span className="text-xs text-muted-foreground tabular-nums">
           {new Date(c.lastInteraction).toLocaleDateString()}
         </span>
       ),
@@ -1412,20 +1429,24 @@ export function CrmContactsPage() {
     <Page>
       <PageHeader
         title="Contacts"
-        description={`All CRM contacts for this ${term("account").toLowerCase()} tenant.`}
+        description={`All CRM contacts for ${tenant.branding.name}.`}
         icon={Users}
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {canImportTraders ? (
+              <Button
+                size="sm"
+                variant="outline"
+                className="whitespace-nowrap"
+                onClick={() => navigate("tenant-migration-center")}
+              >
+                <Upload className="mr-1 h-4 w-4" /> Import Traders
+              </Button>
+            ) : null}
             <Button
               size="sm"
               variant="outline"
-              onClick={() => navigate("tenant-migration-center")}
-            >
-              <Upload className="mr-1 h-4 w-4" /> Import Traders
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
+              className="whitespace-nowrap"
               onClick={() =>
                 exportToCsv(
                   filteredContacts,
@@ -1445,16 +1466,18 @@ export function CrmContactsPage() {
             >
               <Download className="mr-1 h-4 w-4" /> Export CSV
             </Button>
-            <Button size="sm" onClick={() => setCreateOpen(true)}>
-              <Plus className="mr-1 h-4 w-4" /> New Contact
-            </Button>
+            {canUpdateCrm ? (
+              <Button size="sm" className="whitespace-nowrap" onClick={() => setCreateOpen(true)}>
+                <Plus className="mr-1 h-4 w-4" /> New Contact
+              </Button>
+            ) : null}
           </div>
         }
       />
       <PageContent>
         <div className="rounded-lg border bg-card p-4">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <p className="text-sm font-medium">
+            <p className="text-sm font-medium tabular-nums">
               Contacts ({filteredContacts.length}
               {hasFilters ? ` of ${contacts.length}` : ""})
             </p>
@@ -1518,8 +1541,8 @@ export function CrmContactsPage() {
                 : "Add your first contact or import a trader cohort from the Migration Center."
             }
             emptyAction={
-              !hasFilters ? (
-                <Button size="sm" variant="outline" onClick={() => navigate("tenant-migration-center")}>
+              !hasFilters && canImportTraders ? (
+                <Button size="sm" variant="outline" className="whitespace-nowrap" onClick={() => navigate("tenant-migration-center")}>
                   <Upload className="mr-1 h-3.5 w-3.5" /> Import Traders
                 </Button>
               ) : undefined
@@ -1553,6 +1576,7 @@ export function CrmContactsPage() {
 function ContactKanbanCard({
   contact,
   currency,
+  canUpdate,
   onOpen,
   onDragStart,
   onDragEnd,
@@ -1560,6 +1584,7 @@ function ContactKanbanCard({
 }: {
   contact: CrmContact;
   currency: string;
+  canUpdate: boolean;
   onOpen: () => void;
   onDragStart: () => void;
   onDragEnd: () => void;
@@ -1574,8 +1599,9 @@ function ContactKanbanCard({
 
   return (
     <div
-      draggable
+      draggable={canUpdate}
       onDragStart={(e) => {
+        if (!canUpdate) return;
         onDragStart();
         e.dataTransfer.effectAllowed = "move";
         e.dataTransfer.setData("text/plain", contact.id);
@@ -1603,41 +1629,43 @@ function ContactKanbanCard({
           <p className="text-xs font-medium text-foreground truncate">{contact.name}</p>
           <p className="text-[10px] text-muted-foreground truncate">{contact.email}</p>
         </div>
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <button
-              type="button"
-              aria-label={`Move ${contact.name} to another stage`}
-              onClick={(e) => e.stopPropagation()}
-              onPointerDown={(e) => e.stopPropagation()}
-              className="rounded-md p-1 text-muted-foreground opacity-0 transition hover:bg-muted hover:text-foreground focus:opacity-100 group-hover:opacity-100"
-            >
-              <MoreHorizontal className="h-3.5 w-3.5" />
-            </button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
-            <DropdownMenuLabel className="text-[10px] uppercase tracking-wide text-muted-foreground">
-              Move to…
-            </DropdownMenuLabel>
-            <DropdownMenuSeparator />
-            {KANBAN_STAGES.filter((s) => s !== contact.stage).map((s) => (
-              <DropdownMenuItem
-                key={s}
-                onClick={() => onMove(s)}
-                className="text-xs capitalize"
+        {canUpdate ? (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button
+                type="button"
+                aria-label={`Move ${contact.name} to another stage`}
+                onClick={(e) => e.stopPropagation()}
+                onPointerDown={(e) => e.stopPropagation()}
+                className="rounded-md p-1 text-muted-foreground opacity-0 transition hover:bg-muted hover:text-foreground focus:opacity-100 group-hover:opacity-100"
               >
-                <ArrowRight className="h-3 w-3" />
-                <span className="ml-1.5 flex items-center gap-1.5">
-                  <span
-                    className="h-1.5 w-1.5 rounded-sm"
-                    style={{ background: STAGE_COLOR[s] }}
-                  />
-                  {s}
-                </span>
-              </DropdownMenuItem>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
+                <MoreHorizontal className="h-3.5 w-3.5" />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
+              <DropdownMenuLabel className="text-[11px] font-medium text-muted-foreground">
+                Move to…
+              </DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              {KANBAN_STAGES.filter((s) => s !== contact.stage).map((s) => (
+                <DropdownMenuItem
+                  key={s}
+                  onClick={() => onMove(s)}
+                  className="text-xs capitalize"
+                >
+                  <ArrowRight className="h-3 w-3" />
+                  <span className="ml-1.5 flex items-center gap-1.5">
+                    <span
+                      className="h-1.5 w-1.5 rounded-sm"
+                      style={{ background: STAGE_COLOR[s] }}
+                    />
+                    {s}
+                  </span>
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        ) : null}
       </div>
 
       <div className="mt-2 flex items-center justify-between gap-1">
@@ -1647,14 +1675,12 @@ function ContactKanbanCard({
         <LeadScoreCard contact={contact} />
       </div>
 
-      <div className="mt-2 flex flex-wrap items-center gap-1">
-        <Badge variant="secondary" className="text-[10px]">
-          {contact.source}
-        </Badge>
-        <Badge variant="outline" className="text-[10px] text-muted-foreground gap-1 font-normal">
+      <div className="mt-2 flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
+        <span className="truncate">{contact.source}</span>
+        <span className="inline-flex shrink-0 items-center gap-1 tabular-nums">
           <Activity className="h-2.5 w-2.5" />
           {relativeTime(contact.lastInteraction)}
-        </Badge>
+        </span>
       </div>
     </div>
   );
@@ -1664,6 +1690,7 @@ function KanbanColumn({
   stage,
   contacts,
   currency,
+  canUpdate,
   draggedOverStage,
   onDragOver,
   onDragLeave,
@@ -1676,6 +1703,7 @@ function KanbanColumn({
   stage: CrmContact["stage"];
   contacts: CrmContact[];
   currency: string;
+  canUpdate: boolean;
   draggedOverStage: CrmContact["stage"] | null;
   onDragOver: () => void;
   onDragLeave: () => void;
@@ -1686,17 +1714,19 @@ function KanbanColumn({
   onCardMove: (c: CrmContact, stage: CrmContact["stage"]) => void;
 }) {
   const stageValue = contacts.reduce((s, c) => s + c.value, 0);
-  const isDropTarget = draggedOverStage === stage;
+  const isDropTarget = canUpdate && draggedOverStage === stage;
 
   return (
     <div
       onDragOver={(e) => {
+        if (!canUpdate) return;
         e.preventDefault();
         e.dataTransfer.dropEffect = "move";
         onDragOver();
       }}
       onDragLeave={onDragLeave}
       onDrop={(e) => {
+        if (!canUpdate) return;
         e.preventDefault();
         onDrop();
       }}
@@ -1714,14 +1744,14 @@ function KanbanColumn({
             style={{ background: STAGE_COLOR[stage] }}
             aria-hidden
           />
-          <span className="text-xs font-semibold uppercase tracking-wide text-foreground capitalize truncate">
+          <span className="text-xs font-semibold capitalize text-foreground truncate">
             {stage}
           </span>
-          <Badge variant="secondary" className="text-[10px] tabular-nums">
-            {contacts.length}
-          </Badge>
+          <span className="text-xs font-medium text-muted-foreground tabular-nums">
+            ({contacts.length})
+          </span>
         </div>
-        <span className="text-[10px] text-muted-foreground tabular-nums shrink-0">
+        <span className="text-[11px] text-muted-foreground tabular-nums shrink-0">
           {formatCurrency(stageValue, currency)}
         </span>
       </div>
@@ -1739,6 +1769,7 @@ function KanbanColumn({
               key={c.id}
               contact={c}
               currency={currency}
+              canUpdate={canUpdate}
               onOpen={() => onCardOpen(c)}
               onDragStart={() => onCardDragStart(c)}
               onDragEnd={onCardDragEnd}
@@ -1816,6 +1847,7 @@ export function CrmPipelinePage() {
   const term = makeTermResolver(tenant);
   const tid = runtime.tenant?.id ?? "platform";
   const currency = runtime.tenant?.currency ?? "USD";
+  const canUpdateCrm = hasPermission(user, "crm.update");
   const contacts = useEffectiveCrmContacts(tid);
 
   // Store ID only — derive live contact from store so drawer never displays stale snapshots
@@ -1870,7 +1902,7 @@ export function CrmPipelinePage() {
 
   /* Mutations ------------------------------------------------------- */
   const moveContact = (contact: CrmContact, newStage: CrmContact["stage"]) => {
-    if (contact.stage === newStage) return;
+    if (!canUpdateCrm || contact.stage === newStage) return;
     patchEffectiveContact(tid, contact.id, { stage: newStage });
     toast({
       title: "Moved",
@@ -1879,7 +1911,7 @@ export function CrmPipelinePage() {
   };
 
   const handleColumnDrop = (stage: CrmContact["stage"]) => {
-    if (draggedContact) {
+    if (draggedContact && canUpdateCrm) {
       moveContact(draggedContact, stage);
       setDraggedContact(null);
       setDraggedOverStage(null);
@@ -1890,23 +1922,26 @@ export function CrmPipelinePage() {
     <Page>
       <PageHeader
         title="Pipeline"
-        description={`Kanban view of the ${term("account").toLowerCase()} → ${term("challenge")} journey. Drag cards between stages or use the per-card Move menu.`}
+        description={`Kanban view of the lead-to-${term("challenge").toLowerCase()} journey for ${tenant.branding.name}.`}
         icon={GitBranch}
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs font-medium text-muted-foreground tabular-nums whitespace-nowrap">
+              {visibleContacts.length} contacts
+            </span>
             <Button
               size="sm"
               variant="outline"
+              className="whitespace-nowrap"
               onClick={() => navigate("abandoned-checkouts")}
             >
-              <ArrowRight className="mr-1 h-3.5 w-3.5" /> Abandoned Checkouts Queue
+              <ArrowRight className="mr-1 h-3.5 w-3.5" /> Abandoned Checkouts
             </Button>
-            <Button size="sm" onClick={() => setCreateOpen(true)}>
-              <Plus className="mr-1 h-3.5 w-3.5" /> New Contact
-            </Button>
-            <Badge variant="secondary" className="text-xs">
-              {visibleContacts.length} contacts
-            </Badge>
+            {canUpdateCrm ? (
+              <Button size="sm" className="whitespace-nowrap" onClick={() => setCreateOpen(true)}>
+                <Plus className="mr-1 h-3.5 w-3.5" /> New Contact
+              </Button>
+            ) : null}
           </div>
         }
       />
@@ -1961,8 +1996,10 @@ export function CrmPipelinePage() {
                 </SelectContent>
               </Select>
             </div>
-            <p className="text-[10px] text-muted-foreground">
-              Drag a card to a column, or use the ⋯ menu on each card.
+            <p className="text-[11px] text-muted-foreground">
+              {canUpdateCrm
+                ? "Drag a card to a column, or use the ⋯ menu on each card."
+                : "Click any contact card to inspect details."}
             </p>
           </div>
           <div className="flex gap-3 overflow-x-auto pb-2">
@@ -1974,6 +2011,7 @@ export function CrmPipelinePage() {
                   stage={stage}
                   contacts={stageContacts}
                   currency={currency}
+                  canUpdate={canUpdateCrm}
                   draggedOverStage={draggedOverStage}
                   onDragOver={() => setDraggedOverStage(stage)}
                   onDragLeave={() =>
@@ -2013,7 +2051,7 @@ export function CrmPipelinePage() {
               </LabelWithHelp>
             </CardTitle>
             <CardDescription>
-              Each contact card shows a Lead Score badge with a tone:
+              Each contact card shows a Lead Score indicator:
               <span className="font-medium text-emerald-600 dark:text-emerald-400">
                 {" "}
                 Hot ≥ 80
@@ -2042,19 +2080,18 @@ export function CrmPipelinePage() {
                     <p className="text-xs font-medium text-foreground truncate">
                       {f.label}
                     </p>
-                    <p className="text-[10px] text-muted-foreground truncate">
+                    <p className="text-[11px] text-muted-foreground truncate">
                       {f.detail}
                     </p>
                   </div>
-                  <Badge
-                    variant="outline"
+                  <span
                     className={cn(
-                      "shrink-0 font-mono text-[10px] font-semibold tabular-nums",
+                      "shrink-0 font-mono text-xs font-semibold tabular-nums",
                       f.tone,
                     )}
                   >
                     {f.weight}
-                  </Badge>
+                  </span>
                 </div>
               ))}
             </div>

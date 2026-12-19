@@ -67,7 +67,7 @@ export function LocalesManagerPage() {
   // Read via marketing.read (route permission); mutations need the new
   // marketing.locales.manage (Table 15).
   const canManage = hasPermission(user, "marketing.locales.manage");
-  const manageTitle = canManage ? undefined : "Requires marketing.locales.manage";
+  const manageTitle = canManage ? undefined : "Requires Locale Management access";
   useLocalesVersion();
 
   const [editorAsset, setEditorAsset] = useState<string | null>(null);

@@ -163,16 +163,15 @@ function ExplainableMetricCard({
     tone === "positive" ? TERRA.emerald : tone === "negative" ? TERRA.rose : tone === "warning" ? TERRA.warning : "var(--brand-primary)";
   const deltaClass = delta === undefined ? "" : delta >= 0 ? "text-emerald-600" : "text-rose-600";
   return (
-    <div className="group relative overflow-hidden rounded-lg border bg-card p-4 transition-shadow hover:shadow-sm">
-      <span className="absolute inset-y-0 left-0 w-1" style={{ background: toneColor }} />
-      <div className="flex items-start justify-between pl-2">
+    <div className="group rounded-lg border bg-card p-4 transition-colors hover:border-foreground/20">
+      <div className="flex items-start justify-between gap-2">
         <div className="min-w-0 flex-1">
-          <p className="flex items-center gap-1 truncate text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+          <p className="flex items-center gap-1 truncate text-xs font-medium text-muted-foreground">
             {help ? <LabelWithHelp help={help}>{label}</LabelWithHelp> : label}
           </p>
           <p className="mt-1.5 text-2xl font-bold tracking-tight text-foreground tabular-nums">{value}</p>
           {delta !== undefined || deltaLabel ? (
-            <div className="mt-1.5 flex items-center gap-1.5 text-[11px]">
+            <div className="mt-1.5 flex items-center gap-1.5 text-[11px] tabular-nums">
               {delta !== undefined ? (
                 <span className={`inline-flex items-center gap-0.5 font-semibold ${deltaClass}`}>
                   {delta >= 0 ? "▲" : "▼"} {Math.abs(delta)}%

@@ -28,6 +28,7 @@ import {
 } from "@/components/ui/dialog";
 import { toast } from "@/hooks/use-toast";
 import { usePlatform, useRouter } from "@/lib/platform/platform-context";
+import { hasPermission } from "@/lib/platform/permission-engine";
 import { getTenantAccounts } from "@/lib/platform/mock-data";
 import { recordAudit } from "@/lib/audit";
 import { applyAccountIntervention } from "@/lib/account-interventions-store";
@@ -77,6 +78,7 @@ export function AppealsQueuePage() {
   const { navigate } = useRouter();
   const tid = runtime.tenant?.id ?? "platform";
   const currency = runtime.tenant?.currency ?? "USD";
+  const canAdjudicate = hasPermission(user, "risk.configure");
   const appeals = useAppeals();
   const accounts = getTenantAccounts(tid);
 
@@ -224,19 +226,21 @@ export function AppealsQueuePage() {
               key={f}
               size="sm"
               variant={filter === f ? "default" : "outline"}
-              className="h-8 text-xs"
+              className="h-8 whitespace-nowrap text-xs tabular-nums"
               onClick={() => setFilter(f)}
             >
               {f === "all" ? `All (${appeals.length})` : f === "open" ? `Open (${openCount})` : "Decided"}
             </Button>
           ))}
-          <button
-            type="button"
-            onClick={() => navigate("risk-rule-engine")}
-            className="ml-auto text-xs font-medium text-primary hover:underline"
-          >
-            Rule versions →
-          </button>
+          {canAdjudicate ? (
+            <button
+              type="button"
+              onClick={() => navigate("risk-rule-engine")}
+              className="ml-auto text-xs font-medium text-primary hover:underline"
+            >
+              Rule versions →
+            </button>
+          ) : null}
         </div>
 
         {rows.length === 0 ? (
@@ -293,12 +297,12 @@ export function AppealsQueuePage() {
                     <div className="flex flex-wrap items-start justify-between gap-2 border-b pb-3">
                       <div>
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-mono text-sm font-bold text-foreground">
+                          <span className="font-mono text-sm font-bold tabular-nums text-foreground">
                             {selected.id}
                           </span>
-                          <Badge variant="secondary" className="text-[10px]">
-                            {KIND_LABEL[selected.kind]}
-                          </Badge>
+                          <span className="text-xs text-muted-foreground">
+                            · {KIND_LABEL[selected.kind]}
+                          </span>
                           <Badge variant={STATUS_BADGE[selectedStatus ?? selected.status].variant} className="text-[10px]">
                             {STATUS_BADGE[selectedStatus ?? selected.status].label}
                           </Badge>
@@ -306,18 +310,18 @@ export function AppealsQueuePage() {
                         <p className="mt-1 text-xs text-muted-foreground">
                           Trader <strong className="text-foreground">{selected.traderId}</strong> · Account{" "}
                           <span className="font-mono text-foreground">{selected.accountId}</span> · Opened{" "}
-                          {fmt(selected.openedAt)}
+                          <span className="tabular-nums">{fmt(selected.openedAt)}</span>
                         </p>
                       </div>
                     </div>
 
                     {/* Rule Citation Summary */}
                     <div className="rounded-lg border bg-muted/30 p-3 text-xs space-y-1">
-                      <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                      <p className="text-xs font-semibold text-foreground">
                         Rule &amp; Claim Summary
                       </p>
                       {selected.evidence.ruleId ? (
-                        <p className="text-foreground">
+                        <p className="tabular-nums text-foreground">
                           Rule <code className="rounded bg-muted px-1 font-mono">{selected.evidence.ruleId}</code>
                           {typeof selected.evidence.threshold === "number" &&
                           typeof selected.evidence.observed === "number" ? (
@@ -362,83 +366,85 @@ export function AppealsQueuePage() {
                               key={att.id}
                               className="flex items-center justify-between rounded-lg border bg-muted/20 px-3 py-2 text-xs"
                             >
-                              <div className="flex items-center gap-2 min-w-0">
-                                <Badge variant="outline" className="text-[9px] uppercase">
-                                  {att.kind}
-                                </Badge>
-                                <span className="truncate font-mono text-foreground">{att.name}</span>
+                                <div className="flex items-center gap-2 min-w-0">
+                                  <span className="shrink-0 text-[11px] font-medium capitalize text-muted-foreground">
+                                    {att.kind}
+                                  </span>
+                                  <span className="truncate font-mono text-foreground">{att.name}</span>
+                                </div>
+                                <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">{att.size}</span>
                               </div>
-                              <span className="shrink-0 text-[11px] text-muted-foreground">{att.size}</span>
-                            </div>
-                          ))}
+                            ))}
+                          </div>
+                        ) : (
+                          <p className="text-xs text-muted-foreground">No files attached.</p>
+                        )}
+                      </div>
+
+                      {/* Existing Verdict Readout */}
+                      {selected.verdictReason ? (
+                        <div className="rounded-lg border border-primary/30 bg-primary/5 p-3 text-xs">
+                          <p className="font-semibold text-primary">
+                            Recorded Verdict · {STATUS_BADGE[selected.status].label}
+                          </p>
+                          <p className="mt-1 text-foreground">{selected.verdictReason}</p>
+                          {selected.decidedAt ? (
+                            <p className="mt-1 text-[11px] tabular-nums text-muted-foreground">
+                              Decided {fmt(selected.decidedAt)}
+                            </p>
+                          ) : null}
                         </div>
-                      ) : (
-                        <p className="text-xs text-muted-foreground">No files attached.</p>
-                      )}
+                      ) : null}
                     </div>
 
-                    {/* Existing Verdict Readout */}
-                    {selected.verdictReason ? (
-                      <div className="rounded-lg border border-primary/30 bg-primary/5 p-3 text-xs">
-                        <p className="font-bold uppercase tracking-wider text-primary">
-                          Recorded Verdict ({STATUS_BADGE[selected.status].label})
-                        </p>
-                        <p className="mt-1 text-foreground">{selected.verdictReason}</p>
-                        {selected.decidedAt ? (
-                          <p className="mt-1 text-[10px] text-muted-foreground">
-                            Decided {fmt(selected.decidedAt)}
-                          </p>
-                        ) : null}
-                      </div>
-                    ) : null}
-                  </div>
-
-                  {/* Verdict Action Controls */}
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-4">
-                    <span className="text-[11px] text-muted-foreground">
-                      {isActionable(selectedStatus ?? selected.status)
-                        ? "Decision writes to audit trail & trader inbox."
-                        : "Appeal adjudication complete."}
-                    </span>
-                    {isActionable(selectedStatus ?? selected.status) ? (
-                      <div className="flex flex-wrap items-center gap-2">
-                        {(selectedStatus ?? selected.status) === "open" ? (
+                    {/* Verdict Action Controls */}
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-4">
+                      <span className="text-[11px] text-muted-foreground">
+                        {!isActionable(selectedStatus ?? selected.status)
+                          ? "Appeal adjudication complete."
+                          : canAdjudicate
+                            ? "Decision writes to audit trail & trader inbox."
+                            : "Read-only view — Breach adjudication requires Risk Manager or Firm Admin access."}
+                      </span>
+                      {canAdjudicate && isActionable(selectedStatus ?? selected.status) ? (
+                        <div className="flex flex-wrap items-center gap-2">
+                          {(selectedStatus ?? selected.status) === "open" ? (
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              className="gap-1.5 whitespace-nowrap text-xs"
+                              onClick={() => markUnderReview(selected)}
+                            >
+                              <Clock className="h-3.5 w-3.5" /> Move to Under Review
+                            </Button>
+                          ) : null}
                           <Button
                             size="sm"
-                            variant="secondary"
-                            className="gap-1.5 text-xs"
-                            onClick={() => markUnderReview(selected)}
+                            variant="outline"
+                            className="gap-1.5 whitespace-nowrap text-xs text-rose-700 hover:bg-rose-500/10 dark:text-rose-400"
+                            onClick={() => openVerdict(selected, "rejected")}
                           >
-                            <Clock className="h-3.5 w-3.5" /> Move to Under Review
+                            <XCircle className="h-3.5 w-3.5" /> Uphold Breach
                           </Button>
-                        ) : null}
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          className="gap-1.5 text-xs text-rose-700 hover:bg-rose-500/10 dark:text-rose-400"
-                          onClick={() => openVerdict(selected, "rejected")}
-                        >
-                          <XCircle className="h-3.5 w-3.5" /> Uphold Breach
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          className="gap-1.5 text-xs text-amber-700 hover:bg-amber-500/10 dark:text-amber-400"
-                          onClick={() => openVerdict(selected, "accepted", "courtesy-reset")}
-                        >
-                          <RotateCcw className="h-3.5 w-3.5" /> Courtesy Reset
-                        </Button>
-                        <Button
-                          size="sm"
-                          className="gap-1.5 text-xs"
-                          onClick={() => openVerdict(selected, "accepted", "reverse")}
-                        >
-                          <CheckCircle2 className="h-3.5 w-3.5" /> Approve &amp; Reverse Breach
-                        </Button>
-                      </div>
-                    ) : null}
-                  </div>
-                </section>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="gap-1.5 whitespace-nowrap text-xs text-amber-700 hover:bg-amber-500/10 dark:text-amber-400"
+                            onClick={() => openVerdict(selected, "accepted", "courtesy-reset")}
+                          >
+                            <RotateCcw className="h-3.5 w-3.5" /> Courtesy Reset
+                          </Button>
+                          <Button
+                            size="sm"
+                            className="gap-1.5 whitespace-nowrap text-xs"
+                            onClick={() => openVerdict(selected, "accepted", "reverse")}
+                          >
+                            <CheckCircle2 className="h-3.5 w-3.5" /> Approve &amp; Reverse Breach
+                          </Button>
+                        </div>
+                      ) : null}
+                    </div>
+                  </section>
 
                 {/* RIGHT PANE: Exact Tick/Trade Breach Snapshot Telemetry */}
                 <section className="rounded-xl border bg-card p-5 shadow-xs space-y-4">
@@ -453,9 +459,9 @@ export function AppealsQueuePage() {
                       </p>
                     </div>
                     {snapshot ? (
-                      <Badge variant="outline" className="font-mono text-xs font-bold">
+                      <span className="font-mono text-xs font-semibold tabular-nums text-foreground">
                         {snapshot.symbol} @ {snapshot.triggerTickPrice}
-                      </Badge>
+                      </span>
                     ) : null}
                   </div>
 
@@ -464,27 +470,27 @@ export function AppealsQueuePage() {
                       {/* Telemetry Metrics Strip */}
                       <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
                         <div className="rounded-lg border bg-muted/25 p-2.5">
-                          <span className="text-[10px] uppercase text-muted-foreground">
+                          <span className="text-[11px] text-muted-foreground">
                             Equity at Breach
                           </span>
-                          <p className="mt-0.5 font-mono text-xs font-bold text-rose-600 dark:text-rose-400">
+                          <p className="mt-0.5 font-mono text-xs font-bold tabular-nums text-rose-600 dark:text-rose-400">
                             {formatCurrencyValue(snapshot.equityAtBreach, currency)}
                           </p>
                         </div>
                         <div className="rounded-lg border bg-muted/25 p-2.5">
-                          <span className="text-[10px] uppercase text-muted-foreground">
+                          <span className="text-[11px] text-muted-foreground">
                             Drawdown Floor
                           </span>
-                          <p className="mt-0.5 font-mono text-xs font-bold text-foreground">
+                          <p className="mt-0.5 font-mono text-xs font-bold tabular-nums text-foreground">
                             {formatCurrencyValue(snapshot.drawdownFloor, currency)}
                           </p>
                         </div>
                         <div className="rounded-lg border bg-muted/25 p-2.5">
-                          <span className="flex items-center gap-1 text-[10px] uppercase text-muted-foreground">
+                          <span className="flex items-center gap-1 text-[11px] text-muted-foreground">
                             <Gauge className="h-3 w-3" /> Bridge Latency
                           </span>
                           <p
-                            className={`mt-0.5 font-mono text-xs font-bold ${
+                            className={`mt-0.5 font-mono text-xs font-bold tabular-nums ${
                               snapshot.bridgeLatencyMs > 200
                                 ? "text-amber-600 dark:text-amber-400"
                                 : "text-emerald-600 dark:text-emerald-400"
@@ -494,11 +500,11 @@ export function AppealsQueuePage() {
                           </p>
                         </div>
                         <div className="rounded-lg border bg-muted/25 p-2.5">
-                          <span className="text-[10px] uppercase text-muted-foreground">
+                          <span className="text-[11px] text-muted-foreground">
                             Fill Slippage
                           </span>
                           <p
-                            className={`mt-0.5 font-mono text-xs font-bold ${
+                            className={`mt-0.5 font-mono text-xs font-bold tabular-nums ${
                               snapshot.slippagePips > 5
                                 ? "text-rose-600 dark:text-rose-400"
                                 : "text-emerald-600 dark:text-emerald-400"
@@ -515,7 +521,7 @@ export function AppealsQueuePage() {
                           <span className="font-semibold text-foreground">
                             Equity vs. Breach Floor Trajectory
                           </span>
-                          <span className="font-mono text-[10px] text-rose-600 dark:text-rose-400">
+                          <span className="font-mono text-[10px] tabular-nums text-rose-600 dark:text-rose-400">
                             ● Red marker = Triggering tick ({snapshot.triggerTickPrice})
                           </span>
                         </div>
@@ -524,12 +530,12 @@ export function AppealsQueuePage() {
 
                       {/* Liquidated Positions Table */}
                       <div className="space-y-1.5">
-                        <p className="text-xs font-semibold text-foreground">
+                        <p className="text-xs font-semibold tabular-nums text-foreground">
                           Positions Liquidated at Breach ({snapshot.openPositionsAtLiquidation.length})
                         </p>
                         <div className="overflow-x-auto rounded-lg border">
                           <table className="w-full text-left text-xs">
-                            <thead className="bg-muted/50 text-[10px] uppercase tracking-wider text-muted-foreground">
+                            <thead className="bg-muted/50 text-[11px] font-medium text-muted-foreground">
                               <tr>
                                 <th className="px-2.5 py-2">Ticket</th>
                                 <th className="px-2.5 py-2">Symbol</th>
@@ -542,18 +548,18 @@ export function AppealsQueuePage() {
                             <tbody className="divide-y">
                               {snapshot.openPositionsAtLiquidation.map((pos) => (
                                 <tr key={pos.ticket}>
-                                  <td className="px-2.5 py-2 font-mono font-medium">{pos.ticket}</td>
+                                  <td className="px-2.5 py-2 font-mono font-medium tabular-nums">{pos.ticket}</td>
                                   <td className="px-2.5 py-2 font-mono">{pos.symbol}</td>
                                   <td className="px-2.5 py-2 uppercase font-semibold">
                                     <span className={pos.side === "buy" ? "text-emerald-600" : "text-rose-600"}>
                                       {pos.side}
                                     </span>
                                   </td>
-                                  <td className="px-2.5 py-2 text-right font-mono">{pos.lots}</td>
-                                  <td className="px-2.5 py-2 text-right font-mono text-[11px]">
+                                  <td className="px-2.5 py-2 text-right font-mono tabular-nums">{pos.lots}</td>
+                                  <td className="px-2.5 py-2 text-right font-mono text-[11px] tabular-nums">
                                     {pos.entryPrice} → {pos.liquidationPrice}
                                   </td>
-                                  <td className="px-2.5 py-2 text-right font-mono font-semibold text-rose-600 dark:text-rose-400">
+                                  <td className="px-2.5 py-2 text-right font-mono font-semibold tabular-nums text-rose-600 dark:text-rose-400">
                                     {formatCurrencyValue(pos.pnlUsd, currency)}
                                   </td>
                                 </tr>

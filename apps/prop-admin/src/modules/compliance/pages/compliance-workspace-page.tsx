@@ -143,13 +143,13 @@ export function ComplianceWorkspacePage() {
           <div className="flex items-center gap-2">
             {canOperate && (
               <Button size="sm" variant="outline" className="h-7 text-[10px]" onClick={() => {
-                if (!canOperate) { toast({ title: "Permission required", description: "Requires compliance.workspace.read", variant: "destructive" }); return; }
+                if (!canOperate) { toast({ title: "Permission required", description: "Requires Compliance Workspace access", variant: "destructive" }); return; }
                 toast({ title: "Escalation run", description: "Checked overdue deadlines." });
               }}><Clock className="h-3 w-3 mr-1" />Re-check overdue</Button>
             )}
             {canOperate && (
               <Button size="sm" variant="outline" className="h-7 text-[10px]" onClick={() => {
-                if (!canOperate) { toast({ title: "Permission required", description: "Requires compliance.workspace.read", variant: "destructive" }); return; }
+                if (!canOperate) { toast({ title: "Permission required", description: "Requires Compliance Workspace access", variant: "destructive" }); return; }
                 const exportData = generateDigestExport();
                 const blob = new Blob([JSON.stringify({
                   generatedAt: exportData.timestamp,

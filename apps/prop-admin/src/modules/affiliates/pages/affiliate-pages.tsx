@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { usePlatform } from "@/lib/platform/platform-context";
+import { hasPermission } from "@/lib/platform/permission-engine";
 import { makeTermResolver } from "@/lib/platform/terminology";
 import { getTenantAffiliates, affiliateCampaigns, type Affiliate, type AffiliateCampaign } from "@/lib/platform/mock-data";
 import { payCommission, useAffiliatePayouts } from "@/modules/affiliates/affiliate-payouts-store";
@@ -72,6 +73,16 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { toast } from "@/hooks/use-toast";
 
 const tierTone = (tier: string) =>
@@ -197,6 +208,7 @@ export function AffiliatesListPage() {
   const tid = runtime.tenant?.id ?? "platform";
   const currency = runtime.tenant?.currency ?? "USD";
   const actor = runtime.user?.name ?? "Affiliate Ops";
+  const canConfigureAffiliates = hasPermission(runtime.user, "affiliate.configure");
   const aff = getTenantAffiliates(tid);
   const ibState = useAffiliateIbState();
 
@@ -205,6 +217,7 @@ export function AffiliatesListPage() {
   const [statusOverrides, setStatusOverrides] = React.useState<Record<string, Affiliate["status"]>>({});
   const [rates, setRates] = React.useState<Record<string, number>>({});
   const [rateTarget, setRateTarget] = React.useState<Affiliate | null>(null);
+  const [suspendTarget, setSuspendTarget] = React.useState<Affiliate | null>(null);
   const [rateValue, setRateValue] = React.useState("25");
   const [editingTier, setEditingTier] = React.useState<IbTierConfig | null>(null);
   const [expandedMasters, setExpandedMasters] = React.useState<Record<string, boolean>>({
@@ -258,15 +271,20 @@ export function AffiliatesListPage() {
     {
       key: "rate",
       header: "Rate",
-      cell: (a) => (
-        <button
-          type="button"
-          className="rounded-md bg-surface-container px-2 py-0.5 text-xs font-semibold hover:bg-surface-container-high"
-          onClick={() => { setRateTarget(a); setRateValue(String(rates[a.id] ?? 25)); }}
-        >
-          {rates[a.id] ?? 25}%
-        </button>
-      ),
+      cell: (a) =>
+        canConfigureAffiliates ? (
+          <button
+            type="button"
+            className="rounded-md bg-surface-container px-2 py-0.5 text-xs font-semibold tabular-nums hover:bg-surface-container-high"
+            onClick={() => { setRateTarget(a); setRateValue(String(rates[a.id] ?? 25)); }}
+          >
+            {rates[a.id] ?? 25}%
+          </button>
+        ) : (
+          <span className="text-xs font-semibold tabular-nums text-foreground">
+            {rates[a.id] ?? 25}%
+          </span>
+        ),
       sortValue: (a) => rates[a.id] ?? 25,
     },
     {
@@ -275,19 +293,37 @@ export function AffiliatesListPage() {
       cell: (a) => <StatusBadge tone={affiliateStatusTone(a.status)} className="capitalize">{a.status}</StatusBadge>,
       sortValue: (a) => a.status,
     },
-    {
-      key: "actions",
-      header: "",
-      cell: (a) => (
-        <div className="flex items-center justify-end gap-1.5">
-          {a.status !== "active" ? (
-            <Button size="sm" variant="outline" className="h-7 px-2 text-xs" onClick={() => approve(a)}>Approve</Button>
-          ) : (
-            <Button size="sm" variant="outline" className="h-7 px-2 text-xs text-rose-600 hover:text-rose-700" onClick={() => suspend(a)}>Suspend</Button>
-          )}
-        </div>
-      ),
-    },
+    ...(canConfigureAffiliates
+      ? [
+          {
+            key: "actions",
+            header: "",
+            cell: (a: Affiliate) => (
+              <div className="flex items-center justify-end gap-1.5">
+                {a.status !== "active" ? (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-7 whitespace-nowrap px-2 text-xs"
+                    onClick={() => approve(a)}
+                  >
+                    Approve
+                  </Button>
+                ) : (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-7 whitespace-nowrap px-2 text-xs text-rose-600 hover:text-rose-700"
+                    onClick={() => setSuspendTarget(a)}
+                  >
+                    Suspend
+                  </Button>
+                )}
+              </div>
+            ),
+          },
+        ]
+      : []),
   ];
 
   const handleSaveTier = () => {
@@ -336,12 +372,12 @@ export function AffiliatesListPage() {
             <TabsTrigger value="tree" className="gap-1.5 text-xs">
               <GitFork className="h-3.5 w-3.5" /> IB Referral Tree
             </TabsTrigger>
-            <TabsTrigger value="fraud" className="gap-1.5 text-xs">
+            <TabsTrigger value="fraud" className="gap-1.5 text-xs whitespace-nowrap">
               <ShieldAlert className="h-3.5 w-3.5 text-rose-600" /> Self-Referral IP Fraud
               {openFraudCount > 0 ? (
-                <Badge variant="destructive" className="ml-1 h-4 px-1.5 text-[10px]">
-                  {openFraudCount}
-                </Badge>
+                <span className="ml-0.5 font-semibold text-rose-600 dark:text-rose-400 tabular-nums">
+                  ({openFraudCount})
+                </span>
               ) : null}
             </TabsTrigger>
           </TabsList>
@@ -372,9 +408,9 @@ export function AffiliatesListPage() {
                       <StatusBadge tone={tierTone(tier.id)} className="capitalize">
                         {tier.id}
                       </StatusBadge>
-                      <Badge variant="outline" className="font-mono text-[10px] uppercase">
+                      <span className="text-[11px] font-medium text-muted-foreground">
                         {tier.model === "revshare" ? "Recurring Rev-Share" : tier.model === "hybrid" ? "Hybrid (CPA + Rev)" : "CPA Only"}
-                      </Badge>
+                      </span>
                     </div>
                     <h3 className="mt-2 text-sm font-semibold text-foreground">{tier.label}</h3>
                     <dl className="mt-3 space-y-1.5 text-xs">
@@ -655,52 +691,82 @@ export function AffiliatesListPage() {
                     ))}
                   </ul>
 
-                  <div className="flex flex-wrap items-center justify-end gap-2 border-t pt-2.5">
-                    {alert.status !== "investigating" && alert.status !== "confirmed_fraud" ? (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="h-7 text-xs"
-                        onClick={() => {
-                          updateSelfReferralStatus(alert.id, "investigating", "Assigned to Fraud Ops for IP log review.", actor);
-                          toast({ title: "Flagged for investigation", description: `${alert.id} moved to Investigating.` });
-                        }}
-                      >
-                        Investigate
-                      </Button>
-                    ) : null}
-                    {alert.status !== "cleared" ? (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="h-7 text-xs text-emerald-700 dark:text-emerald-400"
-                        onClick={() => {
-                          updateSelfReferralStatus(alert.id, "cleared", "Verified distinct KYC holders on shared carrier NAT.", actor);
-                          toast({ title: "Alert cleared", description: `${alert.id} marked false positive — withdrawal gate lifted.` });
-                        }}
-                      >
-                        Clear False Positive
-                      </Button>
-                    ) : null}
-                    {alert.status !== "confirmed_fraud" ? (
-                      <Button
-                        size="sm"
-                        variant="destructive"
-                        className="h-7 text-xs"
-                        onClick={() => {
-                          updateSelfReferralStatus(alert.id, "confirmed_fraud", "Self-referral confirmed via IP + device fingerprint match; clawing back commission.", actor);
-                          toast({ title: "Self-referral confirmed", description: `${alert.affiliateName} flagged; pending withdrawals blocked.`, variant: "destructive" });
-                        }}
-                      >
-                        Confirm Self-Referral Fraud
-                      </Button>
-                    ) : null}
-                  </div>
+                  {canConfigureAffiliates ? (
+                    <div className="flex flex-wrap items-center justify-end gap-2 border-t pt-2.5">
+                      {alert.status !== "investigating" && alert.status !== "confirmed_fraud" ? (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-7 whitespace-nowrap text-xs"
+                          onClick={() => {
+                            updateSelfReferralStatus(alert.id, "investigating", "Assigned to Fraud Ops for IP log review.", actor);
+                            toast({ title: "Flagged for investigation", description: `${alert.id} moved to Investigating.` });
+                          }}
+                        >
+                          Investigate
+                        </Button>
+                      ) : null}
+                      {alert.status !== "cleared" ? (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-7 whitespace-nowrap text-xs text-emerald-700 dark:text-emerald-400"
+                          onClick={() => {
+                            updateSelfReferralStatus(alert.id, "cleared", "Verified distinct KYC holders on shared carrier NAT.", actor);
+                            toast({ title: "Alert cleared", description: `${alert.id} marked false positive — withdrawal gate lifted.` });
+                          }}
+                        >
+                          Clear False Positive
+                        </Button>
+                      ) : null}
+                      {alert.status !== "confirmed_fraud" ? (
+                        <Button
+                          size="sm"
+                          variant="destructive"
+                          className="h-7 whitespace-nowrap text-xs"
+                          onClick={() => {
+                            updateSelfReferralStatus(alert.id, "confirmed_fraud", "Self-referral confirmed via IP + device fingerprint match; clawing back commission.", actor);
+                            toast({ title: "Self-referral confirmed", description: `${alert.affiliateName} flagged; pending withdrawals blocked.`, variant: "destructive" });
+                          }}
+                        >
+                          Confirm Self-Referral Fraud
+                        </Button>
+                      ) : null}
+                    </div>
+                  ) : null}
                 </div>
               ))}
             </div>
           </TabsContent>
         </Tabs>
+
+        {/* Confirm destructive partner suspension */}
+        <AlertDialog open={!!suspendTarget} onOpenChange={(o) => !o && setSuspendTarget(null)}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Suspend affiliate partner?</AlertDialogTitle>
+              <AlertDialogDescription>
+                {suspendTarget
+                  ? `Suspending ${suspendTarget.name} (${suspendTarget.code}) immediately disables their referral links and holds pending commission payouts until reinstated.`
+                  : ""}
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogAction
+                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                onClick={() => {
+                  if (suspendTarget) {
+                    suspend(suspendTarget);
+                    setSuspendTarget(null);
+                  }
+                }}
+              >
+                Suspend partner
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
 
         {/* PRD §4.18 PATCH /affiliates/:id — commission rate dialog */}
         <Dialog open={!!rateTarget} onOpenChange={(o) => !o && setRateTarget(null)}>

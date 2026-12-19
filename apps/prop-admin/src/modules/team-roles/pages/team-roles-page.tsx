@@ -246,8 +246,9 @@ export function TeamRolesPage() {
   const [reassignRoleId, setReassignRoleId] = useState("");
   const [reassignScope, setReassignScope] = useState("");
 
-  // Confirmations (Delete Role & Offboard Staff)
+  // Confirmations (Delete Role, Suspend Staff & Offboard Staff)
   const [pendingDeleteRole, setPendingDeleteRole] = useState<CustomRole | null>(null);
+  const [pendingSuspendStaff, setPendingSuspendStaff] = useState<StaffMember | null>(null);
   const [pendingOffboardStaff, setPendingOffboardStaff] = useState<StaffMember | null>(null);
 
   // Per-role structured approval spending limits (persisted)
@@ -728,6 +729,13 @@ export function TeamRolesPage() {
     });
   };
 
+  const handleConfirmSuspend = () => {
+    if (!pendingSuspendStaff) return;
+    const target = pendingSuspendStaff;
+    setPendingSuspendStaff(null);
+    handleToggleSuspend(target);
+  };
+
   const handleResendInvite = (member: StaffMember) => {
     resendStaffInvite(member.id);
     recordAudit({
@@ -792,8 +800,8 @@ export function TeamRolesPage() {
   return (
     <Page>
       <PageHeader
-        title="Team & Role Access Governance"
-        description={`Manage ${tenant.name} sub-admins, super-admins, and granular per-module Read & Write access across all 12 prop firm modules.`}
+        title="Team & Role Access"
+        description={`Manage ${tenant.name} firm admins and specialist roles (Risk, Finance, Support, Marketing) with clear per-module view and edit access.`}
         icon={Shield}
         actions={
           <div className="flex flex-wrap items-center gap-2">
@@ -802,22 +810,22 @@ export function TeamRolesPage() {
               variant="outline"
               size="sm"
               onClick={handleExportSoc2Csv}
-              className="gap-1.5"
+              className="gap-1.5 whitespace-nowrap"
             >
               <Download className="h-3.5 w-3.5" />
-              <span>SOC-2 Access Review CSV</span>
+              <span>Export Access CSV</span>
             </Button>
             <Button
               type="button"
               variant="outline"
               size="sm"
               onClick={handleOpenCreateRole}
-              className="gap-1.5"
+              className="gap-1.5 whitespace-nowrap"
             >
               <Plus className="h-3.5 w-3.5" />
               <span>Create Custom Role</span>
             </Button>
-            <Button type="button" size="sm" onClick={handleOpenInvite} className="gap-1.5">
+            <Button type="button" size="sm" onClick={handleOpenInvite} className="gap-1.5 whitespace-nowrap">
               <UserPlus className="h-3.5 w-3.5" />
               <span>Invite Staff</span>
             </Button>
@@ -948,10 +956,10 @@ export function TeamRolesPage() {
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <CardTitle className="text-sm font-semibold">
-                    Prop Firm Staff & Sub-Admin Roster
+                    Firm Team &amp; Specialist Roles
                   </CardTitle>
                   <CardDescription className="text-xs">
-                    Assign granular RBAC profiles, inspect effective module permissions, and manage operator access lifecycles.
+                    Assign firm roles, inspect effective module permissions, and manage staff onboarding or suspension.
                   </CardDescription>
                 </div>
 
@@ -1069,16 +1077,12 @@ export function TeamRolesPage() {
                               </div>
                             </td>
                             <td className="px-4 py-3">
-                              <div className="flex items-center gap-1.5 font-medium text-foreground">
-                                <span
-                                  className="h-2 w-2 shrink-0 rounded-full"
-                                  style={{ backgroundColor: roleObj?.color ?? "#0f766e" }}
-                                />
-                                <span>{roleObj?.name ?? member.roleName}</span>
+                              <div className="font-medium text-foreground">
+                                {roleObj?.name ?? member.roleName}
                               </div>
                               <div className="text-[11px] text-muted-foreground">
                                 {roleObj ? PROP_ROLE_TYPE_META[roleObj.roleType].shortLabel : "Role"} · Cap{" "}
-                                <span className="font-mono text-foreground">
+                                <span className="font-mono tabular-nums text-foreground">
                                   {formatApprovalLimit(roleLimit)}
                                 </span>
                               </div>
@@ -1086,9 +1090,9 @@ export function TeamRolesPage() {
                             <td className="px-4 py-3 font-mono text-[11px] tabular-nums">
                               {cov ? (
                                 <span className="text-foreground">
-                                  {cov.readCount}R / {cov.writeCount}W{" "}
+                                  {cov.readCount} view · {cov.writeCount} edit{" "}
                                   <span className="text-muted-foreground">
-                                    of {cov.totalModules}
+                                    / {cov.totalModules}
                                   </span>
                                 </span>
                               ) : (
@@ -1096,19 +1100,19 @@ export function TeamRolesPage() {
                               )}
                             </td>
                             <td className="px-4 py-3">
-                              <div className="flex flex-col gap-1">
+                              <div className="flex flex-col gap-0.5">
                                 <span
                                   className={cn(
-                                    "inline-flex w-fit items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-medium",
+                                    "inline-flex w-fit items-center gap-1 text-[11px] font-medium",
                                     twoFaEnrolled
-                                      ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
-                                      : "bg-amber-500/10 text-amber-700 dark:text-amber-400",
+                                      ? "text-emerald-700 dark:text-emerald-400"
+                                      : "text-amber-700 dark:text-amber-400",
                                   )}
                                 >
-                                  <ShieldCheck className="h-2.5 w-2.5" />
-                                  {twoFaEnrolled ? "2FA Enrolled" : "2FA Pending"}
+                                  <ShieldCheck className="h-3 w-3" />
+                                  {twoFaEnrolled ? "2FA enrolled" : "2FA pending"}
                                 </span>
-                                <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
+                                <span className="inline-flex items-center gap-1 text-[11px] tabular-nums text-muted-foreground">
                                   <Clock className="h-3 w-3" />
                                   {formatLastActive(member.lastActiveAt)}
                                 </span>
@@ -1158,7 +1162,7 @@ export function TeamRolesPage() {
                                     <DropdownMenuSeparator />
                                     {member.status === "active" ? (
                                       <DropdownMenuItem
-                                        onClick={() => handleToggleSuspend(member)}
+                                        onClick={() => setPendingSuspendStaff(member)}
                                         className="text-destructive focus:text-destructive"
                                       >
                                         <Lock className="mr-2 h-3.5 w-3.5" />
@@ -2009,6 +2013,30 @@ export function TeamRolesPage() {
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
               Delete Role
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* ───────── SUSPEND STAFF CONFIRMATION ───────── */}
+      <AlertDialog
+        open={Boolean(pendingSuspendStaff)}
+        onOpenChange={(o) => !o && setPendingSuspendStaff(null)}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Suspend {pendingSuspendStaff?.name}&apos;s access?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Active sessions for {pendingSuspendStaff?.email} ({pendingSuspendStaff?.roleName}) will be immediately revoked until you reactivate their access.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleConfirmSuspend}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              Suspend Access
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

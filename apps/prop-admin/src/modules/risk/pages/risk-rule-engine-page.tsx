@@ -180,7 +180,7 @@ export function RiskRuleEnginePage() {
 
   const save = () => {
     if (!canConfigure) {
-      toast({ title: "Permission denied", description: "Requires risk.configure permission.", variant: "destructive" });
+      toast({ title: "Permission denied", description: "Requires Risk Rule Configuration access.", variant: "destructive" });
       return;
     }
     const name = form.name.trim();
@@ -303,7 +303,7 @@ export function RiskRuleEnginePage() {
 
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-semibold">Rules</h2>
-          <Button onClick={openCreate} size="sm" disabled={!canConfigure} title={canConfigure ? undefined : "Requires risk.configure"}>
+          <Button onClick={openCreate} size="sm" disabled={!canConfigure} title={canConfigure ? undefined : "Requires Risk Rule Configuration access"}>
             <Plus className="mr-1 h-4 w-4" /> New rule
           </Button>
         </div>
@@ -559,7 +559,7 @@ function LadderRungPanel() {
                   size="sm"
                   variant="outline"
                   disabled={!canConfigure}
-                  title={canConfigure ? undefined : "Requires risk.configure"}
+                  title={canConfigure ? undefined : "Requires Risk Rule Configuration access"}
                   onClick={() => setResetTarget({ accountId: id, login, rung })}
                 >
                   <RotateCcw className="mr-1 h-3 w-3" /> Reset
@@ -674,7 +674,7 @@ function ConsistencyOverrideSection() {
     if (!canConfigure) {
       toast({
         title: "Permission denied",
-        description: "Requires risk.configure permission to execute consistency overrides.",
+        description: "Requires Risk Rule Configuration access to execute consistency overrides.",
         variant: "destructive",
       });
       return;
@@ -841,7 +841,7 @@ function ConsistencyOverrideSection() {
                   size="sm"
                   variant="outline"
                   disabled={!canConfigure}
-                  title={canConfigure ? undefined : "Requires risk.configure"}
+                  title={canConfigure ? undefined : "Requires Risk Rule Configuration access"}
                   onClick={() => applyDisposition(active, "extended")}
                 >
                   Extend Cycle (+7 Trading Days to Dilute Best Day)
@@ -850,7 +850,7 @@ function ConsistencyOverrideSection() {
                   size="sm"
                   variant="secondary"
                   disabled={!canConfigure}
-                  title={canConfigure ? undefined : "Requires risk.configure"}
+                  title={canConfigure ? undefined : "Requires Risk Rule Configuration access"}
                   onClick={() => applyDisposition(active, "trimmed")}
                 >
                   Trim Excess Profit (-${active.excessUsd.toLocaleString()} Balance Adjust)
@@ -858,7 +858,7 @@ function ConsistencyOverrideSection() {
                 <Button
                   size="sm"
                   disabled={!canConfigure || !twoStageAck || overrideNote.trim().length < 5}
-                  title={canConfigure ? undefined : "Requires risk.configure"}
+                  title={canConfigure ? undefined : "Requires Risk Rule Configuration access"}
                   onClick={() => applyDisposition(active, "overridden")}
                 >
                   Grant 4-Eyes Compliance Override

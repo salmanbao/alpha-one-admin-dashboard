@@ -14,12 +14,12 @@ import { demoSwitchersEnabled } from "@/lib/platform/demo-switchers";
 import { hasPermission } from "@/lib/platform/permission-engine";
 import {
   getPropRoleWorkspaceProfile,
+  getRepresentativeRolePersonas,
   resolvePropRoleId,
 } from "@/lib/platform/prop-role-workspace";
 import { resolveTermsInString } from "@/lib/platform/terminology";
 import { users } from "@/lib/platform/mock-data";
 import { formatRoleLabel } from "./topbar-helpers";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -59,24 +59,8 @@ export function PropRoleGuideSheet() {
     return modOk && permOk;
   });
 
-  // One representative persona per distinct role for quick previewing
-  const rolePersonas = (() => {
-    const seen = new Set<string>();
-    const out: (typeof users)[number][] = [];
-    // Prefer personas belonging to the active tenant first
-    const ordered = [
-      ...users.filter((u) => u.tenantId === tenant.id),
-      ...users.filter((u) => u.tenantId !== tenant.id),
-    ];
-    for (const u of ordered) {
-      const r = u.roles[0] ?? "prop-admin";
-      if (!seen.has(r)) {
-        seen.add(r);
-        out.push(u);
-      }
-    }
-    return out;
-  })();
+  // One representative prop-admin persona per distinct firm role for quick previewing
+  const rolePersonas = getRepresentativeRolePersonas(users, tenant.id);
 
   return (
     <Sheet open={open} onOpenChange={setOpen}>
@@ -95,11 +79,9 @@ export function PropRoleGuideSheet() {
 
         <div className="flex-1 space-y-5 overflow-y-auto px-5 py-4">
           <div className="rounded-lg border bg-muted/30 p-3.5">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
               <span className="text-xs font-semibold text-foreground">{profile.label}</span>
-              <Badge variant="secondary" className="text-[10px] font-medium">
-                {profile.accessScope}
-              </Badge>
+              <span className="text-[11px] text-muted-foreground">{profile.accessScope}</span>
             </div>
             <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
               {resolveTermsInString(profile.summary, tenant)}
@@ -160,7 +142,7 @@ export function PropRoleGuideSheet() {
             <ul className="space-y-1.5 text-xs text-muted-foreground">
               {profile.guardrails.map((line) => (
                 <li key={line} className="flex items-start gap-2">
-                  <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-amber-500" />
+                  <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600/80" />
                   <span className="leading-snug">{resolveTermsInString(line, tenant)}</span>
                 </li>
               ))}
@@ -176,6 +158,7 @@ export function PropRoleGuideSheet() {
               <div className="grid grid-cols-1 gap-1.5">
                 {rolePersonas.map((persona) => {
                   const isCurrent = persona.id === user.id;
+                  const pProfile = getPropRoleWorkspaceProfile(persona.roles[0]);
                   return (
                     <Button
                       key={persona.id}
@@ -183,7 +166,7 @@ export function PropRoleGuideSheet() {
                       variant={isCurrent ? "secondary" : "outline"}
                       size="sm"
                       disabled={isCurrent}
-                      className="h-auto justify-between px-3 py-2 text-left text-xs"
+                      className="h-auto justify-between gap-2 px-3 py-2 text-left text-xs"
                       onClick={() => {
                         switchUser(persona);
                         setOpen(false);
@@ -193,16 +176,19 @@ export function PropRoleGuideSheet() {
                         });
                       }}
                     >
-                      <span className="min-w-0 truncate">
-                        <span className="font-medium text-foreground">
-                          {formatRoleLabel(persona.roles[0])}
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate">
+                          <span className="font-medium text-foreground">{pProfile.label}</span>
+                          <span className="text-muted-foreground"> · {persona.name}</span>
                         </span>
-                        <span className="text-muted-foreground"> · {persona.name}</span>
+                        <span className="block truncate text-[11px] font-normal text-muted-foreground">
+                          {pProfile.accessScope}
+                        </span>
                       </span>
                       {isCurrent ? (
-                        <Badge variant="outline" className="text-[10px]">
+                        <span className="shrink-0 whitespace-nowrap text-[11px] font-medium text-primary">
                           Active
-                        </Badge>
+                        </span>
                       ) : (
                         <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                       )}

@@ -15,11 +15,9 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { emitLifecycle } from "@pfaas/lifecycle";
 import {
-  buildCrossAppHandoffUrl,
   createSharedSupportTicket,
   DEFAULT_SUPPORT_MACROS,
   getSharedSupportTicketsVersion,
-  getTraderPortalBaseUrl,
   interpolateSupportMacro,
   listSharedSupportTickets,
   replySharedSupportTicket,
@@ -29,6 +27,7 @@ import {
   type SupportMacroTemplate,
 } from "@pfaas/platform-core";
 import { usePlatform } from "@/lib/platform/platform-context";
+import { hasPermission } from "@/lib/platform/permission-engine";
 import {
   getTenantTickets,
   getTenantTraders,
@@ -53,7 +52,6 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Badge } from "@/components/ui/badge";
 import {
   Select,
   SelectContent,
@@ -417,10 +415,22 @@ function loadCustomMacros(tid: string): SupportMacroTemplate[] {
 }
 
 export function SupportTicketsPage() {
-  const { runtime, tenant, user, navigate, router } = usePlatform();
+  const { runtime, user, navigate, router } = usePlatform();
   const tid = runtime.tenant?.id ?? "platform";
   const agentName = user?.name ?? "Support Operator";
   const currency = runtime.tenant?.currency ?? "USD";
+  const canManageTickets = hasPermission(user, [
+    "support.configure",
+    "support.write",
+    "support.reply",
+  ]);
+  const canInterveneAccount = hasPermission(user, ["account.write", "risk.configure"]);
+  const canIssueCoupon = hasPermission(user, [
+    "support.configure",
+    "support.write",
+    "marketing.write",
+  ]);
+  const canViewAppeals = hasPermission(user, ["breach.read", "risk.read", "risk.configure"]);
   const traders = useMemo(() => getTenantTraders(tid), [tid]);
   const appeals = useAppeals();
   const openBreaches = useRiskAlerts().filter(
@@ -434,7 +444,7 @@ export function SupportTicketsPage() {
     () => 0,
   );
   const [statusFilter, setStatusFilter] = useState<
-    "all" | SupportTicketStatus | "urgent-high" | "sla-breached"
+    "all" | "mine" | SupportTicketStatus | "urgent-high" | "sla-breached"
   >("all");
   const [priorityFilter, setPriorityFilter] = useState<"all" | SupportTicketPriority>("all");
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -580,6 +590,15 @@ export function SupportTicketsPage() {
     () => tickets.filter((t) => computeSlaState(t, nowMs, slaTargets).breached).length,
     [tickets, nowMs, slaTargets],
   );
+  const myAssignedCount = useMemo(
+    () =>
+      tickets.filter(
+        (t) =>
+          t.status !== "closed" &&
+          (t.assignee ?? "").toLowerCase() === agentName.toLowerCase(),
+      ).length,
+    [tickets, agentName],
+  );
 
   const escalatedIds = useMemo(
     () =>
@@ -593,7 +612,14 @@ export function SupportTicketsPage() {
 
   const filteredTickets = useMemo(() => {
     return tickets.filter((t) => {
-      if (statusFilter === "urgent-high") {
+      if (statusFilter === "mine") {
+        if (
+          t.status === "closed" ||
+          (t.assignee ?? "").toLowerCase() !== agentName.toLowerCase()
+        ) {
+          return false;
+        }
+      } else if (statusFilter === "urgent-high") {
         if (t.status === "closed" || (t.priority !== "urgent" && t.priority !== "high")) {
           return false;
         }
@@ -607,7 +633,7 @@ export function SupportTicketsPage() {
       }
       return true;
     });
-  }, [tickets, statusFilter, priorityFilter, nowMs, slaTargets]);
+  }, [tickets, statusFilter, priorityFilter, nowMs, slaTargets, agentName]);
 
   const activeTicket = useMemo(
     () => tickets.find((t) => t.id === activeTicketId) ?? null,
@@ -1033,9 +1059,11 @@ export function SupportTicketsPage() {
       header: "Ticket",
       cell: (row) => (
         <div className="flex flex-col">
-          <span className="font-mono text-xs font-semibold text-foreground">{row.id}</span>
-          <span className="text-[10px] uppercase text-muted-foreground">
-            {QUEUES.find((q) => q.id === (row.queue ?? "tier-1"))?.label ?? "Tier-1"}
+          <span className="font-mono text-xs font-semibold tabular-nums text-foreground">
+            {row.id}
+          </span>
+          <span className="text-[11px] text-muted-foreground">
+            {QUEUES.find((q) => q.id === (row.queue ?? "tier-1"))?.label ?? "Tier-1 Support"}
           </span>
         </div>
       ),
@@ -1049,12 +1077,12 @@ export function SupportTicketsPage() {
           <div className="flex items-center gap-1.5">
             <p className="truncate text-sm font-medium text-foreground">{row.subject}</p>
             {escalatedIds.has(row.id) && (
-              <Badge variant="outline" className="shrink-0 border-primary/40 text-[9px] text-primary">
-                Appeal
-              </Badge>
+              <span className="shrink-0 text-[11px] font-medium text-primary">
+                · Appeal
+              </span>
             )}
           </div>
-          <p className="truncate text-xs text-muted-foreground">
+          <p className="truncate text-xs tabular-nums text-muted-foreground">
             {row.category} · {row.messages.length} msg{row.messages.length === 1 ? "" : "s"}
             {row.resolutionReason ? ` · ${row.resolutionReason}` : ""}
           </p>
@@ -1123,37 +1151,39 @@ export function SupportTicketsPage() {
           <Button
             size="sm"
             variant="outline"
-            className="h-7 px-2 text-xs"
+            className="h-7 whitespace-nowrap px-2 text-xs"
             onClick={() => setActiveTicketId(row.id)}
           >
             <MessageSquare className="mr-1 h-3 w-3" /> Open
           </Button>
-          {row.status !== "closed" ? (
-            <Button
-              size="sm"
-              variant="ghost"
-              className="h-7 px-2 text-xs text-emerald-700 hover:text-emerald-800 dark:text-emerald-400"
-              onClick={() => {
-                setResolutionReason(RESOLUTION_REASONS[0]);
-                setCsatScore(5);
-                setCloseDialog({ ticket: row, withReply: false });
-              }}
-            >
-              Resolve
-            </Button>
-          ) : (
-            <Button
-              size="sm"
-              variant="ghost"
-              className="h-7 px-2 text-xs"
-              onClick={() => {
-                updateTicketField(row.id, { status: "open" }, "Reopened ticket from queue.");
-                toast({ title: `${row.id} reopened`, description: "Ticket moved back to Open queue." });
-              }}
-            >
-              Reopen
-            </Button>
-          )}
+          {canManageTickets ? (
+            row.status !== "closed" ? (
+              <Button
+                size="sm"
+                variant="ghost"
+                className="h-7 whitespace-nowrap px-2 text-xs text-emerald-700 hover:text-emerald-800 dark:text-emerald-400"
+                onClick={() => {
+                  setResolutionReason(RESOLUTION_REASONS[0]);
+                  setCsatScore(5);
+                  setCloseDialog({ ticket: row, withReply: false });
+                }}
+              >
+                Resolve
+              </Button>
+            ) : (
+              <Button
+                size="sm"
+                variant="ghost"
+                className="h-7 whitespace-nowrap px-2 text-xs"
+                onClick={() => {
+                  updateTicketField(row.id, { status: "open" }, "Reopened ticket from queue.");
+                  toast({ title: `${row.id} reopened`, description: "Ticket moved back to Open queue." });
+                }}
+              >
+                Reopen
+              </Button>
+            )
+          ) : null}
         </div>
       ),
     },
@@ -1169,22 +1199,25 @@ export function SupportTicketsPage() {
     <Page>
       <PageHeader
         title="Support Tickets"
-        description="Triage trader requests with live SLA countdowns, team macros, queue escalations, breach appeal handoffs, and CSAT tracking."
+        description="Triage trader requests with live SLA countdowns, response templates, and Risk or Payouts handoffs."
         icon={Headphones}
         actions={
           <div className="flex items-center gap-2">
-            <Button size="sm" variant="outline" onClick={handleExport}>
+            <Button size="sm" variant="outline" className="whitespace-nowrap" onClick={handleExport}>
               <Download className="mr-1 h-3.5 w-3.5" /> Export
             </Button>
-            <Button
-              size="sm"
-              onClick={() => {
-                if (!newTraderId && traders[0]) setNewTraderId(traders[0].id);
-                setCreateOpen(true);
-              }}
-            >
-              <Plus className="mr-1 h-3.5 w-3.5" /> New Ticket
-            </Button>
+            {canManageTickets ? (
+              <Button
+                size="sm"
+                className="whitespace-nowrap"
+                onClick={() => {
+                  if (!newTraderId && traders[0]) setNewTraderId(traders[0].id);
+                  setCreateOpen(true);
+                }}
+              >
+                <Plus className="mr-1 h-3.5 w-3.5" /> New Ticket
+              </Button>
+            ) : null}
           </div>
         }
       />
@@ -1292,6 +1325,7 @@ export function SupportTicketsPage() {
                 >
                   {([
                     { id: "all", label: `All (${stats.total})` },
+                    { id: "mine", label: `My Assigned (${myAssignedCount})` },
                     { id: "open", label: `Open (${stats.open})` },
                     { id: "pending", label: `Pending (${stats.pending})` },
                     { id: "sla-breached", label: `SLA Breached (${slaBreachedCount})` },
@@ -1301,7 +1335,7 @@ export function SupportTicketsPage() {
                       key={tab.id}
                       size="sm"
                       variant={statusFilter === tab.id ? "default" : "outline"}
-                      className="h-7 px-2.5 text-xs"
+                      className="h-7 whitespace-nowrap px-2.5 text-xs tabular-nums"
                       onClick={() => setStatusFilter(tab.id)}
                     >
                       {tab.label}
@@ -1566,9 +1600,9 @@ export function SupportTicketsPage() {
             <>
               <SheetHeader className="border-b px-5 py-4">
                 <div className="flex flex-wrap items-center gap-2">
-                  <Badge variant="outline" className="font-mono text-xs">
+                  <span className="font-mono text-xs font-semibold tabular-nums text-foreground">
                     {activeTicket.id}
-                  </Badge>
+                  </span>
                   <StatusBadge tone={STATUS_TONE[activeTicket.status]} className="capitalize">
                     {activeTicket.status}
                   </StatusBadge>
@@ -1576,28 +1610,33 @@ export function SupportTicketsPage() {
                     {activeTicket.priority}
                   </StatusBadge>
                   {activeSla && (
-                    <StatusBadge tone={activeSla.tone} className="font-mono text-[11px]">
+                    <StatusBadge tone={activeSla.tone} className="font-mono text-[11px] tabular-nums">
                       <Clock className="mr-1 h-3 w-3" /> {activeSla.label}
                     </StatusBadge>
                   )}
-                  {escalatedIds.has(activeTicket.id) && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setActiveTicketId(null);
-                        navigate("appeals-queue");
-                      }}
-                      className="inline-flex items-center rounded border border-primary/40 bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary hover:underline"
-                    >
-                      In Appeals Queue →
-                    </button>
-                  )}
+                  {escalatedIds.has(activeTicket.id) &&
+                    (canViewAppeals ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveTicketId(null);
+                          navigate("appeals-queue");
+                        }}
+                        className="inline-flex items-center text-xs font-medium text-primary hover:underline"
+                      >
+                        In Appeals Queue →
+                      </button>
+                    ) : (
+                      <span className="text-xs font-medium text-primary">
+                        Escalated to Risk Appeals
+                      </span>
+                    ))}
                   {activeTicket.sharedFromTrader ? (
-                    <Badge variant="secondary" className="text-[10px]">
-                      Synced · Trader Portal
-                    </Badge>
+                    <span className="text-xs text-muted-foreground">
+                      · Synced with Trader Portal
+                    </span>
                   ) : null}
-                  <span className="text-xs text-muted-foreground">{activeTicket.category}</span>
+                  <span className="text-xs text-muted-foreground">· {activeTicket.category}</span>
                 </div>
                 <SheetTitle className="pt-1 text-base">{activeTicket.subject}</SheetTitle>
                 <SheetDescription className="text-xs">
@@ -1748,12 +1787,9 @@ export function SupportTicketsPage() {
                           <span className="flex items-center gap-1.5 font-semibold text-foreground">
                             {msg.author}
                             {msg.role === "internal" ? (
-                              <Badge
-                                variant="outline"
-                                className="border-amber-500/40 px-1 py-0 text-[9px] text-amber-700 dark:text-amber-300"
-                              >
-                                Internal Note
-                              </Badge>
+                              <span className="text-[11px] font-medium text-amber-700 dark:text-amber-300">
+                                · Internal note
+                              </span>
                             ) : null}
                           </span>
                           <span className="text-[10px] text-muted-foreground tabular-nums">
@@ -1771,9 +1807,12 @@ export function SupportTicketsPage() {
                         {msg.attachments && msg.attachments.length > 0 && (
                           <div className="mt-2 flex flex-wrap gap-1.5">
                             {msg.attachments.map((file, idx) => (
-                              <Badge key={`${file}-${idx}`} variant="secondary" className="gap-1 text-[10px]">
+                              <span
+                                key={`${file}-${idx}`}
+                                className="inline-flex items-center gap-1 rounded border bg-muted/50 px-1.5 py-0.5 text-[11px] text-muted-foreground"
+                              >
                                 <Paperclip className="h-2.5 w-2.5" /> {file}
-                              </Badge>
+                              </span>
                             ))}
                           </div>
                         )}
@@ -1856,11 +1895,13 @@ export function SupportTicketsPage() {
                                 >
                                   <div className="flex items-center gap-1.5">
                                     <span className="font-semibold text-foreground">{macro.title}</span>
-                                    <Badge variant="outline" className="text-[9px] uppercase">
-                                      {macro.category}
-                                    </Badge>
+                                    <span className="text-[11px] capitalize text-muted-foreground">
+                                      · {macro.category}
+                                    </span>
                                     {isCustom && (
-                                      <Badge variant="secondary" className="text-[9px]">Team</Badge>
+                                      <span className="text-[11px] font-medium text-primary">
+                                        · Team
+                                      </span>
                                     )}
                                   </div>
                                   <p className="mt-0.5 line-clamp-2 text-[11px] text-muted-foreground">
@@ -1964,8 +2005,11 @@ export function SupportTicketsPage() {
                     {attachedFiles.length > 0 && (
                       <div className="flex flex-wrap gap-1.5">
                         {attachedFiles.map((file, idx) => (
-                          <Badge key={`${file}-${idx}`} variant="secondary" className="gap-1 text-[11px]">
-                            <Paperclip className="h-3 w-3" />
+                          <span
+                            key={`${file}-${idx}`}
+                            className="inline-flex items-center gap-1 rounded border bg-muted/60 px-2 py-0.5 text-[11px] text-foreground"
+                          >
+                            <Paperclip className="h-3 w-3 text-muted-foreground" />
                             <span>{file}</span>
                             <button
                               type="button"
@@ -1973,11 +2017,11 @@ export function SupportTicketsPage() {
                               onClick={() =>
                                 setAttachedFiles((prev) => prev.filter((_, i) => i !== idx))
                               }
-                              className="ml-1 text-muted-foreground hover:text-foreground"
+                              className="ml-0.5 text-muted-foreground hover:text-foreground"
                             >
                               ×
                             </button>
-                          </Badge>
+                          </span>
                         ))}
                       </div>
                     )}
@@ -2033,21 +2077,21 @@ export function SupportTicketsPage() {
 
                 {/* RIGHT COLUMN: Live Trader Context Sidebar */}
                 <div className="space-y-4 bg-muted/20 p-4 text-xs">
-                  <div className="flex items-center justify-between">
-                    <span className="font-semibold uppercase tracking-wide text-muted-foreground">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold text-foreground">
                       Live Trader Context
                     </span>
                     {activeTraderContext?.trader ? (
-                      <Badge
-                        variant={
+                      <span
+                        className={cn(
+                          "inline-flex items-center gap-1 text-[11px] font-medium capitalize",
                           activeTraderContext.trader.status === "active"
-                            ? "secondary"
-                            : "destructive"
-                        }
-                        className="gap-1 text-[10px] capitalize"
+                            ? "text-emerald-700 dark:text-emerald-400"
+                            : "text-rose-700 dark:text-rose-400",
+                        )}
                       >
-                        <ShieldCheck className="h-3 w-3" /> Status: {activeTraderContext.trader.status}
-                      </Badge>
+                        <ShieldCheck className="h-3 w-3" /> {activeTraderContext.trader.status}
+                      </span>
                     ) : null}
                   </div>
 
@@ -2060,7 +2104,7 @@ export function SupportTicketsPage() {
                         </p>
                         <p className="text-[11px] text-muted-foreground">
                           {activeTraderContext.trader.country} · Total PnL{" "}
-                          <span className="font-semibold text-foreground">
+                          <span className="font-semibold tabular-nums text-foreground">
                             {formatCurrency(activeTraderContext.trader.totalPnl, currency)}
                           </span>
                         </p>
@@ -2068,19 +2112,21 @@ export function SupportTicketsPage() {
 
                       {/* Accounts & Drawdown */}
                       <div className="space-y-1.5">
-                        <p className="font-semibold text-muted-foreground">
+                        <p className="font-semibold text-muted-foreground tabular-nums">
                           Accounts ({activeTraderContext.accounts.length})
                         </p>
                         <div className="space-y-1.5">
                           {activeTraderContext.accounts.slice(0, 3).map((acc) => (
                             <div key={acc.id} className="rounded-md border bg-card p-2">
                               <div className="flex items-center justify-between">
-                                <span className="font-mono font-semibold">{acc.login}</span>
-                                <Badge variant="outline" className="text-[10px] capitalize">
+                                <span className="font-mono font-semibold tabular-nums">
+                                  {acc.login}
+                                </span>
+                                <span className="text-[11px] font-medium capitalize text-muted-foreground">
                                   {acc.status}
-                                </Badge>
+                                </span>
                               </div>
-                              <div className="mt-1 flex items-center justify-between text-[11px] text-muted-foreground">
+                              <div className="mt-1 flex items-center justify-between text-[11px] tabular-nums text-muted-foreground">
                                 <span>{formatCurrency(acc.balance, currency)}</span>
                                 <span>
                                   DD:{" "}
@@ -2102,13 +2148,13 @@ export function SupportTicketsPage() {
                       <div className="grid grid-cols-2 gap-2">
                         <div className="rounded-md border bg-card p-2">
                           <p className="text-[10px] text-muted-foreground">Payouts</p>
-                          <p className="text-sm font-semibold">
+                          <p className="text-sm font-semibold tabular-nums">
                             {activeTraderContext.payouts.length}
                           </p>
                         </div>
                         <div className="rounded-md border bg-card p-2">
                           <p className="text-[10px] text-muted-foreground">Appeals</p>
-                          <p className="text-sm font-semibold">
+                          <p className="text-sm font-semibold tabular-nums">
                             {activeTraderContext.appeals.length}
                           </p>
                         </div>
@@ -2116,7 +2162,7 @@ export function SupportTicketsPage() {
 
                       {/* 1-Click Contextual Operator Actions */}
                       <div className="space-y-1.5 pt-1">
-                        <p className="font-semibold text-muted-foreground">1-Click Desk Actions</p>
+                        <p className="font-semibold text-muted-foreground">Desk Actions</p>
                         <Button
                           type="button"
                           size="sm"
@@ -2127,49 +2173,53 @@ export function SupportTicketsPage() {
                             setAppealDialogTicket(activeTicket);
                           }}
                         >
-                          <AlertCircle className="mr-1.5 h-3.5 w-3.5" /> Escalate to Breach Appeal
+                          <AlertCircle className="mr-1.5 h-3.5 w-3.5" /> Escalate to Risk Desk (Appeal)
                         </Button>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          className="h-8 w-full justify-start text-xs"
-                          onClick={() => {
-                            const accId = activeTraderContext.accounts[0]?.id;
-                            setActiveTicketId(null);
-                            navigate("account-configuration", accId ? { id: accId } : {});
-                          }}
-                        >
-                          <Sliders className="mr-1.5 h-3.5 w-3.5" /> Open Account Intervention Drawer
-                        </Button>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          className="h-8 w-full justify-start text-xs"
-                          onClick={() => {
-                            const code = `CARE15-${activeTicket.id.replace(/\W/g, "").slice(-3)}`;
-                            upsertSharedPromoCoupon({
-                              code,
-                              discountPct: 15,
-                              source: "recovery",
-                              description: `Support care coupon issued for ${activeTicket.traderName} (${activeTicket.id})`,
-                              active: true,
-                              maxRedemptions: 1,
-                            });
-                            setReplyDraft(
-                              (prev) =>
-                                `${prev ? `${prev}\n\n` : ""}As a courtesy, we have activated promo code ${code} (15% off) on your account — ready to apply at checkout.`,
-                            );
-                            toast({
-                              title: `Recovery Coupon ${code} Issued`,
-                              description:
-                                "Synced live to Trader Checkout & appended to reply draft.",
-                            });
-                          }}
-                        >
-                          <Gift className="mr-1.5 h-3.5 w-3.5" /> Issue Recovery Coupon (15%)
-                        </Button>
+                        {canInterveneAccount ? (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            className="h-8 w-full justify-start text-xs"
+                            onClick={() => {
+                              const accId = activeTraderContext.accounts[0]?.id;
+                              setActiveTicketId(null);
+                              navigate("account-configuration", accId ? { id: accId } : {});
+                            }}
+                          >
+                            <Sliders className="mr-1.5 h-3.5 w-3.5" /> Open Account Intervention Drawer
+                          </Button>
+                        ) : null}
+                        {canIssueCoupon ? (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            className="h-8 w-full justify-start text-xs"
+                            onClick={() => {
+                              const code = `CARE15-${activeTicket.id.replace(/\W/g, "").slice(-3)}`;
+                              upsertSharedPromoCoupon({
+                                code,
+                                discountPct: 15,
+                                source: "recovery",
+                                description: `Support care coupon issued for ${activeTicket.traderName} (${activeTicket.id})`,
+                                active: true,
+                                maxRedemptions: 1,
+                              });
+                              setReplyDraft(
+                                (prev) =>
+                                  `${prev ? `${prev}\n\n` : ""}As a courtesy, we have activated promo code ${code} (15% off) on your account — ready to apply at checkout.`,
+                              );
+                              toast({
+                                title: `Recovery Coupon ${code} Issued`,
+                                description:
+                                  "Synced live to Trader Checkout & appended to reply draft.",
+                              });
+                            }}
+                          >
+                            <Gift className="mr-1.5 h-3.5 w-3.5" /> Issue Recovery Coupon (15%)
+                          </Button>
+                        ) : null}
                         <Button
                           type="button"
                           size="sm"
@@ -2182,26 +2232,11 @@ export function SupportTicketsPage() {
                               reason: `Support ticket ${activeTicket.id}: ${activeTicket.subject}`,
                               durationMinutes: 15,
                             });
-                            const url = buildCrossAppHandoffUrl(getTraderPortalBaseUrl(), {
-                              source: "prop-admin",
-                              tenantId: tenant.id,
-                              tenantName: tenant.name,
-                              traderId: activeTraderContext.trader.id,
-                              traderName: activeTraderContext.trader.name,
-                              traderEmail: activeTraderContext.trader.email,
-                              actorName: agentName,
-                              actorRole: user?.roles?.[0] ?? "support",
-                              reason: `Support ticket ${activeTicket.id}`,
-                              readOnly: true,
-                              returnUrl:
-                                typeof window !== "undefined" ? window.location.href : undefined,
-                            });
-                            if (typeof window !== "undefined") {
-                              window.open(url, "_blank", "noopener,noreferrer");
-                            }
+                            setActiveTicketId(null);
+                            navigate("trader-shadow-view", { id: activeTraderContext.trader.id });
                             toast({
-                              title: "View-As Trader Portal Opened",
-                              description: `Inspecting ${activeTraderContext.trader.name} in read-only support mode.`,
+                              title: "Read-only Trader View opened",
+                              description: `Inspecting ${activeTraderContext.trader.name} in audited support mode.`,
                             });
                           }}
                         >

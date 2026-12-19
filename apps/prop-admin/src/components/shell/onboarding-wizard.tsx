@@ -14,8 +14,9 @@
  * Settings. Skipped tenants won't see it again.
  */
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { usePlatform } from "@/lib/platform/platform-context";
+import { hasPermission } from "@/lib/platform/permission-engine";
 import {
   Dialog,
   DialogContent,
@@ -24,7 +25,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { moduleRegistry } from "@/lib/platform/module-registry";
 import {
   Check,
@@ -47,12 +47,19 @@ import {
 
 const ONBOARDED_KEY = "pfaas:onboarded";
 
+interface PendingInvite {
+  email: string;
+  roleId: string;
+  roleName: string;
+}
+
 interface WizardState {
   step: number;
   selectedModules: Set<string>;
   primaryColor: string;
-  invitedEmails: string[];
+  invitedMembers: PendingInvite[];
   emailInput: string;
+  selectedRoleId: string;
 }
 
 const STEPS = [
@@ -72,34 +79,56 @@ const COLOR_PRESETS = [
   { name: "Slate Green", value: "#5a7060", accent: "#705c30" },
 ];
 
+function getAssignableRoles() {
+  const snapshot = getTeamRolesStoreSnapshot();
+  return snapshot.roles;
+}
+
+function getDefaultInviteRoleId() {
+  const roles = getAssignableRoles();
+  return (
+    roles.find((r) => r.roleType === "risk-manager" || r.roleType === "operator" || r.roleType === "sub-admin")?.id ??
+    roles[0]?.id ??
+    "role-operator"
+  );
+}
+
 export function OnboardingWizard() {
-  const { runtime, tenant, setTenant, availableTenants } = usePlatform();
+  const { runtime, tenant, setTenant } = usePlatform();
+  const canManageSettings = hasPermission(runtime.user, "settings.manage");
   const [open, setOpen] = useState(false);
-  const [state, setState] = useState<WizardState>({
+
+  const buildInitialState = useCallback((): WizardState => ({
     step: 0,
     // Seed from the tenant's currently-enabled modules so an existing
-    // tenant re-running onboarding (e.g. after a settings reset) starts
-    // with the modules they already have, not the 4-module default seed.
-    // Settings is intentionally excluded from the wizard toggle list
-    // (see `allModules` filter) so it won't appear here either way.
+    // tenant re-running onboarding starts with the modules they already have.
+    // Settings is intentionally excluded from the toggle list so it stays protected.
     selectedModules: new Set(
       tenant.enabledModules?.filter((id) => id !== "settings") ?? ["trading", "challenges", "risk", "payouts"],
     ),
     primaryColor: tenant.branding.primaryColor,
-    invitedEmails: [],
+    invitedMembers: [],
     emailInput: "",
-  });
+    selectedRoleId: getDefaultInviteRoleId(),
+  }), [tenant]);
+
+  const [state, setState] = useState<WizardState>(buildInitialState);
 
   // Expose an explicit trigger for Help / Settings without auto-popping on arrival.
+  // Only Firm Admins with `settings.manage` can open the tenant setup wizard.
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const handleOpen = () => setOpen(true);
+    const handleOpen = () => {
+      if (!canManageSettings) return;
+      setState(buildInitialState());
+      setOpen(true);
+    };
     (window as unknown as { __openOnboardingWizard?: () => void }).__openOnboardingWizard = handleOpen;
     window.addEventListener("pfaas:open-onboarding", handleOpen);
     return () => {
       window.removeEventListener("pfaas:open-onboarding", handleOpen);
     };
-  }, []);
+  }, [canManageSettings, buildInitialState]);
 
   const skipOnboarding = () => {
     if (typeof window !== "undefined") {
@@ -109,6 +138,10 @@ export function OnboardingWizard() {
   };
 
   const completeOnboarding = () => {
+    if (!canManageSettings) {
+      setOpen(false);
+      return;
+    }
     // Apply module selection to tenant. Settings is a protected core module
     // (the wizard list intentionally excludes it) — always keep it enabled,
     // otherwise completing setup locks the admin out of Settings entirely.
@@ -124,26 +157,22 @@ export function OnboardingWizard() {
       },
     };
     setTenant(updated);
-    // Persist Step 4 team invites directly into team-roles-store
-    if (state.invitedEmails.length > 0) {
+    // Persist Step 4 team invites directly into team-roles-store with each member's chosen role
+    if (state.invitedMembers.length > 0) {
       const snapshot = getTeamRolesStoreSnapshot();
-      const defaultRoleId =
-        snapshot.roles.find((r) => r.roleType === "operator" || r.roleType === "sub-admin")?.id ??
-        snapshot.roles[0]?.id ??
-        "role-operator";
-      for (const email of state.invitedEmails) {
+      for (const invite of state.invitedMembers) {
         const exists = snapshot.staff.some(
-          (s) => s.email.toLowerCase() === email.toLowerCase(),
+          (s) => s.email.toLowerCase() === invite.email.toLowerCase(),
         );
         if (!exists) {
-          const localPart = email.split("@")[0] ?? "Operator";
+          const localPart = invite.email.split("@")[0] ?? "Operator";
           const displayName = localPart
             .replace(/[._-]+/g, " ")
             .replace(/\b\w/g, (ch) => ch.toUpperCase());
           inviteStaffMember({
             name: displayName,
-            email,
-            roleId: defaultRoleId,
+            email: invite.email,
+            roleId: invite.roleId,
             tenantAccess: tenant.name,
             tenantId: tenant.id,
           });
@@ -155,10 +184,10 @@ export function OnboardingWizard() {
     }
     setOpen(false);
     toast({
-      title: "Setup complete!",
+      title: "Setup complete",
       description: `Welcome to ${tenant.branding.name}.${
-        state.invitedEmails.length > 0
-          ? ` Sent ${state.invitedEmails.length} staff invite(s) to Team & Roles.`
+        state.invitedMembers.length > 0
+          ? ` Sent ${state.invitedMembers.length} staff invite${state.invitedMembers.length === 1 ? "" : "s"} to Team & Roles.`
           : " Your dashboard is ready."
       }`,
     });
@@ -176,23 +205,37 @@ export function OnboardingWizard() {
     });
   };
 
+  const assignableRoles = getAssignableRoles();
+
   const addEmail = () => {
-    const email = state.emailInput.trim();
-    // Round 4: replace the weak `!email.includes("@")` check with the
-    // same strict regex used in add-account-page so "foo@", "@bar" and
-    // other malformed inputs are rejected.
+    const email = state.emailInput.trim().toLowerCase();
     const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!email || !EMAIL_RE.test(email)) return;
-    setState((s) => ({ ...s, invitedEmails: [...s.invitedEmails, email], emailInput: "" }));
+    if (state.invitedMembers.some((m) => m.email.toLowerCase() === email)) return;
+    const role = assignableRoles.find((r) => r.id === state.selectedRoleId) ?? assignableRoles[0];
+    setState((s) => ({
+      ...s,
+      invitedMembers: [
+        ...s.invitedMembers,
+        {
+          email,
+          roleId: role?.id ?? s.selectedRoleId,
+          roleName: role?.name ?? "Operator",
+        },
+      ],
+      emailInput: "",
+    }));
   };
 
   const removeEmail = (email: string) => {
-    setState((s) => ({ ...s, invitedEmails: s.invitedEmails.filter((e) => e !== email) }));
+    setState((s) => ({ ...s, invitedMembers: s.invitedMembers.filter((m) => m.email !== email) }));
   };
 
   const allModules = moduleRegistry.getAll().filter(
     (m) => m.manifest.supportedApplications?.includes(tenant.application) && m.manifest.id !== "settings"
   );
+
+  if (!canManageSettings) return null;
 
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!o) skipOnboarding(); }}>
@@ -204,11 +247,11 @@ export function OnboardingWizard() {
               <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
                 <Sparkles className="h-4 w-4" />
               </div>
-              <DialogTitle className="text-base">Tenant Setup Wizard</DialogTitle>
+              <DialogTitle className="text-base">Firm Setup Wizard</DialogTitle>
             </div>
           </div>
           <DialogDescription>
-            Let's get {tenant.branding.name} configured in a few quick steps.
+            Configure {tenant.branding.name} modules, branding, and specialist team roles.
           </DialogDescription>
         </DialogHeader>
 
@@ -248,15 +291,14 @@ export function OnboardingWizard() {
                 <div className="mx-auto mb-3 flex h-16 w-16 items-center justify-center rounded-2xl text-2xl font-bold text-white shadow-lg" style={{ background: tenant.branding.primaryColor }}>
                   {tenant.branding.initials}
                 </div>
-                <h3 className="text-lg font-semibold">Welcome to {tenant.branding.name}!</h3>
+                <h3 className="text-lg font-semibold">Welcome to {tenant.branding.name}</h3>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  Your prop firm dashboard is almost ready. This wizard will guide you through
-                  selecting modules, branding, and inviting your team.
+                  Review your firm profile, enable active modules, customize colors, and invite desk leads with clear role scopes.
                 </p>
               </div>
               <div className="grid grid-cols-2 gap-3 rounded-lg border bg-muted/20 p-4 text-sm">
                 <div>
-                  <p className="text-xs text-muted-foreground">Tenant</p>
+                  <p className="text-xs text-muted-foreground">Firm</p>
                   <p className="font-medium">{tenant.branding.name}</p>
                 </div>
                 <div>
@@ -273,7 +315,7 @@ export function OnboardingWizard() {
                 </div>
               </div>
               <p className="text-center text-xs text-muted-foreground">
-                Takes ~2 minutes · You can change everything later in Settings
+                Takes ~2 minutes · You can update any setting later in Firm Settings
               </p>
             </div>
           ) : null}
@@ -281,8 +323,8 @@ export function OnboardingWizard() {
           {state.step === 1 ? (
             <div className="space-y-3">
               <div>
-                <h3 className="text-sm font-semibold">Select your modules</h3>
-                <p className="text-xs text-muted-foreground">Choose which modules to enable. You can change this anytime in Settings.</p>
+                <h3 className="text-sm font-semibold">Select active modules</h3>
+                <p className="text-xs text-muted-foreground">Choose which workspaces are active for your firm. Firm Settings always stays enabled.</p>
               </div>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {allModules.map((m) => {
@@ -291,6 +333,7 @@ export function OnboardingWizard() {
                   return (
                     <button
                       key={m.manifest.id}
+                      type="button"
                       onClick={() => toggleModule(m.manifest.id)}
                       className={cn(
                         "flex items-start gap-2.5 rounded-lg border p-3 text-left transition-all hover:shadow-sm",
@@ -301,9 +344,11 @@ export function OnboardingWizard() {
                         {Icon ? <Icon className="h-4 w-4" /> : null}
                       </div>
                       <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex items-baseline gap-1.5">
                           <span className="truncate text-sm font-medium">{m.manifest.name}</span>
-                          {m.manifest.optional ? <Badge variant="outline" className="text-[8px]">optional</Badge> : <Badge variant="secondary" className="text-[8px]">core</Badge>}
+                          <span className="shrink-0 text-[10px] text-muted-foreground">
+                            · {m.manifest.optional ? "Optional" : "Core"}
+                          </span>
                         </div>
                         <p className="truncate text-[11px] text-muted-foreground">{m.manifest.description}</p>
                       </div>
@@ -314,7 +359,7 @@ export function OnboardingWizard() {
                   );
                 })}
               </div>
-              <p className="text-xs text-muted-foreground">{state.selectedModules.size} modules selected</p>
+              <p className="text-xs text-muted-foreground tabular-nums">{state.selectedModules.size} modules selected</p>
             </div>
           ) : null}
 
@@ -322,12 +367,13 @@ export function OnboardingWizard() {
             <div className="space-y-4">
               <div>
                 <h3 className="text-sm font-semibold">Choose your brand colors</h3>
-                <p className="text-xs text-muted-foreground">This customizes the primary color across your dashboard.</p>
+                <p className="text-xs text-muted-foreground">This customizes the primary color across your firm admin workspace.</p>
               </div>
               <div className="grid grid-cols-3 gap-3 sm:grid-cols-6">
                 {COLOR_PRESETS.map((c) => (
                   <button
                     key={c.value}
+                    type="button"
                     onClick={() => setState((s) => ({ ...s, primaryColor: c.value }))}
                     className={cn(
                       "flex flex-col items-center gap-1.5 rounded-lg border p-3 transition-all hover:shadow-sm",
@@ -350,7 +396,7 @@ export function OnboardingWizard() {
                     <p className="text-sm font-semibold" style={{ color: state.primaryColor }}>{tenant.branding.name}</p>
                     <p className="text-xs text-muted-foreground">{tenant.branding.tagline}</p>
                   </div>
-                  <Button size="sm" className="ml-auto text-white" style={{ background: state.primaryColor }}>Brand button</Button>
+                  <Button size="sm" className="ml-auto whitespace-nowrap text-white" style={{ background: state.primaryColor }}>Brand button</Button>
                 </div>
               </div>
             </div>
@@ -360,9 +406,9 @@ export function OnboardingWizard() {
             <div className="space-y-3">
               <div>
                 <h3 className="text-sm font-semibold">Invite your team</h3>
-                <p className="text-xs text-muted-foreground">Add team members who will have access to this dashboard.</p>
+                <p className="text-xs text-muted-foreground">Assign each colleague a scoped role so they only see the desks they need.</p>
               </div>
-              <div className="flex gap-2">
+              <div className="flex flex-col gap-2 sm:flex-row">
                 <input
                   type="email"
                   value={state.emailInput}
@@ -371,25 +417,44 @@ export function OnboardingWizard() {
                   placeholder="colleague@company.com"
                   className="flex h-9 flex-1 rounded-md border border-input bg-background px-3 text-sm"
                 />
-                <Button size="sm" onClick={addEmail} disabled={!state.emailInput.includes("@")}>Invite</Button>
+                <select
+                  aria-label="Assign role"
+                  value={state.selectedRoleId}
+                  onChange={(e) => setState((s) => ({ ...s, selectedRoleId: e.target.value }))}
+                  className="h-9 rounded-md border border-input bg-background px-2.5 text-sm sm:w-44"
+                >
+                  {assignableRoles.map((role) => (
+                    <option key={role.id} value={role.id}>
+                      {role.name}
+                    </option>
+                  ))}
+                </select>
+                <Button size="sm" className="whitespace-nowrap" onClick={addEmail} disabled={!state.emailInput.includes("@")}>
+                  Add invite
+                </Button>
               </div>
-              {state.invitedEmails.length > 0 ? (
+              {state.invitedMembers.length > 0 ? (
                 <div className="space-y-1.5">
-                  {state.invitedEmails.map((email) => (
-                    <div key={email} className="flex items-center gap-2 rounded-md border bg-muted/20 px-3 py-1.5">
-                      <div className="flex h-6 w-6 items-center justify-center rounded-full bg-primary/10 text-[10px] font-bold text-primary">
-                        {email[0]?.toUpperCase()}
+                  {state.invitedMembers.map((member) => (
+                    <div key={member.email} className="flex items-center gap-2 rounded-md border bg-muted/20 px-3 py-1.5">
+                      <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary/10 text-[10px] font-bold text-primary">
+                        {member.email[0]?.toUpperCase()}
                       </div>
-                      <span className="flex-1 truncate text-xs">{email}</span>
-                      <Badge variant="outline" className="text-[9px]">Invited</Badge>
-                      <button onClick={() => removeEmail(email)} className="text-muted-foreground hover:text-destructive" aria-label={`Remove ${email}`}>
-                        <X className="h-3 w-3" />
+                      <span className="flex-1 truncate text-xs font-medium">{member.email}</span>
+                      <span className="shrink-0 text-[11px] text-muted-foreground">{member.roleName}</span>
+                      <button
+                        type="button"
+                        onClick={() => removeEmail(member.email)}
+                        className="text-muted-foreground hover:text-destructive"
+                        aria-label={`Remove ${member.email}`}
+                      >
+                        <X className="h-3.5 w-3.5" />
                       </button>
                     </div>
                   ))}
                 </div>
               ) : (
-                <p className="text-xs text-muted-foreground/70">You can skip this step and invite users later.</p>
+                <p className="text-xs text-muted-foreground">You can skip this step and invite specialists anytime from Team &amp; Roles.</p>
               )}
             </div>
           ) : null}
@@ -400,13 +465,13 @@ export function OnboardingWizard() {
                 <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100 dark:bg-emerald-950">
                   <CheckCircle2 className="h-7 w-7 text-emerald-600 dark:text-emerald-400" />
                 </div>
-                <h3 className="text-lg font-semibold">Ready to go!</h3>
-                <p className="mt-1 text-sm text-muted-foreground">Here's a summary of your setup:</p>
+                <h3 className="text-lg font-semibold">Ready to apply</h3>
+                <p className="mt-1 text-sm text-muted-foreground">Review your firm workspace setup:</p>
               </div>
               <div className="space-y-2 rounded-lg border bg-muted/20 p-4 text-sm">
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Modules enabled</span>
-                  <span className="font-medium">{state.selectedModules.size} modules</span>
+                  <span className="font-medium tabular-nums">{state.selectedModules.size} modules</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Primary color</span>
@@ -417,11 +482,13 @@ export function OnboardingWizard() {
                 </div>
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Team invites</span>
-                  <span className="font-medium">{state.invitedEmails.length} user{state.invitedEmails.length !== 1 ? "s" : ""}</span>
+                  <span className="font-medium tabular-nums">
+                    {state.invitedMembers.length} member{state.invitedMembers.length !== 1 ? "s" : ""}
+                  </span>
                 </div>
               </div>
               <p className="text-center text-xs text-muted-foreground">
-                You can change all of these anytime in Settings.
+                You can update any of these anytime in Firm Settings or Team &amp; Roles.
               </p>
             </div>
           ) : null}
@@ -429,21 +496,21 @@ export function OnboardingWizard() {
 
         {/* Footer navigation */}
         <div className="flex items-center justify-between border-t pt-4">
-          <Button variant="ghost" size="sm" onClick={skipOnboarding}>
+          <Button variant="ghost" size="sm" className="whitespace-nowrap" onClick={skipOnboarding}>
             Skip setup
           </Button>
           <div className="flex gap-2">
             {state.step > 0 ? (
-              <Button variant="outline" size="sm" onClick={prevStep} className="gap-1">
+              <Button variant="outline" size="sm" onClick={prevStep} className="gap-1 whitespace-nowrap">
                 <ChevronLeft className="h-4 w-4" /> Back
               </Button>
             ) : null}
             {state.step < STEPS.length - 1 ? (
-              <Button size="sm" onClick={nextStep} className="gap-1">
+              <Button size="sm" onClick={nextStep} className="gap-1 whitespace-nowrap">
                 Continue <ChevronRight className="h-4 w-4" />
               </Button>
             ) : (
-              <Button size="sm" onClick={completeOnboarding} className="gap-1.5">
+              <Button size="sm" onClick={completeOnboarding} className="gap-1.5 whitespace-nowrap">
                 <Check className="h-4 w-4" /> Complete setup
               </Button>
             )}

@@ -26,6 +26,7 @@ import { useNavBadges } from "@/lib/platform/nav-badges";
 import {
   filterSidebarNavForRole,
   getPropRoleWorkspaceProfile,
+  groupSidebarNavItems,
   resolvePropRoleId,
 } from "@/lib/platform/prop-role-workspace";
 import { makeTermResolver, plural, resolveTermsInString, type TermKey } from "@/lib/platform/terminology";
@@ -34,7 +35,6 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { Badge } from "@/components/ui/badge";
 import { formatRoleLabel } from "./topbar-helpers";
 import { openPropRoleGuide } from "./role-guide-sheet";
 
@@ -85,6 +85,9 @@ export function Sidebar() {
     [filteredRaw],
   );
 
+  const groupedItems = useMemo(() => groupSidebarNavItems(items), [items]);
+  const showOperationalGroups = !query.trim() && groupedItems.length > 1;
+
   const hiddenByFocusCount =
     roleId === "prop-admin" && focusedMode && !query.trim()
       ? Math.max(0, allItems.length - items.length)
@@ -118,7 +121,7 @@ export function Sidebar() {
         >
           <LayoutDashboard className="h-4 w-4" />
         </Button>
-        {allItems.map((item, idx) => {
+        {items.map((item, idx) => {
           const Icon = item.icon;
           const active =
             router.view === item.effectiveHref?.split("?")[0] ||
@@ -257,10 +260,30 @@ export function Sidebar() {
             <li className="px-2.5 py-6 text-center text-xs text-muted-foreground">
               No menu items match &ldquo;{query}&rdquo;.
             </li>
+          ) : showOperationalGroups ? (
+            groupedItems.map((group) => (
+              <li key={group.id} className="pt-2.5 first:pt-1.5">
+                <p className="mb-1 select-none px-2.5 text-[11px] font-medium text-muted-foreground/75">
+                  {group.label}
+                </p>
+                <ul className="space-y-0.5">
+                  {group.items.map((item, idx) => (
+                    <SidebarItem
+                      key={`${roleId}-${item.id}-${idx}`}
+                      item={item}
+                      t={t}
+                      tenant={tenant}
+                      forceOpen={false}
+                      defaultOpen={roleProfile.defaultExpandedNavIds.includes(item.id)}
+                    />
+                  ))}
+                </ul>
+              </li>
+            ))
           ) : (
             items.map((item, idx) => (
               <SidebarItem
-                key={`${item.id}-${idx}`}
+                key={`${roleId}-${item.id}-${idx}`}
                 item={item}
                 t={t}
                 tenant={tenant}
@@ -405,13 +428,13 @@ function SidebarItem({
                   : item.label}
               </span>
               {!isExpanded && childBadgeTotal > 0 ? (
-                <Badge variant="secondary" className="h-4 px-1.5 text-[10px] tabular-nums">
+                <span className="font-mono text-[11px] font-medium tabular-nums text-muted-foreground">
                   {childBadgeTotal}
-                </Badge>
+                </span>
               ) : item.badge ? (
-                <Badge variant="secondary" className="h-4 px-1.5 text-[10px] tabular-nums">
+                <span className="font-mono text-[11px] font-medium tabular-nums text-muted-foreground">
                   {item.badge}
-                </Badge>
+                </span>
               ) : null}
               <ChevronRight
                 className={cn(
@@ -464,9 +487,9 @@ function SidebarItem({
                         {resolveTermsInString(c.label, tenant)}
                       </span>
                       {cBadge ? (
-                        <Badge variant="secondary" className="h-4 px-1.5 text-[10px] tabular-nums">
+                        <span className="font-mono text-[11px] font-medium tabular-nums text-muted-foreground">
                           {cBadge}
-                        </Badge>
+                        </span>
                       ) : null}
                     </button>
                   </li>
@@ -508,12 +531,14 @@ function SidebarItem({
           {item.termKey ? t(item.termKey) : item.label}
         </span>
         {dynBadge(item.effectiveHref) ?? item.badge ? (
-          <Badge
-            variant={active ? "secondary" : "outline"}
-            className="h-4 px-1.5 text-[10px] tabular-nums"
+          <span
+            className={cn(
+              "font-mono text-[11px] font-medium tabular-nums",
+              active ? "text-sidebar-primary-foreground/85" : "text-muted-foreground",
+            )}
           >
             {dynBadge(item.effectiveHref) ?? item.badge}
-          </Badge>
+          </span>
         ) : null}
       </button>
     </li>

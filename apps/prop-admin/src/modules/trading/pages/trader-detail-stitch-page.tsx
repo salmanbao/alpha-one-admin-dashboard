@@ -295,7 +295,7 @@ export function TraderDetailStitchPage() {
               variant="surface"
               icon="swap_horiz"
               disabled={!hasPermission(user, "impersonation.start")}
-              title={hasPermission(user, "impersonation.start") ? undefined : "Requires impersonation.start"}
+              title={hasPermission(user, "impersonation.start") ? undefined : "Requires Trader View-As access"}
               onClick={() => setImpersonateOpen(true)}
             >
               Impersonate
@@ -1064,7 +1064,7 @@ function ImpersonateSheet({
               canBegin
                 ? "Opens Trader Portal in a new tab in read-only View-As mode"
                 : !allowed
-                  ? "Requires impersonation.start"
+                  ? "Requires Trader View-As access"
                   : "Acknowledge audit logging and provide a reason"
             }
             onClick={launchTraderPortal}
@@ -1080,7 +1080,7 @@ function ImpersonateSheet({
               canBegin
                 ? undefined
                 : !allowed
-                  ? "Requires impersonation.start"
+                  ? "Requires Trader View-As access"
                   : "Acknowledge audit logging and provide a reason"
             }
             onClick={() => {

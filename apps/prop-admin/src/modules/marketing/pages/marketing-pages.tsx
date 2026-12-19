@@ -9,7 +9,6 @@
  */
 
 import { usePlatform } from "@/lib/platform/platform-context";
-import { makeTermResolver } from "@/lib/platform/terminology";
 import { getTenantCampaigns, type MarketingCampaign } from "@/lib/platform/mock-data";
 import { exportToCsv } from "@/lib/platform/export-utils";
 import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
@@ -18,7 +17,6 @@ import { formatCurrency, formatCompact, campaignStatusTone, StatusBadge } from "
 import { BarSeries, DonutSeries } from "@/components/platform/charts";
 import { Megaphone, DollarSign, Eye, Target, TrendingUp, LayoutList, Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { toast } from "@/hooks/use-toast";
 
 const CHANNEL_COLORS: Record<string, string> = {
   email: "#b45309",
@@ -28,9 +26,20 @@ const CHANNEL_COLORS: Record<string, string> = {
   affiliate: "#0f766e",
 };
 
+const CHANNEL_LABELS: Record<string, string> = {
+  email: "Email",
+  social: "Social",
+  "paid-ads": "Paid Ads",
+  content: "Content",
+  affiliate: "Affiliate",
+};
+
+function formatChannelLabel(channel: string): string {
+  return CHANNEL_LABELS[channel] ?? channel.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
 export function MarketingOverviewPage() {
-  const { runtime, tenant } = usePlatform();
-  const term = makeTermResolver(tenant);
+  const { runtime, navigate } = usePlatform();
   const tid = runtime.tenant?.id ?? "platform";
   const currency = runtime.tenant?.currency ?? "USD";
   const campaigns = getTenantCampaigns(tid);
@@ -45,10 +54,10 @@ export function MarketingOverviewPage() {
   for (const c of campaigns) {
     byChannel.set(c.channel, (byChannel.get(c.channel) ?? 0) + c.spend);
   }
-  const channelData = Array.from(byChannel.entries()).map(([label, value]) => ({
-    label,
+  const channelData = Array.from(byChannel.entries()).map(([channel, value]) => ({
+    label: formatChannelLabel(channel),
     value,
-    color: CHANNEL_COLORS[label] ?? "#64748b",
+    color: CHANNEL_COLORS[channel] ?? "#64748b",
   }));
 
   const perfData = campaigns.slice(0, 6).map((c) => ({ name: c.name, revenue: c.revenue }));
@@ -58,7 +67,7 @@ export function MarketingOverviewPage() {
       campaigns,
       [
         { key: "name", header: "Campaign", value: (c) => c.name },
-        { key: "channel", header: "Channel", value: (c) => c.channel },
+        { key: "channel", header: "Channel", value: (c) => formatChannelLabel(c.channel) },
         { key: "status", header: "Status", value: (c) => c.status },
         { key: "budget", header: "Budget", value: (c) => c.budget },
         { key: "spend", header: "Spend", value: (c) => c.spend },
@@ -75,17 +84,44 @@ export function MarketingOverviewPage() {
   return (
     <Page>
       <PageHeader
-        title="Marketing"
-        description={`Campaigns, spend, and channel performance for this ${term("account").toLowerCase()} tenant.`}
+        title="Marketing Overview"
+        description="Track active campaigns, acquisition spend, conversions, and channel ROI."
         icon={Megaphone}
         actions={
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={handleExport}
-          >
-            <Download className="mr-1 h-4 w-4" /> Export
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              className="whitespace-nowrap"
+              onClick={() => navigate("marketing-dashboard")}
+            >
+              Weekly Dashboard
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              className="whitespace-nowrap"
+              onClick={() => navigate("marketing-campaigns")}
+            >
+              Campaigns
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              className="whitespace-nowrap"
+              onClick={() => navigate("social-proof-publisher")}
+            >
+              Social Proof
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              className="whitespace-nowrap"
+              onClick={handleExport}
+            >
+              <Download className="mr-1 h-4 w-4" /> Export CSV
+            </Button>
+          </div>
         }
       />
       <PageContent>
@@ -112,8 +148,7 @@ export function MarketingOverviewPage() {
 }
 
 export function MarketingCampaignsPage() {
-  const { runtime, tenant } = usePlatform();
-  const term = makeTermResolver(tenant);
+  const { runtime, navigate } = usePlatform();
   const tid = runtime.tenant?.id ?? "platform";
   const currency = runtime.tenant?.currency ?? "USD";
   const campaigns = getTenantCampaigns(tid);
@@ -123,7 +158,7 @@ export function MarketingCampaignsPage() {
     {
       key: "channel",
       header: "Channel",
-      cell: (c) => <span className="capitalize">{c.channel}</span>,
+      cell: (c) => <span>{formatChannelLabel(c.channel)}</span>,
       sortValue: (c) => c.channel,
     },
     {
@@ -132,18 +167,18 @@ export function MarketingCampaignsPage() {
       cell: (c) => <StatusBadge tone={campaignStatusTone(c.status)}>{c.status}</StatusBadge>,
       sortValue: (c) => c.status,
     },
-    { key: "budget", header: "Budget", cell: (c) => formatCurrency(c.budget, currency), sortValue: (c) => c.budget },
-    { key: "spend", header: "Spend", cell: (c) => formatCurrency(c.spend, currency), sortValue: (c) => c.spend },
-    { key: "impressions", header: "Impr.", cell: (c) => formatCompact(c.impressions), sortValue: (c) => c.impressions },
-    { key: "clicks", header: "Clicks", cell: (c) => formatCompact(c.clicks), sortValue: (c) => c.clicks },
-    { key: "conversions", header: "Conv.", cell: (c) => c.conversions, sortValue: (c) => c.conversions },
-    { key: "revenue", header: "Revenue", cell: (c) => <span className="font-semibold">{formatCurrency(c.revenue, currency)}</span>, sortValue: (c) => c.revenue },
+    { key: "budget", header: "Budget", cell: (c) => <span className="tabular-nums">{formatCurrency(c.budget, currency)}</span>, sortValue: (c) => c.budget },
+    { key: "spend", header: "Spend", cell: (c) => <span className="tabular-nums">{formatCurrency(c.spend, currency)}</span>, sortValue: (c) => c.spend },
+    { key: "impressions", header: "Impr.", cell: (c) => <span className="tabular-nums">{formatCompact(c.impressions)}</span>, sortValue: (c) => c.impressions },
+    { key: "clicks", header: "Clicks", cell: (c) => <span className="tabular-nums">{formatCompact(c.clicks)}</span>, sortValue: (c) => c.clicks },
+    { key: "conversions", header: "Conv.", cell: (c) => <span className="tabular-nums">{c.conversions}</span>, sortValue: (c) => c.conversions },
+    { key: "revenue", header: "Revenue", cell: (c) => <span className="font-semibold tabular-nums">{formatCurrency(c.revenue, currency)}</span>, sortValue: (c) => c.revenue },
     {
       key: "roi",
       header: "ROI",
       cell: (c) => {
         const r = c.spend > 0 ? Math.round(((c.revenue - c.spend) / c.spend) * 100) : 0;
-        return <span className={r >= 0 ? "text-emerald-600" : "text-rose-600"}>{r}%</span>;
+        return <span className={`font-medium tabular-nums ${r >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}`}>{r}%</span>;
       },
       sortValue: (c) => (c.spend > 0 ? Math.round(((c.revenue - c.spend) / c.spend) * 100) : 0),
     },
@@ -151,15 +186,29 @@ export function MarketingCampaignsPage() {
 
   return (
     <Page>
-      <PageHeader title="Campaigns" description={`All marketing campaigns for this ${term("account").toLowerCase()} tenant.`} icon={LayoutList} />
+      <PageHeader
+        title="Campaigns"
+        description="Compare campaign budgets, ad spend, conversions, and return on investment."
+        icon={LayoutList}
+        actions={
+          <Button
+            size="sm"
+            variant="outline"
+            className="whitespace-nowrap"
+            onClick={() => navigate("marketing-performance")}
+          >
+            Channel Performance
+          </Button>
+        }
+      />
       <PageContent>
         <div className="rounded-lg border bg-card p-4">
-          <p className="mb-3 text-sm font-medium">Campaigns ({campaigns.length})</p>
+          <p className="mb-3 text-sm font-medium tabular-nums">Campaigns ({campaigns.length})</p>
           <DataTable
             columns={columns}
             data={campaigns}
             rowKey={(c) => c.id}
-            searchableText={(c) => `${c.name} ${c.channel} ${c.status}`}
+            searchableText={(c) => `${c.name} ${formatChannelLabel(c.channel)} ${c.status}`}
             searchPlaceholder="Search campaigns…"
             emptyTitle="No campaigns yet"
             emptyDescription="Create your first campaign to start tracking marketing performance."
@@ -171,8 +220,7 @@ export function MarketingCampaignsPage() {
 }
 
 export function MarketingPerformancePage() {
-  const { runtime, tenant } = usePlatform();
-  const term = makeTermResolver(tenant);
+  const { runtime } = usePlatform();
   const tid = runtime.tenant?.id ?? "platform";
   const currency = runtime.tenant?.currency ?? "USD";
   const campaigns = getTenantCampaigns(tid);
@@ -180,22 +228,26 @@ export function MarketingPerformancePage() {
   // Aggregate per-channel metrics
   const channels = Array.from(new Set(campaigns.map((c) => c.channel)));
   const revenueByChannel = channels.map((ch) => ({
-    name: ch,
+    name: formatChannelLabel(ch),
     revenue: campaigns.filter((c) => c.channel === ch).reduce((s, c) => s + c.revenue, 0),
   }));
   const convByChannel = channels.map((ch) => ({
-    name: ch,
+    name: formatChannelLabel(ch),
     conversions: campaigns.filter((c) => c.channel === ch).reduce((s, c) => s + c.conversions, 0),
   }));
   const spendData = channels.map((ch) => ({
-    label: ch,
+    label: formatChannelLabel(ch),
     value: campaigns.filter((c) => c.channel === ch).reduce((s, c) => s + c.spend, 0),
     color: CHANNEL_COLORS[ch] ?? "#64748b",
   }));
 
   return (
     <Page>
-      <PageHeader title="Performance" description={`Marketing performance by channel for this ${term("account").toLowerCase()} tenant.`} icon={TrendingUp} />
+      <PageHeader
+        title="Channel Performance"
+        description="Compare revenue, conversions, and budget allocation across acquisition channels."
+        icon={TrendingUp}
+      />
       <PageContent>
         <div className="grid gap-4 lg:grid-cols-2">
           <div className="rounded-lg border bg-card p-4">

@@ -44,7 +44,7 @@ export function BrandGovernancePage() {
   const { user } = usePlatform();
   const actor = user?.name ?? "operator";
   const canManage = hasPermission(user, "settings.brand.manage");
-  const gate = canManage ? undefined : "Requires settings.brand.manage";
+  const gate = canManage ? undefined : "Requires Brand Governance access";
   useBrandVersion();
   const saved = getProfile();
 

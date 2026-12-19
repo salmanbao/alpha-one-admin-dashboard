@@ -226,7 +226,7 @@ export function SendQueuePage() {
                 if (!canOperate) {
                   toast({
                     title: "Permission required",
-                    description: "Requires marketing.gateway.operate",
+                    description: "Requires Message Delivery Operations access",
                     variant: "destructive",
                   });
                   return;
@@ -297,7 +297,7 @@ export function SendQueuePage() {
               if (!canOperate) {
                 toast({
                   title: "Permission required",
-                  description: "Requires marketing.gateway.operate",
+                  description: "Requires Message Delivery Operations access",
                   variant: "destructive",
                 });
                 return;
@@ -526,7 +526,7 @@ export function SendQueuePage() {
                     if (!canOperate) {
                       toast({
                         title: "Permission required",
-                        description: "Requires marketing.gateway.operate",
+                        description: "Requires Message Delivery Operations access",
                         variant: "destructive",
                       });
                       return;

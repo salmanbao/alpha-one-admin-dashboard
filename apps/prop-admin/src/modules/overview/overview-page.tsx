@@ -16,8 +16,17 @@ import { getSecurityState } from "@/lib/operator-security-store";
 import { getKycBlacklistState } from "@/lib/kyc-blacklist-store";
 import { getPublishedChallengeTemplates } from "@/modules/challenges/challenge-templates-store";
 import { getPropCertsSnapshot } from "@/lib/certificates-store";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@pfaas/ui";
 import { moduleRegistry } from "@/lib/platform/module-registry";
 import {
   getTenantTraders,
@@ -45,7 +54,12 @@ import { useEvaluationVersion } from "@/modules/trading/evaluation-store";
 import { useAccountInterventionsVersion } from "@/lib/account-interventions-store";
 import { recordAudit } from "@/lib/audit";
 import { hasPermission } from "@/lib/platform/permission-engine";
-import { getOverviewRoleCapabilities, getPropRoleWorkspaceProfile } from "@/lib/platform/prop-role-workspace";
+import {
+  getOverviewRoleCapabilities,
+  getPropRoleWorkspaceProfile,
+  prioritizeOverviewKpis,
+  resolvePayoutDestinationForUser,
+} from "@/lib/platform/prop-role-workspace";
 import { openPropRoleGuide } from "@/components/shell/role-guide-sheet";
 import { RoleDeskWorkbench } from "./role-desk-workbench";
 
@@ -56,6 +70,7 @@ export function OverviewPage() {
   const [refreshing, setRefreshing] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
   const [overviewTab, setOverviewTab] = useState<"operations" | "analytics">("operations");
+  const [showAllKpis, setShowAllKpis] = useState(false);
   // This range applies only to the revenue and net-flow KPIs.
   const [range, setRange] = useState<"7" | "30">("30");
   const term = makeTermResolver(tenant);
@@ -84,14 +99,12 @@ export function OverviewPage() {
     (enabledModuleIds.includes("analytics") && hasPermission(user, "analytics.read")) ||
     (enabledModuleIds.includes("accounting") && hasPermission(user, "accounting.read"));
 
-  const summary = buildSummary(
-    tid,
-    tenant.currency,
-    enabledModuleIds,
-    user.permissions,
-    term,
-    range,
+  const summary = prioritizeOverviewKpis(
+    buildSummary(tid, tenant.currency, enabledModuleIds, user, term, range),
+    user.roles[0],
   );
+  const visibleSummary = showAllKpis ? summary : summary.slice(0, 5);
+  const hiddenKpiCount = Math.max(0, summary.length - visibleSummary.length);
 
   // Sync live stats to actual effective values so live telemetry widgets stay accurate.
   useEffect(() => {
@@ -143,12 +156,12 @@ export function OverviewPage() {
               size="sm"
               variant="outline"
               onClick={() => openPropRoleGuide()}
-              className="h-8 gap-1.5 px-2.5 text-xs"
+              className="h-8 gap-1.5 whitespace-nowrap px-2.5 text-xs"
             >
               <BookOpen className="h-3.5 w-3.5 text-primary" />
               <span>Role Guide</span>
             </Button>
-            <Button size="sm" variant="outline" onClick={refresh} disabled={refreshing} className="h-8 gap-1.5 px-2.5 text-xs">
+            <Button size="sm" variant="outline" onClick={refresh} disabled={refreshing} className="h-8 gap-1.5 whitespace-nowrap px-2.5 text-xs">
               <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} />
               <span>Refresh</span>
             </Button>
@@ -160,7 +173,7 @@ export function OverviewPage() {
                   setOverviewTab("analytics");
                   setCustomizeOpen(true);
                 }}
-                className="h-8 gap-1.5 px-2.5 text-xs"
+                className="h-8 gap-1.5 whitespace-nowrap px-2.5 text-xs"
               >
                 <Settings2 className="h-3.5 w-3.5" />
                 <span>Customize</span>
@@ -232,27 +245,42 @@ export function OverviewPage() {
                 {/* 1. Attention Center — immediate priority queues */}
                 <AttentionCenter />
 
-                {/* 2. Summary KPI row — one metric per permitted enabled module */}
+                {/* 2. Summary KPI row — prioritized for the active role */}
                 {summary.length > 0 ? (
-                  <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-                    {summary.map((s, idx) => (
-                      <button
-                        key={`${s.moduleId}-${idx}`}
-                        type="button"
-                        onClick={() => s.href && navigate(s.href)}
-                        className="block w-full rounded-lg text-left transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                        title={`Go to ${s.moduleName}`}
-                      >
-                        <MetricCard
-                          label={s.label}
-                          value={s.value}
-                          delta={s.delta}
-                          deltaLabel={s.deltaLabel}
-                          icon={s.icon}
-                          tone={s.tone}
-                        />
-                      </button>
-                    ))}
+                  <div className="space-y-2">
+                    <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+                      {visibleSummary.map((s, idx) => (
+                        <button
+                          key={`${s.moduleId}-${idx}`}
+                          type="button"
+                          onClick={() => s.href && navigate(s.href)}
+                          className="block w-full rounded-lg text-left transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          title={`Go to ${s.moduleName}`}
+                        >
+                          <MetricCard
+                            label={s.label}
+                            value={s.value}
+                            delta={s.delta}
+                            deltaLabel={s.deltaLabel}
+                            icon={s.icon}
+                            tone={s.tone}
+                          />
+                        </button>
+                      ))}
+                    </div>
+                    {summary.length > 5 ? (
+                      <div className="flex justify-end">
+                        <button
+                          type="button"
+                          onClick={() => setShowAllKpis((v) => !v)}
+                          className="text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+                        >
+                          {showAllKpis
+                            ? "Show top 5 priority metrics"
+                            : `Show ${hiddenKpiCount} more firm metric${hiddenKpiCount === 1 ? "" : "s"}`}
+                        </button>
+                      </div>
+                    ) : null}
                   </div>
                 ) : null}
 
@@ -281,10 +309,17 @@ export function OverviewPage() {
                     tid={tid}
                     currency={tenant.currency}
                     navigate={navigate}
-                    canUseEmergencyControls={caps.canUseEmergencyDeskControls}
+                    canUseCloseOnly={caps.canUseCloseOnly}
+                    canPauseCheckout={caps.canPauseCheckout}
                     canReadRisk={enabledModuleIds.includes("risk") && hasPermission(user, "risk.read")}
                     canReadPayouts={caps.canSeeRecentPayouts}
-                    canInspectBridges={hasPermission(user, "settings.manage") || hasPermission(user, "risk.read")}
+                    canApprovePayouts={enabledModuleIds.includes("payouts") && hasPermission(user, "payout.approve")}
+                    canReadAccounts={enabledModuleIds.includes("trading") && hasPermission(user, "account.read")}
+                    canInspectBridges={
+                      enabledModuleIds.includes("trading") &&
+                      hasPermission(user, "account.read") &&
+                      (hasPermission(user, "settings.manage") || hasPermission(user, "risk.read"))
+                    }
                   />
                 ) : null}
 
@@ -301,10 +336,13 @@ export function OverviewPage() {
                 <aside className="lg:sticky lg:top-20 lg:h-fit">
                   <div className="rounded-lg border bg-card p-4">
                     <div className="mb-3 flex items-center gap-2 border-b pb-2">
-                      <Radio className="h-4 w-4 text-emerald-500" />
+                      <Radio className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
                       <h2 className="text-sm font-semibold text-foreground">Live Activity</h2>
-                      <span className="ml-auto inline-flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
-                        <span className={`h-1.5 w-1.5 rounded-full ${live.isLive ? "bg-emerald-500" : "bg-muted-foreground/50"}`} />
+                      <span
+                        className={`ml-auto text-[11px] font-medium ${
+                          live.isLive ? "text-emerald-700 dark:text-emerald-400" : "text-muted-foreground"
+                        }`}
+                      >
                         {live.isLive ? "Active" : "Paused"}
                       </span>
                     </div>
@@ -321,10 +359,9 @@ export function OverviewPage() {
                       </div>
                       <div className="mt-3 rounded-lg border bg-card p-4">
                         <div className="mb-2 flex items-center gap-2 border-b pb-2">
-                          <Activity className="h-4 w-4 text-teal-500" />
+                          <Activity className="h-4 w-4 text-teal-600 dark:text-teal-400" />
                           <span className="text-sm font-semibold text-foreground">Market Feed</span>
-                          <span className="ml-auto inline-flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
-                            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                          <span className="ml-auto text-[11px] font-medium text-muted-foreground">
                             Streaming
                           </span>
                         </div>
@@ -366,7 +403,7 @@ function RecentPayoutsWidget({
           <Wallet className="h-4 w-4 text-primary" />
           <h2 className="text-sm font-semibold text-foreground">Recent Payouts</h2>
         </div>
-        <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => navigate("payouts")}>
+        <Button size="sm" variant="ghost" className="h-7 whitespace-nowrap text-xs" onClick={() => navigate("payouts")}>
           View all
         </Button>
       </div>
@@ -387,22 +424,21 @@ function RecentPayoutsWidget({
                     {p.reference} · {new Date(p.createdAt).toLocaleDateString()}
                   </span>
                 </span>
-                <span className="flex shrink-0 items-center gap-2">
+                <span className="flex shrink-0 items-center gap-2.5">
                   <span className="text-xs font-semibold tabular-nums text-foreground">
                     {formatCurrency(p.amount, p.currency)}
                   </span>
-                  <Badge
-                    variant="outline"
-                    className={`text-[9px] capitalize ${
+                  <span
+                    className={`min-w-[54px] text-right text-[11px] font-medium capitalize ${
                       p.status === "paid"
-                        ? "border-emerald-500/40 text-emerald-700 dark:text-emerald-400"
+                        ? "text-emerald-700 dark:text-emerald-400"
                         : p.status === "rejected"
-                          ? "border-rose-500/40 text-rose-700 dark:text-rose-400"
-                          : "border-amber-500/40 text-amber-700 dark:text-amber-400"
+                          ? "text-rose-700 dark:text-rose-400"
+                          : "text-amber-700 dark:text-amber-400"
                     }`}
                   >
                     {p.status}
-                  </Badge>
+                  </span>
                 </span>
               </button>
             </li>
@@ -441,7 +477,7 @@ function RiskAlertsWidget({
           <AlertTriangle className="h-4 w-4 text-rose-500" />
           <h2 className="text-sm font-semibold text-foreground">Risk Alerts</h2>
         </div>
-        <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => navigate("breaches")}>
+        <Button size="sm" variant="ghost" className="h-7 whitespace-nowrap text-xs" onClick={() => navigate("breaches")}>
           View all
         </Button>
       </div>
@@ -464,16 +500,15 @@ function RiskAlertsWidget({
                   </span>
                   <span className="block truncate text-[10px] text-muted-foreground">{b.rule}</span>
                 </span>
-                <Badge
-                  variant="outline"
-                  className={`shrink-0 text-[9px] capitalize ${
+                <span
+                  className={`shrink-0 text-[11px] font-medium capitalize ${
                     b.severity === "critical"
-                      ? "border-rose-500/40 text-rose-700 dark:text-rose-400"
-                      : "border-amber-500/40 text-amber-700 dark:text-amber-400"
+                      ? "text-rose-700 dark:text-rose-400"
+                      : "text-amber-700 dark:text-amber-400"
                   }`}
                 >
                   {b.severity}
-                </Badge>
+                </span>
               </button>
             </li>
           ))}
@@ -499,13 +534,13 @@ function buildSummary(
   tid: string,
   currency: string,
   enabledModuleIds: string[],
-  permissions: string[],
+  user: Parameters<typeof hasPermission>[0],
   term: (key: "challenge" | "payout" | "account" | "evaluation" | "participant" | "withdrawal" | "disbursement") => string,
   range: "7" | "30",
 ): SummaryKpi[] {
   const out: SummaryKpi[] = [];
   const has = (id: string) => enabledModuleIds.includes(id);
-  const can = (permission: string) => permissions.includes(permission);
+  const can = (permission: string) => hasPermission(user, permission);
 
   if (has("trading") && can("trader.read")) {
     const traders = getTenantTraders(tid);
@@ -559,6 +594,7 @@ function buildSummary(
   }
   if (has("payouts") && can("payout.read")) {
     const pending = getTenantPayouts(tid).filter((p) => effectivePayoutStatus(p) === "pending").length;
+    const payoutDest = resolvePayoutDestinationForUser(user);
     out.push({
       moduleId: "payouts",
       moduleName: "Payouts",
@@ -566,7 +602,7 @@ function buildSummary(
       value: pending,
       icon: Wallet,
       tone: pending > 0 ? "warning" : "positive",
-      href: "payouts-pending",
+      href: payoutDest.viewId,
     });
   }
   if (has("analytics") && can("analytics.read")) {
@@ -744,9 +780,15 @@ function GoLiveReadinessChecklist({
           {open ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
           <Rocket className="h-4 w-4 text-primary" />
           <span>Firm Go-Live Readiness Checklist</span>
-          <Badge variant={readyCount === gates.length ? "secondary" : "outline"} className="text-[10px]">
-            {readyCount} / {gates.length} gates ready
-          </Badge>
+          <span
+            className={`font-mono text-xs font-medium tabular-nums ${
+              readyCount === gates.length
+                ? "text-emerald-700 dark:text-emerald-400"
+                : "text-amber-700 dark:text-amber-400"
+            }`}
+          >
+            {readyCount}/{gates.length} ready
+          </span>
         </button>
         <div className="flex items-center gap-2">
           {preflight ? (
@@ -759,7 +801,7 @@ function GoLiveReadinessChecklist({
           <Button
             size="sm"
             variant="outline"
-            className="h-7 text-xs"
+            className="h-7 whitespace-nowrap text-xs"
             onClick={() => {
               setOpen(true);
               const ts = new Date().toLocaleTimeString();
@@ -813,21 +855,28 @@ function NetExposureLiquidityStrip({
   tid,
   currency,
   navigate,
-  canUseEmergencyControls,
+  canUseCloseOnly,
+  canPauseCheckout,
   canReadRisk,
   canReadPayouts,
+  canApprovePayouts,
+  canReadAccounts,
   canInspectBridges,
 }: {
   tid: string;
   currency: string;
   navigate: (view: string, params?: Record<string, string>) => void;
-  canUseEmergencyControls: boolean;
+  canUseCloseOnly: boolean;
+  canPauseCheckout: boolean;
   canReadRisk: boolean;
   canReadPayouts: boolean;
+  canApprovePayouts: boolean;
+  canReadAccounts: boolean;
   canInspectBridges: boolean;
 }) {
   const [deskCloseOnly, setDeskCloseOnly] = useState(false);
   const [checkoutPaused, setCheckoutPaused] = useState(false);
+  const [pendingConfirm, setPendingConfirm] = useState<"close-only" | "checkout-pause" | null>(null);
 
   const positions = getTenantPositions(tid);
   const accounts = getTenantAccounts(tid);
@@ -871,96 +920,104 @@ function NetExposureLiquidityStrip({
   const onlineBridges = bridges.filter((b) => b.status === "online").length;
   const degradedBridges = bridges.filter((b) => b.status === "degraded").length;
   const offlineBridges = bridges.filter((b) => b.status === "offline").length;
-  const bridgeTone =
+  const bridgeToneText =
     offlineBridges > 0
-      ? "border-rose-500/40 bg-rose-500/10 text-rose-700 dark:text-rose-400"
+      ? "text-rose-700 dark:text-rose-400"
       : degradedBridges > 0
-        ? "border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-400"
-        : "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400";
+        ? "text-amber-700 dark:text-amber-400"
+        : "text-emerald-700 dark:text-emerald-400";
+
+  const executeCloseOnlyToggle = () => {
+    const next = !deskCloseOnly;
+    setDeskCloseOnly(next);
+    recordAudit({
+      action: next ? "Enabled Desk Close-Only Mode" : "Cleared Desk Close-Only Mode",
+      entity: "risk",
+      entityId: tid,
+      summary: next
+        ? "Operator armed global Close-Only shortcut from Overview Desk Strip"
+        : "Operator restored normal order entry from Overview Desk Strip",
+      severity: next ? "critical" : "info",
+    });
+    toast({
+      title: next ? "Close-Only Mode Armed" : "Close-Only Mode Cleared",
+      description: next
+        ? "New risk-increasing entries restricted. Open Risk Restrictions to scope by symbol or group."
+        : "Normal execution restored across active trading groups.",
+    });
+  };
+
+  const executeCheckoutToggle = () => {
+    const next = !checkoutPaused;
+    setCheckoutPaused(next);
+    recordAudit({
+      action: next ? "Paused Public Checkout" : "Resumed Public Checkout",
+      entity: "tenant",
+      entityId: tid,
+      summary: next
+        ? "Operator paused challenge checkout from Overview Desk Strip"
+        : "Operator resumed challenge checkout from Overview Desk Strip",
+      severity: next ? "warning" : "info",
+    });
+    toast({
+      title: next ? "Checkout Paused" : "Checkout Resumed",
+      description: next
+        ? "New challenge purchases temporarily held while operations stabilize."
+        : "Public challenge checkout is accepting orders.",
+    });
+  };
+
+  const hasAnyEmergencyControl = canUseCloseOnly || canPauseCheckout;
 
   return (
     <div className="rounded-lg border bg-card p-3.5 shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-2.5">
-        <div className="flex items-center gap-2">
-          <Layers className="h-4 w-4 text-primary" />
-          <span className="text-xs font-semibold text-foreground">
-            Net Exposure &amp; Liquidity Desk
-          </span>
+        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+          <div className="flex items-center gap-2">
+            <Layers className="h-4 w-4 text-primary" />
+            <span className="text-xs font-semibold text-foreground">
+              Net Exposure &amp; Liquidity Desk
+            </span>
+          </div>
           {canInspectBridges ? (
             <button
               type="button"
               onClick={() => navigate("server-catalog")}
-              className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10px] font-semibold tabular-nums transition-opacity hover:opacity-80 ${bridgeTone}`}
+              className={`font-mono text-[11px] font-medium tabular-nums underline-offset-4 hover:underline ${bridgeToneText}`}
             >
-              <span className="h-1.5 w-1.5 rounded-full bg-current" />
-              Bridge {onlineBridges}/{bridges.length} Online
-              {offlineBridges > 0 ? ` · ${offlineBridges} Offline` : degradedBridges > 0 ? ` · ${degradedBridges} Degraded` : ""}
+              Bridges {onlineBridges}/{bridges.length} online
+              {offlineBridges > 0 ? ` · ${offlineBridges} offline` : degradedBridges > 0 ? ` · ${degradedBridges} degraded` : ""}
             </button>
           ) : (
-            <span
-              className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10px] font-semibold tabular-nums ${bridgeTone}`}
-            >
-              <span className="h-1.5 w-1.5 rounded-full bg-current" />
-              Bridge {onlineBridges}/{bridges.length} Online
+            <span className={`font-mono text-[11px] font-medium tabular-nums ${bridgeToneText}`}>
+              Bridges {onlineBridges}/{bridges.length} online
             </span>
           )}
         </div>
-        {canUseEmergencyControls ? (
+        {hasAnyEmergencyControl ? (
           <div className="flex flex-wrap items-center gap-1.5">
-            <Button
-              size="sm"
-              variant={deskCloseOnly ? "destructive" : "outline"}
-              className="h-7 gap-1 px-2 text-[11px]"
-              onClick={() => {
-                const next = !deskCloseOnly;
-                setDeskCloseOnly(next);
-                recordAudit({
-                  action: next ? "Enabled Desk Close-Only Mode" : "Cleared Desk Close-Only Mode",
-                  entity: "risk",
-                  entityId: tid,
-                  summary: next
-                    ? "Operator armed global Close-Only shortcut from Overview Desk Strip"
-                    : "Operator restored normal order entry from Overview Desk Strip",
-                  severity: next ? "critical" : "info",
-                });
-                toast({
-                  title: next ? "Close-Only Mode Armed" : "Close-Only Mode Cleared",
-                  description: next
-                    ? "New risk-increasing entries restricted. Open Risk Restrictions to scope by symbol/group."
-                    : "Normal execution restored across active trading groups.",
-                });
-              }}
-            >
-              <ShieldOff className="h-3 w-3" />
-              {deskCloseOnly ? "Close-Only Active" : "Quick Close-Only"}
-            </Button>
-            <Button
-              size="sm"
-              variant={checkoutPaused ? "destructive" : "outline"}
-              className="h-7 gap-1 px-2 text-[11px]"
-              onClick={() => {
-                const next = !checkoutPaused;
-                setCheckoutPaused(next);
-                recordAudit({
-                  action: next ? "Paused Public Checkout" : "Resumed Public Checkout",
-                  entity: "tenant",
-                  entityId: tid,
-                  summary: next
-                    ? "Operator paused challenge checkout from Overview Desk Strip"
-                    : "Operator resumed challenge checkout from Overview Desk Strip",
-                  severity: next ? "warning" : "info",
-                });
-                toast({
-                  title: next ? "Checkout Paused" : "Checkout Resumed",
-                  description: next
-                    ? "New challenge purchases temporarily held while risk desk stabilizes."
-                    : "Public challenge checkout is accepting orders.",
-                });
-              }}
-            >
-              <PauseCircle className="h-3 w-3" />
-              {checkoutPaused ? "Checkout Paused" : "Pause Checkout"}
-            </Button>
+            {canUseCloseOnly ? (
+              <Button
+                size="sm"
+                variant={deskCloseOnly ? "destructive" : "outline"}
+                className="h-7 gap-1 whitespace-nowrap px-2.5 text-[11px]"
+                onClick={() => setPendingConfirm("close-only")}
+              >
+                <ShieldOff className="h-3 w-3" />
+                {deskCloseOnly ? "Close-Only Active" : "Quick Close-Only"}
+              </Button>
+            ) : null}
+            {canPauseCheckout ? (
+              <Button
+                size="sm"
+                variant={checkoutPaused ? "destructive" : "outline"}
+                className="h-7 gap-1 whitespace-nowrap px-2.5 text-[11px]"
+                onClick={() => setPendingConfirm("checkout-pause")}
+              >
+                <PauseCircle className="h-3 w-3" />
+                {checkoutPaused ? "Checkout Paused" : "Pause Checkout"}
+              </Button>
+            ) : null}
           </div>
         ) : (
           <span className="text-[11px] text-muted-foreground">Read-only exposure view</span>
@@ -971,8 +1028,9 @@ function NetExposureLiquidityStrip({
         {/* Symbol Net Lots */}
         <button
           type="button"
-          onClick={() => navigate("trading-positions")}
-          className="rounded-md border bg-background/60 p-2.5 text-left transition-colors hover:border-primary/40"
+          onClick={() => canReadAccounts && navigate("trading-positions")}
+          disabled={!canReadAccounts}
+          className="rounded-md border bg-background/60 p-2.5 text-left transition-colors hover:border-primary/40 disabled:cursor-default disabled:hover:border-border"
         >
           <p className="text-[11px] font-medium text-muted-foreground">
             Top Net Exposure (Lots)
@@ -980,20 +1038,24 @@ function NetExposureLiquidityStrip({
           {topSymbols.length === 0 ? (
             <p className="mt-1 text-xs text-muted-foreground">Flat book — 0 open lots</p>
           ) : (
-            <div className="mt-1.5 flex flex-wrap gap-1.5">
+            <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1">
               {topSymbols.map(([sym, data]) => (
-                <Badge
+                <span
                   key={sym}
-                  variant="outline"
-                  className={`font-mono text-[10px] tabular-nums ${
-                    data.lots >= 0
-                      ? "border-emerald-500/40 text-emerald-700 dark:text-emerald-400"
-                      : "border-rose-500/40 text-rose-700 dark:text-rose-400"
-                  }`}
+                  className="inline-flex items-baseline gap-1 font-mono text-xs tabular-nums"
                 >
-                  {sym} {data.lots >= 0 ? "+" : ""}
-                  {data.lots.toFixed(2)}L
-                </Badge>
+                  <span className="font-medium text-foreground">{sym}</span>
+                  <span
+                    className={
+                      data.lots >= 0
+                        ? "font-semibold text-emerald-700 dark:text-emerald-400"
+                        : "font-semibold text-rose-700 dark:text-rose-400"
+                    }
+                  >
+                    {data.lots >= 0 ? "+" : ""}
+                    {data.lots.toFixed(2)}L
+                  </span>
+                </span>
               ))}
             </div>
           )}
@@ -1002,23 +1064,27 @@ function NetExposureLiquidityStrip({
         {/* A/B-Book PnL Split */}
         <button
           type="button"
-          onClick={() => navigate(canReadRisk ? "risk" : "trading-positions")}
-          className="rounded-md border bg-background/60 p-2.5 text-left transition-colors hover:border-primary/40"
+          onClick={() => {
+            if (canReadRisk) navigate("risk");
+            else if (canReadAccounts) navigate("trading-positions");
+          }}
+          disabled={!canReadRisk && !canReadAccounts}
+          className="rounded-md border bg-background/60 p-2.5 text-left transition-colors hover:border-primary/40 disabled:cursor-default disabled:hover:border-border"
         >
           <p className="text-[11px] font-medium text-muted-foreground">
             A-Book vs B-Book Desk PnL
           </p>
-          <div className="mt-1 flex items-baseline justify-between gap-2 text-xs tabular-nums">
+          <div className="mt-1.5 flex items-baseline justify-between gap-2 text-xs tabular-nums">
             <span>
               <span className="text-muted-foreground">A-Book (STP): </span>
-              <span className={aBookPnl >= 0 ? "font-semibold text-emerald-600" : "font-semibold text-rose-600"}>
+              <span className={aBookPnl >= 0 ? "font-semibold text-emerald-600 dark:text-emerald-400" : "font-semibold text-rose-600 dark:text-rose-400"}>
                 {aBookPnl >= 0 ? "+" : ""}
                 {formatCurrency(aBookPnl, currency)}
               </span>
             </span>
             <span>
               <span className="text-muted-foreground">B-Book: </span>
-              <span className={bBookPnl >= 0 ? "font-semibold text-emerald-600" : "font-semibold text-rose-600"}>
+              <span className={bBookPnl >= 0 ? "font-semibold text-emerald-600 dark:text-emerald-400" : "font-semibold text-rose-600 dark:text-rose-400"}>
                 {bBookPnl >= 0 ? "+" : ""}
                 {formatCurrency(bBookPnl, currency)}
               </span>
@@ -1029,31 +1095,92 @@ function NetExposureLiquidityStrip({
         {/* Daily Fee vs Payout Liability Ratio */}
         <button
           type="button"
-          onClick={() => navigate(canReadPayouts ? "payouts-pending" : "trading-accounts")}
-          className="rounded-md border bg-background/60 p-2.5 text-left transition-colors hover:border-primary/40"
+          onClick={() => {
+            if (canApprovePayouts) navigate("payouts-pending");
+            else if (canReadPayouts) navigate("payouts");
+            else if (canReadAccounts) navigate("trading-accounts");
+          }}
+          disabled={!canApprovePayouts && !canReadPayouts && !canReadAccounts}
+          className="rounded-md border bg-background/60 p-2.5 text-left transition-colors hover:border-primary/40 disabled:cursor-default disabled:hover:border-border"
         >
           <p className="text-[11px] font-medium text-muted-foreground">
             Fee Intake vs Payout Liability
           </p>
-          <div className="mt-1 flex items-baseline justify-between gap-2 text-xs tabular-nums">
+          <div className="mt-1.5 flex items-baseline justify-between gap-2 text-xs tabular-nums">
             <span className="font-semibold text-foreground">
               {formatCurrency(dailyFeeRunRate, currency)}/d · {formatCurrency(payoutLiability, currency)} due
             </span>
-            <Badge
-              variant="outline"
-              className={`text-[10px] tabular-nums ${
+            <span
+              className={`shrink-0 font-mono text-[11px] font-semibold tabular-nums ${
                 coverageRatio >= 2
-                  ? "border-emerald-500/40 text-emerald-700 dark:text-emerald-400"
+                  ? "text-emerald-700 dark:text-emerald-400"
                   : coverageRatio >= 1
-                    ? "border-amber-500/40 text-amber-700 dark:text-amber-400"
-                    : "border-rose-500/40 text-rose-700 dark:text-rose-400"
+                    ? "text-amber-700 dark:text-amber-400"
+                    : "text-rose-700 dark:text-rose-400"
               }`}
             >
               {payoutLiability > 0 ? `${coverageRatio.toFixed(1)}x cover` : "0 liability"}
-            </Badge>
+            </span>
           </div>
         </button>
       </div>
+
+      <AlertDialog
+        open={pendingConfirm !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingConfirm(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {pendingConfirm === "close-only"
+                ? deskCloseOnly
+                  ? "Restore normal order entry?"
+                  : "Arm firm-wide Close-Only mode?"
+                : checkoutPaused
+                  ? "Resume public challenge checkout?"
+                  : "Pause public challenge checkout?"}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {pendingConfirm === "close-only"
+                ? deskCloseOnly
+                  ? "Traders across active groups will be able to open new positions again. This change is written to the firm audit log."
+                  : "All traders will be blocked from opening new positions and may only reduce or close existing exposure. This action is recorded in the firm audit log."
+                : checkoutPaused
+                  ? "Traders will immediately be able to purchase new evaluation and funded challenges again. This change is recorded in the firm audit log."
+                  : "All public challenge purchases will be paused immediately until resumed by a Firm Admin. Existing traders can continue trading. This action is recorded in the firm audit log."}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className={
+                (pendingConfirm === "close-only" && !deskCloseOnly) ||
+                (pendingConfirm === "checkout-pause" && !checkoutPaused)
+                  ? "bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                  : undefined
+              }
+              onClick={() => {
+                if (pendingConfirm === "close-only") {
+                  executeCloseOnlyToggle();
+                } else if (pendingConfirm === "checkout-pause") {
+                  executeCheckoutToggle();
+                }
+                setPendingConfirm(null);
+              }}
+            >
+              {pendingConfirm === "close-only"
+                ? deskCloseOnly
+                  ? "Restore trading"
+                  : "Arm Close-Only"
+                : checkoutPaused
+                  ? "Resume checkout"
+                  : "Pause checkout"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

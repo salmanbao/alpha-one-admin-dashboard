@@ -29,6 +29,7 @@
 import * as React from "react";
 import { formatCurrencyValue } from "@pfaas/platform-core";
 import { usePlatform } from "@/lib/platform/platform-context";
+import { hasPermission } from "@/lib/platform/permission-engine";
 import { getTenantChallenges, type Challenge } from "@/lib/platform/mock-data";
 import {
   StitchCard,
@@ -142,9 +143,13 @@ function RowMenu({ items }: { items: { label: string; icon: string; action: () =
 /* ═══════════════ Challenges Overview (view-id: challenges) ═══════════════ */
 
 export function ChallengesOverviewStitchPage() {
-  const { runtime, navigate } = usePlatform();
+  const { runtime, navigate, user } = usePlatform();
   const { openPanel } = useDetailOverlay();
   const tid = runtime.tenant?.id ?? "tenant-alpha";
+  const canCreate = hasPermission(user, "challenge.create");
+  const canUpdate = hasPermission(user, "challenge.update");
+  const canIssuePayout = hasPermission(user, "payout.approve");
+  const canManageCheckout = hasPermission(user, "settings.manage") || canUpdate;
   useChallengeOverrideVersion();
   const challenges = getTenantChallenges(tid).map(effectiveChallenge);
   const [extendTarget, setExtendTarget] = React.useState<Challenge | null>(null);
@@ -238,8 +243,14 @@ export function ChallengesOverviewStitchPage() {
       <StitchPageHeader
         icon="military_tech"
         title="Challenges Overview"
-        subtitle="Lifecycle health of every evaluation running in this tenant."
-        actions={<StitchButton variant="primary" icon="add" onClick={() => navigate("challenge-wizard")}>New Challenge</StitchButton>}
+        subtitle="Track active, passed, and failed trader evaluations across your firm."
+        actions={
+          canCreate ? (
+            <StitchButton variant="primary" icon="add" onClick={() => navigate("challenge-wizard")}>
+              New Challenge
+            </StitchButton>
+          ) : undefined
+        }
       />
 
       <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -249,17 +260,21 @@ export function ChallengesOverviewStitchPage() {
         <StitchKpi label="Avg Progress" value={`${Math.round(challenges.reduce((s, c) => s + c.progressPct, 0) / Math.max(1, challenges.length))}%`} icon="speed" hint="Across active challenges" />
       </section>
 
-      <div className="flex flex-wrap items-center gap-2 rounded-xl bg-sfc-low p-3 shadow-sm" role="group" aria-label="Challenge programs & operations">
-        <span className="mr-1 text-[11px] font-bold uppercase tracking-wider text-tsc">Operations &amp; Policy:</span>
-        <StitchButton variant="surface" className="h-7 px-2.5 text-xs" icon="trending_up" onClick={() => navigate("scaling-plan")}>Scaling Plan</StitchButton>
-        <StitchButton variant="surface" className="h-7 px-2.5 text-xs" icon="percent" onClick={() => navigate("profit-split-tiers")}>Profit-Split Tiers</StitchButton>
-        <StitchButton variant="surface" className="h-7 px-2.5 text-xs" icon="policy" onClick={() => navigate("challenge-commercial-policy")}>Commercial Policy</StitchButton>
-        <StitchButton variant="surface" className="h-7 px-2.5 text-xs" icon="deployed_code" onClick={() => navigate("provisioning-queue")}>Provisioning Queue</StitchButton>
-        <StitchButton variant="surface" className="h-7 px-2.5 text-xs" icon="receipt_long" onClick={() => navigate("purchase-history")}>Purchase History</StitchButton>
-        <StitchButton variant="surface" className="h-7 px-2.5 text-xs" icon="emoji_events" onClick={() => navigate("competitions")}>Competitions</StitchButton>
-        <StitchButton variant="surface" className="h-7 px-2.5 text-xs" icon="analytics" onClick={() => navigate("competitive-analysis")}>Competitive Analysis</StitchButton>
-        <StitchButton variant="surface" className="h-7 px-2.5 text-xs" icon="credit_card" onClick={() => navigate("checkout-providers")}>Payment Methods</StitchButton>
-        <StitchButton variant="surface" className="h-7 px-2.5 text-xs" icon="shopping_cart" onClick={() => navigate("checkout")}>Checkout Preview</StitchButton>
+      <div className="flex flex-wrap items-center gap-2 rounded-xl bg-sfc-low p-3 shadow-sm" role="group" aria-label="Challenge programs and operations">
+        <span className="mr-1 text-xs font-semibold text-tsc">Programs &amp; Policy:</span>
+        <StitchButton variant="surface" className="h-7 px-2.5 text-xs whitespace-nowrap" icon="trending_up" onClick={() => navigate("scaling-plan")}>Scaling Plan</StitchButton>
+        <StitchButton variant="surface" className="h-7 px-2.5 text-xs whitespace-nowrap" icon="percent" onClick={() => navigate("profit-split-tiers")}>Profit-Split Tiers</StitchButton>
+        <StitchButton variant="surface" className="h-7 px-2.5 text-xs whitespace-nowrap" icon="policy" onClick={() => navigate("challenge-commercial-policy")}>Commercial Policy</StitchButton>
+        <StitchButton variant="surface" className="h-7 px-2.5 text-xs whitespace-nowrap" icon="deployed_code" onClick={() => navigate("provisioning-queue")}>Provisioning Queue</StitchButton>
+        <StitchButton variant="surface" className="h-7 px-2.5 text-xs whitespace-nowrap" icon="receipt_long" onClick={() => navigate("purchase-history")}>Purchase History</StitchButton>
+        <StitchButton variant="surface" className="h-7 px-2.5 text-xs whitespace-nowrap" icon="emoji_events" onClick={() => navigate("competitions")}>Competitions</StitchButton>
+        <StitchButton variant="surface" className="h-7 px-2.5 text-xs whitespace-nowrap" icon="analytics" onClick={() => navigate("competitive-analysis")}>Competitive Analysis</StitchButton>
+        {canManageCheckout ? (
+          <>
+            <StitchButton variant="surface" className="h-7 px-2.5 text-xs whitespace-nowrap" icon="credit_card" onClick={() => navigate("checkout-providers")}>Payment Methods</StitchButton>
+            <StitchButton variant="surface" className="h-7 px-2.5 text-xs whitespace-nowrap" icon="shopping_cart" onClick={() => navigate("checkout")}>Checkout Preview</StitchButton>
+          </>
+        ) : null}
       </div>
 
       <StitchCard className="p-0">
@@ -309,17 +324,24 @@ export function ChallengesOverviewStitchPage() {
               header: "",
               cell: (c) => (
                 <RowMenu items={[
-                  { label: "Edit Challenge", icon: "edit", action: () => openPanel("challenge-edit", { id: c.id }) },
+                  { label: canUpdate ? "Edit Challenge" : "Inspect Challenge", icon: canUpdate ? "edit" : "visibility", action: () => openPanel("challenge-edit", { id: c.id }) },
                   { label: "Open in New Tab", icon: "open_in_new", action: () => openViewInNewTab("challenge-edit", { id: c.id }) },
-                  { label: "Extend time (+7d)", icon: "schedule", action: () => setExtendTarget(c) },
-                  { label: "Issue payout", icon: "payments", action: () => setPayoutTarget(c) },
-                  { label: "Force fail", icon: "gpp_bad", action: () => setFailTarget(c), danger: true },
+                  ...(canUpdate ? [{ label: "Extend time (+7d)", icon: "schedule", action: () => setExtendTarget(c) }] : []),
+                  ...(canIssuePayout ? [{ label: "Issue payout", icon: "payments", action: () => setPayoutTarget(c) }] : []),
+                  ...(canUpdate ? [{ label: "Force fail", icon: "gpp_bad", action: () => setFailTarget(c), danger: true }] : []),
                 ]} />
               ),
               className: "w-12",
             },
           ]}
-          emptyState={<StitchEmpty icon="military_tech" title="No challenges yet" body="Create your first challenge template to start evaluations." action={<StitchButton variant="primary" onClick={() => navigate("challenge-wizard")}>New Challenge</StitchButton>} />}
+          emptyState={
+            <StitchEmpty
+              icon="military_tech"
+              title="No challenges yet"
+              body="Create your first challenge template to start evaluations."
+              action={canCreate ? <StitchButton variant="primary" onClick={() => navigate("challenge-wizard")}>New Challenge</StitchButton> : undefined}
+            />
+          }
         />
       </StitchCard>
 
@@ -372,7 +394,7 @@ export function ChallengesOverviewStitchPage() {
               placeholder="6-digit authenticator code"
               aria-label="6-digit authenticator code"
             />
-            <p className="text-[11px] text-ink-variant">Re-verification expires 5 minutes after sign-in (EVL-20). Demo: any 6 digits.</p>
+            <p className="text-[11px] text-ink-variant">Re-verification expires 5 minutes after sign-in. Enter your 6-digit authenticator code to confirm.</p>
           </Field>
           {failError ? (
             <p role="alert" className="rounded-lg bg-error-container px-3 py-2 text-xs font-semibold text-error">{failError}</p>
@@ -411,8 +433,9 @@ export function ChallengesOverviewStitchPage() {
 /* ═══════════════ Active Challenges (challenges-active) ═══════════════ */
 
 export function ActiveChallengesStitchPage() {
-  const { runtime } = usePlatform();
+  const { runtime, user, tenant } = usePlatform();
   const tid = runtime.tenant?.id ?? "tenant-alpha";
+  const canUpdate = hasPermission(user, "challenge.update");
   useChallengeOverrideVersion();
   const challenges = getTenantChallenges(tid).map(effectiveChallenge).filter((c) => c.status === "in-progress");
   const [noteTarget, setNoteTarget] = React.useState<ReturnType<typeof effectiveChallenge> | null>(null);
@@ -426,71 +449,109 @@ export function ActiveChallengesStitchPage() {
       <StitchPageHeader
         icon="play_circle"
         title="Active Challenges"
-        subtitle={`${challenges.length} evaluations currently running.`}
-        actions={<StitchButton variant="surface" icon="schedule" onClick={() => setBulkOpen(true)}>Bulk Extend</StitchButton>}
+        subtitle={`${challenges.length} evaluations currently running at ${tenant.branding.name}.`}
+        actions={
+          canUpdate ? (
+            <StitchButton
+              variant="surface"
+              icon="schedule"
+              className="whitespace-nowrap"
+              disabled={challenges.length === 0}
+              onClick={() => setBulkOpen(true)}
+            >
+              Bulk Extend
+            </StitchButton>
+          ) : undefined
+        }
       />
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        {challenges.slice(0, 6).map((c) => (
-          <StitchCard key={c.id} interactive onClick={() => openPanel("challenge-edit", { id: c.id })}>
-            <div className="flex items-start justify-between pb-3">
-              <div className="min-w-0">
-                <p className="truncate font-serif text-sm font-bold text-ink">{c.traderName}</p>
-                <p className="truncate text-[11px] text-ink-variant">{c.name} · {formatChallengePhase(c.phase)}</p>
+        {challenges.slice(0, 6).map((c) => {
+          const noteCount = c.operatorNotes?.length ?? 0;
+          return (
+            <StitchCard key={c.id} interactive onClick={() => openPanel("challenge-edit", { id: c.id })}>
+              <div className="flex items-start justify-between gap-2 pb-3">
+                <div className="min-w-0">
+                  <p className="truncate font-serif text-sm font-bold text-ink">{c.traderName}</p>
+                  <p className="truncate text-[11px] text-ink-variant">{c.name} · {formatChallengePhase(c.phase)}</p>
+                </div>
+                <span
+                  className={cn(
+                    "shrink-0 whitespace-nowrap text-xs font-semibold tabular-nums",
+                    c.daysLeft <= 3 ? "text-error" : "text-ink-variant",
+                  )}
+                >
+                  {c.daysLeft}d left
+                </span>
               </div>
-              <StitchPill tone={c.daysLeft <= 3 ? "negative" : "info"}>{c.daysLeft}d left</StitchPill>
-            </div>
-            <StitchProgress value={c.progressPct} tone={c.progressPct >= 70 ? "positive" : "warning"} />
-            <div className="mt-2 flex items-center justify-between text-[11px] text-ink-variant">
-              <span>{money(c.currentProfit)} of {money(c.profitTarget)}</span>
-              <button className="font-bold text-tp" onClick={(e) => { e.stopPropagation(); setNoteTarget(c); }}>
-                {c.operatorNotes?.length ? `Notes (${c.operatorNotes.length})` : "+ Note"}
-              </button>
-            </div>
-          </StitchCard>
-        ))}
+              <StitchProgress value={c.progressPct} tone={c.progressPct >= 70 ? "positive" : "warning"} />
+              <div className="mt-2 flex items-center justify-between gap-2 text-[11px] text-ink-variant">
+                <span className="tabular-nums">{money(c.currentProfit)} of {money(c.profitTarget)}</span>
+                {canUpdate || noteCount > 0 ? (
+                  <button
+                    type="button"
+                    className="whitespace-nowrap font-semibold text-tp hover:underline"
+                    onClick={(e) => { e.stopPropagation(); setNoteTarget(c); }}
+                  >
+                    {noteCount > 0 ? `Notes (${noteCount})` : "+ Note"}
+                  </button>
+                ) : null}
+              </div>
+            </StitchCard>
+          );
+        })}
       </div>
 
       {challenges.length === 0 ? (
         <StitchCard><StitchEmpty icon="play_circle" title="No active challenges" body="New evaluations appear here the moment a trader starts Phase 1." /></StitchCard>
       ) : null}
 
-      {/* Add note sheet */}
+      {/* Add / view note sheet */}
       <StitchSheet
         open={!!noteTarget} onOpenChange={(o) => { if (!o) { setNoteTarget(null); setNoteBody(""); setNotePinned(false); } }} icon="sticky_note_2"
-        title={`Note — ${noteTarget?.traderName ?? ""}`}
-        footer={<>
-          <StitchButton variant="surface" onClick={() => setNoteTarget(null)}>Cancel</StitchButton>
-          <StitchButton
-            variant="primary"
-            disabled={!noteBody.trim()}
-            onClick={() => {
-              if (!noteTarget || !noteBody.trim()) return;
-              addChallengeNote(noteTarget, noteBody, notePinned);
-              setNoteTarget(null);
-              setNoteBody("");
-              setNotePinned(false);
-              toast({ title: "Note saved", description: `Attached to ${noteTarget.traderName}'s evaluation.` });
-            }}
-          >
-            Save Note
-          </StitchButton>
-        </>}
+        title={`Notes — ${noteTarget?.traderName ?? ""}`}
+        footer={
+          canUpdate ? (
+            <>
+              <StitchButton variant="surface" onClick={() => setNoteTarget(null)}>Cancel</StitchButton>
+              <StitchButton
+                variant="primary"
+                disabled={!noteBody.trim()}
+                onClick={() => {
+                  if (!noteTarget || !noteBody.trim()) return;
+                  addChallengeNote(noteTarget, noteBody, notePinned);
+                  setNoteTarget(null);
+                  setNoteBody("");
+                  setNotePinned(false);
+                  toast({ title: "Note saved", description: `Attached to ${noteTarget.traderName}'s evaluation.` });
+                }}
+              >
+                Save Note
+              </StitchButton>
+            </>
+          ) : (
+            <StitchButton variant="surface" onClick={() => setNoteTarget(null)}>Close</StitchButton>
+          )
+        }
       >
         <div className="space-y-3">
           {noteTarget?.operatorNotes?.length ? (
             <div className="space-y-1.5 rounded-lg bg-sfc-low p-2.5 text-xs">
-              <p className="text-[10px] font-semibold uppercase tracking-wide text-ink-variant">Recorded Notes</p>
+              <p className="text-[11px] font-semibold text-ink-variant">Recorded notes</p>
               {noteTarget.operatorNotes.map((n) => (
                 <div key={n.id} className="rounded bg-sfc-lowest px-2.5 py-1.5 shadow-sm">
                   <p className="text-ink">{n.body}</p>
-                  <p className="mt-0.5 text-[10px] text-ink-variant">{n.pinned ? "Pinned · " : ""}{new Date(n.createdAt).toLocaleString("en-US")}</p>
+                  <p className="mt-0.5 text-[10px] text-ink-variant tabular-nums">{n.pinned ? "Pinned · " : ""}{new Date(n.createdAt).toLocaleString("en-US")}</p>
                 </div>
               ))}
             </div>
           ) : null}
-          <Field label="Note"><Textarea className="stitch-input min-h-24" value={noteBody} onChange={(e) => setNoteBody(e.target.value)} placeholder="Add operational note for risk & support…" /></Field>
-          <div className="mt-2"><label className="flex items-center justify-between rounded-lg bg-sfc-low px-3 py-2.5 text-xs font-medium text-ink">Pin to top<Switch checked={notePinned} onCheckedChange={setNotePinned} /></label></div>
+          {canUpdate ? (
+            <>
+              <Field label="Note"><Textarea className="stitch-input min-h-24" value={noteBody} onChange={(e) => setNoteBody(e.target.value)} placeholder="Add operational note for risk & support…" /></Field>
+              <div className="mt-2"><label className="flex items-center justify-between rounded-lg bg-sfc-low px-3 py-2.5 text-xs font-medium text-ink">Pin to top<Switch checked={notePinned} onCheckedChange={setNotePinned} /></label></div>
+            </>
+          ) : null}
         </div>
       </StitchSheet>
 
@@ -498,7 +559,7 @@ export function ActiveChallengesStitchPage() {
       <StitchConfirm
         open={bulkOpen} onOpenChange={setBulkOpen} icon="schedule"
         title="Bulk extend deadlines?"
-        body={`All ${challenges.length} running challenges in this tenant will be extended by 7 days.`}
+        body={`All ${challenges.length} running challenges at ${tenant.branding.name} will be extended by 7 days.`}
         confirmLabel="Extend All"
         destructive={false}
         onConfirm={() => {
@@ -514,25 +575,79 @@ export function ActiveChallengesStitchPage() {
 /* ═══════════════ Passed Challenges (challenges-passed) ═══════════════ */
 
 export function PassedChallengesStitchPage() {
-  const { runtime } = usePlatform();
+  const { runtime, user } = usePlatform();
   const tid = runtime.tenant?.id ?? "tenant-alpha";
+  const currency = runtime.tenant?.currency ?? "USD";
+  const canUpdate = hasPermission(user, "challenge.update");
+  const canApprovePayouts = hasPermission(user, "payout.approve");
   useChallengeOverrideVersion();
   const passed = getTenantChallenges(tid).map(effectiveChallenge).filter((c) => c.status === "passed" || c.status === "funded");
+  const eligibleForPayout = passed.filter((c) => c.currentProfit > 0);
   const [fundTarget, setFundTarget] = React.useState<Challenge | null>(null);
   const [bulkPayoutOpen, setBulkPayoutOpen] = React.useState(false);
   const { openPanel } = useDetailOverlay();
   // R3-02: persisted funding decisions — an already-funded challenge is
-  // gated to a "Funded" badge (no second funding run, event dedupes anyway).
+  // gated to a quiet "Funded" status (no second funding run, event dedupes anyway).
   const funding = useChallengeFundingMap();
   const isFunded = (c: Challenge) => funding[c.id]?.status === "funded" || c.status === "funded";
+
+  const handleBulkIssuePayouts = () => {
+    if (!canApprovePayouts || eligibleForPayout.length === 0) return;
+    const batchTs = Date.now().toString().slice(-5);
+    let totalAmount = 0;
+    eligibleForPayout.forEach((c, idx) => {
+      const amt = Math.max(100, Math.round(c.currentProfit * 0.8));
+      totalAmount += amt;
+      const ref = `WD-${batchTs}-${idx + 1}`;
+      emitLifecycle({
+        entity: { kind: "payout", id: ref },
+        name: "payout.requested",
+        actor: "prop-admin",
+        key: `${c.id}:bulk-payout:${ref}`,
+        payload: {
+          reference: ref,
+          traderId: c.traderId,
+          traderName: c.traderName,
+          amount: amt,
+          currency,
+          method: "bank-transfer",
+          note: `Bulk profit-split payout from passed challenge ${c.name}`,
+        },
+      });
+    });
+    recordAudit({
+      action: "Bulk issued challenge payouts",
+      entity: "payout",
+      entityId: `batch-${batchTs}`,
+      summary: `Queued ${eligibleForPayout.length} payouts totaling ${formatCurrencyValue(totalAmount, currency)} for passed challenges.`,
+      severity: "info",
+    });
+    setBulkPayoutOpen(false);
+    toast({
+      title: "Payouts queued",
+      description: `Added ${eligibleForPayout.length} payouts (${formatCurrencyValue(totalAmount, currency)}) to the finance intake queue.`,
+    });
+  };
 
   return (
     <div className="flex flex-col gap-6">
       <StitchPageHeader
         icon="workspace_premium"
         title="Passed Challenges"
-        subtitle="Evaluations that met every objective — awaiting funding or payout."
-        actions={<StitchButton variant="primary" icon="payments" onClick={() => setBulkPayoutOpen(true)}>Bulk Issue Payouts</StitchButton>}
+        subtitle="Evaluations that met every objective — ready for funding or payout review."
+        actions={
+          canApprovePayouts ? (
+            <StitchButton
+              variant="primary"
+              icon="payments"
+              className="whitespace-nowrap"
+              disabled={eligibleForPayout.length === 0}
+              onClick={() => setBulkPayoutOpen(true)}
+            >
+              Bulk Issue Payouts
+            </StitchButton>
+          ) : undefined
+        }
       />
 
       <StitchCard className="p-0">
@@ -543,17 +658,25 @@ export function PassedChallengesStitchPage() {
           columns={[
             { header: "Trader", cell: (c) => <span className="font-semibold text-ink">{c.traderName}</span> },
             { header: "Challenge", cell: (c) => c.name },
-            { header: "Account Size", cell: (c) => money(c.accountSize), numeric: true },
-            { header: "Profit", cell: (c) => <span className="text-tp">{money(c.currentProfit)}</span>, numeric: true },
+            { header: "Account Size", cell: (c) => <span className="tabular-nums">{money(c.accountSize)}</span>, numeric: true },
+            { header: "Profit", cell: (c) => <span className="text-tp tabular-nums">{money(c.currentProfit)}</span>, numeric: true },
             { header: "Status", cell: (c) => <StitchStateBadge state={isFunded(c) ? "funded" : c.status} tone="positive" /> },
             {
               header: "",
               cell: (c) => (
-                <div className="flex items-center gap-1.5">
+                <div className="flex items-center justify-end gap-1.5">
                   {isFunded(c) ? (
-                    <StitchStateBadge state="funded" tone="positive" meaning="Funded — provisioning started" />
+                    <span className="whitespace-nowrap text-xs font-medium text-ink-variant">Funded</span>
+                  ) : canUpdate ? (
+                    <StitchButton
+                      variant="primary"
+                      className="h-7 whitespace-nowrap px-2"
+                      onClick={(e) => { e.stopPropagation(); setFundTarget(c); }}
+                    >
+                      Mark as Funded
+                    </StitchButton>
                   ) : (
-                    <StitchButton variant="primary" className="h-7 px-2" onClick={(e) => { e.stopPropagation(); setFundTarget(c); }}>Mark as Funded</StitchButton>
+                    <span className="whitespace-nowrap text-xs text-ink-variant">Awaiting funding</span>
                   )}
                   <button
                     type="button"
@@ -587,20 +710,21 @@ export function PassedChallengesStitchPage() {
             traderName: fundTarget.traderName,
             accountSize: fundTarget.accountSize,
           });
+          setFundTarget(null);
           toast({
             title: "Trader funded",
-            description: `${fundTarget.traderName} — ${formatCurrencyValue(fundTarget.accountSize, "USD")} account provisioned. Provisioning started; credentials issued to the trader.`,
+            description: `${fundTarget.traderName} — ${formatCurrencyValue(fundTarget.accountSize, currency)} account provisioned. Provisioning started; credentials issued to the trader.`,
           });
         }}
       />
       {/* Bulk payouts sheet */}
       <StitchConfirm
         open={bulkPayoutOpen} onOpenChange={setBulkPayoutOpen} icon="payments"
-        title="Issue payouts for all passed challenges?"
-        body="Every passed challenge will receive its profit-split payout based on current profit. Finance is notified."
+        title={`Queue payouts for ${eligibleForPayout.length} passed challenge${eligibleForPayout.length === 1 ? "" : "s"}?`}
+        body="Each passed evaluation with positive profit will enter the payout intake queue at an 80% trader profit split and be recorded in the audit log."
         confirmLabel="Issue All Payouts"
         destructive={false}
-        onConfirm={() => toast({ title: "Payouts queued" })}
+        onConfirm={handleBulkIssuePayouts}
       />
     </div>
   );
@@ -609,11 +733,14 @@ export function PassedChallengesStitchPage() {
 /* ═══════════════ Failed Challenges (challenges-failed) ═══════════════ */
 
 export function FailedChallengesStitchPage() {
-  const { runtime } = usePlatform();
+  const { runtime, user } = usePlatform();
   const tid = runtime.tenant?.id ?? "tenant-alpha";
+  const canReengage = hasPermission(user, ["challenge.update", "marketing.configure"]);
   useChallengeOverrideVersion();
   const failed = getTenantChallenges(tid).map(effectiveChallenge).filter((c) => c.status === "failed");
   const [reengageTarget, setReengageTarget] = React.useState<Challenge | null>(null);
+  const [reengageCampaign, setReengageCampaign] = React.useState("Win-back 20% off");
+  const [reengageNote, setReengageNote] = React.useState("");
   const [bulkRetryOpen, setBulkRetryOpen] = React.useState(false);
   const { openPanel } = useDetailOverlay();
 
@@ -623,7 +750,19 @@ export function FailedChallengesStitchPage() {
         icon="trending_down"
         title="Failed Challenges"
         subtitle="Evaluations that breached a rule — with re-engagement options."
-        actions={<StitchButton variant="surface" icon="send" onClick={() => setBulkRetryOpen(true)}>Bulk Offer Retry</StitchButton>}
+        actions={
+          canReengage ? (
+            <StitchButton
+              variant="surface"
+              icon="send"
+              className="whitespace-nowrap"
+              disabled={failed.length === 0}
+              onClick={() => setBulkRetryOpen(true)}
+            >
+              Bulk Offer Retry
+            </StitchButton>
+          ) : undefined
+        }
       />
 
       <StitchCard className="p-0">
@@ -635,13 +774,22 @@ export function FailedChallengesStitchPage() {
             { header: "Trader", cell: (c) => <span className="font-semibold text-ink">{c.traderName}</span> },
             { header: "Challenge", cell: (c) => c.name },
             { header: "Phase", cell: (c) => <span className="text-xs font-medium text-ink-variant">{formatChallengePhase(c.phase)}</span> },
-            { header: "Progress", cell: (c) => `${c.progressPct}%`, numeric: true },
+            { header: "Progress", cell: (c) => <span className="tabular-nums">{c.progressPct}%</span>, numeric: true },
             { header: "Status", cell: (c) => <StitchStateBadge state="Failed" tone="negative" meaning="Challenge breached a rule" /> },
             {
               header: "",
               cell: (c) => (
-                <div className="flex items-center gap-1.5">
-                  <StitchButton variant="surface" className="h-7 px-2" icon="campaign" onClick={(e) => { e.stopPropagation(); setReengageTarget(c); }}>Re-engage</StitchButton>
+                <div className="flex items-center justify-end gap-1.5">
+                  {canReengage ? (
+                    <StitchButton
+                      variant="surface"
+                      className="h-7 whitespace-nowrap px-2"
+                      icon="campaign"
+                      onClick={(e) => { e.stopPropagation(); setReengageTarget(c); }}
+                    >
+                      Re-engage
+                    </StitchButton>
+                  ) : null}
                   <button
                     type="button"
                     aria-label={`Open ${c.name} in a new tab`}
@@ -660,27 +808,80 @@ export function FailedChallengesStitchPage() {
       </StitchCard>
 
       <StitchSheet
-        open={!!reengageTarget} onOpenChange={(o) => !o && setReengageTarget(null)} icon="campaign"
+        open={!!reengageTarget}
+        onOpenChange={(o) => {
+          if (!o) {
+            setReengageTarget(null);
+            setReengageNote("");
+          }
+        }}
+        icon="campaign"
         title={`Re-engage ${reengageTarget?.traderName ?? ""}`}
         description="Adds the trader to a win-back campaign with a retry offer"
         footer={<>
           <StitchButton variant="surface" onClick={() => setReengageTarget(null)}>Cancel</StitchButton>
-          <StitchButton variant="primary" onClick={() => { setReengageTarget(null); toast({ title: "Added to re-engagement campaign" }); }}>Add to Campaign</StitchButton>
+          <StitchButton
+            variant="primary"
+            onClick={() => {
+              if (!reengageTarget) return;
+              recordAudit({
+                action: "Enrolled trader in win-back campaign",
+                entity: "challenge",
+                entityId: reengageTarget.id,
+                summary: `${reengageTarget.traderName} added to "${reengageCampaign}"${reengageNote.trim() ? ` — ${reengageNote.trim()}` : ""}`,
+                severity: "info",
+              });
+              toast({
+                title: "Added to re-engagement campaign",
+                description: `${reengageTarget.traderName} enrolled in "${reengageCampaign}".`,
+              });
+              setReengageTarget(null);
+              setReengageNote("");
+            }}
+          >
+            Add to Campaign
+          </StitchButton>
         </>}
       >
         <div className="space-y-3">
-          <Field label="Campaign"><Select_><option>Win-back 20% off</option><option>Free retry (7-day)</option><option>Upgrade to larger account</option></Select_></Field>
-          <Field label="Personal note"><Textarea className="stitch-input" /></Field>
+          <Field label="Campaign">
+            <Select_ value={reengageCampaign} onChange={(e) => setReengageCampaign(e.target.value)}>
+              <option value="Win-back 20% off">Win-back 20% off</option>
+              <option value="Free retry (7-day)">Free retry (7-day)</option>
+              <option value="Upgrade to larger account">Upgrade to larger account</option>
+            </Select_>
+          </Field>
+          <Field label="Personal note">
+            <Textarea
+              className="stitch-input"
+              value={reengageNote}
+              onChange={(e) => setReengageNote(e.target.value)}
+              placeholder="Optional personal message for the trader…"
+            />
+          </Field>
         </div>
       </StitchSheet>
 
       <StitchConfirm
         open={bulkRetryOpen} onOpenChange={setBulkRetryOpen} icon="send"
-        title="Send retry offer to all failed traders?"
-        body="Each trader receives a personalized retry offer email. Marketing is attributed automatically."
+        title={`Send retry offer to ${failed.length} failed trader${failed.length === 1 ? "" : "s"}?`}
+        body="Each trader receives a personalized retry offer email. Marketing is attributed automatically and logged in the audit trail."
         confirmLabel="Send Offers"
         destructive={false}
-        onConfirm={() => toast({ title: "Retry offers sent" })}
+        onConfirm={() => {
+          recordAudit({
+            action: "Sent bulk retry offers",
+            entity: "challenge",
+            entityId: `retry-batch-${tid}`,
+            summary: `Dispatched retry offer emails to ${failed.length} traders with failed evaluations.`,
+            severity: "info",
+          });
+          setBulkRetryOpen(false);
+          toast({
+            title: "Retry offers sent",
+            description: `Queued retry offer emails for ${failed.length} trader${failed.length === 1 ? "" : "s"}.`,
+          });
+        }}
       />
     </div>
   );

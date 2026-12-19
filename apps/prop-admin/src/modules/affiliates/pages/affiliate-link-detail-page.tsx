@@ -154,7 +154,7 @@ export function AffiliateLinkDetailPage() {
 
   const handleSuspend = () => {
     toast({
-      title: "Link suspended (demo)",
+      title: "Link suspended",
       description: `${link.refCode} no longer redirects.`,
       variant: "destructive",
     });

@@ -349,12 +349,7 @@ export function getInvoice(id: string): Invoice | undefined {
 }
 
 export function printInvoiceHtml(invoice: Invoice, currency: string, brandName = "Platform"): void {
-  if (typeof window === "undefined") return;
-  const w = window.open("", "_blank", "width=820,height=920");
-  if (!w) {
-    window.print();
-    return;
-  }
+  if (typeof window === "undefined" || typeof document === "undefined") return;
   const rowsHtml = invoice.lineItems
     .map(
       (li) => `<tr>
@@ -366,7 +361,7 @@ export function printInvoiceHtml(invoice: Invoice, currency: string, brandName =
       </tr>`,
     )
     .join("");
-  w.document.write(`<!doctype html><html><head><title>${invoice.id}</title></head>
+  const html = `<!doctype html><html><head><title>${invoice.id}</title></head>
     <body style="font-family:system-ui,sans-serif;padding:32px;color:#111827;">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #111827;padding-bottom:16px;">
         <div><h1 style="margin:0;font-size:22px;">${brandName}</h1><p style="margin:4px 0 0;color:#6b7280;font-size:12px;">INVOICE ${invoice.id}</p></div>
@@ -395,10 +390,30 @@ export function printInvoiceHtml(invoice: Invoice, currency: string, brandName =
         <div style="display:flex;justify-content:space-between;padding:8px 0;border-top:2px solid #111827;font-weight:700;font-size:15px;"><span>Total</span><span>${formatCurrency(invoice.total, currency)}</span></div>
       </div>
       ${invoice.notes ? `<p style="margin-top:24px;font-size:12px;color:#4b5563;"><strong>Notes:</strong> ${invoice.notes}</p>` : ""}
-    </body></html>`);
-  w.document.close();
-  w.focus();
-  w.print();
+    </body></html>`;
+
+  const iframe = document.createElement("iframe");
+  iframe.style.position = "fixed";
+  iframe.style.right = "0";
+  iframe.style.bottom = "0";
+  iframe.style.width = "0";
+  iframe.style.height = "0";
+  iframe.style.border = "0";
+  document.body.appendChild(iframe);
+  const doc = iframe.contentDocument ?? iframe.contentWindow?.document;
+  if (!doc) {
+    document.body.removeChild(iframe);
+    window.print();
+    return;
+  }
+  doc.open();
+  doc.write(html);
+  doc.close();
+  iframe.contentWindow?.focus();
+  iframe.contentWindow?.print();
+  window.setTimeout(() => {
+    if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
+  }, 1500);
 }
 
 export function fmtDate(iso: string): string {

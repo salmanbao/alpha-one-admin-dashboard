@@ -14,9 +14,10 @@
 
 import { useMemo, useState, useSyncExternalStore, type ComponentType } from "react";
 import { usePlatform } from "@/lib/platform/platform-context";
+import { hasPermission } from "@/lib/platform/permission-engine";
+import { resolvePayoutDestinationForUser } from "@/lib/platform/prop-role-workspace";
 import { resolveTermsInString } from "@/lib/platform/terminology";
 import { Card, CardContent, CardHeader } from "@pfaas/ui/card";
-import { Badge } from "@pfaas/ui/badge";
 import { Button } from "@pfaas/ui/button";
 import {
   AlertCircle,
@@ -69,22 +70,42 @@ import { getEvaluations, useEvaluationVersion } from "@/modules/trading/evaluati
 import { useAccountInterventionsVersion } from "@/lib/account-interventions-store";
 import { getBridgeServers } from "@/modules/trading/pages/bridge-infrastructure-pages";
 
-function resolveCrossAppNavigation(ev: CrossAppEventRecord): { view: string; label: string } {
+function resolveCrossAppNavigation(
+  ev: CrossAppEventRecord,
+  user: Parameters<typeof hasPermission>[0],
+): { view: string; label: string } {
+  const payoutDest = resolvePayoutDestinationForUser(user);
+  const canReadChallenges = hasPermission(user, "challenge.read");
+  const canReadAccounts = hasPermission(user, "account.read");
   const labelByView: Record<string, string> = {
     "purchase-queue": "Open purchase queue",
     "payouts-pending": "Review payouts",
+    payouts: "View payouts",
     "kyc-reviews": "Open KYC queue",
     notifications: "View notifications",
     breaches: "Inspect breaches",
+    "trading-accounts": "View accounts",
   };
   if (ev.targetView) {
+    if (ev.targetView === "payouts-pending" && !hasPermission(user, "payout.approve")) {
+      return { view: payoutDest.viewId, label: payoutDest.label };
+    }
+    if (ev.targetView === "purchase-queue" && !canReadChallenges) {
+      return canReadAccounts
+        ? { view: "trading-accounts", label: "View accounts" }
+        : { view: "notifications", label: "View notifications" };
+    }
     return { view: ev.targetView, label: labelByView[ev.targetView] ?? "Open view" };
   }
   switch (ev.type) {
     case "challenge.purchased":
-      return { view: "purchase-queue", label: "Open purchase queue" };
+      return canReadChallenges
+        ? { view: "purchase-queue", label: "Open purchase queue" }
+        : canReadAccounts
+          ? { view: "trading-accounts", label: "View accounts" }
+          : { view: "notifications", label: "View notifications" };
     case "payout.requested":
-      return { view: "payouts-pending", label: "Review payouts" };
+      return { view: payoutDest.viewId, label: payoutDest.label };
     case "kyb.submitted":
       return { view: "kyc-reviews", label: "Open KYC queue" };
     case "tenant.suspended":
@@ -97,8 +118,8 @@ function resolveCrossAppNavigation(ev: CrossAppEventRecord): { view: string; lab
 
 function formatCrossAppSource(source: CrossAppEventRecord["source"]): string {
   if (source === "trader") return "Trader Portal";
-  if (source === "platform-admin") return "Super-Admin";
-  return "Prop Operator";
+  if (source === "platform-admin") return "Platform Admin";
+  return "Firm Operator";
 }
 
 interface AttentionItem {
@@ -160,24 +181,27 @@ export function AttentionCenter() {
   }, [crossAppVersion, tid, trader]);
 
   const isCrossAppEventRelevant = useMemo(() => {
-    const perms = new Set(user.permissions);
     return (ev: CrossAppEventRecord): boolean => {
       switch (ev.type) {
         case "payout.requested":
-          return perms.has("payout.approve") || perms.has("payout.read");
+          return hasPermission(user, "payout.approve") || hasPermission(user, "payout.read");
         case "kyb.submitted":
-          return perms.has("kyc.read") || perms.has("kyc.approve");
+          return hasPermission(user, "kyc.read") || hasPermission(user, "kyc.approve");
         case "challenge.purchased":
-          return perms.has("challenge.read") || perms.has("account.write") || perms.has("settings.manage");
+          return (
+            hasPermission(user, "challenge.read") ||
+            hasPermission(user, "account.write") ||
+            hasPermission(user, "settings.manage")
+          );
         case "tenant.suspended":
         case "tenant.reactivated":
-          return perms.has("settings.manage") || perms.has("risk.read");
+          return hasPermission(user, "settings.manage") || hasPermission(user, "risk.read");
         case "incident.published":
         default:
           return true;
       }
     };
-  }, [user.permissions]);
+  }, [user]);
 
   const allVisibleCrossApp = useMemo(() => {
     const combined = [
@@ -192,14 +216,16 @@ export function AttentionCenter() {
   }, [tenantCrossAppEvents, globalCrossAppEvents, isCrossAppEventRelevant, resolutions, tid, showResolvedCrossApp]);
 
   const resolvedCrossAppCount = useMemo(() => {
-    const combined = [...tenantCrossAppEvents, ...globalCrossAppEvents];
+    const combined = [...tenantCrossAppEvents, ...globalCrossAppEvents].filter((ev) =>
+      isCrossAppEventRelevant(ev),
+    );
     return combined.filter((ev) => resolutions[`${tid}::${ev.id}`]?.status === "resolved").length;
-  }, [tenantCrossAppEvents, globalCrossAppEvents, resolutions, tid]);
+  }, [tenantCrossAppEvents, globalCrossAppEvents, isCrossAppEventRelevant, resolutions, tid]);
 
   const currency = tenant.currency ?? "USD";
   const groups = trader
     ? buildTraderAttentionGroups(trader.id, trader.name, tid, runtime.enabledModules, currency)
-    : buildAttentionGroups(tid, runtime.enabledModules, user.permissions, currency);
+    : buildAttentionGroups(tid, runtime.enabledModules, user, currency);
 
   if (allVisibleCrossApp.length === 0 && resolvedCrossAppCount === 0 && groups.every((g) => g.items.length === 0)) {
     return (
@@ -210,7 +236,9 @@ export function AttentionCenter() {
           </div>
           <div>
             <p className="text-sm font-medium text-foreground">All clear</p>
-            <p className="text-xs text-muted-foreground">Nothing needs your attention right now.</p>
+            <p className="text-xs text-muted-foreground">
+              No queues or alerts assigned to your role need attention right now.
+            </p>
           </div>
         </CardContent>
       </Card>
@@ -224,12 +252,9 @@ export function AttentionCenter() {
           <CardHeader className="flex flex-row flex-wrap items-center gap-2 bg-primary/10 py-2.5">
             <Radio className="h-4 w-4 text-primary" />
             <span className="text-sm font-semibold text-foreground">Cross-App Incoming Events</span>
-            <Badge
-              variant="secondary"
-              className="border-primary/40 bg-primary/15 tabular-nums text-primary"
-            >
+            <span className="font-mono text-xs font-medium tabular-nums text-primary">
               {allVisibleCrossApp.length} active
-            </Badge>
+            </span>
             {resolvedCrossAppCount > 0 ? (
               <Button
                 type="button"
@@ -245,11 +270,11 @@ export function AttentionCenter() {
           <CardContent className="divide-y p-0">
             {allVisibleCrossApp.length === 0 ? (
               <div className="px-4 py-4 text-xs text-muted-foreground">
-                All incoming cross-app events for this tenant are resolved.
+                All incoming cross-app events for this firm are resolved.
               </div>
             ) : (
               allVisibleCrossApp.slice(0, 8).map(({ ev, scope }) => {
-                const target = resolveCrossAppNavigation(ev);
+                const target = resolveCrossAppNavigation(ev, user);
                 const resolution = resolutions[`${tid}::${ev.id}`];
                 const isCritical = ev.severity === "critical";
                 const isWarning = ev.severity === "warning";
@@ -288,20 +313,17 @@ export function AttentionCenter() {
                         <EvIcon className={cn("h-3.5 w-3.5", iconColor)} />
                       </div>
                       <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-1.5">
+                        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
                           <span className="truncate text-sm font-medium text-foreground">
                             {ev.title}
                           </span>
-                          <Badge variant="outline" className="text-[9px] font-medium">
-                            {formatCrossAppSource(ev.source)}
-                          </Badge>
-                          <Badge variant="secondary" className="text-[9px] font-medium">
-                            {scope === "global" ? "Global Notice" : "Tenant Event"}
-                          </Badge>
+                          <span className="text-[11px] text-muted-foreground">
+                            {formatCrossAppSource(ev.source)} · {scope === "global" ? "Global notice" : "Firm event"}
+                          </span>
                           {resolution ? (
-                            <Badge variant="outline" className="border-emerald-500/40 text-[9px] text-emerald-700 dark:text-emerald-300">
-                              {resolution.status === "resolved" ? "Resolved" : "Acknowledged"}
-                            </Badge>
+                            <span className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
+                              · {resolution.status === "resolved" ? "Resolved" : "Acknowledged"}
+                            </span>
                           ) : null}
                         </div>
                         <p className="truncate text-xs text-muted-foreground">
@@ -317,7 +339,7 @@ export function AttentionCenter() {
                               type="button"
                               size="sm"
                               variant="outline"
-                              className="h-7 px-2 text-[11px]"
+                              className="h-7 whitespace-nowrap px-2 text-[11px]"
                               onClick={() => setAttentionEventResolution(tid, ev.id, "acknowledged", user.name)}
                             >
                               Acknowledge
@@ -327,7 +349,7 @@ export function AttentionCenter() {
                             type="button"
                             size="sm"
                             variant="secondary"
-                            className="h-7 px-2 text-[11px]"
+                            className="h-7 whitespace-nowrap px-2 text-[11px]"
                             onClick={() => setAttentionEventResolution(tid, ev.id, "resolved", user.name)}
                           >
                             Resolve
@@ -338,7 +360,7 @@ export function AttentionCenter() {
                           type="button"
                           size="sm"
                           variant="ghost"
-                          className="h-7 px-2 text-[11px]"
+                          className="h-7 whitespace-nowrap px-2 text-[11px]"
                           onClick={() => clearAttentionEventResolution(tid, ev.id)}
                         >
                           Reopen
@@ -348,7 +370,7 @@ export function AttentionCenter() {
                         type="button"
                         size="sm"
                         variant="ghost"
-                        className="h-7 px-2 text-xs text-primary"
+                        className="h-7 whitespace-nowrap px-2 text-xs text-primary"
                         onClick={() => navigate(target.view)}
                       >
                         {target.label}
@@ -372,9 +394,9 @@ export function AttentionCenter() {
             >
               <toneStyles.icon className={cn("h-4 w-4", toneStyles.iconColor)} />
               <span className="text-sm font-semibold text-foreground">{group.label}</span>
-              <Badge variant="secondary" className={cn("ml-auto", toneStyles.badge)}>
+              <span className={cn("ml-auto font-mono text-xs font-semibold tabular-nums", toneStyles.countColor)}>
                 {group.items.reduce((s, i) => s + (i.count ?? 1), 0)}
-              </Badge>
+              </span>
             </CardHeader>
             <CardContent className="divide-y p-0">
               {group.items.map((item) => {
@@ -382,6 +404,7 @@ export function AttentionCenter() {
                 return (
                   <button
                     key={item.id}
+                    type="button"
                     onClick={() => navigate(item.navigateTo)}
                     className="flex w-full items-center gap-3 px-4 py-2.5 text-left transition-colors hover:bg-muted/40"
                   >
@@ -389,15 +412,17 @@ export function AttentionCenter() {
                       <Icon className={cn("h-3.5 w-3.5", toneStyles.iconColor)} />
                     </div>
                     <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-baseline gap-2">
                         <span className="truncate text-sm font-medium text-foreground">{resolveTermsInString(item.title, tenant)}</span>
                         {item.count !== undefined && item.count > 1 ? (
-                          <Badge variant="outline" className="text-[9px]">{item.count}</Badge>
+                          <span className="shrink-0 font-mono text-xs font-medium tabular-nums text-muted-foreground">
+                            {item.count}
+                          </span>
                         ) : null}
                       </div>
                       <p className="truncate text-xs text-muted-foreground">{resolveTermsInString(item.detail, tenant)}</p>
                     </div>
-                    <span className="hidden text-xs font-medium text-primary sm:inline">{resolveTermsInString(item.navigateLabel, tenant)}</span>
+                    <span className="hidden shrink-0 whitespace-nowrap text-xs font-medium text-primary sm:inline">{resolveTermsInString(item.navigateLabel, tenant)}</span>
                     <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                   </button>
                 );
@@ -416,46 +441,50 @@ const toneConfig = {
     icon: AlertCircle,
     iconColor: "text-rose-600 dark:text-rose-400",
     itemIconBg: "bg-rose-100 dark:bg-rose-950",
-    badge: "border-rose-500/40 text-rose-700 dark:text-rose-400",
+    countColor: "text-rose-700 dark:text-rose-400",
   },
   warning: {
     headerBg: "bg-amber-50 dark:bg-amber-950/30",
     icon: AlertTriangle,
     iconColor: "text-amber-600 dark:text-amber-400",
     itemIconBg: "bg-amber-100 dark:bg-amber-950",
-    badge: "border-amber-500/40 text-amber-700 dark:text-amber-400",
+    countColor: "text-amber-700 dark:text-amber-400",
   },
   info: {
     headerBg: "bg-teal-50 dark:bg-teal-950/30",
     icon: Info,
     iconColor: "text-teal-600 dark:text-teal-400",
     itemIconBg: "bg-teal-100 dark:bg-teal-950",
-    badge: "border-teal-500/40 text-teal-700 dark:text-teal-400",
+    countColor: "text-teal-700 dark:text-teal-400",
   },
 };
 
 function buildAttentionGroups(
   tid: string,
   enabledModules: string[],
-  permissions: string[],
+  user: Parameters<typeof hasPermission>[0],
   currency: string,
 ): AttentionGroup[] {
   const has = (id: string) => enabledModules.includes(id);
-  const can = (permission: string) => permissions.includes(permission);
+  const can = (permission: string) => hasPermission(user, permission);
 
   const actionItems: AttentionItem[] = [];
   const warningItems: AttentionItem[] = [];
   const infoItems: AttentionItem[] = [];
 
-  // Action Required: pending payouts
+  // Action Required: pending payouts (consolidated with >24h aging callout so
+  // pending withdrawals are never double-counted in the Action Required header).
   if (has("payouts") && can("payout.approve")) {
     const pending = getTenantPayouts(tid).filter((p) => effectivePayoutStatus(p) === "pending");
     if (pending.length > 0) {
       const totalAmount = pending.reduce((s, p) => s + p.amount, 0);
+      const cutoff = Date.now() - 24 * 60 * 60 * 1000;
+      const stuckCount = pending.filter((p) => new Date(p.createdAt).getTime() < cutoff).length;
+      const agingNote = stuckCount > 0 ? ` · ${stuckCount} waiting >24h` : "";
       actionItems.push({
         id: "pending-payouts",
         title: "Payout approvals waiting",
-        detail: `${pending.length} requests totaling ${formatCurrencyValue(totalAmount, currency)}`,
+        detail: `${pending.length} ${pending.length === 1 ? "request" : "requests"} totaling ${formatCurrencyValue(totalAmount, currency)}${agingNote}`,
         count: pending.length,
         icon: Wallet,
         navigateTo: "payouts-pending",
@@ -535,7 +564,7 @@ function buildAttentionGroups(
   }
 
   // Action Required / Warnings: Degraded or offline bridge servers
-  if (has("trading") && (can("settings.manage") || can("risk.read"))) {
+  if (has("trading") && can("account.read") && (can("settings.manage") || can("risk.read"))) {
     const unhealthyBridges = getBridgeServers().filter((s) => s.status !== "online");
     if (unhealthyBridges.length > 0) {
       const offline = unhealthyBridges.filter((s) => s.status === "offline");
@@ -553,20 +582,21 @@ function buildAttentionGroups(
   }
 
   // Action Required / Warnings: Overdue evaluations awaiting promotion decision (> 24h)
-  if ((has("trading") || has("challenges")) && (can("evaluation.read") || can("challenge.read") || can("challenge.update"))) {
+  if ((has("trading") && can("evaluation.read")) || (has("challenges") && (can("challenge.read") || can("challenge.update")))) {
     const evalCutoff = Date.now() - 24 * 60 * 60 * 1000;
     const overdueEvals = getEvaluations().filter(
       (e) => e.status === "pending" && new Date(e.requestedAt).getTime() < evalCutoff,
     );
     if (overdueEvals.length > 0) {
+      const canOpenEvalQueue = has("trading") && can("evaluation.read");
       actionItems.push({
         id: "overdue-evaluations",
         title: "Overdue evaluations awaiting review",
         detail: `${overdueEvals.length} evaluation${overdueEvals.length === 1 ? "" : "s"} waiting >24h for pass/fail decision`,
         count: overdueEvals.length,
         icon: ClipboardCheck,
-        navigateTo: "evaluation-queue",
-        navigateLabel: "Review queue",
+        navigateTo: canOpenEvalQueue ? "evaluation-queue" : "challenges",
+        navigateLabel: canOpenEvalQueue ? "Review queue" : "View challenges",
       });
     }
   }
@@ -659,27 +689,6 @@ function buildAttentionGroups(
     }
   }
 
-  // Action Required: payouts stuck in approval for more than 24h.
-  // Distinct signal from the "Payout approvals waiting" total — surfaces
-  // aging requests that breach the operator's processing SLA. Suppress
-  // when count is 0 (§11 — never show 0-count cards).
-  if (has("payouts") && can("payout.approve")) {
-    const cutoff = Date.now() - 24 * 60 * 60 * 1000;
-    const stuck = getTenantPayouts(tid).filter(
-      (p) => effectivePayoutStatus(p) === "pending" && new Date(p.createdAt).getTime() < cutoff,
-    );
-    if (stuck.length > 0) {
-      actionItems.push({
-        id: "payouts-stuck-approval",
-        title: "Payouts stuck in approval",
-        detail: `${stuck.length} payout requests waiting more than 24 hours`,
-        count: stuck.length,
-        icon: Wallet,
-        navigateTo: "payouts-pending",
-        navigateLabel: "Clear queue",
-      });
-    }
-  }
 
   // Warnings: failed login attempts in last 24h.
   // The UserEvent stream may carry `LOGIN` events but no explicit

@@ -82,6 +82,8 @@ export function AccountingOverviewPage() {
   const fees = txns.filter((t) => t.type === "commission").reduce((s, t) => s + t.amount, 0);
   const refunds = txns.filter((t) => t.type === "refund").reduce((s, t) => s + t.amount, 0);
   const net = revenue - payouts - fees - refunds;
+  const unreconciledCount = txns.filter((t) => t.status !== "reconciled").length;
+  const canReadAccounting = hasPermission(runtime.user, "accounting.read");
 
   return (
     <Page>
@@ -90,14 +92,26 @@ export function AccountingOverviewPage() {
         description={`${term("account")} financial ledger and bank reconciliation.`}
         icon={Calculator}
         actions={
-          <div className="flex items-center gap-2">
-            <Button size="sm" variant="outline" onClick={() => navigate("accounting-reconciliation")}>
-              Reconciliation Queue
-            </Button>
-            <Button size="sm" variant="outline" onClick={() => navigate("reconciled-transactions")}>
-              Cleared Register
-            </Button>
-          </div>
+          canReadAccounting ? (
+            <div className="flex items-center gap-2">
+              <Button
+                size="sm"
+                variant="outline"
+                className="whitespace-nowrap tabular-nums"
+                onClick={() => navigate("accounting-reconciliation")}
+              >
+                Reconciliation Queue{unreconciledCount > 0 ? ` (${unreconciledCount})` : ""}
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                className="whitespace-nowrap"
+                onClick={() => navigate("reconciled-transactions")}
+              >
+                Cleared Register
+              </Button>
+            </div>
+          ) : undefined
         }
       />
       <PageContent>
@@ -141,16 +155,16 @@ export function AccountingOverviewPage() {
                 />
                 <div className="grid grid-cols-3 gap-2 border-t pt-2.5 text-xs">
                   <div className="rounded bg-rose-500/5 px-2.5 py-1.5">
-                    <span className="text-[10px] uppercase text-muted-foreground block">Payouts (Outflow)</span>
-                    <span className="font-mono font-semibold text-rose-600">-{formatCurrency(payouts, currency)}</span>
+                    <span className="block text-[11px] font-medium text-muted-foreground">Payouts (outflow)</span>
+                    <span className="font-mono font-semibold tabular-nums text-rose-600">-{formatCurrency(payouts, currency)}</span>
                   </div>
                   <div className="rounded bg-rose-500/5 px-2.5 py-1.5">
-                    <span className="text-[10px] uppercase text-muted-foreground block">Refunds (Outflow)</span>
-                    <span className="font-mono font-semibold text-rose-600">-{formatCurrency(refunds, currency)}</span>
+                    <span className="block text-[11px] font-medium text-muted-foreground">Refunds (outflow)</span>
+                    <span className="font-mono font-semibold tabular-nums text-rose-600">-{formatCurrency(refunds, currency)}</span>
                   </div>
                   <div className="rounded bg-amber-500/5 px-2.5 py-1.5">
-                    <span className="text-[10px] uppercase text-muted-foreground block">Fees (Outflow)</span>
-                    <span className="font-mono font-semibold text-amber-700 dark:text-amber-400">-{formatCurrency(fees, currency)}</span>
+                    <span className="block text-[11px] font-medium text-muted-foreground">Fees (outflow)</span>
+                    <span className="font-mono font-semibold tabular-nums text-amber-700 dark:text-amber-400">-{formatCurrency(fees, currency)}</span>
                   </div>
                 </div>
               </div>
@@ -284,7 +298,7 @@ export function ReconciliationPage() {
   const currency = runtime.tenant?.currency ?? "USD";
   const operatorName = runtime.user?.name ?? "finance-operator";
   const canConfigure = hasPermission(user, "accounting.configure");
-  const configureTitle = canConfigure ? undefined : "Requires accounting.configure";
+  const configureTitle = canConfigure ? undefined : "Requires Accounting Configuration access";
   const reconVersion = useReconciliationVersion();
   const [agingBucket, setAgingBucket] = useState<"all" | "gt3" | "gt7" | "gt30">("all");
 
@@ -549,7 +563,7 @@ export function ReconciledTransactionsPage() {
   const currency = runtime.tenant?.currency ?? "USD";
   const operatorName = runtime.user?.name ?? "finance-operator";
   const canConfigure = hasPermission(user, "accounting.configure");
-  const configureTitle = canConfigure ? undefined : "Requires accounting.configure";
+  const configureTitle = canConfigure ? undefined : "Requires Accounting Configuration access";
   const reconVersion = useReconciliationVersion();
 
   const reconciled = useMemo(() => {

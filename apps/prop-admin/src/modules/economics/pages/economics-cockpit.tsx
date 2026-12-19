@@ -10,7 +10,6 @@ import { DataTable, type Column } from "@/components/platform/data-table";
 import { formatCurrency } from "@/components/platform/status";
 import { BarSeries } from "@/components/platform/charts";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import {
   Select,
   SelectContent,
@@ -38,7 +37,7 @@ function formatChannel(ch: string): string {
 }
 
 export function EconomicsCockpit() {
-  const { runtime, navigate } = usePlatform();
+  const { runtime, tenant, navigate } = usePlatform();
   const tid = runtime.tenant?.id ?? "platform";
   const currency = runtime.tenant?.currency ?? "USD";
 
@@ -201,7 +200,11 @@ export function EconomicsCockpit() {
     {
       key: "channel",
       header: "Channel",
-      cell: (row) => <Badge variant="secondary">{formatChannel(row.channel)}</Badge>,
+      cell: (row) => (
+        <span className="text-xs font-medium text-muted-foreground">
+          {formatChannel(row.channel)}
+        </span>
+      ),
     },
     {
       key: "sold",
@@ -270,17 +273,23 @@ export function EconomicsCockpit() {
         description="Unit economics across evaluation sales, pass funnel, payout splits, and channel acquisition."
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <Button variant="outline" size="sm" onClick={handleExportCsv}>
+            <Button variant="outline" size="sm" className="whitespace-nowrap" onClick={handleExportCsv}>
               <Download className="mr-1.5 h-3.5 w-3.5" />
               Export CSV
             </Button>
-            <Button variant="outline" size="sm" onClick={() => navigate("add-on-entitlements")}>
+            <Button
+              variant="outline"
+              size="sm"
+              className="whitespace-nowrap"
+              onClick={() => navigate("add-on-entitlements")}
+            >
               <Sparkles className="mr-1.5 h-3.5 w-3.5" />
               Add-On Entitlements
             </Button>
             <Button
               variant="outline"
               size="sm"
+              className="whitespace-nowrap"
               onClick={() => navigate("firm-exposure")}
             >
               Firm Exposure
@@ -328,9 +337,9 @@ export function EconomicsCockpit() {
         <div className="rounded-lg border bg-card p-3.5 space-y-2 text-xs">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="font-semibold text-foreground">
-              Initial Evaluation vs Reset / Retry Revenue Split ({tid})
+              Initial Evaluation vs Reset / Retry Revenue Split ({tenant.branding.name})
             </span>
-            <span className="font-mono text-muted-foreground">
+            <span className="font-mono text-muted-foreground tabular-nums">
               Initial <strong className="text-emerald-600">{formatCurrency(totals.initialRev, currency)} ({totals.initialRevPct}%)</strong> · Reset/Retry{" "}
               <strong className="text-amber-600">{formatCurrency(totals.resetRetryRev, currency)} ({totals.resetRetryPct}%)</strong>
             </span>
@@ -393,7 +402,7 @@ export function EconomicsCockpit() {
               <div className="rounded-md border bg-muted/30 p-3">
                 <div className="flex items-center justify-between text-xs font-medium">
                   <label htmlFor="pass-rate-slider">Pass Rate Shift</label>
-                  <span className="font-mono font-semibold text-foreground">
+                  <span className="font-mono font-semibold text-foreground tabular-nums">
                     {passRateDeltaPp > 0 ? `+${passRateDeltaPp}` : passRateDeltaPp} pp
                   </span>
                 </div>
@@ -407,7 +416,7 @@ export function EconomicsCockpit() {
                   onChange={(e) => setPassRateDeltaPp(Number(e.target.value))}
                   className="mt-2.5 w-full accent-primary cursor-pointer"
                 />
-                <div className="mt-2 flex items-center justify-between text-[11px] text-muted-foreground">
+                <div className="mt-2 flex items-center justify-between text-[11px] text-muted-foreground tabular-nums">
                   <span>-5.0 pp</span>
                   <span>
                     Target: {simulation.projectedPassRatePct.toFixed(1)}%
@@ -419,7 +428,7 @@ export function EconomicsCockpit() {
               <div className="rounded-md border bg-muted/30 p-3">
                 <div className="flex items-center justify-between text-xs font-medium">
                   <label htmlFor="payout-split-slider">Trader Split Shift</label>
-                  <span className="font-mono font-semibold text-foreground">
+                  <span className="font-mono font-semibold text-foreground tabular-nums">
                     {payoutSplitDeltaPp > 0 ? `+${payoutSplitDeltaPp}` : payoutSplitDeltaPp} pp
                   </span>
                 </div>
@@ -433,7 +442,7 @@ export function EconomicsCockpit() {
                   onChange={(e) => setPayoutSplitDeltaPp(Number(e.target.value))}
                   className="mt-2.5 w-full accent-primary cursor-pointer"
                 />
-                <div className="mt-2 flex items-center justify-between text-[11px] text-muted-foreground">
+                <div className="mt-2 flex items-center justify-between text-[11px] text-muted-foreground tabular-nums">
                   <span>70%</span>
                   <span>Split: {80 + payoutSplitDeltaPp}%</span>
                   <span>90%</span>
@@ -443,7 +452,7 @@ export function EconomicsCockpit() {
               <div className="rounded-md border bg-muted/30 p-3">
                 <div className="flex items-center justify-between text-xs font-medium">
                   <label htmlFor="reserve-pct-slider">Affiliate &amp; CB Reserve</label>
-                  <span className="font-mono font-semibold text-foreground">{reservePct}%</span>
+                  <span className="font-mono font-semibold text-foreground tabular-nums">{reservePct}%</span>
                 </div>
                 <input
                   id="reserve-pct-slider"
@@ -455,7 +464,7 @@ export function EconomicsCockpit() {
                   onChange={(e) => setReservePct(Number(e.target.value))}
                   className="mt-2.5 w-full accent-primary cursor-pointer"
                 />
-                <div className="mt-2 flex items-center justify-between text-[11px] text-muted-foreground">
+                <div className="mt-2 flex items-center justify-between text-[11px] text-muted-foreground tabular-nums">
                   <span>0%</span>
                   <span>{formatCurrency(simulation.reserveAmount, currency)}</span>
                   <span>25%</span>
@@ -465,7 +474,7 @@ export function EconomicsCockpit() {
 
             <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
               <div className="rounded-md border p-2.5">
-                <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
+                <p className="text-xs font-medium text-muted-foreground">
                   Fee Revenue
                 </p>
                 <p className="mt-1 text-base font-semibold tabular-nums">
@@ -473,16 +482,16 @@ export function EconomicsCockpit() {
                 </p>
               </div>
               <div className="rounded-md border p-2.5">
-                <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
-                  Proj. Payouts
+                <p className="text-xs font-medium text-muted-foreground">
+                  Projected Payouts
                 </p>
                 <p className="mt-1 text-base font-semibold tabular-nums">
                   {formatCurrency(simulation.projectedPayoutOutflow, currency)}
                 </p>
               </div>
               <div className="rounded-md border p-2.5">
-                <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
-                  Proj. Net Margin
+                <p className="text-xs font-medium text-muted-foreground">
+                  Projected Net Margin
                 </p>
                 <p className="mt-1 text-base font-semibold tabular-nums">
                   {formatCurrency(simulation.netMarginAfterReserve, currency)}
@@ -499,7 +508,7 @@ export function EconomicsCockpit() {
                 ) : null}
               </div>
               <div className="rounded-md border p-2.5">
-                <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
+                <p className="text-xs font-medium text-muted-foreground">
                   Break-Even Pass
                 </p>
                 <p className="mt-1 text-base font-semibold tabular-nums">
@@ -557,25 +566,25 @@ export function EconomicsCockpit() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div className="rounded-md border p-3">
-                  <p className="text-[11px] uppercase text-muted-foreground">Fee Revenue</p>
+                  <p className="text-xs font-medium text-muted-foreground">Fee Revenue</p>
                   <p className="mt-1 text-lg font-semibold tabular-nums">
                     {formatCurrency(inspectedCohort.feeRevenue, currency)}
                   </p>
                 </div>
                 <div className="rounded-md border p-3">
-                  <p className="text-[11px] uppercase text-muted-foreground">Channel CAC Baseline</p>
+                  <p className="text-xs font-medium text-muted-foreground">Channel CAC Baseline</p>
                   <p className="mt-1 text-lg font-semibold tabular-nums">
                     {formatCurrency(inspectedCac, currency)}
                   </p>
                 </div>
                 <div className="rounded-md border p-3">
-                  <p className="text-[11px] uppercase text-muted-foreground">Pass Rate</p>
+                  <p className="text-xs font-medium text-muted-foreground">Pass Rate</p>
                   <p className="mt-1 text-lg font-semibold tabular-nums">
                     {inspectedMetrics.passRate.toFixed(1)}%
                   </p>
                 </div>
                 <div className="rounded-md border p-3">
-                  <p className="text-[11px] uppercase text-muted-foreground">Payout Ratio</p>
+                  <p className="text-xs font-medium text-muted-foreground">Payout Ratio</p>
                   <p className="mt-1 text-lg font-semibold tabular-nums">
                     {inspectedCohort.payoutRatio.toFixed(1)}%
                   </p>
@@ -583,7 +592,7 @@ export function EconomicsCockpit() {
               </div>
 
               <div className="space-y-3 rounded-lg border bg-muted/20 p-4">
-                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                <p className="text-xs font-semibold text-foreground">
                   Conversion Funnel
                 </p>
                 {[
@@ -612,13 +621,14 @@ export function EconomicsCockpit() {
                 })}
                 <div className="flex items-center justify-between pt-2 text-xs text-muted-foreground">
                   <span>Refunded orders</span>
-                  <span className="font-mono font-medium text-foreground">{inspectedCohort.refunds}</span>
+                  <span className="font-mono font-medium text-foreground tabular-nums">{inspectedCohort.refunds}</span>
                 </div>
               </div>
 
               <div className="flex flex-wrap gap-2">
                 <Button
                   size="sm"
+                  className="whitespace-nowrap"
                   onClick={() => {
                     setScopeCohortId(inspectedCohort.cohortId);
                     setInspectedCohort(null);
@@ -629,6 +639,7 @@ export function EconomicsCockpit() {
                 <Button
                   variant="outline"
                   size="sm"
+                  className="whitespace-nowrap"
                   onClick={() => {
                     setInspectedCohort(null);
                     navigate("firm-exposure");

@@ -212,11 +212,11 @@ export function AmlCaseDetailPage() {
   };
 
   const dispositionButtons: Array<[string, string, string | undefined]> = [
-    ["release", "Release payout", canApprove ? undefined : "Requires compliance.aml.approve"],
-    ["hold", "Hold", canManage ? undefined : "Requires compliance.aml.manage"],
-    ["block", "Block", canManage ? undefined : "Requires compliance.aml.manage"],
-    ["escalate", "Escalate", canManage ? undefined : "Requires compliance.aml.manage"],
-    ["sar_str", "SAR/STR path", canManage ? undefined : "Requires compliance.aml.manage"],
+    ["release", "Release payout", canApprove ? undefined : "Requires AML Sign-Off (MLRO) access"],
+    ["hold", "Hold", canManage ? undefined : "Requires AML Case Management access"],
+    ["block", "Block", canManage ? undefined : "Requires AML Case Management access"],
+    ["escalate", "Escalate", canManage ? undefined : "Requires AML Case Management access"],
+    ["sar_str", "SAR/STR path", canManage ? undefined : "Requires AML Case Management access"],
   ];
 
   return (
@@ -243,7 +243,7 @@ export function AmlCaseDetailPage() {
               variant="outline"
               size="sm"
               disabled={!canManage}
-              title={canManage ? undefined : "Requires compliance.aml.manage"}
+              title={canManage ? undefined : "Requires AML Case Management access"}
               onClick={() => {
                 dispositionAml(c.id, "escalate", `Escalated by ${user?.name ?? "operator"}`, user?.name ?? "operator");
                 toast({ title: "Escalated", description: `${c.id} moved to escalated — audit logged.` });
@@ -303,7 +303,7 @@ export function AmlCaseDetailPage() {
                 <Button
                   size="sm"
                   disabled={!canApprove || !holdRationale.trim()}
-                  title={canApprove ? undefined : "Requires compliance.aml.approve"}
+                  title={canApprove ? undefined : "Requires AML Sign-Off (MLRO) access"}
                   onClick={() => doHold(false)}
                 >
                   Release freeze
@@ -313,7 +313,7 @@ export function AmlCaseDetailPage() {
                   size="sm"
                   variant="destructive"
                   disabled={!canManage || !live || !holdRationale.trim()}
-                  title={!canManage ? "Requires compliance.aml.manage" : !live ? "Case is closed" : undefined}
+                  title={!canManage ? "Requires AML Case Management access" : !live ? "Case is closed" : undefined}
                   onClick={() => doHold(true)}
                 >
                   Freeze payouts
@@ -356,7 +356,7 @@ export function AmlCaseDetailPage() {
                     variant="outline"
                     className="h-7 text-xs"
                     disabled={!canScreen}
-                    title={canScreen ? "Re-stamp rows against current list versions" : "Requires compliance.screening.manage"}
+                    title={canScreen ? "Re-stamp rows against current list versions" : "Requires Sanctions & PEP Screening access"}
                     onClick={doRescan}
                   >
                     <ScanSearch className="mr-1 h-3.5 w-3.5" /> Rescan case

@@ -58,6 +58,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { PermissionGuard } from "@/components/platform/guards";
 import { hasPermission } from "@/lib/platform/permission-engine";
+import { formatPermissionRequirement } from "@/lib/platform/prop-role-workspace";
 import { toast } from "@/hooks/use-toast";
 import { exportToCsv } from "@/lib/platform/export-utils";
 import {
@@ -170,7 +171,7 @@ export function KycOverviewPage() {
     exportToCsv(
       records,
       [
-        { key: "accountName", header: term("account"), value: (r) => r.accountName ?? "" },
+        { key: "accountName", header: term("trader"), value: (r) => r.accountName ?? "" },
         { key: "documentType", header: "Document", value: (r) => r.documentType },
         { key: "country", header: "Country", value: (r) => r.country },
         { key: "status", header: "Status", value: (r) => r.status },
@@ -183,19 +184,19 @@ export function KycOverviewPage() {
   };
 
   const recentColumns: Column<KycRecord>[] = [
-    { key: "account", header: term("account"), cell: (r) => {
+    { key: "account", header: term("trader"), cell: (r) => {
       const bl = kycBlacklistMatch(r);
       return (
       <span className="flex flex-wrap items-center gap-1.5">
         <span className="font-medium">{r.accountName}</span>
         {bl.matched ? (
-          <Badge variant="destructive" className="px-1.5 py-0 text-[10px]" title={bl.reason}>
-            Blacklist / Sanctions Match
-          </Badge>
+          <span className="text-[11px] font-semibold text-destructive" title={bl.reason}>
+            · Sanctions match
+          </span>
         ) : null}
         {r.source ? (
-          <span className="rounded border border-dashed px-1 text-[9px] uppercase tracking-wide text-muted-foreground" title="Arrived via the trader app over the shared lifecycle log (demo transport)">
-            demo transport
+          <span className="text-[11px] font-medium text-muted-foreground" title="Submitted via the trader portal">
+            · Portal
           </span>
         ) : null}
       </span>
@@ -213,9 +214,17 @@ export function KycOverviewPage() {
       key: "riskLevel",
       header: "Risk",
       cell: (r) => (
-        <Badge variant="outline" className="capitalize" style={{ color: RISK_COLOR[r.riskLevel], borderColor: RISK_COLOR[r.riskLevel] }}>
+        <span
+          className={
+            r.riskLevel === "high"
+              ? "text-xs font-semibold capitalize text-rose-600 dark:text-rose-400"
+              : r.riskLevel === "medium"
+                ? "text-xs font-medium capitalize text-amber-600 dark:text-amber-400"
+                : "text-xs font-medium capitalize text-emerald-600 dark:text-emerald-400"
+          }
+        >
           {r.riskLevel}
-        </Badge>
+        </span>
       ),
       sortValue: (r) => r.riskLevel,
     },
@@ -232,7 +241,7 @@ export function KycOverviewPage() {
         <Button
           size="sm"
           variant="outline"
-          className="h-7 px-2 text-xs"
+          className="h-7 whitespace-nowrap px-2 text-xs"
           onClick={(e) => {
             e.stopPropagation();
             setViewerRecord(r);
@@ -248,16 +257,17 @@ export function KycOverviewPage() {
     <Page>
       <PageHeader
         title="KYC / AML"
-        description={`Identity verification and anti-money-laundering checks for ${plural(term("account")).toLowerCase()}.`}
+        description={`Identity verification and anti-money-laundering checks for ${plural(term("trader")).toLowerCase()}.`}
         icon={ShieldCheck}
         actions={
           <div className="flex items-center gap-2">
-            <Button size="sm" onClick={() => navigate("kyc-reviews")}>
+            <Button size="sm" className="whitespace-nowrap tabular-nums" onClick={() => navigate("kyc-reviews")}>
               Open Review Queue ({pending + inReview})
             </Button>
             <Button
               size="sm"
               variant="outline"
+              className="whitespace-nowrap"
               onClick={handleExport}
             >
               <Download className="mr-1 h-4 w-4" /> Export
@@ -272,8 +282,8 @@ export function KycOverviewPage() {
             <div className="flex items-start gap-2.5">
               <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
               <div>
-                <div className="font-semibold text-foreground">
-                  PFaaS Fraud Consortium Active ({consortiumState.signals.length} Salted Hashes)
+                <div className="font-semibold tabular-nums text-foreground">
+                  Cross-Firm Fraud Screening ({consortiumState.signals.length} hashed signals)
                 </div>
                 <p className="text-[11px] text-muted-foreground">
                   Screen an applicant email, payout wallet, or passport ID against opt-in cross-firm chargeback &amp; forgery hashes without sharing raw PII.
@@ -299,13 +309,13 @@ export function KycOverviewPage() {
             >
               {consortiumHit ? (
                 <span>
-                  <strong>HIGH-RISK CONSORTIUM MATCH ({consortiumHit.id}):</strong>{" "}
+                  <strong>High-risk consortium match ({consortiumHit.id}):</strong>{" "}
                   {consortiumHit.category.replace(/_/g, " ")} reported by{" "}
                   {consortiumHit.reportedByTenantLabel} ({consortiumHit.confirmedIncidents} incidents) —{" "}
                   {consortiumHit.notes}
                 </span>
               ) : (
-                <span>No salted hash match found in PFaaS Fraud Consortium registry.</span>
+                <span>No matching fraud signals found across participating firms.</span>
               )}
             </div>
           ) : null}
@@ -1200,9 +1210,17 @@ export function KycReviewsPage() {
       key: "riskLevel",
       header: "Risk",
       cell: (r) => (
-        <Badge variant="outline" className="capitalize" style={{ color: RISK_COLOR[r.riskLevel], borderColor: RISK_COLOR[r.riskLevel] }}>
+        <span
+          className={
+            r.riskLevel === "high"
+              ? "text-xs font-semibold capitalize text-rose-600 dark:text-rose-400"
+              : r.riskLevel === "medium"
+                ? "text-xs font-medium capitalize text-amber-600 dark:text-amber-400"
+                : "text-xs font-medium capitalize text-emerald-600 dark:text-emerald-400"
+          }
+        >
           {r.riskLevel}
-        </Badge>
+        </span>
       ),
       sortValue: (r) => r.riskLevel,
     },
@@ -1284,9 +1302,16 @@ export function KycReviewsPage() {
           </button>
         </div>
         <div className="rounded-lg border bg-card p-4">
-          <p className="mb-3 text-sm font-medium">
-            Submissions ({filteredRecords.length} of {records.length})
-          </p>
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <p className="text-sm font-medium tabular-nums">
+              Submissions ({filteredRecords.length} of {records.length})
+            </p>
+            {!canApprove ? (
+              <span className="text-xs text-muted-foreground">
+                Read-only view — {formatPermissionRequirement("kyc.approve").toLowerCase()} to approve or reject submissions.
+              </span>
+            ) : null}
+          </div>
           <DataTable
             columns={columns}
             data={filteredRecords}
@@ -1295,7 +1320,7 @@ export function KycReviewsPage() {
             searchPlaceholder="Search KYC records…"
             emptyTitle="No matching KYC records"
             emptyDescription="Adjust the status or risk filter, or wait for new trader submissions."
-            selectable
+            selectable={canApprove}
             selectedIds={selected}
             onSelectionChange={setSelected}
             toolbar={
@@ -1394,7 +1419,7 @@ export function KycRiskPage() {
   const tid = runtime.tenant?.id ?? "platform";
   const actor = user?.name ?? "Compliance Operator";
   const canEditCompliance = hasPermission(user, "kyc.approve");
-  const editGuardTitle = canEditCompliance ? undefined : "Requires kyc.approve";
+  const editGuardTitle = canEditCompliance ? undefined : formatPermissionRequirement("kyc.approve");
   useKycVersion();
   useKycBlacklistVersion();
   const records = getTenantKyc(tid).map((r) => ({ ...r, status: effectiveKycStatus(r) }));

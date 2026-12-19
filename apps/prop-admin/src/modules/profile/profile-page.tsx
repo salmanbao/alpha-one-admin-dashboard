@@ -11,12 +11,18 @@
 import { useState, useRef, useEffect } from "react";
 import Link from "next/link";
 import { usePlatform } from "@/lib/platform/platform-context";
+import { hasPermission } from "@/lib/platform/permission-engine";
+import {
+  getPropRoleWorkspaceProfile,
+  summarizePermissionsByDomain,
+} from "@/lib/platform/prop-role-workspace";
+import { openPropRoleGuide } from "@/components/shell/role-guide-sheet";
 import { isEmailVerified, setEmailVerified } from "@/lib/email-verification";
 import { Page, PageHeader, PageContent } from "@/components/platform/page";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Badge } from "@/components/ui/badge";
 import { StatusBadge } from "@/components/platform/status";
 import {
+  BookOpen,
   User,
   Shield,
   Bell,
@@ -94,8 +100,16 @@ const SEED_SESSIONS = [
   },
 ];
 
-function readExtraDetails(userId: string, fallbackTz: string): ExtraProfileDetails {
-  const base = { ...DEFAULT_EXTRA, timezone: fallbackTz || DEFAULT_EXTRA.timezone };
+function readExtraDetails(
+  userId: string,
+  fallbackTz: string,
+  fallbackJobTitle: string,
+): ExtraProfileDetails {
+  const base = {
+    ...DEFAULT_EXTRA,
+    timezone: fallbackTz || DEFAULT_EXTRA.timezone,
+    jobTitle: fallbackJobTitle || DEFAULT_EXTRA.jobTitle,
+  };
   if (typeof window === "undefined") return base;
   try {
     const raw = window.localStorage.getItem(`pfaas:propProfileDetails:${userId}`);
@@ -155,11 +169,16 @@ function readPasswordUpdatedAt(userId: string): string {
 export function ProfilePage() {
   const { user, tenant, updateUser, navigate, themeMode, setThemeMode } =
     usePlatform();
+  const roleProfile = getPropRoleWorkspaceProfile(user.roles[0]);
+  const canManageSettings = hasPermission(user, "settings.manage");
+  const canReadAi = hasPermission(user, "ai.read");
+  const domainSummaries = summarizePermissionsByDomain(user.permissions);
+
   const [avatarUrl, setAvatarUrl] = useState<string | null>(user.avatarUrl ?? null);
   const [displayName, setDisplayName] = useState(user.name);
   const [email, setEmail] = useState(user.email);
   const [extra, setExtra] = useState<ExtraProfileDetails>(() =>
-    readExtraDetails(user.id, tenant.timezone),
+    readExtraDetails(user.id, tenant.timezone, roleProfile.label),
   );
   const [revokedIds, setRevokedIds] = useState<string[]>(() =>
     readRevokedSessions(user.id),
@@ -200,7 +219,7 @@ export function ProfilePage() {
     setAvatarUrl(user.avatarUrl ?? null);
     setDisplayName(user.name);
     setEmail(user.email);
-    setExtra(readExtraDetails(user.id, tenant.timezone));
+    setExtra(readExtraDetails(user.id, tenant.timezone, roleProfile.label));
     setRevokedIds(readRevokedSessions(user.id));
     setPrefs(readPropPrefs(user.id));
     setPasswordUpdatedAt(readPasswordUpdatedAt(user.id));
@@ -336,7 +355,7 @@ export function ProfilePage() {
     setConfirmPassword("");
     toast({
       title: "Password updated",
-      description: "Your firm administrator credentials have been updated.",
+      description: "Your workspace credentials have been updated.",
     });
   };
 
@@ -386,14 +405,10 @@ export function ProfilePage() {
                 />
               </div>
               <div className="flex-1">
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
                   <h2 className="text-lg font-semibold text-foreground">{user.name}</h2>
-                  <StatusBadge tone="info">{user.application}</StatusBadge>
-                  {user.roles.map((r) => (
-                    <Badge key={r} variant="outline" className="text-[10px]">
-                      {r.replace("-", " ")}
-                    </Badge>
-                  ))}
+                  <span className="text-xs font-medium text-primary">{roleProfile.label}</span>
+                  <span className="text-xs text-muted-foreground">· {roleProfile.accessScope}</span>
                 </div>
                 <p className="mt-1 flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground">
                   <Mail className="h-3.5 w-3.5" /> {user.email}
@@ -440,13 +455,25 @@ export function ProfilePage() {
           <CardHeader className="flex flex-row items-center justify-between pb-2">
             <span className="text-sm font-medium">Edit Profile &amp; Contact Settings</span>
             <div className="flex flex-wrap gap-2">
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => navigate("settings", { tab: "general" })}
-              >
-                <Settings className="mr-1.5 h-3.5 w-3.5" /> Firm Settings
-              </Button>
+              {canManageSettings ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => navigate("settings", { tab: "general" })}
+                >
+                  <Settings className="mr-1.5 h-3.5 w-3.5" /> Firm Settings
+                </Button>
+              ) : (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => openPropRoleGuide()}
+                >
+                  <BookOpen className="mr-1.5 h-3.5 w-3.5" /> Role Guide
+                </Button>
+              )}
               <Button size="sm" variant="outline" asChild>
                 <Link href="/forgot-password">
                   <KeyRound className="mr-1.5 h-3.5 w-3.5" /> Reset Password
@@ -536,40 +563,65 @@ export function ProfilePage() {
           <Card>
             <CardHeader className="flex flex-row items-center justify-between pb-2">
               <div className="flex items-center gap-2">
-                <Shield className="h-4 w-4" />
-                <span className="text-sm font-medium">Roles &amp; Permissions</span>
+                <Shield className="h-4 w-4 text-primary" />
+                <span className="text-sm font-medium">Role &amp; Workspace Access</span>
               </div>
-              <Button
-                size="sm"
-                variant="ghost"
-                className="h-7 text-xs"
-                onClick={() => navigate("operator-security")}
-              >
-                Security Policy →
-              </Button>
+              {canManageSettings ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  className="h-7 text-xs"
+                  onClick={() => navigate("operator-security")}
+                >
+                  Security Policy →
+                </Button>
+              ) : (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  className="h-7 text-xs text-primary"
+                  onClick={() => openPropRoleGuide()}
+                >
+                  Role Guide →
+                </Button>
+              )}
             </CardHeader>
-            <CardContent>
-              <p className="mb-2 text-xs text-muted-foreground">Roles:</p>
-              <div className="mb-3 flex flex-wrap gap-1">
-                {user.roles.map((r) => (
-                  <Badge key={r}>{r}</Badge>
+            <CardContent className="space-y-3">
+              <div>
+                <p className="text-sm font-semibold text-foreground">{roleProfile.label}</p>
+                <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
+                  {roleProfile.summary}
+                </p>
+              </div>
+              <div className="divide-y rounded-md border">
+                {domainSummaries.map((item) => (
+                  <div
+                    key={item.id}
+                    className="flex items-center justify-between gap-3 px-3 py-2 text-xs"
+                  >
+                    <span className="font-medium text-foreground">{item.domain}</span>
+                    <span
+                      className={
+                        item.accessLevel === "View only"
+                          ? "shrink-0 text-muted-foreground"
+                          : "shrink-0 font-medium text-emerald-700 dark:text-emerald-400"
+                      }
+                    >
+                      {item.accessLevel}
+                    </span>
+                  </div>
                 ))}
               </div>
-              <p className="mb-2 text-xs text-muted-foreground">
-                {user.permissions.length} permissions granted
-              </p>
-              <div className="flex flex-wrap gap-1">
-                {user.permissions.slice(0, 12).map((p) => (
-                  <Badge key={p} variant="outline" className="text-[10px]">
-                    {p}
-                  </Badge>
-                ))}
-                {user.permissions.length > 12 ? (
-                  <Badge variant="outline" className="text-[10px]">
-                    +{user.permissions.length - 12} more
-                  </Badge>
-                ) : null}
-              </div>
+              <details className="text-xs text-muted-foreground">
+                <summary className="cursor-pointer select-none font-medium hover:text-foreground">
+                  Technical permission keys ({user.permissions.length})
+                </summary>
+                <p className="mt-1.5 break-words font-mono text-[11px] leading-relaxed text-muted-foreground">
+                  {user.permissions.join(", ")}
+                </p>
+              </details>
             </CardContent>
           </Card>
 
@@ -656,11 +708,15 @@ export function ProfilePage() {
                 desc: "Summary of activity every Monday",
                 defaultOn: true,
               },
-              {
-                label: "AI insight alerts",
-                desc: "Notify when AI generates a critical insight",
-                defaultOn: true,
-              },
+              ...(canReadAi
+                ? [
+                    {
+                      label: "AI insight alerts",
+                      desc: "Notify when AI generates a critical insight",
+                      defaultOn: true,
+                    },
+                  ]
+                : []),
             ].map((p) => (
               <div
                 key={p.label}
@@ -756,7 +812,9 @@ export function ProfilePage() {
                     <RotateCcw className="mr-1 h-3 w-3" /> Restore Sessions
                   </Button>
                 ) : null}
-                <Badge variant="secondary">{sessions.length} devices</Badge>
+                <span className="font-mono text-xs tabular-nums text-muted-foreground">
+                  {sessions.length} {sessions.length === 1 ? "device" : "devices"}
+                </span>
               </div>
             </div>
           </CardHeader>

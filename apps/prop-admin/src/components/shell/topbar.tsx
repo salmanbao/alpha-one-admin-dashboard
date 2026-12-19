@@ -55,10 +55,20 @@ import {
   getTenantBreaches,
   getTenantKyc,
   getTenantPayouts,
+  getTenantTickets,
   users,
 } from "@/lib/platform/mock-data";
+import {
+  classifyPropNotificationCategory,
+  getInboxCategoriesForUser,
+  getInboxDescriptionForUser,
+  getPropRoleWorkspaceProfile,
+  getSwitchablePropAdminUsers,
+  isNotificationAllowedForUser,
+  resolvePayoutDestinationForUser,
+  type PropInboxCategory,
+} from "@/lib/platform/prop-role-workspace";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -92,22 +102,6 @@ import {
   formatTenantTriggerLabel,
 } from "./topbar-helpers";
 
-type InboxCategory = "all" | "risk" | "payouts" | "kyc" | "system";
-
-function classifyNotificationCategory(n: AppNotification): Exclude<InboxCategory, "all"> {
-  const mod = (n.module ?? "").toLowerCase();
-  if (mod === "risk" || mod === "breaches" || /breach|drawdown|risk/i.test(n.title)) {
-    return "risk";
-  }
-  if (mod === "payouts" || /payout|withdrawal/i.test(n.title)) {
-    return "payouts";
-  }
-  if (mod === "kyc" || mod === "compliance" || /kyc|sanction|pep/i.test(n.title)) {
-    return "kyc";
-  }
-  return "system";
-}
-
 export function Topbar() {
   const {
     tenant,
@@ -129,13 +123,17 @@ export function Topbar() {
   const nextRouter = useNextRouter();
 
   const [inboxOpen, setInboxOpen] = useState(false);
-  const [inboxCategory, setInboxCategory] = useState<InboxCategory>("all");
+  const [inboxCategory, setInboxCategory] = useState<PropInboxCategory>("all");
   const [localReadOverrides, setLocalReadOverrides] = useState<Record<string, boolean>>({});
 
   const enabledModules = moduleRegistry.getEnabledModules(runtime);
-  const enabledModuleIds = useMemo(
-    () => new Set(enabledModules.map((m) => m.manifest.id)),
+  const enabledModuleIdList = useMemo(
+    () => enabledModules.map((m) => m.manifest.id),
     [enabledModules],
+  );
+  const enabledModuleIds = useMemo(
+    () => new Set(enabledModuleIdList),
+    [enabledModuleIdList],
   );
   const supportEnabled = enabledModuleIds.has("support");
   const auditEnabled = enabledModuleIds.has("audit");
@@ -144,9 +142,24 @@ export function Topbar() {
   const canReadBreaches = enabledModuleIds.has("risk") && hasPermission(user, "breach.read");
   const canReadPayouts = enabledModuleIds.has("payouts") && hasPermission(user, "payout.read");
   const canReadKyc = enabledModuleIds.has("kyc") && hasPermission(user, "kyc.read");
+  const canReadSupport = supportEnabled && hasPermission(user, "support.read");
 
-  // Hydrate inbox with live tenant risk breaches, pending payouts, and KYC holds
-  // scoped strictly to the active operator's permissions and enabled modules.
+  const availableCategories = useMemo(
+    () => getInboxCategoriesForUser(user, enabledModuleIdList),
+    [user, enabledModuleIdList],
+  );
+  const inboxDescription = useMemo(
+    () => getInboxDescriptionForUser(user, enabledModuleIdList),
+    [user, enabledModuleIdList],
+  );
+  const effectiveCategory: PropInboxCategory = availableCategories.some(
+    (c) => c.id === inboxCategory,
+  )
+    ? inboxCategory
+    : "all";
+
+  // Hydrate inbox with live tenant risk breaches, pending payouts, KYC holds,
+  // and open support tickets scoped strictly to the active operator's permissions.
   const inboxItems = useMemo(() => {
     const tid = tenant.id;
     const derived: AppNotification[] = [];
@@ -169,6 +182,7 @@ export function Topbar() {
     }
 
     if (canReadPayouts) {
+      const payoutDest = resolvePayoutDestinationForUser(user);
       const pendingPayouts = getTenantPayouts(tid).filter((p) => p.status === "pending").slice(0, 2);
       for (const p of pendingPayouts) {
         derived.push({
@@ -179,8 +193,8 @@ export function Topbar() {
           module: "payouts",
           read: localReadOverrides[`live-payout-${p.id}`] ?? false,
           createdAt: p.createdAt,
-          actionLabel: "Review payouts",
-          actionHref: "payouts-pending",
+          actionLabel: payoutDest.label,
+          actionHref: payoutDest.viewId,
         });
       }
     }
@@ -204,40 +218,69 @@ export function Topbar() {
       }
     }
 
-    return [...notifications, ...derived].sort(
+    if (canReadSupport) {
+      const priorityRank = { urgent: 0, high: 1, medium: 2, low: 3 } as const;
+      const openTickets = getTenantTickets(tid)
+        .filter((t) => t.status === "open" || t.status === "in-progress")
+        .sort((a, b) => priorityRank[a.priority] - priorityRank[b.priority])
+        .slice(0, 2);
+      for (const t of openTickets) {
+        derived.push({
+          id: `live-ticket-${t.id}`,
+          title: `${t.priority === "urgent" ? "Urgent ticket" : "Support ticket"} — ${t.traderName}`,
+          message: `${t.subject} (${t.category} · ${t.priority} priority).`,
+          severity: t.priority === "urgent" ? "critical" : t.priority === "high" ? "warning" : "info",
+          module: "support",
+          read: localReadOverrides[`live-ticket-${t.id}`] ?? false,
+          createdAt: t.createdAt,
+          actionLabel: "Open tickets",
+          actionHref: "support-tickets",
+        });
+      }
+    }
+
+    const permittedNotifications = notifications.filter((n) =>
+      isNotificationAllowedForUser(user, enabledModuleIdList, n),
+    );
+
+    return [...permittedNotifications, ...derived].sort(
       (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
     );
   }, [
     notifications,
+    user,
+    enabledModuleIdList,
     tenant.id,
     localReadOverrides,
     canReadBreaches,
     canReadPayouts,
     canReadKyc,
+    canReadSupport,
   ]);
 
   const unread = inboxItems.filter((n) => !n.read).length;
   const unreadByCategory = useMemo(() => {
-    const counts: Record<InboxCategory, number> = {
+    const counts: Record<PropInboxCategory, number> = {
       all: 0,
       risk: 0,
       payouts: 0,
       kyc: 0,
+      support: 0,
       system: 0,
     };
     for (const item of inboxItems) {
       if (!item.read) {
         counts.all += 1;
-        counts[classifyNotificationCategory(item)] += 1;
+        counts[classifyPropNotificationCategory(item)] += 1;
       }
     }
     return counts;
   }, [inboxItems]);
 
   const filteredInbox = useMemo(() => {
-    if (inboxCategory === "all") return inboxItems;
-    return inboxItems.filter((n) => classifyNotificationCategory(n) === inboxCategory);
-  }, [inboxItems, inboxCategory]);
+    if (effectiveCategory === "all") return inboxItems;
+    return inboxItems.filter((n) => classifyPropNotificationCategory(n) === effectiveCategory);
+  }, [inboxItems, effectiveCategory]);
 
   const handleMarkItemRead = (id: string) => {
     if (id.startsWith("live-")) {
@@ -301,13 +344,26 @@ export function Topbar() {
     }
   };
 
+  const switchableUsers = useMemo(
+    () => getSwitchablePropAdminUsers(users, tenant.id),
+    [tenant.id],
+  );
+
   const openSupport = () => {
     if (!supportEnabled) {
       toast({
         title: "Support module not enabled",
         description:
-          "This tenant doesn't have the Support module enabled. Contact your platform administrator.",
+          "This tenant doesn't have the Support module enabled. Contact your firm administrator.",
         variant: "destructive",
+      });
+      return;
+    }
+    if (!canReadSupport) {
+      toast({
+        title: "Support queue restricted to Support & Firm Admin",
+        description:
+          "Your current role does not include Support Desk access. Open the Role Workspace Guide to view your assigned queues.",
       });
       return;
     }
@@ -437,7 +493,7 @@ export function Topbar() {
                 ))}
                 <DropdownMenuSeparator />
                 <div className="px-2 py-1 text-[11px] text-muted-foreground">
-                  {tenant.plan.toUpperCase()} plan · {tenant.currency} · {tenant.timezone}
+                  {tenant.plan.charAt(0).toUpperCase() + tenant.plan.slice(1)} plan · {tenant.currency} · {tenant.timezone}
                 </div>
               </DropdownMenuContent>
             </DropdownMenu>
@@ -476,9 +532,9 @@ export function Topbar() {
                 <DropdownMenuContent align="end" className="max-h-[75vh] w-80 overflow-y-auto">
                   <DropdownMenuLabel className="flex items-center justify-between text-[11px] font-medium text-muted-foreground">
                     <span>Role &amp; View Switcher</span>
-                    <Badge variant="outline" className="text-[9px] font-mono">
-                      RBAC
-                    </Badge>
+                    <span className="font-mono text-[10px] font-normal tabular-nums text-muted-foreground/80">
+                      {switchableUsers.totalCount} accounts
+                    </span>
                   </DropdownMenuLabel>
                   <DropdownMenuItem
                     data-readonly-allow="true"
@@ -489,53 +545,107 @@ export function Topbar() {
                     Open Role Workspace Guide
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
-                  {users.map((u) => (
-                    <DropdownMenuItem
-                      key={u.id}
-                      onClick={() => {
-                        switchUser(u);
-                        toast({
-                          title: `Active role: ${formatRoleLabel(u.roles[0])}`,
-                          description: `Signed in as ${u.name}. Navigation and queues updated for this role.`,
-                        });
-                      }}
-                      className="flex items-center gap-2 py-1.5"
-                    >
-                      <Avatar className="h-6 w-6">
-                        {u.avatarUrl ? (
-                          <AvatarImage src={u.avatarUrl} alt={u.name} className="object-cover" />
-                        ) : null}
-                        <AvatarFallback className="bg-primary/10 text-[10px] font-semibold text-primary">
-                          {u.initials}
-                        </AvatarFallback>
-                      </Avatar>
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-xs font-medium text-foreground">{u.name}</p>
-                        <p className="truncate text-[10px] text-muted-foreground">
-                          {formatRoleLabel(u.roles[0])} · {u.email}
-                        </p>
-                      </div>
-                      {u.id === user.id ? <Check className="h-3.5 w-3.5 text-primary" /> : null}
-                    </DropdownMenuItem>
-                  ))}
+                  {switchableUsers.currentFirmUsers.length > 0 ? (
+                    <>
+                      <DropdownMenuLabel className="py-1 text-[10px] font-medium text-muted-foreground">
+                        {tenant.branding.name} team
+                      </DropdownMenuLabel>
+                      {switchableUsers.currentFirmUsers.map((u) => {
+                        const profile = getPropRoleWorkspaceProfile(u.roles[0]);
+                        return (
+                          <DropdownMenuItem
+                            key={u.id}
+                            onClick={() => {
+                              switchUser(u);
+                              toast({
+                                title: `Active role: ${profile.label}`,
+                                description: `Signed in as ${u.name}. Navigation and queues updated for this role.`,
+                              });
+                            }}
+                            className="flex items-center gap-2 py-1.5"
+                          >
+                            <Avatar className="h-6 w-6">
+                              {u.avatarUrl ? (
+                                <AvatarImage src={u.avatarUrl} alt={u.name} className="object-cover" />
+                              ) : null}
+                              <AvatarFallback className="bg-primary/10 text-[10px] font-semibold text-primary">
+                                {u.initials}
+                              </AvatarFallback>
+                            </Avatar>
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-baseline justify-between gap-2">
+                                <p className="truncate text-xs font-medium text-foreground">{u.name}</p>
+                                <span className="shrink-0 text-[10px] font-medium text-muted-foreground">
+                                  {profile.shortLabel}
+                                </span>
+                              </div>
+                              <p className="truncate text-[10px] text-muted-foreground">
+                                {profile.accessScope}
+                              </p>
+                            </div>
+                            {u.id === user.id ? <Check className="h-3.5 w-3.5 shrink-0 text-primary" /> : null}
+                          </DropdownMenuItem>
+                        );
+                      })}
+                    </>
+                  ) : null}
+                  {switchableUsers.otherFirmUsers.length > 0 ? (
+                    <>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuLabel className="py-1 text-[10px] font-medium text-muted-foreground">
+                        Other firm workspaces
+                      </DropdownMenuLabel>
+                      {switchableUsers.otherFirmUsers.map((u) => {
+                        const profile = getPropRoleWorkspaceProfile(u.roles[0]);
+                        return (
+                          <DropdownMenuItem
+                            key={u.id}
+                            onClick={() => {
+                              switchUser(u);
+                              toast({
+                                title: `Active role: ${profile.label}`,
+                                description: `Signed in as ${u.name}. Navigation and queues updated for this role.`,
+                              });
+                            }}
+                            className="flex items-center gap-2 py-1.5"
+                          >
+                            <Avatar className="h-6 w-6">
+                              {u.avatarUrl ? (
+                                <AvatarImage src={u.avatarUrl} alt={u.name} className="object-cover" />
+                              ) : null}
+                              <AvatarFallback className="bg-primary/10 text-[10px] font-semibold text-primary">
+                                {u.initials}
+                              </AvatarFallback>
+                            </Avatar>
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-baseline justify-between gap-2">
+                                <p className="truncate text-xs font-medium text-foreground">{u.name}</p>
+                                <span className="shrink-0 text-[10px] font-medium text-muted-foreground">
+                                  {profile.shortLabel}
+                                </span>
+                              </div>
+                              <p className="truncate text-[10px] text-muted-foreground">
+                                {profile.accessScope} · {u.email}
+                              </p>
+                            </div>
+                            {u.id === user.id ? <Check className="h-3.5 w-3.5 shrink-0 text-primary" /> : null}
+                          </DropdownMenuItem>
+                        );
+                      })}
+                    </>
+                  ) : null}
                   <DropdownMenuSeparator />
                   <DropdownMenuLabel className="flex items-center justify-between text-[11px] font-medium text-muted-foreground">
                     <span className="flex items-center gap-1.5">
                       <Compass className="h-3.5 w-3.5 text-primary" />
                       Guided Workflow Presets
                     </span>
-                    <Badge variant="secondary" className="text-[9px] font-mono tabular-nums">
+                    <span className="font-mono text-[10px] font-normal tabular-nums text-muted-foreground/80">
                       {DEMO_SCENARIOS.length} presets
-                    </Badge>
+                    </span>
                   </DropdownMenuLabel>
                   {DEMO_SCENARIOS.map((spec) => {
                     const isInApp = spec.surface === "prop-admin";
-                    const surfaceBadgeClass =
-                      spec.surface === "platform-admin"
-                        ? "border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300"
-                        : spec.surface === "prop-admin"
-                          ? "border-primary/40 bg-primary/10 text-primary"
-                          : "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300";
                     return (
                       <DropdownMenuItem
                         key={spec.id}
@@ -544,16 +654,13 @@ export function Topbar() {
                         className="flex items-start gap-2 py-1.5"
                       >
                         <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-1.5">
+                          <div className="flex items-center justify-between gap-2">
                             <span className="truncate text-xs font-medium text-foreground">
                               {spec.label}
                             </span>
-                            <Badge
-                              variant="outline"
-                              className={cn("h-4 shrink-0 px-1 text-[9px] font-medium", surfaceBadgeClass)}
-                            >
+                            <span className="shrink-0 text-[10px] text-muted-foreground">
                               {spec.surfaceLabel}
-                            </Badge>
+                            </span>
                           </div>
                           <p className="mt-0.5 line-clamp-1 text-[10px] text-muted-foreground">
                             {spec.description}
@@ -641,12 +748,12 @@ export function Topbar() {
             <SheetContent side="right" className="flex w-full flex-col p-0 sm:max-w-md">
               <SheetHeader className="border-b px-5 py-4">
                 <div className="flex items-center justify-between gap-2 pr-6">
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-baseline gap-2">
                     <SheetTitle className="text-base">Notification Inbox</SheetTitle>
                     {unread > 0 ? (
-                      <Badge variant="secondary" className="h-5 px-1.5 text-[10px] font-semibold tabular-nums">
+                      <span className="font-mono text-xs font-medium tabular-nums text-primary">
                         {unread} unread
-                      </Badge>
+                      </span>
                     ) : null}
                   </div>
                   <Button
@@ -663,38 +770,33 @@ export function Topbar() {
                   </Button>
                 </div>
                 <SheetDescription className="text-xs">
-                  Actionable alerts across risk breaches, payouts, KYC holds, and platform systems.
+                  {inboxDescription}
                 </SheetDescription>
               </SheetHeader>
 
               <div className="border-b px-4 py-2.5">
                 <Tabs
-                  value={inboxCategory}
-                  onValueChange={(v) => setInboxCategory(v as InboxCategory)}
+                  value={effectiveCategory}
+                  onValueChange={(v) => setInboxCategory(v as PropInboxCategory)}
                 >
-                  <TabsList className="grid h-auto w-full grid-cols-5 gap-1 bg-muted/60 p-1">
-                    {(
-                      [
-                        { id: "all", label: "All" },
-                        { id: "risk", label: "Risk" },
-                        { id: "payouts", label: "Payouts" },
-                        { id: "kyc", label: "KYC" },
-                        { id: "system", label: "System" },
-                      ] as const
-                    ).map((tab) => (
+                  <TabsList className="flex h-auto w-full gap-1 bg-muted/60 p-1">
+                    {availableCategories.map((tab) => (
                       <TabsTrigger
                         key={tab.id}
                         value={tab.id}
-                        className="flex flex-col items-center gap-0.5 px-1 py-1.5 text-[11px] leading-none"
+                        className="flex flex-1 flex-col items-center gap-0.5 px-1.5 py-1.5 text-[11px] leading-none whitespace-nowrap"
                       >
                         <span>{tab.label}</span>
-                        {unreadByCategory[tab.id] > 0 ? (
-                          <span className="rounded-full bg-primary/15 px-1.5 py-0.5 text-[9px] font-bold tabular-nums text-primary">
-                            {unreadByCategory[tab.id]}
-                          </span>
-                        ) : (
-                          <span className="text-[9px] tabular-nums text-muted-foreground/70">0</span>
-                        )}
+                        <span
+                          className={cn(
+                            "font-mono text-[10px] tabular-nums",
+                            unreadByCategory[tab.id] > 0
+                              ? "font-semibold text-primary"
+                              : "text-muted-foreground/70",
+                          )}
+                        >
+                          {unreadByCategory[tab.id]}
+                        </span>
                       </TabsTrigger>
                     ))}
                   </TabsList>
@@ -712,7 +814,7 @@ export function Topbar() {
                   </div>
                 ) : (
                   filteredInbox.map((n) => {
-                    const cat = classifyNotificationCategory(n);
+                    const cat = classifyPropNotificationCategory(n);
                     const CatIcon =
                       cat === "risk"
                         ? AlertTriangle
@@ -720,7 +822,9 @@ export function Topbar() {
                           ? CreditCard
                           : cat === "kyc"
                             ? ShieldCheck
-                            : Server;
+                            : cat === "support"
+                              ? MessageSquare
+                              : Server;
                     const viewMatch = moduleRegistry
                       .getAll()
                       .flatMap((m) =>
@@ -768,23 +872,14 @@ export function Topbar() {
                                   !n.read ? "font-semibold" : "font-medium",
                                 )}
                               >
-                                {!n.read ? (
-                                  <span
-                                    className="mr-1.5 inline-block h-1.5 w-1.5 rounded-full bg-primary align-middle"
-                                    aria-hidden="true"
-                                  />
-                                ) : null}
                                 {n.title}
                                 {n.id.startsWith("xapp-") ? (
-                                  <Badge
-                                    variant="outline"
-                                    className="ml-1.5 h-4 border-primary/30 bg-primary/10 px-1 align-middle text-[9px] font-semibold text-primary"
-                                  >
-                                    Live
-                                  </Badge>
+                                  <span className="ml-1.5 text-[10px] font-medium text-primary">
+                                    · Live
+                                  </span>
                                 ) : null}
                               </p>
-                              <span className="shrink-0 font-mono text-[10px] text-muted-foreground">
+                              <span className="shrink-0 font-mono text-[10px] tabular-nums text-muted-foreground">
                                 {timeAgo(n.createdAt)}
                               </span>
                             </div>
@@ -970,39 +1065,42 @@ export function Topbar() {
 
               {demoSwitchersEnabled ? (
                 <DropdownMenuSub>
-                  <DropdownMenuSubTrigger className="gap-2">
+                  <DropdownMenuSubTrigger className="gap-2 lg:hidden">
                     <UsersIcon className="h-3.5 w-3.5" />
                     Switch Role
                   </DropdownMenuSubTrigger>
                   <DropdownMenuSubContent className="w-64">
                     <DropdownMenuLabel className="text-[11px] font-medium text-muted-foreground">
-                      Active role view
+                      {tenant.branding.name} team
                     </DropdownMenuLabel>
-                    {users.map((u) => (
-                      <DropdownMenuItem
-                        key={u.id}
-                        onClick={() => switchUser(u)}
-                        className="flex flex-col items-start gap-0.5 py-1.5"
-                      >
-                        <span className="flex w-full items-center gap-2">
-                          <Avatar className="h-5 w-5">
-                            {u.avatarUrl ? (
-                              <AvatarImage
-                                src={u.avatarUrl}
-                                alt={u.name}
-                                className="object-cover"
-                              />
-                            ) : null}
-                            <AvatarFallback className="text-[9px]">{u.initials}</AvatarFallback>
-                          </Avatar>
-                          <span className="flex-1 truncate text-xs font-medium">{u.name}</span>
-                          {u.id === user.id ? <Check className="h-3 w-3" /> : null}
-                        </span>
-                        <span className="pl-7 text-[10px] text-muted-foreground">
-                          {formatRoleLabel(u.roles[0])}
-                        </span>
-                      </DropdownMenuItem>
-                    ))}
+                    {[...switchableUsers.currentFirmUsers, ...switchableUsers.otherFirmUsers].map((u) => {
+                      const profile = getPropRoleWorkspaceProfile(u.roles[0]);
+                      return (
+                        <DropdownMenuItem
+                          key={u.id}
+                          onClick={() => switchUser(u)}
+                          className="flex flex-col items-start gap-0.5 py-1.5"
+                        >
+                          <span className="flex w-full items-center gap-2">
+                            <Avatar className="h-5 w-5">
+                              {u.avatarUrl ? (
+                                <AvatarImage
+                                  src={u.avatarUrl}
+                                  alt={u.name}
+                                  className="object-cover"
+                                />
+                              ) : null}
+                              <AvatarFallback className="text-[9px]">{u.initials}</AvatarFallback>
+                            </Avatar>
+                            <span className="flex-1 truncate text-xs font-medium">{u.name}</span>
+                            {u.id === user.id ? <Check className="h-3 w-3 text-primary" /> : null}
+                          </span>
+                          <span className="pl-7 text-[10px] text-muted-foreground">
+                            {profile.label} · {profile.accessScope}
+                          </span>
+                        </DropdownMenuItem>
+                      );
+                    })}
                     <DropdownMenuSeparator />
                     <DropdownMenuItem
                       onClick={() => resetDemoState()}

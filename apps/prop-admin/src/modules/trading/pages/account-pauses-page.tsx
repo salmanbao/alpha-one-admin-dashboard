@@ -223,12 +223,9 @@ export function AccountPausesPage() {
       <PageContent>
         {/* Source badge & status tabs */}
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-          <div className="flex items-center gap-2">
-            <Badge variant="outline" className="border-amber-500/30 bg-amber-50 text-amber-700 dark:bg-amber-950/20 dark:text-amber-400">
-              (demo transport)
-            </Badge>
-            <span>— max {MAX_PAUSE_DAYS}-day policy cap · flat-position guardrail enforced</span>
-          </div>
+          <p className="text-xs text-muted-foreground">
+            Policy: max {MAX_PAUSE_DAYS}-day pause cap · flat-position guardrail enforced before approval
+          </p>
           <Tabs value={statusTab} onValueChange={(v) => setStatusTab(v as StatusTab)}>
             <TabsList>
               <TabsTrigger value="all">All ({records.length})</TabsTrigger>

@@ -35,8 +35,8 @@ export function MessageArchivePage(){
   const { user, navigate } = usePlatform();
   const canExport = hasPermission(user, "compliance.archive.export");
   const canPurge = hasPermission(user, "compliance.archive.purge");
-  const gateExport = canExport ? undefined : "Requires compliance.archive.export";
-  const gatePurge = canPurge ? undefined : "Requires compliance.archive.purge";
+  const gateExport = canExport ? undefined : "Requires Compliance Archive Export access";
+  const gatePurge = canPurge ? undefined : "Requires Compliance Archive Purge access";
 
   const archiveVersion = useArchiveVersion(); // purge / legal-hold mutations bump the store
   const [q,setQ]=useState("");

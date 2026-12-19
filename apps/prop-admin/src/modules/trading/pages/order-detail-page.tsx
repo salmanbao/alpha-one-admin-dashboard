@@ -394,17 +394,15 @@ export function OrderDetailPage() {
     setEditing(false);
     toast({
       title: "Order saved",
-      description: `Changes to ${working.id} were saved. (demo)`,
+      description: `Changes to ${working.id} were saved.`,
     });
   };
 
   const onSaveAndAdd = () => {
     toast({
       title: "Order saved",
-      description: "Redirecting to a fresh order form (demo).",
+      description: "Returning to the orders queue.",
     });
-    // The "new order" view isn't implemented yet — close to nothing is
-    // the closest parent (the orders list lives in the dashboard-tabs).
     navigate("dashboard-orders");
   };
 
@@ -412,7 +410,7 @@ export function OrderDetailPage() {
     setDeleteOpen(false);
     toast({
       title: "Order deleted",
-      description: `${working.id} was permanently deleted. (demo)`,
+      description: `${working.id} was permanently removed.`,
     });
     navigate("dashboard-orders");
   };

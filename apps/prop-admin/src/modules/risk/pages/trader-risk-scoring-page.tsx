@@ -219,7 +219,7 @@ export function TraderRiskScoringPage() {
       description: `Traders scoring below ${reviewThreshold} are flagged for review; below ${suspendThreshold} triggers a suspend recommendation. ${highRisk} trader${highRisk === 1 ? "" : "s"} match today.`,
     });
   };
-  const lockTitle = canConfigure ? undefined : "Requires risk.configure";
+  const lockTitle = canConfigure ? undefined : "Requires Risk Rule Configuration access";
 
   const columns: Column<(typeof rows)[number]>[] = [
     {

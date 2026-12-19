@@ -150,13 +150,10 @@ export function PurchaseQueuePage() {
         }
       />
       <PageContent>
-        {/* Source badge */}
-        <div className="mb-4 flex items-center gap-2 text-xs text-muted-foreground">
-          <Badge variant="outline" className="border-amber-500/30 bg-amber-50 text-amber-700 dark:bg-amber-950/20 dark:text-amber-400">
-            (demo transport)
-          </Badge>
-          <span>— rows arrive from the trader app via shared lifecycle log</span>
-        </div>
+        {/* Live intake context */}
+        <p className="mb-4 text-xs text-muted-foreground">
+          Live portal intake — completed trader challenge purchases appear here automatically for fulfillment.
+        </p>
 
         {purchases.length === 0 ? (
           <Card className="border-dashed">

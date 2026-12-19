@@ -217,18 +217,18 @@ export function CompetitionsPage() {
   const decideEnrollment = (compId: string, entrantId: string, decision: "approved" | "rejected") => {
     decideCompetitionEnrollment(compId, entrantId, decision);
     toast({
-      title: decision === "approved" ? "Entrant approved (Demo)" : "Entrant rejected (Demo)",
+      title: decision === "approved" ? "Entrant approved" : "Entrant rejected",
       description: `Enrollment decision recorded for ${list.find((c) => c.id === compId)?.name ?? "competition"}.`,
     });
   };
 
   const enrollTrader = (compId: string, trader: string) => {
     enrollCompetitionTrader(compId, trader);
-    toast({ title: "Trader enrolled (Demo)", description: `${trader} is now on the roster.` });
+    toast({ title: "Trader enrolled", description: `${trader} is now on the roster.` });
   };
 
   const manageHint = (perm: boolean) =>
-    perm ? undefined : "Requires challenge.update";
+    perm ? undefined : "Requires Challenge Management access";
 
   return (
     <Page>
@@ -238,7 +238,7 @@ export function CompetitionsPage() {
             size="sm"
             onClick={openCreate}
             disabled={!canCreate}
-            title={canCreate ? undefined : "Requires challenge.create"}
+            title={canCreate ? undefined : "Requires Challenge Creation access"}
           >
             <Plus className="mr-1 h-4 w-4" /> Create
           </Button>
@@ -477,12 +477,12 @@ export function CompetitionsPage() {
 
                 {/* Participant list — trader-app joins via cross-app intake (R7 I3) */}
                 <div className="border-t pt-2">
-                  <p className="mb-1 flex items-center gap-1 text-[10px] uppercase tracking-wide text-muted-foreground">
-                    <UserPlus className="h-3 w-3" /> Joined via trader app (demo transport)
+                  <p className="mb-1 flex items-center gap-1 text-xs font-medium text-muted-foreground">
+                    <UserPlus className="h-3 w-3" /> Joined via trader portal
                   </p>
                   {joinsForSelected.length === 0 ? (
                     <p className="rounded-md border border-dashed p-3 text-[11px] text-muted-foreground">
-                      No trader-app joins yet for this competition.
+                      No portal joins yet for this competition.
                     </p>
                   ) : (
                     <div className="space-y-1">

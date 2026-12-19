@@ -20,7 +20,9 @@
 
 import { useMemo, useState } from "react";
 import { usePlatform } from "@/lib/platform/platform-context";
+import { hasPermission } from "@/lib/platform/permission-engine";
 import { makeTermResolver, plural, resolveTermsInString } from "@/lib/platform/terminology";
+import { exportToCsv } from "@/lib/platform/export-utils";
 import {
   getTenantPayouts,
   getTenantTraders,
@@ -32,10 +34,9 @@ import {
   MetricCard,
 } from "@/components/platform/page";
 import { DataTable, type Column } from "@/components/platform/data-table";
-import { formatCurrency, formatCompact, StatusBadge } from "@/components/platform/status";
+import { formatCurrency, formatCompact } from "@/components/platform/status";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
 import {
   Select,
   SelectContent,
@@ -101,10 +102,11 @@ interface TopCountryRow {
 }
 
 export function MarketingDashboardPage() {
-  const { runtime, tenant } = usePlatform();
+  const { runtime, tenant, user, navigate } = usePlatform();
   const term = makeTermResolver(tenant);
   const tid = runtime.tenant?.id ?? "platform";
   const currency = runtime.tenant?.currency ?? "USD";
+  const canOpenMarketingTools = hasPermission(user, ["marketing.read", "marketing.write"]);
 
   const traders = useMemo(() => getTenantTraders(tid), [tid]);
   const payouts = useMemo(() => getTenantPayouts(tid), [tid]);
@@ -217,9 +219,21 @@ export function MarketingDashboardPage() {
   const filteredTraders = q ? topTraders.filter((t) => t.name.toLowerCase().includes(q) || t.country.toLowerCase().includes(q)) : topTraders;
 
   const exportCsv = () => {
+    const rangeLabel = WEEK_RANGES.find((r) => r.value === weekRange)?.label ?? weekRange;
+    exportToCsv(
+      filteredTraders,
+      [
+        { key: "rank", header: "Rank", value: (r) => r.rank },
+        { key: "name", header: "Trader", value: (r) => r.name },
+        { key: "country", header: "Country", value: (r) => r.country },
+        { key: "pnl", header: `P&L (${currency})`, value: (r) => r.pnl },
+        { key: "winRate", header: "Win Rate (%)", value: (r) => r.winRate },
+      ],
+      `marketing-top-traders-${weekRange}.csv`,
+    );
     toast({
-      title: "Export started",
-      description: `Exporting marketing dashboard (${weekRange}) as CSV. (demo)`,
+      title: "CSV exported",
+      description: `Downloaded ${filteredTraders.length} top trader records for ${rangeLabel}.`,
     });
   };
 
@@ -229,21 +243,18 @@ export function MarketingDashboardPage() {
       key: "rank",
       header: "Rank",
       cell: (r) => (
-        <div className="flex items-center justify-center">
-          <Badge
-            variant="outline"
-            className={cn(
-              "h-6 w-6 justify-center px-0",
-              r.rank === 1
-                ? "border-amber-500/50 text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/30"
-                : r.rank <= 3
-                ? "border-emerald-500/40 text-emerald-700 dark:text-emerald-400"
-                : "border-border text-muted-foreground",
-            )}
-          >
-            {r.rank}
-          </Badge>
-        </div>
+        <span
+          className={cn(
+            "font-mono text-xs font-semibold tabular-nums",
+            r.rank === 1
+              ? "text-amber-700 dark:text-amber-400"
+              : r.rank <= 3
+                ? "text-emerald-700 dark:text-emerald-400"
+                : "text-muted-foreground",
+          )}
+        >
+          #{r.rank}
+        </span>
       ),
       sortValue: (r) => r.rank,
       numeric: true,
@@ -264,7 +275,12 @@ export function MarketingDashboardPage() {
       key: "pnl",
       header: "P&L",
       cell: (r) => (
-        <span className={cn("font-semibold", r.pnl >= 0 ? "text-emerald-700 dark:text-emerald-400" : "text-rose-700 dark:text-rose-400")}>
+        <span
+          className={cn(
+            "font-semibold tabular-nums",
+            r.pnl >= 0 ? "text-emerald-700 dark:text-emerald-400" : "text-rose-700 dark:text-rose-400",
+          )}
+        >
           {r.pnl >= 0 ? "+" : ""}{formatCurrency(r.pnl, currency)}
         </span>
       ),
@@ -274,14 +290,14 @@ export function MarketingDashboardPage() {
     {
       key: "winRate",
       header: "Win Rate",
-      cell: (r) => `${r.winRate}%`,
+      cell: (r) => <span className="tabular-nums">{r.winRate}%</span>,
       sortValue: (r) => r.winRate,
       numeric: true,
     },
     {
       key: "country",
       header: "Country",
-      cell: (r) => <StatusBadge tone="muted">{r.country}</StatusBadge>,
+      cell: (r) => <span className="text-foreground">{r.country}</span>,
       sortValue: (r) => r.country,
     },
   ];
@@ -296,20 +312,20 @@ export function MarketingDashboardPage() {
     {
       key: "tradeCount",
       header: "Trades",
-      cell: (r) => formatCompact(r.tradeCount),
+      cell: (r) => <span className="tabular-nums">{formatCompact(r.tradeCount)}</span>,
       sortValue: (r) => r.tradeCount,
       numeric: true,
     },
     {
       key: "ratio",
       header: "Buy/Sell",
-      cell: (r) => <span className="font-mono text-xs">{r.buySellRatio}</span>,
+      cell: (r) => <span className="font-mono text-xs tabular-nums">{r.buySellRatio}</span>,
       sortValue: (r) => r.buySellRatio,
     },
     {
       key: "volume",
       header: "Volume (lots)",
-      cell: (r) => formatCompact(r.totalVolume),
+      cell: (r) => <span className="tabular-nums">{formatCompact(r.totalVolume)}</span>,
       sortValue: (r) => r.totalVolume,
       numeric: true,
     },
@@ -317,7 +333,12 @@ export function MarketingDashboardPage() {
       key: "avgPnl",
       header: "Avg P&L",
       cell: (r) => (
-        <span className={cn("font-medium", r.avgPnl >= 0 ? "text-emerald-700 dark:text-emerald-400" : "text-rose-700 dark:text-rose-400")}>
+        <span
+          className={cn(
+            "font-medium tabular-nums",
+            r.avgPnl >= 0 ? "text-emerald-700 dark:text-emerald-400" : "text-rose-700 dark:text-rose-400",
+          )}
+        >
           {r.avgPnl >= 0 ? "+" : ""}{formatCurrency(r.avgPnl, currency)}
         </span>
       ),
@@ -341,14 +362,16 @@ export function MarketingDashboardPage() {
     {
       key: "count",
       header: plural(term("payout")),
-      cell: (r) => formatCompact(r.payoutCount),
+      cell: (r) => <span className="tabular-nums">{formatCompact(r.payoutCount)}</span>,
       sortValue: (r) => r.payoutCount,
       numeric: true,
     },
     {
       key: "amount",
       header: "Total Amount",
-      cell: (r) => <span className="font-medium">{formatCurrency(r.totalAmount, currency)}</span>,
+      cell: (r) => (
+        <span className="font-medium tabular-nums">{formatCurrency(r.totalAmount, currency)}</span>
+      ),
       sortValue: (r) => r.totalAmount,
       numeric: true,
     },
@@ -378,9 +401,31 @@ export function MarketingDashboardPage() {
         description={resolveTermsInString("Weekly overview of top traders, trading pairs, and payout distribution by country.", tenant)}
         icon={Megaphone}
         actions={
-          <Button size="sm" variant="outline" onClick={exportCsv}>
-            <Download className="mr-1 h-4 w-4" /> Export CSV
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            {canOpenMarketingTools ? (
+              <>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="whitespace-nowrap"
+                  onClick={() => navigate("marketing-campaigns")}
+                >
+                  Campaigns
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="whitespace-nowrap"
+                  onClick={() => navigate("social-proof-publisher")}
+                >
+                  Social Proof
+                </Button>
+              </>
+            ) : null}
+            <Button size="sm" variant="outline" className="whitespace-nowrap" onClick={exportCsv}>
+              <Download className="mr-1 h-4 w-4" /> Export CSV
+            </Button>
+          </div>
         }
       />
       <PageContent>
@@ -434,7 +479,7 @@ export function MarketingDashboardPage() {
           <div className="mb-3 flex items-center gap-2">
             <Trophy className="h-4 w-4 text-amber-600" />
             <p className="text-sm font-medium">Top Traders</p>
-            <span className="ml-auto text-xs text-muted-foreground">
+            <span className="ml-auto text-xs tabular-nums text-muted-foreground">
               Ranked by P&L · {filteredTraders.length} of {topTraders.length} shown
             </span>
           </div>

@@ -15,14 +15,13 @@
 
 import * as React from "react";
 import {
-  buildCrossAppHandoffUrl,
   formatCurrencyValue,
   formatCompactCurrencyValue,
   formatSignedCurrencyValue,
-  getTraderPortalBaseUrl,
   useTenantMigrations,
 } from "@pfaas/platform-core";
 import { usePlatform } from "@/lib/platform/platform-context";
+import { hasPermission } from "@/lib/platform/permission-engine";
 import { DemoDataStamp } from "@/components/platform/demo-data";
 import { makeTermResolver, plural } from "@/lib/platform/terminology";
 import {
@@ -115,6 +114,30 @@ export function TradingOverviewStitchPage() {
   const openKpiDrill = (title: string, rows: { login: string; trader: string; status: string; statusTone: StitchTone; passDay: string }[]) =>
     setKpiSheet({ title, rows: rows.slice(0, 12) });
 
+  const canManageInfra =
+    hasPermission(runtime.user, "settings.manage") ||
+    hasPermission(runtime.user, "risk.read");
+  const canInspectPositions = hasPermission(runtime.user, "account.read");
+  const canBulkAccountOps = hasPermission(runtime.user, "account.write");
+
+  const executionShortcuts: Array<{ label: string; icon: string; viewId: string }> = [
+    ...(canManageInfra
+      ? [
+          { label: "Server Catalog & A/B Routing", icon: "dns", viewId: "server-catalog" },
+          { label: "Bridge Sync Log", icon: "sync", viewId: "bridge-sync-log" },
+        ]
+      : []),
+    ...(canInspectPositions
+      ? [{ label: "Live Position Inspector", icon: "candlestick_chart", viewId: "position-detail-live" }]
+      : []),
+    ...(canBulkAccountOps
+      ? [{ label: "Bulk Account Ops", icon: "layers", viewId: "bulk-account-operations" }]
+      : []),
+    ...(canInspectPositions
+      ? [{ label: "Closed Positions", icon: "history", viewId: "closed-positions" }]
+      : []),
+  ];
+
   return (
     <div className="flex flex-col gap-6">
       <StitchPageHeader
@@ -122,14 +145,13 @@ export function TradingOverviewStitchPage() {
         title="Trading Overview"
         subtitle="Aggregate trading activity and capital distribution across all operational accounts"
         chip={
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-sfc-high px-2.5 py-0.5 text-xs font-semibold text-ink-variant">
-            <span className="h-2 w-2 rounded-full bg-tp" />
-            Feed Connected
+          <span className="text-xs font-medium text-ink-variant whitespace-nowrap">
+            Feed connected
           </span>
         }
         actions={
           <StitchButton variant="surface" icon="group" onClick={() => navigate("trading-traders")}>
-            View {plural(term("account")).toLowerCase()}
+            View {plural(term("trader")).toLowerCase()}
           </StitchButton>
         }
       />
@@ -137,15 +159,15 @@ export function TradingOverviewStitchPage() {
       {/* KPI strip — drill-down on click (spec Batch 1) */}
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StitchKpi
-          label={plural(term("account"))}
+          label={plural(term("trader"))}
           value={traders.length.toLocaleString()}
           delta="+8 today"
           icon="trending_up"
-          hint={`Click to view active ${plural(term("account")).toLowerCase()}`}
+          hint={`Click to view active ${plural(term("trader")).toLowerCase()}`}
           onClick={() => navigate("trading-traders")}
         />
         <StitchKpi
-          label="Accounts"
+          label={plural(term("account"))}
           value={accounts.length.toLocaleString()}
           delta="+5 new"
           icon="add"
@@ -184,14 +206,26 @@ export function TradingOverviewStitchPage() {
         />
       </section>
 
-      <div className="flex flex-wrap items-center gap-2 rounded-xl bg-sfc-low p-3 shadow-sm" role="group" aria-label="Trading infrastructure & execution tools">
-        <span className="mr-1 text-[11px] font-bold uppercase tracking-wider text-tsc">Execution &amp; Bridge:</span>
-        <StitchButton variant="surface" className="h-7 px-2.5 text-xs" icon="dns" onClick={() => navigate("server-catalog")}>Server Catalog &amp; A/B Routing</StitchButton>
-        <StitchButton variant="surface" className="h-7 px-2.5 text-xs" icon="sync" onClick={() => navigate("bridge-sync-log")}>Bridge Sync Log</StitchButton>
-        <StitchButton variant="surface" className="h-7 px-2.5 text-xs" icon="candlestick_chart" onClick={() => navigate("position-detail-live")}>Live Position Inspector</StitchButton>
-        <StitchButton variant="surface" className="h-7 px-2.5 text-xs" icon="layers" onClick={() => navigate("bulk-account-operations")}>Bulk Account Ops</StitchButton>
-        <StitchButton variant="surface" className="h-7 px-2.5 text-xs" icon="history" onClick={() => navigate("closed-positions")}>Closed Positions</StitchButton>
-      </div>
+      {executionShortcuts.length > 0 ? (
+        <div
+          className="flex flex-wrap items-center gap-2 rounded-xl bg-sfc-low p-3 shadow-sm"
+          role="group"
+          aria-label="Trading infrastructure & execution tools"
+        >
+          <span className="mr-1 text-xs font-semibold text-tsc whitespace-nowrap">Execution &amp; bridge:</span>
+          {executionShortcuts.map((shortcut) => (
+            <StitchButton
+              key={shortcut.viewId}
+              variant="surface"
+              className="h-7 whitespace-nowrap px-2.5 text-xs"
+              icon={shortcut.icon}
+              onClick={() => navigate(shortcut.viewId)}
+            >
+              {shortcut.label}
+            </StitchButton>
+          ))}
+        </div>
+      ) : null}
 
       {/* Two-column main grid */}
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
@@ -598,24 +632,33 @@ export function TradersStitchPage() {
   const activeCount =
     (statusFilter !== "all" ? 1 : 0) + (phaseFilter !== "all" ? 1 : 0) + (countryFilter !== "all" ? 1 : 0);
 
+  const canImportTraders =
+    hasPermission(runtime.user, "settings.manage") ||
+    hasPermission(runtime.user, "trader.update");
+  const canExportTraders = hasPermission(runtime.user, "trader.export");
+
   return (
     <div className="flex flex-col gap-6">
       <StitchPageHeader
         icon="badge"
-        title={plural(term("account"))}
-        subtitle={`${traders.length} ${plural(term("account")).toLowerCase()} in this tenant.`}
+        title={plural(term("trader"))}
+        subtitle={`${traders.length.toLocaleString()} ${plural(term("trader")).toLowerCase()} in this firm.`}
         actions={
           <>
-            <StitchButton
-              variant="surface"
-              icon="upload_file"
-              onClick={() => navigate("tenant-migration-center")}
-            >
-              Import Traders
-            </StitchButton>
-            <StitchButton variant="surface" icon="download" onClick={handleExportAll}>
-              Export
-            </StitchButton>
+            {canImportTraders ? (
+              <StitchButton
+                variant="surface"
+                icon="upload_file"
+                onClick={() => navigate("tenant-migration-center")}
+              >
+                Import {plural(term("trader"))}
+              </StitchButton>
+            ) : null}
+            {canExportTraders ? (
+              <StitchButton variant="surface" icon="download" onClick={handleExportAll}>
+                Export
+              </StitchButton>
+            ) : null}
             <div className="relative">
               <StitchButton variant="surface" icon="view_column" onClick={() => setColumnsOpen((o) => !o)}>
                 Columns
@@ -1125,39 +1168,29 @@ function MessageTraderSheet({ target, onClose }: { target: Trader | null; onClos
 
 /* Impersonate alert dialog */
 function ImpersonateDialog({ target, onClose }: { target: Trader | null; onClose: () => void }) {
-  const { user, tenant } = usePlatform();
+  const { user, navigate } = usePlatform();
   const [ack, setAck] = React.useState(false);
   const [reason, setReason] = React.useState("");
-  const canBegin = Boolean(target && ack && reason.trim());
+  const allowed = hasPermission(user, "impersonation.start");
+  const canBegin = Boolean(allowed && target && ack && reason.trim());
 
   const openTraderPortal = () => {
-    if (!target || !canBegin || typeof window === "undefined") return;
+    if (!target || !canBegin) return;
     const trimmed = reason.trim();
-    const expiresAt = new Date(Date.now() + 30 * 60_000).toISOString();
-    startImpersonation(target.name, user?.name ?? "Admin", {
+    startImpersonation(target.name, user?.name ?? "Firm Admin", {
       reason: trimmed,
       durationMinutes: 30,
       traderId: target.id,
       traderEmail: target.email,
     });
-    const url = buildCrossAppHandoffUrl(getTraderPortalBaseUrl(), {
-      source: "prop-admin",
-      tenantId: tenant.id,
-      tenantName: tenant.name,
-      traderId: target.id,
-      traderName: target.name,
-      traderEmail: target.email,
-      actorName: user?.name ?? "Admin",
-      actorRole: user?.roles?.[0],
-      reason: trimmed,
-      readOnly: true,
-      returnUrl: window.location.href,
-      expiresAt,
-    });
-    window.open(url, "_blank", "noopener,noreferrer");
     setAck(false);
     setReason("");
     onClose();
+    navigate("trader-shadow-view", { id: target.id });
+    toast({
+      title: "Read-only Trader View opened",
+      description: `Inspecting ${target.name} in audited support mode.`,
+    });
   };
 
   return (
@@ -1165,24 +1198,38 @@ function ImpersonateDialog({ target, onClose }: { target: Trader | null; onClose
       open={!!target}
       onOpenChange={(o) => !o && onClose()}
       icon="swap_horiz"
-      title={`Login as ${target?.name ?? ""}?`}
+      title={`View-As ${target?.name ?? ""}?`}
       footer={
         <>
           <StitchButton variant="surface" onClick={onClose}>Cancel</StitchButton>
           <StitchButton
             variant="outline"
-            icon="open_in_new"
+            icon="visibility"
             disabled={!canBegin}
+            title={
+              !allowed
+                ? "Requires View-As Trader access"
+                : !canBegin
+                  ? "Acknowledge audit logging and provide a reason"
+                  : "Opens audited read-only Trader View inside the workspace"
+            }
             onClick={openTraderPortal}
           >
-            Open Trader Portal (View-As)
+            Open Read-Only View
           </StitchButton>
           <StitchButton
             variant="primary"
             disabled={!canBegin}
+            title={
+              !allowed
+                ? "Requires View-As Trader access"
+                : !canBegin
+                  ? "Acknowledge audit logging and provide a reason"
+                  : undefined
+            }
             onClick={() => {
-              if (target) {
-                startImpersonation(target.name, user?.name ?? "Admin", {
+              if (target && allowed) {
+                startImpersonation(target.name, user?.name ?? "Firm Admin", {
                   reason: reason.trim(),
                   durationMinutes: 30,
                   traderId: target.id,

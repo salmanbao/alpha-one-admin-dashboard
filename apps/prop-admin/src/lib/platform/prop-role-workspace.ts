@@ -10,7 +10,7 @@
  * - Support Agent (`support-agent`)
  */
 
-import type { AuthUser, NavigationItem } from "./types";
+import type { AppNotification, AuthUser, NavigationItem } from "./types";
 import type { OverviewDeskRole } from "./trader-desk-store";
 import { hasPermission } from "./permission-engine";
 
@@ -339,6 +339,8 @@ export interface OverviewRoleCapabilities {
   canSeeGoLiveChecklist: boolean;
   canSeeLiquidityDesk: boolean;
   canUseEmergencyDeskControls: boolean;
+  canUseCloseOnly: boolean;
+  canPauseCheckout: boolean;
   canSeeRecentPayouts: boolean;
   canSeeRiskAlerts: boolean;
   canSeeMarketTelemetry: boolean;
@@ -358,13 +360,17 @@ export function getOverviewRoleCapabilities(
   const canRiskConfigure = hasModule("risk") && hasPermission(user, "risk.configure");
   const canBreachRead = hasModule("risk") && hasPermission(user, "breach.read");
   const canPayoutRead = hasModule("payouts") && hasPermission(user, "payout.read");
+  const canUseCloseOnly = canRiskConfigure || canManageSettings;
+  const canPauseCheckout = canManageSettings;
 
   return {
     canSeeGoLiveChecklist: roleId === "prop-admin" && canManageSettings,
     canSeeLiquidityDesk:
       hasModule("trading") &&
       (canRiskRead || hasPermission(user, "payout.approve") || canManageSettings),
-    canUseEmergencyDeskControls: canRiskConfigure || canManageSettings,
+    canUseEmergencyDeskControls: canUseCloseOnly || canPauseCheckout,
+    canUseCloseOnly,
+    canPauseCheckout,
     canSeeRecentPayouts: canPayoutRead,
     canSeeRiskAlerts: canBreachRead,
     canSeeMarketTelemetry: canRiskRead || hasPermission(user, "account.read"),
@@ -601,4 +607,428 @@ export function getCopilotDeskFocusForRole(roleSlug?: string): PropCopilotFocusD
       return "all";
   }
 }
+
+export type PropInboxCategory = "all" | "risk" | "payouts" | "kyc" | "support" | "system";
+
+export interface PropInboxCategoryTab {
+  id: PropInboxCategory;
+  label: string;
+}
+
+export function classifyPropNotificationCategory(
+  notification: Pick<AppNotification, "module" | "title">,
+): Exclude<PropInboxCategory, "all"> {
+  const mod = (notification.module ?? "").toLowerCase();
+  if (mod === "risk" || mod === "breaches" || /breach|drawdown|risk/i.test(notification.title)) {
+    return "risk";
+  }
+  if (mod === "payouts" || /payout|withdrawal/i.test(notification.title)) {
+    return "payouts";
+  }
+  if (mod === "kyc" || mod === "compliance" || /kyc|sanction|pep/i.test(notification.title)) {
+    return "kyc";
+  }
+  if (mod === "support" || /ticket|support|sla/i.test(notification.title)) {
+    return "support";
+  }
+  return "system";
+}
+
+/**
+ * Ensures notifications in both the Topbar Inbox and Notification Center are
+ * strictly scoped to modules enabled for the firm and permitted for the user's role.
+ */
+export function isNotificationAllowedForUser(
+  user: AuthUser | undefined,
+  enabledModuleIds: readonly string[],
+  notification: Pick<AppNotification, "module" | "title">,
+): boolean {
+  const mod = notification.module?.toLowerCase();
+  if (mod && mod !== "platform" && mod !== "system") {
+    if (!isActivityItemAllowedForUser(user, enabledModuleIds, mod)) {
+      return false;
+    }
+  }
+
+  const category = classifyPropNotificationCategory(notification);
+  switch (category) {
+    case "risk":
+      return (
+        enabledModuleIds.includes("risk") &&
+        (hasPermission(user, "breach.read") || hasPermission(user, "risk.read"))
+      );
+    case "payouts":
+      return enabledModuleIds.includes("payouts") && hasPermission(user, "payout.read");
+    case "kyc":
+      return enabledModuleIds.includes("kyc") && hasPermission(user, "kyc.read");
+    case "support":
+      return enabledModuleIds.includes("support") && hasPermission(user, "support.read");
+    case "system":
+    default:
+      return true;
+  }
+}
+
+/**
+ * Returns only the Notification Inbox tabs that match the signed-in role's
+ * permitted queues so sub-roles never see empty or inaccessible category tabs.
+ */
+export function getInboxCategoriesForUser(
+  user: AuthUser | undefined,
+  enabledModuleIds: readonly string[],
+): PropInboxCategoryTab[] {
+  const tabs: PropInboxCategoryTab[] = [{ id: "all", label: "All" }];
+  if (
+    enabledModuleIds.includes("risk") &&
+    (hasPermission(user, "breach.read") || hasPermission(user, "risk.read"))
+  ) {
+    tabs.push({ id: "risk", label: "Risk" });
+  }
+  if (enabledModuleIds.includes("payouts") && hasPermission(user, "payout.read")) {
+    tabs.push({ id: "payouts", label: "Payouts" });
+  }
+  if (enabledModuleIds.includes("kyc") && hasPermission(user, "kyc.read")) {
+    tabs.push({ id: "kyc", label: "KYC" });
+  }
+  if (enabledModuleIds.includes("support") && hasPermission(user, "support.read")) {
+    tabs.push({ id: "support", label: "Support" });
+  }
+  tabs.push({ id: "system", label: "System" });
+  return tabs;
+}
+
+export function getInboxDescriptionForUser(
+  user: AuthUser | undefined,
+  enabledModuleIds: readonly string[],
+): string {
+  const cats = getInboxCategoriesForUser(user, enabledModuleIds)
+    .map((t) => t.id)
+    .filter((id) => id !== "all" && id !== "system");
+
+  const labelMap: Record<string, string> = {
+    risk: "risk breaches",
+    payouts: "payout requests",
+    kyc: "KYC holds",
+    support: "support tickets",
+  };
+  const streams = cats.map((c) => labelMap[c]).filter(Boolean);
+  if (streams.length === 0) {
+    return "Firm updates and system notices relevant to your role.";
+  }
+  return `Actionable alerts across ${streams.join(", ")}, and firm systems.`;
+}
+
+export interface PropPermissionDomainSummary {
+  id: string;
+  domain: string;
+  accessLevel: "Full access" | "View & manage" | "View only";
+  count: number;
+}
+
+const PERMISSION_DOMAIN_MAP: Array<{
+  id: string;
+  domain: string;
+  prefixes: string[];
+}> = [
+  { id: "trading", domain: "Trading & Accounts", prefixes: ["trader.", "account.", "position.", "trading."] },
+  { id: "challenges", domain: "Challenges & Evaluations", prefixes: ["challenge.", "evaluation."] },
+  { id: "risk", domain: "Risk & Breaches", prefixes: ["risk.", "breach."] },
+  { id: "payouts", domain: "Payouts & Withdrawals", prefixes: ["payout."] },
+  { id: "kyc", domain: "KYC & Compliance", prefixes: ["kyc.", "compliance."] },
+  { id: "support", domain: "Support Desk", prefixes: ["support."] },
+  { id: "marketing", domain: "Marketing & Campaigns", prefixes: ["marketing.", "crm."] },
+  { id: "affiliates", domain: "Affiliate Partners", prefixes: ["affiliate."] },
+  { id: "accounting", domain: "Accounting & Ledgers", prefixes: ["accounting.", "economics."] },
+  { id: "analytics", domain: "Analytics & Reports", prefixes: ["analytics."] },
+  { id: "audit", domain: "Audit Logs", prefixes: ["audit."] },
+  { id: "ai", domain: "AI Insights", prefixes: ["ai."] },
+  { id: "settings", domain: "Firm Settings & Team", prefixes: ["settings.", "users.", "roles.", "modules."] },
+];
+
+const WRITE_ACTION_TOKENS = new Set([
+  "write",
+  "create",
+  "update",
+  "delete",
+  "manage",
+  "configure",
+  "approve",
+  "resolve",
+  "suspend",
+  "edit",
+  "export",
+  "assign",
+]);
+
+/**
+ * Translates raw internal RBAC permission keys (e.g., `payout.approve`,
+ * `breach.read`) into clear, human-readable domain access summaries.
+ */
+export function summarizePermissionsByDomain(
+  permissions: readonly string[],
+): PropPermissionDomainSummary[] {
+  if (permissions.includes("*")) {
+    return [
+      {
+        id: "all",
+        domain: "All Firm Operations & Administration",
+        accessLevel: "Full access",
+        count: PERMISSION_DOMAIN_MAP.length,
+      },
+    ];
+  }
+
+  const summaries: PropPermissionDomainSummary[] = [];
+
+  for (const entry of PERMISSION_DOMAIN_MAP) {
+    const matched = permissions.filter((perm) =>
+      entry.prefixes.some((prefix) => perm.startsWith(prefix)),
+    );
+    if (matched.length === 0) continue;
+
+    const hasWrite = matched.some((perm) => {
+      const action = perm.split(".")[1]?.toLowerCase() ?? "";
+      return action === "*" || WRITE_ACTION_TOKENS.has(action);
+    });
+
+    summaries.push({
+      id: entry.id,
+      domain: entry.domain,
+      accessLevel: hasWrite ? "View & manage" : "View only",
+      count: matched.length,
+    });
+  }
+
+  return summaries;
+}
+
+const PERMISSION_REQUIREMENT_LABELS: Record<string, string> = {
+  "payout.approve": "Payout Approval",
+  "payout.read": "Payout Read",
+  "risk.configure": "Risk Rule Configuration",
+  "risk.read": "Risk Monitoring",
+  "breach.read": "Breach Review",
+  "challenge.create": "Challenge Creation",
+  "challenge.update": "Challenge Management",
+  "kyc.approve": "KYC & Compliance Approval",
+  "kyc.read": "KYC Review",
+  "economics.configure": "Dealing Desk & Book Routing",
+  "accounting.configure": "Accounting Configuration",
+  "accounting.read": "Accounting Ledger",
+  "impersonation.start": "Trader View-As",
+  "trader.export_pii": "Trader Data Export",
+  "settings.manage": "Firm Settings",
+  "settings.brand.manage": "Brand Governance",
+  "compliance.workspace.read": "Compliance Workspace",
+  "compliance.aml.read": "AML Case Review",
+  "compliance.aml.triage": "AML Case Triage",
+  "compliance.aml.investigate": "AML Investigation",
+  "compliance.aml.escalate": "AML Escalation",
+  "compliance.aml.approve": "AML Sign-Off (MLRO)",
+  "compliance.screening.manage": "Sanctions & PEP Screening",
+  "compliance.str.manage": "STR Filing",
+  "compliance.archive.export": "Compliance Archive Export",
+  "compliance.archive.purge": "Compliance Archive Purge",
+  "marketing.budget.approve": "Marketing Budget Approval",
+  "marketing.ads.manage": "Ad Campaign Management",
+  "marketing.locales.manage": "Locale Management",
+  "marketing.gateway.operate": "Message Delivery Operations",
+};
+
+/**
+ * Translates an internal RBAC permission slug (e.g. `payout.approve` or
+ * `risk.configure`) into a clear, operator-friendly requirement string.
+ */
+export function formatPermissionRequirement(permission: string): string {
+  const mapped = PERMISSION_REQUIREMENT_LABELS[permission];
+  if (mapped) {
+    return `Requires ${mapped} access`;
+  }
+  const readable = permission
+    .split(/[._-]+/)
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(" ");
+  return readable ? `Requires ${readable} access` : "Insufficient role permissions";
+}
+
+export type SidebarNavGroupId = "operations" | "risk-finance" | "growth-admin";
+
+export interface SidebarNavGroup<T extends NavigationItem = NavigationItem> {
+  id: SidebarNavGroupId;
+  label: string;
+  items: T[];
+}
+
+const SIDEBAR_GROUP_DEFINITIONS: Array<{
+  id: SidebarNavGroupId;
+  label: string;
+  moduleIds: readonly string[];
+}> = [
+  {
+    id: "operations",
+    label: "Daily Operations",
+    moduleIds: ["pendings", "trading", "challenges", "support", "battle-arena"],
+  },
+  {
+    id: "risk-finance",
+    label: "Risk & Finance",
+    moduleIds: ["risk", "payouts", "kyc", "accounting", "economics"],
+  },
+  {
+    id: "growth-admin",
+    label: "Growth & Administration",
+    moduleIds: ["analytics", "marketing", "affiliates", "crm", "ai", "ai-copilot", "team-roles", "settings", "audit", "self-service"],
+  },
+];
+
+/**
+ * Groups top-level sidebar modules into 3 clear operational domains so Prop Firm Admins
+ * and multi-domain managers can scan navigation instantly without a flat wall of modules.
+ */
+export function groupSidebarNavItems<T extends NavigationItem>(
+  items: readonly T[],
+): SidebarNavGroup<T>[] {
+  const buckets: Record<SidebarNavGroupId, T[]> = {
+    operations: [],
+    "risk-finance": [],
+    "growth-admin": [],
+  };
+
+  for (const item of items) {
+    const matched = SIDEBAR_GROUP_DEFINITIONS.find((g) => g.moduleIds.includes(item.id));
+    buckets[matched?.id ?? "growth-admin"].push(item);
+  }
+
+  return SIDEBAR_GROUP_DEFINITIONS
+    .map((def) => ({
+      id: def.id,
+      label: def.label,
+      items: buckets[def.id],
+    }))
+    .filter((group) => group.items.length > 0);
+}
+
+const ROLE_SWITCHER_ORDER: Record<PropFirmRoleId, number> = {
+  "prop-admin": 0,
+  "risk-manager": 1,
+  "finance-manager": 2,
+  "marketing-manager": 3,
+  "support-agent": 4,
+};
+
+export interface SwitchablePropAdminUsers {
+  currentFirmUsers: AuthUser[];
+  otherFirmUsers: AuthUser[];
+  totalCount: number;
+}
+
+/**
+ * Filters switchable personas strictly to Prop Firm Admin app accounts and splits them into
+ * the active firm's team first (ordered by role clarity) followed by other firm workspaces.
+ */
+export function getSwitchablePropAdminUsers(
+  allUsers: readonly AuthUser[],
+  activeTenantId: string,
+): SwitchablePropAdminUsers {
+  const propUsers = allUsers.filter((u) => u.application === "prop-admin");
+  const sortByRole = (a: AuthUser, b: AuthUser) => {
+    const rankA = ROLE_SWITCHER_ORDER[resolvePropRoleId(a.roles[0])] ?? 99;
+    const rankB = ROLE_SWITCHER_ORDER[resolvePropRoleId(b.roles[0])] ?? 99;
+    if (rankA !== rankB) return rankA - rankB;
+    return a.name.localeCompare(b.name);
+  };
+
+  const currentFirmUsers = propUsers
+    .filter((u) => u.tenantId === activeTenantId)
+    .sort(sortByRole);
+  const otherFirmUsers = propUsers
+    .filter((u) => u.tenantId !== activeTenantId)
+    .sort((a, b) => {
+      const ta = a.tenantId ?? "";
+      const tb = b.tenantId ?? "";
+      if (ta !== tb) return ta.localeCompare(tb);
+      return sortByRole(a, b);
+    });
+
+  return {
+    currentFirmUsers,
+    otherFirmUsers,
+    totalCount: currentFirmUsers.length + otherFirmUsers.length,
+  };
+}
+
+const ROLE_KPI_PRIORITY: Record<PropFirmRoleId, readonly string[]> = {
+  "prop-admin": ["payouts", "risk", "analytics", "trading", "challenges", "kyc", "accounting", "support", "affiliates", "ai"],
+  "risk-manager": ["risk", "trading", "payouts", "analytics", "challenges"],
+  "finance-manager": ["payouts", "accounting", "analytics", "trading"],
+  "marketing-manager": ["analytics", "affiliates", "trading", "challenges"],
+  "support-agent": ["support", "trading"],
+};
+
+/**
+ * Orders Overview KPI items so each role's highest-priority operational metrics always lead
+ * the top row without visual sprawl.
+ */
+export function prioritizeOverviewKpis<T extends { moduleId: string }>(
+  kpis: readonly T[],
+  roleSlug?: string,
+): T[] {
+  const roleId = resolvePropRoleId(roleSlug);
+  const order = ROLE_KPI_PRIORITY[roleId];
+  return [...kpis].sort((a, b) => {
+    const ia = order.indexOf(a.moduleId);
+    const ib = order.indexOf(b.moduleId);
+    const ra = ia === -1 ? 999 : ia;
+    const rb = ib === -1 ? 999 : ib;
+    return ra - rb;
+  });
+}
+
+export interface PayoutDestination {
+  viewId: "payouts-pending" | "payouts";
+  label: string;
+}
+
+/**
+ * Resolves the safest payout destination for a given operator so read-only
+ * payout viewers (such as Risk Managers with `payout.read` but without
+ * `payout.approve`) never get routed into the approval-only `payouts-pending` queue.
+ */
+export function resolvePayoutDestinationForUser(
+  user: AuthUser | null | undefined,
+): PayoutDestination {
+  if (hasPermission(user ?? undefined, "payout.approve")) {
+    return { viewId: "payouts-pending", label: "Review payouts" };
+  }
+  return { viewId: "payouts", label: "View payouts" };
+}
+
+/**
+ * Selects one representative `prop-admin` persona per distinct firm role for
+ * the Role Workspace Guide previewer, preferring the active firm's team first
+ * and never leaking `platform-admin` or `trader` personas.
+ */
+export function getRepresentativeRolePersonas(
+  allUsers: readonly AuthUser[],
+  activeTenantId: string,
+): AuthUser[] {
+  const { currentFirmUsers, otherFirmUsers } = getSwitchablePropAdminUsers(
+    allUsers,
+    activeTenantId,
+  );
+  const byRole = new Map<PropFirmRoleId, AuthUser>();
+  for (const candidate of [...currentFirmUsers, ...otherFirmUsers]) {
+    const roleId = resolvePropRoleId(candidate.roles[0]);
+    if (!byRole.has(roleId)) {
+      byRole.set(roleId, candidate);
+    }
+  }
+  return [...byRole.entries()]
+    .sort(([a], [b]) => (ROLE_SWITCHER_ORDER[a] ?? 99) - (ROLE_SWITCHER_ORDER[b] ?? 99))
+    .map(([, persona]) => persona);
+}
+
+
+
 

@@ -228,6 +228,7 @@ export function InverseTradingEventsPage() {
   const [expiredToggles, setExpiredToggles] = useState<Set<string>>(new Set());
   const isExpired = (e: InverseEvent) => e.expired !== expiredToggles.has(e.id);
   const toggleExpired = (e: InverseEvent) => {
+    const nextExpired = !isExpired(e);
     setExpiredToggles((prev) => {
       const next = new Set(prev);
       if (next.has(e.id)) next.delete(e.id);
@@ -235,8 +236,8 @@ export function InverseTradingEventsPage() {
       return next;
     });
     toast({
-      title: isExpired(e) ? "Event expired" : "Event re-activated",
-      description: `Inverse trading event ${e.id} marked as ${isExpired(e) ? "expired" : "active"} (demo).`,
+      title: nextExpired ? "Event expired" : "Event re-activated",
+      description: `Inverse trading event ${e.id} marked as ${nextExpired ? "expired" : "active"}.`,
     });
   };
 

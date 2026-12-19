@@ -529,7 +529,7 @@ export function PayoutDetailPage() {
                   disabled={!canDecide || complianceBlocked || isSameMaker}
                   title={
                     !canDecide
-                      ? "Requires payout.approve"
+                      ? "Requires Payout Approval access"
                       : isSameMaker
                         ? `Awaiting Distinct Checker (Maker: ${pendingChecker?.makerOperatorName})`
                         : complianceBlocked

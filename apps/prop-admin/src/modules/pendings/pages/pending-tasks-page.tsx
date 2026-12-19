@@ -12,6 +12,7 @@ import { useEffect, useMemo, useState } from "react";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { resolveTermsInString } from "@/lib/platform/terminology";
 import { filterPendingQueueCards } from "@/lib/platform/prop-flow-helpers";
+import { getPropRoleWorkspaceProfile } from "@/lib/platform/prop-role-workspace";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import {
@@ -302,14 +303,23 @@ export function PendingTasksPage() {
     [cards],
   );
 
+  const roleProfile = getPropRoleWorkspaceProfile(user?.roles?.[0]);
+  const canManageSettings = hasPermission(user, "settings.manage");
+  const canReadPayouts =
+    isModuleEnabledSafe(runtime, "payouts") && hasPermission(user, "payout.read");
+  const canReadTraders = hasPermission(user, "trader.read");
+
   // Filter queues to those the active operator is permitted to inspect and act on
-  // so sub-roles never see unauthorized counts or click into ForbiddenState dead ends.
+  // so sub-roles never see unauthorized counts, disabled-module dead cards, or ForbiddenState dead ends.
   const resolvedCards = useMemo(
     () =>
       cards
         .filter((c) => {
           const info = routeInfo[c.id];
           if (info?.permission && !hasPermission(user, info.permission)) return false;
+          if (info?.moduleId && !isModuleEnabledSafe(runtime, info.moduleId) && !canManageSettings) {
+            return false;
+          }
           return true;
         })
         .map((c) => ({
@@ -317,7 +327,7 @@ export function PendingTasksPage() {
           label: resolveTermsInString(c.label, tenant),
           description: resolveTermsInString(c.description, tenant),
         })),
-    [cards, routeInfo, tenant, user],
+    [cards, routeInfo, tenant, user, runtime, canManageSettings],
   );
 
   const [onlyActionable, setOnlyActionable] = useState(false);
@@ -497,46 +507,61 @@ export function PendingTasksPage() {
     }
   };
 
+  const summaryCardCount = 1 + (canReadPayouts ? 1 : 0) + (canReadTraders ? 1 : 0);
+
   return (
     <Page>
       <PageHeader
         title="Pending Tasks"
-        description="Operational hub — what needs admin attention right now."
+        description={`${roleProfile.label} action hub — prioritized queues matching your role permissions.`}
         icon={ClipboardList}
       />
       <PageContent>
         {/* Top summary band */}
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
-          <div className="rounded-lg border border-amber-500/30 bg-amber-50 dark:bg-amber-950/20 p-4">
+        <div
+          className={cn(
+            "grid grid-cols-1 gap-3",
+            summaryCardCount === 3
+              ? "sm:grid-cols-2 lg:grid-cols-3"
+              : summaryCardCount === 2
+                ? "sm:grid-cols-2"
+                : "sm:grid-cols-1",
+          )}
+        >
+          <div className="rounded-lg border border-amber-500/30 bg-amber-50 p-4 dark:bg-amber-950/20">
             <div className="flex items-center gap-2">
               <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-amber-400" />
               <p className="text-sm font-medium text-amber-800 dark:text-amber-300">Items Awaiting Action</p>
             </div>
             <p className="mt-1 text-3xl font-bold tabular-nums text-amber-800 dark:text-amber-300">{totalPending}</p>
-            <p className="text-xs text-amber-700/80 dark:text-amber-400/80">
+            <p className="text-xs tabular-nums text-amber-700/80 dark:text-amber-400/80">
               across {actionableQueueCount} active of {resolvedCards.length} queues
             </p>
           </div>
-          <div className="rounded-lg border bg-card p-4">
-            <div className="flex items-center gap-2">
-              <Calendar className="h-4 w-4 text-muted-foreground" />
-              <p className="text-sm font-medium">Projected Weekly Payouts</p>
+          {canReadPayouts ? (
+            <div className="rounded-lg border bg-card p-4">
+              <div className="flex items-center gap-2">
+                <Calendar className="h-4 w-4 text-muted-foreground" />
+                <p className="text-sm font-medium">Projected Weekly Payouts</p>
+              </div>
+              <p className="mt-1 text-3xl font-bold tabular-nums">
+                {formatCurrency(forecastTotal, currency)}
+              </p>
+              <p className="text-xs tabular-nums text-muted-foreground">
+                Estimated from {pendingWithdrawals} pending withdrawal{pendingWithdrawals === 1 ? "" : "s"}
+              </p>
             </div>
-            <p className="mt-1 text-3xl font-bold tabular-nums">
-              {formatCurrency(forecastTotal, currency)}
-            </p>
-            <p className="text-xs text-muted-foreground">
-              Estimated from {pendingWithdrawals} pending withdrawal{pendingWithdrawals === 1 ? "" : "s"}
-            </p>
-          </div>
-          <div className="rounded-lg border bg-card p-4">
-            <div className="flex items-center gap-2">
-              <Users className="h-4 w-4 text-muted-foreground" />
-              <p className="text-sm font-medium">{resolveTermsInString("Active Traders", tenant)}</p>
+          ) : null}
+          {canReadTraders ? (
+            <div className="rounded-lg border bg-card p-4">
+              <div className="flex items-center gap-2">
+                <Users className="h-4 w-4 text-muted-foreground" />
+                <p className="text-sm font-medium">{resolveTermsInString("Active Traders", tenant)}</p>
+              </div>
+              <p className="mt-1 text-3xl font-bold tabular-nums">{formatCompact(traders.length)}</p>
+              <p className="text-xs tabular-nums text-muted-foreground">{traders.filter((t) => t.status === "active").length} currently trading</p>
             </div>
-            <p className="mt-1 text-3xl font-bold tabular-nums">{formatCompact(traders.length)}</p>
-            <p className="text-xs text-muted-foreground">{traders.filter((t) => t.status === "active").length} currently trading</p>
-          </div>
+          ) : null}
         </div>
 
         {/* Queue filter bar */}
@@ -545,7 +570,7 @@ export function PendingTasksPage() {
             <Button
               size="sm"
               variant={!onlyActionable ? "default" : "outline"}
-              className="h-7 px-2.5 text-xs"
+              className="h-7 whitespace-nowrap px-2.5 text-xs tabular-nums"
               onClick={() => setOnlyActionable(false)}
             >
               All Queues ({resolvedCards.length})
@@ -553,7 +578,7 @@ export function PendingTasksPage() {
             <Button
               size="sm"
               variant={onlyActionable ? "default" : "outline"}
-              className="h-7 px-2.5 text-xs"
+              className="h-7 whitespace-nowrap px-2.5 text-xs tabular-nums"
               onClick={() => setOnlyActionable(true)}
             >
               Needs Action ({actionableQueueCount})
@@ -650,19 +675,21 @@ export function PendingTasksPage() {
                       </p>
                       <p className="mt-0.5 text-xs text-muted-foreground">{c.description}</p>
                       {c.sla && c.count > 0 ? (
-                        <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[10px] tabular-nums">
-                          <span className="rounded bg-emerald-500/10 px-1.5 py-0.5 font-medium text-emerald-700 dark:text-emerald-400">
+                        <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] tabular-nums text-muted-foreground">
+                          <span className="font-medium text-emerald-700 dark:text-emerald-400">
                             &lt;4h: {c.sla.under4h}
                           </span>
-                          <span className="rounded bg-amber-500/10 px-1.5 py-0.5 font-medium text-amber-700 dark:text-amber-400">
+                          <span aria-hidden="true">·</span>
+                          <span className="font-medium text-amber-700 dark:text-amber-400">
                             4–24h: {c.sla.between4And24h}
                           </span>
+                          <span aria-hidden="true">·</span>
                           <span
                             className={cn(
-                              "rounded px-1.5 py-0.5 font-medium",
+                              "font-medium",
                               c.sla.over24h > 0
-                                ? "bg-rose-500/15 text-rose-700 dark:text-rose-400"
-                                : "bg-muted text-muted-foreground",
+                                ? "text-rose-700 dark:text-rose-400"
+                                : "text-muted-foreground",
                             )}
                           >
                             &gt;24h: {c.sla.over24h}
@@ -686,24 +713,26 @@ export function PendingTasksPage() {
         )}
 
         {/* Forecast + Recent Activity side-by-side */}
-        <div className="grid gap-4 lg:grid-cols-2">
-          <div className="rounded-lg border bg-card p-4">
-            <div className="mb-3 flex items-center gap-2">
-              <TrendingUp className="h-4 w-4 text-emerald-600" />
-              <p className="text-sm font-medium">Weekly Payout Projection</p>
+        <div className={cn("grid gap-4", canReadPayouts ? "lg:grid-cols-2" : "grid-cols-1")}>
+          {canReadPayouts ? (
+            <div className="rounded-lg border bg-card p-4">
+              <div className="mb-3 flex items-center gap-2">
+                <TrendingUp className="h-4 w-4 text-emerald-600" />
+                <p className="text-sm font-medium">Weekly Payout Projection</p>
+              </div>
+              <BarSeries
+                data={forecast}
+                xKey="day"
+                yKey="amount"
+                color="#4a7c59"
+                height={220}
+                formatValue={(v) => formatCurrency(v, currency)}
+              />
+              <p className="mt-2 text-xs tabular-nums text-muted-foreground">
+                Scaled from {pendingWithdrawals} pending withdrawal{pendingWithdrawals === 1 ? "" : "s"} in the active queue.
+              </p>
             </div>
-            <BarSeries
-              data={forecast}
-              xKey="day"
-              yKey="amount"
-              color="#4a7c59"
-              height={220}
-              formatValue={(v) => formatCurrency(v, currency)}
-            />
-            <p className="mt-2 text-xs text-muted-foreground">
-              Scaled from {pendingWithdrawals} pending withdrawal{pendingWithdrawals === 1 ? "" : "s"} in the active queue.
-            </p>
-          </div>
+          ) : null}
 
           <div className="rounded-lg border bg-card p-4">
             <div className="mb-3 flex items-center gap-2">

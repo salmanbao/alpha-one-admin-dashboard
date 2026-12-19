@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { hasPermission } from "@/lib/platform/permission-engine";
+import { formatPermissionRequirement } from "@/lib/platform/prop-role-workspace";
 import { loadDemoState, saveDemoState } from "@/lib/platform/demo-persistence";
 import { recordAudit } from "@/lib/audit";
 import { getTenantPositions, getTenantTraders } from "@/lib/platform/mock-data";
@@ -23,7 +24,6 @@ import { DataTable, type Column } from "@/components/platform/data-table";
 import { formatCurrency } from "@/components/platform/status";
 import { BarSeries } from "@/components/platform/charts";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -122,7 +122,7 @@ export function FirmExposure() {
   const currency = runtime.tenant?.currency ?? "USD";
   const actor = user?.name ?? "Dealing Desk";
   const canConfigure = hasPermission(user, "economics.configure");
-  const configGuardTitle = canConfigure ? undefined : "Requires economics.configure";
+  const configGuardTitle = canConfigure ? undefined : formatPermissionRequirement("economics.configure");
 
   const routingVersion = useBookRoutingVersion();
   const [selectedSymbol, setSelectedSymbol] = useState<string | null>(null);
@@ -571,6 +571,12 @@ export function FirmExposure() {
       />
 
       <PageContent>
+        {!canConfigure ? (
+          <div className="rounded-lg border bg-muted/30 px-3.5 py-2 text-xs text-muted-foreground">
+            Read-only monitoring view — {formatPermissionRequirement("economics.configure").toLowerCase()} to change B-Book/A-Book routing, STP hedge ratios, or exposure caps.
+          </div>
+        ) : null}
+
         {/* LP Venue Margin & FIX Health Strip */}
         <div className="grid grid-cols-1 gap-2.5 md:grid-cols-3">
           {LP_VENUES.map((lp) => {
@@ -579,15 +585,14 @@ export function FirmExposure() {
               <div key={lp.name} className="rounded-lg border bg-card px-3.5 py-2.5 text-xs space-y-1.5">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <span className="h-2 w-2 rounded-full bg-emerald-500" />
                     <span className="font-semibold text-foreground">{lp.name}</span>
                     <span className="font-mono text-[10px] text-muted-foreground">{lp.fixSession}</span>
                   </div>
-                  <Badge variant="outline" className="font-mono text-[10px] text-emerald-700 dark:text-emerald-400">
-                    <Activity className="mr-1 h-2.5 w-2.5" /> {lp.latencyMs}ms
-                  </Badge>
+                  <span className="inline-flex items-center gap-1 font-mono text-[11px] font-medium tabular-nums text-emerald-700 dark:text-emerald-400">
+                    <Activity className="h-3 w-3" /> {lp.latencyMs}ms
+                  </span>
                 </div>
-                <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+                <div className="flex items-center justify-between text-[11px] text-muted-foreground tabular-nums">
                   <span>Margin Used: <strong className="text-foreground">{lp.marginUsedPct}%</strong></span>
                   <span>Free: <strong className="font-mono text-foreground">{formatCurrency(lp.freeMarginUsd, currency)}</strong></span>
                   <span>{routedCount} A-Book/Hedge</span>
@@ -621,11 +626,11 @@ export function FirmExposure() {
                     Changes immediately re-route matching funded traders and recalculate firm B-Book vs A-Book symbol exposure totals.
                   </p>
                 </div>
-                <Badge variant="outline" className="text-[11px] font-mono">
-                  A-Book: {rankedTraders.filter((t) => t.mode === "a-book").length} · Copy-Hedge:{" "}
-                  {rankedTraders.filter((t) => t.mode === "copy-hedge").length} · B-Book:{" "}
-                  {rankedTraders.filter((t) => t.mode === "b-book").length}
-                </Badge>
+                <span className="text-xs font-medium tabular-nums text-muted-foreground">
+                  A-Book: <strong className="text-foreground">{rankedTraders.filter((t) => t.mode === "a-book").length}</strong> · Copy-Hedge:{" "}
+                  <strong className="text-foreground">{rankedTraders.filter((t) => t.mode === "copy-hedge").length}</strong> · B-Book:{" "}
+                  <strong className="text-foreground">{rankedTraders.filter((t) => t.mode === "b-book").length}</strong>
+                </span>
               </div>
               <div className="grid gap-2 sm:grid-cols-3 text-xs">
                 <label className="flex items-center justify-between rounded-md border p-2.5">
@@ -730,12 +735,17 @@ export function FirmExposure() {
                           {formatCurrency(tr.pnl30d, currency)}
                         </td>
                         <td className="px-3 py-2.5 text-right">
-                          <Badge
-                            variant={tr.toxicity >= 70 ? "destructive" : tr.toxicity >= 45 ? "outline" : "secondary"}
-                            className="font-mono text-[10px]"
+                          <span
+                            className={`font-mono text-xs font-semibold tabular-nums ${
+                              tr.toxicity >= 70
+                                ? "text-rose-600 dark:text-rose-400"
+                                : tr.toxicity >= 45
+                                  ? "text-amber-600 dark:text-amber-400"
+                                  : "text-muted-foreground"
+                            }`}
                           >
                             {tr.toxicity}/100
-                          </Badge>
+                          </span>
                         </td>
                         <td className="px-3 py-2.5">
                           <span className="text-[11px] text-muted-foreground">{tr.ruleReason}</span>
@@ -857,12 +867,12 @@ export function FirmExposure() {
                       Compare daily STP bridge execution cost against 1-day 99% B-Book Value-at-Risk reduction.
                     </p>
                   </div>
-                  <Badge variant="outline" className="font-mono text-xs">{calcTargetHedgePct}% STP</Badge>
+                  <span className="font-mono text-xs font-semibold tabular-nums text-primary">{calcTargetHedgePct}% STP</span>
                 </div>
                 <div className="space-y-1.5">
                   <div className="flex justify-between text-xs">
                     <label htmlFor="var-hedge-slider" className="text-muted-foreground">Target Firm STP Hedge Ratio</label>
-                    <span className="font-mono font-semibold">{calcTargetHedgePct}%</span>
+                    <span className="font-mono font-semibold tabular-nums">{calcTargetHedgePct}%</span>
                   </div>
                   <input
                     id="var-hedge-slider"
@@ -877,26 +887,26 @@ export function FirmExposure() {
                 </div>
                 <div className="grid grid-cols-2 gap-2.5 text-xs">
                   <div className="rounded-md border bg-muted/20 p-2.5">
-                    <span className="text-[10px] uppercase text-muted-foreground block">Unhedged 99% VaR</span>
-                    <span className="font-mono text-sm font-bold text-rose-600">
+                    <span className="text-[11px] font-medium text-muted-foreground block">Unhedged 99% VaR</span>
+                    <span className="font-mono text-sm font-bold tabular-nums text-rose-600">
                       {formatCurrency(varMetrics.unhedgedVar99, currency)}
                     </span>
                   </div>
                   <div className="rounded-md border bg-muted/20 p-2.5">
-                    <span className="text-[10px] uppercase text-muted-foreground block">Target Post-Hedge VaR</span>
-                    <span className="font-mono text-sm font-bold text-emerald-600">
+                    <span className="text-[11px] font-medium text-muted-foreground block">Target Post-Hedge VaR</span>
+                    <span className="font-mono text-sm font-bold tabular-nums text-emerald-600">
                       {formatCurrency(varMetrics.targetVar99, currency)}
                     </span>
                   </div>
                   <div className="rounded-md border bg-muted/20 p-2.5">
-                    <span className="text-[10px] uppercase text-muted-foreground block">VaR Risk Reduced</span>
-                    <span className="font-mono text-sm font-bold text-primary">
+                    <span className="text-[11px] font-medium text-muted-foreground block">VaR Risk Reduced</span>
+                    <span className="font-mono text-sm font-bold tabular-nums text-primary">
                       {formatCurrency(varMetrics.varSaved, currency)}
                     </span>
                   </div>
                   <div className="rounded-md border bg-muted/20 p-2.5">
-                    <span className="text-[10px] uppercase text-muted-foreground block">Est. LP Hedge Cost</span>
-                    <span className="font-mono text-sm font-bold text-amber-600">
+                    <span className="text-[11px] font-medium text-muted-foreground block">Est. LP Hedge Cost</span>
+                    <span className="font-mono text-sm font-bold tabular-nums text-amber-600">
                       {formatCurrency(varMetrics.estHedgeCostUsd, currency)}
                     </span>
                   </div>
@@ -920,7 +930,7 @@ export function FirmExposure() {
                       type="button"
                       size="sm"
                       variant={activeShockId === sc.id ? "default" : "outline"}
-                      className="h-7 px-2.5 font-mono text-[11px]"
+                      className="h-7 px-2.5 font-mono text-[11px] whitespace-nowrap"
                       onClick={() => setActiveShockId(sc.id)}
                     >
                       {sc.label}
@@ -929,9 +939,9 @@ export function FirmExposure() {
                 </div>
                 <div className="grid grid-cols-3 gap-2.5 text-xs">
                   <div className="rounded-md border bg-muted/20 p-2.5">
-                    <span className="text-[10px] uppercase text-muted-foreground block">Raw B-Book PnL</span>
+                    <span className="text-[11px] font-medium text-muted-foreground block">Raw B-Book PnL</span>
                     <span
-                      className={`font-mono text-sm font-bold ${
+                      className={`font-mono text-sm font-bold tabular-nums ${
                         shockResult.rawFirmBBookPnl >= 0 ? "text-emerald-600" : "text-rose-600"
                       }`}
                     >
@@ -940,11 +950,11 @@ export function FirmExposure() {
                     </span>
                   </div>
                   <div className="rounded-md border bg-muted/20 p-2.5">
-                    <span className="text-[10px] uppercase text-muted-foreground block">
+                    <span className="text-[11px] font-medium text-muted-foreground block">
                       LP Hedge Offset ({shockResult.hedgePct}%)
                     </span>
                     <span
-                      className={`font-mono text-sm font-bold ${
+                      className={`font-mono text-sm font-bold tabular-nums ${
                         shockResult.hedgeOffsetPnl >= 0 ? "text-emerald-600" : "text-rose-600"
                       }`}
                     >
@@ -953,9 +963,9 @@ export function FirmExposure() {
                     </span>
                   </div>
                   <div className="rounded-md border bg-muted/30 p-2.5">
-                    <span className="text-[10px] uppercase text-muted-foreground block">Net Firm Impact</span>
+                    <span className="text-[11px] font-medium text-muted-foreground block">Net Firm Impact</span>
                     <span
-                      className={`font-mono text-sm font-bold ${
+                      className={`font-mono text-sm font-bold tabular-nums ${
                         shockResult.netFirmImpact >= 0 ? "text-emerald-600" : "text-rose-600"
                       }`}
                     >
@@ -982,9 +992,9 @@ export function FirmExposure() {
                     </p>
                   </div>
                   {topConcentration ? (
-                    <Badge variant="outline">
-                      Top: {topConcentration.symbol} ({topConcentrationPct.toFixed(1)}%)
-                    </Badge>
+                    <span className="text-xs font-medium tabular-nums text-muted-foreground">
+                      Top: <strong className="font-mono text-foreground">{topConcentration.symbol}</strong> ({topConcentrationPct.toFixed(1)}%)
+                    </span>
                   ) : null}
                 </div>
 
@@ -1050,13 +1060,13 @@ export function FirmExposure() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div className="rounded-md border p-3">
-                  <p className="text-[11px] uppercase text-muted-foreground">Gross Notional</p>
+                  <p className="text-xs font-medium text-muted-foreground">Gross Notional</p>
                   <p className="mt-1 text-base font-semibold tabular-nums">
                     {formatCurrency(selectedRow.grossNotional, currency)}
                   </p>
                 </div>
                 <div className="rounded-md border p-3">
-                  <p className="text-[11px] uppercase text-muted-foreground">Net Lots (L / S)</p>
+                  <p className="text-xs font-medium text-muted-foreground">Net Lots (L / S)</p>
                   <p className="mt-1 font-mono text-sm font-semibold tabular-nums">
                     {selectedRow.netLots > 0 ? `+${selectedRow.netLots}` : selectedRow.netLots} ({selectedRow.longLots}/{selectedRow.shortLots})
                   </p>

@@ -17,7 +17,6 @@ import { StatusBadge, breachSeverityTone, formatCurrency } from "@/components/pl
 import { AttentionCenter } from "@/components/platform/attention-center";
 import { BarSeries, DonutSeries } from "@/components/platform/charts";
 import { ShieldAlert, ShieldCheck, AlertTriangle, Activity, Users, DollarSign, Lightbulb, CheckCircle2 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -26,6 +25,16 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { toast } from "@/hooks/use-toast";
 import { computeBreachSummary } from "@/lib/platform/prop-flow-helpers";
 import { recordAudit } from "@/lib/audit";
@@ -95,6 +104,8 @@ export function RiskOverviewPage() {
   const term = makeTermResolver(tenant);
   const tid = runtime.tenant?.id ?? "platform";
   const currency = runtime.tenant?.currency ?? "USD";
+  const canConfigureRisk = hasPermission(user, "risk.configure");
+  const canReadTraders = hasPermission(user, "trader.read");
   // Round 7: trader application users see only THEIR OWN breaches on the
   // Risk Overview; admins see the whole-tenant list.
   const trader = getTraderForUser(user);
@@ -104,6 +115,7 @@ export function RiskOverviewPage() {
   const critical = breaches.filter((b) => b.severity === "critical").length;
   const resolved = breaches.filter((b) => b.status === "resolved").length;
   const [recentStatus, setRecentStatus] = useState<"all" | "open" | "resolved">("all");
+  const [confirmEscalateOpen, setConfirmEscalateOpen] = useState(false);
 
   // Grounded risk metrics derived from actual tenant accounts, positions, and breaches
   const accounts = getTenantAccounts(tid);
@@ -164,7 +176,7 @@ export function RiskOverviewPage() {
     ["daily-drawdown", "max-drawdown", "profit-target-miss", "time-limit"] as const
   )
     .map((t) => ({
-      type: t.replace(/-/g, " "),
+      type: formatBreachType(t),
       count: openBreaches.filter((b) => b.type === t).length,
     }))
     .filter((d) => d.count > 0);
@@ -176,15 +188,16 @@ export function RiskOverviewPage() {
         description={`Monitor drawdown, risk scores, and breaches across all ${plural(term("trader")).toLowerCase()}.`}
         icon={ShieldCheck}
         actions={
-          // Wire the primary action to the real risk-rule configuration view
-          // (trading-events) instead of a fake "demo" toast.
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => navigate("trading-events")}
-          >
-            Configure rules
-          </Button>
+          canConfigureRisk ? (
+            <Button
+              size="sm"
+              variant="outline"
+              className="whitespace-nowrap"
+              onClick={() => navigate("trading-events")}
+            >
+              Configure rules
+            </Button>
+          ) : undefined
         }
       />
       <PageContent>
@@ -214,20 +227,22 @@ export function RiskOverviewPage() {
             tone={critical > 0 ? "negative" : "positive"}
             deltaLabel={`${criticalOpen.length} unescalated open`}
             action={
-              <Button
-                size="sm"
-                variant="outline"
-                className={kpiAction}
-                disabled={criticalOpen.length === 0}
-                title={
-                  criticalOpen.length === 0
-                    ? "No open critical breaches to escalate"
-                    : "Open escalated risk cases for every open critical breach so a risk officer takes ownership"
-                }
-                onClick={escalateAllCritical}
-              >
-                Escalate critical ({criticalOpen.length})
-              </Button>
+              canConfigureRisk ? (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className={cn(kpiAction, "tabular-nums")}
+                  disabled={criticalOpen.length === 0}
+                  title={
+                    criticalOpen.length === 0
+                      ? "No open critical breaches to escalate"
+                      : "Open escalated risk cases for every open critical breach so a risk officer takes ownership"
+                  }
+                  onClick={() => setConfirmEscalateOpen(true)}
+                >
+                  Escalate critical ({criticalOpen.length})
+                </Button>
+              ) : undefined
             }
           />
           <MetricCard
@@ -242,17 +257,19 @@ export function RiskOverviewPage() {
             value={`${riskLoadIndex}/100`}
             icon={Activity}
             tone={riskLoadIndex >= 75 ? "negative" : riskLoadIndex >= 40 ? "warning" : "positive"}
-            deltaLabel={`${openCriticalCount} critical · ${openWarningCount} warning active`}
+            deltaLabel={`0–100 book stress · ${openCriticalCount} critical, ${openWarningCount} warning`}
             action={
-              <Button
-                size="sm"
-                variant="outline"
-                className={kpiAction}
-                title="Re-calibrate drawdown, profit-target, and time-limit thresholds behind the score"
-                onClick={() => navigate("risk-rule-engine")}
-              >
-                Adjust rules
-              </Button>
+              canConfigureRisk ? (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className={kpiAction}
+                  title="Re-calibrate drawdown, profit-target, and time-limit thresholds behind the score"
+                  onClick={() => navigate("risk-rule-engine")}
+                >
+                  Adjust rules
+                </Button>
+              ) : undefined
             }
           />
           <MetricCard
@@ -262,15 +279,17 @@ export function RiskOverviewPage() {
             tone={criticalAtRisk > 0 ? "warning" : "default"}
             deltaLabel={`${within5} under buffer · ${criticalAtRisk} critical`}
             action={
-              <Button
-                size="sm"
-                variant="outline"
-                className={kpiAction}
-                title="Review the traders behind accounts approaching drawdown limits"
-                onClick={() => navigate("trading-traders")}
-              >
-                Review traders
-              </Button>
+              canReadTraders ? (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className={kpiAction}
+                  title="Review the traders behind accounts approaching drawdown limits"
+                  onClick={() => navigate("trading-traders")}
+                >
+                  Review traders
+                </Button>
+              ) : undefined
             }
           />
           <MetricCard
@@ -278,7 +297,7 @@ export function RiskOverviewPage() {
             value={formatCurrency(exposure, currency)}
             icon={DollarSign}
             tone="warning"
-            deltaLabel={`${formatCurrency(grossPositionNotional, currency)} gross notional · ${positions.length} open pos`}
+            deltaLabel={`${formatCurrency(grossPositionNotional, currency)} gross notional · ${positions.length} open positions`}
             action={
               <Button
                 size="sm"
@@ -333,32 +352,44 @@ export function RiskOverviewPage() {
         </div>
 
         {/* Risk Workspaces — grouped operational shortcuts */}
-        <div className="grid gap-3 rounded-lg border bg-card p-3 sm:grid-cols-3" role="group" aria-label="Quick access to risk screens">
+        <div
+          className={cn(
+            "grid gap-3 rounded-lg border bg-card p-3",
+            canConfigureRisk ? "sm:grid-cols-3" : "sm:grid-cols-2",
+          )}
+          role="group"
+          aria-label="Quick access to risk screens"
+        >
           <div>
-            <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Queue &amp; Scoring</p>
+            <p className="mb-2 text-xs font-semibold text-muted-foreground">Queue &amp; Scoring</p>
             <div className="flex flex-wrap gap-1.5">
-              <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => navigate("breaches")}>Breach queue</Button>
-              <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => navigate("appeals-queue")}>Breach appeals</Button>
-              <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => navigate("risk-cases")}>Risk cases</Button>
-              <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => navigate("trader-risk-scoring")}>Trader scoring</Button>
-              <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => navigate("risk-statistics")}>Statistics</Button>
+              <Button size="sm" variant="ghost" className="h-7 whitespace-nowrap px-2 text-xs" onClick={() => navigate("breaches")}>Breach queue</Button>
+              <Button size="sm" variant="ghost" className="h-7 whitespace-nowrap px-2 text-xs" onClick={() => navigate("appeals-queue")}>Breach appeals</Button>
+              <Button size="sm" variant="ghost" className="h-7 whitespace-nowrap px-2 text-xs" onClick={() => navigate("risk-cases")}>Risk cases</Button>
+              <Button size="sm" variant="ghost" className="h-7 whitespace-nowrap px-2 text-xs" onClick={() => navigate("trader-risk-scoring")}>Trader scoring</Button>
+              <Button size="sm" variant="ghost" className="h-7 whitespace-nowrap px-2 text-xs" onClick={() => navigate("risk-statistics")}>Statistics</Button>
             </div>
           </div>
-          <div>
-            <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Rules &amp; Guards</p>
-            <div className="flex flex-wrap gap-1.5">
-              <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => navigate("risk-rule-engine")}>Rule engine</Button>
-              <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => navigate("drawdown-model")}>Drawdown model</Button>
-              <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => navigate("pre-trade-restrictions")}>Pre-trade limits</Button>
-              <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => navigate("firm-exposure")}>Firm exposure</Button>
+          {canConfigureRisk ? (
+            <div>
+              <p className="mb-2 text-xs font-semibold text-muted-foreground">Rules &amp; Guards</p>
+              <div className="flex flex-wrap gap-1.5">
+                <Button size="sm" variant="ghost" className="h-7 whitespace-nowrap px-2 text-xs" onClick={() => navigate("risk-rule-engine")}>Rule engine</Button>
+                <Button size="sm" variant="ghost" className="h-7 whitespace-nowrap px-2 text-xs" onClick={() => navigate("drawdown-model")}>Drawdown model</Button>
+                <Button size="sm" variant="ghost" className="h-7 whitespace-nowrap px-2 text-xs" onClick={() => navigate("pre-trade-restrictions")}>Pre-trade limits</Button>
+                <Button size="sm" variant="ghost" className="h-7 whitespace-nowrap px-2 text-xs" onClick={() => navigate("firm-exposure")}>Firm exposure</Button>
+              </div>
             </div>
-          </div>
+          ) : null}
           <div>
-            <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Surveillance</p>
+            <p className="mb-2 text-xs font-semibold text-muted-foreground">Surveillance</p>
             <div className="flex flex-wrap gap-1.5">
-              <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => navigate("vpn-proxy-detection-dashboard")}>VPN / Proxy</Button>
-              <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => navigate("account-linkage-graph")}>Linkage graph</Button>
-              <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => navigate("correlation-clusters")}>Correlations</Button>
+              <Button size="sm" variant="ghost" className="h-7 whitespace-nowrap px-2 text-xs" onClick={() => navigate("vpn-proxy-detection-dashboard")}>VPN / Proxy</Button>
+              <Button size="sm" variant="ghost" className="h-7 whitespace-nowrap px-2 text-xs" onClick={() => navigate("account-linkage-graph")}>Linkage graph</Button>
+              <Button size="sm" variant="ghost" className="h-7 whitespace-nowrap px-2 text-xs" onClick={() => navigate("correlation-clusters")}>Correlations</Button>
+              {!canConfigureRisk ? (
+                <Button size="sm" variant="ghost" className="h-7 whitespace-nowrap px-2 text-xs" onClick={() => navigate("firm-exposure")}>Firm exposure</Button>
+              ) : null}
             </div>
           </div>
         </div>
@@ -378,7 +409,7 @@ export function RiskOverviewPage() {
                   key={st}
                   size="sm"
                   variant={recentStatus === st ? "default" : "outline"}
-                  className="h-7 px-2.5 text-xs capitalize"
+                  className="h-7 px-2.5 text-xs capitalize tabular-nums"
                   onClick={() => setRecentStatus(st)}
                 >
                   {st} ({st === "all" ? breaches.length : st === "open" ? open : resolved})
@@ -389,6 +420,29 @@ export function RiskOverviewPage() {
           <BreachesTable filter={(b) => recentStatus === "all" || b.status === recentStatus} />
         </div>
       </PageContent>
+      <AlertDialog open={confirmEscalateOpen} onOpenChange={setConfirmEscalateOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              Escalate {criticalOpen.length} critical breach{criticalOpen.length === 1 ? "" : "es"}?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              This opens an escalated Risk Case for every open critical breach so a risk officer takes formal ownership. Breaches that are already escalated will be skipped.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                setConfirmEscalateOpen(false);
+                escalateAllCritical();
+              }}
+            >
+              Escalate {criticalOpen.length} breach{criticalOpen.length === 1 ? "" : "es"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Page>
   );
 }
@@ -420,7 +474,8 @@ function RiskInsightsPanel({
   tenantId: string;
   breaches: Breach[];
 }) {
-  const { navigate } = usePlatform();
+  const { navigate, user } = usePlatform();
+  const canConfigureRisk = hasPermission(user, "risk.configure");
   const open = breaches.filter((b) => b.status === "open");
 
   const insights: RiskInsight[] = [];
@@ -432,19 +487,23 @@ function RiskInsightsPanel({
     const sorted = Object.entries(typeCounts).sort((a, b) => b[1] - a[1]);
     const [topType, topCount] = sorted[0];
     if (topCount > 1) {
-      const label = topType.replace(/-/g, " ");
+      const label = formatBreachType(topType);
       insights.push({
         id: "top-risk-factor",
         title: `Top risk factor: ${label}`,
-        detail: `${topCount} of ${open.length} open breaches are ${label} violations — the dominant risk driver this period.`,
+        detail: `${topCount} of ${open.length} open breaches are ${label.toLowerCase()} violations — the dominant risk driver this period.`,
         mitigation: "Review the daily-loss parameters for this program; consider whether thresholds are mis-calibrated for current market volatility.",
         severity: topCount >= 3 ? "critical" : "warning",
         actions: [
-          {
-            label: "Adjust rules",
-            onClick: () => navigate("trading-events"),
-            title: "Open rule configuration to re-calibrate the thresholds driving these violations",
-          },
+          ...(canConfigureRisk
+            ? [
+                {
+                  label: "Adjust rules",
+                  onClick: () => navigate("trading-events"),
+                  title: "Open rule configuration to re-calibrate the thresholds driving these violations",
+                },
+              ]
+            : []),
           {
             label: "View breaches",
             onClick: () => navigate("breaches"),
@@ -480,16 +539,15 @@ function RiskInsightsPanel({
             onClick: () => navigate("trader-detail", { id: traderId }),
             title: "Open this trader's profile: accounts, trades, and breach history",
           },
-          {
-            label: "Adjust rules",
-            onClick: () => navigate("trading-events"),
-            title: "Repeated violations often mean mis-calibrated limits — review thresholds for this program",
-          },
-          {
-            label: "Contact trader",
-            onClick: () => navigate("trader-detail", { id: traderId }),
-            title: "Open the trader's profile to reach out about drawdown discipline",
-          },
+          ...(canConfigureRisk
+            ? [
+                {
+                  label: "Adjust rules",
+                  onClick: () => navigate("trading-events"),
+                  title: "Repeated violations often mean mis-calibrated limits — review thresholds for this program",
+                },
+              ]
+            : []),
         ],
       });
     }
@@ -506,25 +564,29 @@ function RiskInsightsPanel({
       mitigation: "Prioritize review of each critical breach: confirm whether the breach was a genuine limit breach or a false-positive from data latency; resolve or escalate accordingly.",
       severity: "critical",
       actions: [
-        {
-          label: "Escalate",
-          onClick: () => {
-            const results = criticalOpen.map((b) => escalateBreach(tenantId, b));
-            const created = results.filter((r) => r.created);
-            toast(
-              created.length > 0
-                ? {
-                    title: `${created.length} breach${created.length === 1 ? "" : "es"} escalated`,
-                    description: `Cases ${created.map((r) => r.id).join(", ")} opened and marked escalated — see Risk Cases.`,
-                  }
-                : {
-                    title: "Already escalated",
-                    description: "These critical breaches already have escalated risk cases.",
-                  },
-            );
-          },
-          title: "Open escalated risk cases for every critical breach so a risk officer owns triage",
-        },
+        ...(canConfigureRisk
+          ? [
+              {
+                label: "Escalate",
+                onClick: () => {
+                  const results = criticalOpen.map((b) => escalateBreach(tenantId, b));
+                  const created = results.filter((r) => r.created);
+                  toast(
+                    created.length > 0
+                      ? {
+                          title: `${created.length} breach${created.length === 1 ? "" : "es"} escalated`,
+                          description: `Cases ${created.map((r) => r.id).join(", ")} opened and marked escalated — see Risk Cases.`,
+                        }
+                      : {
+                          title: "Already escalated",
+                          description: "These critical breaches already have escalated risk cases.",
+                        },
+                  );
+                },
+                title: "Open escalated risk cases for every critical breach so a risk officer owns triage",
+              },
+            ]
+          : []),
         {
           label: "Triage now",
           onClick: () => navigate("breaches"),
@@ -572,7 +634,9 @@ function RiskInsightsPanel({
       <div className="mb-3 flex items-center gap-2">
         <Lightbulb className="h-4 w-4 text-primary" />
         <p className="text-sm font-medium">Risk Insights &amp; Recommended Actions</p>
-        <Badge variant="secondary" className="ml-auto">{insights.length}</Badge>
+        <span className="ml-auto font-mono text-xs tabular-nums text-muted-foreground">
+          {insights.length} recommendation{insights.length === 1 ? "" : "s"}
+        </span>
       </div>
       <div className="space-y-3">
         {insights.map((insight) => {
@@ -862,8 +926,8 @@ function BreachesTable({
               disabled={!canResolve}
               title={
                 canResolve
-                  ? "Open an escalated risk case for this breach so a risk officer owns it (requires risk.configure)"
-                  : "Requires risk.configure"
+                  ? "Open an escalated risk case for this breach so a risk officer owns it"
+                  : "Requires Risk Rule Configuration access"
               }
               onClick={(e) => {
                 e.stopPropagation();
@@ -900,7 +964,7 @@ function BreachesTable({
               variant="outline"
               className="h-7 px-2 text-xs"
               disabled={!canResolve}
-              title={canResolve ? undefined : "Requires risk.configure"}
+              title={canResolve ? undefined : "Requires Risk Rule Configuration access"}
               onClick={(e) => {
                 e.stopPropagation();
                 resolveBreach(b.id);

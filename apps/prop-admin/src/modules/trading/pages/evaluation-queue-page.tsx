@@ -19,6 +19,7 @@ import { useState } from "react";
 import { useDetailOverlay } from "@/components/platform/detail-overlay";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { hasPermission } from "@/lib/platform/permission-engine";
+import { formatPermissionRequirement } from "@/lib/platform/prop-role-workspace";
 import { openViewInNewTab } from "@/lib/platform/view-links";
 import { exportToCsv } from "@/lib/platform/export-utils";
 import {
@@ -40,7 +41,6 @@ import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform
 import { DataTable, type Column } from "@/components/platform/data-table";
 import { StatusBadge } from "@/components/platform/status";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -107,20 +107,20 @@ export function getEvaluationSlaBadge(requestedAt: string): {
     const days = Math.floor(hrs / 24);
     return {
       label: `${days}d ${Math.round(hrs % 24)}h · >24h SLA`,
-      toneClass: "border-rose-500/40 bg-rose-500/10 text-rose-700 dark:text-rose-400",
+      toneClass: "text-rose-700 dark:text-rose-400",
       isBreached: true,
     };
   }
   if (hrs >= 4) {
     return {
       label: `${Math.round(hrs)}h · 4–24h`,
-      toneClass: "border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-400",
+      toneClass: "text-amber-700 dark:text-amber-400",
       isBreached: false,
     };
   }
   return {
     label: `${Math.max(1, Math.round(hrs))}h · <4h`,
-    toneClass: "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400",
+    toneClass: "text-emerald-700 dark:text-emerald-400",
     isBreached: false,
   };
 }
@@ -216,7 +216,7 @@ export function EvaluationRowActions({ ev }: { ev: Evaluation }) {
           <Button
             size="sm"
             disabled={!canDecide}
-            title={canDecide ? "Run pre-flight promotion checklist & approve" : "Requires challenge.update permission"}
+            title={canDecide ? "Run pre-flight promotion checklist & approve" : formatPermissionRequirement("challenge.update")}
           >
             Approve
           </Button>
@@ -302,7 +302,7 @@ export function EvaluationRowActions({ ev }: { ev: Evaluation }) {
             size="sm"
             variant="ghost"
             disabled={!canDecide}
-            title={canDecide ? undefined : "Requires challenge.update permission"}
+            title={canDecide ? undefined : formatPermissionRequirement("challenge.update")}
             className="text-rose-600 hover:text-rose-700"
           >
             Reject
@@ -370,7 +370,7 @@ export function EvaluationRowActions({ ev }: { ev: Evaluation }) {
             size="sm"
             variant="outline"
             disabled={!canDecide}
-            title={canDecide ? undefined : "Requires challenge.update permission"}
+            title={canDecide ? undefined : formatPermissionRequirement("challenge.update")}
           >
             <Scale className="mr-1 h-3 w-3" /> Override
           </Button>
@@ -598,9 +598,9 @@ export function EvaluationQueuePage() {
               })}
             </span>
             {ev.status === "pending" ? (
-              <Badge variant="outline" className={cn("text-[10px] font-medium", sla.toneClass)}>
+              <span className={cn("block text-[11px] font-medium tabular-nums", sla.toneClass)}>
                 {sla.label}
-              </Badge>
+              </span>
             ) : null}
           </div>
         );
@@ -618,8 +618,9 @@ export function EvaluationQueuePage() {
               <Button
                 size="sm"
                 variant={owner ? "secondary" : "outline"}
-                className="h-7 gap-1 px-2 text-[11px]"
+                className="h-7 gap-1 px-2 text-[11px] whitespace-nowrap"
                 disabled={!canDecide}
+                title={canDecide ? undefined : formatPermissionRequirement("challenge.update")}
                 onClick={() => toggleClaim(ev.id)}
               >
                 <UserCheck className="h-3 w-3" />
@@ -779,13 +780,20 @@ export function EvaluationQueuePage() {
         </div>
 
         <div className="rounded-lg border bg-card p-4">
-          <p className="mb-3 text-sm font-medium">Evaluation review queue</p>
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <p className="text-sm font-medium">Evaluation review queue</p>
+            {!canDecide ? (
+              <span className="text-xs text-muted-foreground">
+                Read-only view — {formatPermissionRequirement("challenge.update").toLowerCase()} to approve, reject, or override.
+              </span>
+            ) : null}
+          </div>
           <DataTable
             columns={columns}
             data={rows}
             rowKey={(ev) => ev.id}
             onRowClick={(ev) => openPanel("evaluation-detail", { id: ev.id })}
-            selectable
+            selectable={canDecide}
             selectedIds={selected}
             onSelectionChange={setSelected}
             bulkToolbar={
