@@ -8,11 +8,16 @@
  */
 
 import { useMemo, useState } from "react";
-import { ChevronRight, Home } from "lucide-react";
+import { ChevronRight, Compass, Home } from "lucide-react";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { resolveTermsInString } from "@/lib/platform/terminology";
 import { resolveNavigation, findNavForView } from "@/lib/platform/navigation-engine";
 import { moduleRegistry } from "@/lib/platform/module-registry";
+import {
+  filterDomainModules,
+  getPropRoleWorkspaceProfile,
+} from "@/lib/platform/prop-role-workspace";
+import { openPropRoleGuide } from "./role-guide-sheet";
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -31,7 +36,6 @@ import {
 } from "@/components/ui/sheet";
 import { Menu } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { Badge } from "@/components/ui/badge";
 
 export function useBreadcrumbTrail(): { label: string; href?: string }[] {
   const { router, runtime, tenant, user } = usePlatform();
@@ -64,7 +68,7 @@ export function useBreadcrumbTrail(): { label: string; href?: string }[] {
     }
 
     if (!isTraderUser) {
-      for (const mod of moduleRegistry.getEnabledModules(runtime)) {
+      for (const mod of filterDomainModules(moduleRegistry.getEnabledModules(runtime))) {
         if (mod.manifest.id === "self-service") continue;
         const routeDef = mod.routes?.find((r) => r.viewId === router.view || r.path === router.view);
         if (routeDef) {
@@ -134,10 +138,8 @@ export function MobileNav() {
   const { runtime, router, navigate, tenant, user } = usePlatform();
   const [open, setOpen] = useState(false);
   const items = useMemo(() => resolveNavigation(runtime), [runtime]);
-  const roleDisplay = (user.roles[0] ?? "prop-admin")
-    .split("-")
-    .map((p) => p.charAt(0).toUpperCase() + p.slice(1))
-    .join(" ");
+  const roleProfile = getPropRoleWorkspaceProfile(user.roles[0]);
+  const roleDisplay = roleProfile.label;
 
   return (
     <Sheet open={open} onOpenChange={setOpen}>
@@ -225,13 +227,28 @@ export function MobileNav() {
                   >
                     {resolveTermsInString(item.label, tenant)}
                     {item.badge ? (
-                      <Badge variant="secondary" className="ml-auto text-[10px] tabular-nums">{item.badge}</Badge>
+                      <span className="ml-auto font-mono text-[11px] font-medium tabular-nums text-muted-foreground">
+                        {item.badge}
+                      </span>
                     ) : null}
                   </button>
                 )}
               </li>
             ))}
           </ul>
+          <div className="mt-auto border-t p-2">
+            <button
+              type="button"
+              onClick={() => {
+                setOpen(false);
+                openPropRoleGuide();
+              }}
+              className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground"
+            >
+              <Compass className="h-3.5 w-3.5 text-primary" />
+              Role Workspace Guide
+            </button>
+          </div>
         </nav>
       </SheetContent>
     </Sheet>

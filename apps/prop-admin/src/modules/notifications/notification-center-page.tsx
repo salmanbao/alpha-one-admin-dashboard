@@ -41,6 +41,7 @@ import {
   classifyPropNotificationCategory,
   getInboxCategoriesForUser,
   isNotificationAllowedForUser,
+  resolveDomainRouteMeta,
   resolvePayoutDestinationForUser,
   type PropInboxCategory,
 } from "@/lib/platform/prop-role-workspace";
@@ -309,16 +310,7 @@ export function NotificationCenterPage() {
 
   const resolveDestination = (actionHref?: string): string | undefined => {
     if (!actionHref) return undefined;
-    const viewMatch = moduleRegistry
-      .getAll()
-      .flatMap((m) =>
-        (m.routes ?? []).map((r) => ({
-          viewId: r.viewId,
-          moduleId: m.manifest.id,
-          permission: r.permission,
-        })),
-      )
-      .find((r) => r.viewId === actionHref);
+    const viewMatch = resolveDomainRouteMeta(moduleRegistry.getAll(), actionHref);
     const moduleEnabled = !viewMatch?.moduleId || enabledModuleIds.has(viewMatch.moduleId);
     const hasRoutePerm = !viewMatch?.permission || hasPermission(user, viewMatch.permission);
     return moduleEnabled && hasRoutePerm ? actionHref : undefined;

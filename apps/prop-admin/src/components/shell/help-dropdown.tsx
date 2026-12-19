@@ -20,6 +20,7 @@ import {
   Boxes,
   MessageSquare,
   Info,
+  Compass,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -32,19 +33,20 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { moduleRegistry } from "@/lib/platform/module-registry";
+import { hasPermission } from "@/lib/platform/permission-engine";
 import { toast } from "@/hooks/use-toast";
+import { openPropRoleGuide } from "./role-guide-sheet";
 
 export function HelpDropdown() {
-  const { navigate, runtime } = usePlatform();
-  // Round 7 fix: filter Contact Support by support-module-enabled so
-  // tenants without the support module don't dead-end into a ForbiddenState.
+  const { navigate, runtime, tenant } = usePlatform();
+  const canManageSettings = hasPermission(runtime.user, "settings.manage");
+  // Filter Contact Support by support-module-enabled so firms without
+  // the support module don't dead-end into a ForbiddenState.
   const supportEnabled = moduleRegistry
     .getEnabledModules(runtime)
     .some((m) => m.manifest.id === "support");
 
-  const openArchitectureOverview = () => {
-    // The standalone Help page IS the platform architecture overview —
-    // navigate there instead of firing a phantom dialog event.
+  const openHelpCenter = () => {
     navigate("help");
   };
 
@@ -67,7 +69,6 @@ export function HelpDropdown() {
     if (open) {
       open();
     } else {
-      // Fallback only if the topbar What's New button is not mounted.
       toast({
         title: "What's new",
         description: "Use the gift icon in the topbar to see recent updates.",
@@ -79,7 +80,7 @@ export function HelpDropdown() {
     if (!supportEnabled) {
       toast({
         title: "Support module not enabled",
-        description: "This tenant doesn't have the Support module enabled. Contact your platform administrator.",
+        description: `${tenant.branding.name} doesn't have the Support module enabled. Contact your firm administrator.`,
         variant: "destructive",
       });
       return;
@@ -99,8 +100,8 @@ export function HelpDropdown() {
 
   const showAbout = () => {
     toast({
-      title: "PFaaS Platform",
-      description: "Multi-tenant Prop Firm as a Service operations console running in demo mode.",
+      title: tenant.branding.name,
+      description: "Prop firm operations console.",
     });
   };
 
@@ -117,23 +118,29 @@ export function HelpDropdown() {
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-56">
-        <DropdownMenuLabel className="text-xs uppercase tracking-wide text-muted-foreground">
+        <DropdownMenuLabel className="text-xs font-medium text-muted-foreground">
           Help
         </DropdownMenuLabel>
+        <DropdownMenuItem onClick={openPropRoleGuide} className="gap-2">
+          <Compass className="h-4 w-4" />
+          <span>Role Workspace Guide</span>
+        </DropdownMenuItem>
         <DropdownMenuItem
-          onClick={openArchitectureOverview}
+          onClick={openHelpCenter}
           className="gap-2"
         >
           <Boxes className="h-4 w-4" />
-          <span>Architecture Overview</span>
+          <span>Help &amp; Guides</span>
         </DropdownMenuItem>
-        <DropdownMenuItem
-          onClick={openSetupWizard}
-          className="gap-2"
-        >
-          <Sparkles className="h-4 w-4" />
-          <span>Tenant Setup Wizard</span>
-        </DropdownMenuItem>
+        {canManageSettings ? (
+          <DropdownMenuItem
+            onClick={openSetupWizard}
+            className="gap-2"
+          >
+            <Sparkles className="h-4 w-4" />
+            <span>Firm Setup Wizard</span>
+          </DropdownMenuItem>
+        ) : null}
         <DropdownMenuItem
           onClick={openKeyboardShortcuts}
           className="gap-2"

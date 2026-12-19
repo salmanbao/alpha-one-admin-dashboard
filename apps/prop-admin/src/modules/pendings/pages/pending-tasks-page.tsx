@@ -12,7 +12,10 @@ import { useEffect, useMemo, useState } from "react";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { resolveTermsInString } from "@/lib/platform/terminology";
 import { filterPendingQueueCards } from "@/lib/platform/prop-flow-helpers";
-import { getPropRoleWorkspaceProfile } from "@/lib/platform/prop-role-workspace";
+import {
+  getPropRoleWorkspaceProfile,
+  resolveDomainRouteMeta,
+} from "@/lib/platform/prop-role-workspace";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import {
@@ -110,11 +113,11 @@ function resolveRouteInfo(viewId: string): {
   moduleId?: string;
   permission?: string | string[];
 } {
-  for (const m of moduleRegistry.getAll()) {
-    const route = (m.routes ?? []).find((r) => r.viewId === viewId);
-    if (route) return { label: route.label, moduleId: route.module ?? m.manifest.id, permission: route.permission };
-  }
-  return { label: viewId.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()) };
+  return (
+    resolveDomainRouteMeta(moduleRegistry.getAll(), viewId) ?? {
+      label: viewId.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()),
+    }
+  );
 }
 
 export function PendingTasksPage() {
@@ -647,7 +650,7 @@ export function PendingTasksPage() {
                   aria-label={
                     moduleEnabled
                       ? `${c.label}: ${c.count} pending. Click to view.`
-                      : `${c.label}: ${c.count} pending. The ${info.moduleId} module is not enabled for this tenant.`
+                      : `${c.label}: ${c.count} pending. The ${info.moduleId} module is not enabled for your firm.`
                   }
                 >
                   <div className="flex items-start justify-between">
@@ -703,7 +706,7 @@ export function PendingTasksPage() {
                   </div>
                   <div className="mt-3 text-[11px] font-medium text-muted-foreground/80">
                     {!moduleEnabled
-                      ? `Module "${info.moduleId}" not enabled`
+                      ? `Requires the ${info.moduleId} module`
                       : `Opens ${info.label} →`}
                   </div>
                 </button>

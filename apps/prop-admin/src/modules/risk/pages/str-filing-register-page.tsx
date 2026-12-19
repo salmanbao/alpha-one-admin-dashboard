@@ -404,13 +404,13 @@ function FilingSheet({
         {/* Narrative editor (locked for non-drafts) */}
         <div className="space-y-1.5">
           <div className="flex items-center justify-between">
-            <Label htmlFor={`narr-${filing.id}`} className="text-xs uppercase text-muted-foreground">
+            <Label htmlFor={`narr-${filing.id}`} className="text-xs font-medium text-muted-foreground">
               Narrative
             </Label>
             {!editable && (
-              <span className="flex items-center gap-1 text-[10px] text-muted-foreground">
+              <span className="flex items-center gap-1 text-[11px] text-muted-foreground">
                 <Lock className="h-3 w-3" />
-                {filing.status === "draft" ? "read-only (requires compliance.str.manage)" : "filed — immutable record"}
+                {filing.status === "draft" ? "Read-only — requires STR Filing access" : "Filed — immutable record"}
               </span>
             )}
           </div>
@@ -505,7 +505,7 @@ function FilingSheet({
             <div className="space-y-2 border-t pt-2">
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 <div className="space-y-1">
-                  <Label className="text-[10px] uppercase text-muted-foreground">Interaction type</Label>
+                  <Label className="text-xs font-medium text-muted-foreground">Interaction type</Label>
                   <Select value={kind} onValueChange={(v) => setKind(v as typeof kind)}>
                     <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
                     <SelectContent>
@@ -517,7 +517,7 @@ function FilingSheet({
                 </div>
                 {kind === "ack" && (
                   <div className="space-y-1">
-                    <Label className="text-[10px] uppercase text-muted-foreground">Ack reference</Label>
+                    <Label className="text-xs font-medium text-muted-foreground">Ack reference</Label>
                     <Input value={ackRef} onChange={(e) => setAckRef(e.target.value)} placeholder="e.g. NCA-ACK-12345" className="h-8 text-xs" />
                   </div>
                 )}
@@ -543,8 +543,8 @@ function FilingSheet({
               <AlertDialogTitle>Submit {filing.type} {filing.id}?</AlertDialogTitle>
               <AlertDialogDescription>
                 Four-eyes (AC-2): this submits to <strong>{filing.regulator}</strong> and is audit-logged with you
-                ({user?.name}) as the approver — requires compliance.aml.approve. The linked case moves to
-                sar_filed and the narrative becomes an immutable record.
+                ({user?.name}) as the approver — requires AML Sign-Off (MLRO) access. The linked case moves to
+                filed status and the narrative becomes an immutable record.
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>

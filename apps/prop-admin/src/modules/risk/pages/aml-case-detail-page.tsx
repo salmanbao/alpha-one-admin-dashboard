@@ -290,7 +290,7 @@ export function AmlCaseDetailPage() {
                     ? "Freezing blocks approve/process/pay on this trader's payouts."
                     : ""}
               </span>
-              {c.payoutHold && <span className="text-muted-foreground">Release requires compliance.aml.approve.</span>}
+              {c.payoutHold && <span className="text-muted-foreground">Release requires AML Sign-Off (MLRO) access.</span>}
             </div>
             <div className="mt-2 flex flex-wrap items-center gap-2">
               <Input

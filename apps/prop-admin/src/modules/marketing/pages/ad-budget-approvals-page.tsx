@@ -278,7 +278,7 @@ export function AdBudgetApprovalsPage() {
                   <p className="text-muted-foreground">
                     {isAutoApprovable(detail.requestedDaily, detail.currentDaily, detail.requestedMonthly, detail.currentMonthly)
                       ? "Under the auto-approval threshold."
-                      : "Above the auto-approval threshold — requires marketing.budget.approve."}
+                      : "Above the auto-approval threshold — requires Marketing Budget Approval access."}
                   </p>
                 </CardContent></Card>
 
@@ -359,7 +359,7 @@ function ComposeDialog({ open, onOpenChange, actor }: { open: boolean; onOpenCha
     } else {
       toast({
         title: "Submitted for approval",
-        description: `${cap.campaign}: $${d}/day, $${m}/mo is above the threshold — it waits in the queue under a 48h SLA for marketing.budget.approve.`,
+        description: `${cap.campaign}: $${d}/day, $${m}/mo is above the threshold — it waits in the queue under a 48h SLA for Marketing Budget Approval.`,
       });
     }
     onOpenChange(false);
@@ -400,7 +400,7 @@ function ComposeDialog({ open, onOpenChange, actor }: { open: boolean; onOpenCha
             <p className={`rounded border p-2 text-xs ${auto ? "border-emerald-400/60 bg-emerald-50 text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-400" : "border-amber-400/60 bg-amber-50 text-amber-700 dark:bg-amber-950/30 dark:text-amber-400"}`}>
               {auto
                 ? `Under threshold (+$${d - cap.dailyCap}/day, +$${m - cap.monthlyCap}/mo) — will auto-approve and log on submit.`
-                : `Above threshold (+$${d - cap.dailyCap}/day, +$${m - cap.monthlyCap}/mo) — requires marketing.budget.approve in the queue (48h SLA).`}
+                : `Above threshold (+$${d - cap.dailyCap}/day, +$${m - cap.monthlyCap}/mo) — requires Marketing Budget Approval in the queue (48h SLA).`}
             </p>
           )}
           <div className="space-y-1.5">

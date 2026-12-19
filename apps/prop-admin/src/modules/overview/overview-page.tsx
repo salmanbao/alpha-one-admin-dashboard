@@ -420,7 +420,7 @@ function RecentPayoutsWidget({
               >
                 <span className="min-w-0">
                   <span className="block truncate text-xs font-medium text-foreground">{p.traderName}</span>
-                  <span className="block text-[10px] text-muted-foreground">
+                  <span className="block text-[11px] text-muted-foreground tabular-nums">
                     {p.reference} · {new Date(p.createdAt).toLocaleDateString()}
                   </span>
                 </span>
@@ -498,7 +498,7 @@ function RiskAlertsWidget({
                   <span className="block truncate text-xs font-medium text-foreground">
                     {b.traderName} · {b.type.replace(/-/g, " ")}
                   </span>
-                  <span className="block truncate text-[10px] text-muted-foreground">{b.rule}</span>
+                  <span className="block truncate text-[11px] text-muted-foreground">{b.rule}</span>
                 </span>
                 <span
                   className={`shrink-0 text-[11px] font-medium capitalize ${
@@ -641,7 +641,7 @@ function buildSummary(
       moduleName: "Accounting",
       label: `Net Flow (${range}d)`,
       value: formatCurrency(txns.reduce((s, t) => s + (t.type === "payout" ? -t.amount : t.amount), 0), currency),
-      deltaLabel: `${txns.length} txns`,
+      deltaLabel: `${txns.length} transaction${txns.length === 1 ? "" : "s"}`,
       icon: Activity,
       tone: "positive",
       href: "accounting",
@@ -753,9 +753,9 @@ function GoLiveReadinessChecklist({
     },
     {
       id: "team",
-      label: "Firm Staff & RBAC Roles Configured",
+      label: "Team Members & Roles Configured",
       ready: teamSnap.staff.length >= 2,
-      detail: `${teamSnap.staff.length} staff · ${teamSnap.roles.length} roles`,
+      detail: `${teamSnap.staff.length} team member${teamSnap.staff.length === 1 ? "" : "s"} · ${teamSnap.roles.length} roles`,
       target: "team-roles",
     },
     {
@@ -1119,7 +1119,7 @@ function NetExposureLiquidityStrip({
                     : "text-rose-700 dark:text-rose-400"
               }`}
             >
-              {payoutLiability > 0 ? `${coverageRatio.toFixed(1)}x cover` : "0 liability"}
+              {payoutLiability > 0 ? `${coverageRatio.toFixed(1)}x cover` : "None due"}
             </span>
           </div>
         </button>

@@ -24,6 +24,7 @@ import { hasPermission } from "@/lib/platform/permission-engine";
 import { resolveTermsInString } from "@/lib/platform/terminology";
 import { users as allUsers } from "@/lib/platform/mock-data";
 import {
+  filterDomainModules,
   getPropRoleWorkspaceProfile,
   getSwitchablePropAdminUsers,
 } from "@/lib/platform/prop-role-workspace";
@@ -125,7 +126,7 @@ export function CommandMenu() {
     // Index route-only module views and settings sections so deep operational pages
     // (Commercial Policy, Purchase Queue/History, Failed Payouts, Installed Apps, etc.)
     // remain directly reachable from ⌘K even when omitted from the sidebar cap.
-    for (const mod of enabledModules) {
+    for (const mod of filterDomainModules(enabledModules)) {
       for (const r of mod.routes ?? []) {
         if (!r.viewId || seenViews.has(r.viewId)) continue;
         if (!hasPermission(runtime.user, r.permission)) continue;
@@ -392,7 +393,7 @@ export function CommandMenu() {
             }}
           >
             <Boxes className="mr-2 h-4 w-4" />
-            Architecture overview
+            Help &amp; guides
           </CommandItem>
         </CommandGroup>
       </CommandList>

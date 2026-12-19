@@ -12,6 +12,7 @@ import * as React from "react";
 import { MsIcon } from "@/components/stitch/stitch";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { hasPermission } from "@/lib/platform/permission-engine";
+import { formatPermissionRequirement } from "@/lib/platform/prop-role-workspace";
 import { toast } from "@/hooks/use-toast";
 import { recordAudit } from "@/lib/audit";
 import {
@@ -427,12 +428,12 @@ export function PayoutDetailPage() {
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3">
             <div className="text-xs text-amber-900 dark:text-amber-200">
               <p className="font-semibold">
-                4-Eyes Maker-Checker Active — Awaiting Distinct Checker (Maker: {pendingChecker.makerOperatorName})
+                Two-person approval active — awaiting distinct checker (Maker: {pendingChecker.makerOperatorName})
               </p>
               <p className="opacity-80">
                 Stage-1 approved at {new Date(pendingChecker.at).toLocaleString()}.{" "}
                 {isSameMaker
-                  ? "You signed Stage-1; another operator with payout.approve must sign Stage-2."
+                  ? `You signed Stage-1; another operator with ${formatPermissionRequirement("payout.approve").replace(/^Requires /, "")} must sign Stage-2.`
                   : `Signed in as ${operatorName} — eligible to sign Stage-2 approval.`}
               </p>
             </div>
@@ -460,18 +461,17 @@ export function PayoutDetailPage() {
               <span>Back to Payouts</span>
             </button>
             <div className="h-4 w-px bg-border" />
-            <nav className="flex items-center gap-2 text-[11px] font-semibold tracking-wider uppercase text-muted-foreground">
+            <nav className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
               <span>Treasury Ops</span>
               <span>/</span>
               <button type="button" className="hover:text-primary" onClick={() => navigate("payouts")}>
                 Payouts
               </button>
               <span>/</span>
-              <span className="text-foreground">{displayRef}</span>
+              <span className="font-mono text-foreground">{displayRef}</span>
             </nav>
           </div>
-          <div className="flex items-center gap-2 text-[11px] font-mono text-muted-foreground">
-            <span className="h-2 w-2 rounded-full bg-emerald-500" />
+          <div className="flex items-center gap-2 text-xs font-mono text-muted-foreground">
             <span>{railMeta.network}</span>
           </div>
         </div>
@@ -491,24 +491,25 @@ export function PayoutDetailPage() {
                 <MsIcon name="content_copy" className="text-[15px]" /> Copy
               </button>
               <span
-                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full font-bold text-xs uppercase ${
+                className={`text-xs font-semibold ${
                   payout.status === "rejected" || payout.status === "failed"
-                    ? "bg-rose-500/15 text-rose-700 dark:text-rose-400"
+                    ? "text-rose-700 dark:text-rose-400"
                     : payout.status === "paid"
-                      ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400"
-                      : "bg-amber-500/15 text-amber-800 dark:text-amber-300"
+                      ? "text-emerald-700 dark:text-emerald-400"
+                      : "text-amber-700 dark:text-amber-400"
                 }`}
               >
                 {payout.status === "paid"
-                  ? "SETTLED & PAID"
+                  ? "Settled & paid"
                   : pendingChecker
-                    ? "PENDING CHECKER (4-EYES)"
+                    ? "Pending checker (2-person)"
                     : escalated
-                      ? "ESCALATED"
-                      : payout.status.toUpperCase()}
+                      ? "Escalated"
+                      : payout.status.charAt(0).toUpperCase() + payout.status.slice(1)}
               </span>
-              <span className="text-xs text-muted-foreground font-medium bg-muted px-2.5 py-1 rounded-md">
-                {payout.method}
+              <span aria-hidden="true" className="text-muted-foreground">·</span>
+              <span className="text-xs font-medium text-muted-foreground capitalize">
+                {payout.method.replace(/-/g, " ")}
               </span>
             </div>
             <div className="flex items-center gap-2 flex-wrap text-sm text-muted-foreground">
@@ -516,9 +517,9 @@ export function PayoutDetailPage() {
               <span>·</span>
               <span className="font-mono text-xs">{payout.traderId}</span>
               <span>·</span>
-              <span>Gross: <strong className="text-foreground">{displayAmount}</strong></span>
+              <span className="tabular-nums">Gross: <strong className="text-foreground">{displayAmount}</strong></span>
               <span>·</span>
-              <span>Trader Net ({splitPct}%): <strong className="text-emerald-700 dark:text-emerald-400">{displayNet}</strong></span>
+              <span className="tabular-nums">Trader net ({splitPct}%): <strong className="text-emerald-700 dark:text-emerald-400">{displayNet}</strong></span>
             </div>
           </div>
           <div className="flex items-center gap-2 shrink-0 flex-wrap print:hidden">
@@ -617,39 +618,39 @@ export function PayoutDetailPage() {
         {/* 6 Real KPI Cards */}
         <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
           <div className="rounded-xl border bg-card p-4">
-            <span className="text-[10px] uppercase font-bold tracking-wider text-muted-foreground">Requested At</span>
-            <p className="mt-1 font-bold text-sm">
+            <span className="text-xs font-medium text-muted-foreground">Requested</span>
+            <p className="mt-1 font-bold text-sm tabular-nums">
               {requestedDate ? requestedDate.toLocaleDateString("en-US") : "—"}
             </p>
-            <p className="text-[11px] font-mono text-muted-foreground">
+            <p className="text-[11px] font-mono tabular-nums text-muted-foreground">
               {requestedDate ? requestedDate.toISOString().slice(11, 19) + " UTC" : "—"}
             </p>
           </div>
           <div className="rounded-xl border bg-card p-4">
-            <span className="text-[10px] uppercase font-bold tracking-wider text-muted-foreground">Gross Amount</span>
+            <span className="text-xs font-medium text-muted-foreground">Gross amount</span>
             <p className="mt-1 font-bold text-base tabular-nums">{displayAmount}</p>
-            <p className="text-[11px] text-muted-foreground">{currency} Pool</p>
+            <p className="text-[11px] text-muted-foreground">{currency} pool</p>
           </div>
           <div className="rounded-xl border bg-card p-4">
-            <span className="text-[10px] uppercase font-bold tracking-wider text-muted-foreground">Profit Split</span>
-            <p className="mt-1 font-bold text-sm text-primary">{splitPct}% / {firmPct}%</p>
-            <p className="text-[11px] font-mono text-muted-foreground">
+            <span className="text-xs font-medium text-muted-foreground">Profit split</span>
+            <p className="mt-1 font-bold text-sm tabular-nums text-primary">{splitPct}% / {firmPct}%</p>
+            <p className="text-[11px] font-mono tabular-nums text-muted-foreground">
               {displayNet} / {displayFirmShare}
             </p>
           </div>
           <div className="rounded-xl border bg-card p-4">
-            <span className="text-[10px] uppercase font-bold tracking-wider text-muted-foreground">Payment Rail</span>
-            <p className="mt-1 font-bold text-sm capitalize">{payout.method}</p>
+            <span className="text-xs font-medium text-muted-foreground">Payment rail</span>
+            <p className="mt-1 font-bold text-sm capitalize">{payout.method.replace(/-/g, " ")}</p>
             <p className="text-[11px] text-muted-foreground truncate">{railMeta.network}</p>
           </div>
           <div className="rounded-xl border bg-card p-4">
-            <span className="text-[10px] uppercase font-bold tracking-wider text-muted-foreground">Turnaround</span>
-            <p className="mt-1 font-bold text-base">{latencyLabel}</p>
-            <p className="text-[11px] text-muted-foreground">SLA 48h target</p>
+            <span className="text-xs font-medium text-muted-foreground">Turnaround</span>
+            <p className="mt-1 font-bold text-base tabular-nums">{latencyLabel}</p>
+            <p className="text-[11px] text-muted-foreground">48h SLA target</p>
           </div>
           <div className="rounded-xl border bg-card p-4">
-            <span className="text-[10px] uppercase font-bold tracking-wider text-muted-foreground">Settlement Date</span>
-            <p className="mt-1 font-bold text-sm">
+            <span className="text-xs font-medium text-muted-foreground">Settlement date</span>
+            <p className="mt-1 font-bold text-sm tabular-nums">
               {settledDate ? settledDate.toLocaleDateString("en-US") : "Pending"}
             </p>
             <p className="text-[11px] font-mono text-muted-foreground truncate">{txReference}</p>
@@ -668,7 +669,7 @@ export function PayoutDetailPage() {
                     Live progression synced with payout decision &amp; compliance store
                   </p>
                 </div>
-                <span className="rounded-md bg-muted px-2.5 py-1 text-[11px] font-bold uppercase">
+                <span className="text-xs font-medium capitalize text-muted-foreground">
                   {payout.status}
                 </span>
               </div>
@@ -702,7 +703,7 @@ export function PayoutDetailPage() {
                     desc:
                       statusRank >= 3
                         ? `Approved by ${decision?.operatorName ?? "Treasury Desk"}${decision?.makerOperatorName ? ` (4-Eyes Maker: ${decision.makerOperatorName})` : ""}.`
-                        : "Awaiting payout.approve sign-off.",
+                        : "Awaiting Payout Approval sign-off.",
                   },
                   {
                     step: 4,
@@ -760,13 +761,13 @@ export function PayoutDetailPage() {
               </div>
               <div className="overflow-x-auto rounded-lg border">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-muted/50 text-[11px] uppercase text-muted-foreground">
+                  <thead className="bg-muted/50 text-xs font-medium text-muted-foreground">
                     <tr>
-                      <th className="px-3 py-2">Timestamp</th>
-                      <th className="px-3 py-2">Actor</th>
-                      <th className="px-3 py-2">Action</th>
-                      <th className="px-3 py-2">Transition</th>
-                      <th className="px-3 py-2">Details</th>
+                      <th className="px-3 py-2 font-medium">Timestamp</th>
+                      <th className="px-3 py-2 font-medium">Actor</th>
+                      <th className="px-3 py-2 font-medium">Action</th>
+                      <th className="px-3 py-2 font-medium">Transition</th>
+                      <th className="px-3 py-2 font-medium">Details</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y">
@@ -797,22 +798,22 @@ export function PayoutDetailPage() {
                     {trader?.country ?? "—"} · {trader?.challengePhase ?? "Funded"}
                   </p>
                 </div>
-                <span className="rounded bg-muted px-2 py-0.5 text-[10px] font-bold uppercase">
+                <span className="text-xs font-medium capitalize text-muted-foreground">
                   {trader?.status ?? "active"}
                 </span>
               </div>
               <div className="grid grid-cols-2 gap-2 text-xs">
                 <div className="rounded-lg bg-muted/30 p-2.5">
-                  <span className="text-[10px] uppercase font-bold text-muted-foreground block">Account</span>
+                  <span className="text-[11px] font-medium text-muted-foreground block">Account</span>
                   <span className="font-mono font-semibold">{payout.accountName ?? payout.accountId ?? "—"}</span>
-                  <p className="text-[10px] text-muted-foreground">
+                  <p className="text-[11px] tabular-nums text-muted-foreground">
                     Bal: {trader ? formatCurrency(trader.accountBalance, currency) : "—"}
                   </p>
                 </div>
                 <div className="rounded-lg bg-muted/30 p-2.5">
-                  <span className="text-[10px] uppercase font-bold text-muted-foreground block">KYC Status</span>
+                  <span className="text-[11px] font-medium text-muted-foreground block">KYC status</span>
                   <span className="font-semibold capitalize">{traderKyc?.status ?? "verified"}</span>
-                  <p className="text-[10px] text-muted-foreground capitalize">
+                  <p className="text-[11px] text-muted-foreground capitalize">
                     {traderKyc?.documentType ?? "passport"} · {traderKyc?.riskLevel ?? "low"} risk
                   </p>
                 </div>
@@ -820,13 +821,13 @@ export function PayoutDetailPage() {
               {risk && (
                 <div className="rounded-lg bg-muted/30 p-3 space-y-1.5 text-xs">
                   <div className="flex items-center justify-between">
-                    <span className="text-muted-foreground font-medium">Surveillance Risk Score</span>
-                    <span className="font-mono font-bold">{risk.riskScore}/100</span>
+                    <span className="text-muted-foreground font-medium">Surveillance risk score</span>
+                    <span className="font-mono font-bold tabular-nums">{risk.riskScore}/100</span>
                   </div>
                   <div className="h-2 w-full rounded-full bg-muted overflow-hidden">
                     <div className="h-full rounded-full bg-primary" style={{ width: `${risk.riskScore}%` }} />
                   </div>
-                  <div className="flex justify-between text-[11px] text-muted-foreground">
+                  <div className="flex justify-between text-[11px] tabular-nums text-muted-foreground">
                     <span>{traderBreaches.filter((b) => b.status === "open").length} open breach(es)</span>
                     <span>Total PnL: {trader ? formatCurrency(trader.totalPnl, currency) : "—"}</span>
                   </div>
@@ -834,12 +835,12 @@ export function PayoutDetailPage() {
               )}
               <div className="flex items-center justify-between rounded-lg bg-muted/30 p-3 text-xs">
                 <div>
-                  <span className="text-[10px] uppercase font-bold text-muted-foreground block">Lifetime Payouts</span>
-                  <span className="font-bold">{approvedLifetime.length} Approved/Paid</span>
+                  <span className="text-[11px] font-medium text-muted-foreground block">Lifetime payouts</span>
+                  <span className="font-bold tabular-nums">{approvedLifetime.length} approved/paid</span>
                 </div>
                 <div className="text-right">
-                  <span className="text-[10px] uppercase font-bold text-muted-foreground block">Gross Volume</span>
-                  <span className="font-mono font-bold text-primary">{formatCurrency(lifetimeVolume, currency)}</span>
+                  <span className="text-[11px] font-medium text-muted-foreground block">Gross volume</span>
+                  <span className="font-mono font-bold tabular-nums text-primary">{formatCurrency(lifetimeVolume, currency)}</span>
                 </div>
               </div>
             </div>
@@ -857,26 +858,26 @@ export function PayoutDetailPage() {
                 <span className="font-semibold">{railMeta.vault}</span>
               </div>
               <div className="rounded-lg bg-muted/30 p-3 space-y-1">
-                <span className="text-[10px] uppercase font-bold text-muted-foreground block">Beneficiary Destination</span>
+                <span className="text-[11px] font-medium text-muted-foreground block">Beneficiary destination</span>
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-mono font-semibold truncate">{railMeta.destination}</span>
                   <button
                     type="button"
                     onClick={() => copyText(railMeta.destination, "Beneficiary")}
-                    className="text-primary text-[11px] font-semibold print:hidden"
+                    className="whitespace-nowrap text-primary text-[11px] font-semibold print:hidden"
                   >
                     Copy
                   </button>
                 </div>
               </div>
               <div className="rounded-lg bg-muted/30 p-3 space-y-1">
-                <span className="text-[10px] uppercase font-bold text-muted-foreground block">Provider Transaction Ref</span>
+                <span className="text-[11px] font-medium text-muted-foreground block">Provider transaction ref</span>
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-mono font-semibold truncate">{txReference}</span>
                   <button
                     type="button"
                     onClick={() => copyText(txReference, "Transaction Ref")}
-                    className="text-primary text-[11px] font-semibold print:hidden"
+                    className="whitespace-nowrap text-primary text-[11px] font-semibold print:hidden"
                   >
                     Copy
                   </button>
@@ -888,7 +889,7 @@ export function PayoutDetailPage() {
             <div className="rounded-2xl border bg-card p-6 space-y-2.5 text-xs">
               <div className="flex items-center justify-between">
                 <h3 className="font-bold text-base">Financial Accounting Split</h3>
-                <span className="text-[10px] font-bold rounded bg-muted px-2 py-0.5">GL #2100</span>
+                <span className="text-xs text-muted-foreground">Disbursements ledger</span>
               </div>
               <div className="flex justify-between py-1">
                 <span className="text-muted-foreground">Gross Payout Pool</span>
@@ -913,9 +914,11 @@ export function PayoutDetailPage() {
         {/* Sticky Footer Action Bar */}
         <div className="fixed bottom-0 left-0 lg:left-72 right-0 bg-card/95 backdrop-blur-md border-t z-40 px-6 py-3 flex flex-wrap items-center justify-between gap-3 print:hidden">
           <div className="flex items-center gap-3 text-xs">
-            <span className="font-mono font-bold bg-muted px-2 py-1 rounded">{displayRef}</span>
-            <span className="font-bold uppercase text-primary">{payout.status}</span>
-            <span className="font-mono font-semibold">{displayAmount}</span>
+            <span className="font-mono font-semibold text-foreground">{displayRef}</span>
+            <span aria-hidden="true" className="text-muted-foreground">·</span>
+            <span className="font-medium capitalize text-primary">{payout.status}</span>
+            <span aria-hidden="true" className="text-muted-foreground">·</span>
+            <span className="font-mono font-semibold tabular-nums">{displayAmount}</span>
           </div>
           <div className="flex items-center gap-2 flex-wrap">
             <button
@@ -950,25 +953,25 @@ export function PayoutDetailPage() {
           <div className="w-full max-w-md h-full bg-card text-foreground shadow-2xl flex flex-col justify-between border-l">
             <div className="p-5 border-b flex items-start justify-between">
               <div>
-                <h2 className="text-base font-bold">Add Forensic Audit Note</h2>
+                <h2 className="text-base font-bold">Add Audit Note</h2>
                 <p className="text-xs text-muted-foreground">
                   {displayRef} · {displayName} ({displayAmount})
                 </p>
               </div>
-              <button type="button" onClick={() => setNoteDrawerOpen(false)} className="text-muted-foreground hover:text-foreground">
+              <button type="button" onClick={() => setNoteDrawerOpen(false)} aria-label="Close note drawer" className="text-muted-foreground hover:text-foreground">
                 <MsIcon name="close" className="text-[18px]" />
               </button>
             </div>
             <div className="flex-1 overflow-y-auto p-5 space-y-4 text-xs">
               <div className="space-y-1.5">
-                <label className="font-semibold uppercase text-muted-foreground block">Category</label>
+                <label className="font-medium text-muted-foreground block">Category</label>
                 <div className="flex flex-wrap gap-1.5">
                   {(["kyc", "risk", "treasury", "account", "exception"] as const).map((cat) => (
                     <button
                       key={cat}
                       type="button"
                       onClick={() => setNoteCategory(cat)}
-                      className={`rounded-md px-2.5 py-1 font-semibold uppercase ${
+                      className={`rounded-md px-2.5 py-1 font-medium capitalize ${
                         noteCategory === cat ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"
                       }`}
                     >
@@ -978,29 +981,29 @@ export function PayoutDetailPage() {
                 </div>
               </div>
               <div className="space-y-1.5">
-                <label className="font-semibold uppercase text-muted-foreground block">Visibility</label>
+                <label className="font-medium text-muted-foreground block">Visibility</label>
                 <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
                     onClick={() => setNoteVisibility("internal")}
                     className={`rounded-lg border p-2.5 text-left ${noteVisibility === "internal" ? "border-primary bg-primary/5" : ""}`}
                   >
-                    <p className="font-semibold">Internal Only</p>
-                    <p className="text-[10px] text-muted-foreground">Desk &amp; compliance staff</p>
+                    <p className="font-semibold">Internal only</p>
+                    <p className="text-[11px] text-muted-foreground">Desk &amp; compliance staff</p>
                   </button>
                   <button
                     type="button"
                     onClick={() => setNoteVisibility("public")}
                     className={`rounded-lg border p-2.5 text-left ${noteVisibility === "public" ? "border-primary bg-primary/5" : ""}`}
                   >
-                    <p className="font-semibold">Trader Visible</p>
-                    <p className="text-[10px] text-muted-foreground">Shown on portal receipt</p>
+                    <p className="font-semibold">Trader visible</p>
+                    <p className="text-[11px] text-muted-foreground">Shown on portal receipt</p>
                   </button>
                 </div>
               </div>
               <div className="space-y-1.5">
-                <label className="font-semibold uppercase text-muted-foreground block" htmlFor="payout-detail-note">
-                  Note (min 10 chars)
+                <label className="font-medium text-muted-foreground block" htmlFor="payout-detail-note">
+                  Note (min 10 characters)
                 </label>
                 <textarea
                   id="payout-detail-note"
@@ -1031,13 +1034,13 @@ export function PayoutDetailPage() {
                         ts: new Date().toLocaleTimeString(),
                         actor: operatorName,
                         category: noteCategory,
-                        visibility: noteVisibility === "internal" ? "INTERNAL ONLY" : "PORTAL VISIBLE",
+                        visibility: noteVisibility === "internal" ? "Internal only" : "Trader visible",
                         text: noteText.trim(),
                       },
                       ...prev,
                     ]);
                     recordAudit({
-                      action: "Added payout forensic note",
+                      action: "Added payout audit note",
                       entity: "payout",
                       entityId: displayRef,
                       summary: `[${noteCategory}/${noteVisibility}] ${operatorName}: ${noteText.trim()}`,
@@ -1045,7 +1048,7 @@ export function PayoutDetailPage() {
                     });
                     setNoteText("");
                     setNoteDrawerOpen(false);
-                    toast({ title: "Audit note recorded", description: `Sealed to ${displayRef} audit trail.` });
+                    toast({ title: "Audit note recorded", description: `Saved to ${displayRef} audit trail.` });
                   }}
                   className="rounded-lg bg-primary px-3 py-1.5 font-semibold text-primary-foreground"
                 >

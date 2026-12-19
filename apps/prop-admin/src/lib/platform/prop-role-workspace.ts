@@ -830,6 +830,7 @@ const PERMISSION_REQUIREMENT_LABELS: Record<string, string> = {
   "compliance.archive.export": "Compliance Archive Export",
   "compliance.archive.purge": "Compliance Archive Purge",
   "marketing.budget.approve": "Marketing Budget Approval",
+  "marketing.leads.operate": "Lead Management",
   "marketing.ads.manage": "Ad Campaign Management",
   "marketing.locales.manage": "Locale Management",
   "marketing.gateway.operate": "Message Delivery Operations",
@@ -1158,4 +1159,46 @@ export function getKycRoleCapabilities(
     canExportKyc: canApproveKyc || hasPermission(u, "trader.export") || hasPermission(u, "audit.read"),
   };
 }
+
+/**
+ * Excludes shadow/reference module entries (such as `stitch`) so RBAC route
+ * lookups, command-menu indexing, and breadcrumbs always evaluate real domain
+ * module permissions rather than unguarded shadow routes.
+ */
+export function filterDomainModules<T extends { manifest: { id: string } }>(
+  modules: T[],
+): T[] {
+  return modules.filter((m) => m.manifest.id !== "stitch");
+}
+
+/**
+ * Resolves a route's owning module and permission from real domain modules
+ * only (never shadow `stitch` routes that omit permission metadata).
+ */
+export function resolveDomainRouteMeta(
+  modules: Array<{
+    manifest: { id: string };
+    routes?: Array<{
+      viewId: string;
+      path?: string;
+      label: string;
+      module?: string;
+      permission?: string | string[];
+    }>;
+  }>,
+  viewId: string,
+): { label: string; moduleId: string; permission?: string | string[] } | undefined {
+  for (const m of filterDomainModules(modules)) {
+    const route = (m.routes ?? []).find((r) => r.viewId === viewId || r.path === viewId);
+    if (route) {
+      return {
+        label: route.label,
+        moduleId: route.module ?? m.manifest.id,
+        permission: route.permission,
+      };
+    }
+  }
+  return undefined;
+}
+
 

@@ -646,3 +646,38 @@ test("getKycRoleCapabilities gates KYC decisions, compliance lists, and exports 
   assert.equal(marketing.canExportKyc, false);
 });
 
+test("filterDomainModules and resolveDomainRouteMeta ignore unguarded stitch shadow routes", async () => {
+  const mod = await import("./prop-role-workspace");
+  const modules = [
+    {
+      manifest: { id: "stitch" },
+      routes: [
+        { viewId: "payout-detail", label: "Shadow Payout", permission: undefined },
+        { viewId: "audit-siem", label: "Shadow SIEM", permission: undefined },
+      ],
+    },
+    {
+      manifest: { id: "payouts" },
+      routes: [
+        { viewId: "payout-detail", label: "Payout Detail", permission: "payout.read" },
+      ],
+    },
+  ];
+
+  assert.deepEqual(
+    mod.filterDomainModules(modules).map((m) => m.manifest.id),
+    ["payouts"],
+  );
+  assert.deepEqual(mod.resolveDomainRouteMeta(modules, "payout-detail"), {
+    label: "Payout Detail",
+    moduleId: "payouts",
+    permission: "payout.read",
+  });
+  assert.equal(mod.resolveDomainRouteMeta(modules, "audit-siem"), undefined);
+  assert.equal(
+    mod.formatPermissionRequirement("marketing.leads.operate"),
+    "Requires Lead Management access",
+  );
+});
+
+

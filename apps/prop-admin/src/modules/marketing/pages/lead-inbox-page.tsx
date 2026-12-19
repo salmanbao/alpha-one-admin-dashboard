@@ -111,7 +111,7 @@ export function LeadInboxPage() {
     <Page>
       <PageHeader
         title="Lead Inbox & Assignment"
-        description="Triage, assign and convert inbound leads from forms, landing pages, on-site units and tracked links. SLA breaches are escalated to the notifications center (requires marketing.leads.operate)."
+        description="Triage, assign and convert inbound leads from forms, landing pages, on-site units and tracked links. SLA breaches are escalated to the notifications center (requires Lead Management access)."
         icon={Activity}
         actions={
           <div className="flex items-center gap-2">

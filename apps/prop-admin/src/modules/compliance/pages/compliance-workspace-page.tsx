@@ -137,7 +137,7 @@ export function ComplianceWorkspacePage() {
     <Page>
       <PageHeader
         title="Compliance Workspace & Calendar"
-        description="90-day deadline calendar, obligations grid, this-week digest and overdue escalation across STR filings, screening matches, consent DSRs and message archive retention (requires compliance.workspace.read)."
+        description="90-day deadline calendar, obligations grid, this-week digest and overdue escalation across STR filings, screening matches, consent DSRs and message archive retention (requires Compliance Workspace access)."
         icon={Calendar}
         actions={
           <div className="flex items-center gap-2">
