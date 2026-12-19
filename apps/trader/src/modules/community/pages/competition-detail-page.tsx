@@ -395,7 +395,7 @@ export function CompetitionDetailPage({ id }: { id?: string }) {
                         </span>
                       </div>
                       <div>
-                        <span className="text-muted-foreground">Max DD Used: </span>
+                        <span className="text-muted-foreground">Max Drawdown: </span>
                         <span className="font-semibold text-foreground">
                           {(comp.myMaxDrawdownUsedPct ?? 0).toFixed(2)}% / {comp.maxDrawdownPct ?? 10}%
                         </span>
@@ -491,8 +491,8 @@ export function CompetitionDetailPage({ id }: { id?: string }) {
                               <TableHead>Rank</TableHead>
                               <TableHead>Trader</TableHead>
                               <TableHead>Region</TableHead>
-                              <TableHead className="text-right">Win / PF</TableHead>
-                              <TableHead className="text-right">Max DD</TableHead>
+                              <TableHead className="text-right">Win / Profit Factor</TableHead>
+                              <TableHead className="text-right">Max Drawdown</TableHead>
                               <TableHead className="text-right">Return %</TableHead>
                               <TableHead className="text-right">Equity</TableHead>
                             </TableRow>
@@ -618,7 +618,7 @@ export function CompetitionDetailPage({ id }: { id?: string }) {
                                     Equity: <span className="text-foreground">{formatUsd(row.equityUsd)}</span>
                                   </div>
                                   <div>
-                                    Max DD: <span className="text-foreground">{row.maxDrawdownPct.toFixed(2)}%</span>
+                                    Max Drawdown: <span className="text-foreground">{row.maxDrawdownPct.toFixed(2)}%</span>
                                   </div>
                                   <div className="text-right">
                                     {row.tradesCount > 0 ? `${row.winRatePct}% · PF ${row.profitFactor.toFixed(2)}` : "—"}
@@ -1159,7 +1159,7 @@ export function CompetitionDetailPage({ id }: { id?: string }) {
                   </div>
                 </div>
                 <div className="rounded-lg border bg-muted/20 p-3">
-                  <div className="text-muted-foreground">Win Rate / PF</div>
+                  <div className="text-muted-foreground">Win Rate · Profit Factor</div>
                   <div className="mt-1 font-mono font-semibold tabular-nums text-foreground">
                     {inspectedRow.tradesCount > 0
                       ? `${inspectedRow.winRatePct}% · PF ${inspectedRow.profitFactor.toFixed(2)}`

@@ -1020,7 +1020,7 @@ export function AccountProvisioningPage() {
 
   const stages = [
     { label: "1. Order & Checkout Verified", detail: `${active.programName} allocation confirmed`, done: true },
-    { label: "2. Risk Engine Rules Attached", detail: `${active.maxDailyLossPct}% Daily / ${active.maxDrawdownPct}% Max DD bound`, done: true },
+    { label: "2. Account Risk Rules Applied", detail: `${active.maxDailyLossPct}% daily loss / ${active.maxDrawdownPct}% max drawdown limit`, done: true },
     { label: "3. Broker Bridge Login Allocated", detail: `${active.platform} · ${active.server}`, done: true },
     { label: "4. Credentials Ready for Trading", detail: `Login #${active.loginId} live on Equinix LD4`, done: true },
   ];

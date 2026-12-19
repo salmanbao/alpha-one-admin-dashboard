@@ -212,7 +212,7 @@ export function StateAdaptiveDashboardPage() {
         badge={<AccountPhaseBadge phase={effectivePhase} />}
         actions={
           <Button variant="outline" size="sm" asChild>
-            <Link href="/dashboard">Back to Command Center</Link>
+            <Link href="/dashboard">Back to Account Overview</Link>
           </Button>
         }
       />
@@ -665,7 +665,7 @@ export function StateAdaptiveDashboardPage() {
               </div>
               <div className="rounded-lg border p-3 space-y-1">
                 <div className="flex justify-between">
-                  <span className="text-muted-foreground">Daily DD Used</span>
+                  <span className="text-muted-foreground">Daily Loss Used</span>
                   <span className="font-mono font-semibold">{headroom.dailyUsedPct}%</span>
                 </div>
                 <Progress value={headroom.dailyUsedPct} className="h-2" />

@@ -224,14 +224,14 @@ export function AccountMergePage() {
                         <div className="flex flex-wrap items-center gap-1.5">
                           <span className="font-mono text-xs font-bold">{acc.id}</span>
                           <span className="text-xs font-medium">{acc.programName}</span>
-                          <Badge variant={acc.phase === "funded" ? "default" : "outline"} className="text-[10px]">
-                            {acc.phase}
-                          </Badge>
+                          <span className="text-[11px] font-medium text-muted-foreground capitalize">
+                            · {acc.phase.replace(/_/g, " ")}
+                          </span>
                         </div>
                         <div className="mt-0.5 text-[11px] text-muted-foreground">
                           {acc.openPositionCount === 0
                             ? "Flat · Ready to merge"
-                            : `${acc.openPositionCount} open position(s) — close before merging`}
+                            : `${acc.openPositionCount} open ${acc.openPositionCount === 1 ? "position" : "positions"} — close before merging`}
                         </div>
                       </div>
                     </div>

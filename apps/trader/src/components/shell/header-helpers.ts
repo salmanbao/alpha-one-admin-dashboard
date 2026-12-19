@@ -132,3 +132,69 @@ export function filterTraderCommandItems(
     .slice(0, limit);
 }
 
+export const DEFAULT_EXPANDED_NAV_GROUPS: ReadonlyArray<string> = [
+  "Overview & Accounts",
+  "Trading & Analytics",
+  "Payouts & Finance",
+];
+
+export function filterTraderNavGroups<
+  TItem extends { href: string; label: string; keywords?: string[] },
+  TGroup extends { label: string; items: TItem[] },
+>(groups: ReadonlyArray<TGroup>, query: string): TGroup[] {
+  const q = query.trim().toLowerCase();
+  if (!q) {
+    return [...groups];
+  }
+  const tokens = q.split(/\s+/).filter(Boolean);
+  const filtered: TGroup[] = [];
+
+  for (const group of groups) {
+    const groupText = group.label.toLowerCase();
+    const matchesGroup = tokens.every((token) => groupText.includes(token));
+    if (matchesGroup) {
+      filtered.push(group);
+      continue;
+    }
+    const items = group.items.filter((item) => {
+      const haystack = [
+        group.label,
+        item.label,
+        item.href,
+        item.href.replace(/[/-]+/g, " "),
+        ...(item.keywords ?? []),
+      ]
+        .join(" ")
+        .toLowerCase();
+      return tokens.every((token) => haystack.includes(token));
+    });
+    if (items.length > 0) {
+      filtered.push({ ...group, items });
+    }
+  }
+
+  return filtered;
+}
+
+export function resolveActiveNavGroupLabel(
+  pathname: string,
+  groups: ReadonlyArray<NavRouteGroup>,
+): string | null {
+  const normalized = pathname === "/" ? "/dashboard" : pathname.replace(/\/+$/, "");
+  for (const group of groups) {
+    for (const item of group.items) {
+      if (
+        normalized === item.href ||
+        (item.href !== "/dashboard" && normalized.startsWith(`${item.href}/`))
+      ) {
+        return group.label;
+      }
+    }
+  }
+  return null;
+}
+
+export function formatCountLabel(count: number, singular: string, plural?: string): string {
+  const label = Math.abs(count) === 1 ? singular : (plural ?? `${singular}s`);
+  return `${count} ${label}`;
+}

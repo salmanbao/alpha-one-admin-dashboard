@@ -451,16 +451,16 @@ export function TraderShell({ children }: { children: React.ReactNode }) {
               <ShieldAlert className="h-4 w-4 shrink-0 text-rose-700 dark:text-rose-300" />
               <span className="font-semibold">
                 {governance.platformHalt
-                  ? "TRADING HALTED BY PLATFORM OPERATIONS"
-                  : "SCHEDULED PLATFORM MAINTENANCE ACTIVE"}
+                  ? "Trading paused by operations"
+                  : "Scheduled maintenance active"}
               </span>
               <span className="text-rose-900/85 dark:text-rose-200/85">
-                — {governance.haltReason ?? "New order execution is temporarily paused until Platform Operations lifts the hold."}
+                — {governance.haltReason ?? "New order execution is temporarily paused until operations lifts the hold."}
               </span>
             </div>
-            <Badge variant="destructive" className="font-mono text-[10px] uppercase">
-              {governance.platformHalt ? "HALTED" : "MAINTENANCE"}
-            </Badge>
+            <span className="shrink-0 text-[11px] font-semibold text-rose-800 dark:text-rose-200">
+              {governance.platformHalt ? "Paused" : "Maintenance"}
+            </span>
           </div>
         ) : null}
 
@@ -482,7 +482,7 @@ export function TraderShell({ children }: { children: React.ReactNode }) {
                     <span className="font-semibold">{ann.title}:</span>
                     <span className="opacity-95">{ann.body}</span>
                   </div>
-                  <span className={cn("font-mono text-[10px]", styles.meta)}>
+                  <span className={cn("font-mono text-[11px]", styles.meta)}>
                     {ann.publishedBy}
                   </span>
                 </div>
@@ -514,19 +514,18 @@ export function TraderShell({ children }: { children: React.ReactNode }) {
                     <SeverityIcon className={cn("mt-0.5 h-4 w-4 shrink-0", styles.icon)} />
                     <div className="min-w-0 flex-1 space-y-0.5">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span
-                          className={cn(
-                            "inline-flex items-center rounded border px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide",
-                            styles.badge,
-                          )}
-                        >
+                        <span className={cn("text-[11px] font-semibold", styles.meta)}>
                           {formatIncidentCategoryLabel(banner.category)}
                         </span>
                         {banner.incidentId ? (
-                          <span className={cn("font-mono text-[10px]", styles.meta)}>
-                            {banner.incidentId}
-                          </span>
+                          <>
+                            <span aria-hidden="true" className={cn("text-[11px] opacity-60", styles.meta)}>·</span>
+                            <span className={cn("font-mono text-[11px]", styles.meta)}>
+                              {banner.incidentId}
+                            </span>
+                          </>
                         ) : null}
+                        <span aria-hidden="true" className={cn("text-[11px] opacity-60", styles.meta)}>·</span>
                         <span className="font-semibold">{banner.title}</span>
                       </div>
                       <p className="leading-snug opacity-95">{banner.message}</p>
@@ -713,7 +712,7 @@ export function TraderShell({ children }: { children: React.ReactNode }) {
                   <Target className="mr-2 h-3.5 w-3.5 text-amber-600" />
                   <div className="flex flex-col">
                     <span className="text-xs font-medium">Phase-1 Trader</span>
-                    <span className="text-[10px] text-muted-foreground">
+                    <span className="text-[11px] text-muted-foreground">
                       ACC-77105 · Evaluation · KYC Pending
                     </span>
                   </div>
@@ -722,7 +721,7 @@ export function TraderShell({ children }: { children: React.ReactNode }) {
                   <ShieldCheck className="mr-2 h-3.5 w-3.5 text-emerald-600" />
                   <div className="flex flex-col">
                     <span className="text-xs font-medium">Funded Trader</span>
-                    <span className="text-[10px] text-muted-foreground">
+                    <span className="text-[11px] text-muted-foreground">
                       ACC-90210 · $200K Live · KYC Verified
                     </span>
                   </div>
@@ -731,8 +730,8 @@ export function TraderShell({ children }: { children: React.ReactNode }) {
                   <AlertTriangle className="mr-2 h-3.5 w-3.5 text-destructive" />
                   <div className="flex flex-col">
                     <span className="text-xs font-medium">Breached Trader</span>
-                    <span className="text-[10px] text-muted-foreground">
-                      ACC-61020 · Forensics &amp; Reset Flow
+                    <span className="text-[11px] text-muted-foreground">
+                      ACC-61020 · Incident Review &amp; Reset
                     </span>
                   </div>
                 </DropdownMenuItem>
@@ -740,15 +739,15 @@ export function TraderShell({ children }: { children: React.ReactNode }) {
                   <Users className="mr-2 h-3.5 w-3.5 text-primary" />
                   <div className="flex flex-col">
                     <span className="text-xs font-medium">Affiliate Partner</span>
-                    <span className="text-[10px] text-muted-foreground">
+                    <span className="text-[11px] text-muted-foreground">
                       ACC-90210 · Claimable Commissions
                     </span>
                   </div>
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuLabel className="flex items-center justify-between text-xs font-semibold">
-                  <span>3-Surface Scenario Launcher</span>
-                  <span className="font-mono text-[10px] font-normal text-muted-foreground">
+                  <span>Scenario Launcher</span>
+                  <span className="text-[11px] font-normal text-muted-foreground tabular-nums">
                     {DEMO_SCENARIOS.length} presets
                   </span>
                 </DropdownMenuLabel>
@@ -767,7 +766,7 @@ export function TraderShell({ children }: { children: React.ReactNode }) {
                           </span>
                           <span
                             className={cn(
-                              "inline-flex shrink-0 items-center gap-1 rounded border px-1.5 py-0.5 text-[9px] font-semibold",
+                              "inline-flex shrink-0 items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-medium",
                               SURFACE_BADGE_STYLES[spec.surface],
                             )}
                           >
@@ -775,7 +774,7 @@ export function TraderShell({ children }: { children: React.ReactNode }) {
                             {isExternal ? <ExternalLink className="h-2.5 w-2.5" /> : null}
                           </span>
                         </div>
-                        <p className="line-clamp-2 text-[10px] leading-snug text-muted-foreground">
+                        <p className="line-clamp-2 text-[11px] leading-snug text-muted-foreground">
                           {spec.description}
                         </p>
                       </div>
@@ -788,7 +787,7 @@ export function TraderShell({ children }: { children: React.ReactNode }) {
                   className="text-destructive focus:text-destructive"
                 >
                   <RotateCcw className="mr-2 h-3.5 w-3.5" />
-                  Reset Mock Data (1-Click)
+                  Reset demo data
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
@@ -818,7 +817,7 @@ export function TraderShell({ children }: { children: React.ReactNode }) {
                 >
                   <Bell className="h-4 w-4" />
                   {unreadCount > 0 ? (
-                    <span className="absolute right-1 top-1 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-primary px-1 text-[9px] font-semibold leading-none text-primary-foreground">
+                    <span className="absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold leading-none tabular-nums text-primary-foreground">
                       {unreadCount}
                     </span>
                   ) : null}
@@ -829,11 +828,11 @@ export function TraderShell({ children }: { children: React.ReactNode }) {
                   <div className="flex items-center justify-between gap-2 pr-6">
                     <SheetTitle className="flex items-center gap-2 text-base">
                       <Bell className="h-4 w-4 text-primary" />
-                      Notifications
+                      <span>Notifications</span>
                       {unreadCount > 0 ? (
-                        <Badge variant="secondary" className="font-mono text-[11px]">
-                          {unreadCount} unread
-                        </Badge>
+                        <span className="text-xs font-normal text-muted-foreground tabular-nums">
+                          · {unreadCount} unread
+                        </span>
                       ) : null}
                     </SheetTitle>
                     {unreadCount > 0 ? (
@@ -930,13 +929,13 @@ export function TraderShell({ children }: { children: React.ReactNode }) {
                             >
                               {n.title}
                             </button>
-                            <span className="shrink-0 font-mono text-[10px] text-muted-foreground">
+                            <span className="shrink-0 font-mono text-[11px] text-muted-foreground tabular-nums">
                               {n.at}
                             </span>
                           </div>
                           <p className="text-xs leading-relaxed text-muted-foreground">{n.body}</p>
                           <div className="flex items-center justify-between gap-2 pt-1">
-                            <span className="font-mono text-[10px] uppercase tracking-wide text-muted-foreground">
+                            <span className="text-[11px] font-medium capitalize text-muted-foreground">
                               {n.category}
                             </span>
                             <div className="flex items-center gap-2">

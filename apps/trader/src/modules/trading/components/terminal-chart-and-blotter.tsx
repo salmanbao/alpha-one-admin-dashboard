@@ -729,7 +729,7 @@ export function TerminalBlotterCard({
       <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <CardTitle className="text-base">
-            Execution Blotter · {accountId}
+            Positions &amp; Orders · {accountId}
           </CardTitle>
           <p className="mt-0.5 text-xs text-muted-foreground">
             Floating P&amp;L:{" "}
@@ -745,24 +745,25 @@ export function TerminalBlotterCard({
         {openPositions.length > 0 ? (
           <AlertDialog>
             <AlertDialogTrigger asChild>
-              <Button variant="destructive" size="sm">
-                Flatten All Positions ({openPositions.length})
+              <Button variant="destructive" size="sm" className="whitespace-nowrap">
+                Flatten All ({openPositions.length})
               </Button>
             </AlertDialogTrigger>
             <AlertDialogContent>
               <AlertDialogHeader>
                 <AlertDialogTitle>
-                  Flatten all {openPositions.length} open position(s)?
+                  Close all {openPositions.length} open{" "}
+                  {openPositions.length === 1 ? "position" : "positions"}?
                 </AlertDialogTitle>
                 <AlertDialogDescription>
-                  Closes every open position on {accountId} immediately at current market marks (est.{" "}
-                  {formatUsd(totalFloating, true)}).
+                  Closes every open position on {accountId} immediately at current market prices
+                  (est. {formatUsd(totalFloating, true)}). This action cannot be undone.
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
                 <AlertDialogCancel>Cancel</AlertDialogCancel>
                 <AlertDialogAction onClick={onFlattenAll}>
-                  Confirm Flatten All
+                  Close all positions
                 </AlertDialogAction>
               </AlertDialogFooter>
             </AlertDialogContent>

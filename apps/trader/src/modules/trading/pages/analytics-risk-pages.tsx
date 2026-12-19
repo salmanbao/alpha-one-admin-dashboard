@@ -90,6 +90,7 @@ import {
 } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
+import { formatCountLabel } from "@/components/shell/header-helpers";
 import {
   ECONOMIC_CALENDAR_EVENTS,
   MARKET_WATCH_QUOTES,
@@ -571,20 +572,20 @@ export function RiskCalculatorPage() {
 
             <div className="rounded-lg bg-muted/50 p-3 text-xs text-muted-foreground space-y-1">
               <div className="flex justify-between">
-                <span>Derived SL / TP:</span>
-                <strong className="font-mono text-foreground">
-                  {effectiveSlPips}p / {effectiveTpPips.toFixed(1)}p
+                <span>Stop-loss / target:</span>
+                <strong className="font-mono tabular-nums text-foreground">
+                  {effectiveSlPips} pips / {effectiveTpPips.toFixed(1)} pips
                 </strong>
               </div>
               <div className="flex justify-between">
-                <span>Daily Buffer Left:</span>
-                <strong className="font-mono text-foreground">
+                <span>Daily loss buffer left:</span>
+                <strong className="font-mono tabular-nums text-foreground">
                   {formatUsd(headroom.dailyBufferUsd)}
                 </strong>
               </div>
               <div className="flex justify-between">
-                <span>Existing Open SL Risk:</span>
-                <strong className="font-mono text-foreground">
+                <span>Current open risk:</span>
+                <strong className="font-mono tabular-nums text-foreground">
                   {formatUsd(existingOpenSlRiskUsd)}
                 </strong>
               </div>
@@ -596,10 +597,10 @@ export function RiskCalculatorPage() {
           <CardHeader className="flex flex-row items-center justify-between gap-2">
             <div>
               <CardTitle className="text-base">
-                Recommended Sizing, Net R:R &amp; Stacked Risk Guard
+                Recommended Lot Size &amp; Combined Risk Check
               </CardTitle>
               <CardDescription>
-                {side} {symbol} · Spread {quote.spreadPips}p + $7/lot round-trip commission modeled
+                {side} {symbol} · {quote.spreadPips} pip spread + $7/lot round-trip fee included
               </CardDescription>
             </div>
             <Badge
@@ -612,12 +613,12 @@ export function RiskCalculatorPage() {
               }
             >
               {stackedBreachesDaily
-                ? "Stacked Breach Risk"
+                ? "Over daily limit"
                 : calc.riskLevel === "safe"
-                  ? "Within Prop Guardrails"
+                  ? "Within limits"
                   : calc.riskLevel === "elevated"
-                    ? "Elevated Sizing"
-                    : "Breach Risk"}
+                    ? "High risk"
+                    : "Breach risk"}
             </Badge>
           </CardHeader>
           <CardContent className="space-y-5">
@@ -625,10 +626,10 @@ export function RiskCalculatorPage() {
               <div className="flex items-start gap-2.5 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive">
                 <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
                 <span>
-                  <strong>Stacked Exposure Warning:</strong> Adding {formatUsd(calc.riskAmountUsd)} to
-                  your existing {formatUsd(existingOpenSlRiskUsd)} open SL risk equals{" "}
-                  <strong>{formatUsd(stackedRiskUsd)}</strong> ({stackedPctDaily}% of daily buffer) —
-                  simultaneous stop-outs would breach your daily floor!
+                  <strong>Combined risk warning:</strong> Adding {formatUsd(calc.riskAmountUsd)} to
+                  your current {formatUsd(existingOpenSlRiskUsd)} open stop-loss risk totals{" "}
+                  <strong>{formatUsd(stackedRiskUsd)}</strong> ({stackedPctDaily}% of your daily limit).
+                  If all stops hit together, your daily loss limit would breach.
                 </span>
               </div>
             ) : calc.warningText ? (
@@ -649,7 +650,7 @@ export function RiskCalculatorPage() {
                 </div>
               </div>
               <div className="rounded-xl border border-border p-4">
-                <div className="text-xs text-muted-foreground">Stacked Open + New Risk</div>
+                <div className="text-xs text-muted-foreground">Total Open + New Risk</div>
                 <div
                   className={`mt-1 font-serif text-2xl font-semibold tabular-nums ${
                     stackedBreachesDaily ? "text-destructive" : "text-foreground"
@@ -658,16 +659,16 @@ export function RiskCalculatorPage() {
                   {formatUsd(stackedRiskUsd)}
                 </div>
                 <div className="mt-1 text-xs text-muted-foreground">
-                  {stackedPctDaily}% of daily buffer (New: {formatUsd(calc.riskAmountUsd)})
+                  {stackedPctDaily}% of daily limit (New trade: {formatUsd(calc.riskAmountUsd)})
                 </div>
               </div>
               <div className="rounded-xl border border-border p-4">
-                <div className="text-xs text-muted-foreground">Net R:R &amp; Breakeven WR</div>
+                <div className="text-xs text-muted-foreground">Reward : Risk (After Fees)</div>
                 <div className="mt-1 font-serif text-2xl font-semibold tabular-nums text-emerald-700 dark:text-emerald-400">
                   1 : {netRr}
                 </div>
                 <div className="mt-1 text-xs text-muted-foreground">
-                  Need {breakevenWinRatePct}% WR · Fees {formatUsd(totalCostUsd)}
+                  Break-even at {breakevenWinRatePct}% win rate · Fees {formatUsd(totalCostUsd)}
                 </div>
               </div>
             </div>
@@ -877,11 +878,11 @@ export function RiskDashboardPage() {
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/50 bg-destructive/10 px-4 py-3 text-xs text-destructive">
           <div className="flex items-center gap-2 font-semibold">
             <ShieldAlert className="h-4 w-4 shrink-0" />
-            UNPROTECTED — NO SL: {unprotectedPositions.length} open position(s) (
-            {unprotectedPositions.map((u) => u.pos.symbol).join(", ")}) have uncapped stop-out risk!
+            Missing stop-loss: {formatCountLabel(unprotectedPositions.length, "open position")} (
+            {unprotectedPositions.map((u) => u.pos.symbol).join(", ")}) have uncapped loss risk.
           </div>
-          <Button variant="destructive" size="sm" asChild>
-            <Link href="/trading-positions">Attach Stop Loss Now</Link>
+          <Button variant="destructive" size="sm" asChild className="whitespace-nowrap">
+            <Link href="/trading-positions">Add stop-loss</Link>
           </Button>
         </div>
       ) : null}
@@ -891,34 +892,34 @@ export function RiskDashboardPage() {
           <div className="flex items-center gap-2">
             <Flame className="h-4 w-4 shrink-0" />
             <span>
-              <strong>Imminent News Blackout Exposure:</strong> {newsExposedPositions.length} open
-              position(s) exposed to Tier-1 macro release within 15 min.
+              <strong>Upcoming news risk:</strong> {formatCountLabel(newsExposedPositions.length, "open position")} exposed
+              to high-impact news within 15 minutes.
             </span>
           </div>
-          <Link href="/economic-calendar" className="font-medium underline">
-            Inspect Calendar
+          <Link href="/economic-calendar" className="font-medium underline whitespace-nowrap">
+            View calendar
           </Link>
         </div>
       ) : null}
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <KpiMetricCard
-          label="Daily Drawdown Used"
+          label="Daily Loss Used"
           value={`${dd.dailyUsedPct}%`}
-          hint={`Floor ${formatUsd(dd.dailyFloorEquity)} · Reset ${rolloverRemaining}`}
+          hint={`Floor ${formatUsd(dd.dailyFloorEquity)} · Resets in ${rolloverRemaining}`}
           tone={dd.dailyUsedPct >= 75 ? "danger" : dd.dailyUsedPct >= 45 ? "warning" : "positive"}
           icon={<Gauge className="h-4 w-4" />}
         />
         <KpiMetricCard
-          label="Worst-Case All-Stops Risk"
+          label="Worst-Case Stop-Loss Risk"
           value={
-            unprotectedPositions.length > 0 ? "UNCAPPED" : formatUsd(totalOpenSlRiskUsd)
+            unprotectedPositions.length > 0 ? "Uncapped" : formatUsd(totalOpenSlRiskUsd)
           }
           hint={
             unprotectedPositions.length > 0
-              ? `${unprotectedPositions.length} trade(s) missing SL!`
+              ? `${formatCountLabel(unprotectedPositions.length, "trade")} missing stop-loss`
               : worstCaseDailySafe
-                ? `Survives daily floor (${formatUsd(worstCaseEquityAfterStops)})`
+                ? `Stays above daily floor (${formatUsd(worstCaseEquityAfterStops)})`
                 : `Exceeds daily limit by ${formatUsd(dd.dailyFloorEquity - worstCaseEquityAfterStops)}`
           }
           tone={worstCaseDailySafe ? "positive" : "danger"}
@@ -931,8 +932,8 @@ export function RiskDashboardPage() {
           tone={consistency.passesRule ? "positive" : "warning"}
         />
         <KpiMetricCard
-          label="Margin Level %"
-          value={marginLevelPct !== null ? `${marginLevelPct.toLocaleString()}%` : "Flat (∞)"}
+          label="Margin Level"
+          value={marginLevelPct !== null ? `${marginLevelPct.toLocaleString()}%` : "No trades"}
           hint={`Used ${formatUsd(totalMarginUsd)} · Free ${formatUsd(Math.max(0, active.equity - totalMarginUsd))}`}
           tone={marginLevelPct !== null && marginLevelPct < 300 ? "warning" : "default"}
         />
@@ -944,10 +945,10 @@ export function RiskDashboardPage() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
               <Lock className="h-4 w-4 text-primary" />
-              Personal Daily Loss Limit (PDLL) &amp; Profit Lock
+              Personal Daily Safety Limits
             </CardTitle>
             <CardDescription>
-              TopstepX-style personal soft-circuit breaker tighter than your {active.maxDailyLossPct}% firm limit
+              Optional loss cap and profit lock tighter than your {active.maxDailyLossPct}% firm daily limit
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4 text-xs">
@@ -1045,7 +1046,7 @@ export function RiskDashboardPage() {
                 </div>
               </div>
               <div className="rounded-lg border p-2.5">
-                <div className="text-[11px] text-muted-foreground">Max DD Floor</div>
+                <div className="text-[11px] text-muted-foreground">Max loss floor</div>
                 <div
                   className={`mt-0.5 font-mono text-sm font-semibold ${
                     simMaxBreach ? "text-destructive" : "text-emerald-700 dark:text-emerald-400"
@@ -1621,7 +1622,7 @@ export function PerformanceAnalyticsPage() {
           <CardHeader>
             <CardTitle className="text-base">Equity vs Balance + Guardrail Floors</CardTitle>
             <CardDescription>
-              Solid green = Equity · Dashed blue = Balance · Dashed red = Max DD Floor
+              Solid green = Equity · Dashed blue = Balance · Dashed red = Max loss floor
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -1951,7 +1952,7 @@ export function TradingCalendarPage() {
         <KpiMetricCard
           label={`${grid.monthLabel} Net P&L`}
           value={formatUsd(grid.monthlyPnl, true)}
-          hint={`${grid.tradingDays} active session day(s)`}
+          hint={`${grid.tradingDays} active session ${grid.tradingDays === 1 ? "day" : "days"}`}
           tone={grid.monthlyPnl >= 0 ? "positive" : "danger"}
         />
         <KpiMetricCard
@@ -1970,7 +1971,10 @@ export function TradingCalendarPage() {
           hint={
             active.tradingDaysCompleted >= active.minTradingDays
               ? "Program cadence requirement met"
-              : `${active.minTradingDays - active.tradingDaysCompleted} day(s) left`
+              : (() => {
+                  const left = active.minTradingDays - active.tradingDaysCompleted;
+                  return `${left} ${left === 1 ? "day" : "days"} left`;
+                })()
           }
           tone={active.tradingDaysCompleted >= active.minTradingDays ? "positive" : "warning"}
         />
@@ -2312,7 +2316,7 @@ export function EconomicCalendarPage() {
         <KpiMetricCard
           label="Scheduled Releases"
           value={String(ECONOMIC_CALENDAR_EVENTS.length)}
-          hint={`${events.length} matching filters · ${reminders.length} reminder(s) set`}
+          hint={`${events.length} matching filters · ${reminders.length} ${reminders.length === 1 ? "reminder" : "reminders"} set`}
           icon={<CalendarClock className="h-4 w-4" />}
         />
         <KpiMetricCard
@@ -2932,7 +2936,7 @@ export function TradingJournalPage() {
         <KpiMetricCard
           label="Avg Journaled R"
           value={`${Number(avgScopedR) >= 0 ? "+" : ""}${avgScopedR}R`}
-          hint={`${unjournaledQueue.length} unjournaled trade(s) in queue`}
+          hint={`${unjournaledQueue.length} unjournaled ${unjournaledQueue.length === 1 ? "trade" : "trades"} in queue`}
         />
       </div>
 
@@ -2979,7 +2983,10 @@ export function TradingJournalPage() {
               <Brain className="h-4 w-4 text-primary" />
               Mistake-Cost &amp; Emotion Expectancy
             </CardTitle>
-            <CardDescription>Scoped attribution across {scopedJournal.length} review(s)</CardDescription>
+            <CardDescription>
+              Scoped attribution across {scopedJournal.length}{" "}
+              {scopedJournal.length === 1 ? "review" : "reviews"}
+            </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3 text-xs">
             <div className="flex flex-wrap gap-2">
@@ -3435,14 +3442,17 @@ export function TradingPlanBuilderPage() {
     }
     toast({
       title: `Applied "${tpl.name}" template`,
-      description: added > 0 ? `Added ${added} new rule(s) to your playbook.` : "All template rules are already in your plan.",
+      description:
+        added > 0
+          ? `Added ${added} new ${added === 1 ? "rule" : "rules"} to your playbook.`
+          : "All template rules are already in your plan.",
     });
   };
 
   const handleExportPrintable = () => {
     const lines = [
       `# Trading Plan & Risk Guardrails — ${active.id} (${active.label})`,
-      `Firm Daily DD: ${active.maxDailyLossPct}% | Firm Max DD: ${active.maxDrawdownPct}% | Personal PDLL: ${store.profile.personalDailyLossLimitPct ?? 2.5}% | Daily Profit Lock: +${store.profile.personalDailyProfitTargetPct ?? 3}%`,
+      `Firm Daily Loss Limit: ${active.maxDailyLossPct}% | Firm Max Drawdown: ${active.maxDrawdownPct}% | Personal Daily Loss Limit: ${store.profile.personalDailyLossLimitPct ?? 2.5}% | Daily Profit Lock: +${store.profile.personalDailyProfitTargetPct ?? 3}%`,
       "",
       "## Active Rules",
       ...activeRules.map((r, i) => `${i + 1}. [${r.category}] ${r.text} (Adherence ${r.adherencePct}%)`),

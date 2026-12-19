@@ -186,9 +186,9 @@ export function TerminalTelemetryBar({
           <span className="hidden h-5 w-px bg-border lg:inline-block" />
 
           {/* Prop-Firm Breach Proximity Mini-Meters */}
-          <div className="flex flex-wrap items-center gap-3 text-[10px]">
+          <div className="flex flex-wrap items-center gap-3 text-[11px]">
             <div className="flex items-center gap-1.5" title={`Daily Loss Floor: ${formatUsd(dd.dailyFloorEquity)} · Resets in ${formatUtcCountdown(utcResetSec)}`}>
-              <span className="text-muted-foreground">Daily DD</span>
+              <span className="text-muted-foreground">Daily Loss</span>
               <div className="h-1.5 w-14 overflow-hidden rounded-full bg-muted">
                 <div
                   className={`h-full transition-all ${
@@ -204,14 +204,14 @@ export function TerminalTelemetryBar({
               <span className="font-mono font-semibold text-foreground tabular-nums">
                 {formatUsd(dd.dailyBufferUsd)}
               </span>
-              <span className="hidden font-mono text-[9.5px] text-muted-foreground 2xl:inline">
+              <span className="hidden font-mono text-[10px] text-muted-foreground 2xl:inline">
                 ({formatUtcCountdown(utcResetSec)})
               </span>
             </div>
 
-            <div className="flex items-center gap-1.5" title={`Max ${account.trailingDrawdown ? "Trailing" : "Static"} DD Floor: ${formatUsd(dd.maxFloorEquity)}`}>
+            <div className="flex items-center gap-1.5" title={`Max ${account.trailingDrawdown ? "Trailing" : "Static"} Loss Floor: ${formatUsd(dd.maxFloorEquity)}`}>
               <span className="text-muted-foreground">
-                Max DD{account.trailingDrawdown ? " (Trl)" : ""}
+                Max Loss{account.trailingDrawdown ? " (Trailing)" : ""}
               </span>
               <div className="h-1.5 w-14 overflow-hidden rounded-full bg-muted">
                 <div
@@ -260,7 +260,7 @@ export function TerminalTelemetryBar({
               >
                 {feedSpeedMs > 0 ? (
                   <>
-                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
                     {feedSpeedMs < 1000 ? `${feedSpeedMs}ms` : `${feedSpeedMs / 1000}s`}
                   </>
                 ) : (
@@ -297,20 +297,20 @@ export function TerminalTelemetryBar({
                 </DropdownMenuItem>
               ))}
               <DropdownMenuSeparator />
-              <DropdownMenuLabel className="text-[10px] text-muted-foreground">
-                Mock Stress-Test Ticks
+              <DropdownMenuLabel className="text-[11px] text-muted-foreground">
+                Simulate Price Ticks
               </DropdownMenuLabel>
               <DropdownMenuItem onClick={() => onStepTick("favorable")}>
                 <TrendingUp className="mr-2 h-3 w-3 text-emerald-600" />
-                Step Favorable Tick
+                Simulate up tick
               </DropdownMenuItem>
               <DropdownMenuItem onClick={() => onStepTick("adverse")}>
                 <TrendingDown className="mr-2 h-3 w-3 text-destructive" />
-                Step Adverse Tick
+                Simulate down tick
               </DropdownMenuItem>
               <DropdownMenuItem onClick={() => onStepTick("random")}>
                 <RefreshCw className="mr-2 h-3 w-3" />
-                Step Random Tick
+                Simulate random tick
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -333,8 +333,8 @@ export function TerminalTelemetryBar({
               type="button"
               data-readonly-allow="true"
               onClick={() => onTogglePanel("blotter")}
-              title="Toggle Execution Blotter Dock"
-              aria-label="Toggle Execution Blotter Dock"
+              title="Toggle Positions & Orders Panel"
+              aria-label="Toggle Positions & Orders Panel"
               className={`rounded p-1 transition ${
                 showBlotter ? "bg-background text-foreground shadow-xs" : "text-muted-foreground"
               }`}

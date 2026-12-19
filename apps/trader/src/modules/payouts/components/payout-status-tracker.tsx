@@ -164,16 +164,16 @@ export function PayoutStatusTracker({
         })}
 
         {canAdvance ? (
-          <div className="inline-flex items-center gap-1.5 rounded-md border border-dashed border-border/80 bg-muted/30 px-1.5 py-0.5 print:hidden">
-            <span className="text-[9px] font-semibold uppercase tracking-wider text-muted-foreground">
-              Sandbox
+          <div className="inline-flex items-center gap-1.5 rounded-md border border-dashed border-border/80 bg-muted/30 px-2 py-0.5 print:hidden">
+            <span className="text-[11px] font-medium text-muted-foreground">
+              Demo
             </span>
             <Button
               type="button"
               variant="ghost"
               size="sm"
               onClick={handleAdvance}
-              className={compact ? "h-5 px-1.5 text-[10px]" : "h-6 px-2 text-[11px]"}
+              className={compact ? "h-5 px-1.5 text-[11px]" : "h-6 px-2 text-[11px]"}
             >
               <FastForward className="mr-1 h-3 w-3 text-primary" />
               Advance Stage

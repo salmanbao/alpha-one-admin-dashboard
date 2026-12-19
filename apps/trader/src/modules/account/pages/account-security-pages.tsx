@@ -751,7 +751,7 @@ export function SessionsPage() {
       revokeSession(s.id);
     }
     toast({
-      title: `Revoked ${otherSessions.length} other session(s)`,
+      title: `Revoked ${otherSessions.length} other ${otherSessions.length === 1 ? "session" : "sessions"}`,
       description: "Only your current device remains authenticated.",
     });
   };
@@ -777,7 +777,8 @@ export function SessionsPage() {
               <AlertDialogHeader>
                 <AlertDialogTitle>Sign out all other devices?</AlertDialogTitle>
                 <AlertDialogDescription>
-                  This immediately terminates {otherSessions.length} active session(s) across other
+                  This immediately ends {otherSessions.length} active{" "}
+                  {otherSessions.length === 1 ? "session" : "sessions"} across other
                   browsers and mobile apps. Your current device stays logged in.
                 </AlertDialogDescription>
               </AlertDialogHeader>
@@ -1289,7 +1290,7 @@ export function TradingCredentialsPage() {
         {[
           { label: "Execution Feed", value: "Raw ECN Spread", note: "$3.50 / lot RT" },
           { label: "Max Leverage", value: `1:${acc.leverage}`, note: `${acc.platform} Bridge` },
-          { label: "Daily Rollover", value: "22:00 UTC", note: "Daily DD resets at close" },
+          { label: "Daily Rollover", value: "22:00 UTC", note: "Daily loss resets at close" },
           { label: "Account Allocation", value: formatUsd(acc.startingBalance), note: `${acc.programName}` },
         ].map((spec) => (
           <Card key={spec.label} className="border-border/80">

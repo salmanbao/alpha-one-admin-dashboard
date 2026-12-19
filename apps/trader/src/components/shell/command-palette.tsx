@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { X } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -10,6 +11,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
 import { setActiveAccountId, useTraderStore } from "@/lib/trader-store";
 import { formatUsd, phaseLabel } from "@/components/trader/shared";
 import { NAV_GROUPS, SECONDARY_CMD_ROUTES } from "./sidebar";
@@ -25,6 +27,7 @@ export function TraderCommandPalette({
   const router = useRouter();
   const store = useTraderStore();
   const [query, setQuery] = useState("");
+  const [selectedIndex, setSelectedIndex] = useState(0);
 
   const allItems = useMemo<TraderCommandItem[]>(() => {
     const seenHrefs = new Set<string>();
@@ -81,53 +84,110 @@ export function TraderCommandPalette({
     [allItems, query],
   );
 
+  const clampedIndex = results.length === 0 ? 0 : Math.min(selectedIndex, results.length - 1);
+
+  const selectItem = (item: TraderCommandItem) => {
+    if (item.accountId) {
+      setActiveAccountId(item.accountId);
+    }
+    onOpenChange(false);
+    setQuery("");
+    setSelectedIndex(0);
+    router.push(item.href);
+  };
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        onOpenChange(next);
+        if (!next) {
+          setQuery("");
+          setSelectedIndex(0);
+        }
+      }}
+    >
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle className="text-base">Quick Jump &amp; Workspace Search</DialogTitle>
+          <DialogTitle className="text-base">Quick Jump</DialogTitle>
           <DialogDescription>
-            Jump directly to any portal tool, switch active accounts, or open an instrument ticket.
+            Go straight to any page, switch accounts, or open a trading symbol.
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
-          <Input
-            autoFocus
-            placeholder="Search pages, accounts, or symbols (e.g. XAUUSD, futures, battle arena, challenges)..."
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-          <div className="max-h-72 space-y-1 overflow-y-auto pr-1">
+          <div className="relative">
+            <Input
+              autoFocus
+              placeholder="Search pages, accounts, or symbols (e.g. XAUUSD, payout, rules)..."
+              value={query}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                setSelectedIndex(0);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "ArrowDown" && results.length > 0) {
+                  e.preventDefault();
+                  setSelectedIndex((prev) => (prev + 1) % results.length);
+                } else if (e.key === "ArrowUp" && results.length > 0) {
+                  e.preventDefault();
+                  setSelectedIndex((prev) => (prev - 1 + results.length) % results.length);
+                } else if (e.key === "Enter" && results[clampedIndex]) {
+                  e.preventDefault();
+                  selectItem(results[clampedIndex]);
+                }
+              }}
+              className="pr-8"
+            />
+            {query.length > 0 ? (
+              <button
+                type="button"
+                aria-label="Clear search"
+                onClick={() => {
+                  setQuery("");
+                  setSelectedIndex(0);
+                }}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:text-foreground"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            ) : null}
+          </div>
+          <div className="max-h-72 space-y-1 overflow-y-auto pr-1" role="listbox" aria-label="Search results">
             {results.length === 0 ? (
               <p className="py-6 text-center text-xs text-muted-foreground">
-                No matching pages, accounts, or instruments.
+                No matching pages, accounts, or symbols.
               </p>
             ) : (
-              results.map((item) => (
+              results.map((item, idx) => (
                 <button
                   key={`${item.kind}-${item.href}-${item.title}`}
                   type="button"
-                  onClick={() => {
-                    if (item.accountId) {
-                      setActiveAccountId(item.accountId);
-                    }
-                    onOpenChange(false);
-                    setQuery("");
-                    router.push(item.href);
-                  }}
-                  className="flex w-full items-center justify-between rounded-lg border border-transparent px-3 py-2 text-left text-xs transition hover:border-border hover:bg-muted/60"
+                  role="option"
+                  aria-selected={idx === clampedIndex}
+                  onMouseEnter={() => setSelectedIndex(idx)}
+                  onClick={() => selectItem(item)}
+                  className={cn(
+                    "flex w-full items-center justify-between gap-3 rounded-lg border px-3 py-2 text-left text-xs transition",
+                    idx === clampedIndex
+                      ? "border-border bg-muted/80"
+                      : "border-transparent hover:border-border hover:bg-muted/60",
+                  )}
                 >
-                  <div>
-                    <div className="font-medium text-foreground">{item.title}</div>
-                    <div className="text-[11px] text-muted-foreground">{item.subtitle}</div>
+                  <div className="min-w-0">
+                    <div className="truncate font-medium text-foreground">{item.title}</div>
+                    <div className="truncate text-[11px] text-muted-foreground">{item.subtitle}</div>
                   </div>
-                  <span className="font-mono text-[11px] text-muted-foreground">{item.kind}</span>
+                  <span className="shrink-0 text-[11px] text-muted-foreground">{item.kind}</span>
                 </button>
               ))
             )}
           </div>
+          <p className="text-[11px] text-muted-foreground">
+            Use ↑ ↓ arrows to navigate and Enter to open.
+          </p>
         </div>
       </DialogContent>
     </Dialog>
   );
 }
+

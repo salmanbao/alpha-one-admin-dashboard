@@ -539,7 +539,10 @@ function PostMigrationCarryoverCard({ profile }: { profile: MigratedTraderProfil
           Carried Forward Automatically
         </div>
         <ul className="space-y-1 text-muted-foreground">
-          <li>• {profile.legacyAccounts.length} read-only legacy account snapshot(s)</li>
+          <li>
+            • {profile.legacyAccounts.length} read-only legacy account{" "}
+            {profile.legacyAccounts.length === 1 ? "snapshot" : "snapshots"}
+          </li>
           <li>• Verified payout history &amp; phase progression ({profile.challengePhase})</li>
           <li>• Partner referral attribution &amp; loyalty standing</li>
         </ul>

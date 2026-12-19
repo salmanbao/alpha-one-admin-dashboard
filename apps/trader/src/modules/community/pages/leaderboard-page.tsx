@@ -397,7 +397,7 @@ export function LeaderboardPage() {
           icon={<Target className="h-4 w-4" />}
         />
         <KpiMetricCard
-          label="Median Field PF"
+          label="Median Profit Factor"
           value={summary.medianProfitFactor.toFixed(2)}
           hint={`Avg win rate ${summary.avgWinRatePct}% across verified field`}
           icon={<Scale className="h-4 w-4" />}
@@ -488,7 +488,7 @@ export function LeaderboardPage() {
                         </div>
                       </div>
                       <div>
-                        <div className="text-[11px] text-muted-foreground">PF</div>
+                        <div className="text-[11px] text-muted-foreground">Profit Factor</div>
                         <div className="mt-0.5 font-mono font-semibold text-foreground tabular-nums">
                           {trader.profitFactor.toFixed(2)}
                         </div>
@@ -853,7 +853,7 @@ export function LeaderboardPage() {
                         Instrument / Hold
                       </TableHead>
                       <TableHead className="text-[11px] font-semibold tracking-tight text-muted-foreground">
-                        Win / PF
+                        Win / Profit Factor
                       </TableHead>
                       <TableHead className="text-[11px] font-semibold tracking-tight text-muted-foreground">
                         Best Day Share

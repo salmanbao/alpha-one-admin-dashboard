@@ -775,7 +775,7 @@ export function CompetitionsPage() {
                       </div>
                       <div className="min-w-0 px-3">
                         <div className="truncate text-[11px] text-muted-foreground">
-                          Daily / Max DD
+                          Daily / Max Loss
                         </div>
                         <div className="mt-0.5 truncate font-mono text-sm font-semibold tabular-nums text-foreground">
                           {comp.maxDailyLossPct ?? 5}% / {comp.maxDrawdownPct ?? 10}%

@@ -469,17 +469,18 @@ export function TerminalBlotterDock({
                   <AlertDialogContent>
                     <AlertDialogHeader>
                       <AlertDialogTitle>
-                        Flatten all {openPositions.length} open position(s)?
+                        Close all {openPositions.length} open{" "}
+                        {openPositions.length === 1 ? "position" : "positions"}?
                       </AlertDialogTitle>
                       <AlertDialogDescription>
-                        Closes every open position on {accountId} at current market marks (est.{" "}
-                        {formatUsd(totalFloating, true)}).
+                        Closes every open position on {accountId} immediately at current market
+                        prices (est. {formatUsd(totalFloating, true)}). This action cannot be undone.
                       </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
                       <AlertDialogCancel>Cancel</AlertDialogCancel>
                       <AlertDialogAction onClick={onFlattenAll}>
-                        Confirm Flatten All
+                        Close all positions
                       </AlertDialogAction>
                     </AlertDialogFooter>
                   </AlertDialogContent>

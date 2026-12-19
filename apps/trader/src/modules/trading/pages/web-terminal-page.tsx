@@ -408,7 +408,7 @@ export function WebTerminalPage() {
         title: `${label} routed`,
         description:
           replicatedCount > 0
-            ? `Ticket ${res.id} confirmed on ${active.id} + proportionally copied to ${replicatedCount} follower account(s).`
+            ? `Ticket ${res.id} confirmed on ${active.id} + proportionally copied to ${replicatedCount} follower ${replicatedCount === 1 ? "account" : "accounts"}.`
             : `Ticket ${res.id} confirmed on ${active.id}.`,
       });
     },
@@ -857,17 +857,23 @@ export function WebTerminalPage() {
           onFlattenAll={() => {
             const count = flattenAllPositions(active.id);
             playTerminalSound("fill", prefs.soundEnabled);
-            toast({ title: `Flattened ${count} open position(s) on ${active.id}` });
+            toast({
+              title: `Closed ${count} open ${count === 1 ? "position" : "positions"} on ${active.id}`,
+            });
           }}
           onCloseProfitable={() => {
             const count = closeProfitablePositions(active.id);
             playTerminalSound("fill", prefs.soundEnabled);
-            toast({ title: `Closed ${count} profitable position(s)` });
+            toast({
+              title: `Closed ${count} profitable ${count === 1 ? "position" : "positions"}`,
+            });
           }}
           onCloseLosing={() => {
             const count = closeLosingPositions(active.id);
             playTerminalSound("fill", prefs.soundEnabled);
-            toast({ title: `Closed ${count} losing position(s)` });
+            toast({
+              title: `Closed ${count} losing ${count === 1 ? "position" : "positions"}`,
+            });
           }}
           onModifyPending={(orderId, patch) => {
             updatePendingOrder(orderId, patch);
@@ -886,7 +892,9 @@ export function WebTerminalPage() {
           }}
           onCancelAllPending={() => {
             const count = cancelAllPendingOrders(active.id);
-            toast({ title: `Cancelled ${count} pending order(s)` });
+            toast({
+              title: `Cancelled ${count} pending ${count === 1 ? "order" : "orders"}`,
+            });
           }}
           onAddAlert={(input) => {
             const created = addPriceAlert(input);

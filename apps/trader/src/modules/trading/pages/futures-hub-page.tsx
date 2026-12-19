@@ -207,14 +207,14 @@ export function FuturesHubPage() {
       tenantId: "tenant-alpha",
       actor: DEMO_TRADER_NAME,
       severity: "info",
-      title: `Futures Subscription ${action === "retry_dunning" ? "Dunning Recovered" : action === "pause" ? "Paused" : "Resumed"} (${subId})`,
+      title: `Futures Subscription ${action === "retry_dunning" ? "Payment Recovered" : action === "pause" ? "Paused" : "Resumed"} (${subId})`,
       detail: `${DEMO_TRADER_NAME} updated billing status for ${subId}.`,
       targetView: "futures-billing",
     });
     toast({
       title:
         action === "retry_dunning"
-          ? "Dunning Payment Retried & Cleared"
+          ? "Payment Retried & Cleared"
           : action === "pause"
             ? "Subscription Paused"
             : "Subscription Resumed",
@@ -235,7 +235,7 @@ export function FuturesHubPage() {
         <KpiMetricCard
           label="Active Futures Combines"
           value={String(subs.length)}
-          hint={`${subs.filter((s) => s.status === "dunning_grace").length} in dunning grace`}
+          hint={`${subs.filter((s) => s.status === "dunning_grace").length} in payment grace period`}
           icon={<Layers className="h-4 w-4 text-primary" />}
         />
         <KpiMetricCard
@@ -255,7 +255,7 @@ export function FuturesHubPage() {
           icon={<TrendingUp className="h-4 w-4 text-primary" />}
         />
         <KpiMetricCard
-          label={`${ddMode.toUpperCase()} DD Buffer`}
+          label={`${ddMode === "eod" ? "End-of-Day" : "Intraday"} Loss Buffer`}
           value={formatUsd(ddResult.remainingBufferUsd)}
           hint={
             ddResult.lockedAtOrigin
@@ -268,7 +268,7 @@ export function FuturesHubPage() {
 
       <Tabs defaultValue="drawdown" className="space-y-4">
         <TabsList className="grid w-full grid-cols-3 sm:inline-grid sm:w-auto">
-          <TabsTrigger value="drawdown">EOD vs Intraday DD &amp; Scaling</TabsTrigger>
+          <TabsTrigger value="drawdown">Drawdown &amp; Contract Scaling</TabsTrigger>
           <TabsTrigger value="billing">Subscriptions &amp; Activation Fee</TabsTrigger>
           <TabsTrigger value="cme">CME Market Data Attestation</TabsTrigger>
         </TabsList>

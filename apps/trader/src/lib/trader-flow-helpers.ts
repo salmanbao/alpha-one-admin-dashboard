@@ -228,3 +228,138 @@ export function resolveLatestTradeMonth(
   }
   return { year, month, latestDayKey: latestIso };
 }
+
+export interface DashboardNextStepInput {
+  accountId: string;
+  phase: "phase_1" | "phase_2" | "funded" | "competition" | "provisioning" | "breached" | "locked";
+  status: string;
+  profitTargetUsd: number;
+  remainingProfitUsd: number;
+  tradingDaysRemaining: number;
+  promotionEligible: boolean;
+  withdrawableNetUsd: number;
+  payoutBlockers: readonly string[];
+  competitionRank?: number | null;
+  prizeSpotsPaid?: number | null;
+}
+
+export interface DashboardNextStepSummary {
+  tone: "positive" | "info" | "warning" | "danger";
+  label: string;
+  detail: string;
+  actionLabel: string;
+  actionHref: string;
+}
+
+function fmtCurrency(amount: number): string {
+  return `$${Math.max(0, amount).toLocaleString("en-US", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
+}
+
+export function buildDashboardNextStepSummary(
+  input: DashboardNextStepInput,
+): DashboardNextStepSummary {
+  if (input.status === "breached" || input.phase === "breached") {
+    return {
+      tone: "danger",
+      label: "Trading paused",
+      detail: `Review what triggered the breach on ${input.accountId} or start a new challenge.`,
+      actionLabel: "Review incident",
+      actionHref: "/account-breach",
+    };
+  }
+
+  if (input.phase === "provisioning") {
+    return {
+      tone: "info",
+      label: "Account setup in progress",
+      detail: "Your trading credentials are being prepared. Check back shortly.",
+      actionLabel: "View credentials",
+      actionHref: "/trading-credentials",
+    };
+  }
+
+  if (input.phase === "locked") {
+    return {
+      tone: "warning",
+      label: "Account locked",
+      detail: "Trading is currently restricted on this account. Contact support if you need help.",
+      actionLabel: "Contact support",
+      actionHref: "/support",
+    };
+  }
+
+  if (input.phase === "competition") {
+    const rank = input.competitionRank ?? null;
+    const spots = input.prizeSpotsPaid ?? 25;
+    const detail =
+      rank !== null
+        ? rank <= spots
+          ? `You are ranked #${rank} — inside the top ${spots} paid spots.`
+          : `You are ranked #${rank}. Reach the top ${spots} to qualify for a prize.`
+        : "Check live tournament standings and rules.";
+    return {
+      tone: rank !== null && rank <= spots ? "positive" : "info",
+      label: "Tournament active",
+      detail,
+      actionLabel: "View standings",
+      actionHref: "/competitions",
+    };
+  }
+
+  if (input.phase === "funded") {
+    if (input.payoutBlockers.length === 0 && input.withdrawableNetUsd > 0) {
+      return {
+        tone: "positive",
+        label: "Ready for payout",
+        detail: `${fmtCurrency(input.withdrawableNetUsd)} estimated take-home is unlocked and all checks pass.`,
+        actionLabel: "Request payout",
+        actionHref: `/payout-request?account=${encodeURIComponent(input.accountId)}`,
+      };
+    }
+    const count = input.payoutBlockers.length;
+    const topBlocker = input.payoutBlockers[0];
+    return {
+      tone: "info",
+      label: count === 1 ? "1 step before payout" : `${count} steps before payout`,
+      detail: topBlocker
+        ? `Next requirement: ${topBlocker}.`
+        : "Build positive realized profit above your starting balance to withdraw.",
+      actionLabel: "Check eligibility",
+      actionHref: "/payout-eligibility",
+    };
+  }
+
+  if (input.promotionEligible) {
+    return {
+      tone: "positive",
+      label: "Goal reached",
+      detail: `You met all objectives on ${input.accountId}. Upgrade to the next stage now.`,
+      actionLabel: "View upgrade",
+      actionHref: "/objectives",
+    };
+  }
+
+  const remainingParts: string[] = [];
+  if (input.remainingProfitUsd > 0) {
+    remainingParts.push(`${fmtCurrency(input.remainingProfitUsd)} more profit`);
+  }
+  if (input.tradingDaysRemaining > 0) {
+    remainingParts.push(
+      `${input.tradingDaysRemaining} more trading ${input.tradingDaysRemaining === 1 ? "day" : "days"}`,
+    );
+  }
+  return {
+    tone: "info",
+    label: input.phase === "phase_2" ? "Phase 2 in progress" : "Phase 1 in progress",
+    detail:
+      remainingParts.length > 0
+        ? `Need ${remainingParts.join(" and ")} to pass (target ${fmtCurrency(input.profitTargetUsd)}).`
+        : "All targets are nearly met. Review objectives for any remaining rule checks.",
+    actionLabel: "View objectives",
+    actionHref: "/objectives",
+  };
+}
+

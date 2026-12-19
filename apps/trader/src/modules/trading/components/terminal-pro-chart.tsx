@@ -719,7 +719,7 @@ export function TerminalProChart({
               setDrawings((prev) => prev.filter((d) => d.symbol !== symbol));
               setDraftAnchor(null);
             }}
-            title={`Clear ${symbolDrawings.length} Drawing(s)`}
+            title={`Clear ${symbolDrawings.length} ${symbolDrawings.length === 1 ? "drawing" : "drawings"}`}
             aria-label="Clear drawings on symbol"
             className="relative flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition hover:bg-destructive/10 hover:text-destructive disabled:opacity-35"
           >

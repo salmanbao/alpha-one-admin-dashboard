@@ -589,22 +589,22 @@ export function TerminalOrderPanel({
               {/* Live Prop-Firm Pre-Trade Risk & Margin Summary */}
               <div className="space-y-1.5 rounded-lg border border-border/80 bg-muted/30 p-2.5 text-[11px]">
                 <div className="flex items-center justify-between">
-                  <span className="text-muted-foreground">SL Risk ({previewMetrics.slPips}p)</span>
+                  <span className="text-muted-foreground">Stop-loss risk ({previewMetrics.slPips} pips)</span>
                   <span className="font-mono font-semibold text-destructive tabular-nums">
                     -{formatUsd(previewMetrics.riskUsd)}
                   </span>
                 </div>
                 <div className="flex items-center justify-between">
-                  <span className="text-muted-foreground">TP Reward ({previewMetrics.tpPips}p)</span>
+                  <span className="text-muted-foreground">Target reward ({previewMetrics.tpPips} pips)</span>
                   <span className="font-mono font-semibold text-emerald-700 tabular-nums dark:text-emerald-400">
                     +{formatUsd(previewMetrics.rewardUsd)} (1:{previewMetrics.riskRewardRatio})
                   </span>
                 </div>
 
-                {/* Daily DD Impact Meter */}
+                {/* Daily Loss Impact Meter */}
                 <div className="space-y-1 pt-0.5">
-                  <div className="flex items-center justify-between text-[10px]">
-                    <span className="text-muted-foreground">Daily DD Buffer Impact</span>
+                  <div className="flex items-center justify-between text-[11px]">
+                    <span className="text-muted-foreground">Daily Loss Buffer Impact</span>
                     <span
                       className={`font-mono font-bold tabular-nums ${
                         pctOfDailyBuffer > 75
@@ -631,7 +631,7 @@ export function TerminalOrderPanel({
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-x-2 gap-y-1 border-t border-border/60 pt-1.5 text-[10px] text-muted-foreground">
+                <div className="grid grid-cols-2 gap-x-2 gap-y-1 border-t border-border/60 pt-1.5 text-[11px] text-muted-foreground">
                   <div className="flex justify-between">
                     <span>Margin</span>
                     <span className="font-mono font-medium text-foreground tabular-nums">
@@ -730,13 +730,14 @@ export function TerminalOrderPanel({
                           </label>
                         );
                       })}
-                      <p className="text-[9.5px] text-muted-foreground">
-                        Whitelisted own-account replication only. Lots scale proportionally by allocation.
+                      <p className="text-[11px] text-muted-foreground">
+                        Only replicates across your own active accounts. Lot sizes scale proportionally.
                       </p>
                     </div>
                   ) : (
-                    <p className="text-[9.5px] text-muted-foreground">
-                      Replicate fills proportionally across your {followerAccounts.length} sibling active account(s).
+                    <p className="text-[11px] text-muted-foreground">
+                      Copy fills proportionally to your {followerAccounts.length} other active{" "}
+                      {followerAccounts.length === 1 ? "account" : "accounts"}.
                     </p>
                   )}
                 </div>

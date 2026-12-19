@@ -385,7 +385,7 @@ export function BattleArenaPage() {
                 </div>
                 <div className="text-xs font-mono tabular-nums text-emerald-100/80">
                   +{spotlightChallenger.returnPct.toFixed(2)}% ROI ·{" "}
-                  {spotlightChallenger.maxDrawdownUsedPct.toFixed(2)}% Max DD
+                  {spotlightChallenger.maxDrawdownUsedPct.toFixed(2)}% Max Drawdown
                 </div>
               </div>
 
@@ -420,7 +420,7 @@ export function BattleArenaPage() {
                     <div className="text-xs font-mono tabular-nums text-emerald-100/80">
                       {spotlightOpponent.returnPct >= 0 ? "+" : ""}
                       {spotlightOpponent.returnPct.toFixed(2)}% ROI ·{" "}
-                      {spotlightOpponent.maxDrawdownUsedPct.toFixed(2)}% Max DD
+                      {spotlightOpponent.maxDrawdownUsedPct.toFixed(2)}% Max Drawdown
                     </div>
                   </>
                 ) : (

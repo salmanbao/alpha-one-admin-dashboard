@@ -33,6 +33,17 @@ import {
   resolveScalingMilestone,
   summarizeTradePerformance,
 } from "@pfaas/platform-core/trader-math";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -46,6 +57,8 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useToast } from "@/hooks/use-toast";
+import { formatCountLabel } from "@/components/shell/header-helpers";
+import { buildDashboardNextStepSummary } from "@/lib/trader-flow-helpers";
 import {
   ECONOMIC_CALENDAR_EVENTS,
   MARKET_WATCH_QUOTES,
@@ -170,7 +183,7 @@ function DualEquityCurveChart({
           </span>
           <span className="inline-flex items-center gap-1 text-destructive">
             <span className="h-0.5 w-3 border-t border-dashed border-destructive" />
-            Max DD Floor
+            Max loss floor
           </span>
           {profitTargetEquity ? (
             <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
@@ -204,7 +217,7 @@ function DualEquityCurveChart({
                 x={padL - 8}
                 y={y + 3.5}
                 textAnchor="end"
-                className="fill-muted-foreground text-[10px] font-mono"
+                className="fill-muted-foreground text-[11px] font-mono"
               >
                 ${Math.round(tick).toLocaleString()}
               </text>
@@ -270,7 +283,7 @@ function DualEquityCurveChart({
                   x={cx}
                   y={height - 8}
                   textAnchor="middle"
-                  className="fill-muted-foreground text-[10px]"
+                  className="fill-muted-foreground text-[11px]"
                 >
                   {pt.day}
                 </text>
@@ -456,13 +469,17 @@ export function DashboardPage() {
   const payoutBlockers: string[] = [];
   if (active.phase === "funded") {
     if (withdrawableGrossUsd <= 0) payoutBlockers.push("No positive closed balance above starting capital");
-    if (openPositions.length > 0) payoutBlockers.push(`${openPositions.length} open position(s) must be flat`);
+    if (openPositions.length > 0) {
+      payoutBlockers.push(`${formatCountLabel(openPositions.length, "open position")} must be closed`);
+    }
     if (active.tradingDaysCompleted < active.minTradingDays) {
-      payoutBlockers.push(`Need ${active.minTradingDays - active.tradingDaysCompleted} more trading day(s)`);
+      payoutBlockers.push(
+        `Need ${formatCountLabel(active.minTradingDays - active.tradingDaysCompleted, "more trading day")}`,
+      );
     }
     if (store.kyc.status !== "verified") payoutBlockers.push("KYC identity verification incomplete");
     if (!consistency.passesRule) {
-      payoutBlockers.push(`Consistency ${consistency.bestDaySharePct}% exceeds 45% cap`);
+      payoutBlockers.push(`Best day (${consistency.bestDaySharePct}%) exceeds 45% limit`);
     }
   }
 
@@ -510,12 +527,26 @@ export function DashboardPage() {
       ? active.startingBalance * (1 + active.profitTargetPct / 100)
       : undefined;
 
+  const nextStep = buildDashboardNextStepSummary({
+    accountId: active.id,
+    phase: active.phase,
+    status: active.status,
+    profitTargetUsd: headroom.profitTargetUsd,
+    remainingProfitUsd: Math.max(0, headroom.profitTargetUsd - netPnl),
+    tradingDaysRemaining: Math.max(0, active.minTradingDays - active.tradingDaysCompleted),
+    promotionEligible: promotion.eligible,
+    withdrawableNetUsd,
+    payoutBlockers,
+    competitionRank: linkedCompetition?.myRank ?? null,
+    prizeSpotsPaid: linkedCompetition?.prizeSpotsPaid ?? 25,
+  });
+
   return (
     <div className="space-y-5">
       <div className="space-y-3">
         <PageHeader
-          title="Trader Command Center"
-          description="Real-time equity guardrails, open exposure, and payout readiness."
+          title="Account Overview"
+          description="Live equity, drawdown limits, open risk, and payout readiness."
           actions={
             <>
               <Button variant="outline" size="sm" asChild className="whitespace-nowrap">
@@ -551,6 +582,33 @@ export function DashboardPage() {
         />
 
         <AccountContextBar showEquity={false} />
+
+        {!isBreached ? (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/70 bg-card/60 px-3.5 py-2 text-xs">
+            <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
+              <span
+                className={`font-semibold ${
+                  nextStep.tone === "positive"
+                    ? "text-emerald-700 dark:text-emerald-400"
+                    : nextStep.tone === "warning"
+                      ? "text-amber-700 dark:text-amber-400"
+                      : "text-primary"
+                }`}
+              >
+                {nextStep.label}
+              </span>
+              <span aria-hidden="true" className="text-muted-foreground/50">·</span>
+              <span className="text-muted-foreground">{nextStep.detail}</span>
+            </div>
+            <Link
+              href={nextStep.actionHref}
+              className="inline-flex shrink-0 items-center font-medium text-primary whitespace-nowrap hover:underline"
+            >
+              {nextStep.actionLabel}
+              <ArrowUpRight className="ml-0.5 h-3.5 w-3.5" />
+            </Link>
+          </div>
+        ) : null}
       </div>
 
       {isBreached ? (
@@ -599,12 +657,14 @@ export function DashboardPage() {
             <span>
               {newsAlert.restrictedActive && newsAlert.activeEvent ? (
                 <>
-                  <Badge
-                    variant={isFunded ? "destructive" : "secondary"}
-                    className="mr-1.5 px-1.5 py-0 text-[10px] uppercase"
+                  <span
+                    className={`mr-1.5 font-semibold ${
+                      isFunded ? "text-destructive" : "text-amber-700 dark:text-amber-400"
+                    }`}
                   >
-                    {isFunded ? "Funded Blackout Enforced" : "Eval Informational"}
-                  </Badge>
+                    {isFunded ? "Funded news blackout" : "Evaluation news notice"}
+                  </span>
+                  <span aria-hidden="true" className="mr-1.5 text-muted-foreground/60">·</span>
                   <strong className="font-semibold">
                     {newsAlert.activeEvent.title} ({newsAlert.activeEvent.currency})
                   </strong>{" "}
@@ -613,13 +673,13 @@ export function DashboardPage() {
                     {newsAlert.activeEvent.minutesUntil} min
                   </strong>{" "}
                   {isFunded
-                    ? "— no new executions ±5 min on funded accounts."
-                    : "— evaluation accounts may trade, expect elevated slippage & spreads."}
+                    ? "— no new trades allowed within ±5 min on funded accounts."
+                    : "— evaluation accounts can trade, expect wider spreads and slippage."}
                 </>
               ) : (
                 <>
-                  <strong className="font-semibold">Macro Event Radar:</strong> No active ±5 min
-                  blackout right now ({isFunded ? "Funded ±5 min enforced" : "Eval unrestricted"}).
+                  <strong className="font-semibold">News blackout status:</strong> No active ±5 min
+                  restriction right now ({isFunded ? "enforced on funded accounts" : "evaluation accounts unrestricted"}).
                 </>
               )}
             </span>
@@ -633,15 +693,15 @@ export function DashboardPage() {
           </Link>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 border-t border-border/50 pt-2 text-[11px]">
-          <span className="font-medium text-muted-foreground">Next High-Impact:</span>
-          {upcomingHighImpact.map((ev) => (
-            <span
-              key={ev.id}
-              className="inline-flex items-center gap-1.5 rounded-md border border-border/70 bg-background/80 px-2 py-0.5 text-foreground"
-            >
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-border/50 pt-2 text-[11px]">
+          <span className="font-medium text-muted-foreground">Upcoming high-impact news:</span>
+          {upcomingHighImpact.map((ev, idx) => (
+            <span key={ev.id} className="inline-flex items-center gap-1.5 text-foreground">
+              {idx > 0 ? (
+                <span aria-hidden="true" className="mr-1 text-muted-foreground/50">·</span>
+              ) : null}
               <span className="font-mono font-semibold text-destructive">{ev.currency}</span>
-              <span className="truncate max-w-[180px]">{ev.title}</span>
+              <span className="max-w-[180px] truncate">{ev.title}</span>
               <span className="font-mono text-muted-foreground tabular-nums">
                 {ev.minutesUntil < 60
                   ? `${ev.minutesUntil}m`
@@ -687,7 +747,7 @@ export function DashboardPage() {
           <KpiMetricCard
             label="Max Drawdown Buffer"
             value={formatUsd(headroom.maxBufferUsd)}
-            hint={`${active.trailingDrawdown ? "Trailing HWM" : "Static"} floor ${formatUsd(headroom.maxFloorEquity)}`}
+            hint={`${active.trailingDrawdown ? "Trailing peak" : "Static"} floor ${formatUsd(headroom.maxFloorEquity)}`}
             tone={maxBufferTone}
             icon={<TrendingUp className="h-4 w-4" />}
             className="h-full transition-colors group-hover:border-primary/45"
@@ -767,11 +827,11 @@ export function DashboardPage() {
             {formatUsd(exposureMetrics.floatingPnl, true)}
           </div>
           <div className="text-[11px] text-muted-foreground">
-            {openPositions.length} open position(s)
+            {formatCountLabel(openPositions.length, "open position")}
           </div>
         </div>
         <div className="space-y-0.5">
-          <div className="text-[11px] font-medium text-muted-foreground">Open SL Risk</div>
+          <div className="text-[11px] font-medium text-muted-foreground">Stop-Loss Risk</div>
           <div
             className={`font-mono text-sm font-semibold tabular-nums ${
               exposureMetrics.unprotectedCount > 0 || exposureMetrics.slRiskPctDailyBuffer >= 60
@@ -781,16 +841,16 @@ export function DashboardPage() {
           >
             {formatUsd(exposureMetrics.totalSlRiskUsd)}{" "}
             <span className="text-xs font-normal text-muted-foreground">
-              ({exposureMetrics.slRiskPctDailyBuffer}% daily buf)
+              ({exposureMetrics.slRiskPctDailyBuffer}% of daily limit)
             </span>
           </div>
           <div className="text-[11px] text-muted-foreground">
             {exposureMetrics.unprotectedCount > 0 ? (
               <span className="font-medium text-destructive">
-                {exposureMetrics.unprotectedCount} position(s) missing SL
+                {formatCountLabel(exposureMetrics.unprotectedCount, "position")} missing stop-loss
               </span>
             ) : (
-              "All open trades stop-protected"
+              "All open trades have stop-loss set"
             )}
           </div>
         </div>
@@ -815,7 +875,7 @@ export function DashboardPage() {
             href="/trading-positions"
             className="inline-flex items-center text-[11px] font-medium text-primary hover:underline"
           >
-            Blotter &amp; Orders
+            Positions &amp; orders
             <ArrowUpRight className="ml-0.5 h-3 w-3" />
           </Link>
         </div>
@@ -1037,7 +1097,7 @@ export function DashboardPage() {
                 Win Rate: <strong className="font-mono text-foreground">{perf.winRatePct}%</strong>
               </span>
               <span className="text-muted-foreground">
-                PF: <strong className="font-mono text-foreground">{perf.profitFactor}</strong>
+                Profit Factor: <strong className="font-mono tabular-nums text-foreground">{perf.profitFactor}</strong>
               </span>
               <span className="text-muted-foreground">
                 Best Day:{" "}
@@ -1062,7 +1122,7 @@ export function DashboardPage() {
           <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
             <div>
               <CardTitle className="text-base">Open Positions ({openPositions.length})</CardTitle>
-              <CardDescription>Live exposure, SL risk, and news alerts on {active.id}</CardDescription>
+              <CardDescription>Live exposure, stop-loss risk, and news alerts on {active.id}</CardDescription>
             </div>
             <div className="flex flex-wrap items-center gap-1.5">
               {openPositions.length > 0 ? (
@@ -1071,10 +1131,11 @@ export function DashboardPage() {
                     variant="outline"
                     size="sm"
                     disabled={winnersReadyForBe.length === 0}
+                    className="whitespace-nowrap"
                     title={
                       winnersReadyForBe.length === 0
-                        ? "No profitable positions eligible for breakeven"
-                        : `Move SL to entry on ${winnersReadyForBe.length} winning position(s)`
+                        ? "No profitable positions eligible to move stop-loss to entry"
+                        : `Move stop-loss to entry on ${formatCountLabel(winnersReadyForBe.length, "winning position")}`
                     }
                     onClick={() => {
                       let moved = 0;
@@ -1082,43 +1143,68 @@ export function DashboardPage() {
                         if (movePositionToBreakeven(pos.id)) moved += 1;
                       }
                       toast({
-                        title: `Moved ${moved} winner(s) to breakeven`,
+                        title: `Moved ${formatCountLabel(moved, "winner")} to entry`,
                         description: "Stop losses locked at entry price.",
                       });
                     }}
                   >
-                    BE All Winners
+                    Break-even winners
                   </Button>
-                  <Button
-                    variant="destructive"
-                    size="sm"
-                    onClick={() => {
-                      const closedCount = flattenAllPositions(active.id);
-                      toast({
-                        title: `Flattened ${closedCount} open position(s)`,
-                        description: `Account ${active.id} is now flat.`,
-                      });
-                    }}
-                  >
-                    Flatten All
-                  </Button>
+                  <AlertDialog>
+                    <AlertDialogTrigger asChild>
+                      <Button variant="destructive" size="sm" className="whitespace-nowrap">
+                        Flatten All ({openPositions.length})
+                      </Button>
+                    </AlertDialogTrigger>
+                    <AlertDialogContent>
+                      <AlertDialogHeader>
+                        <AlertDialogTitle>
+                          Close all {formatCountLabel(openPositions.length, "open position")}?
+                        </AlertDialogTitle>
+                        <AlertDialogDescription>
+                          This immediately closes every open trade on {active.id} at current market
+                          prices. Current floating P&amp;L is{" "}
+                          <strong className="font-mono tabular-nums text-foreground">
+                            {formatUsd(exposureMetrics.floatingPnl, true)}
+                          </strong>
+                          . This action cannot be undone.
+                        </AlertDialogDescription>
+                      </AlertDialogHeader>
+                      <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction
+                          className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                          onClick={() => {
+                            const closedCount = flattenAllPositions(active.id);
+                            toast({
+                              title: `Closed ${formatCountLabel(closedCount, "open position")}`,
+                              description: `Account ${active.id} is now flat.`,
+                            });
+                          }}
+                        >
+                          Close all positions
+                        </AlertDialogAction>
+                      </AlertDialogFooter>
+                    </AlertDialogContent>
+                  </AlertDialog>
                 </>
               ) : null}
               <Button
                 variant="outline"
                 size="sm"
+                className="whitespace-nowrap"
                 onClick={() => {
                   simulateMarketTick("random");
                   toast({
-                    title: "Market quotes stepped",
-                    description: "Open positions and equity marked to market.",
+                    title: "Quotes refreshed",
+                    description: "Open positions and equity updated to latest prices.",
                   });
                 }}
               >
                 <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
-                Step Quotes
+                Refresh quotes
               </Button>
-              <Button variant="outline" size="sm" asChild>
+              <Button variant="outline" size="sm" asChild className="whitespace-nowrap">
                 <Link href="/trading-positions">Manage All</Link>
               </Button>
             </div>
@@ -1191,9 +1277,9 @@ export function DashboardPage() {
                         </TableCell>
                         <TableCell className="text-right font-mono text-xs tabular-nums">
                           {!riskInfo?.hasSl ? (
-                            <Badge variant="destructive" className="text-[10px] font-semibold">
-                              No SL
-                            </Badge>
+                            <span className="font-sans text-[11px] font-semibold text-destructive">
+                              No stop-loss
+                            </span>
                           ) : (
                             <span className="text-muted-foreground">
                               {formatUsd(riskInfo.riskUsd)}
@@ -1215,11 +1301,12 @@ export function DashboardPage() {
                               <Button
                                 variant="ghost"
                                 size="sm"
+                                className="whitespace-nowrap"
                                 disabled={!canMoveBe}
                                 title={
                                   canMoveBe
-                                    ? `Move ${pos.symbol} SL to entry (${pos.openPrice})`
-                                    : "Position must be in profit to move SL to breakeven"
+                                    ? `Move ${pos.symbol} stop-loss to entry (${pos.openPrice})`
+                                    : "Position must be in profit to move stop-loss to entry"
                                 }
                                 aria-label={`Move ${pos.symbol} stop loss to breakeven`}
                                 onClick={() => {
@@ -1227,18 +1314,18 @@ export function DashboardPage() {
                                   const moved = movePositionToBreakeven(pos.id);
                                   if (moved) {
                                     toast({
-                                      title: `SL moved to breakeven (${moved.openPrice})`,
+                                      title: `Stop-loss moved to entry (${moved.openPrice})`,
                                       description: `${pos.symbol} risk protected at entry.`,
                                     });
                                   }
                                 }}
                               >
-                                BE
+                                To entry
                               </Button>
                             ) : (
-                              <Badge variant="secondary" className="text-[10px]">
-                                @BE
-                              </Badge>
+                              <span className="px-2 text-[11px] font-medium text-emerald-700 dark:text-emerald-400 whitespace-nowrap">
+                                At entry
+                              </span>
                             )}
                             {pos.lots >= 0.04 ? (
                               <Button
@@ -1375,7 +1462,7 @@ export function DashboardPage() {
                 {formatUsd(consistency.totalPositiveProfitUsd)}
               </div>
               <div className="text-[11px] text-muted-foreground">
-                Across {closedTrades.length} closed trades
+                Across {formatCountLabel(closedTrades.length, "closed trade")}
               </div>
             </div>
             <div>
@@ -1397,12 +1484,12 @@ export function DashboardPage() {
             </div>
             <div>
               <div className="text-muted-foreground">Avg R / Expectancy</div>
-              <div className="font-mono font-semibold text-foreground">
+              <div className="font-mono font-semibold tabular-nums text-foreground">
                 {perf.avgRMultiple >= 0 ? "+" : ""}
                 {perf.avgRMultiple}R · {formatUsd(perf.expectancyUsd, true)}
               </div>
               <div className="text-[11px] text-muted-foreground">
-                Win Rate {perf.winRatePct}% · PF {perf.profitFactor}
+                Win Rate {perf.winRatePct}% · Profit Factor {perf.profitFactor}
               </div>
             </div>
           </div>

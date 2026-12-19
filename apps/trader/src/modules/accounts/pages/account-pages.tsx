@@ -324,7 +324,7 @@ export function MyAccountsPage() {
               <SelectItem value="default">Sort: Default</SelectItem>
               <SelectItem value="equity_desc">Equity (High → Low)</SelectItem>
               <SelectItem value="return_desc">Return % (High → Low)</SelectItem>
-              <SelectItem value="risk_desc">Daily DD Used (Highest)</SelectItem>
+              <SelectItem value="risk_desc">Daily Loss Used (Highest)</SelectItem>
             </SelectContent>
           </Select>
 
@@ -380,7 +380,7 @@ export function MyAccountsPage() {
                   <TableHead>Phase / Specs</TableHead>
                   <TableHead className="text-right">Balance / Equity</TableHead>
                   <TableHead className="text-right">Target / Withdrawable</TableHead>
-                  <TableHead>Daily / Max DD</TableHead>
+                  <TableHead>Daily / Max Loss</TableHead>
                   <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
@@ -412,12 +412,9 @@ export function MyAccountsPage() {
                       <TableCell>
                         <div className="flex flex-wrap items-center gap-1.5">
                           <AccountPhaseBadge phase={acc.phase} />
-                          <Badge variant="outline" className="text-[10px]">
-                            1:{acc.leverage}
-                          </Badge>
-                          <Badge variant="outline" className="text-[10px]">
-                            {acc.trailingDrawdown ? "Trailing" : "Static"}
-                          </Badge>
+                          <span className="text-[11px] text-muted-foreground">
+                            1:{acc.leverage} · {acc.trailingDrawdown ? "Trailing" : "Static"}
+                          </span>
                         </div>
                       </TableCell>
                       <TableCell className="text-right font-mono text-xs tabular-nums">
@@ -510,9 +507,9 @@ export function MyAccountsPage() {
                     <div className="flex flex-wrap items-center gap-2">
                       <CardTitle className="text-base">{acc.label}</CardTitle>
                       {acc.id === active.id ? (
-                        <Badge variant="secondary" className="text-[10px]">
-                          Active Workspace
-                        </Badge>
+                        <span className="text-[11px] font-medium text-primary">
+                          · Active
+                        </span>
                       ) : null}
                     </div>
                     <CardDescription className="flex flex-wrap items-center gap-1.5 font-mono text-xs">
@@ -530,17 +527,17 @@ export function MyAccountsPage() {
                         <Copy className="h-3 w-3 text-muted-foreground" />
                       </button>
                     </CardDescription>
-                    <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                      <Badge variant="outline" className="text-[10px]">
-                        1:{acc.leverage} Leverage
-                      </Badge>
-                      <Badge variant="outline" className="text-[10px]">
-                        {acc.trailingDrawdown ? "Trailing HWM DD" : "Static Balance DD"}
-                      </Badge>
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 pt-0.5 text-[11px] text-muted-foreground">
+                      <span>1:{acc.leverage} leverage</span>
+                      <span aria-hidden="true" className="opacity-50">·</span>
+                      <span>{acc.trailingDrawdown ? "Trailing peak limit" : "Static balance limit"}</span>
                       {acc.phase === "funded" ? (
-                        <Badge variant="secondary" className="text-[10px]">
-                          {acc.profitSplitPct}% Split
-                        </Badge>
+                        <>
+                          <span aria-hidden="true" className="opacity-50">·</span>
+                          <span className="font-medium text-emerald-700 dark:text-emerald-400">
+                            {acc.profitSplitPct}% profit split
+                          </span>
+                        </>
                       ) : null}
                     </div>
                   </div>
@@ -591,18 +588,18 @@ export function MyAccountsPage() {
                     </div>
                   </div>
 
-                  {/* Both Daily DD % AND Max DD % bars */}
+                  {/* Daily and Max Loss usage bars */}
                   <div className="grid gap-3 sm:grid-cols-2">
                     <div className="space-y-1">
                       <div className="flex justify-between text-xs text-muted-foreground">
-                        <span>Daily DD Used ({acc.maxDailyLossPct}%)</span>
+                        <span>Daily Loss Used ({acc.maxDailyLossPct}%)</span>
                         <span className="font-mono tabular-nums">{dd.dailyUsedPct}%</span>
                       </div>
                       <Progress value={dd.dailyUsedPct} className="h-1.5" />
                     </div>
                     <div className="space-y-1">
                       <div className="flex justify-between text-xs text-muted-foreground">
-                        <span>Max DD Used ({acc.maxDrawdownPct}%)</span>
+                        <span>Max Drawdown Used ({acc.maxDrawdownPct}%)</span>
                         <span className="font-mono tabular-nums">{dd.maxUsedPct}%</span>
                       </div>
                       <Progress value={dd.maxUsedPct} className="h-1.5" />
@@ -898,7 +895,7 @@ export function AccountDetailPage() {
         <KpiMetricCard
           label="Live Equity"
           value={formatUsd(account.equity)}
-          hint={`HWM ${formatUsd(account.highWaterMarkEquity)}`}
+          hint={`Peak equity ${formatUsd(account.highWaterMarkEquity)}`}
           tone={equityTone}
         />
         <KpiMetricCard
@@ -918,14 +915,14 @@ export function AccountDetailPage() {
       {/* Inline Objectives & Consistency Summary */}
       <Card>
         <CardHeader className="pb-3">
-          <CardTitle className="text-base">Inline Objectives &amp; Consistency Summary</CardTitle>
-          <CardDescription>FTMO MetriX-style compliance overview for {account.id}</CardDescription>
+          <CardTitle className="text-base">Objectives &amp; Consistency Summary</CardTitle>
+          <CardDescription>Rule progress and consistency overview for {account.id}</CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5 text-xs">
           <div className="space-y-1.5 rounded-lg border p-3">
             <div className="flex justify-between">
-              <span className="text-muted-foreground">Daily DD ({account.maxDailyLossPct}%)</span>
-              <span className="font-mono font-semibold">{dd.dailyUsedPct}%</span>
+              <span className="text-muted-foreground">Daily Loss ({account.maxDailyLossPct}%)</span>
+              <span className="font-mono font-semibold tabular-nums">{dd.dailyUsedPct}%</span>
             </div>
             <Progress value={dd.dailyUsedPct} className="h-1.5" />
             <div className="text-[11px] text-muted-foreground">
@@ -934,12 +931,12 @@ export function AccountDetailPage() {
           </div>
           <div className="space-y-1.5 rounded-lg border p-3">
             <div className="flex justify-between">
-              <span className="text-muted-foreground">Max DD ({account.maxDrawdownPct}%)</span>
-              <span className="font-mono font-semibold">{dd.maxUsedPct}%</span>
+              <span className="text-muted-foreground">Max Drawdown ({account.maxDrawdownPct}%)</span>
+              <span className="font-mono font-semibold tabular-nums">{dd.maxUsedPct}%</span>
             </div>
             <Progress value={dd.maxUsedPct} className="h-1.5" />
             <div className="text-[11px] text-muted-foreground">
-              {account.trailingDrawdown ? "Trailing HWM" : "Static Balance"}
+              {account.trailingDrawdown ? "Trailing peak" : "Static balance"}
             </div>
           </div>
           <div className="space-y-1.5 rounded-lg border p-3">
@@ -1497,7 +1494,10 @@ export function ObjectivesPage() {
       note:
         active.tradingDaysCompleted >= active.minTradingDays
           ? "Minimum cadence met"
-          : `${Math.max(0, active.minTradingDays - active.tradingDaysCompleted)} day(s) remaining`,
+          : (() => {
+              const left = Math.max(0, active.minTradingDays - active.tradingDaysCompleted);
+              return `${left} ${left === 1 ? "day" : "days"} remaining`;
+            })(),
       barPct: Math.min(
         100,
         Math.max(0, Math.round((active.tradingDaysCompleted / Math.max(1, active.minTradingDays)) * 100)),
@@ -1545,7 +1545,7 @@ export function ObjectivesPage() {
           : `${openPositions.length - unprotectedOpenCount}/${openPositions.length} protected`,
       note:
         unprotectedOpenCount > 0
-          ? `${unprotectedOpenCount} open position(s) missing stop loss — attach SL immediately`
+          ? `${unprotectedOpenCount} open ${unprotectedOpenCount === 1 ? "position" : "positions"} missing a stop-loss — add protection now`
           : "All active positions carry protective stop losses",
       barPct:
         openPositions.length === 0
@@ -1573,8 +1573,8 @@ export function ObjectivesPage() {
   };
 
   const funnelSteps = [
-    { key: "phase_1", label: "Phase 1 Eval", sub: "8% Target · 5%/10% DD" },
-    { key: "phase_2", label: "Phase 2 Verification", sub: "5% Target · 5%/10% DD" },
+    { key: "phase_1", label: "Phase 1 Eval", sub: "8% Target · 5% daily / 10% max loss" },
+    { key: "phase_2", label: "Phase 2 Verification", sub: "5% Target · 5% daily / 10% max loss" },
     { key: "funded", label: "Funded Live", sub: `${active.profitSplitPct}% Split · Bi-Weekly` },
     { key: "scaled", label: "Scaled Elite", sub: "Up to $400K · 90% Split" },
   ];
@@ -1796,33 +1796,33 @@ export function ObjectivesPage() {
         </CardHeader>
         <CardContent className="grid gap-3 md:grid-cols-3 text-xs">
           <div className="rounded-lg border bg-muted/25 p-3 space-y-1">
-            <div className="font-semibold text-foreground">Daily Loss Floor Formula</div>
-            <div className="font-mono text-[11px] text-muted-foreground">
-              Daily Start ({formatUsd(active.dailyStartEquity)}) × (1 - {active.maxDailyLossPct}%)
+            <div className="font-semibold text-foreground">Daily Loss Floor</div>
+            <div className="font-mono text-[11px] tabular-nums text-muted-foreground">
+              Day start ({formatUsd(active.dailyStartEquity)}) × (1 − {active.maxDailyLossPct}%)
             </div>
-            <div className="font-mono text-sm font-semibold text-foreground">
+            <div className="font-mono text-sm font-semibold tabular-nums text-foreground">
               = {formatUsd(dd.dailyFloorEquity)}
             </div>
           </div>
           <div className="rounded-lg border bg-muted/25 p-3 space-y-1">
             <div className="font-semibold text-foreground">
-              {active.trailingDrawdown ? "Trailing HWM Max Floor" : "Static Max Loss Floor"}
+              {active.trailingDrawdown ? "Trailing Peak Max Floor" : "Static Max Loss Floor"}
             </div>
-            <div className="font-mono text-[11px] text-muted-foreground">
+            <div className="font-mono text-[11px] tabular-nums text-muted-foreground">
               {active.trailingDrawdown
-                ? `HWM (${formatUsd(active.highWaterMarkEquity)}) × (1 - ${active.maxDrawdownPct}%)`
-                : `Start (${formatUsd(active.startingBalance)}) × (1 - ${active.maxDrawdownPct}%)`}
+                ? `Peak equity (${formatUsd(active.highWaterMarkEquity)}) × (1 − ${active.maxDrawdownPct}%)`
+                : `Starting balance (${formatUsd(active.startingBalance)}) × (1 − ${active.maxDrawdownPct}%)`}
             </div>
-            <div className="font-mono text-sm font-semibold text-foreground">
+            <div className="font-mono text-sm font-semibold tabular-nums text-foreground">
               = {formatUsd(dd.maxFloorEquity)}
             </div>
           </div>
           <div className="rounded-lg border bg-muted/25 p-3 space-y-1">
-            <div className="font-semibold text-foreground">Binding Effective Floor Today</div>
-            <div className="font-mono text-[11px] text-muted-foreground">
-              max(Daily Floor, Max DD Floor)
+            <div className="font-semibold text-foreground">Active Stop-Out Floor Today</div>
+            <div className="text-[11px] text-muted-foreground">
+              Higher of daily floor or max loss floor
             </div>
-            <div className="font-mono text-sm font-semibold text-amber-700 dark:text-amber-400">
+            <div className="font-mono text-sm font-semibold tabular-nums text-amber-700 dark:text-amber-400">
               = {formatUsd(Math.max(dd.dailyFloorEquity, dd.maxFloorEquity))}
             </div>
           </div>
@@ -1872,7 +1872,7 @@ export function RulesPage() {
       status: "Active",
     },
     {
-      title: `${active.trailingDrawdown ? "Trailing HWM" : "Static Balance"} Max Drawdown (${active.maxDrawdownPct}%)`,
+      title: `${active.trailingDrawdown ? "Trailing Peak" : "Static Balance"} Max Drawdown (${active.maxDrawdownPct}%)`,
       category: "Drawdown",
       detail: active.trailingDrawdown
         ? "Trailing drawdown tracks your highest recorded equity peak and locks at starting balance once you pass +max drawdown."
@@ -2007,8 +2007,9 @@ export function RulesPage() {
 
           {newerRuleVersions.length > 0 ? (
             <div className="rounded-lg border border-amber-500/30 bg-amber-500/[0.06] p-3 text-amber-800 dark:text-amber-300">
-              {newerRuleVersions.length} newer rule version(s) have been published since your
-              signup — informational only. Your account remains grandfathered under Rules v
+              {newerRuleVersions.length} newer rule{" "}
+              {newerRuleVersions.length === 1 ? "version has" : "versions have"} been published since
+              your signup — informational only. Your account stays under Rules v
               {rulesState.pinnedVersion}.
             </div>
           ) : null}
@@ -2074,7 +2075,7 @@ export function RulesPage() {
                 <TableRow>
                   <TableCell className="font-medium text-muted-foreground">Drawdown Model</TableCell>
                   <TableCell className="text-right font-mono font-semibold">
-                    {active.trailingDrawdown ? "Trailing HWM" : "Static Balance"} (
+                    {active.trailingDrawdown ? "Trailing Peak" : "Static Balance"} (
                     {active.maxDailyLossPct}% / {active.maxDrawdownPct}%)
                   </TableCell>
                 </TableRow>
@@ -2138,7 +2139,7 @@ export function RulesPage() {
             <div className="rounded-lg border bg-muted/30 p-3 space-y-1.5">
               <div className="flex justify-between">
                 <span className="text-muted-foreground">
-                  {active.trailingDrawdown ? "High-Water Mark Anchor" : "Starting Capital Anchor"}
+                  {active.trailingDrawdown ? "Highest Equity Peak" : "Starting Balance"}
                 </span>
                 <span className="font-mono font-semibold">
                   {formatUsd(
@@ -2206,9 +2207,7 @@ export function RulesPage() {
                   <Scale className="h-4 w-4 text-primary shrink-0" />
                   {r.title}
                 </CardTitle>
-                <Badge variant="outline" className="text-[10px]">
-                  {r.category}
-                </Badge>
+                <p className="text-[11px] font-medium text-muted-foreground">{r.category}</p>
               </div>
               <span className="shrink-0 whitespace-nowrap text-xs font-semibold text-primary">
                 {r.status}
@@ -2395,7 +2394,7 @@ export function ScalingTrackerPage() {
           <CardTitle className="text-base">Progression Roadmap — {targetAccount.id}</CardTitle>
           <CardDescription>
             {scaling.nextTier
-              ? `Complete +${scaling.returnGapPct}% more cumulative profit and ${scaling.payoutsGap} additional payout(s) to unlock ${scaling.nextTier.name}.`
+              ? `Complete +${scaling.returnGapPct}% more cumulative profit and ${scaling.payoutsGap} additional ${scaling.payoutsGap === 1 ? "payout" : "payouts"} to unlock ${scaling.nextTier.name}.`
               : "You have unlocked the highest scaling tier."}
           </CardDescription>
         </CardHeader>
@@ -2492,7 +2491,7 @@ export function ScalingTrackerPage() {
                   <TableHead>Tier</TableHead>
                   <TableHead className="text-right">Capital</TableHead>
                   <TableHead className="text-right">Daily Loss $</TableHead>
-                  <TableHead className="text-right">Max DD $</TableHead>
+                  <TableHead className="text-right">Max Loss $</TableHead>
                   <TableHead className="text-right">Split / Cycle</TableHead>
                 </TableRow>
               </TableHeader>

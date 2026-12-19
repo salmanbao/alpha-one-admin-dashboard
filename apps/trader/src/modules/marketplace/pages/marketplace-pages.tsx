@@ -716,22 +716,22 @@ export function ChallengeDetailPage() {
             <div className="rounded-lg border border-border/80 bg-muted/35 p-3 font-mono text-[11px] text-foreground">
               {plan.trailingDrawdown ? (
                 <>
-                  <div>Max DD Floor = min(StartingBalance, EOD_HWM × {(1 - plan.maxDrawdownPct / 100).toFixed(2)})</div>
+                  <div>Max Loss Floor = lower of Starting Balance or Peak End-of-Day Equity × {(1 - plan.maxDrawdownPct / 100).toFixed(2)}</div>
                   <div className="mt-1 text-muted-foreground">
-                    Initial Floor: {formatUsd(ddFloorUsd)} · Locks permanently at {formatUsd(plan.accountSizeUsd)} once +{plan.maxDrawdownPct}% closed.
+                    Initial floor: {formatUsd(ddFloorUsd)} · Locks at {formatUsd(plan.accountSizeUsd)} once you reach +{plan.maxDrawdownPct}% closed profit.
                   </div>
                 </>
               ) : (
                 <>
-                  <div>Max DD Floor = StartingBalance × {(1 - plan.maxDrawdownPct / 100).toFixed(2)} = {formatUsd(ddFloorUsd)}</div>
+                  <div>Max Loss Floor = Starting Balance × {(1 - plan.maxDrawdownPct / 100).toFixed(2)} = {formatUsd(ddFloorUsd)}</div>
                   <div className="mt-1 text-muted-foreground">
-                    Static Balance floor never trails upward — profits expand your total drawdown cushion dollar-for-dollar.
+                    Fixed static floor never trails upward — profits increase your total loss cushion dollar-for-dollar.
                   </div>
                 </>
               )}
             </div>
             <div className="rounded-lg border border-border/80 bg-muted/35 p-3 font-mono text-[11px] text-foreground">
-              <div>Daily Loss Floor = max(StartOfDayBalance, StartOfDayEquity) × {(1 - plan.maxDailyLossPct / 100).toFixed(2)}</div>
+              <div>Daily Loss Floor = higher of Day-Start Balance or Equity × {(1 - plan.maxDailyLossPct / 100).toFixed(2)}</div>
               <div className="mt-1 text-muted-foreground">
                 Resets daily at 22:00 UTC (00:00 Server Time). Includes unrealized floating PnL, swaps, and commissions.
               </div>
@@ -928,8 +928,8 @@ export function ChallengeComparisonPage() {
                 <TableHead>Program</TableHead>
                 <TableHead>Capital</TableHead>
                 <TableHead>Target</TableHead>
-                <TableHead>Daily / Max DD</TableHead>
-                <TableHead>DD Type</TableHead>
+                <TableHead>Daily / Max Loss</TableHead>
+                <TableHead>Drawdown Type</TableHead>
                 <TableHead>Leverage</TableHead>
                 <TableHead>Min Days</TableHead>
                 <TableHead>Payout Cadence</TableHead>
@@ -1045,7 +1045,7 @@ export function ChallengeComparisonPage() {
                     </div>
                   </div>
                   <div className="rounded-md bg-muted/40 p-2">
-                    <div className="text-[10px] text-muted-foreground">DD Type</div>
+                    <div className="text-[11px] text-muted-foreground">Drawdown Type</div>
                     <div className="font-mono font-semibold">
                       {p.maxDailyLossPct}% / {p.maxDrawdownPct}%{" "}
                       {p.trailingDrawdown ? "Trailing" : "Static"}
@@ -3107,7 +3107,10 @@ export function PurchaseHistoryPage() {
         <KpiMetricCard
           label="Total Settled Billing"
           value={formatUsd(totalSpent)}
-          hint={`${store.purchases.filter((p) => p.status === "completed").length} completed order(s)`}
+          hint={(() => {
+            const count = store.purchases.filter((p) => p.status === "completed").length;
+            return `${count} completed ${count === 1 ? "order" : "orders"}`;
+          })()}
           icon={<Wallet className="h-4 w-4" />}
         />
         <KpiMetricCard

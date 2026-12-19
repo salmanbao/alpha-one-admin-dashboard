@@ -177,7 +177,7 @@ export function EmbeddedKycEsignModal({
     },
     {
       id: "ekyc-poa",
-      label: "Proof of Address (<=90d)",
+      label: "Proof of Address (last 90 days)",
       file: poaDoc,
       setter: setPoaDoc,
       sample: "utility-bill-poa.pdf",

@@ -238,7 +238,7 @@ export function TerminalWatchlistPanel({
                           </span>
                           {posCount > 0 ? (
                             <span
-                              title={`${posCount} open position(s)`}
+                              title={`${posCount} open ${posCount === 1 ? "position" : "positions"}`}
                               className="inline-flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-sky-600 px-1 font-mono text-[8.5px] font-bold text-white"
                             >
                               {posCount}

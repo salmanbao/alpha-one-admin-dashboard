@@ -271,7 +271,7 @@ function MonteCarloFanChart({
           </span>
           <span className="inline-flex items-center gap-1 text-destructive">
             <span className="h-0.5 w-3 border-t border-dashed border-destructive" />
-            Max DD ({formatUsd(floorEquity)})
+            Max loss floor ({formatUsd(floorEquity)})
           </span>
         </div>
       </div>
@@ -535,30 +535,30 @@ export function TradingSimulatorPage() {
           icon={<Target className="h-4 w-4" />}
         />
         <KpiMetricCard
-          label="Daily-DD Breach %"
+          label="Daily Loss Breach Risk"
           value={`${mc.dailyBreachPct}%`}
-          hint={`${mc.maxLossStreakDaily} losses hits ${active.maxDailyLossPct}% daily`}
+          hint={`${mc.maxLossStreakDaily} losses in a row hits ${active.maxDailyLossPct}% daily`}
           tone={mc.dailyBreachPct >= 25 ? "danger" : mc.dailyBreachPct >= 10 ? "warning" : "positive"}
           icon={<ShieldAlert className="h-4 w-4" />}
         />
         <KpiMetricCard
-          label="Max-DD Breach %"
+          label="Max Drawdown Breach Risk"
           value={`${mc.maxDdBreachPct}%`}
-          hint={`${useTrailingDd ? "Trailing HWM" : "Static"} ${active.maxDrawdownPct}% limit`}
+          hint={`${useTrailingDd ? "Trailing peak" : "Static"} ${active.maxDrawdownPct}% limit`}
           tone={mc.maxDdBreachPct >= 20 ? "danger" : mc.maxDdBreachPct >= 8 ? "warning" : "positive"}
           icon={<ShieldAlert className="h-4 w-4" />}
         />
         <KpiMetricCard
-          label="Risk of Ruin %"
+          label="Risk of Breach"
           value={`${mc.riskOfRuinPct}%`}
-          hint={`Expectancy ${mc.expectancyR >= 0 ? "+" : ""}${mc.expectancyR}R / trade`}
+          hint={`Avg outcome ${mc.expectancyR >= 0 ? "+" : ""}${mc.expectancyR}R per trade`}
           tone={mc.riskOfRuinPct >= 30 ? "danger" : mc.riskOfRuinPct >= 15 ? "warning" : "positive"}
           icon={<TrendingUp className="h-4 w-4" />}
         />
         <KpiMetricCard
           label="Median Days to Pass"
           value={mc.medianDaysToPass !== null ? `${mc.medianDaysToPass}d` : "—"}
-          hint={`At ${tradesPerDay} trade(s)/day cadence`}
+          hint={`At ${tradesPerDay} ${Number(tradesPerDay) === 1 ? "trade" : "trades"} per day`}
           tone={mc.medianDaysToPass !== null ? "positive" : "warning"}
           icon={<Sparkles className="h-4 w-4" />}
         />
@@ -637,9 +637,9 @@ export function TradingSimulatorPage() {
 
             <div className="flex items-center justify-between rounded-lg border p-3 text-xs">
               <div>
-                <div className="font-medium text-foreground">Trailing HWM Drawdown</div>
+                <div className="font-medium text-foreground">Trailing Peak Drawdown</div>
                 <div className="text-[11px] text-muted-foreground">
-                  {useTrailingDd ? "Active (1-Step / Express model)" : "Off (Static balance DD)"}
+                  {useTrailingDd ? "On (follows your highest equity)" : "Off (fixed static floor)"}
                 </div>
               </div>
               <Switch

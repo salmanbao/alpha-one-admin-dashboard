@@ -220,7 +220,7 @@ export function PromoWalletPage() {
         <KpiMetricCard
           label="Active Promo Codes"
           value={String(sharedCoupons.filter((c) => c.active).length)}
-          hint={`${personalCodes.size} personal loyalty voucher(s) synced`}
+          hint={`${personalCodes.size} personal loyalty ${personalCodes.size === 1 ? "voucher" : "vouchers"} synced`}
           icon={<Ticket className="h-4 w-4" />}
         />
         <KpiMetricCard

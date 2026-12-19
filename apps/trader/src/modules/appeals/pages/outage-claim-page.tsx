@@ -210,9 +210,9 @@ export function OutageClaimPage() {
     e.preventDefault();
     if (validSelectedTradeIds.length === 0 && !generalDisconnectClaim) {
       toast({
-        title: "Select affected trade(s) or confirm general disconnect",
+        title: "Select affected trades or confirm general disconnect",
         description:
-          "Explicitly check at least one trade in the incident window, or check the general disconnect option.",
+          "Check at least one trade in the incident window, or check the general disconnect option.",
         variant: "destructive",
       });
       return;
@@ -256,7 +256,7 @@ export function OutageClaimPage() {
     setReason("");
     toast({
       title: `Claim ${appeal.id} Submitted`,
-      description: `Routed to Prop Risk Appeals Queue (${validSelectedTradeIds.length} ticket(s) attached).`,
+      description: `Sent to Risk Appeals review (${validSelectedTradeIds.length} ${validSelectedTradeIds.length === 1 ? "ticket" : "tickets"} attached).`,
     });
   };
 
@@ -447,7 +447,7 @@ export function OutageClaimPage() {
                         Reinstate Breached Account
                       </SelectItem>
                       <SelectItem value="Reset Daily Drawdown HWM">
-                        Reset Daily Drawdown HWM
+                        Reset Daily Drawdown Peak
                       </SelectItem>
                       <SelectItem value="Cancel Bad-Tick Fill">Cancel Bad-Tick Fill</SelectItem>
                     </SelectContent>
@@ -663,12 +663,16 @@ export function OutageClaimPage() {
                       </span>
                       {appealStatusBadge(a.status)}
                     </div>
-                    <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
-                      <Badge variant="outline" className="text-[10px]">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-muted-foreground">
+                      <span className="font-medium text-foreground">
                         {a.kind === "outage-claim" ? "Outage Claim" : "Breach Dispute"}
-                      </Badge>
-                      <span>{a.affectedTradeIds.length} trade(s)</span>
-                      <span>· {a.submittedAt.slice(0, 10)}</span>
+                      </span>
+                      <span aria-hidden="true" className="opacity-50">·</span>
+                      <span>
+                        {a.affectedTradeIds.length} {a.affectedTradeIds.length === 1 ? "trade" : "trades"}
+                      </span>
+                      <span aria-hidden="true" className="opacity-50">·</span>
+                      <span>{a.submittedAt.slice(0, 10)}</span>
                     </div>
                     <p className="text-muted-foreground">{a.reason}</p>
                     {a.decisionNote ? (

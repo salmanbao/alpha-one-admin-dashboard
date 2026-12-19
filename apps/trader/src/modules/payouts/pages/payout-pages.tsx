@@ -35,6 +35,17 @@ import {
   readRiseTreasuryState,
   subscribeRiseTreasury,
 } from "@pfaas/platform-core";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -45,6 +56,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
+import { formatCountLabel } from "@/components/shell/header-helpers";
 import {
   Dialog,
   DialogContent,
@@ -218,20 +230,20 @@ export function PayoutEligibilityPage() {
       label: "Verified Withdrawal Destination",
       ok: hasVerifiedMethod,
       detail: hasVerifiedMethod
-        ? `${store.withdrawalMethods.filter((m) => m.verified).length} verified rail(s) on file`
-        : "Add & verify a payout rail",
+        ? `${formatCountLabel(store.withdrawalMethods.filter((m) => m.verified).length, "verified method")} on file`
+        : "Add & verify a payout method",
       actionHref: !hasVerifiedMethod ? "/withdrawal-methods" : undefined,
-      actionLabel: "Add Rail",
+      actionLabel: "Add Method",
       hardGate: true,
     },
     {
       label: "Minimum & Profitable Trading Days",
       ok: acc.tradingDaysCompleted >= acc.minTradingDays,
-      detail: `${acc.tradingDaysCompleted}/${acc.minTradingDays} total days · ${effectiveProfitableDays} profitable day(s)`,
+      detail: `${acc.tradingDaysCompleted}/${acc.minTradingDays} total days · ${formatCountLabel(effectiveProfitableDays, "profitable day")}`,
       hardGate: true,
     },
     {
-      label: "Positive Realized Profit Buffer (>= $100)",
+      label: "Minimum Realized Profit ($100+)",
       ok: availableProfit >= 100,
       detail: formatUsd(availableProfit),
       hardGate: true,
@@ -240,16 +252,16 @@ export function PayoutEligibilityPage() {
       label: `Consistency Rule (${consistencyPolicy.label})`,
       ok: consistencyPassed,
       detail: !consistencyPolicy.applicable
-        ? "N/A — Unrestricted on 2-Step plans"
+        ? "Not required on 2-Step plans"
         : consistencyPassed
-          ? `${consistency.bestDaySharePct}% best-day share (<= ${consistencyPolicy.capPct}%)`
-          : `${consistency.bestDaySharePct}% best-day share · Need +${formatUsd(consistency.additionalProfitNeededUsd)} additional profit`,
+          ? `${consistency.bestDaySharePct}% best-day share (${consistencyPolicy.capPct}% max)`
+          : `${consistency.bestDaySharePct}% best-day share · Need +${formatUsd(consistency.additionalProfitNeededUsd)} more profit`,
       hardGate: true,
     },
     {
-      label: "Flat / Zero Open Positions",
+      label: "No Open Positions",
       ok: openPosCount === 0,
-      detail: `${openPosCount} open position(s)`,
+      detail: formatCountLabel(openPosCount, "open position"),
       hardGate: true,
     },
   ];
@@ -259,7 +271,7 @@ export function PayoutEligibilityPage() {
   const handleFlatten = () => {
     const count = closeAllAccountPositions(acc.id);
     toast({
-      title: `Closed ${count} position(s) on ${acc.id}`,
+      title: `Closed ${formatCountLabel(count, "open position")} on ${acc.id}`,
       description: "Account is now flat and ready for payout submission.",
     });
   };
@@ -345,16 +357,37 @@ export function PayoutEligibilityPage() {
               <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
               <div>
                 <div className="font-semibold text-foreground">
-                  {openPosCount} Open Position(s) Detected on {acc.id}
+                  {formatCountLabel(openPosCount, "open position")} on {acc.id}
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  Prop payout compliance requires all positions to be closed before submitting a profit split withdrawal.
+                  All open positions must be closed before submitting a payout request.
                 </p>
               </div>
             </div>
-            <Button size="sm" variant="outline" onClick={handleFlatten}>
-              Close Open Positions &amp; Unlock
-            </Button>
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button size="sm" variant="outline" className="shrink-0 whitespace-nowrap">
+                  Close open positions
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>
+                    Close {formatCountLabel(openPosCount, "open position")} on {acc.id}?
+                  </AlertDialogTitle>
+                  <AlertDialogDescription>
+                    This immediately closes every open trade on {acc.id} at current market prices so
+                    your account is flat for payout review. This action cannot be undone.
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+                  <AlertDialogAction onClick={handleFlatten}>
+                    Close all positions
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
           </CardContent>
         </Card>
       ) : null}
@@ -516,7 +549,7 @@ export function PayoutRequestPage() {
       setAmount(String(expectedAvail));
     }
     toast({
-      title: `Closed ${closedCount} open position(s)`,
+      title: `Closed ${formatCountLabel(closedCount, "open position")}`,
       description: `${account.id} is now flat with ${formatUsd(expectedAvail)} realized profit unlocked.`,
     });
   };
@@ -639,7 +672,7 @@ export function PayoutRequestPage() {
     <div className="space-y-6">
       <PageHeader
         title="Request Profit Split Payout"
-        description="Configure profit cushion retention, 1st-payout fee refund, settlement rail, and 2FA release authorization."
+        description="Choose how much profit to withdraw, pick a verified payout method, and confirm with 2FA."
         actions={
           <Button variant="outline" size="sm" asChild>
             <Link href="/withdrawal-methods">Manage Withdrawal Methods</Link>
@@ -689,21 +722,42 @@ export function PayoutRequestPage() {
                     <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
                     <div className="min-w-0">
                       <div className="font-semibold text-foreground">
-                        Flatten {openPosCount} Open Position(s) Before Requesting
+                        Close {formatCountLabel(openPosCount, "open position")} before requesting a payout
                       </div>
                       <p className="text-xs text-muted-foreground">
                         Close active trades on {account.id} to lock realized profit ({formatUsd(availableProfit)} available).
                       </p>
                     </div>
                   </div>
-                  <Button
-                    type="button"
-                    size="sm"
-                    className="w-full shrink-0 sm:w-auto"
-                    onClick={handleFlattenPositions}
-                  >
-                    Close Open Positions &amp; Unlock
-                  </Button>
+                  <AlertDialog>
+                    <AlertDialogTrigger asChild>
+                      <Button
+                        type="button"
+                        size="sm"
+                        className="w-full shrink-0 whitespace-nowrap sm:w-auto"
+                      >
+                        Close open positions
+                      </Button>
+                    </AlertDialogTrigger>
+                    <AlertDialogContent>
+                      <AlertDialogHeader>
+                        <AlertDialogTitle>
+                          Close {formatCountLabel(openPosCount, "open position")} on {account.id}?
+                        </AlertDialogTitle>
+                        <AlertDialogDescription>
+                          This immediately closes every active trade on {account.id} at current
+                          market prices so you can submit your payout request. This action cannot be
+                          undone.
+                        </AlertDialogDescription>
+                      </AlertDialogHeader>
+                      <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction onClick={handleFlattenPositions}>
+                          Close all positions
+                        </AlertDialogAction>
+                      </AlertDialogFooter>
+                    </AlertDialogContent>
+                  </AlertDialog>
                 </CardContent>
               </Card>
             ) : null}
@@ -886,7 +940,7 @@ export function PayoutRequestPage() {
                           Low Post-Payout Buffer ({remainingCushionPct}% remaining)
                         </strong>
                         {account.trailingDrawdown
-                          ? " — WARNING: On EOD Trailing DD accounts, leaving less than 2% cushion exposes your account to immediate stop-out once your trailing floor locks at starting balance."
+                          ? " — On trailing drawdown accounts, leaving less than a 2% cushion exposes your account to immediate breach once your trailing floor locks at starting balance."
                           : " — Leaving at least a 2% cushion protects your starting balance from normal intraday volatility."}
                       </div>
                     </div>
@@ -1042,7 +1096,7 @@ export function PayoutRequestPage() {
                   </span>
                 </div>
                 <div className="flex justify-between text-muted-foreground">
-                  <span>Post-Payout DD Headroom</span>
+                  <span>Drawdown cushion after payout</span>
                   <span
                     className={`font-mono font-semibold tabular-nums ${
                       lowCushionWarning
@@ -1245,7 +1299,7 @@ export function PayoutHistoryPage() {
         <KpiMetricCard
           label="Total Settled Net"
           value={formatUsd(totalSettled)}
-          hint={`${paidPayouts.length} paid settlement(s)`}
+          hint={`${formatCountLabel(paidPayouts.length, "paid payout")}`}
           tone="positive"
           icon={<Landmark className="h-4 w-4" />}
         />
@@ -1264,7 +1318,7 @@ export function PayoutHistoryPage() {
           value={avgSlaLabel}
           hint={
             slaSamplesHrs.length > 0
-              ? `Measured across ${slaSamplesHrs.length} settled payout(s)`
+              ? `Measured across ${formatCountLabel(slaSamplesHrs.length, "settled payout")}`
               : "24-hour payout guarantee"
           }
         />
@@ -1307,7 +1361,7 @@ export function PayoutHistoryPage() {
               <Input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search ID, rail, or ref..."
+                placeholder="Search ID, method, or reference..."
                 className="h-9 pl-8 text-xs"
               />
             </div>

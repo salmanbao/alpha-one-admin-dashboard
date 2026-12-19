@@ -137,3 +137,81 @@ test("resolveLatestTradeMonth finds the latest closed trade date dynamically", (
     latestDayKey: null,
   });
 });
+
+test("buildDashboardNextStepSummary produces clear guidance for breached, funded, eval, and competition accounts", async () => {
+  const { buildDashboardNextStepSummary } = await import("./trader-flow-helpers");
+
+  const breached = buildDashboardNextStepSummary({
+    accountId: "ACC-61020",
+    phase: "breached",
+    status: "breached",
+    profitTargetUsd: 0,
+    remainingProfitUsd: 0,
+    tradingDaysRemaining: 0,
+    promotionEligible: false,
+    withdrawableNetUsd: 0,
+    payoutBlockers: [],
+  });
+  assert.equal(breached.tone, "danger");
+  assert.equal(breached.actionHref, "/account-breach");
+
+  const fundedReady = buildDashboardNextStepSummary({
+    accountId: "ACC-90210",
+    phase: "funded",
+    status: "active",
+    profitTargetUsd: 0,
+    remainingProfitUsd: 0,
+    tradingDaysRemaining: 0,
+    promotionEligible: false,
+    withdrawableNetUsd: 4800,
+    payoutBlockers: [],
+  });
+  assert.equal(fundedReady.tone, "positive");
+  assert.equal(fundedReady.label, "Ready for payout");
+  assert.match(fundedReady.detail, /\$4,800\.00/);
+
+  const fundedBlocked = buildDashboardNextStepSummary({
+    accountId: "ACC-90210",
+    phase: "funded",
+    status: "active",
+    profitTargetUsd: 0,
+    remainingProfitUsd: 0,
+    tradingDaysRemaining: 0,
+    promotionEligible: false,
+    withdrawableNetUsd: 1200,
+    payoutBlockers: ["Close 2 open positions"],
+  });
+  assert.equal(fundedBlocked.label, "1 step before payout");
+  assert.equal(fundedBlocked.actionHref, "/payout-eligibility");
+
+  const evalInProgress = buildDashboardNextStepSummary({
+    accountId: "ACC-77105",
+    phase: "phase_1",
+    status: "active",
+    profitTargetUsd: 8000,
+    remainingProfitUsd: 2450,
+    tradingDaysRemaining: 1,
+    promotionEligible: false,
+    withdrawableNetUsd: 0,
+    payoutBlockers: [],
+  });
+  assert.equal(evalInProgress.label, "Phase 1 in progress");
+  assert.match(evalInProgress.detail, /\$2,450\.00 more profit and 1 more trading day/);
+
+  const competition = buildDashboardNextStepSummary({
+    accountId: "ACC-COMP",
+    phase: "competition",
+    status: "active",
+    profitTargetUsd: 0,
+    remainingProfitUsd: 0,
+    tradingDaysRemaining: 0,
+    promotionEligible: false,
+    withdrawableNetUsd: 0,
+    payoutBlockers: [],
+    competitionRank: 8,
+    prizeSpotsPaid: 25,
+  });
+  assert.equal(competition.tone, "positive");
+  assert.match(competition.detail, /#8/);
+});
+

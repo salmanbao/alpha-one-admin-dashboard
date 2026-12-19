@@ -958,7 +958,7 @@ export function AccountStatementPage() {
                 tone: "neutral",
               },
               {
-                label: "Total Volume & Max DD",
+                label: "Total Volume & Max Drawdown",
                 value: `${stats.totalLots.toFixed(2)} lots · ${formatUsd(stats.maxDdUsd)} (${stats.maxDdPct.toFixed(2)}%)`,
                 tone: "neutral",
               },
@@ -1000,7 +1000,7 @@ export function AccountStatementPage() {
               Closed Execution Ledger — {selectedAccount.id} ({selectedAccount.label})
             </CardTitle>
             <CardDescription className="text-xs">
-              Ticket-level execution audit with commissions, overnight swaps, and realized R-multiples.
+              Trade-by-trade history with commissions, overnight swaps, and risk-reward ratios.
             </CardDescription>
           </div>
           <div className="flex shrink-0 flex-col gap-2 sm:flex-row sm:items-center print:hidden">
@@ -2062,13 +2062,13 @@ export function TaxDocumentsPage() {
         <KpiMetricCard
           label={`${taxYear} Settled Contractor Payouts`}
           value={formatUsd(ytdPayoutsUsd)}
-          hint={`${yearPayouts.length} paid 1099-NEC disbursement(s)`}
+          hint={`${yearPayouts.length} paid 1099-NEC ${yearPayouts.length === 1 ? "payout" : "payouts"}`}
           tone="positive"
         />
         <KpiMetricCard
           label={`${taxYear} Deductible Challenge & Reset Fees`}
           value={formatUsd(ytdDeductibleFeesUsd)}
-          hint={`${yearPurchases.length} completed order(s) (business expense)`}
+          hint={`${yearPurchases.length} completed ${yearPurchases.length === 1 ? "order" : "orders"} (business expense)`}
         />
         <KpiMetricCard
           label={`${taxYear} Net Contractor Position`}

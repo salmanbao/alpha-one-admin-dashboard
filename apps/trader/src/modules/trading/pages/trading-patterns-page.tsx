@@ -498,7 +498,7 @@ export function TradingPatternsPage() {
               hint={
                 patterns.disciplineImpact.brokenTrades > 0
                   ? `Followed plan beats off-plan by ${formatUsd(patterns.disciplineImpact.planEdgeDeltaUsd, true)}/trade`
-                  : `${patterns.disciplineImpact.followedTrades} journaled plan trade(s)`
+                  : `${patterns.disciplineImpact.followedTrades} journaled plan ${patterns.disciplineImpact.followedTrades === 1 ? "trade" : "trades"}`
               }
               tone={patterns.disciplineImpact.planEdgeDeltaUsd >= 0 ? "positive" : "warning"}
               icon={<ListChecks className="h-4 w-4" />}
@@ -871,11 +871,11 @@ export function TradingPatternsPage() {
                   <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3">
                     <div className="font-medium text-foreground">
                       Primary Scale Candidate: {patterns.topSetup.setupTag}
-                      {patterns.topSetup.trades < 5 ? " (Low Sample — Validate to n≥5)" : ""}
+                      {patterns.topSetup.trades < 5 ? " (Early sample — log at least 5 trades)" : ""}
                     </div>
                     <p className="mt-1 text-xs text-muted-foreground">
                       Generated {formatUsd(patterns.topSetup.netPnlUsd, true)} across{" "}
-                      {patterns.topSetup.trades} execution(s) with{" "}
+                      {patterns.topSetup.trades} {patterns.topSetup.trades === 1 ? "trade" : "trades"} with{" "}
                       {patterns.topSetup.winRatePct}% win rate and average hold{" "}
                       {patterns.topSetup.avgDurationMins}m.
                     </p>

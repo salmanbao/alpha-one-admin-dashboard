@@ -3471,7 +3471,7 @@ export function cancelAllPendingOrders(accountId: string): number {
   const logEntry = createExecutionLogEntry({
     accountId,
     category: "order",
-    message: `Cancelled all ${count} working pending order(s) on ${accountId}`,
+    message: `Cancelled all ${count} working pending ${count === 1 ? "order" : "orders"} on ${accountId}`,
     latencyMs: 11,
   });
   writeState({
@@ -4264,7 +4264,7 @@ export function requestTraderPayout(input: {
   if (openPos.length > 0) {
     return {
       ok: false,
-      message: `Close all ${openPos.length} open position(s) on ${acc.id} before submitting a payout request.`,
+      message: `Close all ${openPos.length} open ${openPos.length === 1 ? "position" : "positions"} on ${acc.id} before submitting a payout request.`,
     };
   }
   if (!method) {
@@ -4610,7 +4610,7 @@ export function claimScalingUpgrade(
   if (openPos.length > 0) {
     return {
       ok: false,
-      message: `Close all ${openPos.length} open position(s) on ${acc.id} before applying a scaling upgrade.`,
+      message: `Close all ${openPos.length} open ${openPos.length === 1 ? "position" : "positions"} on ${acc.id} before applying a scaling upgrade.`,
     };
   }
   const baseCap = acc.baseCapitalUsd ?? acc.startingBalance;
@@ -4627,7 +4627,7 @@ export function claimScalingUpgrade(
     return {
       ok: false,
       message: milestone.nextTier
-        ? `Complete +${milestone.returnGapPct}% more cumulative profit and ${milestone.payoutsGap} more payout(s) to unlock ${milestone.nextTier.name}.`
+        ? `Complete +${milestone.returnGapPct}% more cumulative profit and ${milestone.payoutsGap} more ${milestone.payoutsGap === 1 ? "payout" : "payouts"} to unlock ${milestone.nextTier.name}.`
         : "This account is already at the highest eligible scaling tier.",
     };
   }
@@ -5595,7 +5595,7 @@ export function submitBreachOrOutageAppeal(input: {
       appeal.kind === "outage-claim"
         ? `Outage Claim Filed: ${appeal.id} (${appeal.accountId})`
         : `Breach Appeal Filed: ${appeal.id} (${appeal.accountId})`,
-    detail: `${s.profile.fullName} submitted ${appeal.kind} covering ${appeal.affectedTradeIds.length} trade(s): ${appeal.reason.slice(0, 140)}`,
+    detail: `${s.profile.fullName} submitted ${appeal.kind} covering ${appeal.affectedTradeIds.length} ${appeal.affectedTradeIds.length === 1 ? "trade" : "trades"}: ${appeal.reason.slice(0, 140)}`,
     severity: "warning",
     targetView: "appeals-queue",
   });

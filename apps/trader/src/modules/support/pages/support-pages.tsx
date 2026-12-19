@@ -1331,20 +1331,20 @@ export function RiskConsultationPage() {
               </div>
             </div>
             <div className="rounded-lg border bg-muted/20 p-2.5">
-              <div className="text-muted-foreground">Daily DD Used</div>
-              <div className="mt-0.5 font-mono font-semibold text-foreground">
+              <div className="text-muted-foreground">Daily Loss Used</div>
+              <div className="mt-0.5 font-mono font-semibold tabular-nums text-foreground">
                 {dailyDdUsedPct}% / {active.maxDailyLossPct}%
               </div>
             </div>
             <div className="rounded-lg border bg-muted/20 p-2.5">
-              <div className="text-muted-foreground">Max DD Used</div>
-              <div className="mt-0.5 font-mono font-semibold text-foreground">
+              <div className="text-muted-foreground">Max Drawdown Used</div>
+              <div className="mt-0.5 font-mono font-semibold tabular-nums text-foreground">
                 {overallDdUsedPct}% / {active.maxDrawdownPct}%
               </div>
             </div>
             <div className="rounded-lg border bg-muted/20 p-2.5">
-              <div className="text-muted-foreground">Win Rate / PF</div>
-              <div className="mt-0.5 font-mono font-semibold text-emerald-700 dark:text-emerald-400">
+              <div className="text-muted-foreground">Win Rate · Profit Factor</div>
+              <div className="mt-0.5 font-mono font-semibold tabular-nums text-emerald-700 dark:text-emerald-400">
                 {activePerf.winRatePct}% · {activePerf.profitFactor.toFixed(2)}
               </div>
             </div>

@@ -81,6 +81,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useToast } from "@/hooks/use-toast";
+import { formatCountLabel } from "@/components/shell/header-helpers";
 import {
   ECONOMIC_CALENDAR_EVENTS,
   MARKET_WATCH_QUOTES,
@@ -537,27 +538,29 @@ export function OpenPositionsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Open Positions & Working Orders"
-        description="Institutional blotter with SL risk telemetry, trailing stops, reverse/double-up controls, and pending order management."
+        description="Manage open trades, stop-losses, trailing stops, and pending orders on this account."
         actions={
           <div className="flex flex-wrap gap-2">
             <Button
               variant="outline"
               size="sm"
+              className="whitespace-nowrap"
               onClick={() => {
                 simulateMarketTick("random");
-                toast({ title: "Market quotes stepped" });
+                toast({ title: "Quotes refreshed" });
               }}
             >
               <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
-              Step Quotes
+              Refresh quotes
             </Button>
             {winnersCount > 0 ? (
               <Button
                 variant="outline"
                 size="sm"
+                className="whitespace-nowrap"
                 onClick={() => {
                   const closed = closeProfitablePositions(active.id);
-                  toast({ title: `Booked ${closed} profitable position(s)` });
+                  toast({ title: `Closed ${formatCountLabel(closed, "profitable position")}` });
                 }}
               >
                 Close Winners ({winnersCount})
@@ -567,9 +570,10 @@ export function OpenPositionsPage() {
               <Button
                 variant="outline"
                 size="sm"
+                className="whitespace-nowrap"
                 onClick={() => {
                   const closed = closeLosingPositions(active.id);
-                  toast({ title: `Cut ${closed} losing position(s)` });
+                  toast({ title: `Closed ${formatCountLabel(closed, "losing position")}` });
                 }}
               >
                 Close Losers ({losersCount})
@@ -578,36 +582,43 @@ export function OpenPositionsPage() {
             {positions.length > 0 ? (
               <AlertDialog>
                 <AlertDialogTrigger asChild>
-                  <Button variant="destructive" size="sm">
+                  <Button variant="destructive" size="sm" className="whitespace-nowrap">
                     Flatten All ({positions.length})
                   </Button>
                 </AlertDialogTrigger>
                 <AlertDialogContent>
                   <AlertDialogHeader>
-                    <AlertDialogTitle>Flatten all {positions.length} open position(s)?</AlertDialogTitle>
+                    <AlertDialogTitle>
+                      Close all {formatCountLabel(positions.length, "open position")}?
+                    </AlertDialogTitle>
                     <AlertDialogDescription>
                       This immediately closes every active trade on {active.id} at current market
-                      prices (floating P&amp;L {formatUsd(totalFloating, true)}).
+                      prices (floating P&amp;L{" "}
+                      <strong className="font-mono tabular-nums text-foreground">
+                        {formatUsd(totalFloating, true)}
+                      </strong>
+                      ). This action cannot be undone.
                     </AlertDialogDescription>
                   </AlertDialogHeader>
                   <AlertDialogFooter>
                     <AlertDialogCancel>Cancel</AlertDialogCancel>
                     <AlertDialogAction
+                      className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
                       onClick={() => {
                         const count = closeAllAccountPositions(active.id);
-                        toast({ title: `Closed ${count} open position(s) on ${active.id}` });
+                        toast({ title: `Closed ${formatCountLabel(count, "open position")} on ${active.id}` });
                       }}
                     >
-                      Confirm Flatten All
+                      Close all positions
                     </AlertDialogAction>
                   </AlertDialogFooter>
                 </AlertDialogContent>
               </AlertDialog>
             ) : null}
-            <Button size="sm" asChild>
+            <Button size="sm" asChild className="whitespace-nowrap">
               <Link href="/web-terminal">
                 <CandlestickChart className="mr-1.5 h-4 w-4" />
-                New Execution
+                Open Terminal
               </Link>
             </Button>
           </div>
@@ -623,12 +634,12 @@ export function OpenPositionsPage() {
           tone={totalFloating >= 0 ? "positive" : "danger"}
         />
         <KpiMetricCard
-          label="Total Open SL Risk"
+          label="Open Stop-Loss Risk"
           value={formatUsd(positionAnalytics.totalSlRisk)}
           hint={
             positionAnalytics.unprotected > 0
-              ? `${positionAnalytics.unprotected} position(s) missing SL!`
-              : "All positions stop-protected"
+              ? `${formatCountLabel(positionAnalytics.unprotected, "position")} missing stop-loss`
+              : "All open trades have stop-loss set"
           }
           tone={positionAnalytics.unprotected > 0 ? "danger" : "default"}
         />
@@ -640,7 +651,7 @@ export function OpenPositionsPage() {
         <KpiMetricCard
           label="Working Orders"
           value={String(pending.length)}
-          hint="Pending limits & stops"
+          hint="Pending limit & stop orders"
         />
       </div>
 
@@ -718,21 +729,21 @@ export function OpenPositionsPage() {
                               {pos.stopLoss > 0 ? pos.stopLoss : "—"} /{" "}
                               {pos.takeProfit > 0 ? pos.takeProfit : "—"}
                             </div>
-                            <div className="text-[10px] text-muted-foreground">
-                              {meta?.slDistPips !== null ? `SL ${meta?.slDistPips}p` : "No SL"} ·{" "}
-                              {meta?.tpDistPips !== null ? `TP ${meta?.tpDistPips}p` : "No TP"}
+                            <div className="text-[11px] text-muted-foreground">
+                              {meta?.slDistPips !== null ? `SL ${meta?.slDistPips} pips` : "No stop-loss"} ·{" "}
+                              {meta?.tpDistPips !== null ? `TP ${meta?.tpDistPips} pips` : "No target"}
                             </div>
                           </TableCell>
                           <TableCell className="text-right font-mono text-xs tabular-nums">
                             {!meta?.hasSl ? (
-                              <Badge variant="destructive" className="text-[10px]">
-                                No SL
-                              </Badge>
+                              <span className="font-sans text-[11px] font-semibold text-destructive">
+                                No stop-loss
+                              </span>
                             ) : (
                               <div>{formatUsd(meta.riskUsd)}</div>
                             )}
-                            <div className="text-[10px] text-muted-foreground">
-                              Mgn {formatUsd(meta?.marginUsd ?? 0)}
+                            <div className="text-[11px] text-muted-foreground">
+                              Margin {formatUsd(meta?.marginUsd ?? 0)}
                             </div>
                           </TableCell>
                           <TableCell className="text-right font-mono text-[11px] text-muted-foreground tabular-nums">
@@ -752,31 +763,31 @@ export function OpenPositionsPage() {
                               <Button
                                 variant="ghost"
                                 size="sm"
-                                className="h-7 px-2 text-xs"
+                                className="h-7 px-2 text-xs whitespace-nowrap"
                                 onClick={() => openEditDialog(pos)}
                               >
                                 <Pencil className="mr-1 h-3 w-3" />
-                                SL/Trail
+                                Edit SL/TP
                               </Button>
                               {pos.stopLoss !== pos.openPrice ? (
                                 <Button
                                   variant="ghost"
                                   size="sm"
-                                  className="h-7 px-2 text-xs"
+                                  className="h-7 px-2 text-xs whitespace-nowrap"
                                   disabled={!canBe}
                                   title={
                                     canBe
-                                      ? "Move SL to breakeven"
-                                      : "Position must be in profit to move SL to breakeven"
+                                      ? "Move stop-loss to entry price"
+                                      : "Position must be in profit to move stop-loss to entry"
                                   }
                                   onClick={() => {
                                     const moved = movePositionToBreakeven(pos.id);
                                     if (moved) {
-                                      toast({ title: `Moved ${pos.symbol} SL to ${moved.openPrice}` });
+                                      toast({ title: `Moved ${pos.symbol} stop-loss to ${moved.openPrice}` });
                                     }
                                   }}
                                 >
-                                  BE
+                                  To entry
                                 </Button>
                               ) : null}
                               <Button
@@ -1013,7 +1024,9 @@ export function OpenPositionsPage() {
               size="sm"
               onClick={() => {
                 const count = cancelAllPendingOrders(active.id);
-                toast({ title: `Cancelled all ${count} pending order(s)` });
+                toast({
+                  title: `Cancelled all ${count} pending ${count === 1 ? "order" : "orders"}`,
+                });
               }}
             >
               <Trash2 className="mr-1.5 h-3.5 w-3.5" />
@@ -1806,23 +1819,38 @@ export function TradeDetailPage() {
         }
       />
 
-      {/* Prop Rule Compliance Audit Pills */}
-      <div className="flex flex-wrap items-center gap-2">
-        <Badge variant={trade.stopLoss > 0 ? "secondary" : "destructive"} className="text-xs">
-          <ShieldCheck className="mr-1 h-3.5 w-3.5" />
-          {trade.stopLoss > 0 ? "Hard SL Verified" : "No SL Attached"}
-        </Badge>
-        <Badge variant={(trade.durationMins ?? 10) >= 1 ? "secondary" : "destructive"} className="text-xs">
-          <CheckCircle2 className="mr-1 h-3.5 w-3.5" />
-          Hold &gt; 15s Rule Passed ({trade.durationMins ?? 45}m)
-        </Badge>
-        <Badge variant="secondary" className="text-xs">
-          <CheckCircle2 className="mr-1 h-3.5 w-3.5" />
-          News Blackout Cleared
-        </Badge>
-        <Badge variant="outline" className="text-xs font-mono">
+      {/* Prop Rule Compliance Summary */}
+      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 border-y border-border/60 py-2.5 text-xs">
+        <span
+          className={`inline-flex items-center gap-1 font-medium ${
+            trade.stopLoss > 0
+              ? "text-emerald-700 dark:text-emerald-400"
+              : "text-destructive"
+          }`}
+        >
+          <ShieldCheck className="h-3.5 w-3.5" />
+          {trade.stopLoss > 0 ? "Stop-loss set" : "No stop-loss attached"}
+        </span>
+        <span aria-hidden="true" className="text-muted-foreground/50">·</span>
+        <span
+          className={`inline-flex items-center gap-1 font-medium ${
+            (trade.durationMins ?? 10) >= 1
+              ? "text-foreground"
+              : "text-destructive"
+          }`}
+        >
+          <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+          Hold time passed ({trade.durationMins ?? 45}m)
+        </span>
+        <span aria-hidden="true" className="text-muted-foreground/50">·</span>
+        <span className="inline-flex items-center gap-1 text-foreground">
+          <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+          News window cleared
+        </span>
+        <span aria-hidden="true" className="text-muted-foreground/50">·</span>
+        <span className="font-mono text-muted-foreground">
           Account {trade.accountId}
-        </Badge>
+        </span>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -2772,17 +2800,17 @@ export function MarketWatchPage() {
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <label className="inline-flex items-center gap-2 rounded-md border px-2.5 py-1.5 text-xs">
-              <Radio className={`h-3.5 w-3.5 ${autoStream ? "text-emerald-600 animate-pulse" : "text-muted-foreground"}`} />
-              <span>Auto-Stream</span>
+              <Radio className={`h-3.5 w-3.5 ${autoStream ? "text-emerald-600" : "text-muted-foreground"}`} />
+              <span>Auto-refresh</span>
               <Switch
                 checked={autoStream}
                 onCheckedChange={setAutoStream}
-                aria-label="Toggle live quote auto-stream"
+                aria-label="Toggle live quote auto-refresh"
               />
             </label>
-            <Button variant="outline" size="sm" onClick={() => simulateMarketTick("random")}>
+            <Button variant="outline" size="sm" className="whitespace-nowrap" onClick={() => simulateMarketTick("random")}>
               <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
-              Step Quotes
+              Refresh quotes
             </Button>
             <Button size="sm" asChild>
               <Link href="/web-terminal">Open Web Terminal</Link>

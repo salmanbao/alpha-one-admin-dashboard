@@ -283,8 +283,18 @@ export function AiCopilotSurface({
   const [confirmChecked, setConfirmChecked] = useState<boolean>(false);
   const [lastOutcome, setLastOutcome] = useState<CopilotExecutionOutcome | null>(null);
   const [lastRunId, setLastRunId] = useState<string | null>(null);
+  const [lastRunContextKey, setLastRunContextKey] = useState<string | null>(null);
   const [feedbackNotice, setFeedbackNotice] = useState<"up" | "down" | null>(null);
   const [sourcesOpen, setSourcesOpen] = useState<boolean>(false);
+
+  const currentContextKey = [
+    planningContext.tenantId ?? "",
+    planningContext.activeAccountId ?? "",
+    planningContext.defaultSymbol ?? "",
+    planningContext.selectedTimeframe ?? "",
+  ].join("|");
+  const isOutcomeStale =
+    lastOutcome !== null && lastRunContextKey !== null && lastRunContextKey !== currentContextKey;
 
   // Inline briefing drill-down view (Economic Calendar / Risk & Payout Queues / Fleet Alerts)
   const [showBriefingExplorer, setShowBriefingExplorer] = useState<boolean>(false);
@@ -348,6 +358,7 @@ export function AiCopilotSurface({
     ) => {
       const outcome = onExecutePlan(planToRun, vals);
       setLastOutcome(outcome);
+      setLastRunContextKey(currentContextKey);
       setFeedbackNotice(null);
       const saved = recordCopilotRun({
         role,
@@ -366,7 +377,7 @@ export function AiCopilotSurface({
       });
       setLastRunId(saved.id);
     },
-    [onExecutePlan, role],
+    [onExecutePlan, role, currentContextKey],
   );
 
   const analyzePromptText = useCallback(
@@ -414,7 +425,10 @@ export function AiCopilotSurface({
       setBriefingCategory(briefingView.categories[0] ?? "All");
     }
     if (modeDef) {
-      analyzePromptText(modeDef.defaultPrompt, { overrideMode: modeId });
+      analyzePromptText(modeDef.defaultPrompt, {
+        overrideMode: modeId,
+        autoRunIfSafe: true,
+      });
     }
   };
 
@@ -629,12 +643,6 @@ export function AiCopilotSurface({
               <span>{roleLabel}</span>
               <span aria-hidden="true">·</span>
               <span>{activeModeDef.label}</span>
-              {activeModeDef.freshnessNote ? (
-                <>
-                  <span aria-hidden="true">·</span>
-                  <span className="text-foreground/80">{activeModeDef.freshnessNote}</span>
-                </>
-              ) : null}
             </div>
             {!compact ? (
               <>
@@ -809,13 +817,24 @@ export function AiCopilotSurface({
 
             <div className="flex min-w-0 flex-wrap items-center gap-2">
               <div className="relative min-w-[200px] flex-1">
-                <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+                <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
                 <Input
                   value={briefingSearch}
                   onChange={(e) => setBriefingSearch(e.target.value)}
                   placeholder={briefingView.searchPlaceholder}
-                  className="h-8 bg-background pl-8 text-xs"
+                  aria-label={briefingView.searchPlaceholder}
+                  className="h-8 bg-background pl-8 pr-8 text-xs"
                 />
+                {briefingSearch ? (
+                  <button
+                    type="button"
+                    aria-label="Clear search"
+                    onClick={() => setBriefingSearch("")}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                ) : null}
               </div>
               <div className="flex flex-wrap items-center gap-1">
                 {briefingView.categories.map((cat) => (
@@ -851,7 +870,7 @@ export function AiCopilotSurface({
                       <div className="w-20 shrink-0 text-[11px] font-mono tabular-nums text-foreground">
                         <div className="font-semibold">{item.timeLabel}</div>
                         {item.dateLabel ? (
-                          <div className="text-[10px] text-muted-foreground">{item.dateLabel}</div>
+                          <div className="text-[11px] text-muted-foreground">{item.dateLabel}</div>
                         ) : null}
                       </div>
                       <div className="min-w-0 flex-1 space-y-0.5">
@@ -1057,7 +1076,7 @@ export function AiCopilotSurface({
                       onClick={() => analyzePromptText(promptInput, { autoRunIfSafe: true })}
                       aria-label="Run or Prepare Task"
                     >
-                      <span>Prepare & Run</span>
+                      <span>Run or Review</span>
                       <SendHorizontal className="h-3.5 w-3.5" />
                     </Button>
                   </div>
@@ -1087,7 +1106,7 @@ export function AiCopilotSurface({
                       </span>
                     </div>
                     <div className="flex items-center gap-3">
-                      <span className="hidden sm:inline text-[10px]">
+                      <span className="hidden sm:inline text-[11px]">
                         ↑↓ navigate · Enter/Tab insert · Esc close
                       </span>
                       <button
@@ -1146,10 +1165,10 @@ export function AiCopilotSurface({
                                 <span className="truncate font-semibold text-foreground">
                                   {item.title}
                                 </span>
-                                <span className="text-[10px] text-muted-foreground">
+                                <span className="text-[11px] text-muted-foreground">
                                   · {item.category}
                                 </span>
-                                <span className={cn("text-[10px] font-medium", impactInfo.className)}>
+                                <span className={cn("text-[11px] font-medium", impactInfo.className)}>
                                   · {impactInfo.shortLabel}
                                 </span>
                               </div>
@@ -1157,7 +1176,7 @@ export function AiCopilotSurface({
                                 {item.summary}
                               </p>
                             </div>
-                            <span className="shrink-0 text-[10px] font-medium text-muted-foreground">
+                            <span className="shrink-0 text-[11px] font-medium text-muted-foreground">
                               {isTriggerMenuOpen ? (isActive ? "Enter ↵" : "Insert") : "Run"}
                             </span>
                           </button>
@@ -1349,11 +1368,27 @@ export function AiCopilotSurface({
                       </p>
                     </div>
 
+                    {isOutcomeStale ? (
+                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-500/35 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-800 dark:text-amber-200">
+                        <span>
+                          Account or market changed since this result ran.
+                        </span>
+                        <button
+                          type="button"
+                          onClick={handleRun}
+                          disabled={activePlan.requiresConfirmation && !confirmChecked}
+                          className="font-semibold underline underline-offset-2 disabled:opacity-50"
+                        >
+                          Re-run for current selection
+                        </button>
+                      </div>
+                    ) : null}
+
                     {lastOutcome.metrics && lastOutcome.metrics.length > 0 ? (
                       <div className="grid grid-cols-2 gap-3 border-t border-border/50 pt-2.5 sm:grid-cols-4">
                         {lastOutcome.metrics.map((m) => (
                           <div key={m.label} className="min-w-0">
-                            <div className="truncate text-[10px] text-muted-foreground">{m.label}</div>
+                            <div className="truncate text-[11px] text-muted-foreground">{m.label}</div>
                             <div className="truncate font-mono text-xs font-semibold tabular-nums text-foreground">
                               {m.value}
                             </div>
@@ -1574,7 +1609,7 @@ export function AiCopilotSurface({
                           ) : step.status === "blocked" ? (
                             <AlertTriangle className="h-4 w-4 text-destructive" />
                           ) : (
-                            <span className="flex h-4 w-4 items-center justify-center rounded-full bg-muted font-mono text-[10px] font-semibold text-foreground">
+                            <span className="flex h-4 w-4 items-center justify-center rounded-full bg-muted font-mono text-[11px] font-semibold text-foreground">
                               {index + 1}
                             </span>
                           )}
@@ -1637,12 +1672,13 @@ export function AiCopilotSurface({
                         onClick={() => {
                           setLastOutcome(null);
                           setLastRunId(null);
+                          setLastRunContextKey(null);
                           setFeedbackNotice(null);
                         }}
                         className="gap-1 text-xs text-muted-foreground"
                       >
                         <RotateCcw className="h-3 w-3" />
-                        Reset
+                        Clear Result
                       </Button>
                     ) : null}
                   </div>
@@ -1734,14 +1770,25 @@ export function AiCopilotSurface({
               <CardDescription className="break-words text-xs">
                 Pick any task to pre-fill options, or click Run on safe checks.
               </CardDescription>
-              <div className="relative pt-2">
-                <Search className="pointer-events-none absolute left-2.5 top-4.5 h-3.5 w-3.5 text-muted-foreground" />
+              <div className="relative mt-2">
+                <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
                 <Input
                   value={storySearch}
                   onChange={(e) => setStorySearch(e.target.value)}
                   placeholder="Search tasks (e.g. payout, duel, positions, simulate)..."
-                  className="h-8 bg-background pl-8 text-xs"
+                  aria-label="Search assistant tasks"
+                  className="h-8 bg-background pl-8 pr-8 text-xs"
                 />
+                {storySearch ? (
+                  <button
+                    type="button"
+                    aria-label="Clear task search"
+                    onClick={() => setStorySearch("")}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                ) : null}
               </div>
               <div className="flex flex-wrap gap-1.5 pt-2">
                 {categories.map((cat) => (
@@ -1844,7 +1891,7 @@ function StoryCard({
         </button>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/40 pt-1.5">
-        <code className="font-mono text-[10px] text-muted-foreground">
+        <code className="font-mono text-[11px] text-muted-foreground">
           {story.slashCommand}
         </code>
         <div className="flex items-center gap-1.5">
@@ -1931,9 +1978,9 @@ function HistorySection({
                     )}
                     <span className="min-w-0 flex-1 truncate">{run.resultHeadline}</span>
                   </div>
-                  <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[10px] text-muted-foreground">
+                  <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[11px] text-muted-foreground">
                     <Clock className="h-3 w-3 shrink-0" />
-                    <span className="shrink-0">{formatTimestamp(run.executedAt)}</span>
+                    <span className="shrink-0 tabular-nums">{formatTimestamp(run.executedAt)}</span>
                     <span className="shrink-0">·</span>
                     <span className="min-w-0 flex-1 truncate">{run.prompt}</span>
                   </div>
@@ -1948,7 +1995,7 @@ function HistorySection({
                   onClick={() => onRerun(run)}
                 >
                   <RotateCcw className="h-3 w-3" />
-                  Load Again
+                  Load prompt
                 </Button>
                 {run.destinationTarget ? (
                   <Button
@@ -2007,11 +2054,11 @@ export function AiCopilotDrawer({
             <div>
               <SheetTitle className="flex items-center gap-2 text-base">
                 <Sparkles className="h-4 w-4 text-primary" />
-                <span>{roleLabel} AI Task Copilot</span>
+                <span>AI Task Assistant</span>
               </SheetTitle>
               <SheetDescription className="text-xs">
                 Run common {roleLabel.toLowerCase()} tasks in plain English or press{" "}
-                <kbd className="rounded border bg-muted px-1 font-mono text-[10px]">⌘J</kbd>.
+                <kbd className="rounded border bg-muted px-1 font-mono text-[11px]">⌘J</kbd>.
               </SheetDescription>
             </div>
             {onOpenFullWorkspace ? (

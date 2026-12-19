@@ -178,3 +178,59 @@ test("filterTraderCommandItems matches by title, slug href, and keywords", async
   assert.equal(filterTraderCommandItems(items, "Account Merge")[0]?.href, "/account-merge");
 });
 
+test("filterTraderNavGroups filters by item label, keyword, slug, and group name", async () => {
+  const { filterTraderNavGroups } = await import("./header-helpers");
+  const groups = [
+    {
+      label: "Overview & Accounts",
+      items: [
+        { href: "/dashboard", label: "Dashboard", keywords: ["home"] },
+        { href: "/rules", label: "Trading Rules", keywords: ["drawdown"] },
+      ],
+    },
+    {
+      label: "Payouts & Finance",
+      items: [
+        { href: "/payout-request", label: "Request Payout", keywords: ["withdraw"] },
+        { href: "/withdrawal-methods", label: "Withdrawal Methods", keywords: ["rise", "bank"] },
+      ],
+    },
+  ];
+
+  assert.equal(filterTraderNavGroups(groups, "").length, 2);
+  assert.deepEqual(
+    filterTraderNavGroups(groups, "withdraw").map((g) => g.items.map((i) => i.href)),
+    [["/payout-request", "/withdrawal-methods"]],
+  );
+  assert.deepEqual(
+    filterTraderNavGroups(groups, "payouts").map((g) => g.label),
+    ["Payouts & Finance"],
+  );
+  assert.deepEqual(filterTraderNavGroups(groups, "drawdown")[0]?.items.map((i) => i.href), [
+    "/rules",
+  ]);
+  assert.equal(filterTraderNavGroups(groups, "nonexistent-tool").length, 0);
+});
+
+test("resolveActiveNavGroupLabel finds the parent section for nested and root routes", async () => {
+  const { resolveActiveNavGroupLabel, DEFAULT_EXPANDED_NAV_GROUPS } = await import("./header-helpers");
+  assert.equal(resolveActiveNavGroupLabel("/", SAMPLE_GROUPS), "Overview & Accounts");
+  assert.equal(
+    resolveActiveNavGroupLabel("/web-terminal/XAUUSD", SAMPLE_GROUPS),
+    "Trading & Analytics",
+  );
+  assert.equal(resolveActiveNavGroupLabel("/unknown-page", SAMPLE_GROUPS), null);
+  assert.ok(DEFAULT_EXPANDED_NAV_GROUPS.includes("Overview & Accounts"));
+  assert.ok(DEFAULT_EXPANDED_NAV_GROUPS.includes("Payouts & Finance"));
+});
+
+test("formatCountLabel handles singular, zero, and plural nouns cleanly", async () => {
+  const { formatCountLabel } = await import("./header-helpers");
+  assert.equal(formatCountLabel(0, "position"), "0 positions");
+  assert.equal(formatCountLabel(1, "position"), "1 position");
+  assert.equal(formatCountLabel(3, "position"), "3 positions");
+  assert.equal(formatCountLabel(1, "winner"), "1 winner");
+  assert.equal(formatCountLabel(2, "verified rail"), "2 verified rails");
+  assert.equal(formatCountLabel(1, "entry", "entries"), "1 entry");
+  assert.equal(formatCountLabel(4, "entry", "entries"), "4 entries");
+});

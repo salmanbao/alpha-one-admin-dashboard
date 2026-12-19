@@ -63,6 +63,7 @@ import {
 } from "./battle-arena-hook";
 import { useToast } from "@/hooks/use-toast";
 import { classifyMarketAsset } from "./trader-flow-helpers";
+import { formatCopilotCount, formatCopilotStatus } from "./ai-copilot-helpers";
 
 function defaultStopLossPipsForSymbol(symbol: string): number {
   const assetClass = classifyMarketAsset(symbol);
@@ -243,12 +244,12 @@ export function useTraderCopilotSurfaceProps(): Omit<
           return {
             ok: true,
             headline: nextEv
-              ? `${matching.length} scheduled release(s) · Next: ${nextEv.currency} ${nextEv.title}`
+              ? `${matching.length} scheduled ${matching.length === 1 ? "release" : "releases"} · Next: ${nextEv.currency} ${nextEv.title}`
               : `No matching ${currency} macro releases found`,
             detail: blackout.restrictedActive && blackout.activeEvent
               ? `Active blackout alert: ${blackout.activeEvent.currency} ${blackout.activeEvent.title} releases in ${blackout.activeEvent.minutesUntil} min (no new executions allowed within ±5m).`
               : nextEv
-                ? `${nextEv.timeLabel} · Forecast ${nextEv.forecast ?? "N/A"} vs Prev ${nextEv.previous ?? "N/A"}. ${nextEv.propFirmRuleNote}`
+                ? `${nextEv.timeLabel} · Forecast ${nextEv.forecast ?? "Not listed"} vs Prev ${nextEv.previous ?? "Not listed"}. ${nextEv.propFirmRuleNote}`
                 : "Schedule clear for the selected filters.",
             metrics: [
               { label: "Matching Events", value: String(matching.length) },
@@ -429,7 +430,7 @@ export function useTraderCopilotSurfaceProps(): Omit<
               detail: res.message,
               metrics: [
                 { label: "Account", value: targetAcc.id },
-                { label: "KYC Status", value: store.kyc.status.toUpperCase() },
+                { label: "KYC Status", value: formatCopilotStatus(store.kyc.status) },
                 {
                   label: "Open Positions",
                   value: String(
@@ -477,10 +478,10 @@ export function useTraderCopilotSurfaceProps(): Omit<
                 { label: "Breach Delta", value: forensics ? `-$${Math.abs(forensics.breachDeltaUsd).toLocaleString()}` : "Terminated" },
               ],
               sourcesChecked: [
-                `Account ${activeAccount.id} Breach Forensics`,
-                "Risk Engine Audit Timeline",
+                `Account ${activeAccount.id} Breach Report`,
+                "Risk Rule Audit Timeline",
               ],
-              destinationLabel: "Open Breach Forensics",
+              destinationLabel: "Open Breach Report",
               destinationTarget: "/account-breach",
             };
           }
@@ -510,7 +511,7 @@ export function useTraderCopilotSurfaceProps(): Omit<
 
           return {
             ok: true,
-            headline: `${activeAccount.id} Health: ${dd.overallStatus.toUpperCase()} ($${dd.dailyBufferUsd.toLocaleString()} daily cushion)`,
+            headline: `${activeAccount.id} Health: ${formatCopilotStatus(dd.overallStatus)} ($${dd.dailyBufferUsd.toLocaleString()} daily cushion)`,
             detail:
               activeAccount.phase === "funded"
                 ? `Funded account · max drawdown buffer $${dd.maxBufferUsd.toLocaleString()}. Payout schedule: ${activeAccount.nextPayoutEligibleDate}.`
@@ -519,7 +520,7 @@ export function useTraderCopilotSurfaceProps(): Omit<
                   : `${promo.reason} Remaining days: ${promo.daysRemaining}.`,
             metrics: [
               { label: "Daily Buffer", value: `$${dd.dailyBufferUsd.toLocaleString()}` },
-              { label: "Max DD Cushion", value: `$${dd.maxBufferUsd.toLocaleString()}` },
+              { label: "Max Drawdown Cushion", value: `$${dd.maxBufferUsd.toLocaleString()}` },
               { label: "Daily Used", value: `${dd.dailyUsedPct}%` },
               {
                 label: activeAccount.phase === "funded" ? "Completed Payouts" : "Target Progress",
@@ -552,9 +553,9 @@ export function useTraderCopilotSurfaceProps(): Omit<
                 "Trading is disabled on breached accounts. Switch to an active account or reset this evaluation first.",
               metrics: [
                 { label: "Account", value: activeAccount.id },
-                { label: "Status", value: "BREACHED" },
+                { label: "Status", value: "Breached" },
               ],
-              destinationLabel: "Open Breach Forensics",
+              destinationLabel: "Open Breach Report",
               destinationTarget: "/account-breach",
             };
           }
@@ -668,7 +669,7 @@ export function useTraderCopilotSurfaceProps(): Omit<
             detail: `Balance $${match.balance.toLocaleString()} · Equity $${match.equity.toLocaleString()} · Status ${match.status}.`,
             metrics: [
               { label: "Active ID", value: match.id },
-              { label: "Phase", value: match.phase.replace("_", " ").toUpperCase() },
+              { label: "Phase", value: formatCopilotStatus(match.phase) },
               { label: "Live Equity", value: `$${match.equity.toLocaleString()}` },
             ],
             destinationLabel: "Open My Accounts",
@@ -744,17 +745,17 @@ export function useTraderCopilotSurfaceProps(): Omit<
 
           toast({
             title: `Support ticket ${ticket.id} opened`,
-            description: `${ticket.category} · ${ticket.priority.toUpperCase()} priority`,
+            description: `${ticket.category} · ${formatCopilotStatus(ticket.priority)} priority`,
           });
 
           return {
             ok: true,
             headline: `Submitted Support Ticket ${ticket.id}`,
-            detail: `Attached account ${activeAccount.id} to ${ticket.category} queue (${ticket.priority} priority).`,
+            detail: `Attached account ${activeAccount.id} to ${ticket.category} queue (${formatCopilotStatus(ticket.priority)} priority).`,
             metrics: [
               { label: "Ticket ID", value: ticket.id },
               { label: "Department", value: ticket.category },
-              { label: "Priority", value: ticket.priority.toUpperCase() },
+              { label: "Priority", value: formatCopilotStatus(ticket.priority) },
             ],
             destinationLabel: "Open Support Tickets",
             destinationTarget: "/support",
@@ -778,7 +779,10 @@ export function useTraderCopilotSurfaceProps(): Omit<
               }
             }
             toast({
-              title: movedCount > 0 ? `Moved ${movedCount} position(s) to breakeven` : "No eligible winning positions",
+              title:
+                movedCount > 0
+                  ? `Moved ${movedCount} ${movedCount === 1 ? "position" : "positions"} to breakeven`
+                  : "No eligible winning positions",
               description:
                 movedCount > 0
                   ? `Stop-losses shifted to entry price on ${activeAccount.id}.`
@@ -788,12 +792,12 @@ export function useTraderCopilotSurfaceProps(): Omit<
               ok: true,
               headline:
                 movedCount > 0
-                  ? `Moved ${movedCount} winning position(s) to breakeven on ${activeAccount.id}`
-                  : `Audited ${activePos.length} position(s) on ${activeAccount.id} — 0 positive stops moved`,
+                  ? `Moved ${formatCopilotCount(movedCount, "winning position")} to entry on ${activeAccount.id}`
+                  : `Checked ${formatCopilotCount(activePos.length, "position")} on ${activeAccount.id} — no stops moved`,
               detail: `Active account floating P&L: ${totalFloating >= 0 ? "+" : ""}$${Math.round(totalFloating).toLocaleString()} · Pending orders: ${activePending.length}.`,
               metrics: [
                 { label: "Active Positions", value: String(activePos.length) },
-                { label: "Moved to BE", value: String(movedCount) },
+                { label: "Moved to Entry", value: String(movedCount) },
                 { label: "Floating P&L", value: `${totalFloating >= 0 ? "+" : ""}$${Math.round(totalFloating).toLocaleString()}` },
                 { label: "Working Orders", value: String(activePending.length) },
               ],
@@ -805,13 +809,13 @@ export function useTraderCopilotSurfaceProps(): Omit<
           if (action === "close_all") {
             const closedCount = closeAllAccountPositions(activeAccount.id);
             toast({
-              title: `Flattened ${closedCount} position(s) on ${activeAccount.id}`,
-              description: `${activeAccount.id} now has 0 open exposure and is flat for payouts or news.`,
+              title: `Closed ${formatCopilotCount(closedCount, "position")} on ${activeAccount.id}`,
+              description: `${activeAccount.id} now has 0 open exposure and is ready for payouts or news.`,
             });
             return {
               ok: true,
-              headline: `Flattened ${closedCount} open position(s) on ${activeAccount.id}`,
-              detail: `${activeAccount.id} is now 100% flat with ${activePending.length} working pending order(s) untouched.`,
+              headline: `Closed ${formatCopilotCount(closedCount, "open position")} on ${activeAccount.id}`,
+              detail: `${activeAccount.id} is now flat with ${formatCopilotCount(activePending.length, "working pending order")} untouched.`,
               metrics: [
                 { label: "Closed Now", value: String(closedCount) },
                 { label: "Open Exposure", value: "0 lots" },
@@ -824,7 +828,7 @@ export function useTraderCopilotSurfaceProps(): Omit<
 
           return {
             ok: true,
-            headline: `${activePos.length} open position(s) on ${activeAccount.id} (${store.positions.length} portfolio total)`,
+            headline: `${formatCopilotCount(activePos.length, "open position")} on ${activeAccount.id} (${store.positions.length} total)`,
             detail: `Floating P&L (${includeAllAccounts ? "all accounts" : activeAccount.id}): ${totalFloating >= 0 ? "+" : ""}$${Math.round(totalFloating).toLocaleString()}. Working limit/stop orders: ${activePending.length}.`,
             metrics: [
               { label: "Active Open", value: String(activePos.length) },
@@ -849,7 +853,7 @@ export function useTraderCopilotSurfaceProps(): Omit<
 
           return {
             ok: true,
-            headline: `${perf.winRatePct}% Win Rate · PF ${perf.profitFactor} (${perf.totalTrades} closed trades)`,
+            headline: `${perf.winRatePct}% Win Rate · Profit Factor ${perf.profitFactor} (${formatCopilotCount(perf.totalTrades, "closed trade")})`,
             detail: `Net P&L ${perf.netPnlUsd >= 0 ? "+" : ""}$${perf.netPnlUsd.toLocaleString()} · Consistency best-day share ${consistency.bestDaySharePct}% (${consistency.passesRule ? `passes ≤${maxConsistencyPct}%` : `exceeds ${maxConsistencyPct}%`}). ${patterns.topSetup ? `Core edge: ${patterns.topSetup.setupTag} (${patterns.topSetup.winRatePct}% win).` : ""}`,
             metrics: [
               { label: "Win Rate", value: `${perf.winRatePct}%` },
@@ -887,12 +891,12 @@ export function useTraderCopilotSurfaceProps(): Omit<
           return {
             ok: true,
             headline: `Estimated ${sim.passProbabilityPct}% Pass Odds · ${sim.expectedTradesToTarget ?? "∞"} trades to +${targetPct}%`,
-            detail: `Expectancy +${sim.expectancyR}R/trade · Max losing streak before daily stop = ${sim.maxLossStreakBeforeDailyStop} trades (overall max DD = ${sim.maxLossStreakBeforeMaxDd}). Breach risk rating: ${sim.breachRiskRating.toUpperCase()}.`,
+            detail: `Expectancy +${sim.expectancyR}R per trade · Max losing streak before daily limit = ${formatCopilotCount(sim.maxLossStreakBeforeDailyStop, "trade")} (overall max drawdown = ${sim.maxLossStreakBeforeMaxDd}). Breach risk: ${formatCopilotStatus(sim.breachRiskRating)}.`,
             metrics: [
               { label: "Pass Odds", value: `${sim.passProbabilityPct}%` },
-              { label: "Trades to Target", value: sim.expectedTradesToTarget ? String(sim.expectedTradesToTarget) : "N/A" },
+              { label: "Trades to Target", value: sim.expectedTradesToTarget ? String(sim.expectedTradesToTarget) : "Not reached" },
               { label: "Daily Streak Cap", value: `${sim.maxLossStreakBeforeDailyStop} losses` },
-              { label: "Breach Risk", value: sim.breachRiskRating.toUpperCase() },
+              { label: "Breach Risk", value: formatCopilotStatus(sim.breachRiskRating) },
             ],
             destinationLabel: "Open Challenge Simulator",
             destinationTarget: "/simulator",
@@ -942,14 +946,14 @@ export function useTraderCopilotSurfaceProps(): Omit<
             }
             toast({
               title: `${activeAccount.id} Promoted!`,
-              description: `Advanced to ${res.nextPhase.replace("_", " ").toUpperCase()} (${res.certificateId}).`,
+              description: `Advanced to ${formatCopilotStatus(res.nextPhase)} (${res.certificateId}).`,
             });
             return {
               ok: true,
-              headline: `Promoted ${activeAccount.id} to ${res.nextPhase.replace("_", " ").toUpperCase()}`,
+              headline: `Promoted ${activeAccount.id} to ${formatCopilotStatus(res.nextPhase)}`,
               detail: `Issued completion certificate ${res.certificateId}. Open Evaluation Passed to review agreements.`,
               metrics: [
-                { label: "New Phase", value: res.nextPhase.replace("_", " ").toUpperCase() },
+                { label: "New Phase", value: formatCopilotStatus(res.nextPhase) },
                 { label: "Certificate", value: res.certificateId },
               ],
               destinationLabel: "Open Evaluation Passed",
@@ -977,7 +981,7 @@ export function useTraderCopilotSurfaceProps(): Omit<
               ok: true,
               headline: `${scaling.currentTier.name} (${scaling.progressPct}% to ${scaling.nextTier?.name ?? "Max"})`,
               detail: scaling.nextTier
-                ? `Cumulative return +${cumRetPct}% · ${activeAccount.completedPayouts} payouts. Need +${scaling.returnGapPct}% more profit and ${scaling.payoutsGap} more payout(s) for $${scaling.nextCapitalUsd?.toLocaleString()} (${scaling.nextTier.profitSplitPct}% split).`
+                ? `Cumulative return +${cumRetPct}% · ${formatCopilotCount(activeAccount.completedPayouts, "payout")}. Need +${scaling.returnGapPct}% more profit and ${formatCopilotCount(scaling.payoutsGap, "more payout")} for $${scaling.nextCapitalUsd?.toLocaleString()} (${scaling.nextTier.profitSplitPct}% split).`
                 : "Maximum Prime Elite 2.0x scaling tier active.",
               metrics: [
                 { label: "Current Tier", value: scaling.currentTier.name },
@@ -1212,7 +1216,7 @@ export function useTraderCopilotSurfaceProps(): Omit<
                   .join(" · ")}`,
             detail: `Default rail: ${defaultMethod?.label ?? "None"} · Documents ready: ${store.documents.length} files (signed agreements: ${store.signedAgreementIds.length}, settled payouts: ${store.payouts.filter((p) => p.status === "paid").length}).`,
             metrics: [
-              { label: "KYC Status", value: store.kyc.status.toUpperCase() },
+              { label: "KYC Status", value: formatCopilotStatus(store.kyc.status) },
               { label: "Open Trades", value: String(openPositionsOnActive) },
               { label: "Withdrawable", value: fundedReady ? `$${availableProfit.toLocaleString()}` : "$0" },
               { label: "Vault Docs", value: String(store.documents.length) },
@@ -1279,15 +1283,15 @@ export function useTraderCopilotSurfaceProps(): Omit<
             markAllNotificationsRead();
             toast({
               title: "Notifications cleared",
-              description: `Marked ${unreadBefore} unread alert(s) as read.`,
+              description: `Marked ${formatCopilotCount(unreadBefore, "unread alert")} as read.`,
             });
             return {
               ok: true,
-              headline: `Cleared ${unreadBefore} unread notification alert(s)`,
-              detail: `KYC remains ${store.kyc.status.toUpperCase()} · 2FA ${store.profile.twoFactorEnabled ? "Enabled" : "Off"} · ${store.sessions.length} active session(s).`,
+              headline: `Cleared ${formatCopilotCount(unreadBefore, "unread alert")}`,
+              detail: `KYC status: ${formatCopilotStatus(store.kyc.status)} · 2FA ${store.profile.twoFactorEnabled ? "Enabled" : "Off"} · ${formatCopilotCount(store.sessions.length, "active session")}.`,
               metrics: [
                 { label: "Unread Alerts", value: "0" },
-                { label: "KYC Status", value: store.kyc.status.toUpperCase() },
+                { label: "KYC Status", value: formatCopilotStatus(store.kyc.status) },
                 { label: "Active Sessions", value: String(store.sessions.length) },
               ],
               destinationLabel: "Open Notifications",
@@ -1318,10 +1322,10 @@ export function useTraderCopilotSurfaceProps(): Omit<
 
           return {
             ok: true,
-            headline: `KYC ${store.kyc.status.toUpperCase()} · 2FA ${store.profile.twoFactorEnabled ? "Protected" : "Off"} (${unreadBefore} unread alerts)`,
-            detail: `${store.sessions.length} active device session(s) · ${activeTokens} active read-only API token(s) · Last password update ${store.profile.passwordUpdatedAt ?? "N/A"}.`,
+            headline: `KYC ${formatCopilotStatus(store.kyc.status)} · 2FA ${store.profile.twoFactorEnabled ? "Protected" : "Off"} (${formatCopilotCount(unreadBefore, "unread alert")})`,
+            detail: `${formatCopilotCount(store.sessions.length, "active device session")} · ${formatCopilotCount(activeTokens, "active read-only API token")} · Last password update ${store.profile.passwordUpdatedAt ?? "Not recorded"}.`,
             metrics: [
-              { label: "KYC", value: store.kyc.status.toUpperCase() },
+              { label: "KYC", value: formatCopilotStatus(store.kyc.status) },
               { label: "2FA", value: store.profile.twoFactorEnabled ? "Enabled" : "Disabled" },
               { label: "Unread Alerts", value: String(unreadBefore) },
               { label: "Sessions / Keys", value: `${store.sessions.length} / ${activeTokens}` },
@@ -1457,7 +1461,7 @@ export function useTraderCopilotSurfaceProps(): Omit<
             value: `$${activeDrawdown.dailyBufferUsd.toLocaleString()}`,
             tone: activeAccount.status === "breached" ? "warning" : "positive",
           },
-          { label: "Max DD Cushion", value: `$${activeDrawdown.maxBufferUsd.toLocaleString()}` },
+          { label: "Max Drawdown Cushion", value: `$${activeDrawdown.maxBufferUsd.toLocaleString()}` },
           { label: "Open Positions", value: String(openPositionsOnActive) },
         ],
       },
@@ -1528,14 +1532,13 @@ export function useTraderCopilotSurfaceProps(): Omit<
   return {
     role: "trader",
     roleLabel: "Trader Workspace",
-    headline: "Trader AI Task Assistant",
+    headline: "AI Task Assistant",
     description:
-      "Calculate lot sizes, audit positions & performance, simulate challenge pass odds, manage scaling/rules, enter competitions, launch Battle Arena duels, and request payouts from one screen.",
+      "Ask in plain English to size positions, check risk limits, review performance, simulate challenge odds, or prepare payout requests.",
     contextChips: [
-      { label: "Active", value: `${activeAccount.id} (${accountStatusDisplay(activeAccount)})` },
       { label: "Equity", value: `$${activeAccount.equity.toLocaleString()}` },
-      { label: "Daily DD Buffer", value: `$${activeDrawdown.dailyBufferUsd.toLocaleString()}` },
-      { label: "News Posture", value: newsPostureLabel },
+      { label: "Daily Loss Cushion", value: `$${activeDrawdown.dailyBufferUsd.toLocaleString()}` },
+      { label: "News Rule", value: newsPostureLabel },
     ],
     planningContext,
     contextSelectors,

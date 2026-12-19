@@ -1114,7 +1114,7 @@ function BattleInspectorBody({
                 </div>
               </div>
               <div>
-                <div className="text-muted-foreground">Max DD Used</div>
+                <div className="text-muted-foreground">Max Drawdown Used</div>
                 <div className="font-mono text-sm font-bold text-foreground">
                   {challenger.maxDrawdownUsedPct.toFixed(2)}%
                 </div>
@@ -1162,7 +1162,7 @@ function BattleInspectorBody({
                     </div>
                   </div>
                   <div>
-                    <div className="text-muted-foreground">Max DD Used</div>
+                    <div className="text-muted-foreground">Max Drawdown Used</div>
                     <div className="font-mono text-sm font-bold text-foreground">
                       {opponent.maxDrawdownUsedPct.toFixed(2)}%
                     </div>
