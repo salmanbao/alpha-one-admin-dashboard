@@ -10,7 +10,15 @@
  * - Direct Overview home item and Role Workspace Guide launcher
  */
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import {
+  getTenantArchetypeVersion,
+  inferPropFirmType,
+  isPropAdminViewEnabledForTenant,
+  mapPropFirmTypeToArchetype,
+  readTenantArchetypeConfig,
+  subscribeTenantArchetypeConfig,
+} from "@pfaas/platform-core";
 import {
   ChevronRight,
   Compass,
@@ -61,7 +69,42 @@ export function Sidebar() {
   const [query, setQuery] = useState("");
   const [focusedMode, setFocusedMode] = useState(true);
 
-  const allItems = useMemo(() => resolveNavigation(runtime), [runtime]);
+  const archetypeVersion = useSyncExternalStore(
+    subscribeTenantArchetypeConfig,
+    getTenantArchetypeVersion,
+    () => 0,
+  );
+
+  const rawNavItems = useMemo(() => resolveNavigation(runtime), [runtime]);
+  const allItems = useMemo(() => {
+    void archetypeVersion;
+    const primaryArch = mapPropFirmTypeToArchetype(
+      tenant.firmType ?? inferPropFirmType(tenant),
+    );
+    const archConfig = readTenantArchetypeConfig(tenant.id, primaryArch);
+
+    return rawNavItems
+      .map((item) => {
+        if (!item.children || item.children.length === 0) {
+          const href = item.effectiveHref ?? item.href;
+          if (href && !isPropAdminViewEnabledForTenant(href, archConfig)) {
+            return null;
+          }
+          return item;
+        }
+        const filteredChildren = item.children.filter(
+          (child) => !child.href || isPropAdminViewEnabledForTenant(child.href, archConfig),
+        );
+        if (filteredChildren.length === 0) return null;
+        return {
+          ...item,
+          children: filteredChildren,
+          effectiveHref: item.href ?? filteredChildren[0]?.href,
+        };
+      })
+      .filter((item): item is ResolvedNavigation => item !== null);
+  }, [rawNavItems, tenant, archetypeVersion]);
+
   const filteredRaw = useMemo(
     () =>
       filterSidebarNavForRole({

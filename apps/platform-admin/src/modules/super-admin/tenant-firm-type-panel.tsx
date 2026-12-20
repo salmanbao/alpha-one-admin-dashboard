@@ -2,15 +2,20 @@
 
 import { useEffect, useState, useSyncExternalStore } from "react";
 import {
+  ARCHETYPE_FEATURE_CATALOG,
   ARCHETYPE_SHORT_LABELS,
   DRAWDOWN_MODEL_LABELS,
+  PROP_FIRM_ARCHETYPE_ORDER,
   PROP_FIRM_TYPE_CATALOG,
   PROP_FIRM_TYPE_ORDER,
+  getEffectiveTraderArchetypes,
+  getTenantArchetypeVersion,
   getTenantFirmProfilesVersion,
   mapPropFirmTypeToArchetype,
   publishCrossAppEvent,
   readTenantArchetypeConfig,
   readTenantFirmProfile,
+  subscribeTenantArchetypeConfig,
   subscribeTenantFirmProfiles,
   updateTenantArchetypeConfig,
   updateTenantFirmProfile,
@@ -18,8 +23,10 @@ import {
   type PropFirmArchetype,
   type PropFirmTypeId,
 } from "@pfaas/platform-core";
+import { usePlatform } from "@/lib/platform/platform-context";
 import { recordAudit } from "@/lib/platform/console-store";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -34,7 +41,7 @@ import {
 } from "@/components/ui/select";
 import { toast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
-import { Layers, Save, Check } from "lucide-react";
+import { ArrowUpRight, Layers, Save, Check, ShieldCheck, Users } from "lucide-react";
 
 interface TenantFirmTypePanelProps {
   tenantId: string;
@@ -57,9 +64,15 @@ export function TenantFirmTypePanel({
   actorName,
   onSyncTenantMeta,
 }: TenantFirmTypePanelProps) {
+  const { navigate } = usePlatform();
   const version = useSyncExternalStore(
     subscribeTenantFirmProfiles,
     getTenantFirmProfilesVersion,
+    () => 0,
+  );
+  const archetypeVersion = useSyncExternalStore(
+    subscribeTenantArchetypeConfig,
+    getTenantArchetypeVersion,
     () => 0,
   );
   const saved = readTenantFirmProfile(tenantId, initialFirmType);
@@ -67,6 +80,7 @@ export function TenantFirmTypePanel({
     tenantId,
     mapPropFirmTypeToArchetype(saved.firmType),
   );
+  const effectiveTraderVisible = getEffectiveTraderArchetypes(savedArchetype);
 
   const [firmType, setFirmType] = useState<PropFirmTypeId>(saved.firmType);
   const [enabledArchetypes, setEnabledArchetypes] = useState<PropFirmArchetype[]>(
@@ -85,6 +99,7 @@ export function TenantFirmTypePanel({
 
   useEffect(() => {
     void version;
+    void archetypeVersion;
     const latest = readTenantFirmProfile(tenantId, initialFirmType);
     const latestArch = readTenantArchetypeConfig(
       tenantId,
@@ -102,7 +117,7 @@ export function TenantFirmTypePanel({
     setSupportsContractExpirations(latest.supportsContractExpirations);
     setSupportsPerpetualFunding(latest.supportsPerpetualFunding);
     setDefaultLeverage(latest.defaultLeverage);
-  }, [tenantId, initialFirmType, version]);
+  }, [tenantId, initialFirmType, version, archetypeVersion]);
 
   const spec = PROP_FIRM_TYPE_CATALOG[firmType];
 
@@ -281,36 +296,154 @@ export function TenantFirmTypePanel({
           })}
         </div>
 
-        <div className="space-y-2 rounded-lg border bg-muted/20 p-3">
+        <div className="space-y-3 rounded-lg border bg-muted/20 p-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <Label className="text-xs font-medium">Hybrid multi-asset packs enabled</Label>
-            <span className="text-[11px] text-muted-foreground">
-              Powers multi-archetype navigation &amp; canonical instruments
-            </span>
+            <div>
+              <Label className="text-xs font-medium">Licensed market archetypes (Hybrid packs)</Label>
+              <p className="text-[11px] text-muted-foreground">
+                Entitles downstream Prop Firm Admin operational desks and Trader Portal routes.
+              </p>
+            </div>
+            <Badge variant="outline" className="text-[11px] font-medium">
+              {enabledArchetypes.length} of {PROP_FIRM_ARCHETYPE_ORDER.length} enabled
+            </Badge>
           </div>
           <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-            {(["forex_cfd", "futures", "equities_options", "crypto"] as PropFirmArchetype[]).map(
-              (arch) => {
-                const isPrimary = mapPropFirmTypeToArchetype(firmType) === arch;
-                const checked = enabledArchetypes.includes(arch) || isPrimary;
-                return (
-                  <label
-                    key={arch}
-                    className="flex cursor-pointer items-center gap-2 rounded-md border bg-background px-2.5 py-2 text-xs hover:bg-muted/30"
-                  >
+            {PROP_FIRM_ARCHETYPE_ORDER.map((arch) => {
+              const isPrimary = mapPropFirmTypeToArchetype(firmType) === arch;
+              const checked = enabledArchetypes.includes(arch) || isPrimary;
+              const isSavedEnabled = savedArchetype.enabledArchetypes.includes(arch);
+              const isLiveForTraders = effectiveTraderVisible.includes(arch);
+              return (
+                <label
+                  key={arch}
+                  className={cn(
+                    "flex cursor-pointer flex-col gap-1.5 rounded-md border bg-background px-2.5 py-2 text-xs transition-colors hover:bg-muted/30",
+                    checked && "border-primary/40",
+                  )}
+                >
+                  <div className="flex items-center gap-2">
                     <Checkbox
                       checked={checked}
                       disabled={isPrimary}
                       onCheckedChange={() => toggleHybridArchetype(arch)}
                     />
-                    <span className="flex-1 truncate">{ARCHETYPE_SHORT_LABELS[arch]}</span>
+                    <span className="flex-1 truncate font-medium">{ARCHETYPE_SHORT_LABELS[arch]}</span>
                     {isPrimary ? (
-                      <span className="text-[10px] font-medium text-primary">Primary</span>
+                      <span className="text-[10px] font-semibold text-primary">Primary</span>
                     ) : null}
-                  </label>
+                  </div>
+                  <div className="flex items-center justify-between pl-6 text-[10px] text-muted-foreground">
+                    <span>
+                      {ARCHETYPE_FEATURE_CATALOG[arch].propAdminDesks.length} admin desks ·{" "}
+                      {ARCHETYPE_FEATURE_CATALOG[arch].traderRoutes.length} trader tools
+                    </span>
+                    {isSavedEnabled ? (
+                      <span
+                        className={cn(
+                          "font-medium",
+                          isLiveForTraders
+                            ? "text-emerald-600 dark:text-emerald-400"
+                            : "text-amber-600 dark:text-amber-400",
+                        )}
+                      >
+                        {isLiveForTraders ? "Live" : "Paused"}
+                      </span>
+                    ) : null}
+                  </div>
+                </label>
+              );
+            })}
+          </div>
+
+          <div className="space-y-2 border-t pt-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                Downstream feature rollout preview
+              </span>
+              <span className="text-[11px] text-muted-foreground">
+                Save model to push entitlements to Prop Admin &amp; Trader Portal
+              </span>
+            </div>
+            <div className="grid gap-2.5 lg:grid-cols-2">
+              {PROP_FIRM_ARCHETYPE_ORDER.filter(
+                (arch) =>
+                  enabledArchetypes.includes(arch) ||
+                  mapPropFirmTypeToArchetype(firmType) === arch,
+              ).map((arch) => {
+                const entry = ARCHETYPE_FEATURE_CATALOG[arch];
+                const isLive =
+                  !savedArchetype.enabledArchetypes.includes(arch) ||
+                  effectiveTraderVisible.includes(arch);
+                return (
+                  <div
+                    key={arch}
+                    className="rounded-md border bg-background p-3 text-xs"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span className="font-semibold text-foreground">{entry.shortLabel}</span>
+                        <span className="text-[11px] text-muted-foreground">
+                          Unit: {entry.sizeUnit} · {entry.resetSummary}
+                        </span>
+                      </div>
+                      <Badge
+                        variant={isLive ? "secondary" : "outline"}
+                        className="text-[10px]"
+                      >
+                        {isLive ? "Published to Traders" : "Paused by Firm Admin"}
+                      </Badge>
+                    </div>
+                    <div className="mt-2.5 grid gap-2 sm:grid-cols-2">
+                      <div>
+                        <p className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                          <ShieldCheck className="h-3 w-3" /> Prop Admin desks
+                        </p>
+                        <ul className="mt-1 space-y-0.5 text-[11px] text-foreground/90">
+                          {entry.propAdminDesks.map((d) => (
+                            <li key={d.viewId} className="truncate">
+                              • {d.label}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                      <div>
+                        <p className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                          <Users className="h-3 w-3" /> Trader Portal tools
+                        </p>
+                        <ul className="mt-1 space-y-0.5 text-[11px] text-foreground/90">
+                          {entry.traderRoutes.map((r) => (
+                            <li key={r.href} className="truncate">
+                              • {r.label}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    </div>
+                    {entry.superAdminViews.length > 0 ? (
+                      <div className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t pt-2">
+                        <span className="text-[10px] text-muted-foreground">
+                          Super Admin consoles:
+                        </span>
+                        {entry.superAdminViews.map((sv) => (
+                          <Button
+                            key={sv.viewId}
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            className="h-6 gap-1 px-2 text-[11px]"
+                            onClick={() => navigate(sv.viewId)}
+                          >
+                            {sv.label}
+                            <ArrowUpRight className="h-3 w-3" />
+                          </Button>
+                        ))}
+                      </div>
+                    ) : null}
+                  </div>
                 );
-              },
-            )}
+              })}
+            </div>
           </div>
         </div>
 

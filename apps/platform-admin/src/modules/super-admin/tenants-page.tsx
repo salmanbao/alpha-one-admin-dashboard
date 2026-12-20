@@ -64,13 +64,23 @@ import { recordAudit } from "@/lib/platform/console-store";
 import { toast } from "@/hooks/use-toast";
 import type { TenantContext } from "@/lib/platform/types";
 import {
+  ARCHETYPE_FEATURE_CATALOG,
+  ARCHETYPE_SHORT_LABELS,
+  PROP_FIRM_ARCHETYPE_ORDER,
   PROP_FIRM_TYPE_CATALOG,
   PROP_FIRM_TYPE_ORDER,
-  inferPropFirmType,
-  readTenantFirmProfile,
-  summarizeFirmTypeMix,
-  subscribeTenantFirmProfiles,
+  getEffectiveTraderArchetypes,
+  getTenantArchetypeVersion,
   getTenantFirmProfilesVersion,
+  inferPropFirmType,
+  mapPropFirmTypeToArchetype,
+  readTenantArchetypeConfig,
+  readTenantFirmProfile,
+  subscribeTenantArchetypeConfig,
+  subscribeTenantFirmProfiles,
+  summarizeFirmTypeMix,
+  updateTenantArchetypeConfig,
+  type PropFirmArchetype,
   type PropFirmTypeId,
 } from "@pfaas/platform-core";
 import { useSyncExternalStore } from "react";
@@ -359,6 +369,11 @@ export function TenantsPage() {
     getTenantFirmProfilesVersion,
     () => 0,
   );
+  const archetypeVersion = useSyncExternalStore(
+    subscribeTenantArchetypeConfig,
+    getTenantArchetypeVersion,
+    () => 0,
+  );
 
   const firmTypeByTenantId = useMemo(() => {
     void firmProfilesVersion;
@@ -368,6 +383,19 @@ export function TenantsPage() {
     }
     return map;
   }, [tenants, firmProfilesVersion]);
+
+  const archetypeByTenantId = useMemo(() => {
+    void archetypeVersion;
+    const map = new Map<string, ReturnType<typeof readTenantArchetypeConfig>>();
+    for (const t of tenants) {
+      const profile = firmTypeByTenantId.get(t.id);
+      const fallbackPrimary = mapPropFirmTypeToArchetype(
+        profile?.firmType ?? t.firmType ?? inferPropFirmType(t),
+      );
+      map.set(t.id, readTenantArchetypeConfig(t.id, fallbackPrimary));
+    }
+    return map;
+  }, [tenants, firmTypeByTenantId, archetypeVersion]);
 
   const firmTypeMix = useMemo(
     () =>
@@ -613,6 +641,54 @@ export function TenantsPage() {
   const [suspendTarget, setSuspendTarget] = useState<TenantContext | null>(null);
   const [bulkSuspendOpen, setBulkSuspendOpen] = useState(false);
 
+  /* ---- quick market archetype entitlements dialog ----------------- */
+  const [archetypeTarget, setArchetypeTarget] = useState<TenantContext | null>(null);
+  const [archetypeDraft, setArchetypeDraft] = useState<PropFirmArchetype[]>([]);
+
+  const openArchetypeDialog = (t: TenantContext) => {
+    const profile =
+      firmTypeByTenantId.get(t.id) ??
+      readTenantFirmProfile(t.id, t.firmType ?? inferPropFirmType(t));
+    const current =
+      archetypeByTenantId.get(t.id) ??
+      readTenantArchetypeConfig(t.id, mapPropFirmTypeToArchetype(profile.firmType));
+    setArchetypeTarget(t);
+    setArchetypeDraft(current.enabledArchetypes);
+  };
+
+  const saveArchetypeDialog = () => {
+    if (!archetypeTarget) return;
+    const profile =
+      firmTypeByTenantId.get(archetypeTarget.id) ??
+      readTenantFirmProfile(
+        archetypeTarget.id,
+        archetypeTarget.firmType ?? inferPropFirmType(archetypeTarget),
+      );
+    const primaryArch = mapPropFirmTypeToArchetype(profile.firmType);
+    const nextEnabled = Array.from(new Set<PropFirmArchetype>([primaryArch, ...archetypeDraft]));
+    updateTenantArchetypeConfig(
+      archetypeTarget.id,
+      {
+        primaryArchetype: primaryArch,
+        enabledArchetypes: nextEnabled,
+      },
+      user.name,
+    );
+    recordAudit({
+      actor: user.name,
+      action: "tenant.firm_type_updated",
+      target: archetypeTarget.name,
+      tenantId: archetypeTarget.id,
+      severity: "info",
+      detail: `Updated licensed market archetypes for ${archetypeTarget.name}: ${nextEnabled.map((a) => ARCHETYPE_SHORT_LABELS[a]).join(", ")}.`,
+    });
+    toast({
+      title: "Market archetypes updated",
+      description: `${archetypeTarget.name} now has ${nextEnabled.map((a) => ARCHETYPE_SHORT_LABELS[a]).join(", ")} enabled across Prop Admin & Trader Portal.`,
+    });
+    setArchetypeTarget(null);
+  };
+
   /* ---- clone dialog ----------------------------------------------- */
   const [cloneSource, setCloneSource] = useState<TenantContext | null>(null);
   const [cloneName, setCloneName] = useState("");
@@ -741,6 +817,9 @@ export function TenantsPage() {
                   Launch Go-Live Wizard…
                 </DropdownMenuItem>
               ) : null}
+              <DropdownMenuItem onClick={() => openArchetypeDialog(t)}>
+                Manage market archetypes…
+              </DropdownMenuItem>
               <DropdownMenuItem onClick={() => navigate("tenant-sessions", { tenant: t.id })}>
                 Active sessions
               </DropdownMenuItem>
@@ -801,17 +880,31 @@ export function TenantsPage() {
     },
     {
       key: "firmType",
-      header: "Firm type & platform",
+      header: "Firm type & market packs",
       cell: (t) => {
         const profile =
           firmTypeByTenantId.get(t.id) ??
           readTenantFirmProfile(t.id, t.firmType ?? inferPropFirmType(t));
         const spec = PROP_FIRM_TYPE_CATALOG[profile.firmType];
+        const archCfg =
+          archetypeByTenantId.get(t.id) ??
+          readTenantArchetypeConfig(t.id, mapPropFirmTypeToArchetype(profile.firmType));
+        const extras = archCfg.enabledArchetypes.filter((a) => a !== archCfg.primaryArchetype);
+        const pausedCount =
+          archCfg.enabledArchetypes.length - getEffectiveTraderArchetypes(archCfg).length;
         return (
           <div className="min-w-0">
-            <p className="truncate text-xs font-medium text-foreground">{spec.shortLabel}</p>
+            <div className="flex flex-wrap items-center gap-1">
+              <span className="truncate text-xs font-medium text-foreground">{spec.shortLabel}</span>
+              {extras.map((extra) => (
+                <Badge key={extra} variant="secondary" className="h-4 px-1.5 text-[9px] font-medium">
+                  +{ARCHETYPE_SHORT_LABELS[extra]}
+                </Badge>
+              ))}
+            </div>
             <p className="truncate text-[11px] text-muted-foreground">
               {profile.primaryPlatform} · {profile.is24x7 ? "24/7" : spec.id === "futures" ? "CME" : spec.id === "equities_options" ? "US RTH" : "24/5"}
+              {pausedCount > 0 ? ` · ${pausedCount} paused by firm` : ""}
             </p>
           </div>
         );
@@ -1614,6 +1707,84 @@ export function TenantsPage() {
             <Button onClick={confirmClone} disabled={!cloneValid}>
               Clone tenant
             </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Quick market archetypes dialog */}
+      <Dialog
+        open={archetypeTarget !== null}
+        onOpenChange={(o) => {
+          if (!o) setArchetypeTarget(null);
+        }}
+      >
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>
+              Market archetypes · {archetypeTarget?.name ?? "Tenant"}
+            </DialogTitle>
+            <DialogDescription>
+              Enable or revoke prop-firm market modules for this tenant. Enabled packs unlock operational desks in Prop Firm Admin and live tools in the Trader Portal.
+            </DialogDescription>
+          </DialogHeader>
+          {archetypeTarget ? (
+            <div className="space-y-2.5">
+              {(() => {
+                const profile =
+                  firmTypeByTenantId.get(archetypeTarget.id) ??
+                  readTenantFirmProfile(
+                    archetypeTarget.id,
+                    archetypeTarget.firmType ?? inferPropFirmType(archetypeTarget),
+                  );
+                const primaryArch = mapPropFirmTypeToArchetype(profile.firmType);
+                return PROP_FIRM_ARCHETYPE_ORDER.map((arch) => {
+                  const isPrimary = arch === primaryArch;
+                  const checked = isPrimary || archetypeDraft.includes(arch);
+                  const entry = ARCHETYPE_FEATURE_CATALOG[arch];
+                  return (
+                    <label
+                      key={arch}
+                      className="flex cursor-pointer items-start gap-3 rounded-lg border p-3 hover:bg-muted/30"
+                    >
+                      <Checkbox
+                        className="mt-0.5"
+                        checked={checked}
+                        disabled={isPrimary}
+                        onCheckedChange={(v) => {
+                          if (isPrimary) return;
+                          setArchetypeDraft((prev) =>
+                            v === true
+                              ? Array.from(new Set([...prev, arch]))
+                              : prev.filter((a) => a !== arch),
+                          );
+                        }}
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-sm font-medium text-foreground">{entry.label}</span>
+                          {isPrimary ? (
+                            <Badge variant="outline" className="text-[10px]">
+                              Primary
+                            </Badge>
+                          ) : null}
+                        </div>
+                        <p className="mt-0.5 text-xs text-muted-foreground">{entry.tagline}</p>
+                        <p className="mt-1 text-[11px] text-muted-foreground/90">
+                          Unlocks {entry.propAdminDesks.length} Prop Admin desks &amp;{" "}
+                          {entry.traderRoutes.length} Trader Portal tools · {entry.resetSummary}
+                        </p>
+                      </div>
+                    </label>
+                  );
+                });
+              })()}
+            </div>
+          ) : null}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setArchetypeTarget(null)}>
+              Cancel
+            </Button>
+            <Button onClick={saveArchetypeDialog}>Save market packs</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

@@ -18,6 +18,8 @@ import {
   Eye,
   FlaskConical,
   Info,
+  Layers,
+  Lock,
   LogOut,
   Megaphone,
   Menu,
@@ -38,22 +40,31 @@ import {
   X,
 } from "lucide-react";
 import {
+  ARCHETYPE_FEATURE_CATALOG,
+  ARCHETYPE_LABELS,
+  ARCHETYPE_SHORT_LABELS,
   DEMO_SCENARIOS,
   buildDemoScenarioUrl,
   clearHandoffSession,
   consumeDemoScenarioFromUrl,
   getActiveIncidentBannersFor,
+  getEffectiveTraderArchetypes,
   getGlobalIncidentsVersion,
   getPlatformGovernanceVersion,
   getPropAdminBaseUrl,
   hydrateIncomingHandoff,
+  isTraderRouteEnabledForTenant,
   readPlatformGovernance,
+  resetTenantArchetypeStore,
+  resolveTraderRouteArchetype,
   subscribeGlobalIncidents,
   subscribePlatformGovernance,
+  updateTenantArchetypeConfig,
   type CrossAppHandoffSession,
   type DemoScenarioSpec,
   type DemoSurfaceId,
   type GlobalBannerSeverity,
+  type PropFirmArchetype,
 } from "@pfaas/platform-core";
 import { deriveInitials } from "@pfaas/platform-core/profile-helpers";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -92,10 +103,55 @@ import {
   resolveHeaderBreadcrumb,
   resolveTraderScenarioPersona,
 } from "./header-helpers";
+import { useTenantArchetype } from "@/lib/use-tenant-archetype";
 import { NAV_GROUPS, SidebarContent } from "./sidebar";
 import { TraderCommandPalette } from "./command-palette";
 
 export { NAV_GROUPS };
+
+const FIRM_ARCHETYPE_PRESETS: Array<{
+  id: string;
+  label: string;
+  summary: string;
+  primaryArchetype: PropFirmArchetype;
+  enabledArchetypes: PropFirmArchetype[];
+}> = [
+  {
+    id: "forex-crypto",
+    label: "Forex + Crypto Hybrid",
+    summary: "Default · MT5/cTrader CFDs + 24/7 Perps",
+    primaryArchetype: "forex_cfd",
+    enabledArchetypes: ["forex_cfd", "crypto"],
+  },
+  {
+    id: "forex-only",
+    label: "Forex & CFD Only",
+    summary: "Pure-play FX, metals & indices",
+    primaryArchetype: "forex_cfd",
+    enabledArchetypes: ["forex_cfd"],
+  },
+  {
+    id: "futures-only",
+    label: "Futures Combine (CME)",
+    summary: "Rithmic/Tradovate · EOD trailing & 16:59 ET flatten",
+    primaryArchetype: "futures",
+    enabledArchetypes: ["futures"],
+  },
+  {
+    id: "equities-only",
+    label: "Equities & Options Desk",
+    summary: "Reg-T 4:1 BP · HTB locates & 0DTE Greeks",
+    primaryArchetype: "equities_options",
+    enabledArchetypes: ["equities_options"],
+  },
+  {
+    id: "all-four",
+    label: "Full Multi-Asset (All 4)",
+    summary: "Forex & CFD + Futures + Equities/Options + Crypto",
+    primaryArchetype: "forex_cfd",
+    enabledArchetypes: ["forex_cfd", "futures", "equities_options", "crypto"],
+  },
+];
 
 const TraderAiCopilotDrawer = dynamic(
   () =>
@@ -214,6 +270,7 @@ export function TraderShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const { toast } = useToast();
   const store = useTraderStore();
+  const { config: archetypeConfig } = useTenantArchetype();
   const activeAccount = getActiveAccount(store);
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -342,12 +399,37 @@ export function TraderShell({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const effectiveArchetypes = getEffectiveTraderArchetypes(archetypeConfig);
+  const requiredRouteArchetype = resolveTraderRouteArchetype(pathname);
+  const isRouteEnabled = isTraderRouteEnabledForTenant(pathname, archetypeConfig);
+  const isRoutePausedByFirm =
+    Boolean(requiredRouteArchetype) &&
+    !isRouteEnabled &&
+    archetypeConfig.enabledArchetypes.includes(requiredRouteArchetype!);
+
+  const handleApplyArchetypePreset = (preset: (typeof FIRM_ARCHETYPE_PRESETS)[number]) => {
+    updateTenantArchetypeConfig(
+      "tenant-alpha",
+      {
+        primaryArchetype: preset.primaryArchetype,
+        enabledArchetypes: preset.enabledArchetypes,
+        traderVisibleArchetypes: preset.enabledArchetypes,
+      },
+      "Platform Super Admin",
+    );
+    toast({
+      title: `Firm Markets: ${preset.label}`,
+      description: `Active workspaces: ${preset.enabledArchetypes.map((a) => ARCHETYPE_SHORT_LABELS[a]).join(", ")}.`,
+    });
+  };
+
   const handleResetDemo = () => {
     resetTraderDemoStore();
+    resetTenantArchetypeStore();
     setDismissedInfoBannerIds([]);
     toast({
-      title: "Demo data reset",
-      description: "Portal state, onboarding journey, verification draft, and lifecycle log restored.",
+      title: "Workspace data reset",
+      description: "Portal state, firm market archetypes, verification draft, and lifecycle log restored.",
     });
   };
 
@@ -746,6 +828,43 @@ export function TraderShell({ children }: { children: React.ReactNode }) {
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuLabel className="flex items-center justify-between text-xs font-semibold">
+                  <span className="flex items-center gap-1.5">
+                    <Layers className="h-3.5 w-3.5 text-primary" />
+                    Firm Market Archetypes
+                  </span>
+                  <span className="text-[11px] font-normal text-muted-foreground tabular-nums">
+                    {effectiveArchetypes.length} live
+                  </span>
+                </DropdownMenuLabel>
+                {FIRM_ARCHETYPE_PRESETS.map((preset) => {
+                  const isCurrent =
+                    preset.primaryArchetype === archetypeConfig.primaryArchetype &&
+                    preset.enabledArchetypes.length === effectiveArchetypes.length &&
+                    preset.enabledArchetypes.every((a) => effectiveArchetypes.includes(a));
+                  return (
+                    <DropdownMenuItem
+                      key={preset.id}
+                      onClick={() => handleApplyArchetypePreset(preset)}
+                      className="items-start justify-between gap-2 py-1.5"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5">
+                          <span className="truncate text-xs font-medium text-foreground">
+                            {preset.label}
+                          </span>
+                        </div>
+                        <p className="truncate text-[11px] text-muted-foreground">
+                          {preset.summary}
+                        </p>
+                      </div>
+                      {isCurrent ? (
+                        <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
+                      ) : null}
+                    </DropdownMenuItem>
+                  );
+                })}
+                <DropdownMenuSeparator />
+                <DropdownMenuLabel className="flex items-center justify-between text-xs font-semibold">
                   <span>Scenario Launcher</span>
                   <span className="text-[11px] font-normal text-muted-foreground tabular-nums">
                     {DEMO_SCENARIOS.length} presets
@@ -1101,7 +1220,51 @@ export function TraderShell({ children }: { children: React.ReactNode }) {
                 : "mx-auto w-full min-w-0 max-w-7xl"
             }
           >
-            {children}
+            {!isRouteEnabled && requiredRouteArchetype ? (
+              <div className="mx-auto my-8 max-w-xl rounded-xl border border-border bg-card p-6 text-center shadow-sm">
+                <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-muted text-muted-foreground">
+                  <Lock className="h-5 w-5" />
+                </div>
+                <h1 className="mt-4 text-lg font-semibold text-foreground">
+                  {isRoutePausedByFirm
+                    ? `${ARCHETYPE_SHORT_LABELS[requiredRouteArchetype]} is currently paused`
+                    : `${ARCHETYPE_LABELS[requiredRouteArchetype]} is not enabled on this firm`}
+                </h1>
+                <p className="mt-2 text-sm text-muted-foreground">
+                  {isRoutePausedByFirm
+                    ? `${store.profile.tenantName} has temporarily paused ${ARCHETYPE_LABELS[requiredRouteArchetype]} tools in the Trader Portal. Check back once your firm admin re-publishes this market pack.`
+                    : `This workspace belongs to ${ARCHETYPE_LABELS[requiredRouteArchetype]}, which is not part of ${store.profile.tenantName}'s active prop-firm market programs.`}
+                </p>
+                <div className="mt-5 space-y-2 rounded-lg border border-border/70 bg-muted/25 p-3.5 text-left">
+                  <p className="text-xs font-semibold text-foreground">
+                    Available market workspaces on {store.profile.tenantName}
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {effectiveArchetypes.map((arch) => {
+                      const primaryRoute = ARCHETYPE_FEATURE_CATALOG[arch].traderRoutes[0];
+                      return (
+                        <Button key={arch} variant="outline" size="sm" asChild>
+                          <Link href={primaryRoute.href}>
+                            {ARCHETYPE_SHORT_LABELS[arch]}: {primaryRoute.label}
+                            <ArrowUpRight className="ml-1 h-3.5 w-3.5" />
+                          </Link>
+                        </Button>
+                      );
+                    })}
+                  </div>
+                </div>
+                <div className="mt-5 flex justify-center">
+                  <Button size="sm" asChild>
+                    <Link href="/dashboard">
+                      <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
+                      Back to Dashboard
+                    </Link>
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              children
+            )}
           </div>
         </main>
 

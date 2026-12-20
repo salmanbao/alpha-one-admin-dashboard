@@ -31,11 +31,17 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  readPlatformGovernance,
+  ARCHETYPE_FEATURE_CATALOG,
+  ARCHETYPE_SHORT_LABELS,
+  DRAWDOWN_MODEL_LABELS,
+  PROP_FIRM_ARCHETYPE_ORDER,
   PROP_FIRM_TYPE_CATALOG,
   PROP_FIRM_TYPE_ORDER,
-  DRAWDOWN_MODEL_LABELS,
+  mapPropFirmTypeToArchetype,
+  readPlatformGovernance,
+  updateTenantArchetypeConfig,
   updateTenantFirmProfile,
+  type PropFirmArchetype,
   type PropFirmTypeId,
 } from "@pfaas/platform-core";
 import { usePlatform } from "@/lib/platform/platform-context";
@@ -148,6 +154,7 @@ interface WizardState {
   tagline: string;
   plan: TenantContext["plan"];
   firmType: PropFirmTypeId;
+  enabledArchetypes: PropFirmArchetype[];
   currency: string;
   timezone: string;
   /** Tenant shell locale (P2-9) — was hardcoded to `en-US` at create. */
@@ -186,6 +193,7 @@ const INITIAL_STATE: WizardState = {
   tagline: "",
   plan: "growth",
   firmType: "fx_cfd",
+  enabledArchetypes: ["forex_cfd"],
   currency: "USD",
   timezone: "UTC",
   locale: "en-US",
@@ -821,6 +829,18 @@ export function CreateTenantPage() {
       // drives it to `onboarding` on completion.
       registerTenant(newTenant);
       updateTenantFirmProfile(id, { firmType: state.firmType }, actor);
+      const primaryArchetype = mapPropFirmTypeToArchetype(state.firmType);
+      const enabledArchetypes = Array.from(
+        new Set<PropFirmArchetype>([primaryArchetype, ...(state.enabledArchetypes ?? [])]),
+      );
+      updateTenantArchetypeConfig(
+        id,
+        {
+          primaryArchetype,
+          enabledArchetypes,
+        },
+        actor,
+      );
 
       // P1-4 — creation is the highest-consequence action on this screen;
       // record it in the Platform Audit Log, not just in a toast.
@@ -1300,7 +1320,16 @@ function BasicsStep({
             <button
               key={typeId}
               type="button"
-              onClick={() => update({ firmType: typeId })}
+              onClick={() => {
+                const nextPrimary = mapPropFirmTypeToArchetype(typeId);
+                const prevExtra = (state.enabledArchetypes ?? []).filter(
+                  (a) => a !== mapPropFirmTypeToArchetype(state.firmType),
+                );
+                update({
+                  firmType: typeId,
+                  enabledArchetypes: Array.from(new Set([nextPrimary, ...prevExtra])),
+                });
+              }}
               className={cn(
                 "rounded-lg border p-3 text-left transition-colors",
                 active ? "border-primary bg-primary/5" : "border-border hover:bg-muted/40",
@@ -1319,6 +1348,51 @@ function BasicsStep({
             </button>
           );
         })}
+      </div>
+
+      <div className="space-y-2 rounded-lg border bg-muted/20 p-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <Label className="text-xs font-medium">Additional hybrid market packs</Label>
+          <span className="text-[11px] text-muted-foreground">
+            Optional — enable extra asset classes for multi-asset firms
+          </span>
+        </div>
+        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+          {PROP_FIRM_ARCHETYPE_ORDER.map((arch) => {
+            const isPrimary = mapPropFirmTypeToArchetype(state.firmType) === arch;
+            const currentPacks = state.enabledArchetypes ?? [mapPropFirmTypeToArchetype(state.firmType)];
+            const checked = isPrimary || currentPacks.includes(arch);
+            const entry = ARCHETYPE_FEATURE_CATALOG[arch];
+            return (
+              <label
+                key={arch}
+                className="flex cursor-pointer items-center gap-2 rounded-md border bg-background px-2.5 py-2 text-xs hover:bg-muted/30"
+              >
+                <Checkbox
+                  checked={checked}
+                  disabled={isPrimary}
+                  onCheckedChange={(v) => {
+                    if (isPrimary) return;
+                    const nextPacks =
+                      v === true
+                        ? Array.from(new Set([...currentPacks, arch]))
+                        : currentPacks.filter((a) => a !== arch);
+                    update({ enabledArchetypes: nextPacks });
+                  }}
+                />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-medium text-foreground">{ARCHETYPE_SHORT_LABELS[arch]}</p>
+                  <p className="truncate text-[10px] text-muted-foreground">
+                    {entry.propAdminDesks.length} admin · {entry.traderRoutes.length} trader
+                  </p>
+                </div>
+                {isPrimary ? (
+                  <span className="text-[10px] font-semibold text-primary">Primary</span>
+                ) : null}
+              </label>
+            );
+          })}
+        </div>
       </div>
 
       <div>

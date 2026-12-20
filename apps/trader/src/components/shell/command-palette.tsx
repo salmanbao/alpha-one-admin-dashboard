@@ -12,7 +12,9 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
+import { getEffectiveTraderArchetypes, type PropFirmArchetype } from "@pfaas/platform-core";
 import { setActiveAccountId, useTraderStore } from "@/lib/trader-store";
+import { useTenantArchetype } from "@/lib/use-tenant-archetype";
 import { formatUsd, phaseLabel } from "@/components/trader/shared";
 import { NAV_GROUPS, SECONDARY_CMD_ROUTES } from "./sidebar";
 import { filterTraderCommandItems, type TraderCommandItem } from "./header-helpers";
@@ -26,14 +28,19 @@ export function TraderCommandPalette({
 }) {
   const router = useRouter();
   const store = useTraderStore();
+  const { config: archetypeConfig } = useTenantArchetype();
   const [query, setQuery] = useState("");
   const [selectedIndex, setSelectedIndex] = useState(0);
 
   const allItems = useMemo<TraderCommandItem[]>(() => {
+    const allowedArchetypes = new Set<PropFirmArchetype>(
+      getEffectiveTraderArchetypes(archetypeConfig),
+    );
     const seenHrefs = new Set<string>();
     const pages: TraderCommandItem[] = [];
     for (const group of NAV_GROUPS) {
       for (const item of group.items) {
+        if (item.archetype && !allowedArchetypes.has(item.archetype)) continue;
         if (seenHrefs.has(item.href)) continue;
         seenHrefs.add(item.href);
         pages.push({
@@ -77,7 +84,7 @@ export function TraderCommandPalette({
     }));
 
     return [...pages, ...secondary, ...symbols, ...accounts];
-  }, [store.accounts, store.quotes]);
+  }, [store.accounts, store.quotes, archetypeConfig]);
 
   const results = useMemo(
     () => filterTraderCommandItems(allItems, query),

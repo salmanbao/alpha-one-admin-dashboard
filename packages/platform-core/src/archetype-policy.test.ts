@@ -1,12 +1,18 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  ARCHETYPE_FEATURE_CATALOG,
   CANONICAL_INSTRUMENTS,
+  PROP_FIRM_ARCHETYPE_ORDER,
   computeCanonicalMarginAndRisk,
+  getEffectiveTraderArchetypes,
+  isPropAdminViewEnabledForTenant,
+  isTraderRouteEnabledForTenant,
   normalizeBrokerFillSymbol,
   readTenantArchetypeConfig,
   resetArchetypeOpsState,
   resetTenantArchetypeStore,
+  setPropAdminTraderVisibility,
   updateTenantArchetypeConfig,
   writeArchetypeOpsState,
 } from "./archetype-policy";
@@ -102,4 +108,63 @@ test("writeArchetypeOpsState persists operational changes cleanly", () => {
   assert.equal(updated.cryptoRiskConfig.drawdownBasis, "last_price");
   assert.equal(updated.cryptoRiskConfig.spreadCircuitBreakerBps, 60);
   resetArchetypeOpsState();
+});
+
+test("3-tier archetype feature catalog and entitlement gating (Super Admin -> Prop Admin -> Trader)", () => {
+  resetTenantArchetypeStore();
+
+  // Every archetype in order must expose Super Admin, Prop Admin, and Trader catalogs
+  for (const arch of PROP_FIRM_ARCHETYPE_ORDER) {
+    const entry = ARCHETYPE_FEATURE_CATALOG[arch];
+    assert.ok(entry.superAdminViews.length > 0);
+    assert.ok(entry.propAdminDesks.length > 0);
+    assert.ok(entry.traderRoutes.length > 0);
+  }
+
+  // Default tenant-alpha: Forex & CFD + Crypto enabled and visible to traders
+  const initial = readTenantArchetypeConfig("tenant-alpha");
+  assert.deepEqual(initial.enabledArchetypes, ["forex_cfd", "crypto"]);
+  assert.deepEqual(getEffectiveTraderArchetypes(initial), ["forex_cfd", "crypto"]);
+  assert.equal(isPropAdminViewEnabledForTenant("crypto-risk-breaker", initial), true);
+  assert.equal(isPropAdminViewEnabledForTenant("futures-economics", initial), false);
+  assert.equal(isTraderRouteEnabledForTenant("/crypto-risk", initial), true);
+  assert.equal(isTraderRouteEnabledForTenant("/options-greeks", initial), false);
+  assert.equal(isTraderRouteEnabledForTenant("/dashboard", initial), true);
+
+  // Prop Admin cannot publish an archetype Super Admin did not license
+  const denied = setPropAdminTraderVisibility("tenant-alpha", "equities_options", true, "Prop Admin");
+  assert.equal(denied.ok, false);
+
+  // Prop Admin cannot pause the primary archetype
+  const deniedPrimary = setPropAdminTraderVisibility("tenant-alpha", "forex_cfd", false, "Prop Admin");
+  assert.equal(deniedPrimary.ok, false);
+
+  // Prop Admin pauses Crypto for traders while keeping Crypto operational desks open for staff
+  const paused = setPropAdminTraderVisibility("tenant-alpha", "crypto", false, "Prop Admin");
+  assert.equal(paused.ok, true);
+  assert.deepEqual(paused.config.enabledArchetypes, ["forex_cfd", "crypto"]);
+  assert.deepEqual(getEffectiveTraderArchetypes(paused.config), ["forex_cfd"]);
+  assert.equal(isPropAdminViewEnabledForTenant("crypto-risk-breaker", paused.config), true);
+  assert.equal(isTraderRouteEnabledForTenant("/crypto-risk", paused.config), false);
+
+  // Super Admin adds Equities & Options -> auto-published to traders while paused Crypto stays paused
+  const expanded = updateTenantArchetypeConfig(
+    "tenant-alpha",
+    { enabledArchetypes: ["forex_cfd", "crypto", "equities_options"] },
+    "Super Admin",
+  );
+  assert.equal(isPropAdminViewEnabledForTenant("options-risk-guard", expanded), true);
+  assert.equal(isTraderRouteEnabledForTenant("/options-greeks", expanded), true);
+  assert.equal(isTraderRouteEnabledForTenant("/crypto-risk", expanded), false);
+
+  // Super Admin revokes Equities & Options -> immediately hidden from Prop Admin and Trader
+  const revoked = updateTenantArchetypeConfig(
+    "tenant-alpha",
+    { enabledArchetypes: ["forex_cfd", "crypto"] },
+    "Super Admin",
+  );
+  assert.equal(isPropAdminViewEnabledForTenant("options-risk-guard", revoked), false);
+  assert.equal(isTraderRouteEnabledForTenant("/options-greeks", revoked), false);
+
+  resetTenantArchetypeStore();
 });

@@ -15,6 +15,7 @@ import {
   CheckCircle2,
   Flame,
   Info,
+  Layers,
   RefreshCw,
   ShieldAlert,
   ShieldCheck,
@@ -24,6 +25,11 @@ import {
   Wallet,
   XCircle,
 } from "lucide-react";
+import {
+  ARCHETYPE_FEATURE_CATALOG,
+  ARCHETYPE_SHORT_LABELS,
+  getEffectiveTraderArchetypes,
+} from "@pfaas/platform-core";
 import {
   computeDrawdownHeadroom,
   computePositionMetrics,
@@ -529,6 +535,20 @@ export function DashboardPage() {
       : undefined;
 
   const { config: archetypeConfig, ops: archetypeOps } = useTenantArchetype();
+  const effectiveArchetypes = useMemo(
+    () => getEffectiveTraderArchetypes(archetypeConfig),
+    [archetypeConfig],
+  );
+  const marketWorkspaceShortcuts = useMemo(
+    () =>
+      effectiveArchetypes.flatMap((arch) =>
+        ARCHETYPE_FEATURE_CATALOG[arch].traderRoutes.map((r) => ({
+          ...r,
+          archetypeLabel: ARCHETYPE_SHORT_LABELS[arch],
+        })),
+      ),
+    [effectiveArchetypes],
+  );
   const heldEmbargos = useMemo(() => {
     const held = new Set(openPositions.map((p) => p.symbol.toUpperCase()));
     return archetypeOps.newsEvents.filter((ev) =>
@@ -1389,9 +1409,29 @@ export function DashboardPage() {
         <Card>
           <CardHeader>
             <CardTitle className="text-base">Trader Workflow Shortcuts</CardTitle>
-            <CardDescription>Daily execution, simulation, and review tools</CardDescription>
+            <CardDescription>
+              Active firm markets:{" "}
+              {effectiveArchetypes.map((a) => ARCHETYPE_SHORT_LABELS[a]).join(" · ")}
+            </CardDescription>
           </CardHeader>
           <CardContent className="grid gap-2.5">
+            {marketWorkspaceShortcuts
+              .filter((s) => s.href !== "/risk-calculator" && s.href !== "/economic-calendar")
+              .slice(0, 4)
+              .map((shortcut) => (
+                <Button key={shortcut.href} variant="outline" className="justify-between" asChild>
+                  <Link href={shortcut.href}>
+                    <span className="flex min-w-0 items-center gap-2">
+                      <Layers className="h-4 w-4 shrink-0 text-primary" />
+                      <span className="truncate">{shortcut.label}</span>
+                      <span className="hidden shrink-0 text-[11px] font-normal text-muted-foreground sm:inline">
+                        · {shortcut.archetypeLabel}
+                      </span>
+                    </span>
+                    <ArrowUpRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+                  </Link>
+                </Button>
+              ))}
             <Button variant="outline" className="justify-between" asChild>
               <Link href="/risk-calculator">
                 <span className="flex items-center gap-2">
@@ -1415,15 +1455,6 @@ export function DashboardPage() {
                 <span className="flex items-center gap-2">
                   <BookOpen className="h-4 w-4 text-primary" />
                   Trading Journal ({store.journal.filter((j) => j.accountId === active.id).length})
-                </span>
-                <ArrowUpRight className="h-4 w-4 text-muted-foreground" />
-              </Link>
-            </Button>
-            <Button variant="outline" className="justify-between" asChild>
-              <Link href="/economic-calendar">
-                <span className="flex items-center gap-2">
-                  <CalendarClock className="h-4 w-4 text-primary" />
-                  Economic News &amp; Blackouts
                 </span>
                 <ArrowUpRight className="h-4 w-4 text-muted-foreground" />
               </Link>

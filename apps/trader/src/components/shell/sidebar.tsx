@@ -50,7 +50,13 @@ import {
   Wallet,
   X,
 } from "lucide-react";
+import {
+  ARCHETYPE_SHORT_LABELS,
+  getEffectiveTraderArchetypes,
+  type PropFirmArchetype,
+} from "@pfaas/platform-core";
 import { cn } from "@/lib/utils";
+import { useTenantArchetype } from "@/lib/use-tenant-archetype";
 import {
   DEFAULT_EXPANDED_NAV_GROUPS,
   filterTraderNavGroups,
@@ -62,6 +68,7 @@ export interface NavItem {
   label: string;
   icon: React.ComponentType<{ className?: string }>;
   keywords?: string[];
+  archetype?: PropFirmArchetype;
 }
 
 export interface NavGroup {
@@ -88,15 +95,15 @@ export const NAV_GROUPS: NavGroup[] = [
     label: "Trading & Analytics",
     items: [
       { href: "/web-terminal", label: "Web Terminal", icon: CandlestickChart, keywords: ["trade", "copier", "chart", "order"] },
-      { href: "/futures-hub", label: "Futures Prop Hub", icon: Activity, keywords: ["futures", "cme", "rithmic", "tradovate", "eod", "activation"] },
-      { href: "/exchange-data-onboarding", label: "CME Data Onboarding", icon: Database, keywords: ["cme", "rithmic", "tradovate", "non-pro", "market data"] },
-      { href: "/futures-flatten-log", label: "Futures Flatten & EOD", icon: Clock, keywords: ["flatten", "16:59", "eod", "intraday trailing"] },
-      { href: "/equities-margin", label: "Equities Buying-Power", icon: Scale, keywords: ["reg-t", "equities", "das", "ibkr", "buying power"] },
-      { href: "/short-locates", label: "Short Locates (HTB)", icon: Layers, keywords: ["htb", "etb", "short", "borrow", "locate"] },
-      { href: "/options-greeks", label: "Options Greeks & 0DTE", icon: Activity, keywords: ["opra", "delta", "gamma", "theta", "0dte"] },
-      { href: "/corporate-actions", label: "Corporate Actions", icon: CalendarClock, keywords: ["splits", "dividends", "ex-date"] },
-      { href: "/crypto-risk", label: "24/7 Crypto Risk", icon: ShieldAlert, keywords: ["crypto", "utc", "mark price", "perps"] },
-      { href: "/crypto-funding", label: "Funding-Rate Ledger", icon: Percent, keywords: ["funding", "bybit", "binance", "hyperliquid"] },
+      { href: "/futures-hub", label: "Futures Prop Hub", icon: Activity, keywords: ["futures", "cme", "rithmic", "tradovate", "eod", "activation"], archetype: "futures" },
+      { href: "/exchange-data-onboarding", label: "CME Data Onboarding", icon: Database, keywords: ["cme", "rithmic", "tradovate", "non-pro", "market data"], archetype: "futures" },
+      { href: "/futures-flatten-log", label: "Futures Flatten & EOD", icon: Clock, keywords: ["flatten", "16:59", "eod", "intraday trailing"], archetype: "futures" },
+      { href: "/equities-margin", label: "Equities Buying-Power", icon: Scale, keywords: ["reg-t", "equities", "das", "ibkr", "buying power"], archetype: "equities_options" },
+      { href: "/short-locates", label: "Short Locates (HTB)", icon: Layers, keywords: ["htb", "etb", "short", "borrow", "locate"], archetype: "equities_options" },
+      { href: "/options-greeks", label: "Options Greeks & 0DTE", icon: Activity, keywords: ["opra", "delta", "gamma", "theta", "0dte"], archetype: "equities_options" },
+      { href: "/corporate-actions", label: "Corporate Actions", icon: CalendarClock, keywords: ["splits", "dividends", "ex-date"], archetype: "equities_options" },
+      { href: "/crypto-risk", label: "24/7 Crypto Risk", icon: ShieldAlert, keywords: ["crypto", "utc", "mark price", "perps"], archetype: "crypto" },
+      { href: "/crypto-funding", label: "Funding-Rate Ledger", icon: Percent, keywords: ["funding", "bybit", "binance", "hyperliquid"], archetype: "crypto" },
       { href: "/trading-positions", label: "Open Positions", icon: Activity, keywords: ["positions", "exposure"] },
       { href: "/trade-history", label: "Trade History", icon: History, keywords: ["closed", "fills", "ledger"] },
       { href: "/performance-analytics", label: "Performance", icon: BarChart3, keywords: ["metrics", "sharpe", "winrate"] },
@@ -127,7 +134,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { href: "/payout-eligibility", label: "Payout Eligibility", icon: ShieldCheck, keywords: ["eligibility", "window"] },
       { href: "/payout-history", label: "Payout History", icon: Landmark, keywords: ["payouts", "settlements"] },
       { href: "/withdrawal-methods", label: "Withdrawal Methods", icon: CreditCard, keywords: ["rise", "crypto", "bank", "wire"] },
-      { href: "/crypto-wallets", label: "Crypto Wallet Whitelist", icon: Coins, keywords: ["kyt", "trc20", "erc20", "sol", "arb", "cooldown"] },
+      { href: "/crypto-wallets", label: "Crypto Wallet Whitelist", icon: Coins, keywords: ["kyt", "trc20", "erc20", "sol", "arb", "cooldown"], archetype: "crypto" },
       { href: "/certificates", label: "Certificates", icon: Award, keywords: ["passed", "funded certificate"] },
       { href: "/account-statement", label: "Statements", icon: FileSpreadsheet, keywords: ["statement", "export"] },
       { href: "/documents", label: "Documents & Tax", icon: FileText, keywords: ["vault", "tax forms", "agreements"] },
@@ -196,15 +203,31 @@ export function SidebarContent({
 }) {
   const [filterQuery, setFilterQuery] = useState("");
   const [toggledGroups, setToggledGroups] = useState<Record<string, boolean>>({});
+  const { config: archetypeConfig } = useTenantArchetype();
+
+  const effectiveArchetypes = useMemo(
+    () => getEffectiveTraderArchetypes(archetypeConfig),
+    [archetypeConfig],
+  );
+
+  const entitledGroups = useMemo<NavGroup[]>(() => {
+    const allowed = new Set<PropFirmArchetype>(effectiveArchetypes);
+    return NAV_GROUPS.map((group) => ({
+      ...group,
+      items: group.items.filter(
+        (item) => !item.archetype || allowed.has(item.archetype),
+      ),
+    })).filter((group) => group.items.length > 0);
+  }, [effectiveArchetypes]);
 
   const activeGroupLabel = useMemo(
-    () => resolveActiveNavGroupLabel(pathname, NAV_GROUPS),
-    [pathname],
+    () => resolveActiveNavGroupLabel(pathname, entitledGroups),
+    [pathname, entitledGroups],
   );
 
   const visibleGroups = useMemo(
-    () => filterTraderNavGroups(NAV_GROUPS, filterQuery),
-    [filterQuery],
+    () => filterTraderNavGroups(entitledGroups, filterQuery),
+    [entitledGroups, filterQuery],
   );
 
   const isFiltering = filterQuery.trim().length > 0;
@@ -241,7 +264,7 @@ export function SidebarContent({
       </div>
 
       {!collapsed ? (
-        <div className="shrink-0 border-b border-sidebar-border/70 px-3 py-2.5">
+        <div className="shrink-0 space-y-2 border-b border-sidebar-border/70 px-3 py-2.5">
           <div className="relative">
             <Search
               aria-hidden="true"
@@ -266,6 +289,12 @@ export function SidebarContent({
               </button>
             ) : null}
           </div>
+          <p className="truncate px-0.5 text-[11px] text-muted-foreground">
+            Markets:{" "}
+            <span className="font-medium text-foreground/85">
+              {effectiveArchetypes.map((a) => ARCHETYPE_SHORT_LABELS[a]).join(" · ")}
+            </span>
+          </p>
         </div>
       ) : null}
 

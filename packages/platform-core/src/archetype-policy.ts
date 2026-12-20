@@ -12,9 +12,19 @@ import { inferPropFirmType, type PropFirmTypeId } from "./prop-firm-types";
 
 export type PropFirmArchetype = "forex_cfd" | "futures" | "equities_options" | "crypto";
 
+export const PROP_FIRM_ARCHETYPE_ORDER: PropFirmArchetype[] = [
+  "forex_cfd",
+  "futures",
+  "equities_options",
+  "crypto",
+];
+
 export interface TenantArchetypeConfig {
   tenantId: string;
+  /** Archetypes licensed/entitled for this firm by Platform Super Admin */
   enabledArchetypes: PropFirmArchetype[];
+  /** Subset of enabledArchetypes published to the Trader Portal by Prop Firm Admin */
+  traderVisibleArchetypes: PropFirmArchetype[];
   primaryArchetype: PropFirmArchetype;
   terminology: {
     sizeUnit: "lots" | "contracts" | "shares" | "units";
@@ -69,6 +79,7 @@ export function buildDefaultArchetypeConfig(
     return {
       tenantId,
       enabledArchetypes: ["futures"],
+      traderVisibleArchetypes: ["futures"],
       primaryArchetype: "futures",
       terminology: {
         sizeUnit: "contracts",
@@ -92,6 +103,7 @@ export function buildDefaultArchetypeConfig(
     return {
       tenantId,
       enabledArchetypes: ["equities_options"],
+      traderVisibleArchetypes: ["equities_options"],
       primaryArchetype: "equities_options",
       terminology: {
         sizeUnit: "shares",
@@ -116,6 +128,7 @@ export function buildDefaultArchetypeConfig(
     return {
       tenantId,
       enabledArchetypes: ["crypto"],
+      traderVisibleArchetypes: ["crypto"],
       primaryArchetype: "crypto",
       terminology: {
         sizeUnit: "units",
@@ -138,6 +151,7 @@ export function buildDefaultArchetypeConfig(
   return {
     tenantId,
     enabledArchetypes: ["forex_cfd", "crypto"],
+    traderVisibleArchetypes: ["forex_cfd", "crypto"],
     primaryArchetype: "forex_cfd",
     terminology: {
       sizeUnit: "lots",
@@ -179,9 +193,22 @@ export function normalizeArchetypeConfig(
         )
       : base.enabledArchetypes;
 
+  const enabledSet = new Set<PropFirmArchetype>(enabled);
+  const traderVisible: PropFirmArchetype[] = Array.isArray(raw?.traderVisibleArchetypes)
+    ? Array.from(
+        new Set<PropFirmArchetype>([
+          primary,
+          ...raw.traderVisibleArchetypes.filter(
+            (a): a is PropFirmArchetype => enabledSet.has(a),
+          ),
+        ]),
+      )
+    : [...enabled];
+
   return {
     tenantId,
     enabledArchetypes: enabled,
+    traderVisibleArchetypes: traderVisible,
     primaryArchetype: primary,
     terminology: {
       sizeUnit: raw?.terminology?.sizeUnit ?? base.terminology.sizeUnit,
@@ -303,10 +330,26 @@ export function updateTenantArchetypeConfig(
   const base = switchedPrimary
     ? buildDefaultArchetypeConfig(tenantId, patch.primaryArchetype)
     : current;
+
+  // If Super Admin enabled brand-new archetypes and didn't explicitly pass
+  // traderVisibleArchetypes, auto-publish the newly entitled archetypes so
+  // Prop Admin and Trader Portal see them immediately.
+  let nextTraderVisible = patch.traderVisibleArchetypes;
+  if (!nextTraderVisible && Array.isArray(patch.enabledArchetypes)) {
+    const newlyAdded = patch.enabledArchetypes.filter(
+      (a) => !current.enabledArchetypes.includes(a),
+    );
+    const baseVisible = switchedPrimary
+      ? base.traderVisibleArchetypes
+      : current.traderVisibleArchetypes;
+    nextTraderVisible = Array.from(new Set([...baseVisible, ...newlyAdded]));
+  }
+
   const merged = normalizeArchetypeConfig(
     {
       ...base,
       ...patch,
+      ...(nextTraderVisible ? { traderVisibleArchetypes: nextTraderVisible } : {}),
       terminology: { ...base.terminology, ...(patch.terminology ?? {}) },
       riskEngine: { ...base.riskEngine, ...(patch.riskEngine ?? {}) },
       updatedAt: new Date().toISOString(),
@@ -328,12 +371,74 @@ export function updateTenantArchetypeConfig(
     tenantId,
     actor: updatedBy,
     title: `Archetype Policy Updated (${ARCHETYPE_SHORT_LABELS[merged.primaryArchetype]})`,
-    detail: `Unit: ${merged.terminology.sizeUnit} · Drawdown: ${merged.riskEngine.drawdownMode} · Reset: ${merged.terminology.dailyResetTime} ${merged.terminology.dailyResetTimezone}`,
+    detail: `Enabled: ${merged.enabledArchetypes.map((a) => ARCHETYPE_SHORT_LABELS[a]).join(", ")} · Unit: ${merged.terminology.sizeUnit} · Drawdown: ${merged.riskEngine.drawdownMode}`,
     severity: "info",
     targetView: "risk",
   });
 
   return merged;
+}
+
+/**
+ * Prop Firm Admin action: publish or pause a Super-Admin-entitled archetype
+ * in the Trader Portal. Cannot enable an archetype not entitled by Super Admin,
+ * and cannot hide the firm's primary archetype.
+ */
+export function setPropAdminTraderVisibility(
+  tenantId: string,
+  archetype: PropFirmArchetype,
+  visible: boolean,
+  actor = "Prop Firm Admin",
+): { ok: boolean; config: TenantArchetypeConfig; reason?: string } {
+  const current = readTenantArchetypeConfig(tenantId);
+  if (!current.enabledArchetypes.includes(archetype)) {
+    return {
+      ok: false,
+      config: current,
+      reason: `${ARCHETYPE_LABELS[archetype]} is not entitled by Platform Super Admin for this firm.`,
+    };
+  }
+  if (!visible && archetype === current.primaryArchetype) {
+    return {
+      ok: false,
+      config: current,
+      reason: `Primary archetype (${ARCHETYPE_SHORT_LABELS[archetype]}) must remain live for traders.`,
+    };
+  }
+  const nextVisible = visible
+    ? Array.from(new Set([...current.traderVisibleArchetypes, archetype]))
+    : current.traderVisibleArchetypes.filter((a) => a !== archetype);
+
+  const merged = normalizeArchetypeConfig(
+    {
+      ...current,
+      traderVisibleArchetypes: nextVisible,
+      updatedAt: new Date().toISOString(),
+      updatedBy: actor,
+    },
+    tenantId,
+  );
+  const existing = readArchetypeMap();
+  const nextAll: Record<string, TenantArchetypeConfig> = {};
+  for (const key of Object.keys(existing)) {
+    nextAll[key] = normalizeArchetypeConfig(existing[key], key);
+  }
+  nextAll[tenantId] = merged;
+  writeArchetypeMap(nextAll);
+
+  publishCrossAppEvent({
+    type: "archetype.ops-updated",
+    source: "prop-admin",
+    tenantId,
+    actor,
+    title: `${ARCHETYPE_SHORT_LABELS[archetype]} ${visible ? "Published to Traders" : "Paused for Traders"}`,
+    detail: visible
+      ? `${ARCHETYPE_LABELS[archetype]} tools & routes are now visible in the Trader Portal.`
+      : `${ARCHETYPE_LABELS[archetype]} tools paused in the Trader Portal while operational desks remain accessible to firm staff.`,
+    severity: "info",
+  });
+
+  return { ok: true, config: merged };
 }
 
 export function resetTenantArchetypeStore(): void {
@@ -347,6 +452,207 @@ export function resetTenantArchetypeStore(): void {
   }
   archetypeVersion += 1;
   archetypeListeners.forEach((fn) => fn());
+}
+
+/* -------------------------------------------------------------------------- */
+/* 1.1b 3-Tier Feature Catalog & Route/View Entitlement Resolvers             */
+/* -------------------------------------------------------------------------- */
+
+export interface ArchetypeDeskLink {
+  viewId: string;
+  label: string;
+  summary: string;
+}
+
+export interface ArchetypeTraderRouteLink {
+  href: string;
+  label: string;
+  summary: string;
+}
+
+export interface ArchetypeFeatureCatalogEntry {
+  id: PropFirmArchetype;
+  label: string;
+  shortLabel: string;
+  tagline: string;
+  sizeUnit: TenantArchetypeConfig["terminology"]["sizeUnit"];
+  drawdownSummary: string;
+  resetSummary: string;
+  platforms: string[];
+  superAdminViews: ArchetypeDeskLink[];
+  propAdminDesks: ArchetypeDeskLink[];
+  traderRoutes: ArchetypeTraderRouteLink[];
+}
+
+export const ARCHETYPE_FEATURE_CATALOG: Record<PropFirmArchetype, ArchetypeFeatureCatalogEntry> = {
+  forex_cfd: {
+    id: "forex_cfd",
+    label: "Forex & Multi-Asset CFD",
+    shortLabel: "Forex & CFD",
+    tagline: "FX majors, metals, indices & energies across MT4/MT5, cTrader, TradeLocker, and Match-Trader.",
+    sizeUnit: "lots",
+    drawdownSummary: "Static balance/equity floor",
+    resetSummary: "17:00 America/New_York",
+    platforms: ["MT5", "MT4", "cTrader", "TradeLocker", "Match-Trader", "DXtrade"],
+    superAdminViews: [
+      { viewId: "bridge-cluster-telemetry", label: "Bridge Cluster Telemetry", summary: "MT5/cTrader/TradeLocker pool health & seat metering" },
+      { viewId: "broker-servers", label: "Trading Servers & Bridges", summary: "Multi-bridge liquidity & server sharding" },
+    ],
+    propAdminDesks: [
+      { viewId: "bridge-symbol-mapping", label: "Bridge Symbol Mapping", summary: "Normalize broker suffixes (.raw, GOLD, .i) & swap-free flags" },
+      { viewId: "news-embargo-control", label: "News Embargo Control", summary: "Red-folder ±2/5m embargo windows & profit deduction rules" },
+      { viewId: "execution-forensics", label: "Execution Forensics", summary: "Tick slippage, <30s scalping distribution & payout deductions" },
+    ],
+    traderRoutes: [
+      { href: "/economic-calendar", label: "News & Embargo Calendar", summary: "Live high-impact news countdowns & blackout windows" },
+      { href: "/risk-calculator", label: "Lot Size & Risk Guard", summary: "Multi-asset pip & lot sizing calculator" },
+    ],
+  },
+  futures: {
+    id: "futures",
+    label: "Futures (CME / Globex)",
+    shortLabel: "Futures",
+    tagline: "Exchange-traded CME/NYMEX/COMEX contracts via Rithmic, Tradovate, CQG, and ProjectX.",
+    sizeUnit: "contracts",
+    drawdownSummary: "EOD or Intraday trailing (locks at start + $100)",
+    resetSummary: "17:00 ET (16:59 ET auto-flatten)",
+    platforms: ["Rithmic", "Tradovate", "CQG", "ProjectX"],
+    superAdminViews: [
+      { viewId: "exchange-data-metering", label: "Exchange Data Metering", summary: "CME Non-Pro vs. Pro vendor seat metering" },
+      { viewId: "exchange-data-compliance", label: "CME Exchange Audits", summary: "Redistribution audits & subscriber attestations" },
+    ],
+    propAdminDesks: [
+      { viewId: "futures-risk-flatten", label: "Futures Risk & Auto-Flatten", summary: "16:59 ET RTH & 14:30 ET half-day auto-flatten + EOD vs intraday DD" },
+      { viewId: "futures-economics", label: "Futures Economics & Scaling", summary: "Recurring eval MRR, activation fees & mini/micro contract ladders" },
+      { viewId: "futures-billing", label: "Futures Billing & CME Seats", summary: "Monthly combine subscriptions & CME data attestations" },
+    ],
+    traderRoutes: [
+      { href: "/futures-hub", label: "Futures Prop Hub", summary: "Contract limit gauge, scaling ladder & session flatten countdown" },
+      { href: "/exchange-data-onboarding", label: "CME Data Onboarding", summary: "Non-Pro vs. Pro CME attestation & Rithmic/Tradovate bundle" },
+      { href: "/futures-flatten-log", label: "Futures Flatten & EOD Log", summary: "Historical 16:59 ET auto-flattens & trailing HWM audit" },
+    ],
+  },
+  equities_options: {
+    id: "equities_options",
+    label: "Equities & Options",
+    shortLabel: "Equities & Options",
+    tagline: "US stocks & OPRA options with 4:1 intraday / 2:1 overnight Reg-T BP, HTB locates & 0DTE guards.",
+    sizeUnit: "shares",
+    drawdownSummary: "Static equity floor + Reg-T buying-power caps",
+    resetSummary: "16:00 ET (15:30 ET 0DTE cutoff)",
+    platforms: ["DAS Trader", "Sterling", "IBKR", "Alpaca"],
+    superAdminViews: [
+      { viewId: "clearing-opra-console", label: "Clearing & OPRA Console", summary: "Clearing broker routing & OPRA market-data licensing" },
+      { viewId: "corporate-actions-feed", label: "Corporate Actions Feed", summary: "Master splits, dividends & symbol halt broadcast feed" },
+    ],
+    propAdminDesks: [
+      { viewId: "equity-margin-rules", label: "Equity Reg-T Margin Rules", summary: "4:1 intraday vs. 2:1 overnight BP & 15:55 ET carry cuts" },
+      { viewId: "locate-desk", label: "HTB Short-Locate Desk", summary: "Hard-to-Borrow share inventory & per-share fee pass-through" },
+      { viewId: "options-risk-guard", label: "Options Greeks & 0DTE Guard", summary: "Portfolio Delta caps & automated 0DTE close before 16:00 ET" },
+    ],
+    traderRoutes: [
+      { href: "/equities-margin", label: "Equities Buying-Power", summary: "Live 4:1 intraday & 2:1 overnight Reg-T buying-power gauges" },
+      { href: "/short-locates", label: "Short Locates (HTB)", summary: "Reserve Hard-to-Borrow share locates & inspect borrow fees" },
+      { href: "/options-greeks", label: "Options Greeks & 0DTE", summary: "OPRA Delta/Gamma/Theta/Vega monitor & 15:30 ET cutoff guard" },
+      { href: "/corporate-actions", label: "Corporate Actions", summary: "Upcoming stock splits, ex-dividends & order adjustments" },
+    ],
+  },
+  crypto: {
+    id: "crypto",
+    label: "Crypto (24/7 Spot & Perps)",
+    shortLabel: "Crypto 24/7",
+    tagline: "24/7 digital assets & perpetuals on Bybit, Binance, OKX, Bitget & Hyperliquid with KYT payouts.",
+    sizeUnit: "units",
+    drawdownSummary: "24/7 00:00 UTC rolling snapshot (mark-price basis)",
+    resetSummary: "00:00 UTC (zero close pause)",
+    platforms: ["Bybit", "Binance", "OKX", "Bitget", "Hyperliquid"],
+    superAdminViews: [
+      { viewId: "crypto-treasury-monitor", label: "Crypto Treasury Monitor", summary: "Fireblocks MPC omnibus balances & multi-chain liquidity" },
+      { viewId: "crypto-kyt-governance", label: "Crypto KYT Governance", summary: "Chainalysis/TRM risk thresholds & wallet quarantine policy" },
+    ],
+    propAdminDesks: [
+      { viewId: "crypto-risk-breaker", label: "24/7 Crypto Risk & Breakers", summary: "Mark vs. last drawdown basis, spread breakers & weekend caps" },
+      { viewId: "crypto-funding-wash-audit", label: "Funding & Wash-Trade Audit", summary: "Perpetual funding attribution & cross-exchange wash detection" },
+      { viewId: "crypto-kyt-payout-desk", label: "Crypto KYT Payout Desk", summary: "Chainalysis/TRM wallet screening & 24h whitelist cooldowns" },
+    ],
+    traderRoutes: [
+      { href: "/crypto-risk", label: "24/7 Crypto Risk", summary: "Live 00:00 UTC countdown, mark-price DD & weekend leverage cap" },
+      { href: "/crypto-funding", label: "Funding-Rate Ledger", summary: "1h/4h/8h perpetual funding accrual vs. gross trading P&L" },
+      { href: "/crypto-wallets", label: "Crypto Wallet Whitelist", summary: "TRC20/ERC20/SOL/ARB/BASE payout whitelist with 24h cooldown" },
+    ],
+  },
+};
+
+const PROP_ADMIN_VIEW_ARCHETYPE_MAP: Record<string, PropFirmArchetype> = {
+  "bridge-symbol-mapping": "forex_cfd",
+  "futures-risk-flatten": "futures",
+  "futures-economics": "futures",
+  "futures-billing": "futures",
+  "equity-margin-rules": "equities_options",
+  "locate-desk": "equities_options",
+  "options-risk-guard": "equities_options",
+  "crypto-risk-breaker": "crypto",
+  "crypto-funding-wash-audit": "crypto",
+  "crypto-kyt-payout-desk": "crypto",
+};
+
+const TRADER_ROUTE_ARCHETYPE_MAP: Record<string, PropFirmArchetype> = {
+  "/futures-hub": "futures",
+  "/exchange-data-onboarding": "futures",
+  "/futures-flatten-log": "futures",
+  "/equities-margin": "equities_options",
+  "/short-locates": "equities_options",
+  "/options-greeks": "equities_options",
+  "/corporate-actions": "equities_options",
+  "/crypto-risk": "crypto",
+  "/crypto-funding": "crypto",
+  "/crypto-wallets": "crypto",
+};
+
+export function getEffectiveTraderArchetypes(
+  config: TenantArchetypeConfig,
+): PropFirmArchetype[] {
+  const entitled = new Set<PropFirmArchetype>(config.enabledArchetypes);
+  const visible = (config.traderVisibleArchetypes ?? config.enabledArchetypes).filter((a) =>
+    entitled.has(a),
+  );
+  if (!visible.includes(config.primaryArchetype) && entitled.has(config.primaryArchetype)) {
+    return [config.primaryArchetype, ...visible];
+  }
+  return visible;
+}
+
+export function resolvePropAdminViewArchetype(viewId: string): PropFirmArchetype | null {
+  const clean = viewId.split("?")[0];
+  return PROP_ADMIN_VIEW_ARCHETYPE_MAP[clean] ?? null;
+}
+
+export function isPropAdminViewEnabledForTenant(
+  viewId: string,
+  config: TenantArchetypeConfig,
+): boolean {
+  const required = resolvePropAdminViewArchetype(viewId);
+  if (!required) return true;
+  return config.enabledArchetypes.includes(required);
+}
+
+export function resolveTraderRouteArchetype(pathname: string): PropFirmArchetype | null {
+  const normalized = pathname.replace(/\/+$/, "") || "/dashboard";
+  for (const [route, archetype] of Object.entries(TRADER_ROUTE_ARCHETYPE_MAP)) {
+    if (normalized === route || normalized.startsWith(`${route}/`)) {
+      return archetype;
+    }
+  }
+  return null;
+}
+
+export function isTraderRouteEnabledForTenant(
+  pathname: string,
+  config: TenantArchetypeConfig,
+): boolean {
+  const required = resolveTraderRouteArchetype(pathname);
+  if (!required) return true;
+  return getEffectiveTraderArchetypes(config).includes(required);
 }
 
 /* -------------------------------------------------------------------------- */
