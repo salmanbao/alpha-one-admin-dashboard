@@ -36,7 +36,7 @@ import {
 } from "@/lib/platform/mock-data";
 import { escalateTicketToAppeal, useAppeals } from "@/lib/appeals-store";
 import { useRiskAlerts } from "@/lib/risk-rules-store";
-import { escalateTicket } from "@/modules/support/support-store";
+import { escalateTicket, resolveTicket } from "@/modules/support/support-store";
 import { startImpersonation } from "@/lib/platform/impersonation";
 import {
   computeSupportTicketStats,
@@ -671,6 +671,12 @@ export function SupportTicketsPage() {
     const target = tickets.find((t) => t.id === ticketId);
     if (patch.status && target?.sharedFromTrader) {
       updateSharedSupportTicketStatus(ticketId, patch.status);
+    } else if (patch.status && target?.sourceId) {
+      if (patch.status === "closed") {
+        resolveTicket(target.sourceId);
+      } else if (patch.status === "pending") {
+        escalateTicket(target.sourceId);
+      }
     }
     persistTickets((prev) => {
       const exists = prev.some((t) => t.id === ticketId);

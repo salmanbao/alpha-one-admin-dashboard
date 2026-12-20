@@ -2,8 +2,6 @@
 
 import { useEffect, useState } from "react";
 import type { SupportTicket } from "@/lib/platform/mock-data";
-import { supportTickets as seedTickets } from "@/lib/platform/mock-data";
-import { setNavBadge } from "@/lib/platform/nav-badges";
 import { loadDemoState, saveDemoState } from "@/lib/platform/demo-persistence";
 import { demoTicketsSchema } from "@/lib/platform/validation";
 
@@ -36,21 +34,7 @@ function emit() {
     statuses: Object.fromEntries(statusOverrides),
     replies: Object.fromEntries(replyCounts),
   });
-  syncBadge();
   listeners.forEach((l) => l());
-}
-
-/**
- * PRD §4.6.2 open_tickets sidebar badge — every ticket not yet
- * resolved/closed counts, across all tenants.
- */
-function syncBadge() {
-  let n = 0;
-  for (const t of [...createdTickets, ...seedTickets]) {
-    const s = effectiveTicketStatus(t);
-    if (s !== "resolved" && s !== "closed") n += 1;
-  }
-  setNavBadge("support", n);
 }
 
 /** Create a new support ticket in this session and return it. */
@@ -132,7 +116,3 @@ export function useTicketVersion(): number {
   }, []);
   return v;
 }
-
-// Seed the sidebar badge at boot (this module is imported by the support
-// manifest, which module-bootstrap loads eagerly).
-syncBadge();

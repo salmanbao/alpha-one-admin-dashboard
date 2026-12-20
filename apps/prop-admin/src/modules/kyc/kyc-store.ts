@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import type { KycRecord } from "@/lib/platform/mock-data";
 import { kycRecords as seedKyc, traders as seedTraders } from "@/lib/platform/mock-data";
-import { setNavBadge } from "@/lib/platform/nav-badges";
 import { recordAudit } from "@/lib/audit";
 import { loadDemoState, saveDemoState } from "@/lib/platform/demo-persistence";
 import { demoKycSchema } from "@/lib/platform/validation";
@@ -31,21 +30,7 @@ let version = 0;
 function emit() {
   version += 1;
   saveDemoState("kyc", Object.fromEntries(decisions));
-  syncBadge();
   listeners.forEach((l) => l());
-}
-
-/**
- * PRD §4.6.2 pending_kyc sidebar badge — every record still awaiting a
- * decision (pending or in review) counts, across all tenants.
- */
-function syncBadge() {
-  let n = 0;
-  for (const r of seedKyc) {
-    const s = effectiveKycStatus(r);
-    if (s === "pending" || s === "review") n += 1;
-  }
-  setNavBadge("kyc", n);
 }
 
 export type KycDecisionResult =
@@ -210,7 +195,3 @@ export function useKycVersion(): number {
   }, []);
   return v;
 }
-
-// Seed the sidebar badge at boot (this module is imported by the kyc
-// manifest, which module-bootstrap loads eagerly).
-syncBadge();

@@ -910,6 +910,40 @@ export function groupSidebarNavItems<T extends NavigationItem>(
     .filter((group) => group.items.length > 0);
 }
 
+export interface SidebarCountSummary {
+  /** Total top-level rows in the sidebar (including standalone Overview when shown). */
+  topLevelCount: number;
+  /** Total top-level module sections (excluding standalone Overview). */
+  moduleCount: number;
+  /** Total navigable views/links across all visible sections (including Overview when shown). */
+  viewCount: number;
+}
+
+/**
+ * Counts top-level rows, module sections, and total navigable leaf views in the
+ * Prop Firm Admin sidebar so header toggles (`Focused (N)` / `All (M)`) and
+ * hidden-tool summaries always match the exact rendered items.
+ */
+export function countSidebarItems(
+  items: readonly NavigationItem[],
+  opts?: { includeOverview?: boolean },
+): SidebarCountSummary {
+  const overviewCount = opts?.includeOverview === false ? 0 : 1;
+  let leafViews = 0;
+  for (const item of items) {
+    if (item.children && item.children.length > 0) {
+      leafViews += item.children.length;
+    } else {
+      leafViews += 1;
+    }
+  }
+  return {
+    topLevelCount: items.length + overviewCount,
+    moduleCount: items.length,
+    viewCount: leafViews + overviewCount,
+  };
+}
+
 const ROLE_SWITCHER_ORDER: Record<PropFirmRoleId, number> = {
   "prop-admin": 0,
   "risk-manager": 1,

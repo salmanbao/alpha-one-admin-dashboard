@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import type { Payout } from "@/lib/platform/mock-data";
 import { payouts as seedPayouts, traders as seedTraders } from "@/lib/platform/mock-data";
-import { setNavBadge } from "@/lib/platform/nav-badges";
 import { recordAudit } from "@/lib/audit";
 import { getAmlCase, getAmlHoldCaseForTrader, useAmlVersion } from "@/modules/risk/aml-store";
 import { payoutFraudBlock, useFraudVersion } from "@/lib/payout-fraud-store";
@@ -121,20 +120,7 @@ let version = 0;
 function emit() {
   version += 1;
   saveDemoState("payouts", Object.fromEntries(decisions));
-  syncBadge();
   listeners.forEach((l) => l());
-}
-
-/**
- * PRD §4.6.2 pending_payouts sidebar badge — count every payout still
- * pending after session decisions (escalated/info-requested stay pending).
- */
-function syncBadge() {
-  let n = 0;
-  for (const p of seedPayouts) {
-    if (effectivePayoutStatus(p) === "pending") n += 1;
-  }
-  setNavBadge("payouts-pending", n);
 }
 
 /** Record a decision for a payout (keyed by its unique reference). */
@@ -407,7 +393,3 @@ export function usePayoutVersion(): number {
   }, []);
   return v + amlV + fraudV;
 }
-
-// Seed the sidebar badge at boot (this module is imported by the payouts
-// manifest, which module-bootstrap loads eagerly).
-syncBadge();

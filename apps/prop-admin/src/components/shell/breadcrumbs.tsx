@@ -7,11 +7,20 @@
  * Mobile sheet navigation mirrors the desktop sidebar.
  */
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
+import {
+  getTenantArchetypeVersion,
+  inferPropFirmType,
+  isPropAdminViewEnabledForTenant,
+  mapPropFirmTypeToArchetype,
+  readTenantArchetypeConfig,
+  subscribeTenantArchetypeConfig,
+} from "@pfaas/platform-core";
 import { ChevronRight, Compass, Home } from "lucide-react";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { resolveTermsInString } from "@/lib/platform/terminology";
-import { resolveNavigation, findNavForView } from "@/lib/platform/navigation-engine";
+import { resolveNavigation, findNavForView, type ResolvedNavigation } from "@/lib/platform/navigation-engine";
+import { useNavBadges } from "@/lib/platform/nav-badges";
 import { moduleRegistry } from "@/lib/platform/module-registry";
 import {
   filterDomainModules,
@@ -137,9 +146,44 @@ export function Breadcrumbs({ className }: { className?: string }) {
 export function MobileNav() {
   const { runtime, router, navigate, tenant, user } = usePlatform();
   const [open, setOpen] = useState(false);
-  const items = useMemo(() => resolveNavigation(runtime), [runtime]);
+  const navBadges = useNavBadges();
+  const archetypeVersion = useSyncExternalStore(
+    subscribeTenantArchetypeConfig,
+    getTenantArchetypeVersion,
+    () => 0,
+  );
+  const rawItems = useMemo(() => resolveNavigation(runtime), [runtime]);
+  const items = useMemo(() => {
+    void archetypeVersion;
+    const primaryArch = mapPropFirmTypeToArchetype(
+      tenant.firmType ?? inferPropFirmType(tenant),
+    );
+    const archConfig = readTenantArchetypeConfig(tenant.id, primaryArch);
+    return rawItems
+      .map((item) => {
+        if (!item.children || item.children.length === 0) {
+          const href = item.effectiveHref ?? item.href;
+          if (href && !isPropAdminViewEnabledForTenant(href, archConfig)) return null;
+          return item;
+        }
+        const filteredChildren = item.children.filter(
+          (child) => !child.href || isPropAdminViewEnabledForTenant(child.href, archConfig),
+        );
+        if (filteredChildren.length === 0) return null;
+        return {
+          ...item,
+          children: filteredChildren,
+          effectiveHref: item.href ?? filteredChildren[0]?.href,
+        };
+      })
+      .filter((item): item is ResolvedNavigation => item !== null);
+  }, [rawItems, tenant, archetypeVersion]);
   const roleProfile = getPropRoleWorkspaceProfile(user.roles[0]);
   const roleDisplay = roleProfile.label;
+  const dynBadge = (href?: string): string | undefined => {
+    const n = href ? navBadges.get(href.split("?")[0]) : undefined;
+    return n !== undefined && n > 0 ? String(n) : undefined;
+  };
 
   return (
     <Sheet open={open} onOpenChange={setOpen}>
@@ -185,12 +229,16 @@ export function MobileNav() {
               <li key={item.id}>
                 {item.isSection ? (
                   <div className="mt-2.5">
-                    <p className="px-2 pb-1 text-xs font-medium text-muted-foreground">
-                      {resolveTermsInString(item.label, tenant)}
+                    <p className="flex items-center justify-between px-2 pb-1 text-xs font-medium text-muted-foreground">
+                      <span>{resolveTermsInString(item.label, tenant)}</span>
+                      <span className="text-[11px] tabular-nums text-muted-foreground/75">
+                        {item.children?.length ?? 0}
+                      </span>
                     </p>
                     <ul className="ml-2 space-y-0.5 border-l pl-2">
                       {item.children?.map((c) => {
                         const isCurrent = router.view === c.href?.split("?")[0];
+                        const cBadge = dynBadge(c.href) ?? c.badge;
                         return (
                           <li key={c.id}>
                             <button
@@ -204,7 +252,14 @@ export function MobileNav() {
                                 isCurrent ? "bg-muted font-medium text-foreground" : "hover:bg-muted/60",
                               )}
                             >
-                              {resolveTermsInString(c.label, tenant)}
+                              <span className="flex-1 truncate text-left">
+                                {resolveTermsInString(c.label, tenant)}
+                              </span>
+                              {cBadge ? (
+                                <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-500/15 px-1.5 font-mono text-[10px] font-semibold tabular-nums text-amber-700 dark:text-amber-300">
+                                  {cBadge}
+                                </span>
+                              ) : null}
                             </button>
                           </li>
                         );
@@ -225,10 +280,12 @@ export function MobileNav() {
                         : "hover:bg-muted/60",
                     )}
                   >
-                    {resolveTermsInString(item.label, tenant)}
-                    {item.badge ? (
-                      <span className="ml-auto font-mono text-[11px] font-medium tabular-nums text-muted-foreground">
-                        {item.badge}
+                    <span className="flex-1 truncate text-left">
+                      {resolveTermsInString(item.label, tenant)}
+                    </span>
+                    {dynBadge(item.effectiveHref) ?? item.badge ? (
+                      <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-500/15 px-1.5 font-mono text-[10px] font-semibold tabular-nums text-amber-700 dark:text-amber-300">
+                        {dynBadge(item.effectiveHref) ?? item.badge}
                       </span>
                     ) : null}
                   </button>

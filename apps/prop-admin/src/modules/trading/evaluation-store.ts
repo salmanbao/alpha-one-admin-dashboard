@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { setNavBadge } from "@/lib/platform/nav-badges";
 import { recordAudit } from "@/lib/audit";
 import { loadDemoState, saveDemoState } from "@/lib/platform/demo-persistence";
 import { demoEvaluationsSchema } from "@/lib/platform/validation";
@@ -167,25 +166,11 @@ for (const e of loadDemoState("evaluations", demoEvaluationsSchema, [])) {
 const listeners = new Set<() => void>();
 let version = 0;
 
-function syncBadge() {
-  let pending = 0;
-  evaluations.forEach((e) => {
-    if (e.status === "pending") pending += 1;
-  });
-  // PRD §4.6.2 — sidebar count badge for the Evaluation Queue.
-  setNavBadge("evaluation-queue", pending);
-}
-
 function emit() {
   version += 1;
   saveDemoState("evaluations", Array.from(evaluations.values()));
-  syncBadge();
   listeners.forEach((l) => l());
 }
-
-// Seed the sidebar badge at boot (this module is imported by the trading
-// manifest, which module-bootstrap loads eagerly).
-syncBadge();
 
 /** All evaluations, newest request first. */
 export function getEvaluations(): Evaluation[] {

@@ -4,7 +4,6 @@ import { useSyncExternalStore } from "react";
 import { loadDemoState, saveDemoState } from "@/lib/platform/demo-persistence";
 import { demoChallengeFundingSchema } from "@/lib/platform/validation";
 import { recordAudit } from "@/lib/audit";
-import { setNavBadge } from "@/lib/platform/nav-badges";
 import { emitLifecycle } from "@pfaas/lifecycle";
 
 export type ChallengeFundingStatus = "passed" | "funding-requested" | "funded";

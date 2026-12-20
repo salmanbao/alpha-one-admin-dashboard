@@ -10,6 +10,7 @@
 
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { usePlatform } from "@/lib/platform/platform-context";
+import { useSyncSidebarBadges } from "@/lib/platform/use-sync-sidebar-badges";
 import { usePayoutRulesEvaluator } from "@/modules/payouts/payout-rules-store";
 import { useRiskRulesEvaluator } from "@/lib/risk-rules-store";
 // R10 W1 — gap-closure evaluators (exactly-once over the shared log).
@@ -62,6 +63,8 @@ const INCIDENT_CATEGORY_LABELS: Record<GlobalBannerCategory, string> = {
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { setSearchOpen, runtime, sidebarCollapsed, tenant, user, incomingHandoff, exitIncomingHandoff, navigate } = usePlatform();
+  // Keep sidebar pending queue badges live, eager at boot, and tenant/role-scoped.
+  useSyncSidebarBadges();
   // R7 I4 — payout rules engine: evaluates every incoming payout.requested
   // (cross-app intake) on the shared lifecycle log, whichever view the
   // operator is on; outcomes are stamped once and logged as runs.

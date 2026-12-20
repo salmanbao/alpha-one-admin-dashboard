@@ -32,6 +32,7 @@ import { usePlatform } from "@/lib/platform/platform-context";
 import { resolveNavigation, type ResolvedNavigation } from "@/lib/platform/navigation-engine";
 import { useNavBadges } from "@/lib/platform/nav-badges";
 import {
+  countSidebarItems,
   filterSidebarNavForRole,
   getPropRoleWorkspaceProfile,
   groupSidebarNavItems,
@@ -130,6 +131,33 @@ export function Sidebar() {
 
   const groupedItems = useMemo(() => groupSidebarNavItems(items), [items]);
   const showOperationalGroups = !query.trim() && groupedItems.length > 1;
+
+  const allCounts = useMemo(
+    () => countSidebarItems(allItems, { includeOverview: true }),
+    [allItems],
+  );
+  const focusedPreviewItems = useMemo(
+    () =>
+      roleId === "prop-admin"
+        ? filterSidebarNavForRole({
+            items: allItems,
+            roleSlug: roleId,
+            activeView: router.view,
+            query: "",
+            focusedMode: true,
+            resolveLabel: (raw) => resolveTermsInString(raw, tenant),
+          })
+        : allItems,
+    [allItems, roleId, router.view, tenant],
+  );
+  const focusedCounts = useMemo(
+    () => countSidebarItems(focusedPreviewItems, { includeOverview: true }),
+    [focusedPreviewItems],
+  );
+  const visibleCounts = useMemo(
+    () => countSidebarItems(items, { includeOverview: !query.trim() }),
+    [items, query],
+  );
 
   const hiddenByFocusCount =
     roleId === "prop-admin" && focusedMode && !query.trim()
@@ -243,26 +271,26 @@ export function Sidebar() {
               onClick={() => setFocusedMode(true)}
               aria-pressed={focusedMode}
               className={cn(
-                "rounded px-2 py-1 text-[11px] font-medium transition-colors",
+                "rounded px-1.5 py-1 text-[11px] font-medium whitespace-nowrap transition-colors tabular-nums",
                 focusedMode
                   ? "bg-background text-foreground shadow-sm"
                   : "text-muted-foreground hover:text-foreground",
               )}
             >
-              Focused
+              Focused ({focusedCounts.viewCount})
             </button>
             <button
               type="button"
               onClick={() => setFocusedMode(false)}
               aria-pressed={!focusedMode}
               className={cn(
-                "rounded px-2 py-1 text-[11px] font-medium transition-colors tabular-nums",
+                "rounded px-1.5 py-1 text-[11px] font-medium whitespace-nowrap transition-colors tabular-nums",
                 !focusedMode
                   ? "bg-background text-foreground shadow-sm"
                   : "text-muted-foreground hover:text-foreground",
               )}
             >
-              All ({allItems.length})
+              All ({allCounts.viewCount})
             </button>
           </div>
         ) : (
@@ -338,13 +366,18 @@ export function Sidebar() {
         </ul>
 
         {hiddenByFocusCount > 0 ? (
-          <div className="mt-3 px-2">
+          <div className="mt-3 border-t border-border/50 px-2 pt-2.5">
             <button
               type="button"
               onClick={() => setFocusedMode(false)}
-              className="w-full rounded-md border border-dashed border-border/80 px-2.5 py-1.5 text-center text-[11px] font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground"
+              className="flex w-full items-center justify-between rounded-md border border-dashed border-border/80 px-2.5 py-1.5 text-[11px] font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground"
             >
-              Show {hiddenByFocusCount} more module{hiddenByFocusCount === 1 ? "" : "s"}
+              <span>
+                Show {hiddenByFocusCount} more module{hiddenByFocusCount === 1 ? "" : "s"}
+              </span>
+              <span className="font-mono text-[10px] tabular-nums">
+                {visibleCounts.viewCount}/{allCounts.viewCount}
+              </span>
             </button>
           </div>
         ) : null}
@@ -471,14 +504,24 @@ function SidebarItem({
                   : item.label}
               </span>
               {!isExpanded && childBadgeTotal > 0 ? (
-                <span className="font-mono text-[11px] font-medium tabular-nums text-muted-foreground">
+                <span
+                  title={`${childBadgeTotal} pending`}
+                  aria-label={`${childBadgeTotal} pending`}
+                  className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-500/15 px-1.5 font-mono text-[10px] font-semibold tabular-nums text-amber-700 dark:text-amber-300"
+                >
                   {childBadgeTotal}
                 </span>
               ) : item.badge ? (
-                <span className="font-mono text-[11px] font-medium tabular-nums text-muted-foreground">
+                <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-500/15 px-1.5 font-mono text-[10px] font-semibold tabular-nums text-amber-700 dark:text-amber-300">
                   {item.badge}
                 </span>
               ) : null}
+              <span
+                title={`${item.children?.length ?? 0} ${item.children?.length === 1 ? "view" : "views"}`}
+                className="text-[11px] tabular-nums text-muted-foreground/75"
+              >
+                {item.children?.length ?? 0}
+              </span>
               <ChevronRight
                 className={cn(
                   "h-3.5 w-3.5 opacity-50 transition-transform",
@@ -530,7 +573,11 @@ function SidebarItem({
                         {resolveTermsInString(c.label, tenant)}
                       </span>
                       {cBadge ? (
-                        <span className="font-mono text-[11px] font-medium tabular-nums text-muted-foreground">
+                        <span
+                          title={`${cBadge} pending`}
+                          aria-label={`${cBadge} pending`}
+                          className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-500/15 px-1.5 font-mono text-[10px] font-semibold tabular-nums text-amber-700 dark:text-amber-300"
+                        >
                           {cBadge}
                         </span>
                       ) : null}

@@ -8,7 +8,7 @@
  * store versions so decisions anywhere update the hub instantly.
  */
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { resolveTermsInString } from "@/lib/platform/terminology";
 import { filterPendingQueueCards } from "@/lib/platform/prop-flow-helpers";
@@ -36,7 +36,6 @@ import { effectivePayoutStatus, usePayoutVersion } from "@/modules/payouts/payou
 import { effectiveBreachStatus, useBreachVersion } from "@/modules/risk/breach-store";
 import { getEvaluations, useEvaluationVersion } from "@/modules/trading/evaluation-store";
 import { effectiveChallenge, useChallengeOverrideVersion } from "@/modules/challenges/challenge-override-store";
-import { setNavBadge } from "@/lib/platform/nav-badges";
 import {
   Page,
   PageHeader,
@@ -346,11 +345,6 @@ export function PendingTasksPage() {
 
   const totalPending = resolvedCards.reduce((s, c) => s + c.count, 0);
   const actionableQueueCount = resolvedCards.filter((c) => c.count > 0).length;
-
-  // Keep nav badge in sync with the operator's permitted pending count.
-  useEffect(() => {
-    setNavBadge("pending-tasks", totalPending);
-  }, [totalPending]);
 
   // Forecast chart — illustrative projection (demo), not historical data.
   const forecast = useMemo(() => {
