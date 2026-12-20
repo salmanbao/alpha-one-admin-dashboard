@@ -30,6 +30,7 @@ const navigation: NavigationItem[] = [
       { id: "challenges.leaderboard", label: "Leaderboard", href: "leaderboard-management", icon: Medal, permission: "challenge.update", group: "Management" },
       { id: "challenges.payment-methods", label: "Payment Methods", href: "checkout-providers", icon: CreditCard, permission: "challenge.update", group: "Management" },
       { id: "challenges.futures-billing", label: "Futures Billing & CME", href: "futures-billing", icon: CreditCard, permission: "challenge.update", group: "Management" },
+      { id: "challenges.futures-economics", label: "Futures Scaling Ladder", href: "futures-economics", icon: Layers, permission: "challenge.update", group: "Management" },
       { id: "challenges.program-models", label: "Program Models Builder", href: "program-models-builder", icon: Rocket, permission: "challenge.update", group: "Management" },
       { id: "challenges.commercial-fulfillment", label: "Reset & Add-On Fulfillment", href: "commercial-fulfillment", icon: PackageCheck, permission: "challenge.read", group: "Management" },
     ],
@@ -62,6 +63,7 @@ const routes: RouteDefinition[] = [
   { path: "profit-split-tiers", viewId: "profit-split-tiers", label: "Profit-Split Tiers", permission: "challenge.read", module: "challenges" },
   { path: "challenge-commercial-policy", viewId: "challenge-commercial-policy", label: "Challenge Commercial Policy", permission: "challenge.read", module: "challenges" },
   { path: "futures-billing", viewId: "futures-billing", label: "Futures Subscriptions & CME Seats", permission: "challenge.update", module: "challenges" },
+  { path: "futures-economics", viewId: "futures-economics", label: "Futures Contract Scaling Ladder & Economics", permission: "challenge.update", module: "challenges" },
   { path: "program-models-builder", viewId: "program-models-builder", label: "Instant, Pay-After-Pass & Trial Models", permission: "challenge.update", module: "challenges" },
   { path: "commercial-fulfillment", viewId: "commercial-fulfillment", label: "Reset & Add-On Fulfillment Queue", permission: "challenge.read", module: "challenges" },
 ];

@@ -1023,6 +1023,48 @@ export const viewRegistry: Record<string, ViewComponent> = {
       })),
     { loading: ViewSkeleton },
   ),
+  "bridge-cluster-telemetry": dynamic(
+    () =>
+      import("@/modules/super-admin/bridge-cluster-telemetry-page").then((m) => ({
+        default: m.BridgeClusterTelemetryPage,
+      })),
+    { loading: ViewSkeleton },
+  ),
+  "exchange-data-metering": dynamic(
+    () =>
+      import("@/modules/super-admin/exchange-data-metering-page").then((m) => ({
+        default: m.ExchangeDataMeteringPage,
+      })),
+    { loading: ViewSkeleton },
+  ),
+  "corporate-actions-feed": dynamic(
+    () =>
+      import("@/modules/super-admin/corporate-actions-feed-page").then((m) => ({
+        default: m.CorporateActionsFeedPage,
+      })),
+    { loading: ViewSkeleton },
+  ),
+  "clearing-opra-console": dynamic(
+    () =>
+      import("@/modules/super-admin/clearing-opra-console-page").then((m) => ({
+        default: m.ClearingOpraConsolePage,
+      })),
+    { loading: ViewSkeleton },
+  ),
+  "crypto-treasury-monitor": dynamic(
+    () =>
+      import("@/modules/super-admin/crypto-treasury-monitor-page").then((m) => ({
+        default: m.CryptoTreasuryMonitorPage,
+      })),
+    { loading: ViewSkeleton },
+  ),
+  "crypto-kyt-governance": dynamic(
+    () =>
+      import("@/modules/super-admin/crypto-kyt-governance-page").then((m) => ({
+        default: m.CryptoKytGovernancePage,
+      })),
+    { loading: ViewSkeleton },
+  ),
 };
 
 export function resolveView(viewId: string): ViewComponent | null {

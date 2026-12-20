@@ -96,6 +96,7 @@ import {
   type WithdrawalMethodItem,
 } from "@/lib/trader-store";
 import { KpiMetricCard, PageHeader, formatUsd } from "@/components/trader/shared";
+import { useTenantArchetype } from "@/lib/use-tenant-archetype";
 import { EmbeddedKycEsignModal } from "../components/embedded-kyc-esign-modal";
 import { PayoutStatusTracker } from "../components/payout-status-tracker";
 
@@ -2085,6 +2086,7 @@ function validateDestinationFormat(
 export function WithdrawalMethodsPage() {
   const store = useTraderStore();
   const { toast } = useToast();
+  const { ops: archetypeOps } = useTenantArchetype();
   const [type, setType] = useState<WithdrawalMethodItem["type"]>("usdt_trc20");
   const [label, setLabel] = useState("");
   const [dest, setDest] = useState("");
@@ -2228,6 +2230,28 @@ export function WithdrawalMethodsPage() {
               <div className="mt-1 font-mono text-[11px] text-muted-foreground">{item.meta}</div>
             </div>
           ))}
+        </CardContent>
+      </Card>
+
+      <Card className="border-emerald-500/30 bg-emerald-500/[0.04]">
+        <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
+              <ShieldCheck className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+              Chainalysis / TRM KYT Screening &amp; Multi-Chain Crypto Whitelist
+            </div>
+            <p className="text-xs text-muted-foreground">
+              {archetypeOps.cryptoWallets.filter((w) => w.status === "active").length} active ·{" "}
+              {archetypeOps.cryptoWallets.filter((w) => w.status === "cooldown").length} in 24h security cooldown ·{" "}
+              All destinations pre-screened via KYT (max risk score{" "}
+              {Math.max(0, ...archetypeOps.cryptoWallets.map((w) => w.kytScore))}/100).
+            </p>
+          </div>
+          <Button variant="outline" size="sm" asChild>
+            <Link href="/crypto-wallets">
+              Manage Crypto Wallets <ArrowUpRight className="ml-1.5 h-3.5 w-3.5" />
+            </Link>
+          </Button>
         </CardContent>
       </Card>
 

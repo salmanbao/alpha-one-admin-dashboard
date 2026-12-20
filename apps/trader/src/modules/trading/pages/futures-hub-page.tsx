@@ -1,9 +1,11 @@
 "use client";
 
-import { useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import Link from "next/link";
 import {
   Activity,
   AlertTriangle,
+  ArrowRight,
   CalendarClock,
   CheckCircle2,
   CreditCard,
@@ -14,7 +16,7 @@ import {
   ShieldCheck,
   TrendingUp,
 } from "lucide-react";
-import { emitLifecycle } from "@pfaas/lifecycle";
+import { emitLifecycle, evaluateSessionFlatten } from "@pfaas/lifecycle";
 import {
   DEFAULT_FUTURES_BILLING_STATE,
   DEFAULT_FUTURES_SCALING_LADDER,
@@ -44,6 +46,7 @@ import {
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
+import { useTenantArchetype } from "@/lib/use-tenant-archetype";
 import { KpiMetricCard, PageHeader, formatUsd } from "@/components/trader/shared";
 
 const DEMO_TRADER_ID = "TR-1001";
@@ -79,8 +82,29 @@ export function FuturesHubPage() {
     sharedBilling.attestations[DEMO_TRADER_ID] ??
     DEFAULT_FUTURES_BILLING_STATE.attestations[DEMO_TRADER_ID];
 
+  const { ops: archetypeOps } = useTenantArchetype();
   const [ddMode, setDdMode] = useState<FuturesDrawdownMode>("eod");
   const [selectedSubId, setSelectedSubId] = useState<string>("FUT-150K-9012");
+  const [etClock, setEtClock] = useState<string>("16:46");
+
+  useEffect(() => {
+    const updateEt = () => {
+      try {
+        const formatted = new Intl.DateTimeFormat("en-GB", {
+          timeZone: "America/New_York",
+          hour: "2-digit",
+          minute: "2-digit",
+          hour12: false,
+        }).format(new Date());
+        setEtClock(formatted);
+      } catch {
+        setEtClock("16:46");
+      }
+    };
+    updateEt();
+    const id = window.setInterval(updateEt, 15000);
+    return () => window.clearInterval(id);
+  }, []);
 
   // Local draft overrides while trader edits CME attestation before certifying
   const [draftSubscriberType, setDraftSubscriberType] =
@@ -111,6 +135,28 @@ export function FuturesHubPage() {
   const contractCap = useMemo(
     () => resolveFuturesContractCap(selectedSub.realizedProfitUsd),
     [selectedSub.realizedProfitUsd],
+  );
+
+  const rthFlatten = useMemo(
+    () =>
+      evaluateSessionFlatten({
+        currentEtTime: etClock,
+        cutoffEtTime: archetypeOps.futuresSessionConfig.rthFlattenEt,
+        openContracts: 3,
+        autoFlattenEnabled: archetypeOps.futuresSessionConfig.autoFlattenEnabled,
+      }),
+    [etClock, archetypeOps.futuresSessionConfig],
+  );
+
+  const halfDayFlatten = useMemo(
+    () =>
+      evaluateSessionFlatten({
+        currentEtTime: etClock,
+        cutoffEtTime: archetypeOps.futuresSessionConfig.halfDayFlattenEt,
+        openContracts: 3,
+        autoFlattenEnabled: archetypeOps.futuresSessionConfig.autoFlattenEnabled,
+      }),
+    [etClock, archetypeOps.futuresSessionConfig],
   );
 
   const toggleExchange = (ex: string) => {
@@ -229,7 +275,57 @@ export function FuturesHubPage() {
       <PageHeader
         title="Futures Prop Engine (CME · Rithmic · Tradovate)"
         description="Manage exchange market-data attestations, recurring monthly evaluation rebills, funded activation fees, and EOD vs. Intraday trailing drawdown scaling."
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="outline" size="sm" asChild>
+              <Link href="/exchange-data-onboarding">
+                CME Data Onboarding <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
+              </Link>
+            </Button>
+            <Button size="sm" asChild>
+              <Link href="/futures-flatten-log">
+                Flatten &amp; HWM Log <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
+              </Link>
+            </Button>
+          </div>
+        }
       />
+
+      {/* Live Contract Limit Gauge & Session Flatten Cutoffs */}
+      <div className="grid gap-4 md:grid-cols-2">
+        <Card>
+          <CardContent className="flex flex-col gap-2.5 p-4">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-semibold text-foreground">Live Contract Limit Gauge (3 / {contractCap.maxMiniContracts} E-Mini Active)</span>
+              <span className="font-mono font-semibold text-primary">
+                {Math.min(100, Math.round((3 / Math.max(1, contractCap.maxMiniContracts)) * 100))}% utilized
+              </span>
+            </div>
+            <Progress value={Math.min(100, (3 / Math.max(1, contractCap.maxMiniContracts)) * 100)} className="h-2" />
+            <div className="text-[11px] text-muted-foreground">
+              Synced with Prop Admin Scaling Ladder · Next unlock at ${archetypeOps.futuresLadder.find((l) => !l.unlocked)?.minProfitUsd?.toLocaleString() ?? "Max Tier"}.
+            </div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="flex flex-col gap-2 p-4">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-semibold text-foreground">CME Session Auto-Flatten Guardrail ({etClock} ET)</span>
+              <Badge variant={rthFlatten.warningActive || rthFlatten.shouldAutoFlatten ? "destructive" : "outline"} className="text-[10px]">
+                {rthFlatten.statusLabel}
+              </Badge>
+            </div>
+            <div className="grid grid-cols-2 gap-2 font-mono text-[11px]">
+              <div className="rounded border bg-muted/25 px-2.5 py-1.5">
+                RTH Cutoff: <strong>{archetypeOps.futuresSessionConfig.rthFlattenEt} ET</strong> ({rthFlatten.minutesToCutoff >= 0 ? `${rthFlatten.minutesToCutoff}m left` : "Past"})
+              </div>
+              <div className="rounded border bg-muted/25 px-2.5 py-1.5">
+                Half-Day: <strong>{archetypeOps.futuresSessionConfig.halfDayFlattenEt} ET</strong> ({halfDayFlatten.minutesToCutoff >= 0 ? `${halfDayFlatten.minutesToCutoff}m left` : "Past"})
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <KpiMetricCard
@@ -380,10 +476,16 @@ export function FuturesHubPage() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {DEFAULT_FUTURES_SCALING_LADDER.map((step) => {
-                      const active = step.tierName === contractCap.tierName;
+                    {(archetypeOps.futuresLadder.length > 0 ? archetypeOps.futuresLadder : DEFAULT_FUTURES_SCALING_LADDER.map((s, idx) => ({
+                      step: idx + 1,
+                      minProfitUsd: s.minProfitUsd,
+                      maxMiniContracts: s.maxMiniContracts,
+                      maxMicroContracts: s.maxMicroContracts,
+                      unlocked: selectedSub.realizedProfitUsd >= s.minProfitUsd,
+                    }))).map((step) => {
+                      const active = step.maxMiniContracts === contractCap.maxMiniContracts;
                       return (
-                        <TableRow key={step.tierName} className={active ? "bg-primary/[0.06]" : ""}>
+                        <TableRow key={step.step} className={active ? "bg-primary/[0.06]" : ""}>
                           <TableCell className="text-xs font-medium">
                             <div className="flex items-center gap-1.5">
                               <span>{formatUsd(step.minProfitUsd)}+</span>

@@ -56,6 +56,7 @@ const routes: RouteDefinition[] = [
   { path: "payout-policy-settings", viewId: "settings-payouts", label: "Payout Policy Settings", permission: "payout.approve", module: "payouts" },
   { path: "payouts-failed-queue", viewId: "failed-payouts-queue", label: "Failed Payouts Queue", permission: "payout.approve", module: "payouts" },
   { path: "chargeback-defense", viewId: "chargeback-defense", label: "Chargeback Defense & MID Cascading", permission: "payout.approve", module: "payouts" },
+  { path: "crypto-kyt-payout-desk", viewId: "crypto-kyt-payout-desk", label: "Crypto KYT & Multi-Chain Stablecoin Payout Desk", permission: "payout.approve", module: "payouts" },
 ];
 
 const widgets: WidgetDefinition[] = [

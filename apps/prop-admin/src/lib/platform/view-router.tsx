@@ -399,6 +399,15 @@ const VIEWS: Record<string, ViewComponent> = {
   "vip-trader-desk": dynamic(() => import("@/modules/crm/pages/vip-trader-desk-page").then((m) => ({ default: m.VipTraderDeskPage })), { loading: ViewSkeleton }),
   "program-models-builder": dynamic(() => import("@/modules/challenges/pages/program-models-builder-page").then((m) => ({ default: m.ProgramModelsBuilderPage })), { loading: ViewSkeleton }),
   "social-proof-publisher": dynamic(() => import("@/modules/marketing/pages/social-proof-publisher-page").then((m) => ({ default: m.SocialProofPublisherPage })), { loading: ViewSkeleton }),
+  "bridge-symbol-mapping": dynamic(() => import("@/modules/trading/pages/bridge-symbol-mapping-page").then((m) => ({ default: m.BridgeSymbolMappingPage })), { loading: ViewSkeleton }),
+  "locate-desk": dynamic(() => import("@/modules/trading/pages/locate-desk-page").then((m) => ({ default: m.LocateDeskPage })), { loading: ViewSkeleton }),
+  "futures-risk-flatten": dynamic(() => import("@/modules/risk/pages/futures-risk-flatten-page").then((m) => ({ default: m.FuturesRiskFlattenPage })), { loading: ViewSkeleton }),
+  "futures-economics": dynamic(() => import("@/modules/economics/pages/futures-economics-page").then((m) => ({ default: m.FuturesEconomicsPage })), { loading: ViewSkeleton }),
+  "equity-margin-rules": dynamic(() => import("@/modules/risk/pages/equity-margin-rules-page").then((m) => ({ default: m.EquityMarginRulesPage })), { loading: ViewSkeleton }),
+  "options-risk-guard": dynamic(() => import("@/modules/risk/pages/options-risk-guard-page").then((m) => ({ default: m.OptionsRiskGuardPage })), { loading: ViewSkeleton }),
+  "crypto-funding-wash-audit": dynamic(() => import("@/modules/risk/pages/crypto-funding-wash-audit-page").then((m) => ({ default: m.CryptoFundingWashAuditPage })), { loading: ViewSkeleton }),
+  "crypto-risk-breaker": dynamic(() => import("@/modules/risk/pages/crypto-risk-breaker-page").then((m) => ({ default: m.CryptoRiskBreakerPage })), { loading: ViewSkeleton }),
+  "crypto-kyt-payout-desk": dynamic(() => import("@/modules/payouts/pages/crypto-kyt-payout-desk-page").then((m) => ({ default: m.CryptoKytPayoutDeskPage })), { loading: ViewSkeleton }),
 };
 
 export function resolveView(viewId: string): ViewComponent | undefined {

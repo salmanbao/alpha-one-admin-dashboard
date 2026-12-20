@@ -84,6 +84,8 @@ const routes: RouteDefinition[] = [
   { path: "account-merge-queue", viewId: "account-merge-queue", label: "Account Merge & Split Queue", permission: "account.write", module: "trading" },
   { path: "inactivity-sweeper", viewId: "inactivity-sweeper", label: "30-Day Inactivity Sweeper", permission: "account.write", module: "trading" },
   { path: "bulk-fleet-ops", viewId: "bulk-fleet-ops", label: "Bulk Fleet Operations Console", permission: "account.write", module: "trading" },
+  { path: "bridge-symbol-mapping", viewId: "bridge-symbol-mapping", label: "Multi-Bridge Symbol Mapping", permission: "account.write", module: "trading" },
+  { path: "locate-desk", viewId: "locate-desk", label: "HTB Short Locate Desk", permission: "account.write", module: "trading" },
 ];
 
 const widgets: WidgetDefinition[] = [

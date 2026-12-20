@@ -1,11 +1,15 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { emitLifecycle } from "@pfaas/lifecycle";
+import { normalizeBrokerFillSymbol, readArchetypeOpsState } from "@pfaas/platform-core";
 import {
   CheckCircle2,
+  Clock,
   Download,
   Microscope,
   RotateCcw,
+  Scissors,
   ShieldAlert,
   Wallet,
 } from "lucide-react";
@@ -23,14 +27,30 @@ import {
   useTraderDeskStore,
 } from "@/lib/platform/trader-desk-store";
 
+const HOLD_TIME_BUCKETS = [
+  { label: "< 15s (Latency Arb Flag)", pct: 18, trades: 11, toxic: true },
+  { label: "15s - 30s (Ultra-Scalp)", pct: 24, trades: 15, toxic: true },
+  { label: "30s - 5m (Intraday)", pct: 37, trades: 23, toxic: false },
+  { label: "> 5m (Structured Hold)", pct: 21, trades: 13, toxic: false },
+];
+
 export function ExecutionForensicsPage() {
-  const { tenant } = usePlatform();
+  const { tenant, navigate } = usePlatform();
   const store = useTraderDeskStore();
   const [selectedId, setSelectedId] = useState<string>(store.forensicCases[0]?.id ?? "");
+  const bridgeMappings = useMemo(() => readArchetypeOpsState().bridgeMappings, []);
 
   const active = useMemo(
     () => store.forensicCases.find((c) => c.id === selectedId) ?? store.forensicCases[0],
     [store.forensicCases, selectedId],
+  );
+
+  const normalizedFill = useMemo(
+    () =>
+      active
+        ? normalizeBrokerFillSymbol(active.symbol, undefined, bridgeMappings)
+        : null,
+    [active, bridgeMappings],
   );
 
   const evalResult = useMemo(
@@ -74,7 +94,8 @@ export function ExecutionForensicsPage() {
         disputeRef: active.disputeRef,
         accountId: active.accountId,
         trader: active.traderName,
-        symbol: active.symbol,
+        rawSymbol: active.symbol,
+        canonicalSymbol: normalizedFill?.canonicalSymbol ?? active.symbol,
         serverCluster: active.serverCluster,
         fillTimestampMsUtc: active.timestampMsUtc,
         offsetMs: t.offsetMs,
@@ -93,13 +114,18 @@ export function ExecutionForensicsPage() {
     <Page>
       <PageHeader
         title="Admin Tick-Level Trade Replay & Slippage Forensics"
-        description="Millisecond bid/ask spread timeline overlaid with reference LP quotes (LMAX/PrimeXM) to adjudicate stop-hunt and slippage disputes with downloadable forensic proof."
+        description="Millisecond bid/ask spread timeline overlaid with reference LP quotes (LMAX/PrimeXM), normalized multi-bridge symbols, <30s hold-time scalping telemetry, and payout deduction routing."
         icon={Microscope}
         actions={
-          <Button size="sm" variant="outline" onClick={handleExportProof} className="h-8 gap-1.5 text-xs">
-            <Download className="h-3.5 w-3.5" />
-            Export Forensic Proof
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button size="sm" variant="outline" onClick={() => navigate("pre-payout-audit")} className="h-8 text-xs">
+              Open Pre-Payout Audit Queue
+            </Button>
+            <Button size="sm" variant="outline" onClick={handleExportProof} className="h-8 gap-1.5 text-xs">
+              <Download className="h-3.5 w-3.5" />
+              Export Forensic Proof
+            </Button>
+          </div>
         }
       />
       <PageContent className="space-y-5">
@@ -121,16 +147,20 @@ export function ExecutionForensicsPage() {
           <MetricCard
             label="Reference LP Verdict"
             value={evalResult?.lpVerifiedFair ? "Fair Market Fill" : "LP Anomaly"}
-            deltaLabel={active ? `${active.serverCluster} vs LMAX LD4` : undefined}
+            deltaLabel={
+              active && normalizedFill
+                ? `${normalizedFill.canonicalSymbol} · ${active.serverCluster}`
+                : undefined
+            }
             tone={evalResult?.lpVerifiedFair ? "positive" : "negative"}
             icon={CheckCircle2}
           />
           <MetricCard
-            label="Recommended Refund"
-            value={evalResult ? formatCurrency(evalResult.recommendedRefundUsd, tenant.currency) : "$0"}
-            deltaLabel={evalResult ? `Total adverse: ${formatCurrency(evalResult.adverseUsd, tenant.currency)}` : undefined}
-            tone="default"
-            icon={Wallet}
+            label="<30s Hold-Time Ratio"
+            value="42%"
+            deltaLabel="26 fills under 30s scalp threshold"
+            tone="warning"
+            icon={Clock}
           />
         </div>
 
@@ -143,37 +173,40 @@ export function ExecutionForensicsPage() {
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-2">
-              {store.forensicCases.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => setSelectedId(item.id)}
-                  className={`w-full rounded-md border p-3 text-left transition-colors ${
-                    active?.id === item.id
-                      ? "border-primary bg-primary/5"
-                      : "border-border bg-card hover:bg-muted/40"
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-foreground">{item.traderName}</span>
-                    <Badge variant="outline" className="font-mono text-[10px]">
-                      {item.symbol}
-                    </Badge>
-                  </div>
-                  <div className="mt-0.5 font-mono text-[10.5px] text-muted-foreground">
-                    {item.disputeRef} · {item.orderType} · {item.lots}L
-                  </div>
-                  <div className="mt-2 flex items-center justify-between">
-                    <Badge
-                      variant={item.status === "open" ? "secondary" : "default"}
-                      className="text-[10px] capitalize"
-                    >
-                      {item.status.replace(/_/g, " ")}
-                    </Badge>
-                    <span className="font-mono text-[10px] text-muted-foreground">{item.serverCluster}</span>
-                  </div>
-                </button>
-              ))}
+              {store.forensicCases.map((item) => {
+                const norm = normalizeBrokerFillSymbol(item.symbol, undefined, bridgeMappings);
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setSelectedId(item.id)}
+                    className={`w-full rounded-md border p-3 text-left transition-colors ${
+                      active?.id === item.id
+                        ? "border-primary bg-primary/5"
+                        : "border-border bg-card hover:bg-muted/40"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-foreground">{item.traderName}</span>
+                      <Badge variant="outline" className="font-mono text-[10px]">
+                        {norm.canonicalSymbol}
+                      </Badge>
+                    </div>
+                    <div className="mt-0.5 font-mono text-[10.5px] text-muted-foreground">
+                      {item.disputeRef} · {item.orderType} · {item.lots}L
+                    </div>
+                    <div className="mt-2 flex items-center justify-between">
+                      <Badge
+                        variant={item.status === "open" ? "secondary" : "default"}
+                        className="text-[10px] capitalize"
+                      >
+                        {item.status.replace(/_/g, " ")}
+                      </Badge>
+                      <span className="font-mono text-[10px] text-muted-foreground">{item.serverCluster}</span>
+                    </div>
+                  </button>
+                );
+              })}
             </CardContent>
           </Card>
 
@@ -184,7 +217,7 @@ export function ExecutionForensicsPage() {
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <CardTitle className="text-base">
-                        Millisecond Spread Replay · {active.symbol} ({active.side} {active.lots}L)
+                        Millisecond Spread Replay · {normalizedFill?.canonicalSymbol ?? active.symbol} ({active.side} {active.lots}L)
                       </CardTitle>
                       <CardDescription className="font-mono text-xs">
                         {active.timestampMsUtc} · {active.serverCluster} · Req {active.requestedPrice} vs Fill{" "}
@@ -204,7 +237,6 @@ export function ExecutionForensicsPage() {
                   </div>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                  {/* Millisecond Tick Visualization */}
                   <div className="rounded-md border bg-muted/20 p-3">
                     <div className="mb-2 flex flex-wrap items-center gap-4 text-[11px] text-muted-foreground">
                       <span className="inline-flex items-center gap-1.5">
@@ -224,7 +256,6 @@ export function ExecutionForensicsPage() {
                       role="img"
                       aria-label="Millisecond bid ask spread timeline"
                     >
-                      {/* Horizontal guide lines */}
                       {[35, 85, 135, 180].map((y) => (
                         <line
                           key={y}
@@ -238,7 +269,6 @@ export function ExecutionForensicsPage() {
                           strokeWidth="1"
                         />
                       ))}
-                      {/* Ask line */}
                       <polyline
                         fill="none"
                         stroke="#f43f5e"
@@ -250,7 +280,6 @@ export function ExecutionForensicsPage() {
                           })
                           .join(" ")}
                       />
-                      {/* Bid line */}
                       <polyline
                         fill="none"
                         stroke="#0ea5e9"
@@ -262,7 +291,6 @@ export function ExecutionForensicsPage() {
                           })
                           .join(" ")}
                       />
-                      {/* LP Mid line */}
                       <polyline
                         fill="none"
                         stroke="#10b981"
@@ -275,7 +303,6 @@ export function ExecutionForensicsPage() {
                           })
                           .join(" ")}
                       />
-                      {/* Fill marker at offsetMs === 0 */}
                       {active.ticks.map((t, i) => {
                         const x = 30 + (i / Math.max(1, active.ticks.length - 1)) * 580;
                         return (
@@ -308,7 +335,31 @@ export function ExecutionForensicsPage() {
                     </svg>
                   </div>
 
-                  {/* Tick Table */}
+                  <div className="rounded-md border p-3">
+                    <div className="mb-2 flex items-center justify-between text-xs font-semibold text-foreground">
+                      <span>Hold-Time Distribution &amp; Latency Scalping Audit ({active.accountId})</span>
+                      <Badge variant="outline" className="font-mono text-[10px]">
+                        26 fills &lt; 30s
+                      </Badge>
+                    </div>
+                    <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                      {HOLD_TIME_BUCKETS.map((b) => (
+                        <div
+                          key={b.label}
+                          className={`rounded border p-2 text-[11px] ${
+                            b.toxic ? "border-amber-500/40 bg-amber-500/[0.06]" : "bg-muted/20"
+                          }`}
+                        >
+                          <div className="font-medium text-foreground">{b.label}</div>
+                          <div className="mt-1 flex items-center justify-between font-mono tabular-nums">
+                            <span className="font-semibold">{b.pct}%</span>
+                            <span className="text-muted-foreground">{b.trades} fills</span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
                   <div className="overflow-x-auto rounded-md border">
                     <table className="w-full text-left text-xs">
                       <thead className="bg-muted/40 text-[11px] uppercase tracking-wider text-muted-foreground">
@@ -340,7 +391,6 @@ export function ExecutionForensicsPage() {
                     </table>
                   </div>
 
-                  {/* 1-Click Resolution Actions */}
                   <div className="flex flex-wrap items-center gap-2 pt-1">
                     <Button
                       size="sm"
@@ -400,6 +450,37 @@ export function ExecutionForensicsPage() {
                     >
                       <CheckCircle2 className="h-3.5 w-3.5" />
                       Verify Fair Fill &amp; Close
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="destructive"
+                      onClick={() => {
+                        const deductionUsd = Math.max(420, Math.round(evalResult.adverseUsd * 2.5));
+                        resolveForensicCase(
+                          active.id,
+                          "rejected_fair_fill",
+                          `Queued ${formatCurrency(deductionUsd, tenant.currency)} toxic <30s scalping deduction directly to payout review queue.`,
+                        );
+                        emitLifecycle({
+                          entity: { kind: "payout", id: active.accountId },
+                          name: "trade.modified",
+                          actor: "prop-admin",
+                          payload: {
+                            disputeRef: active.disputeRef,
+                            deductionUsd,
+                            reason: "lt_30s_latency_scalping",
+                          },
+                          key: `deduct:${active.id}`,
+                        });
+                        toast({
+                          title: "Profit Deduction Queued to Payouts",
+                          description: `Staged ${formatCurrency(deductionUsd, tenant.currency)} deduction for ${active.traderName} in Pre-Payout Audit.`,
+                        });
+                      }}
+                      className="h-8 gap-1.5 text-xs"
+                    >
+                      <Scissors className="h-3.5 w-3.5" />
+                      Queue Toxic Profit Deduction to Payouts
                     </Button>
                   </div>
                   {active.resolutionNote ? (

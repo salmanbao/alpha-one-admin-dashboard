@@ -125,6 +125,11 @@ const routes: RouteDefinition[] = [
   { path: "execution-forensics", viewId: "execution-forensics", label: "Tick-Level Execution & Slippage Forensics", permission: "risk.read", module: "risk" },
   { path: "near-breach-radar", viewId: "near-breach-radar", label: "Live Near-Breach Watchlist & Radar", permission: "risk.read", module: "risk" },
   { path: "news-embargo-control", viewId: "news-embargo-control", label: "News Embargo & Volatility Leverage Control", permission: "risk.read", module: "risk" },
+  { path: "futures-risk-flatten", viewId: "futures-risk-flatten", label: "Futures EOD/Intraday DD & Flatten Desk", permission: "risk.read", module: "risk" },
+  { path: "equity-margin-rules", viewId: "equity-margin-rules", label: "Equities Buying-Power & Overnight Margin", permission: "risk.read", module: "risk" },
+  { path: "options-risk-guard", viewId: "options-risk-guard", label: "Options Greeks & 0DTE Auto-Close Guard", permission: "risk.read", module: "risk" },
+  { path: "crypto-funding-wash-audit", viewId: "crypto-funding-wash-audit", label: "Crypto Funding Rate & Wash-Trade Audit", permission: "risk.read", module: "risk" },
+  { path: "crypto-risk-breaker", viewId: "crypto-risk-breaker", label: "Crypto 24/7 Reset & Spread Circuit Breakers", permission: "risk.read", module: "risk" },
 ];
 
 const widgets: WidgetDefinition[] = [

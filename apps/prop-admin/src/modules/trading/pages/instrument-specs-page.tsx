@@ -1,8 +1,17 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { emitLifecycle } from "@pfaas/lifecycle";
 import {
+  ARCHETYPE_SHORT_LABELS,
+  CANONICAL_INSTRUMENTS,
+  computeCanonicalMarginAndRisk,
+  type CanonicalInstrument,
+  type PropFirmArchetype,
+} from "@pfaas/platform-core";
+import {
+  ArrowRight,
+  Calculator,
   CheckCircle2,
   GitCompare,
   Layers,
@@ -26,6 +35,22 @@ import { Switch } from "@/components/ui/switch";
 import { toast } from "@/hooks/use-toast";
 import { recordAudit } from "@/lib/audit";
 import { usePlatform } from "@/lib/platform/platform-context";
+
+const SAMPLE_REFERENCE_PRICES: Record<string, number> = {
+  EURUSD: 1.085,
+  XAUUSD: 2645.0,
+  NAS100: 21450.0,
+  NQH27: 21520.0,
+  ESH27: 6040.0,
+  MNQH27: 21520.0,
+  CLG27: 71.5,
+  AAPL: 248.0,
+  NVDA: 138.0,
+  AAPL270115C00250000: 12.4,
+  "BTCUSDT-PERP": 96500.0,
+  "ETHUSDT-PERP": 3420.0,
+  "SOLUSDT-PERP": 195.0,
+};
 
 interface SymbolSpecRow {
   id: string;
@@ -110,14 +135,28 @@ const INITIAL_SPECS: SymbolSpecRow[] = [
 ];
 
 export function InstrumentSpecsPage() {
-  const { tenant, user } = usePlatform();
+  const { tenant, user, navigate } = usePlatform();
   const [rows, setRows] = useState<SymbolSpecRow[]>(INITIAL_SPECS);
   const [tierFilter, setTierFilter] = useState<string>("all");
+  const [archetypeFilter, setArchetypeFilter] = useState<"all" | PropFirmArchetype>("all");
+  const [simSize, setSimSize] = useState<number>(2);
   const [dirtyIds, setDirtyIds] = useState<string[]>([]);
   const [lastSyncedVersion, setLastSyncedVersion] = useState("v4.12");
 
   const visibleRows =
     tierFilter === "all" ? rows : rows.filter((r) => r.challengeTier === tierFilter);
+
+  const canonicalRows = useMemo(() => {
+    const filtered: CanonicalInstrument[] =
+      archetypeFilter === "all"
+        ? CANONICAL_INSTRUMENTS
+        : CANONICAL_INSTRUMENTS.filter((inst) => inst.archetype === archetypeFilter);
+    return filtered.map((inst) => {
+      const refPrice = SAMPLE_REFERENCE_PRICES[inst.symbol] ?? 100;
+      const calc = computeCanonicalMarginAndRisk(inst, simSize, refPrice, 20);
+      return { inst, refPrice, calc };
+    });
+  }, [archetypeFilter, simSize]);
 
   const patchRow = <K extends keyof SymbolSpecRow>(
     id: string,
@@ -159,13 +198,21 @@ export function InstrumentSpecsPage() {
   return (
     <Page>
       <PageHeader
-        title="Instrument Specs, Markups & Swap-Free Matrix"
-        description="Control symbol-group execution economics per challenge tier — spread markups, round-turn commissions, Islamic swap-free eligibility, max lot caps, and news embargos."
+        title="Instrument Specs, Markups & Canonical Margin Matrix"
+        description="Control symbol-group execution economics per challenge tier and inspect unified multi-asset tick values, margin models, and borrow locates across Forex, Futures, Equities/Options, and Crypto."
         actions={
-          <Button size="sm" onClick={handleSyncToBridges}>
-            <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
-            Sync to Bridge Groups {dirtyIds.length > 0 ? `(${dirtyIds.length} modified)` : ""}
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button size="sm" variant="outline" onClick={() => navigate("bridge-symbol-mapping")}>
+              Bridge Symbol Mapping <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
+            </Button>
+            <Button size="sm" variant="outline" onClick={() => navigate("locate-desk")}>
+              HTB Locate Desk <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
+            </Button>
+            <Button size="sm" onClick={handleSyncToBridges}>
+              <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
+              Sync to Bridge Groups {dirtyIds.length > 0 ? `(${dirtyIds.length} modified)` : ""}
+            </Button>
+          </div>
         }
       />
       <PageContent className="space-y-6">
@@ -173,7 +220,7 @@ export function InstrumentSpecsPage() {
           <MetricCard
             label="Managed Symbol Groups"
             value={String(rows.length)}
-            deltaLabel="MT5 · cTrader · TradeLocker · Rithmic"
+            deltaLabel={`${CANONICAL_INSTRUMENTS.length} canonical instruments`}
             icon={Layers}
           />
           <MetricCard
@@ -328,6 +375,106 @@ export function InstrumentSpecsPage() {
                       </tr>
                     );
                   })}
+                </tbody>
+              </table>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <CardTitle className="flex items-center gap-2 text-base">
+                <Calculator className="h-4 w-4 text-primary" />
+                Unified Canonical Instrument &amp; Margin Engine
+              </CardTitle>
+              <CardDescription>
+                Shared across all prop-firm archetypes: simulate ticket margin, $/tick, and locate fees from the canonical @pfaas/platform-core schema.
+              </CardDescription>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex items-center gap-1.5 text-xs">
+                <span className="text-muted-foreground">Sim Size:</span>
+                <Input
+                  type="number"
+                  min={1}
+                  max={1000}
+                  value={simSize}
+                  onChange={(e) => setSimSize(Math.max(1, Number(e.target.value) || 1))}
+                  className="h-8 w-20 font-mono text-xs"
+                />
+              </div>
+              <Select
+                value={archetypeFilter}
+                onValueChange={(v) => setArchetypeFilter(v as "all" | PropFirmArchetype)}
+              >
+                <SelectTrigger className="h-8 w-44 text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Archetypes</SelectItem>
+                  <SelectItem value="forex_cfd">Forex &amp; CFD</SelectItem>
+                  <SelectItem value="futures">Futures (CME/NYMEX)</SelectItem>
+                  <SelectItem value="equities_options">Equities &amp; Options</SelectItem>
+                  <SelectItem value="crypto">Crypto 24/7 Perps</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </CardHeader>
+          <CardContent className="p-0">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="border-y border-border bg-muted/40 text-[11px] uppercase tracking-wider text-muted-foreground">
+                  <tr>
+                    <th className="px-4 py-2.5">Canonical Symbol &amp; Venue</th>
+                    <th className="px-3 py-2.5">Archetype &amp; Margin Model</th>
+                    <th className="px-3 py-2.5 text-right">Tick Size / Value</th>
+                    <th className="px-3 py-2.5 text-right">Multiplier</th>
+                    <th className="px-3 py-2.5 text-right">Req. Margin ({simSize} units)</th>
+                    <th className="px-3 py-2.5 text-right">20-Tick Risk</th>
+                    <th className="px-4 py-2.5">Asset Extension</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border/70">
+                  {canonicalRows.map(({ inst, refPrice, calc }) => (
+                    <tr key={inst.symbol} className="hover:bg-muted/20">
+                      <td className="px-4 py-2.5">
+                        <div className="font-mono font-semibold text-foreground">{inst.symbol}</div>
+                        <div className="text-[10.5px] text-muted-foreground">
+                          {inst.exchangeOrVenue} · Ref ${refPrice.toLocaleString()}
+                        </div>
+                      </td>
+                      <td className="px-3 py-2.5">
+                        <Badge variant="outline" className="text-[10px]">
+                          {ARCHETYPE_SHORT_LABELS[inst.archetype]}
+                        </Badge>
+                        <div className="mt-0.5 font-mono text-[10px] text-muted-foreground">
+                          {inst.marginModel} ({calc.effectiveLeverage}x)
+                        </div>
+                      </td>
+                      <td className="px-3 py-2.5 text-right font-mono tabular-nums">
+                        {inst.tickSize} / ${inst.tickValueUsd}
+                      </td>
+                      <td className="px-3 py-2.5 text-right font-mono tabular-nums">
+                        {inst.contractMultiplier.toLocaleString()} ({calc.sizeUnit})
+                      </td>
+                      <td className="px-3 py-2.5 text-right font-mono font-semibold tabular-nums">
+                        ${calc.requiredMarginUsd.toLocaleString()}
+                      </td>
+                      <td className="px-3 py-2.5 text-right font-mono tabular-nums text-amber-600 dark:text-amber-400">
+                        ${calc.stopRiskUsd.toLocaleString()}
+                      </td>
+                      <td className="px-4 py-2.5 text-[10.5px] text-muted-foreground">
+                        {inst.futuresSpec
+                          ? `Root ${inst.futuresSpec.rootSymbol} · Exp ${inst.futuresSpec.expirationDate} · RTH ${inst.futuresSpec.rthCloseEt} ET`
+                          : inst.equityOptionSpec
+                            ? `${inst.equityOptionSpec.borrowStatus}${calc.locateFeeUsd > 0 ? ` · Locate $${calc.locateFeeUsd}` : ""}${inst.equityOptionSpec.optionType ? ` · ${inst.equityOptionSpec.optionType} $${inst.equityOptionSpec.strike}` : ""}`
+                            : inst.cryptoSpec
+                              ? `${inst.cryptoSpec.settlementAsset} · ${inst.cryptoSpec.fundingIntervalHours}h funding · ${inst.cryptoSpec.priceSource}`
+                              : `Default ${inst.defaultLeverage}:1`}
+                      </td>
+                    </tr>
+                  ))}
                 </tbody>
               </table>
             </div>

@@ -178,6 +178,12 @@ const navigation: NavigationItem[] = [
       { id: "super.sla", label: "SLA Monitoring", href: "sla-monitoring", icon: Timer, application: ["super-admin"], group: "Trading Infra & Releases", permission: "platform.sla.read" },
       { id: "super.queues", label: "Cross-Tenant Queues", href: "cross-tenant-queues", icon: Layers, application: ["super-admin"], group: "Trading Infra & Releases", permission: "platform.queues.read" },
       { id: "super.bridge-sync", label: "Bridge Sync Log", href: "bridge-sync-log", icon: Webhook, application: ["super-admin"], group: "Trading Infra & Releases" },
+      { id: "super.bridge-cluster-telemetry", label: "Bridge Cluster Telemetry", href: "bridge-cluster-telemetry", icon: Server, application: ["super-admin"], group: "Trading Infra & Releases" },
+      { id: "super.exchange-data-metering", label: "Exchange Data Metering", href: "exchange-data-metering", icon: FileSpreadsheet, application: ["super-admin"], group: "Trading Infra & Releases" },
+      { id: "super.corporate-actions-feed", label: "Corporate Actions Feed", href: "corporate-actions-feed", icon: CalendarClock, application: ["super-admin"], group: "Trading Infra & Releases" },
+      { id: "super.clearing-opra-console", label: "Clearing & OPRA Console", href: "clearing-opra-console", icon: Network, application: ["super-admin"], group: "Trading Infra & Releases" },
+      { id: "super.crypto-treasury-monitor", label: "Crypto Treasury Monitor", href: "crypto-treasury-monitor", icon: Vault, application: ["super-admin"], group: "Treasury, Billing & Payouts" },
+      { id: "super.crypto-kyt-governance", label: "Crypto KYT Governance", href: "crypto-kyt-governance", icon: ShieldCheck, application: ["super-admin"], group: "Fleet Risk & Compliance" },
       { id: "super.platform-audit", label: "Platform Audit", href: "platform-audit", icon: ScrollText, application: ["super-admin"], permission: "platform.audit.read", order: 65, group: "Trading Infra & Releases" },
       { id: "super.usage-metering", label: "Tenant Usage & Overage", href: "usage-metering", icon: Gauge, application: ["super-admin"], group: "Trading Infra & Releases" },
       { id: "super.tenant-api-usage", label: "Tenant API Usage", href: "tenant-api-usage", icon: Server, application: ["super-admin"], group: "Trading Infra & Releases" },
@@ -388,6 +394,12 @@ const routes: RouteDefinition[] = [
   { path: "public-status-publisher", viewId: "public-status-publisher", label: "Public Status Page, Maintenance & RCA Publisher", application: ["super-admin"] },
   { path: "dsar-legal-hold", viewId: "dsar-legal-hold", label: "Cross-Tenant DSAR & Legal Hold Orchestrator", application: ["super-admin"] },
   { path: "release-rings", viewId: "release-rings", label: "Tenant UI/API Version Pinning & Canary Rings", application: ["super-admin"] },
+  { path: "bridge-cluster-telemetry", viewId: "bridge-cluster-telemetry", label: "Multi-Bridge Cluster Health & Seat Metering", application: ["super-admin"] },
+  { path: "exchange-data-metering", viewId: "exchange-data-metering", label: "Futures Exchange Data Vendor Metering", application: ["super-admin"] },
+  { path: "corporate-actions-feed", viewId: "corporate-actions-feed", label: "Equities Corporate Actions Feed", application: ["super-admin"] },
+  { path: "clearing-opra-console", viewId: "clearing-opra-console", label: "Clearing & OPRA Licensing Console", application: ["super-admin"] },
+  { path: "crypto-treasury-monitor", viewId: "crypto-treasury-monitor", label: "Crypto MPC Treasury Monitor", application: ["super-admin"] },
+  { path: "crypto-kyt-governance", viewId: "crypto-kyt-governance", label: "Crypto KYT & Sanctions Governance", application: ["super-admin"] },
 ];
 
 export const superAdminModule: FrontendModule = {

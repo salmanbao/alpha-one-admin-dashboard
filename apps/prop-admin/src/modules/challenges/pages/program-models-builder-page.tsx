@@ -1,8 +1,10 @@
 "use client";
 
 import { useState } from "react";
+import { ARCHETYPE_SHORT_LABELS, type PropFirmArchetype } from "@pfaas/platform-core";
 import {
   CheckCircle2,
+  Coins,
   Plus,
   Rocket,
   Sparkles,
@@ -47,6 +49,13 @@ const MODEL_LABELS: Record<ProgramModelBlueprint["modelType"], string> = {
   free_14d_trial: "Free 14-Day Demo Trial Funnel",
 };
 
+interface MultiRailFeeSpec {
+  archetype: PropFirmArchetype;
+  marketDataVendorFeeMonthlyUsd: number;
+  htbLocateFeePerShareUsd: number;
+  stablecoinRailsEnabled: boolean;
+}
+
 export function ProgramModelsBuilderPage() {
   const { tenant } = usePlatform();
   const store = useTraderDeskStore();
@@ -59,6 +68,29 @@ export function ProgramModelsBuilderPage() {
   const [deferredActivationFeeUsd, setDeferredActivationFeeUsd] = useState("0");
   const [drawdownMode, setDrawdownMode] = useState<ProgramModelBlueprint["drawdownMode"]>("Trailing EOD 8%");
   const [profitSplitPct, setProfitSplitPct] = useState("80");
+
+  const [archetype, setArchetype] = useState<PropFirmArchetype>("futures");
+  const [marketDataVendorFeeUsd, setMarketDataVendorFeeUsd] = useState("39");
+  const [htbLocateFeeUsd, setHtbLocateFeeUsd] = useState("0");
+  const [stablecoinRailsEnabled, setStablecoinRailsEnabled] = useState(true);
+  const [railSpecs, setRailSpecs] = useState<Record<string, MultiRailFeeSpec>>({});
+
+  const getRailSpec = (model: ProgramModelBlueprint): MultiRailFeeSpec => {
+    if (railSpecs[model.id]) return railSpecs[model.id];
+    const inferredArchetype: PropFirmArchetype = model.name.toLowerCase().includes("futures")
+      ? "futures"
+      : model.name.toLowerCase().includes("crypto")
+        ? "crypto"
+        : model.name.toLowerCase().includes("equit") || model.name.toLowerCase().includes("option")
+          ? "equities_options"
+          : "forex_cfd";
+    return {
+      archetype: inferredArchetype,
+      marketDataVendorFeeMonthlyUsd: inferredArchetype === "futures" ? 39 : inferredArchetype === "equities_options" ? 29 : 0,
+      htbLocateFeePerShareUsd: inferredArchetype === "equities_options" ? 0.018 : 0,
+      stablecoinRailsEnabled: true,
+    };
+  };
 
   const totals = store.programModels.reduce(
     (acc, m) => {
@@ -81,8 +113,9 @@ export function ProgramModelsBuilderPage() {
       });
       return;
     }
+    const newId = `PM-${Date.now().toString(36).toUpperCase().slice(-4)}`;
     const created: ProgramModelBlueprint = {
-      id: `PM-${Date.now().toString(36).toUpperCase().slice(-4)}`,
+      id: newId,
       name: name.trim(),
       modelType,
       accountSizeUsd: Math.max(10_000, Number(accountSizeUsd) || 100_000),
@@ -96,10 +129,19 @@ export function ProgramModelsBuilderPage() {
       conversionNudgeEnabled: modelType === "free_14d_trial" || modelType === "pay_after_pass",
       published: true,
     };
+    setRailSpecs((prev) => ({
+      ...prev,
+      [newId]: {
+        archetype,
+        marketDataVendorFeeMonthlyUsd: Math.max(0, Number(marketDataVendorFeeUsd) || 0),
+        htbLocateFeePerShareUsd: Math.max(0, Number(htbLocateFeeUsd) || 0),
+        stablecoinRailsEnabled,
+      },
+    }));
     upsertProgramModel(created);
     toast({
       title: "Program Funnel Blueprint Published",
-      description: `${created.name} (${MODEL_LABELS[created.modelType]}) is now live in challenge catalog.`,
+      description: `${created.name} (${ARCHETYPE_SHORT_LABELS[archetype]} · ${MODEL_LABELS[created.modelType]}) is now live in challenge catalog.`,
     });
     setName("");
     setDialogOpen(false);
@@ -108,8 +150,8 @@ export function ProgramModelsBuilderPage() {
   return (
     <Page>
       <PageHeader
-        title="Instant Funding, Pay-After-Pass & Free Trial Funnel Builder"
-        description="Configure modern prop-firm business models — Instant Funding, Pay-After-You-Pass deferred-fee evaluations, 3-Step Bootcamps, and Free 14-Day Demo Trials with live unit-economics forecasting."
+        title="Multi-Archetype Program & Fee Ledger Builder"
+        description="Configure prop-firm business models and multi-rail fee ledgers across Forex, Futures (CME subscriptions & data vendor pass-throughs), Equities/Options (HTB locate fees & OPRA data), and Crypto (multi-chain stablecoin rails)."
         icon={Rocket}
         actions={
           <Button size="sm" onClick={() => setDialogOpen(true)} className="h-8 gap-1.5 text-xs">
@@ -137,7 +179,7 @@ export function ProgramModelsBuilderPage() {
           <MetricCard
             label="Projected Monthly Net Margin"
             value={formatCurrency(totals.margin, tenant.currency)}
-            deltaLabel="After expected funded payout costs"
+            deltaLabel="After funded payouts & vendor pass-throughs"
             tone="positive"
             icon={Sparkles}
           />
@@ -146,12 +188,18 @@ export function ProgramModelsBuilderPage() {
         <div className="grid gap-4 md:grid-cols-2">
           {store.programModels.map((model) => {
             const econ = calculateProgramModelEconomics(model);
+            const rails = getRailSpec(model);
             return (
               <Card key={model.id}>
                 <CardHeader className="pb-3">
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <CardTitle className="text-base">{model.name}</CardTitle>
+                      <div className="flex items-center gap-2">
+                        <CardTitle className="text-base">{model.name}</CardTitle>
+                        <Badge variant="outline" className="text-[10px]">
+                          {ARCHETYPE_SHORT_LABELS[rails.archetype]}
+                        </Badge>
+                      </div>
                       <CardDescription className="text-xs">
                         {MODEL_LABELS[model.modelType]} · {formatCurrency(model.accountSizeUsd, tenant.currency)} · {model.drawdownMode}
                       </CardDescription>
@@ -186,6 +234,21 @@ export function ProgramModelsBuilderPage() {
                       <div className="text-[10px] uppercase text-muted-foreground">Profit Split</div>
                       <div className="font-semibold">{model.profitSplitPct}%</div>
                     </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 rounded-md border border-dashed px-2.5 py-2 text-[11px] text-muted-foreground">
+                    <Coins className="h-3.5 w-3.5 text-primary" />
+                    <span>
+                      CME/OPRA Data: <strong className="text-foreground">${rails.marketDataVendorFeeMonthlyUsd}/mo</strong>
+                    </span>
+                    <span>·</span>
+                    <span>
+                      HTB Locate: <strong className="text-foreground">${rails.htbLocateFeePerShareUsd}/sh</strong>
+                    </span>
+                    <span>·</span>
+                    <span>
+                      Stablecoin Rails: <strong className="text-foreground">{rails.stablecoinRailsEnabled ? "USDT/USDC Active" : "Fiat Only"}</strong>
+                    </span>
                   </div>
 
                   <div className="grid grid-cols-3 gap-2 text-[11px] font-mono tabular-nums">
@@ -245,21 +308,40 @@ export function ProgramModelsBuilderPage() {
         <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>Create Alternative Prop Program Model</DialogTitle>
+              <DialogTitle>Create Multi-Asset Program Model</DialogTitle>
               <DialogDescription>
-                Configure pricing structure, deferred activation fees, and drawdown rules for your storefront catalog.
+                Configure prop-firm archetype, pricing structure, vendor pass-throughs, and drawdown rules.
               </DialogDescription>
             </DialogHeader>
             <div className="space-y-3 text-xs">
-              <div className="space-y-1">
-                <Label htmlFor="pm-name" className="text-xs">Program Storefront Name</Label>
-                <Input
-                  id="pm-name"
-                  placeholder="e.g., $100K Instant Prime Funding"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  className="h-9 text-xs"
-                />
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <Label htmlFor="pm-name" className="text-xs">Program Storefront Name</Label>
+                  <Input
+                    id="pm-name"
+                    placeholder="e.g., $100K CME Futures Combine"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    className="h-9 text-xs"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs">Firm Archetype</Label>
+                  <Select
+                    value={archetype}
+                    onValueChange={(v) => setArchetype(v as PropFirmArchetype)}
+                  >
+                    <SelectTrigger className="h-9 text-xs">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="forex_cfd">Forex &amp; Multi-Asset CFD</SelectItem>
+                      <SelectItem value="futures">Futures (CME / Rithmic)</SelectItem>
+                      <SelectItem value="equities_options">Equities &amp; Options</SelectItem>
+                      <SelectItem value="crypto">Crypto 24/7 Perps</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
@@ -336,6 +418,36 @@ export function ProgramModelsBuilderPage() {
                     value={profitSplitPct}
                     onChange={(e) => setProfitSplitPct(e.target.value)}
                     className="h-9 font-mono text-xs"
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-3 gap-2 rounded-md border bg-muted/20 p-2.5">
+                <div className="space-y-1">
+                  <Label htmlFor="pm-data" className="text-xs">CME/OPRA Data ($/mo)</Label>
+                  <Input
+                    id="pm-data"
+                    type="number"
+                    value={marketDataVendorFeeUsd}
+                    onChange={(e) => setMarketDataVendorFeeUsd(e.target.value)}
+                    className="h-8 font-mono text-xs"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="pm-locate" className="text-xs">HTB Locate ($/sh)</Label>
+                  <Input
+                    id="pm-locate"
+                    type="number"
+                    step="0.001"
+                    value={htbLocateFeeUsd}
+                    onChange={(e) => setHtbLocateFeeUsd(e.target.value)}
+                    className="h-8 font-mono text-xs"
+                  />
+                </div>
+                <div className="flex items-end justify-between gap-2 pb-1">
+                  <Label className="text-xs">Stablecoin Rails</Label>
+                  <Switch
+                    checked={stablecoinRailsEnabled}
+                    onCheckedChange={setStablecoinRailsEnabled}
                   />
                 </div>
               </div>

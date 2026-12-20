@@ -59,6 +59,7 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { formatCountLabel } from "@/components/shell/header-helpers";
 import { buildDashboardNextStepSummary } from "@/lib/trader-flow-helpers";
+import { useTenantArchetype } from "@/lib/use-tenant-archetype";
 import {
   ECONOMIC_CALENDAR_EVENTS,
   MARKET_WATCH_QUOTES,
@@ -527,6 +528,14 @@ export function DashboardPage() {
       ? active.startingBalance * (1 + active.profitTargetPct / 100)
       : undefined;
 
+  const { config: archetypeConfig, ops: archetypeOps } = useTenantArchetype();
+  const heldEmbargos = useMemo(() => {
+    const held = new Set(openPositions.map((p) => p.symbol.toUpperCase()));
+    return archetypeOps.newsEvents.filter((ev) =>
+      ev.affectedSymbols.some((s) => held.has(s.toUpperCase())),
+    );
+  }, [archetypeOps.newsEvents, openPositions]);
+
   const nextStep = buildDashboardNextStepSummary({
     accountId: active.id,
     phase: active.phase,
@@ -709,6 +718,11 @@ export function DashboardPage() {
               </span>
             </span>
           ))}
+          {heldEmbargos.length > 0 ? (
+            <span className="ml-auto font-mono font-semibold text-amber-700 dark:text-amber-400">
+              Held Exposure Alert: {heldEmbargos[0].title} ({heldEmbargos[0].minutesFromNow}m)
+            </span>
+          ) : null}
         </div>
       </div>
 
@@ -734,7 +748,7 @@ export function DashboardPage() {
           <KpiMetricCard
             label="Daily Loss Buffer"
             value={formatUsd(headroom.dailyBufferUsd)}
-            hint={`Floor ${formatUsd(headroom.dailyFloorEquity)} · Reset in ${rolloverIn}`}
+            hint={`Floor ${formatUsd(headroom.dailyFloorEquity)} · Reset ${archetypeConfig.terminology.dailyResetTime} ${archetypeConfig.terminology.dailyResetTimezone} (${rolloverIn})`}
             tone={dailyBufferTone}
             icon={<ShieldAlert className="h-4 w-4" />}
             className="h-full transition-colors group-hover:border-primary/45"
@@ -747,7 +761,7 @@ export function DashboardPage() {
           <KpiMetricCard
             label="Max Drawdown Buffer"
             value={formatUsd(headroom.maxBufferUsd)}
-            hint={`${active.trailingDrawdown ? "Trailing peak" : "Static"} floor ${formatUsd(headroom.maxFloorEquity)}`}
+            hint={`${archetypeConfig.riskEngine.drawdownMode.replace(/_/g, " ")} floor ${formatUsd(headroom.maxFloorEquity)} · Unit: ${archetypeConfig.terminology.sizeUnit}`}
             tone={maxBufferTone}
             icon={<TrendingUp className="h-4 w-4" />}
             className="h-full transition-colors group-hover:border-primary/45"

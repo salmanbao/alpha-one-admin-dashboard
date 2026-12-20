@@ -67,6 +67,7 @@ export function TerminalOrderPanel({
   followerAccounts = [],
   onToggleCopier,
   onToggleCopierFollower,
+  sizeUnitLabel = "lots",
 }: {
   account: TraderAccount;
   quote: MarketQuoteItem;
@@ -104,7 +105,17 @@ export function TerminalOrderPanel({
   followerAccounts?: TraderAccount[];
   onToggleCopier?: () => void;
   onToggleCopierFollower?: (accountId: string) => void;
+  sizeUnitLabel?: "lots" | "contracts" | "shares" | "units";
 }) {
+  const unitTitle = sizeUnitLabel.charAt(0).toUpperCase() + sizeUnitLabel.slice(1);
+  const unitShort =
+    sizeUnitLabel === "contracts"
+      ? "ct"
+      : sizeUnitLabel === "shares"
+        ? "sh"
+        : sizeUnitLabel === "units"
+          ? "u"
+          : "L";
   const [sizingTab, setSizingTab] = useState<"lots" | "pct" | "usd">("lots");
   const [riskDollarInput, setRiskDollarInput] = useState("500");
   const [slTpMode, setSlTpMode] = useState<"price" | "pips">("price");
@@ -307,7 +318,7 @@ export function TerminalOrderPanel({
                   <div className="inline-flex rounded border border-border bg-muted/40 p-0.5 text-[9.5px]">
                     {(
                       [
-                        { id: "lots", label: "Lots" },
+                        { id: "lots", label: unitTitle },
                         { id: "pct", label: "Risk %" },
                         { id: "usd", label: "Risk $" },
                       ] as const
@@ -753,8 +764,8 @@ export function TerminalOrderPanel({
                 }`}
               >
                 {orderKind === "MARKET"
-                  ? `Place ${side} ${numericLots.toFixed(2)}L @ Market${copierEnabled && copierFollowers.length > 0 ? ` (+${copierFollowers.length} Copy)` : ""}`
-                  : `Place ${side} ${orderKind} ${numericLots.toFixed(2)}L @ ${entryPrice.toFixed(dec)}`}
+                  ? `Place ${side} ${numericLots.toFixed(2)}${unitShort} @ Market${copierEnabled && copierFollowers.length > 0 ? ` (+${copierFollowers.length} Copy)` : ""}`
+                  : `Place ${side} ${orderKind} ${numericLots.toFixed(2)}${unitShort} @ ${entryPrice.toFixed(dec)}`}
               </Button>
             </form>
           </div>

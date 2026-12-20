@@ -25,6 +25,7 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { formatUsd } from "@/components/trader/shared";
 import { parseTerminalQueryParams } from "@/lib/trader-flow-helpers";
+import { useTenantArchetype } from "@/lib/use-tenant-archetype";
 import {
   ECONOMIC_CALENDAR_EVENTS,
   addPriceAlert,
@@ -102,6 +103,7 @@ export function WebTerminalPage() {
   const router = useRouter();
   const params = useSearchParams();
   const { toast } = useToast();
+  const { config: archetypeConfig, ops: archetypeOps } = useTenantArchetype();
   const active = getActiveAccount(store);
 
   const parsedQuery = parseTerminalQueryParams(
@@ -291,6 +293,18 @@ export function WebTerminalPage() {
   });
 
   const newsGuard = evaluateNewsBlackout(ECONOMIC_CALENDAR_EVENTS, 5);
+  const heldAndFocusedSymbols = useMemo(() => {
+    const syms = new Set<string>([symbol.toUpperCase()]);
+    openPositions.forEach((p) => syms.add(p.symbol.toUpperCase()));
+    return syms;
+  }, [openPositions, symbol]);
+  const relevantEmbargoEvents = useMemo(
+    () =>
+      archetypeOps.newsEvents.filter((ev) =>
+        ev.affectedSymbols.some((s) => heldAndFocusedSymbols.has(s.toUpperCase())),
+      ),
+    [archetypeOps.newsEvents, heldAndFocusedSymbols],
+  );
 
   const switchSymbolOrSide = useCallback(
     (nextSymbol: string, nextSide: "BUY" | "SELL") => {
@@ -588,15 +602,17 @@ export function WebTerminalPage() {
         }
       />
 
-      {/* Active Funded News Guardrail Alert Strip */}
-      {active.phase === "funded" && newsGuard.restrictedActive && newsGuard.activeEvent ? (
+      {/* Live Restricted News Embargo Banner (filtered to held & active chart symbols) */}
+      {(active.phase === "funded" && newsGuard.restrictedActive && newsGuard.activeEvent) ||
+      relevantEmbargoEvents.length > 0 ? (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-500/45 bg-amber-500/10 px-3 py-1.5 text-[11px]">
           <div className="flex items-center gap-2">
             <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
             <span>
-              <strong>Funded ±5m News Blackout:</strong> {newsGuard.activeEvent.title} (
-              {newsGuard.activeEvent.currency}) in {newsGuard.activeEvent.minutesUntil}m. Avoid new{" "}
-              {newsGuard.activeEvent.currency}-correlated entries inside restricted window.
+              <strong>Restricted News Banner:</strong>{" "}
+              {relevantEmbargoEvents[0]
+                ? `${relevantEmbargoEvents[0].title} (${relevantEmbargoEvents[0].currencyOrAsset}) in ${relevantEmbargoEvents[0].minutesFromNow}m affecting ${relevantEmbargoEvents[0].affectedSymbols.filter((s) => heldAndFocusedSymbols.has(s.toUpperCase())).join(", ") || symbol}.`
+                : `${newsGuard.activeEvent?.title} (${newsGuard.activeEvent?.currency}) in ${newsGuard.activeEvent?.minutesUntil}m.`}
             </span>
           </div>
           <Link href="/economic-calendar" className="font-semibold text-primary hover:underline">
@@ -772,6 +788,7 @@ export function WebTerminalPage() {
               onSubmitOrder={handleSubmitOrder}
               onPlaceDomOrder={handlePlaceDomOrder}
               hedgeWarning={hedgeWarning}
+              sizeUnitLabel={archetypeConfig.terminology.sizeUnit}
               copierEnabled={copierEnabled}
               copierFollowers={activeCopierFollowers}
               followerAccounts={followerAccounts}
