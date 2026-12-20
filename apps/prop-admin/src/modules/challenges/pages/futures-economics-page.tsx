@@ -5,8 +5,8 @@ import {
   getArchetypeOpsVersion,
   readArchetypeOpsState,
   subscribeArchetypeOps,
-  updateArchetypeOpsState,
-  type FuturesContractLadderTier,
+  writeArchetypeOpsState,
+  type ArchetypeFuturesScalingStep,
 } from "@pfaas/platform-core";
 import { ArrowRight, DollarSign, Layers, Plus, ShieldCheck } from "lucide-react";
 import { Page, PageContent, PageHeader, MetricCard } from "@/components/platform/page";
@@ -25,8 +25,7 @@ export function FuturesEconomicsConsole() {
   useSyncExternalStore(subscribeArchetypeOps, getArchetypeOpsVersion, () => 0);
   const ops = readArchetypeOpsState();
 
-  const [tierName, setTierName] = useState("Tier 5 · Elite Institutional");
-  const [minProfitUsd, setMinProfitUsd] = useState("15000");
+  const [minProfitUsd, setMinProfitUsd] = useState("10000");
   const [maxMinis, setMaxMinis] = useState("15");
   const [maxMicros, setMaxMicros] = useState("150");
   const [activationFeeUsd, setActivationFeeUsd] = useState("149");
@@ -35,40 +34,49 @@ export function FuturesEconomicsConsole() {
 
   const patchLadderTier = (
     index: number,
-    field: keyof FuturesContractLadderTier,
-    value: number | string,
+    field: keyof ArchetypeFuturesScalingStep,
+    value: number | boolean,
   ) => {
-    updateArchetypeOpsState((prev) => ({
-      ...prev,
-      futuresLadder: prev.futuresLadder.map((t, i) =>
-        i === index ? { ...t, [field]: value } : t,
-      ),
-    }));
+    writeArchetypeOpsState(
+      (prev) => ({
+        ...prev,
+        futuresLadder: prev.futuresLadder.map((t, i) =>
+          i === index ? { ...t, [field]: value } : t,
+        ),
+      }),
+      "Futures Scaling Step Updated",
+      `Updated step ${index + 1} (${String(field)} = ${String(value)})`,
+    );
   };
 
   const handleAddTier = () => {
-    if (!tierName.trim()) return;
     const minis = Math.max(1, Number(maxMinis) || 5);
     const micros = Math.max(1, Number(maxMicros) || minis * 10);
-    const created: FuturesContractLadderTier = {
-      tierName: tierName.trim(),
+    const nextStepNumber =
+      ops.futuresLadder.reduce((max, item) => Math.max(max, item.step), 0) + 1;
+    const created: ArchetypeFuturesScalingStep = {
+      step: nextStepNumber,
       minProfitUsd: Math.max(0, Number(minProfitUsd) || 0),
-      maxMinis: minis,
-      maxMicros: micros,
-      microToMiniRatio: Math.round(micros / minis),
+      maxMiniContracts: minis,
+      maxMicroContracts: micros,
+      unlocked: false,
     };
-    updateArchetypeOpsState((prev) => ({
-      ...prev,
-      futuresLadder: [...prev.futuresLadder, created],
-    }));
+    writeArchetypeOpsState(
+      (prev) => ({
+        ...prev,
+        futuresLadder: [...prev.futuresLadder, created],
+      }),
+      `Futures Scaling Step ${created.step} Added`,
+      `Unlocked ${created.maxMiniContracts} Minis / ${created.maxMicroContracts} Micros at $${created.minProfitUsd} profit.`,
+    );
     recordAudit({
       action: "futures_ladder.tier_added",
-      target: created.tierName,
-      detail: `Unlocked ${created.maxMinis} Minis / ${created.maxMicros} Micros at $${created.minProfitUsd} profit.`,
+      target: `Tier ${created.step}`,
+      detail: `Unlocked ${created.maxMiniContracts} Minis / ${created.maxMicroContracts} Micros at $${created.minProfitUsd} profit.`,
     });
     toast({
       title: "Contract Scaling Tier Added",
-      description: `${created.tierName} now unlocks ${created.maxMinis} Minis (${created.maxMicros} Micros).`,
+      description: `Tier ${created.step} now unlocks ${created.maxMiniContracts} Minis (${created.maxMicroContracts} Micros).`,
     });
   };
 
@@ -129,48 +137,72 @@ export function FuturesEconomicsConsole() {
                     <th className="px-3 py-2.5">Min Profit ($)</th>
                     <th className="px-3 py-2.5">Max Minis</th>
                     <th className="px-3 py-2.5">Max Micros</th>
-                    <th className="px-4 py-2.5 text-right">Ratio</th>
+                    <th className="px-3 py-2.5">Ratio</th>
+                    <th className="px-4 py-2.5 text-right">Unlocked</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/70">
-                  {ops.futuresLadder.map((tier, idx) => (
-                    <tr key={`${tier.tierName}-${idx}`}>
-                      <td className="px-4 py-2.5 font-medium">{tier.tierName}</td>
-                      <td className="px-3 py-2.5">
-                        <Input
-                          type="number"
-                          value={tier.minProfitUsd}
-                          onChange={(e) =>
-                            patchLadderTier(idx, "minProfitUsd", Number(e.target.value) || 0)
-                          }
-                          className="h-7 w-24 font-mono text-xs"
-                        />
-                      </td>
-                      <td className="px-3 py-2.5">
-                        <Input
-                          type="number"
-                          value={tier.maxMinis}
-                          onChange={(e) =>
-                            patchLadderTier(idx, "maxMinis", Math.max(1, Number(e.target.value) || 1))
-                          }
-                          className="h-7 w-16 font-mono text-xs"
-                        />
-                      </td>
-                      <td className="px-3 py-2.5">
-                        <Input
-                          type="number"
-                          value={tier.maxMicros}
-                          onChange={(e) =>
-                            patchLadderTier(idx, "maxMicros", Math.max(1, Number(e.target.value) || 1))
-                          }
-                          className="h-7 w-20 font-mono text-xs"
-                        />
-                      </td>
-                      <td className="px-4 py-2.5 text-right font-mono">
-                        <Badge variant="outline">{tier.microToMiniRatio}:1</Badge>
-                      </td>
-                    </tr>
-                  ))}
+                  {ops.futuresLadder.map((tier, idx) => {
+                    const ratio = Math.max(
+                      1,
+                      Math.round(tier.maxMicroContracts / Math.max(1, tier.maxMiniContracts)),
+                    );
+                    return (
+                      <tr key={`tier-${tier.step}-${idx}`}>
+                        <td className="px-4 py-2.5 font-medium">Tier {tier.step}</td>
+                        <td className="px-3 py-2.5">
+                          <Input
+                            type="number"
+                            value={tier.minProfitUsd}
+                            onChange={(e) =>
+                              patchLadderTier(idx, "minProfitUsd", Number(e.target.value) || 0)
+                            }
+                            className="h-7 w-24 font-mono text-xs"
+                          />
+                        </td>
+                        <td className="px-3 py-2.5">
+                          <Input
+                            type="number"
+                            value={tier.maxMiniContracts}
+                            onChange={(e) =>
+                              patchLadderTier(
+                                idx,
+                                "maxMiniContracts",
+                                Math.max(1, Number(e.target.value) || 1),
+                              )
+                            }
+                            className="h-7 w-16 font-mono text-xs"
+                          />
+                        </td>
+                        <td className="px-3 py-2.5">
+                          <Input
+                            type="number"
+                            value={tier.maxMicroContracts}
+                            onChange={(e) =>
+                              patchLadderTier(
+                                idx,
+                                "maxMicroContracts",
+                                Math.max(1, Number(e.target.value) || 1),
+                              )
+                            }
+                            className="h-7 w-20 font-mono text-xs"
+                          />
+                        </td>
+                        <td className="px-3 py-2.5 font-mono">
+                          <Badge variant="outline">{ratio}:1</Badge>
+                        </td>
+                        <td className="px-4 py-2.5 text-right">
+                          <Switch
+                            checked={tier.unlocked}
+                            onCheckedChange={(checked) =>
+                              patchLadderTier(idx, "unlocked", checked)
+                            }
+                            aria-label={`Unlock tier ${tier.step}`}
+                          />
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </CardContent>
@@ -182,14 +214,6 @@ export function FuturesEconomicsConsole() {
                 <CardTitle className="text-base">Add Scaling Tier</CardTitle>
               </CardHeader>
               <CardContent className="grid gap-3 sm:grid-cols-2">
-                <div className="space-y-1.5 sm:col-span-2">
-                  <Label className="text-xs">Tier label</Label>
-                  <Input
-                    value={tierName}
-                    onChange={(e) => setTierName(e.target.value)}
-                    className="h-8 text-xs"
-                  />
-                </div>
                 <div className="space-y-1.5">
                   <Label className="text-xs">Min profit ($)</Label>
                   <Input
