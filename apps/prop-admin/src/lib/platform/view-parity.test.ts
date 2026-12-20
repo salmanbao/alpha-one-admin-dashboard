@@ -71,6 +71,114 @@ test("prop-admin view-router registers every declared route, nav target, and set
   }
 });
 
+test("every standalone prop-admin domain route and all archetype operational desks are linked in sidebar navigation", () => {
+  const propSrc = path.resolve(process.cwd(), "apps/prop-admin/src");
+  const manifests = walk(path.join(propSrc, "modules")).filter(
+    (f) =>
+      (f.endsWith("manifest.ts") || f.endsWith("-module.ts")) &&
+      !f.includes(`${path.sep}stitch${path.sep}`) &&
+      !f.includes(`${path.sep}self-service${path.sep}`),
+  );
+
+  // Parameterized detail/edit views, exact component aliases, and trader self-service previews
+  const allowedNonSidebarRoutes = new Set([
+    // Trading row-level detail drilldowns
+    "trader-detail",
+    "account-broker-details",
+    "account-kyc-statuses",
+    "account-related-accounts",
+    "account-workspace",
+    "account-events",
+    "account-version-history",
+    "closed-position-detail",
+    "order-detail",
+    // Risk row-level detail
+    "aml-case",
+    // Payouts row-level detail & trader self-service previews
+    "payout-detail",
+    "payout-eligibility",
+    "payout-request",
+    // Challenges row-level detail, exact alias & trader checkout preview
+    "phase-detail",
+    "checkout",
+    "purchase-completed",
+    "checkout-payment-methods", // alias of checkout-providers
+    // Analytics trader self-service preview
+    "trader-performance",
+    // Affiliates row-level edit
+    "offer-edit",
+    // Marketing row-level editors & detail drilldowns
+    "automation-flow-detail",
+    "campaign-report",
+    "connector-new",
+    "connector-custom-new",
+    "landing-page-editor",
+    "form-editor",
+    "onsite-designer",
+    "survey-builder",
+    // Settings row-level detail/edit screens
+    "certificate-detail",
+    "notification-edit",
+    "email-template-edit",
+    "marketing-banner-edit",
+    "token-detail",
+  ]);
+
+  const allNavHrefs = new Set<string>();
+  const allStandaloneRoutes: Array<{ id: string; file: string }> = [];
+
+  for (const file of manifests) {
+    const src = fs.readFileSync(file, "utf8");
+    const routesBlock =
+      src.match(/const routes\s*(?::[^=]+)?=\s*\[([\s\S]*?)\n\];/) ??
+      src.match(/routes:\s*\[([\s\S]*?)\n\s*\],/);
+    const navBlock =
+      src.match(/const navigation\s*(?::[^=]+)?=\s*\[([\s\S]*?)\n\];/) ??
+      src.match(/navigation:\s*\[([\s\S]*?)\n\s*\],/);
+
+    if (navBlock) {
+      for (const m of navBlock[1].matchAll(/href:\s*["']([^"'?]+)/g)) {
+        allNavHrefs.add(m[1]);
+      }
+    }
+    if (routesBlock) {
+      for (const m of routesBlock[1].matchAll(/viewId:\s*["']([^"']+)["']/g)) {
+        const id = m[1].split("?")[0];
+        if (!allowedNonSidebarRoutes.has(id)) {
+          allStandaloneRoutes.push({ id, file: path.relative(propSrc, file) });
+        }
+      }
+    }
+  }
+
+  const missingFromSidebar = allStandaloneRoutes
+    .filter((r) => !allNavHrefs.has(r.id))
+    .map((r) => `${r.id} (${r.file})`);
+  assert.deepEqual(
+    missingFromSidebar,
+    [],
+    `Standalone prop-admin routes missing from sidebar navigation: ${missingFromSidebar.join(", ")}`,
+  );
+
+  // Explicitly assert all 9 multi-archetype operational desks are linked in sidebar navigation
+  for (const archetypeDesk of [
+    "bridge-symbol-mapping",
+    "locate-desk",
+    "futures-risk-flatten",
+    "futures-economics",
+    "equity-margin-rules",
+    "options-risk-guard",
+    "crypto-funding-wash-audit",
+    "crypto-risk-breaker",
+    "crypto-kyt-payout-desk",
+  ]) {
+    assert.ok(
+      allNavHrefs.has(archetypeDesk),
+      `Archetype operational desk "${archetypeDesk}" must be linked in prop-admin sidebar navigation`,
+    );
+  }
+});
+
 test("platform-admin view-router includes super-overview, platform-halt, whats-new, and export-platform-report", () => {
   const routerSrc = fs.readFileSync(
     path.resolve(process.cwd(), "apps/platform-admin/src/lib/platform/view-router.tsx"),

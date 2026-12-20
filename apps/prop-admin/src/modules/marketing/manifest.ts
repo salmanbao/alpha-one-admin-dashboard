@@ -5,7 +5,46 @@
  * spend, channel performance and ROI. Depends on Trading.
  */
 
-import { Megaphone, LayoutList, Target, Workflow, Layers, HeartPulse, FileEdit } from "lucide-react";
+import {
+  Megaphone,
+  LayoutList,
+  Target,
+  Workflow,
+  Layers,
+  HeartPulse,
+  FileEdit,
+  BarChart3,
+  Mail,
+  Crown,
+  Plus,
+  FlaskConical,
+  CheckCircle2,
+  Calendar,
+  FileCode,
+  Globe,
+  SlidersHorizontal,
+  Inbox,
+  RefreshCw,
+  ShieldCheck,
+  FileText,
+  FormInput,
+  Sparkles,
+  ClipboardList,
+  Image as ImageIcon,
+  Link,
+  DollarSign,
+  Briefcase,
+  Activity,
+  GitBranch,
+  AlertTriangle,
+  Send,
+  ShieldAlert,
+  Server,
+  MessageSquare,
+  Plug,
+  Archive,
+  ScrollText,
+} from "lucide-react";
 import type { FrontendModule, NavigationItem, RouteDefinition, WidgetDefinition } from "@/lib/platform/types";
 import {
   MarketingOverviewWidget,
@@ -20,10 +59,7 @@ const navigation: NavigationItem[] = [
     icon: Megaphone,
     order: 65,
     href: "marketing",
-    // R11 F3 — any-of union of every child's permission gates. The section
-    // must open for anyone who can see at least one child (a settings.manage
-    // operator sees Channels; a gateway operator sees Send Queue), so the
-    // parent gate can never be narrower than the union of its children.
+    // R11 F3 — any-of union of every child's permission gates.
     permission: [
       "marketing.read",
       "marketing.configure",
@@ -45,13 +81,57 @@ const navigation: NavigationItem[] = [
       "marketing.links.manage",
     ],
     children: [
-      // Sidebar Diet: 5 Consolidated Marketing Hubs + Verified Social Proof Publisher
-      { id: "marketing.campaigns-hub", label: "Campaigns", href: "marketing-campaigns", icon: LayoutList, permission: "marketing.read", group: "Growth Hubs" },
-      { id: "marketing.automation-hub", label: "Automation", href: "automation-flows", icon: Workflow, permission: ["marketing.automation.manage", "settings.manage"], group: "Growth Hubs" },
-      { id: "marketing.audiences-hub", label: "Audiences", href: "segments", icon: Layers, permission: ["marketing.segments.manage", "settings.manage"], group: "Growth Hubs" },
-      { id: "marketing.pages-forms-hub", label: "Pages & Forms", href: "landing-pages", icon: FileEdit, permission: ["marketing.pages.manage", "marketing.configure", "settings.manage"], group: "Growth Hubs" },
-      { id: "marketing.deliverability-hub", label: "Deliverability", href: "deliverability", icon: HeartPulse, permission: ["marketing.read", "settings.manage"], group: "Growth Hubs" },
-      { id: "marketing.social-proof-publisher", label: "Social Proof Publisher", href: "social-proof-publisher", icon: Megaphone, permission: "marketing.read", group: "Growth Hubs" },
+      // ───────── Overview & Campaigns ─────────
+      { id: "marketing.overview", label: "Overview", href: "marketing", icon: Target, permission: "marketing.read", group: "Overview & Campaigns" },
+      { id: "marketing.dashboard", label: "Marketing Dashboard", href: "marketing-dashboard", icon: BarChart3, permission: "marketing.read", group: "Overview & Campaigns" },
+      { id: "marketing.campaigns-hub", label: "Campaigns", href: "marketing-campaigns", icon: LayoutList, permission: "marketing.read", group: "Overview & Campaigns" },
+      { id: "marketing.campaign-new", label: "Campaign Composer", href: "campaign-new", icon: Plus, permission: ["marketing.configure", "settings.manage"], group: "Overview & Campaigns" },
+      { id: "marketing.email-campaigns", label: "Email Campaigns", href: "marketing-email-campaigns", icon: Mail, permission: "marketing.read", group: "Overview & Campaigns" },
+      { id: "marketing.vip-campaigns", label: "VIP Campaigns & Coupons", href: "marketing-vip-campaigns", icon: Crown, permission: "marketing.read", group: "Overview & Campaigns" },
+      { id: "marketing.campaign-ab", label: "A/B Test Builder", href: "campaign-ab", icon: FlaskConical, permission: ["marketing.configure", "settings.manage"], group: "Overview & Campaigns" },
+      { id: "marketing.campaign-approvals", label: "Campaign Approvals", href: "campaign-approvals", icon: CheckCircle2, permission: ["marketing.configure", "settings.manage"], group: "Overview & Campaigns" },
+      { id: "marketing.calendar", label: "Campaign Calendar", href: "marketing-calendar", icon: Calendar, permission: "marketing.read", group: "Overview & Campaigns" },
+      { id: "marketing.templates", label: "Template Library", href: "marketing-templates", icon: FileCode, permission: "marketing.read", group: "Overview & Campaigns" },
+      { id: "marketing.locales", label: "Campaign Localization", href: "locales-manager", icon: Globe, permission: ["marketing.locales.manage", "marketing.read"], group: "Overview & Campaigns" },
+      { id: "marketing.social-proof-publisher", label: "Social Proof Publisher", href: "social-proof-publisher", icon: Megaphone, permission: "marketing.read", group: "Overview & Campaigns" },
+
+      // ───────── Automation & Audiences ─────────
+      { id: "marketing.automation-hub", label: "Automation Flows", href: "automation-flows", icon: Workflow, permission: ["marketing.automation.manage", "settings.manage"], group: "Automation & Audiences" },
+      { id: "marketing.audiences-hub", label: "Segments", href: "segments", icon: Layers, permission: ["marketing.segments.manage", "settings.manage"], group: "Automation & Audiences" },
+      { id: "marketing.audience-builder", label: "Segment Builder", href: "marketing-audience-builder", icon: SlidersHorizontal, permission: ["marketing.segments.manage", "settings.manage"], group: "Automation & Audiences" },
+      { id: "marketing.lead-inbox", label: "Lead Inbox", href: "lead-inbox", icon: Inbox, permission: "marketing.leads.operate", group: "Automation & Audiences" },
+      { id: "marketing.contact-sync", label: "Contact Sync", href: "contact-sync", icon: RefreshCw, permission: ["marketing.segments.manage", "settings.manage"], group: "Automation & Audiences" },
+      { id: "marketing.consent-center", label: "Consent & Suppression", href: "consent-center", icon: ShieldCheck, permission: ["marketing.segments.manage", "settings.manage"], group: "Automation & Audiences" },
+      { id: "marketing.consent-receipts", label: "Consent Receipts & DSR", href: "consent-receipts", icon: FileText, permission: ["marketing.configure", "settings.manage"], group: "Automation & Audiences" },
+
+      // ───────── Pages, Forms & On-Site ─────────
+      { id: "marketing.pages-forms-hub", label: "Landing Pages", href: "landing-pages", icon: FileEdit, permission: ["marketing.pages.manage", "marketing.configure", "settings.manage"], group: "Pages, Forms & On-Site" },
+      { id: "marketing.forms", label: "Forms & Lead Capture", href: "forms", icon: FormInput, permission: ["marketing.forms.manage", "marketing.configure", "settings.manage"], group: "Pages, Forms & On-Site" },
+      { id: "marketing.onsite", label: "On-Site Studio", href: "onsite-campaigns", icon: Sparkles, permission: ["marketing.onsite.manage", "marketing.configure", "settings.manage"], group: "Pages, Forms & On-Site" },
+      { id: "marketing.surveys", label: "Surveys & NPS", href: "surveys", icon: ClipboardList, permission: ["marketing.surveys.manage", "marketing.configure", "settings.manage"], group: "Pages, Forms & On-Site" },
+      { id: "marketing.assets", label: "Asset Library", href: "asset-library", icon: ImageIcon, permission: ["marketing.assets.manage", "marketing.configure", "settings.manage"], group: "Pages, Forms & On-Site" },
+      { id: "marketing.link-tracking", label: "Link Tracking & UTM", href: "link-tracking", icon: Link, permission: ["marketing.links.manage", "marketing.configure", "settings.manage"], group: "Pages, Forms & On-Site" },
+
+      // ───────── Ads & Attribution ─────────
+      { id: "marketing.ad-spend", label: "Ad Spend", href: "marketing-ad-spend", icon: DollarSign, permission: "marketing.read", group: "Ads & Attribution" },
+      { id: "marketing.ad-accounts", label: "Ad Accounts", href: "marketing-ad-accounts", icon: Briefcase, permission: ["marketing.ads.manage", "settings.manage"], group: "Ads & Attribution" },
+      { id: "marketing.ad-budget-approvals", label: "Ad Budget Approvals", href: "ad-budget-approvals", icon: CheckCircle2, permission: ["marketing.ads.manage", "marketing.read"], group: "Ads & Attribution" },
+      { id: "marketing.events-manager", label: "Events Manager", href: "events-manager", icon: Activity, permission: ["marketing.ads.manage", "settings.manage"], group: "Ads & Attribution" },
+      { id: "marketing.attribution-settings", label: "Attribution Settings", href: "attribution-settings", icon: GitBranch, permission: ["marketing.ads.manage", "settings.manage"], group: "Ads & Attribution" },
+      { id: "marketing.performance", label: "Marketing Performance", href: "marketing-performance", icon: BarChart3, permission: "marketing.read", group: "Ads & Attribution" },
+
+      // ───────── Deliverability & Compliance ─────────
+      { id: "marketing.deliverability-hub", label: "Deliverability", href: "deliverability", icon: HeartPulse, permission: ["marketing.read", "settings.manage"], group: "Deliverability & Compliance" },
+      { id: "marketing.deliverability-incidents", label: "Deliverability Incidents", href: "deliverability-incidents", icon: AlertTriangle, permission: ["marketing.read", "marketing.configure", "settings.manage"], group: "Deliverability & Compliance" },
+      { id: "marketing.send-queue", label: "Send Queue & Gateway", href: "send-queue", icon: Send, permission: "marketing.gateway.operate", group: "Deliverability & Compliance" },
+      { id: "marketing.bounce-queue", label: "Bounce & Complaint Queue", href: "bounce-queue", icon: ShieldAlert, permission: ["marketing.configure", "settings.manage"], group: "Deliverability & Compliance" },
+      { id: "marketing.sending-domains", label: "Sending Domains & Auth", href: "sending-domains", icon: Globe, permission: ["marketing.configure", "settings.manage"], group: "Deliverability & Compliance" },
+      { id: "marketing.channel-providers", label: "Channel Providers", href: "channel-providers", icon: Server, permission: ["marketing.configure", "settings.manage"], group: "Deliverability & Compliance" },
+      { id: "marketing.whatsapp-templates", label: "WhatsApp Templates", href: "whatsapp-templates", icon: MessageSquare, permission: ["marketing.configure", "settings.manage"], group: "Deliverability & Compliance" },
+      { id: "marketing.integrations", label: "Marketing Integrations", href: "marketing-integrations", icon: Plug, permission: ["marketing.connect", "settings.manage"], group: "Deliverability & Compliance" },
+      { id: "marketing.compliance-workspace", label: "Compliance Workspace", href: "compliance-workspace", icon: ShieldCheck, permission: "compliance.workspace.read", group: "Deliverability & Compliance" },
+      { id: "marketing.message-archive", label: "Message Archive", href: "message-archive", icon: Archive, permission: ["compliance.archive.read", "marketing.configure", "settings.manage"], group: "Deliverability & Compliance" },
+      { id: "marketing.audit-log", label: "Marketing Audit Log", href: "marketing-audit-log", icon: ScrollText, permission: "marketing.read", group: "Deliverability & Compliance" },
     ],
   },
 ];

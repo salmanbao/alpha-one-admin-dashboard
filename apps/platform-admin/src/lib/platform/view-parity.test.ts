@@ -75,6 +75,32 @@ test("every viewRegistry key has a matching route definition and vice versa", ()
   }
 });
 
+test("every standalone super-admin route (excluding parameterized detail views and exact aliases) is linked in the sidebar", () => {
+  const moduleSrc = readSrc("modules/super-admin/super-admin-module.ts");
+  const routeViewIds = new Set(extractRouteViewIds(moduleSrc));
+  const navHrefs = new Set(extractNavHrefs(moduleSrc));
+
+  // Parameterized entity detail pages (reached by clicking a row) and exact component aliases
+  const allowedNonSidebarRoutes = new Set([
+    "tenant-detail",
+    "invoice-detail",
+    "payout-detail",
+    "module-detail",
+    "platform-overview", // alias of super-overview
+    "whats-new", // alias of changelog
+    "export-platform-report", // alias of platform-analytics
+  ]);
+
+  const missingFromSidebar = [...routeViewIds].filter(
+    (id) => !navHrefs.has(id) && !allowedNonSidebarRoutes.has(id),
+  );
+  assert.deepEqual(
+    missingFromSidebar,
+    [],
+    `Standalone platform-admin routes missing from sidebar navigation: ${missingFromSidebar.join(", ")}`,
+  );
+});
+
 test("super-admin pages contain zero browser blocking dialogs (alert/prompt/confirm)", () => {
   const dir = path.join(ROOT, "modules/super-admin");
   const files = fs.readdirSync(dir).filter((f) => f.endsWith(".tsx") || f.endsWith(".ts"));

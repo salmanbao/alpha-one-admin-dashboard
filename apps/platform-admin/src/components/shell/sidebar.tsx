@@ -54,7 +54,7 @@ import { openRoleGuideSheet } from "./role-guide-sheet";
 const FALLBACK_GROUP = "General";
 /** Per-role open/closed state, so each role keeps a clean, uncluttered rail. */
 const OPEN_GROUPS_KEY_PREFIX = "pfaas:navOpenGroups:v3:";
-const SCOPE_MODE_KEY_PREFIX = "pfaas:navScopeMode:v1:";
+const SCOPE_MODE_KEY_PREFIX = "pfaas:navScopeMode:v2:";
 
 /** One icon per manifest `group` label — 7 role-scoped Command Hubs. */
 const GROUP_ICONS: Record<string, LucideIcon> = {
@@ -142,12 +142,14 @@ function readOpenGroupsForRole(roleId: string, fallback: string[]): Set<string> 
 }
 
 function readScopeModeForRole(roleId: string): SidebarScopeMode {
-  if (typeof window === "undefined") return "focused";
+  const defaultMode: SidebarScopeMode = roleId === "super-admin" ? "all" : "focused";
+  if (typeof window === "undefined") return defaultMode;
   try {
     const raw = window.localStorage.getItem(`${SCOPE_MODE_KEY_PREFIX}${roleId}`);
-    return raw === "all" ? "all" : "focused";
+    if (raw === "all" || raw === "focused") return raw;
+    return defaultMode;
   } catch {
-    return "focused";
+    return defaultMode;
   }
 }
 

@@ -3,7 +3,7 @@
  * Includes Breaches (spec section 7 — Breaches is a sub-area of Risk).
  */
 
-import { ShieldAlert, ShieldCheck, Activity, TrendingDown, BarChart3, Radar, TrendingUp, Tag, Globe2, DollarSign, Copy, ArrowLeftRight, MapPin, CalendarClock, Gauge, Landmark, FileText, ScanSearch, Scale, Microscope } from "lucide-react";
+import { ShieldAlert, ShieldCheck, Activity, TrendingDown, BarChart3, Radar, TrendingUp, Tag, Globe2, DollarSign, Copy, ArrowLeftRight, MapPin, CalendarClock, Gauge, Landmark, FileText, ScanSearch, Scale, Microscope, AlertOctagon, Clock } from "lucide-react";
 import type { FrontendModule, NavigationItem, RouteDefinition, WidgetDefinition } from "@/lib/platform/types";
 import { RiskOverviewWidget, RiskDistributionWidget, BreachTrendWidget, OpenBreachesWidget } from "./widgets/risk-widgets";
 
@@ -20,6 +20,7 @@ const navigation: NavigationItem[] = [
     permission: [
       "risk.read",
       "risk.self",
+      "breach.read",
       "breach.self",
       "compliance.aml.read",
       "compliance.str.manage",
@@ -37,6 +38,7 @@ const navigation: NavigationItem[] = [
       { id: "risk.trader-scoring", label: "Trader Risk Scoring", href: "trader-risk-scoring", icon: Gauge, permission: "risk.read", group: "Overview & Breaches" },
       // "My Breaches" moved to the self-service module (§6.6).
       { id: "risk.cases", label: "Risk Cases", href: "risk-cases", icon: ShieldAlert, permission: ["risk.read", "breach.self"], group: "Overview & Breaches" },
+      { id: "risk.breaches", label: "Breaches", href: "breaches", icon: AlertOctagon, permission: ["breach.read", "breach.self"], group: "Overview & Breaches" },
       { id: "risk.statistics", label: "Statistics", href: "risk-statistics", icon: BarChart3, permission: "risk.read", group: "Overview & Breaches" },
       { id: "risk.revenue-loss", label: "Revenue Loss", href: "risk-revenue-loss", icon: TrendingDown, permission: "risk.read", group: "Overview & Breaches" },
 
@@ -66,6 +68,13 @@ const navigation: NavigationItem[] = [
       { id: "risk.appeals-queue", label: "Breach Appeals Queue", href: "appeals-queue", icon: FileText, permission: ["risk.read", "breach.self"], group: "Risk Engine & Governance" },
       { id: "risk.correlation-clusters", label: "Correlation Clusters", href: "correlation-clusters", icon: Radar, permission: "risk.read", group: "Risk Engine & Governance" },
       { id: "risk.sim-to-live", label: "Sim-to-Live A-Book Desk", href: "sim-to-live-desk", icon: Landmark, permission: "risk.read", group: "Risk Engine & Governance" },
+
+      // ───────── Market Archetype Risk Desks ─────────
+      { id: "risk.futures-risk-flatten", label: "Futures DD & Flatten Desk", href: "futures-risk-flatten", icon: Clock, permission: "risk.read", group: "Market Archetype Desks" },
+      { id: "risk.equity-margin-rules", label: "Equities Margin & Buying Power", href: "equity-margin-rules", icon: Scale, permission: "risk.read", group: "Market Archetype Desks" },
+      { id: "risk.options-risk-guard", label: "Options Greeks & 0DTE Guard", href: "options-risk-guard", icon: ShieldAlert, permission: "risk.read", group: "Market Archetype Desks" },
+      { id: "risk.crypto-funding-wash-audit", label: "Crypto Funding & Wash Audit", href: "crypto-funding-wash-audit", icon: Radar, permission: "risk.read", group: "Market Archetype Desks" },
+      { id: "risk.crypto-risk-breaker", label: "Crypto 24/7 Circuit Breakers", href: "crypto-risk-breaker", icon: Activity, permission: "risk.read", group: "Market Archetype Desks" },
 
       // ───────── AML & Compliance (R2-07 / R3-01 / R3-02) ─────────
       { id: "risk.aml-alerts", label: "AML Monitoring", href: "aml-alerts", icon: Landmark, permission: ["compliance.aml.read", "risk.read"], group: "AML & Compliance" },

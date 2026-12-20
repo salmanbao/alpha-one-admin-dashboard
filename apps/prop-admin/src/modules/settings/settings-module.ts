@@ -16,7 +16,7 @@
  * agent's batched edit.
  */
 
-import { Settings as SettingsIcon, Palette, Users, Award, UsersRound, KeyRound, Gauge, Share2, Fingerprint, ShieldCheck, Webhook, HeartPulse, Scale, Files, Megaphone, Store, Vault, Receipt, FileSignature } from "lucide-react";
+import { Settings as SettingsIcon, Palette, Users, Award, UsersRound, KeyRound, Gauge, Share2, Fingerprint, ShieldCheck, Webhook, HeartPulse, Scale, Files, Megaphone, Store, Vault, Receipt, FileSignature, Image as ImageIcon, Lock, Mail, Bell, BadgeCheck, PenTool, Type, Blocks, Wrench } from "lucide-react";
 import type { FrontendModule, NavigationItem, RouteDefinition } from "@/lib/platform/types";
 
 const navigation: NavigationItem[] = [
@@ -32,6 +32,7 @@ const navigation: NavigationItem[] = [
       // ───────── Branding & White-label ─────────
       // R3-06 — Brand Governance Console (settings.brand.manage)
       { id: "settings.brand-governance", label: "Brand Governance", href: "brand-governance", icon: Palette, permission: ["settings.brand.manage", "settings.manage"], group: "Branding & White-label" },
+      { id: "settings.banners", label: "Banner Management", href: "banner-management", icon: ImageIcon, permission: "settings.manage", group: "Branding & White-label" },
       { id: "settings.social-media", label: "Social Media Links", href: "social-media-links", icon: Share2, permission: "settings.manage", group: "Branding & White-label" },
 
       // ───────── Website Content (M16 CMS) ─────────
@@ -40,6 +41,7 @@ const navigation: NavigationItem[] = [
       // ───────── Security & Access ─────────
       { id: "settings.users", label: "User Management", href: "user-management", icon: UsersRound, permission: "settings.manage", group: "Security & Access" },
       { id: "settings.groups", label: "Group Management", href: "group-management", icon: Users, permission: "settings.manage", group: "Security & Access" },
+      { id: "settings.operator-security", label: "Operator Security", href: "operator-security", icon: Lock, permission: "settings.manage", group: "Security & Access" },
       { id: "settings.tokens", label: "API Tokens", href: "token-management", icon: KeyRound, permission: "settings.manage", group: "Security & Access" },
       { id: "settings.credential-vault", label: "Credential Vault", href: "credential-vault", icon: Vault, permission: "settings.manage", group: "Security & Access" },
       { id: "settings.device-activities", label: "Device Activities", href: "device-activities", icon: Fingerprint, permission: "settings.manage", group: "Security & Access" },
@@ -47,12 +49,18 @@ const navigation: NavigationItem[] = [
 
       // ───────── Communications ─────────
       { id: "settings.announcements", label: "Announcements", href: "announcements", icon: Megaphone, permission: "settings.manage", group: "Communications" },
+      { id: "settings.email-templates", label: "Email Templates", href: "email-templates", icon: Mail, permission: "settings.manage", group: "Communications" },
+      { id: "settings.notifications", label: "Notifications Management", href: "notifications-management", icon: Bell, permission: "settings.manage", group: "Communications" },
 
       // ───────── Certificates ─────────
       { id: "settings.certificates", label: "Certificates", href: "certificate-management", icon: Award, permission: "settings.manage", group: "Certificates" },
+      { id: "settings.certificates-issued", label: "Issued Certificates", href: "certificates-issued", icon: BadgeCheck, permission: "settings.manage", group: "Certificates" },
+      { id: "settings.certificate-designer", label: "Template Designer", href: "certificate-template-designer", icon: PenTool, permission: "settings.manage", group: "Certificates" },
+      { id: "settings.certificate-fonts", label: "Certificate Fonts", href: "certificate-font-upload", icon: Type, permission: "settings.manage", group: "Certificates" },
 
       // ───────── Integrations ─────────
       { id: "settings.marketplace", label: "Marketplace", href: "marketplace", icon: Store, permission: ["settings.marketplace.manage", "settings.manage"], group: "Integrations" },
+      { id: "settings.installed-apps", label: "Installed Apps", href: "installed-apps", icon: Blocks, permission: ["settings.marketplace.manage", "settings.manage"], group: "Integrations" },
       { id: "settings.marketing-governance", label: "Marketing Governance", href: "marketing-governance", icon: Gauge, permission: "settings.manage", group: "Integrations" },
       { id: "settings.webhooks", label: "Webhooks & Events", href: "webhooks", icon: Webhook, permission: ["settings.webhooks.manage", "settings.manage"], group: "Integrations" },
       { id: "settings.esign-tax", label: "E-Sign & Tax (DocuSign)", href: "esign-tax-integrations", icon: FileSignature, permission: "settings.manage", group: "Integrations" },
@@ -62,6 +70,7 @@ const navigation: NavigationItem[] = [
       { id: "settings.system-health", label: "System Health", href: "system-health", icon: HeartPulse, permission: "settings.manage", group: "System" },
       { id: "settings.terms", label: "Terms & Policies", href: "terms-policies", icon: Scale, permission: "settings.manage", group: "System" },
       { id: "settings.saas-billing", label: "Platform SaaS Billing", href: "saas-billing", icon: Receipt, permission: "settings.manage", group: "System" },
+      { id: "settings.utilities", label: "Utilities", href: "utilities", icon: Wrench, permission: "settings.manage", group: "System" },
     ],
   },
 ];

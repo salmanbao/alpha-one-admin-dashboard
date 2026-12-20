@@ -29,6 +29,7 @@ import {
   History,
   Sparkles,
   GitBranch,
+  Activity,
 } from "lucide-react";
 import type {
   FrontendModule,
@@ -48,6 +49,13 @@ const navigation: NavigationItem[] = [
         label: "Audit Log",
         href: "audit",
         icon: History,
+        permission: "audit.read",
+      },
+      {
+        id: "audit.user-events",
+        label: "User Events",
+        href: "audit-user-events",
+        icon: Activity,
         permission: "audit.read",
       },
       {

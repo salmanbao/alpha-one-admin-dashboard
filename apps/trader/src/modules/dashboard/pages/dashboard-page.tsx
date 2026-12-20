@@ -549,12 +549,10 @@ export function DashboardPage() {
       ),
     [effectiveArchetypes],
   );
-  const heldEmbargos = useMemo(() => {
-    const held = new Set(openPositions.map((p) => p.symbol.toUpperCase()));
-    return archetypeOps.newsEvents.filter((ev) =>
-      ev.affectedSymbols.some((s) => held.has(s.toUpperCase())),
-    );
-  }, [archetypeOps.newsEvents, openPositions]);
+  const heldSymbols = new Set(openPositions.map((p) => p.symbol.toUpperCase()));
+  const heldEmbargos = archetypeOps.newsEvents.filter((ev) =>
+    ev.affectedSymbols.some((s) => heldSymbols.has(s.toUpperCase())),
+  );
 
   const nextStep = buildDashboardNextStepSummary({
     accountId: active.id,

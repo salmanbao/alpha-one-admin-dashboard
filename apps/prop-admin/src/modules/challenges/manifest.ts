@@ -2,7 +2,7 @@
  * Challenges Module — manifest, navigation, routes, widgets, settings.
  */
 
-import { Target, Settings2, Layers, GitBranch, Edit3, Medal, CreditCard, PackageCheck, Rocket } from "lucide-react";
+import { Target, Settings2, Layers, GitBranch, Edit3, Medal, CreditCard, PackageCheck, Rocket, Activity, CheckCircle2, XCircle, Plus, TrendingUp, Percent, FileText, Trophy, Store, BarChart3, Clock, History, Server } from "lucide-react";
 import type { FrontendModule, NavigationItem, RouteDefinition, WidgetDefinition } from "@/lib/platform/types";
 import { ChallengeOverviewWidget, ChallengeProgressWidget, ChallengePhasesWidget } from "./widgets/challenge-widgets";
 
@@ -14,25 +14,40 @@ const navigation: NavigationItem[] = [
     icon: Target,
     order: 20,
     href: "challenges",
-    // R11 F3 — any-of union of child permissions (read/self/update).
-    permission: ["challenge.read", "challenge.self", "challenge.update"],
+    // R11 F3 — any-of union of child permissions (read/self/create/update).
+    permission: ["challenge.read", "challenge.self", "challenge.create", "challenge.update"],
     children: [
       // ───────── Status ─────────
-      // My Active / My Passed / My Failed moved to the self-service
-      // module (§6.6 trader-facing views grouped in one section).
       { id: "challenges.overview", label: "Overview", href: "challenges", icon: Target, permission: ["challenge.read", "challenge.self"], group: "Status" },
+      { id: "challenges.active", label: "Active Challenges", href: "challenges-active", icon: Activity, permission: ["challenge.read", "challenge.self"], group: "Status" },
+      { id: "challenges.passed", label: "Passed Challenges", href: "challenges-passed", icon: CheckCircle2, permission: ["challenge.read", "challenge.self"], group: "Status" },
+      { id: "challenges.failed", label: "Failed Challenges", href: "challenges-failed", icon: XCircle, permission: ["challenge.read", "challenge.self"], group: "Status" },
 
       // ───────── Management ─────────
+      { id: "challenges.wizard", label: "Create Challenge", href: "challenge-wizard", icon: Plus, permission: "challenge.create", group: "Management" },
       { id: "challenges.types", label: "Challenge Types", href: "challenge-types", icon: Layers, permission: "challenge.read", group: "Management" },
       { id: "challenges.config", label: "Configuration", href: "challenge-config", icon: Settings2, permission: "challenge.update", group: "Management" },
       { id: "challenges.phases", label: "Phase Management", href: "phase-management", icon: GitBranch, permission: "challenge.read", group: "Management" },
       { id: "challenges.edit", label: "Edit Challenge", href: "challenge-edit", icon: Edit3, permission: "challenge.update", group: "Management" },
-      { id: "challenges.leaderboard", label: "Leaderboard", href: "leaderboard-management", icon: Medal, permission: "challenge.update", group: "Management" },
-      { id: "challenges.payment-methods", label: "Payment Methods", href: "checkout-providers", icon: CreditCard, permission: "challenge.update", group: "Management" },
-      { id: "challenges.futures-billing", label: "Futures Billing & CME", href: "futures-billing", icon: CreditCard, permission: "challenge.update", group: "Management" },
-      { id: "challenges.futures-economics", label: "Futures Scaling Ladder", href: "futures-economics", icon: Layers, permission: "challenge.update", group: "Management" },
       { id: "challenges.program-models", label: "Program Models Builder", href: "program-models-builder", icon: Rocket, permission: "challenge.update", group: "Management" },
-      { id: "challenges.commercial-fulfillment", label: "Reset & Add-On Fulfillment", href: "commercial-fulfillment", icon: PackageCheck, permission: "challenge.read", group: "Management" },
+      { id: "challenges.scaling-plan", label: "Scaling Plan", href: "scaling-plan", icon: TrendingUp, permission: "challenge.read", group: "Management" },
+      { id: "challenges.profit-split-tiers", label: "Profit-Split Tiers", href: "profit-split-tiers", icon: Percent, permission: "challenge.read", group: "Management" },
+      { id: "challenges.commercial-policy", label: "Commercial Policy", href: "challenge-commercial-policy", icon: FileText, permission: "challenge.read", group: "Management" },
+      { id: "challenges.leaderboard", label: "Leaderboard", href: "leaderboard-management", icon: Medal, permission: "challenge.update", group: "Management" },
+      { id: "challenges.competitions", label: "Competitions", href: "competitions", icon: Trophy, permission: ["challenge.read", "challenge.self"], group: "Management" },
+      { id: "challenges.marketplace", label: "Challenge Marketplace", href: "challenge-marketplace", icon: Store, permission: ["challenge.read", "challenge.self"], group: "Management" },
+      { id: "challenges.competitive-analysis", label: "Competitive Analysis", href: "competitive-analysis", icon: BarChart3, permission: ["challenge.read", "challenge.self"], group: "Management" },
+
+      // ───────── Checkout & Orders ─────────
+      { id: "challenges.payment-methods", label: "Payment Methods", href: "checkout-providers", icon: CreditCard, permission: "challenge.update", group: "Checkout & Orders" },
+      { id: "challenges.purchase-queue", label: "Purchase Queue", href: "purchase-queue", icon: Clock, permission: "challenge.read", group: "Checkout & Orders" },
+      { id: "challenges.purchase-history", label: "Purchase History", href: "purchase-history", icon: History, permission: "challenge.read", group: "Checkout & Orders" },
+      { id: "challenges.provisioning-queue", label: "Provisioning Queue", href: "provisioning-queue", icon: Server, permission: "challenge.read", group: "Checkout & Orders" },
+      { id: "challenges.commercial-fulfillment", label: "Reset & Add-On Fulfillment", href: "commercial-fulfillment", icon: PackageCheck, permission: "challenge.read", group: "Checkout & Orders" },
+
+      // ───────── Market Archetype Desks ─────────
+      { id: "challenges.futures-billing", label: "Futures Billing & CME", href: "futures-billing", icon: CreditCard, permission: "challenge.update", group: "Market Archetype Desks" },
+      { id: "challenges.futures-economics", label: "Futures Scaling Ladder", href: "futures-economics", icon: Layers, permission: "challenge.update", group: "Market Archetype Desks" },
     ],
   },
 ];

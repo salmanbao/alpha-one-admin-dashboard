@@ -67,7 +67,7 @@ export function Sidebar() {
   const roleProfile = getPropRoleWorkspaceProfile(roleId);
 
   const [query, setQuery] = useState("");
-  const [focusedMode, setFocusedMode] = useState(true);
+  const [focusedMode, setFocusedMode] = useState(false);
 
   const archetypeVersion = useSyncExternalStore(
     subscribeTenantArchetypeConfig,

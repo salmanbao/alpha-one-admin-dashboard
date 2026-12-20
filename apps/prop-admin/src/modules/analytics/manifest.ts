@@ -5,7 +5,7 @@
  * prove plug-and-play behavior. It depends on Trading + Accounts.
  */
 
-import { BarChart3, TrendingUp, Users, DollarSign, Activity, Brain, Building2, CalendarClock, Repeat, CreditCard, ShoppingBag, CandlestickChart } from "lucide-react";
+import { BarChart3, TrendingUp, Users, DollarSign, Activity, Brain, Building2, CalendarClock, Repeat, CreditCard, ShoppingBag, CandlestickChart, FileBarChart } from "lucide-react";
 import type { FrontendModule, NavigationItem, RouteDefinition, WidgetDefinition } from "@/lib/platform/types";
 import { RevenueWidget, TraderGrowthWidget, RiskDistributionWidget, BreachTrendWidget, AnalyticsOverviewWidget, AdvancedAnalyticsWidget } from "./widgets/analytics-widgets";
 
@@ -25,6 +25,7 @@ const navigation: NavigationItem[] = [
       { id: "analytics.traders", label: "Traders", href: "analytics-traders", icon: Users, permission: "analytics.read", group: "Reports" },
       { id: "analytics.performance", label: "Performance", href: "analytics-performance", icon: TrendingUp, permission: "analytics.read", group: "Reports" },
       { id: "analytics.risk", label: "Risk", href: "analytics-risk", icon: Activity, permission: "analytics.read", group: "Reports" },
+      { id: "analytics.reports", label: "Custom Reports", href: "reports", icon: FileBarChart, permission: "analytics.read", group: "Reports" },
       {
         id: "analytics.advanced",
         label: "Advanced",

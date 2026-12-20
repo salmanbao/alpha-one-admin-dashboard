@@ -5,7 +5,7 @@
  * Registered into the platform module registry at app boot.
  */
 
-import { CandlestickChart, LineChart, Users, CreditCard, Activity, Archive, ShoppingCart, Server, RefreshCw, ClipboardCheck, History, GitMerge, Clock, Layers, FileDown } from "lucide-react";
+import { CandlestickChart, LineChart, Users, CreditCard, Activity, Archive, ShoppingCart, Server, RefreshCw, ClipboardCheck, History, GitMerge, Clock, Layers, FileDown, Plus, KeyRound, SlidersHorizontal, PauseCircle, GitBranch, ShieldCheck } from "lucide-react";
 import type { FrontendModule, NavigationItem, RouteDefinition, WidgetDefinition } from "@/lib/platform/types";
 // Eager-load the evaluation store at boot so the sidebar "Evaluation
 // Queue" count badge (PRD §4.6.2 pending_evaluations) is seeded before
@@ -36,6 +36,13 @@ const navigation: NavigationItem[] = [
       { id: "trading.orders", label: "Orders", href: "orders", icon: ShoppingCart, permission: "account.read" },
       { id: "trading.evaluation-queue", label: "Evaluation Queue", href: "evaluation-queue", icon: ClipboardCheck, permission: "evaluation.read" },
 
+      // ───────── Account Lifecycle ─────────
+      { id: "trading.add-account", label: "Add Account", href: "trading-add-account", icon: Plus, permission: "account.write", group: "Account Lifecycle" },
+      { id: "trading.account-provisioning", label: "Account Provisioning", href: "account-provisioning", icon: Server, permission: "trader.read", group: "Account Lifecycle" },
+      { id: "trading.account-pauses", label: "Account Pause Requests", href: "account-pauses", icon: PauseCircle, permission: "account.write", group: "Account Lifecycle" },
+      { id: "trading.credentials", label: "Trading Credentials", href: "trading-credentials", icon: KeyRound, permission: "trader.read", group: "Account Lifecycle" },
+      { id: "trading.account-configuration", label: "Account Configuration", href: "account-configuration", icon: SlidersHorizontal, permission: "account.read", group: "Account Lifecycle" },
+
       // ───────── Operations (M13 — bulk ops + trading server connections) ─────────
       { id: "trading.bulk-operations", label: "Bulk Operations", href: "bulk-account-operations", icon: Users, permission: "account.write", group: "Operations" },
       { id: "trading.server-catalog", label: "Server Catalog", href: "server-catalog", icon: Server, permission: "account.read", group: "Operations" },
@@ -46,6 +53,10 @@ const navigation: NavigationItem[] = [
       { id: "trading.account-merge-queue", label: "Account Merge Queue", href: "account-merge-queue", icon: GitMerge, permission: "account.write", group: "Operations" },
       { id: "trading.inactivity-sweeper", label: "30-Day Inactivity Sweeper", href: "inactivity-sweeper", icon: Clock, permission: "account.write", group: "Operations" },
       { id: "trading.bulk-fleet-ops", label: "Bulk Fleet Ops Console", href: "bulk-fleet-ops", icon: Layers, permission: "account.write", group: "Operations" },
+
+      // ───────── Market Archetype Desks ─────────
+      { id: "trading.bridge-symbol-mapping", label: "Bridge Symbol Mapping", href: "bridge-symbol-mapping", icon: GitBranch, permission: "account.write", group: "Market Archetype Desks" },
+      { id: "trading.locate-desk", label: "HTB Short Locate Desk", href: "locate-desk", icon: ShieldCheck, permission: "account.write", group: "Market Archetype Desks" },
     ],
   },
 ];

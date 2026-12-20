@@ -2,7 +2,7 @@
  * Payouts Module — manifest, navigation, routes, widgets, settings.
  */
 
-import { Wallet, Banknote, Clock, ListChecks, Activity, CreditCard, SlidersHorizontal, ShieldAlert } from "lucide-react";
+import { Wallet, Banknote, Clock, ListChecks, Activity, CreditCard, SlidersHorizontal, ShieldAlert, History, AlertTriangle, Settings2, ShieldCheck } from "lucide-react";
 import type { FrontendModule, NavigationItem, RouteDefinition, WidgetDefinition } from "@/lib/platform/types";
 import { PayoutOverviewWidget, PayoutQueueWidget, PayoutTrendWidget, PayoutMethodWidget } from "./widgets/payout-widgets";
 
@@ -19,17 +19,21 @@ const navigation: NavigationItem[] = [
       // ───────── Requests & Approvals ─────────
       { id: "payouts.overview", label: "Overview", href: "payouts", icon: Banknote, permission: ["payout.read", "payout.self"], group: "Requests & Approvals" },
       { id: "payouts.pending", label: "Pending Approval", href: "payouts-pending", icon: Clock, permission: "payout.approve", group: "Requests & Approvals" },
+      { id: "payouts.history", label: "Payout History", href: "payouts-history", icon: History, permission: ["payout.read", "payout.self"], group: "Requests & Approvals" },
       // "My Withdrawals" moved to the self-service module (§6.6).
       { id: "payouts.withdrawals", label: "Withdrawals", href: "payouts-enhanced-withdrawals", icon: ListChecks, permission: ["payout.read", "payout.self"], group: "Requests & Approvals" },
-      // R9 W2 UC-O5 — the fraud queue is route-declared below and linked
-      // from Pending Payouts (nav-children cap R2-W3-03 is at 150).
-      // R11 F6 — these four views were route-only (reachable only via
-      // cross-links); giving them a nav home removes the memory burden.
+
+      // ───────── Operations ─────────
       { id: "payouts.provider-status", label: "Provider Status", href: "payout-provider-status", icon: Activity, permission: "payout.read", group: "Operations" },
       { id: "payouts.methods-review", label: "Methods Review", href: "payout-methods-review", icon: CreditCard, permission: "payout.approve", group: "Operations" },
       { id: "payouts.rules", label: "Automation Rules", href: "payout-rules", icon: SlidersHorizontal, permission: "payout.approve", group: "Operations" },
       { id: "payouts.fraud-queue", label: "Fraud Queue", href: "payout-fraud-queue", icon: ShieldAlert, permission: "payout.approve", group: "Operations" },
+      { id: "payouts.failed-queue", label: "Failed Payouts Queue", href: "failed-payouts-queue", icon: AlertTriangle, permission: "payout.approve", group: "Operations" },
       { id: "payouts.chargeback-defense", label: "Chargeback & MID Defense", href: "chargeback-defense", icon: ShieldAlert, permission: "payout.approve", group: "Operations" },
+      { id: "payouts.policy-settings", label: "Payout Policy Settings", href: "settings-payouts", icon: Settings2, permission: "payout.approve", group: "Operations" },
+
+      // ───────── Market Archetype Desks ─────────
+      { id: "payouts.crypto-kyt-desk", label: "Crypto KYT Payout Desk", href: "crypto-kyt-payout-desk", icon: ShieldCheck, permission: "payout.approve", group: "Market Archetype Desks" },
     ],
   },
 ];

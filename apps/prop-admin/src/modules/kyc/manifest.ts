@@ -5,7 +5,7 @@
  * verification, document reviews, and risk assessment. Depends on Trading.
  */
 
-import { ShieldCheck, FileSearch, AlertTriangle, FileCheck, FileSignature } from "lucide-react";
+import { ShieldCheck, FileSearch, AlertTriangle, FileCheck, FileSignature, FileText, UserCheck, ClipboardCheck, ScanSearch } from "lucide-react";
 import type { FrontendModule, NavigationItem, RouteDefinition, WidgetDefinition } from "@/lib/platform/types";
 import { KycOverviewWidget, KycQueueWidget } from "./widgets/kyc-widgets";
 
@@ -18,12 +18,16 @@ const navigation: NavigationItem[] = [
     href: "kyc",
     permission: "kyc.read",
     children: [
-      { id: "kyc.overview", label: "Overview", href: "kyc", icon: ShieldCheck, permission: "kyc.read" },
-      { id: "kyc.reviews", label: "Reviews", href: "kyc-reviews", icon: FileSearch, permission: "kyc.read" },
-      { id: "kyc.risk", label: "Risk", href: "kyc-risk", icon: AlertTriangle, permission: "kyc.read" },
+      { id: "kyc.overview", label: "Overview", href: "kyc", icon: ShieldCheck, permission: "kyc.read", group: "Verification" },
+      { id: "kyc.reviews", label: "Reviews", href: "kyc-reviews", icon: FileSearch, permission: "kyc.read", group: "Verification" },
+      { id: "kyc.document-requests", label: "Document Requests", href: "kyc-document-requests", icon: FileText, permission: "kyc.read", group: "Verification" },
+      { id: "kyc.onboarding", label: "KYC Onboarding", href: "kyc-onboarding", icon: UserCheck, permission: "kyc.read", group: "Verification" },
+      { id: "kyc.status", label: "KYC Status", href: "kyc-status", icon: ClipboardCheck, permission: "kyc.read", group: "Verification" },
+      { id: "kyc.risk", label: "Risk", href: "kyc-risk", icon: AlertTriangle, permission: "kyc.read", group: "Verification" },
 
       // ───────── AML Operations (M9/M13) ─────────
       { id: "kyc.rejected-queue", label: "Rejected Queue", href: "kyc-rejected-queue", icon: AlertTriangle, permission: "kyc.read", group: "AML Operations" },
+      { id: "kyc.portfolio-screening", label: "Portfolio Screening", href: "portfolio-screening", icon: ScanSearch, permission: "kyc.read", group: "AML Operations" },
       { id: "kyc.contracts-tax-vault", label: "Contracts & Tax Vault", href: "contracts-tax-vault", icon: FileSignature, permission: "kyc.read", group: "AML Operations" },
     ],
   },

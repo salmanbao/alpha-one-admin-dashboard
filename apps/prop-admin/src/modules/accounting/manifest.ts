@@ -6,7 +6,7 @@
  * reconciliation.
  */
 
-import { Calculator, Receipt, BookOpen, ArrowLeftRight, ListChecks, FileText, TrendingUp } from "lucide-react";
+import { Calculator, Receipt, BookOpen, ArrowLeftRight, ListChecks, FileText, TrendingUp, CalendarClock } from "lucide-react";
 import type { FrontendModule, NavigationItem, RouteDefinition, WidgetDefinition } from "@/lib/platform/types";
 import { AccountingOverviewWidget, RevenueByTypeWidget, TransactionFlowWidget } from "./widgets/accounting-widgets";
 
@@ -25,6 +25,7 @@ const navigation: NavigationItem[] = [
       { id: "accounting.reconciliation", label: "Reconciliation", href: "accounting-reconciliation", icon: ArrowLeftRight, permission: "accounting.read", group: "Ledger" },
       { id: "accounting.invoices", label: "Invoices", href: "accounting-invoices", icon: FileText, permission: "accounting.read", order: 73, group: "Ledger" },
       { id: "accounting.pl", label: "P&L Statement", href: "accounting-pl", icon: TrendingUp, permission: "accounting.read", order: 74, group: "Ledger" },
+      { id: "accounting.daily-cashflow", label: "Daily Cash-Flow Ledger", href: "daily-cashflow-ledger", icon: CalendarClock, permission: "accounting.read", order: 75, group: "Ledger" },
     ],
   },
 ];

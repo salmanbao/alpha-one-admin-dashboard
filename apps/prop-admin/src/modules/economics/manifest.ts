@@ -17,13 +17,7 @@
 import type { FrontendModule, NavigationItem, RouteDefinition, WidgetDefinition } from "@/lib/platform/types";
 import { EconomicsCockpit } from "./pages/economics-cockpit";
 import { FirmExposure } from "./pages/firm-exposure";
-import { Calculator } from "lucide-react";
-
-/* Economics has no nav children (the nav-child cap is at 150/150), so the
- * section parent itself carries the link and the gate (R11 F3): without
- * them it rendered as a dead leaf that went nowhere on click. The routes
- * below keep the views resolvable at /prop-admin/economics-cockpit and
- * /prop-admin/firm-exposure. */
+import { Calculator, ShieldAlert, PackageCheck, Layers } from "lucide-react";
 
 const navigation: NavigationItem[] = [
   {
@@ -33,7 +27,12 @@ const navigation: NavigationItem[] = [
     order: 65,
     href: "economics-cockpit",
     permission: "economics.read",
-    children: [],
+    children: [
+      { id: "economics.cockpit", label: "Economics Cockpit", href: "economics-cockpit", icon: Calculator, permission: "economics.read", group: "Unit Economics" },
+      { id: "economics.firm-exposure", label: "Firm Exposure", href: "firm-exposure", icon: ShieldAlert, permission: "economics.read", group: "Unit Economics" },
+      { id: "economics.add-on-entitlements", label: "Add-On Entitlements", href: "add-on-entitlements", icon: PackageCheck, permission: "economics.read", group: "Unit Economics" },
+      { id: "economics.futures-economics", label: "Futures Scaling & Economics", href: "futures-economics", icon: Layers, permission: "economics.read", group: "Market Archetype Desks" },
+    ],
   },
 ];
 

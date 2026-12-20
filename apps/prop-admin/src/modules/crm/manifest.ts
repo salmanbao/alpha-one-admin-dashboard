@@ -5,7 +5,7 @@
  * pipeline stages, and lead tracking. Depends on Trading.
  */
 
-import { Contact, Users, GitBranch, BarChart3, SlidersHorizontal, Crown } from "lucide-react";
+import { Contact, Users, GitBranch, BarChart3, SlidersHorizontal, Crown, ShoppingCart } from "lucide-react";
 import type { FrontendModule, NavigationItem, RouteDefinition, WidgetDefinition } from "@/lib/platform/types";
 import { CrmOverviewWidget, PipelineWidget } from "./widgets/crm-widgets";
 
@@ -22,6 +22,7 @@ const navigation: NavigationItem[] = [
       { id: "crm.contacts", label: "Contacts", href: "crm-contacts", icon: Contact, permission: "crm.read" },
       { id: "crm.pipeline", label: "Pipeline", href: "crm-pipeline", icon: GitBranch, permission: "crm.read" },
       { id: "crm.live-rules", label: "Live Rules", href: "crm-live-rules", icon: SlidersHorizontal, permission: "crm.read" },
+      { id: "crm.abandoned-checkouts", label: "Abandoned Checkouts", href: "abandoned-checkouts", icon: ShoppingCart, permission: "crm.read" },
       { id: "crm.vip-trader-desk", label: "VIP & Whale Desk", href: "vip-trader-desk", icon: Crown, permission: "crm.read" },
     ],
   },
