@@ -20,6 +20,7 @@ import {
   FlaskConical,
   CheckCircle2,
   Calendar,
+  Code2,
   FileCode,
   Globe,
   SlidersHorizontal,
@@ -108,6 +109,7 @@ const navigation: NavigationItem[] = [
       { id: "marketing.pages-forms-hub", label: "Landing Pages", href: "landing-pages", icon: FileEdit, permission: ["marketing.pages.manage", "marketing.configure", "settings.manage"], group: "Pages, Forms & On-Site" },
       { id: "marketing.forms", label: "Forms & Lead Capture", href: "forms", icon: FormInput, permission: ["marketing.forms.manage", "marketing.configure", "settings.manage"], group: "Pages, Forms & On-Site" },
       { id: "marketing.onsite", label: "On-Site Studio", href: "onsite-campaigns", icon: Sparkles, permission: ["marketing.onsite.manage", "marketing.configure", "settings.manage"], group: "Pages, Forms & On-Site" },
+      { id: "marketing.widget-studio", label: "Embeddable Widget Studio", href: "widget-studio", icon: Code2, permission: ["marketing.onsite.manage", "marketing.configure", "settings.manage"], group: "Pages, Forms & On-Site" },
       { id: "marketing.surveys", label: "Surveys & NPS", href: "surveys", icon: ClipboardList, permission: ["marketing.surveys.manage", "marketing.configure", "settings.manage"], group: "Pages, Forms & On-Site" },
       { id: "marketing.assets", label: "Asset Library", href: "asset-library", icon: ImageIcon, permission: ["marketing.assets.manage", "marketing.configure", "settings.manage"], group: "Pages, Forms & On-Site" },
       { id: "marketing.link-tracking", label: "Link Tracking & UTM", href: "link-tracking", icon: Link, permission: ["marketing.links.manage", "marketing.configure", "settings.manage"], group: "Pages, Forms & On-Site" },
@@ -199,6 +201,7 @@ const routes: RouteDefinition[] = [
   { path: "marketing-dashboard", viewId: "marketing-dashboard", label: "Marketing Dashboard", permission: "marketing.read", module: "marketing" },
   { path: "connector-custom-new", viewId: "connector-custom-new", label: "Custom Connector Builder", permission: ["marketing.connect", "settings.manage"], module: "marketing" },
   { path: "social-proof-publisher", viewId: "social-proof-publisher", label: "Verified Payout Proof & Social Publisher", permission: "marketing.read", module: "marketing" },
+  { path: "widget-studio", viewId: "widget-studio", label: "Embeddable Widget Studio", permission: ["marketing.onsite.manage", "marketing.configure", "settings.manage"], module: "marketing" },
 ];
 
 const widgets: WidgetDefinition[] = [

@@ -28,13 +28,15 @@ import {
   Search,
   X,
 } from "lucide-react";
-import { usePlatform } from "@/lib/platform/platform-context";
+import { usePlatform, useUserSwitcher } from "@/lib/platform/platform-context";
 import { resolveNavigation, type ResolvedNavigation } from "@/lib/platform/navigation-engine";
 import { useNavBadges } from "@/lib/platform/nav-badges";
+import { users as allDemoUsers } from "@/lib/platform/mock-data";
 import {
   countSidebarItems,
   filterSidebarNavForRole,
   getPropRoleWorkspaceProfile,
+  getSwitchablePropAdminUsers,
   groupSidebarNavItems,
   resolvePropRoleId,
 } from "@/lib/platform/prop-role-workspace";
@@ -44,6 +46,7 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { toast } from "@/hooks/use-toast";
 import { formatRoleLabel } from "./topbar-helpers";
 import { openPropRoleGuide } from "./role-guide-sheet";
 
@@ -63,12 +66,24 @@ function parseHref(href: string): { view: string; params?: Record<string, string
 
 export function Sidebar() {
   const { runtime, router, navigate, sidebarCollapsed, setSidebarCollapsed, tenant, user } = usePlatform();
+  const { switchUser } = useUserSwitcher();
   const t = makeTermResolver(tenant);
   const roleId = resolvePropRoleId(user.roles[0]);
   const roleProfile = getPropRoleWorkspaceProfile(roleId);
 
   const [query, setQuery] = useState("");
-  const [focusedMode, setFocusedMode] = useState(false);
+  const [focusedMode, setFocusedMode] = useState(true);
+
+  const personaUsers = useMemo(() => {
+    const { currentFirmUsers, otherFirmUsers } = getSwitchablePropAdminUsers(allDemoUsers, tenant.id);
+    const combined = [...currentFirmUsers, ...otherFirmUsers];
+    const byRole = new Map<string, (typeof combined)[number]>();
+    for (const u of combined) {
+      const r = resolvePropRoleId(u.roles[0]);
+      if (!byRole.has(r)) byRole.set(r, u);
+    }
+    return Array.from(byRole.entries()).slice(0, 5);
+  }, [tenant.id]);
 
   const archetypeVersion = useSyncExternalStore(
     subscribeTenantArchetypeConfig,
@@ -172,7 +187,7 @@ export function Sidebar() {
 
   if (sidebarCollapsed) {
     return (
-      <aside className="fixed left-0 top-0 z-40 hidden h-dvh w-14 shrink-0 flex-col items-center gap-1.5 overflow-y-auto border-r bg-sidebar py-3 md:flex">
+      <aside className="fixed start-0 top-0 z-40 hidden h-dvh w-14 shrink-0 flex-col items-center gap-1.5 overflow-y-auto border-e bg-sidebar py-3 md:flex">
         <Button
           variant="ghost"
           size="icon"
@@ -228,7 +243,7 @@ export function Sidebar() {
   }
 
   return (
-    <aside className="fixed left-0 top-0 z-40 hidden h-dvh w-60 shrink-0 flex-col border-r bg-sidebar md:flex">
+    <aside className="fixed start-0 top-0 z-40 hidden h-dvh w-60 shrink-0 flex-col border-e bg-sidebar md:flex">
       <SidebarBrand
         tenantName={tenant.branding.name}
         roleLabel={roleProfile.label}
@@ -237,23 +252,69 @@ export function Sidebar() {
         onHome={() => navigate("overview")}
       />
 
-      {/* Quick filter + Focused / All Tools toggle for Prop Firm Admin */}
+      {/* 5-Persona Role Desk Quick-Switcher + Filter + Focused / All toggle */}
       <div className="space-y-2 border-b px-2.5 py-2.5">
+        {personaUsers.length > 1 ? (
+          <div
+            data-testid="prop-persona-switcher"
+            className="flex flex-wrap gap-1"
+            role="group"
+            aria-label="Operator desk persona"
+          >
+            {personaUsers.map(([personaRole, personaUser]) => {
+              const activePersona = roleId === personaRole;
+              const shortLabel =
+                personaRole === "prop-admin"
+                  ? "Admin"
+                  : personaRole === "risk-manager"
+                    ? "Risk"
+                    : personaRole === "finance-payouts"
+                      ? "Payouts"
+                      : personaRole === "kyc-compliance"
+                        ? "KYC"
+                        : "Support";
+              return (
+                <button
+                  key={personaRole}
+                  type="button"
+                  onClick={() => {
+                    switchUser(personaUser);
+                    const profile = getPropRoleWorkspaceProfile(personaUser.roles[0]);
+                    toast({
+                      title: `Switched to ${profile.label} Desk`,
+                      description: `Operating as ${personaUser.name} · navigation & queues scoped automatically.`,
+                    });
+                  }}
+                  aria-pressed={activePersona}
+                  className={cn(
+                    "rounded-md border px-2 py-0.5 text-[10px] font-medium whitespace-nowrap transition-colors",
+                    activePersona
+                      ? "border-primary/40 bg-primary/10 text-primary"
+                      : "border-border/70 bg-background/60 text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {shortLabel}
+                </button>
+              );
+            })}
+          </div>
+        ) : null}
+
         <div className="relative">
-          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+          <Search className="pointer-events-none absolute start-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
           <Input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Filter menu…"
             aria-label="Filter navigation menu"
-            className="h-8 bg-background/80 pl-8 pr-7 text-xs"
+            className="h-8 bg-background/80 ps-8 pe-7 text-xs"
           />
           {query ? (
             <button
               type="button"
               onClick={() => setQuery("")}
               aria-label="Clear navigation filter"
-              className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+              className="absolute end-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
             >
               <X className="h-3.5 w-3.5" />
             </button>
@@ -322,7 +383,7 @@ export function Sidebar() {
                 )}
               >
                 <LayoutDashboard className="h-4 w-4 shrink-0" />
-                <span className="flex-1 truncate text-left">Overview</span>
+                <span className="flex-1 truncate text-start">Overview</span>
               </button>
             </li>
           ) : null}
@@ -411,7 +472,7 @@ function SidebarBrand({
     <button
       type="button"
       onClick={onHome}
-      className="flex h-14 w-full items-center gap-2.5 border-b border-border/70 px-3 text-left transition-colors hover:bg-sidebar-accent/30"
+      className="flex h-14 w-full items-center gap-2.5 border-b border-border/70 px-3 text-start transition-colors hover:bg-sidebar-accent/30"
     >
       <div
         className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-xs font-bold text-white"
@@ -496,7 +557,7 @@ function SidebarItem({
                   )}
                 />
               ) : null}
-              <span className="flex-1 truncate text-left">
+              <span className="flex-1 truncate text-start">
                 {item.termKey
                   ? item.children?.length
                     ? plural(t(item.termKey))
@@ -524,15 +585,15 @@ function SidebarItem({
               </span>
               <ChevronRight
                 className={cn(
-                  "h-3.5 w-3.5 opacity-50 transition-transform",
-                  isExpanded && "rotate-90",
+                  "h-3.5 w-3.5 opacity-50 transition-transform rtl:rotate-180",
+                  isExpanded && "rotate-90 rtl:rotate-90",
                   active && "opacity-100",
                 )}
               />
             </button>
           </CollapsibleTrigger>
           <CollapsibleContent>
-            <ul className="ml-4 mt-0.5 space-y-0.5 border-l pl-2">
+            <ul className="ms-4 mt-0.5 space-y-0.5 border-s ps-2">
               {(item.children ?? []).map((c, idx) => {
                 const CIcon = c.icon;
                 const cActive = router.view === c.href?.split("?")[0];
@@ -549,7 +610,7 @@ function SidebarItem({
                       <div
                         role="separator"
                         aria-label={c.group}
-                        className="mb-1 mt-2.5 select-none px-2 text-[11px] font-medium text-muted-foreground/80"
+                        className="mb-1 mt-2.5 select-none px-2 text-start text-[11px] font-medium text-muted-foreground/80"
                       >
                         {c.group}
                       </div>
@@ -569,7 +630,7 @@ function SidebarItem({
                       ) : (
                         <span className="h-1 w-1 shrink-0 rounded-full bg-current opacity-60" />
                       )}
-                      <span className="flex-1 truncate text-left">
+                      <span className="flex-1 truncate text-start">
                         {resolveTermsInString(c.label, tenant)}
                       </span>
                       {cBadge ? (
@@ -605,7 +666,7 @@ function SidebarItem({
         )}
       >
         {active ? (
-          <span className="absolute inset-y-1 left-0 w-0.5 rounded-r-full bg-sidebar-primary-foreground" />
+          <span className="absolute inset-y-1 start-0 w-0.5 rounded-e-full bg-sidebar-primary-foreground" />
         ) : null}
         {Icon ? (
           <Icon
@@ -617,7 +678,7 @@ function SidebarItem({
         ) : (
           <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-current opacity-50" />
         )}
-        <span className="flex-1 truncate text-left">
+        <span className="flex-1 truncate text-start">
           {item.termKey ? t(item.termKey) : item.label}
         </span>
         {dynBadge(item.effectiveHref) ?? item.badge ? (
@@ -653,7 +714,7 @@ function SidebarFooter({
       <button
         type="button"
         onClick={openPropRoleGuide}
-        className="flex min-w-0 flex-1 items-center gap-2 rounded-md px-1 py-1 text-left transition-colors hover:bg-sidebar-accent/50"
+        className="flex min-w-0 flex-1 items-center gap-2 rounded-md px-1 py-1 text-start transition-colors hover:bg-sidebar-accent/50"
         title="Open Role Workspace Guide"
       >
         <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold">

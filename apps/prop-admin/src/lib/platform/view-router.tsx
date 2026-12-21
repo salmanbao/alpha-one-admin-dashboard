@@ -409,6 +409,9 @@ const VIEWS: Record<string, ViewComponent> = {
   "crypto-risk-breaker": dynamic(() => import("@/modules/risk/pages/crypto-risk-breaker-page").then((m) => ({ default: m.CryptoRiskBreakerPage })), { loading: ViewSkeleton }),
   "crypto-kyt-payout-desk": dynamic(() => import("@/modules/payouts/pages/crypto-kyt-payout-desk-page").then((m) => ({ default: m.CryptoKytPayoutDeskPage })), { loading: ViewSkeleton }),
   "trading-terminal-control": dynamic(() => import("@/modules/trading/pages/trading-terminal-control-page").then((m) => ({ default: m.TradingTerminalControlPage })), { loading: ViewSkeleton }),
+  "widget-studio": dynamic(() => import("@/modules/marketing/pages/widget-studio-page").then((m) => ({ default: m.WidgetStudioPage })), { loading: ViewSkeleton }),
+  "copy-mirroring": dynamic(() => import("@/modules/trading/pages/copy-mirroring-page").then((m) => ({ default: m.CopyMirroringPage })), { loading: ViewSkeleton }),
+  "prediction-markets-desk": dynamic(() => import("@/modules/trading/pages/prediction-markets-desk-page").then((m) => ({ default: m.PredictionMarketsDeskPage })), { loading: ViewSkeleton }),
 };
 
 export function resolveView(viewId: string): ViewComponent | undefined {

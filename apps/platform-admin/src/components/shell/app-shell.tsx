@@ -8,8 +8,14 @@
  * content area. Independent of business modules.
  */
 
-import { useEffect } from "react";
+import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
+import {
+  applyDocumentLocaleAttributes,
+  getUiPreferencesVersion,
+  readUiPreferences,
+  subscribeUiPreferences,
+} from "@pfaas/platform-core";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { Sidebar } from "./sidebar";
 import { Topbar } from "./topbar";
@@ -35,6 +41,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
 function AuthenticatedAppShell({ children }: { children: React.ReactNode }) {
   const { setSearchOpen, sidebarCollapsed } = usePlatform();
+  const uiPrefsVersion = useSyncExternalStore(
+    subscribeUiPreferences,
+    getUiPreferencesVersion,
+    () => 0,
+  );
+  const uiLocale = useMemo(() => {
+    void uiPrefsVersion;
+    return readUiPreferences().locale;
+  }, [uiPrefsVersion]);
+  useEffect(() => {
+    applyDocumentLocaleAttributes(uiLocale);
+  }, [uiLocale]);
 
   // "/" opens global search when not typing in an input
   useEffect(() => {
@@ -57,7 +75,7 @@ function AuthenticatedAppShell({ children }: { children: React.ReactNode }) {
       {/* Skip link (audit #10) — first tab stop; jumps past sidebar/header */}
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-bold focus:text-primary-foreground"
+        className="sr-only focus:not-sr-only focus:absolute focus:start-3 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-bold focus:text-primary-foreground"
       >
         Skip to content
       </a>
@@ -68,7 +86,7 @@ function AuthenticatedAppShell({ children }: { children: React.ReactNode }) {
           staff mutations exactly once, from any screen. Renders null. */}
       <ApprovalBridge />
       <Sidebar />
-      <div className={`flex min-w-0 flex-1 flex-col overflow-x-hidden ${sidebarCollapsed ? "md:ml-14" : "md:ml-64"}`}>
+      <div className={`flex min-w-0 flex-1 flex-col overflow-x-hidden ${sidebarCollapsed ? "md:ms-14" : "md:ms-64"}`}>
         <Topbar />
         <ImpersonationBanner />
         <main id="main-content" tabIndex={-1} className="flex-1 px-4 py-4 md:px-6 md:py-5">

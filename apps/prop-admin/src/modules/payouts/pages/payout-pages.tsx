@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useEffect } from "react";
+import { useMemo, useState, useEffect, useSyncExternalStore } from "react";
 import {
   Dialog,
   DialogContent,
@@ -35,6 +35,13 @@ import {
 import { payoutFraudBlock, usePayoutFraudFlags } from "@/lib/payout-fraud-store";
 import { useLifecycleLog } from "@pfaas/lifecycle";
 import {
+  getAccountPayoutLock,
+  getAccountPayoutLocksVersion,
+  releaseAccountPayoutLock,
+  setAccountPayoutLock,
+  subscribeAccountPayoutLocks,
+} from "@pfaas/platform-core";
+import {
   buildPayoutRuleContext,
   firstMatchingRule,
   payoutAutomationStamp,
@@ -52,7 +59,7 @@ import { ExplainableStateBadge } from "@/components/platform/state-explanations"
 import { PayoutReviewActions } from "@/components/platform/contextual-actions";
 import { AttentionCenter } from "@/components/platform/attention-center";
 import { EmptyState } from "@/components/platform/guards";
-import { Wallet, Banknote, Clock, CheckCircle2, Timer, ExternalLink, AlertTriangle, FileSearch, ShieldCheck, UserCheck } from "lucide-react";
+import { Wallet, Banknote, Clock, CheckCircle2, Timer, ExternalLink, AlertTriangle, FileSearch, ShieldCheck, UserCheck, Lock, Unlock } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -86,6 +93,85 @@ const TRADE_REVIEW_ATTESTATIONS = [
   { id: "copy-cluster", label: "Copy-trade / cross-account hedging cluster check passed" },
   { id: "kyc-beneficiary", label: "KYC identity & beneficiary wallet / bank name ownership match" },
 ] as const;
+
+/**
+ * Pending-Payout Account Lock control — places the trader's funded account
+ * into close-only / read-only protection in the Trader Portal & Web Terminal
+ * until finance approves or releases the lock.
+ */
+function PayoutAccountLockButton({
+  p,
+  operatorName,
+  mobileFullWidth = false,
+}: {
+  p: Payout;
+  operatorName: string;
+  mobileFullWidth?: boolean;
+}) {
+  const lockVersion = useSyncExternalStore(
+    subscribeAccountPayoutLocks,
+    getAccountPayoutLocksVersion,
+    () => 0,
+  );
+  const accountKey = p.accountName || p.traderId;
+  const activeLock = useMemo(() => {
+    void lockVersion;
+    return getAccountPayoutLock(accountKey);
+  }, [accountKey, lockVersion]);
+
+  const toggleLock = () => {
+    if (activeLock) {
+      releaseAccountPayoutLock(accountKey);
+      toast({
+        title: "Account trading lock released",
+        description: `${p.traderName} (${accountKey}) can resume opening new positions in Trader Portal.`,
+      });
+    } else {
+      setAccountPayoutLock({
+        accountId: accountKey,
+        payoutId: p.reference,
+        requestedAmountUsd: p.amount,
+        reason: `Pending payout review (${p.reference}) — new entries paused to protect withdrawable equity.`,
+        lockedBy: operatorName,
+      });
+      toast({
+        title: "Account locked for pending payout",
+        description: `${p.traderName} (${accountKey}) is now in Close-Only protection across Trader Portal & Web Terminal.`,
+      });
+    }
+  };
+
+  return (
+    <Button
+      type="button"
+      size="sm"
+      variant={activeLock ? "secondary" : "outline"}
+      data-testid={`payout-lock-btn-${p.reference}`}
+      onClick={(e) => {
+        e.stopPropagation();
+        toggleLock();
+      }}
+      className={cn(
+        "whitespace-nowrap text-xs",
+        mobileFullWidth ? "min-h-[44px] flex-1" : "h-7 px-2",
+        activeLock &&
+          "border-amber-500/40 bg-amber-500/15 text-amber-800 hover:bg-amber-500/25 dark:text-amber-300",
+      )}
+    >
+      {activeLock ? (
+        <>
+          <Unlock className="me-1 h-3.5 w-3.5" />
+          Unlock Acct
+        </>
+      ) : (
+        <>
+          <Lock className="me-1 h-3.5 w-3.5" />
+          Lock Trading
+        </>
+      )}
+    </Button>
+  );
+}
 
 /**
  * PRD §4.9 — Reject requires a reason (onReject(reason)). Uses the
@@ -1447,15 +1533,16 @@ export function PendingPayoutsPage() {
                     ) : (
                       <span className="text-muted-foreground">No performance data on file</span>
                     )}
-                    {/* Pre-approval trade review + trader detail */}
-                    <div className="ml-auto flex items-center gap-1">
+                    {/* Pre-approval trade review + live account lock + trader detail */}
+                    <div className="ms-auto flex flex-wrap items-center gap-1">
+                      <PayoutAccountLockButton p={p} operatorName={operatorName} />
                       <Button
                         size="sm"
                         variant="outline"
                         className="h-7 whitespace-nowrap px-2 text-xs"
                         onClick={() => openTradeReview(p)}
                       >
-                        <FileSearch className="mr-1 h-3 w-3" />
+                        <FileSearch className="me-1 h-3 w-3" />
                         Trade Review
                       </Button>
                       <Button
@@ -1466,7 +1553,7 @@ export function PendingPayoutsPage() {
                         onClick={() => navigate("trader-detail", { id: p.traderId })}
                       >
                         View trader
-                        <ExternalLink className="ml-1 h-3 w-3" />
+                        <ExternalLink className="ms-1 h-3 w-3" />
                       </Button>
                     </div>
                   </div>
@@ -1562,6 +1649,45 @@ export function PendingPayoutsPage() {
                     amount={p.amount}
                     currency={p.currency}
                   />
+                  {/* Mobile-first 44px touch approval action bar */}
+                  <div
+                    data-testid={`mobile-payout-approval-bar-${p.reference}`}
+                    className="flex items-center gap-2 border-t border-border/60 pt-2.5 md:hidden"
+                  >
+                    <Button
+                      type="button"
+                      disabled={!canDecide}
+                      className="min-h-[44px] flex-1 gap-1.5 text-xs font-semibold whitespace-nowrap"
+                      onClick={() => {
+                        const res = applyPayoutDecision(
+                          p.reference,
+                          p.amount >= FOUR_EYES_THRESHOLD_USD && !payoutPendingChecker(p.reference)
+                            ? "pending-checker"
+                            : "approved",
+                          {
+                            operatorName,
+                            providerTransactionId: `tx-${p.reference}-${Date.now().toString(36)}`,
+                          },
+                        );
+                        if (!res.ok) {
+                          toast({
+                            title: "Approval blocked",
+                            description: `${res.caseId} — ${res.reason}`,
+                            variant: "destructive",
+                          });
+                          return;
+                        }
+                        toast({
+                          title: "Payout updated",
+                          description: `${p.reference} processed by ${operatorName}.`,
+                        });
+                      }}
+                    >
+                      <CheckCircle2 className="h-4 w-4" />
+                      Approve {formatCurrency(p.amount, p.currency)}
+                    </Button>
+                    <PayoutAccountLockButton p={p} operatorName={operatorName} mobileFullWidth />
+                  </div>
                 </div>
               );
             })}

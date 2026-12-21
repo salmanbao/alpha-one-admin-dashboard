@@ -9,6 +9,8 @@ import {
   ArrowLeft,
   ArrowUpRight,
   Bell,
+  Briefcase,
+  CandlestickChart,
   Check,
   CheckCheck,
   ChevronDown,
@@ -17,8 +19,10 @@ import {
   ExternalLink,
   Eye,
   FlaskConical,
+  Globe,
   Info,
   Layers,
+  LayoutDashboard,
   Lock,
   LogOut,
   Megaphone,
@@ -33,20 +37,25 @@ import {
   Sparkles,
   Sun,
   Target,
+  Unlock,
   User,
   UserCheck,
   Users,
   Wallet,
   X,
+  Zap,
 } from "lucide-react";
 import {
   ARCHETYPE_FEATURE_CATALOG,
   ARCHETYPE_LABELS,
   ARCHETYPE_SHORT_LABELS,
   DEMO_SCENARIOS,
+  SUPPORTED_CURRENCIES,
+  SUPPORTED_LOCALES,
   buildDemoScenarioUrl,
   clearHandoffSession,
   consumeDemoScenarioFromUrl,
+  formatDisplayCurrency,
   getActiveIncidentBannersFor,
   getEffectiveTraderArchetypes,
   getGlobalIncidentsVersion,
@@ -55,8 +64,10 @@ import {
   hydrateIncomingHandoff,
   isTraderRouteEnabledForTenant,
   readPlatformGovernance,
+  releaseAccountPayoutLock,
   resetTenantArchetypeStore,
   resolveTraderRouteArchetype,
+  setAccountPayoutLock,
   subscribeGlobalIncidents,
   subscribePlatformGovernance,
   updateTenantArchetypeConfig,
@@ -65,8 +76,11 @@ import {
   type DemoSurfaceId,
   type GlobalBannerSeverity,
   type PropFirmArchetype,
+  type UiCurrency,
+  type UiLocale,
 } from "@pfaas/platform-core";
 import { deriveInitials } from "@pfaas/platform-core/profile-helpers";
+import { computeDrawdownHeadroom } from "@pfaas/platform-core/trader-math";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -104,6 +118,7 @@ import {
   resolveTraderScenarioPersona,
 } from "./header-helpers";
 import { useTenantArchetype } from "@/lib/use-tenant-archetype";
+import { useAccountPayoutLock, useUiPreferences } from "@/lib/use-ui-preferences";
 import { NAV_GROUPS, SidebarContent } from "./sidebar";
 import { TraderCommandPalette } from "./command-palette";
 
@@ -271,7 +286,22 @@ export function TraderShell({ children }: { children: React.ReactNode }) {
   const { toast } = useToast();
   const store = useTraderStore();
   const { config: archetypeConfig } = useTenantArchetype();
+  const { prefs: uiPrefs, dir: localeDir, update: updateUiPrefs } = useUiPreferences();
   const activeAccount = getActiveAccount(store);
+  const payoutLock = useAccountPayoutLock(activeAccount.id);
+  const effectiveDir: "ltr" | "rtl" =
+    localeDir === "rtl" || Boolean(store.profile.rtlEnabled) ? "rtl" : "ltr";
+  const activeHeadroom = computeDrawdownHeadroom({
+    startingBalance: activeAccount.startingBalance,
+    balance: activeAccount.balance,
+    equity: activeAccount.equity,
+    dailyStartEquity: activeAccount.dailyStartEquity,
+    maxDailyLossPct: activeAccount.maxDailyLossPct,
+    maxDrawdownPct: activeAccount.maxDrawdownPct,
+    profitTargetPct: activeAccount.profitTargetPct,
+    trailingDrawdown: activeAccount.trailingDrawdown,
+    highWaterMarkEquity: activeAccount.highWaterMarkEquity,
+  });
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [cmdOpen, setCmdOpen] = useState(false);
@@ -304,8 +334,8 @@ export function TraderShell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (typeof document === "undefined") return;
     document.documentElement.classList.toggle("dark", Boolean(store.profile.darkMode));
-    document.documentElement.dir = store.profile.rtlEnabled ? "rtl" : "ltr";
-  }, [store.profile.darkMode, store.profile.rtlEnabled]);
+    document.documentElement.dir = effectiveDir;
+  }, [store.profile.darkMode, effectiveDir]);
 
   useEffect(() => {
     syncIncomingCrossAppVerdicts();
@@ -504,7 +534,7 @@ export function TraderShell({ children }: { children: React.ReactNode }) {
     <div className="flex min-h-screen w-full bg-background text-foreground">
       <aside
         className={cn(
-          "hidden shrink-0 border-r border-sidebar-border bg-sidebar transition-all duration-200 md:sticky md:top-0 md:flex md:h-screen md:flex-col",
+          "hidden shrink-0 border-e border-sidebar-border bg-sidebar transition-all duration-200 md:sticky md:top-0 md:flex md:h-screen md:flex-col",
           collapsed ? "md:w-16" : "md:w-64",
         )}
       >
@@ -518,12 +548,12 @@ export function TraderShell({ children }: { children: React.ReactNode }) {
             aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
           >
             {collapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
-            {!collapsed ? <span className="ml-1.5">Collapse Sidebar</span> : null}
+            {!collapsed ? <span className="ms-1.5">Collapse Sidebar</span> : null}
           </Button>
         </div>
       </aside>
 
-      <div className="flex min-w-0 flex-1 flex-col overflow-x-hidden">
+      <div className="flex min-w-0 flex-1 flex-col overflow-x-hidden pb-14 md:pb-0">
         {governance && (governance.platformHalt || governance.maintenanceMode) ? (
           <div
             role="alert"
@@ -673,7 +703,55 @@ export function TraderShell({ children }: { children: React.ReactNode }) {
           </div>
         ) : null}
 
-        <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-2 border-b border-border/70 bg-background/95 px-3 backdrop-blur sm:gap-4 sm:px-4 md:px-6 lg:gap-6">
+        {payoutLock ? (
+          <div
+            data-testid="payout-lock-banner"
+            role="alert"
+            className="z-40 flex flex-wrap items-center justify-between gap-2 border-b border-amber-500/45 bg-amber-500/15 px-3 py-2 text-xs text-amber-950 dark:bg-amber-950/60 dark:text-amber-100 md:px-6"
+          >
+            <div className="flex min-w-0 items-center gap-2">
+              <Lock className="h-3.5 w-3.5 shrink-0 text-amber-700 dark:text-amber-300" />
+              <span className="truncate font-medium">
+                <strong>Payout Audit Lock Active ({activeAccount.id}):</strong> {payoutLock.reason}{" "}
+                <span className="font-mono text-[11px] opacity-80">· {payoutLock.payoutId}</span>
+              </span>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              <Link
+                href="/payout-history"
+                className="font-semibold text-amber-900 underline-offset-2 hover:underline dark:text-amber-200"
+              >
+                Track Settlement
+              </Link>
+            </div>
+          </div>
+        ) : null}
+
+        {uiPrefs.workspaceMode === "live_brokerage" ? (
+          <div
+            data-testid="hybrid-brokerage-banner"
+            role="status"
+            className="z-30 flex flex-wrap items-center justify-between gap-2 border-b border-sky-500/35 bg-sky-500/10 px-3 py-1.5 text-xs text-sky-950 dark:bg-sky-950/50 dark:text-sky-100 md:px-6"
+          >
+            <div className="flex min-w-0 items-center gap-2">
+              <Briefcase className="h-3.5 w-3.5 shrink-0 text-sky-700 dark:text-sky-300" />
+              <span className="truncate">
+                <strong>Live Brokerage Workspace</strong> — Direct DMA A-Book cash margin enabled alongside your Prop Desk.
+              </span>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => updateUiPrefs({ workspaceMode: "prop_challenges" })}
+              className="h-6 border-sky-600/35 bg-background/80 px-2 text-[11px] font-medium whitespace-nowrap"
+            >
+              Switch to Prop Desk
+            </Button>
+          </div>
+        ) : null}
+
+        <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-2 border-b border-border/70 bg-background/95 px-3 backdrop-blur sm:gap-3 sm:px-4 md:px-6">
           <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
             <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
               <SheetTrigger asChild>
@@ -686,7 +764,10 @@ export function TraderShell({ children }: { children: React.ReactNode }) {
                   <Menu className="h-4 w-4" />
                 </Button>
               </SheetTrigger>
-              <SheetContent side="left" className="w-72 bg-sidebar p-0">
+              <SheetContent
+                side={effectiveDir === "rtl" ? "right" : "left"}
+                className="w-72 bg-sidebar p-0"
+              >
                 <SheetHeader className="sr-only">
                   <SheetTitle>Trader Portal Navigation</SheetTitle>
                 </SheetHeader>
@@ -700,7 +781,7 @@ export function TraderShell({ children }: { children: React.ReactNode }) {
 
             <nav
               aria-label="Breadcrumb"
-              className="hidden min-w-0 items-center gap-1.5 text-xs text-muted-foreground lg:flex"
+              className="hidden min-w-0 items-center gap-1.5 text-xs text-muted-foreground 2xl:flex"
             >
               <span className="truncate whitespace-nowrap">{breadcrumb.section}</span>
               <span aria-hidden="true" className="text-border">
@@ -711,11 +792,11 @@ export function TraderShell({ children }: { children: React.ReactNode }) {
               </span>
             </nav>
 
-            <span aria-hidden="true" className="hidden h-4 w-px shrink-0 bg-border lg:block" />
+            <span aria-hidden="true" className="hidden h-4 w-px shrink-0 bg-border 2xl:block" />
 
             <Select value={activeAccount.id} onValueChange={setActiveAccountId}>
               <SelectTrigger
-                className="h-8 w-full min-w-0 max-w-[170px] gap-1.5 border-border/70 bg-card/80 px-2.5 text-xs shadow-none sm:w-auto sm:min-w-[215px] sm:max-w-[270px] sm:gap-2"
+                className="h-8 min-w-[132px] max-w-[180px] gap-1.5 border-border/70 bg-card/80 px-2.5 text-xs shadow-none sm:w-auto sm:min-w-[205px] sm:max-w-[250px] sm:gap-2"
                 aria-label="Active trading account"
               >
                 <span className="flex min-w-0 items-center gap-1.5 truncate">
@@ -736,12 +817,41 @@ export function TraderShell({ children }: { children: React.ReactNode }) {
                     <span className="font-medium">{acc.label}</span>
                     <span className="text-muted-foreground">
                       {" "}
-                      · {acc.id} · {phaseLabel(acc.phase)} ({formatUsd(acc.equity)})
+                      · {acc.id} · {phaseLabel(acc.phase)} ({formatDisplayCurrency(acc.equity, uiPrefs.currency)})
                     </span>
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
+
+            {/* Persistent Live Equity & Daily DD Headroom Strip */}
+            <div
+              data-testid="header-live-equity-dd"
+              className="hidden items-center gap-2.5 rounded-md border border-border/70 bg-card/70 px-2.5 py-1 text-[11px] lg:flex"
+            >
+              <div className="flex items-center gap-1.5 whitespace-nowrap">
+                <span className="text-muted-foreground">Equity</span>
+                <span className="font-mono font-semibold tabular-nums text-foreground">
+                  {formatDisplayCurrency(activeAccount.equity, uiPrefs.currency)}
+                </span>
+              </div>
+              <span aria-hidden="true" className="h-3 w-px bg-border" />
+              <div className="flex items-center gap-1.5 whitespace-nowrap">
+                <span className="text-muted-foreground">Daily DD Left</span>
+                <span
+                  className={cn(
+                    "font-mono font-semibold tabular-nums",
+                    activeHeadroom.dailyUsedPct >= 80
+                      ? "text-destructive"
+                      : activeHeadroom.dailyUsedPct >= 50
+                        ? "text-amber-600 dark:text-amber-400"
+                        : "text-emerald-600 dark:text-emerald-400",
+                  )}
+                >
+                  {formatDisplayCurrency(activeHeadroom.dailyBufferUsd, uiPrefs.currency)}
+                </span>
+              </div>
+            </div>
           </div>
 
           <div className="flex shrink-0 items-center gap-1 sm:gap-1.5 md:gap-2">
@@ -749,7 +859,7 @@ export function TraderShell({ children }: { children: React.ReactNode }) {
               type="button"
               variant="outline"
               size="sm"
-              className="hidden h-8 w-44 justify-between gap-2 border-border/70 bg-card/60 px-2.5 text-xs font-normal text-muted-foreground shadow-none hover:bg-card hover:text-foreground md:inline-flex xl:w-52"
+              className="hidden h-8 w-36 justify-between gap-2 border-border/70 bg-card/60 px-2.5 text-xs font-normal text-muted-foreground shadow-none hover:bg-card hover:text-foreground md:inline-flex xl:w-44"
               onClick={() => setCmdOpen(true)}
               aria-label="Quick search command palette"
             >
@@ -763,12 +873,90 @@ export function TraderShell({ children }: { children: React.ReactNode }) {
               type="button"
               variant="ghost"
               size="icon"
-              className="h-8 w-8 text-muted-foreground hover:text-foreground md:hidden"
+              className="hidden h-8 w-8 text-muted-foreground hover:text-foreground sm:inline-flex md:hidden"
               onClick={() => setCmdOpen(true)}
               aria-label="Quick search"
             >
               <Search className="h-4 w-4" />
             </Button>
+
+            {/* Topbar Language & Display Currency Switcher (EN/AR/ES/FR + USD/EUR/GBP/AED) */}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  data-testid="trader-locale-currency-trigger"
+                  data-readonly-allow="true"
+                  className="h-8 gap-1 border-border/70 bg-card/60 px-2 text-xs font-medium text-muted-foreground shadow-none hover:bg-card hover:text-foreground whitespace-nowrap sm:gap-1.5"
+                  aria-label="Language and currency switcher"
+                  title="Language, RTL & Display Currency"
+                >
+                  <Globe className="h-3.5 w-3.5 text-primary" />
+                  <span className="font-mono text-[11px] uppercase">
+                    {uiPrefs.locale}
+                    <span className="hidden sm:inline">/{uiPrefs.currency}</span>
+                  </span>
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-56">
+                <DropdownMenuLabel className="text-xs font-semibold">
+                  Language &amp; Direction
+                </DropdownMenuLabel>
+                {SUPPORTED_LOCALES.map((loc) => (
+                  <DropdownMenuItem
+                    key={loc.code}
+                    data-testid={`locale-option-${loc.code}`}
+                    onClick={() => {
+                      updateUiPrefs({ locale: loc.code as UiLocale });
+                      toast({
+                        title: `Language: ${loc.label}`,
+                        description:
+                          loc.dir === "rtl"
+                            ? "RTL logical layout mirroring enabled."
+                            : "LTR layout direction active.",
+                      });
+                    }}
+                    className="justify-between text-xs"
+                  >
+                    <span>
+                      {loc.nativeLabel}{" "}
+                      <span className="text-muted-foreground">({loc.code.toUpperCase()})</span>
+                    </span>
+                    {uiPrefs.locale === loc.code ? (
+                      <Check className="h-3.5 w-3.5 text-primary" />
+                    ) : null}
+                  </DropdownMenuItem>
+                ))}
+                <DropdownMenuSeparator />
+                <DropdownMenuLabel className="text-xs font-semibold">
+                  Display Currency
+                </DropdownMenuLabel>
+                {SUPPORTED_CURRENCIES.map((cur) => (
+                  <DropdownMenuItem
+                    key={cur.code}
+                    data-testid={`currency-option-${cur.code}`}
+                    onClick={() => {
+                      updateUiPrefs({ currency: cur.code as UiCurrency });
+                      toast({
+                        title: `Display currency: ${cur.code}`,
+                        description: `Balances converted at 1 USD = ${cur.rateFromUsd} ${cur.code}.`,
+                      });
+                    }}
+                    className="justify-between text-xs"
+                  >
+                    <span>
+                      {cur.symbol} {cur.code} ·{" "}
+                      <span className="text-muted-foreground">{cur.label}</span>
+                    </span>
+                    {uiPrefs.currency === cur.code ? (
+                      <Check className="h-3.5 w-3.5 text-primary" />
+                    ) : null}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
 
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -777,7 +965,7 @@ export function TraderShell({ children }: { children: React.ReactNode }) {
                   variant="outline"
                   size="sm"
                   data-readonly-allow="true"
-                  className="h-8 gap-1.5 border-border/70 bg-card/60 px-2 text-xs font-medium text-muted-foreground shadow-none hover:bg-card hover:text-foreground"
+                  className="hidden h-8 gap-1.5 border-border/70 bg-card/60 px-2 text-xs font-medium text-muted-foreground shadow-none hover:bg-card hover:text-foreground sm:inline-flex"
                   aria-label="Demo persona and reset menu"
                   title="Demo Personas & Reset"
                 >
@@ -902,10 +1090,47 @@ export function TraderShell({ children }: { children: React.ReactNode }) {
                 })}
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
+                  data-testid="demo-toggle-payout-lock"
+                  onClick={() => {
+                    if (payoutLock) {
+                      releaseAccountPayoutLock(activeAccount.id);
+                      toast({
+                        title: `Released Payout Lock on ${activeAccount.id}`,
+                        description: "Order execution restored on Web Terminal.",
+                      });
+                    } else {
+                      setAccountPayoutLock({
+                        accountId: activeAccount.id,
+                        payoutId: `PO-${activeAccount.id.replace(/\D/g, "") || "90210"}`,
+                        requestedAmountUsd: Math.max(
+                          500,
+                          Math.round(Math.max(0, activeAccount.equity - activeAccount.startingBalance) * 0.8),
+                        ),
+                        reason: "Finance payout audit in progress — new entries temporarily locked.",
+                        lockedBy: "Prop Finance Desk",
+                      });
+                      toast({
+                        title: `Locked ${activeAccount.id} for Payout Audit`,
+                        description: "New orders blocked across Web Terminal & Event Contracts.",
+                      });
+                    }
+                  }}
+                >
+                  {payoutLock ? (
+                    <Unlock className="me-2 h-3.5 w-3.5 text-emerald-600" />
+                  ) : (
+                    <Lock className="me-2 h-3.5 w-3.5 text-amber-600" />
+                  )}
+                  {payoutLock
+                    ? `Release Payout Lock (${activeAccount.id})`
+                    : `Simulate Payout Lock (${activeAccount.id})`}
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
                   onClick={handleResetDemo}
                   className="text-destructive focus:text-destructive"
                 >
-                  <RotateCcw className="mr-2 h-3.5 w-3.5" />
+                  <RotateCcw className="me-2 h-3.5 w-3.5" />
                   Reset demo data
                 </DropdownMenuItem>
               </DropdownMenuContent>
@@ -915,7 +1140,7 @@ export function TraderShell({ children }: { children: React.ReactNode }) {
               type="button"
               variant="ghost"
               size="icon"
-              className="h-8 w-8 text-muted-foreground hover:text-primary"
+              className="hidden h-8 w-8 text-muted-foreground hover:text-primary sm:inline-flex"
               onClick={() => setCopilotOpen(true)}
               title="Ask AI Task Assistant (⌘J)"
               aria-label="Ask AI Task Assistant"
@@ -942,7 +1167,10 @@ export function TraderShell({ children }: { children: React.ReactNode }) {
                   ) : null}
                 </Button>
               </SheetTrigger>
-              <SheetContent side="right" className="flex w-full flex-col p-0 sm:max-w-md">
+              <SheetContent
+                side={effectiveDir === "rtl" ? "left" : "right"}
+                className="flex w-full flex-col p-0 sm:max-w-md"
+              >
                 <SheetHeader className="border-b border-border/70 px-5 py-4">
                   <div className="flex items-center justify-between gap-2 pr-6">
                     <SheetTitle className="flex items-center gap-2 text-base">
@@ -1291,6 +1519,39 @@ export function TraderShell({ children }: { children: React.ReactNode }) {
           </footer>
         )}
       </div>
+
+      {/* Fixed Mobile 4-Tab Bottom Navigation Bar */}
+      <nav
+        data-testid="mobile-bottom-nav"
+        aria-label="Mobile quick navigation"
+        className="fixed inset-x-0 bottom-0 z-40 grid h-14 grid-cols-4 border-t border-border/80 bg-background/95 backdrop-blur md:hidden"
+      >
+        {[
+          { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
+          { href: "/web-terminal", label: "Terminal", icon: CandlestickChart },
+          { href: "/prediction-markets", label: "Events", icon: Zap },
+          { href: "/payout-request", label: "Payouts", icon: Wallet },
+        ].map((tab) => {
+          const Icon = tab.icon;
+          const active =
+            pathname === tab.href ||
+            (tab.href === "/dashboard" && pathname === "/") ||
+            (tab.href !== "/dashboard" && pathname.startsWith(`${tab.href}/`));
+          return (
+            <Link
+              key={tab.href}
+              href={tab.href}
+              className={cn(
+                "flex min-h-[44px] flex-col items-center justify-center gap-0.5 text-[10px] font-medium transition-colors",
+                active ? "text-primary" : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              <Icon className="h-4 w-4" />
+              <span>{tab.label}</span>
+            </Link>
+          );
+        })}
+      </nav>
 
       <TraderCommandPalette open={cmdOpen} onOpenChange={setCmdOpen} />
 

@@ -1842,6 +1842,73 @@ export function CheckoutPage() {
                         </div>
                       </label>
                     </div>
+
+                    {/* Interactive Effective Rule Morphing Simulator */}
+                    <div
+                      data-testid="checkout-rule-morph-preview"
+                      className="mt-3 rounded-xl border border-primary/30 bg-primary/[0.04] p-3.5"
+                    >
+                      <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                          <Sparkles className="h-3.5 w-3.5 text-primary" />
+                          <span>Live Effective Account Rules (Auto-Morphed)</span>
+                        </div>
+                        <span className="font-mono text-[11px] text-muted-foreground">
+                          {itemizedAddons.length > 0
+                            ? `${itemizedAddons.length} upgrade${itemizedAddons.length === 1 ? "" : "s"} active`
+                            : "Base plan specification"}
+                        </span>
+                      </div>
+                      <div className="grid gap-2 text-xs sm:grid-cols-2 lg:grid-cols-4">
+                        <div className="rounded-lg border border-border/70 bg-background/80 px-2.5 py-2">
+                          <div className="text-[11px] text-muted-foreground">Profit Split</div>
+                          <div className="mt-0.5 font-mono font-semibold text-foreground">
+                            {split90Included || effectiveAddonSplit90 ? (
+                              <span className="text-emerald-600 dark:text-emerald-400">
+                                90/10 {effectiveAddonSplit90 ? "(Upgraded)" : "(Included)"}
+                              </span>
+                            ) : (
+                              `${plan.profitSplitPct}/${100 - plan.profitSplitPct}`
+                            )}
+                          </div>
+                        </div>
+                        <div className="rounded-lg border border-border/70 bg-background/80 px-2.5 py-2">
+                          <div className="text-[11px] text-muted-foreground">Payout Cycle</div>
+                          <div className="mt-0.5 font-mono font-semibold text-foreground">
+                            {weeklyIncluded || effectiveAddonWeekly ? (
+                              <span className="text-emerald-600 dark:text-emerald-400">Weekly (7d)</span>
+                            ) : biWeeklyIncluded || effectiveAddonBiWeekly ? (
+                              <span className="text-emerald-600 dark:text-emerald-400">Bi-Weekly (14d)</span>
+                            ) : (
+                              plan.payoutCadence
+                            )}
+                          </div>
+                        </div>
+                        <div className="rounded-lg border border-border/70 bg-background/80 px-2.5 py-2">
+                          <div className="text-[11px] text-muted-foreground">Min Trading Days</div>
+                          <div className="mt-0.5 font-mono font-semibold text-foreground">
+                            {effectiveAddonNoMinDays ? (
+                              <span className="text-emerald-600 dark:text-emerald-400">
+                                0 Days (Instant)
+                              </span>
+                            ) : (
+                              `${plan.minTradingDays} Days`
+                            )}
+                          </div>
+                        </div>
+                        <div className="rounded-lg border border-border/70 bg-background/80 px-2.5 py-2">
+                          <div className="text-[11px] text-muted-foreground">Swaps &amp; Reset</div>
+                          <div className="mt-0.5 font-mono font-semibold text-foreground">
+                            {swapFreeIslamic ? "Swap-Free" : "Standard"} ·{" "}
+                            {effectiveAddonResetProtection ? (
+                              <span className="text-emerald-600 dark:text-emerald-400">1 Free Reset</span>
+                            ) : (
+                              "Standard"
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
                   </div>
                 </>
               ) : (
@@ -1923,6 +1990,83 @@ export function CheckoutPage() {
                   </Button>
                 </div>
               ) : null}
+
+              {/* Localized Regional APM Express Rails (PIX / UPI / SEPA / USDT TRC-20) */}
+              <div
+                data-testid="localized-apm-rails"
+                className="space-y-2 rounded-xl border border-border/80 bg-muted/20 p-3.5"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <span className="font-semibold text-foreground">
+                    Localized Regional Express Rails (Instant FX)
+                  </span>
+                  <span className="text-[11px] text-muted-foreground">
+                    One-click local settlement routing
+                  </span>
+                </div>
+                <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                  {[
+                    {
+                      id: "pix",
+                      label: "PIX Instant",
+                      region: "Brazil · BRL",
+                      est: `R$ ${(finalTotalUsd * 5.05).toFixed(0)}`,
+                      targetKind: "ewallet" as const,
+                    },
+                    {
+                      id: "upi",
+                      label: "UPI Express",
+                      region: "India · INR",
+                      est: `₹${Math.round(finalTotalUsd * 83.4).toLocaleString()}`,
+                      targetKind: "ewallet" as const,
+                    },
+                    {
+                      id: "sepa",
+                      label: "SEPA Instant",
+                      region: "Eurozone · EUR",
+                      est: `€${(finalTotalUsd * 0.92).toFixed(2)}`,
+                      targetKind: "bank" as const,
+                    },
+                    {
+                      id: "usdt",
+                      label: "USDT TRC-20",
+                      region: "Global · 0% FX",
+                      est: `${finalTotalUsd.toFixed(2)} USDT`,
+                      targetKind: "crypto" as const,
+                    },
+                  ].map((rail) => (
+                    <button
+                      key={rail.id}
+                      type="button"
+                      onClick={() => {
+                        if (rail.id === "sepa") setCurrency("EUR");
+                        if (rail.id === "usdt") setCryptoNetwork("USDT (TRC-20)");
+                        const match =
+                          methods.find((m) => m.category === rail.targetKind) ??
+                          methods.find((m) =>
+                            rail.targetKind === "crypto"
+                              ? m.id === "crypto"
+                              : rail.targetKind === "bank"
+                                ? m.id === "bank_transfer"
+                                : m.id === "card",
+                          );
+                        if (match) setSelectedMethodId(match.id);
+                        toast({
+                          title: `${rail.label} selected`,
+                          description: `Estimated local settlement: ${rail.est} (${rail.region}).`,
+                        });
+                      }}
+                      className="flex flex-col items-start rounded-lg border border-border/80 bg-background px-3 py-2 text-start transition-colors hover:border-primary/60 hover:bg-primary/[0.04]"
+                    >
+                      <span className="text-xs font-semibold text-foreground">{rail.label}</span>
+                      <span className="text-[10px] text-muted-foreground">{rail.region}</span>
+                      <span className="mt-1 font-mono text-[11px] font-semibold tabular-nums text-primary">
+                        {rail.est}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
 
               {methods.length === 0 ? (
                 <div className="rounded-lg border border-destructive/40 bg-destructive/5 p-4 text-sm text-destructive">

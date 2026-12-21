@@ -33,15 +33,19 @@ import { useImpersonation, endImpersonation } from "@/lib/platform/impersonation
 import { Button } from "@/components/ui/button";
 import { DemoDataBanner } from "@/components/platform/demo-data";
 import {
+  applyDocumentLocaleAttributes,
   buildCrossAppHandoffUrl,
   getActiveIncidentBannersFor,
   getGlobalIncidentsVersion,
   getPlatformAdminBaseUrl,
   getPlatformGovernanceVersion,
   getTraderPortalBaseUrl,
+  getUiPreferencesVersion,
   readPlatformGovernance,
+  readUiPreferences,
   subscribeGlobalIncidents,
   subscribePlatformGovernance,
+  subscribeUiPreferences,
   type GlobalBannerCategory,
   type GlobalIncidentBanner,
 } from "@pfaas/platform-core";
@@ -131,6 +135,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       ),
     [governance.announcements, dismissedInfoBanners],
   );
+  const uiPrefsVersion = useSyncExternalStore(
+    subscribeUiPreferences,
+    getUiPreferencesVersion,
+    () => 0,
+  );
+  const uiLocale = useMemo(() => {
+    void uiPrefsVersion;
+    return readUiPreferences().locale;
+  }, [uiPrefsVersion]);
+  useEffect(() => {
+    applyDocumentLocaleAttributes(uiLocale);
+  }, [uiLocale]);
+
   const brandOverride = governance.tenantBranding[tenantId];
   useEffect(() => {
     if (typeof document === "undefined") return;
@@ -293,7 +310,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Skip link (audit #10) — first tab stop; jumps past sidebar/header */}
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-bold focus:text-primary-foreground"
+        className="sr-only focus:not-sr-only focus:absolute focus:start-3 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-bold focus:text-primary-foreground"
       >
         Skip to content
       </a>
@@ -301,7 +318,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           session lapses (audit #7: identical banner in all three apps) */}
       <SessionExpiryBanner />
       <Sidebar />
-      <div className={`flex min-w-0 flex-1 flex-col overflow-x-hidden ${sidebarCollapsed ? "md:ml-14" : "md:ml-60"}`}>
+      <div className={`flex min-w-0 flex-1 flex-col overflow-x-hidden ${sidebarCollapsed ? "md:ms-14" : "md:ms-60"}`}>
         <Topbar />
         {/* Demo-environment provenance banner — states once, globally, that
             all figures are simulated fixtures (gap-analysis Phase 0: never let

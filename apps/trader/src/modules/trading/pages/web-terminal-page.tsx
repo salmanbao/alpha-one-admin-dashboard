@@ -27,6 +27,7 @@ import { formatUsd } from "@/components/trader/shared";
 import { parseTerminalQueryParams } from "@/lib/trader-flow-helpers";
 import { useTenantArchetype } from "@/lib/use-tenant-archetype";
 import { useTerminalGovernance } from "@/lib/use-terminal-governance";
+import { useAccountPayoutLock } from "@/lib/use-ui-preferences";
 import {
   ECONOMIC_CALENDAR_EVENTS,
   addPriceAlert,
@@ -107,6 +108,8 @@ export function WebTerminalPage() {
   const { config: archetypeConfig, ops: archetypeOps } = useTenantArchetype();
   const { policy: terminalPolicy } = useTerminalGovernance();
   const active = getActiveAccount(store);
+  const payoutLock = useAccountPayoutLock(active.id);
+  const effectiveCloseOnly = terminalPolicy.closeOnlyMode || Boolean(payoutLock);
 
   const parsedQuery = parseTerminalQueryParams(
     params,
@@ -412,6 +415,15 @@ export function WebTerminalPage() {
         });
         return;
       }
+      if (payoutLock) {
+        playTerminalSound("error", effectiveSoundEnabled);
+        toast({
+          title: `Account ${active.id} locked during payout review`,
+          description: `${payoutLock.reason} (${payoutLock.payoutId})`,
+          variant: "destructive",
+        });
+        return;
+      }
       if (terminalPolicy.closeOnlyMode) {
         playTerminalSound("error", effectiveSoundEnabled);
         toast({
@@ -522,6 +534,7 @@ export function WebTerminalPage() {
       effectiveSoundEnabled,
       followerAccounts,
       openPositions.length,
+      payoutLock,
       terminalPolicy,
       toast,
     ],
@@ -651,11 +664,11 @@ export function WebTerminalPage() {
         return;
       }
       if (e.shiftKey && (e.key === "B" || e.key === "b")) {
-        if (!terminalPolicy.features.one_click_trading || terminalPolicy.closeOnlyMode) return;
+        if (!terminalPolicy.features.one_click_trading || effectiveCloseOnly) return;
         e.preventDefault();
         handleOneClickExecute("BUY");
       } else if (e.shiftKey && (e.key === "S" || e.key === "s")) {
-        if (!terminalPolicy.features.one_click_trading || terminalPolicy.closeOnlyMode) return;
+        if (!terminalPolicy.features.one_click_trading || effectiveCloseOnly) return;
         e.preventDefault();
         handleOneClickExecute("SELL");
       } else if (e.code === "Space" && !e.metaKey && !e.ctrlKey && !e.altKey) {
@@ -669,8 +682,8 @@ export function WebTerminalPage() {
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [
+    effectiveCloseOnly,
     handleOneClickExecute,
-    terminalPolicy.closeOnlyMode,
     terminalPolicy.features.keyboard_hotkeys,
     terminalPolicy.features.one_click_trading,
     terminalPolicy.terminalEnabled,
@@ -748,9 +761,32 @@ export function WebTerminalPage() {
           }))
         }
         allowHotkeysAndSound={terminalPolicy.features.keyboard_hotkeys}
-        closeOnlyMode={terminalPolicy.closeOnlyMode}
+        closeOnlyMode={effectiveCloseOnly}
         closeOnlySource={terminalPolicy.closeOnlySource}
       />
+
+      {/* Active Pending-Payout Account Lock Overlay */}
+      {payoutLock ? (
+        <div
+          data-testid="terminal-payout-lock-overlay"
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-500/50 bg-amber-500/15 px-3.5 py-2 text-xs text-amber-950 dark:bg-amber-950/60 dark:text-amber-100"
+        >
+          <div className="flex items-center gap-2">
+            <Lock className="h-4 w-4 shrink-0 text-amber-700 dark:text-amber-300" />
+            <span>
+              <strong>Order Ticket Locked — Payout Audit ({payoutLock.payoutId}):</strong>{" "}
+              {payoutLock.reason} New entries are disabled until Finance settles your withdrawal.
+            </span>
+          </div>
+          <Link
+            href="/payout-history"
+            className="shrink-0 font-semibold text-amber-900 underline-offset-2 hover:underline dark:text-amber-200"
+          >
+            View Payout Status →
+          </Link>
+        </div>
+      ) : null}
 
       {/* Active Close-Only Policy Banner */}
       {terminalPolicy.closeOnlyMode ? (
@@ -892,7 +928,7 @@ export function WebTerminalPage() {
             accountDisabled={
               active.status === "breached" ||
               active.status === "locked" ||
-              terminalPolicy.closeOnlyMode
+              effectiveCloseOnly
             }
             showQuickTrade={prefs.showChartQuickTrade}
             onToggleQuickTrade={() =>
@@ -936,7 +972,7 @@ export function WebTerminalPage() {
             allowIndicators={terminalPolicy.features.technical_indicators}
             allowDrawingTools={terminalPolicy.features.drawing_tools}
             allowChartTrading={terminalPolicy.features.chart_trading}
-            allowOneClick={terminalPolicy.features.one_click_trading && !terminalPolicy.closeOnlyMode}
+            allowOneClick={terminalPolicy.features.one_click_trading && !effectiveCloseOnly}
             allowPriceAlerts={terminalPolicy.features.price_alerts}
           />
         </div>
@@ -1002,7 +1038,7 @@ export function WebTerminalPage() {
               allowRiskSizing={terminalPolicy.features.risk_sizing_calculator}
               allowTrailingStops={terminalPolicy.features.trailing_stops}
               allowCopier={terminalPolicy.features.own_account_copier}
-              closeOnlyMode={terminalPolicy.closeOnlyMode}
+              closeOnlyMode={effectiveCloseOnly}
               requireStopLoss={terminalPolicy.requireStopLoss}
               maxOrderLots={terminalPolicy.maxOrderLots}
             />
@@ -1147,7 +1183,7 @@ export function WebTerminalPage() {
           allowTrailingStops={terminalPolicy.features.trailing_stops}
           allowPriceAlerts={terminalPolicy.features.price_alerts}
           allowExecutionLog={terminalPolicy.features.execution_journal_export}
-          closeOnlyMode={terminalPolicy.closeOnlyMode}
+          closeOnlyMode={effectiveCloseOnly}
         />
       ) : null}
 

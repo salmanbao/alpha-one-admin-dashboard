@@ -1,6 +1,29 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import {
+  Area,
+  Bar,
+  CartesianGrid,
+  ComposedChart,
+  Legend,
+  Line,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
+import {
+  computeMirroredRiskPreview,
+  formatDisplayCurrency,
+  getCopyMirrorRulesVersion,
+  getUiPreferencesVersion,
+  readCopyMirrorRules,
+  readUiPreferences,
+  subscribeCopyMirrorRules,
+  subscribeUiPreferences,
+  updateCopyMirrorRule,
+} from "@pfaas/platform-core";
 import {
   Activity,
   AlertTriangle,
@@ -10,6 +33,7 @@ import {
   Building2,
   CheckCircle2,
   Compass,
+  Copy,
   DollarSign,
   Download,
   Package,
@@ -32,7 +56,7 @@ import { openRoleGuideSheet } from "@/components/shell/role-guide-sheet";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
-import { AreaSeries, DonutSeries } from "@/components/platform/charts";
+import { DonutSeries } from "@/components/platform/charts";
 import { StatusBadge, formatCompact, formatCurrency } from "@/components/platform/status";
 import { healthOf, tenantForecast, tenantHealthScore } from "@/lib/platform/tenant-health";
 import { effectiveSeverity } from "@/lib/platform/incident-center-store";
@@ -82,6 +106,30 @@ export function SuperAdminOverviewPage() {
   const roleId = resolvePlatformRoleId(user);
   const roleProfile = getRoleWorkspaceProfile(user);
   const [activeTab, setActiveTab] = useState<OverviewTabId>(roleProfile.defaultTab);
+  const [fleetChartRange, setFleetChartRange] = useState<"6m" | "12m">("12m");
+
+  const uiPrefsVersion = useSyncExternalStore(
+    subscribeUiPreferences,
+    getUiPreferencesVersion,
+    () => 0,
+  );
+  const displayCurrency = useMemo(() => {
+    void uiPrefsVersion;
+    return readUiPreferences().currency;
+  }, [uiPrefsVersion]);
+
+  const copyMirrorVersion = useSyncExternalStore(
+    subscribeCopyMirrorRules,
+    getCopyMirrorRulesVersion,
+    () => 0,
+  );
+  const copyMirrorRules = useMemo(() => {
+    void copyMirrorVersion;
+    return readCopyMirrorRules().map((r) => ({
+      ...r,
+      preview: computeMirroredRiskPreview(r),
+    }));
+  }, [copyMirrorVersion]);
 
   // Align default workspace tab whenever the operator switches roles
   useEffect(() => {
@@ -171,18 +219,23 @@ export function SuperAdminOverviewPage() {
     liveQueues.payouts.count +
     liveQueues.support.count;
 
-  const mrrSeries = useMemo(
-    () => [
-      { month: "JUN 24", value: 210000, color: "var(--brand-primary)" },
-      { month: "AUG 24", value: 245000, color: "var(--brand-primary)" },
-      { month: "OCT 24", value: 288000, color: "var(--brand-primary)" },
-      { month: "DEC 24", value: 325000, color: "var(--brand-primary)" },
-      { month: "FEB 25", value: 365000, color: "var(--brand-primary)" },
-      { month: "APR 25", value: 410000, color: "var(--brand-primary)" },
-      { month: "MAY 25", value: 482500, color: "var(--brand-primary)" },
-    ],
-    [],
-  );
+  const fleetVelocitySeries = useMemo(() => {
+    const full12m = [
+      { month: "JUN 24", revenueK: 210, payoutsK: 72, breaches: 18 },
+      { month: "JUL 24", revenueK: 228, payoutsK: 81, breaches: 21 },
+      { month: "AUG 24", revenueK: 245, payoutsK: 88, breaches: 19 },
+      { month: "SEP 24", revenueK: 266, payoutsK: 94, breaches: 24 },
+      { month: "OCT 24", revenueK: 288, payoutsK: 103, breaches: 22 },
+      { month: "NOV 24", revenueK: 306, payoutsK: 112, breaches: 27 },
+      { month: "DEC 24", revenueK: 325, payoutsK: 119, breaches: 25 },
+      { month: "JAN 25", revenueK: 348, payoutsK: 128, breaches: 29 },
+      { month: "FEB 25", revenueK: 365, payoutsK: 134, breaches: 26 },
+      { month: "MAR 25", revenueK: 389, payoutsK: 141, breaches: 23 },
+      { month: "APR 25", revenueK: 410, payoutsK: 149, breaches: 20 },
+      { month: "MAY 25", revenueK: 482, payoutsK: 168, breaches: 17 },
+    ];
+    return fleetChartRange === "6m" ? full12m.slice(-6) : full12m;
+  }, [fleetChartRange]);
 
   const tenantHealth = useMemo(() => {
     const counts: Record<string, number> = { healthy: 0, watch: 0, critical: 0 };
@@ -808,31 +861,116 @@ export function SuperAdminOverviewPage() {
 
           {activeTab === "fleet" ? (
             <div className="space-y-5">
-              <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-                <Card>
+              <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+                <Card className="lg:col-span-8">
                   <CardHeader className="pb-2">
-                    <div className="flex items-baseline justify-between gap-2">
-                      <h3 className="text-sm font-semibold text-foreground">MRR Trajectory</h3>
-                      <span className="text-xs text-muted-foreground">
-                        Trailing 12 months · Seeded benchmark
-                      </span>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <h3 className="text-sm font-semibold text-foreground">
+                          Fleet Revenue vs. Payout Velocity &amp; Risk Breaches
+                        </h3>
+                        <p className="text-xs text-muted-foreground">
+                          Interactive multi-tenant telemetry ({displayCurrency} equivalent) · hover bars &amp; lines for monthly breakdown
+                        </p>
+                      </div>
+                      <div className="inline-flex rounded-md border bg-muted/40 p-0.5 text-[11px]">
+                        {(["6m", "12m"] as const).map((rng) => (
+                          <button
+                            key={rng}
+                            type="button"
+                            onClick={() => setFleetChartRange(rng)}
+                            className={cn(
+                              "rounded px-2 py-0.5 font-mono uppercase transition-colors",
+                              fleetChartRange === rng
+                                ? "bg-background font-semibold text-foreground shadow-xs"
+                                : "text-muted-foreground hover:text-foreground",
+                            )}
+                          >
+                            {rng}
+                          </button>
+                        ))}
+                      </div>
                     </div>
                   </CardHeader>
                   <CardContent>
-                    <AreaSeries
-                      data={mrrSeries}
-                      xKey="month"
-                      yKey="value"
-                      aria-label="MRR trajectory"
-                    />
-                    <div className="mt-3 flex justify-between text-xs text-muted-foreground tabular-nums">
-                      <span>JUN 24</span>
-                      <span>MAY 25</span>
+                    <div data-testid="fleet-velocity-recharts" className="h-64 w-full">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <ComposedChart
+                          data={fleetVelocitySeries}
+                          margin={{ top: 8, right: 12, left: 0, bottom: 0 }}
+                        >
+                          <CartesianGrid
+                            strokeDasharray="3 3"
+                            stroke="hsl(var(--border))"
+                            opacity={0.5}
+                          />
+                          <XAxis
+                            dataKey="month"
+                            tick={{ fontSize: 10, fill: "hsl(var(--muted-foreground))" }}
+                          />
+                          <YAxis
+                            yAxisId="usd"
+                            tick={{ fontSize: 10, fill: "hsl(var(--muted-foreground))" }}
+                            tickFormatter={(v) => `$${v}k`}
+                          />
+                          <YAxis
+                            yAxisId="breaches"
+                            orientation="right"
+                            tick={{ fontSize: 10, fill: "hsl(var(--muted-foreground))" }}
+                          />
+                          <Tooltip
+                            contentStyle={{
+                              backgroundColor: "hsl(var(--card))",
+                              borderColor: "hsl(var(--border))",
+                              borderRadius: "8px",
+                              fontSize: "12px",
+                            }}
+                            formatter={(val: number, name: string) =>
+                              name === "Risk Breaches"
+                                ? [`${val} breaches`, name]
+                                : [
+                                    formatDisplayCurrency(val * 1000, displayCurrency, {
+                                      compact: true,
+                                    }),
+                                    name,
+                                  ]
+                            }
+                          />
+                          <Legend wrapperStyle={{ fontSize: "11px" }} />
+                          <Area
+                            yAxisId="usd"
+                            type="monotone"
+                            dataKey="revenueK"
+                            name="Platform MRR"
+                            fill="#10b981"
+                            fillOpacity={0.14}
+                            stroke="#10b981"
+                            strokeWidth={2}
+                          />
+                          <Bar
+                            yAxisId="usd"
+                            dataKey="payoutsK"
+                            name="Settled Payouts"
+                            fill="#3b82f6"
+                            radius={[4, 4, 0, 0]}
+                            barSize={16}
+                          />
+                          <Line
+                            yAxisId="breaches"
+                            type="monotone"
+                            dataKey="breaches"
+                            name="Risk Breaches"
+                            stroke="#f59e0b"
+                            strokeWidth={2}
+                            dot={{ r: 3 }}
+                          />
+                        </ComposedChart>
+                      </ResponsiveContainer>
                     </div>
                   </CardContent>
                 </Card>
 
-                <Card>
+                <Card className="lg:col-span-4">
                   <CardHeader className="pb-2">
                     <div className="flex items-baseline justify-between gap-2">
                       <h3 className="text-sm font-semibold text-foreground">Tenant Health Mix</h3>
@@ -853,6 +991,74 @@ export function SuperAdminOverviewPage() {
                   </CardContent>
                 </Card>
               </div>
+
+              {/* Cross-Firm A-Book Copy-Mirroring Oversight */}
+              <Card data-testid="platform-copy-mirror-oversight">
+                <CardHeader className="pb-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <Copy className="h-4 w-4 text-primary" />
+                      <div>
+                        <h3 className="text-sm font-semibold text-foreground">
+                          Cross-Firm A-Book Copy-Mirroring Oversight
+                        </h3>
+                        <p className="text-xs text-muted-foreground">
+                          Live mirrored LP exposure synced across tenant Prop Admin studios
+                        </p>
+                      </div>
+                    </div>
+                    <span className="font-mono text-xs font-semibold tabular-nums text-foreground">
+                      Total Mirrored:{" "}
+                      {formatDisplayCurrency(
+                        copyMirrorRules.reduce(
+                          (s, r) => s + r.preview.mirroredExposureUsd,
+                          0,
+                        ),
+                        displayCurrency,
+                        { compact: true },
+                      )}
+                    </span>
+                  </div>
+                </CardHeader>
+                <CardContent>
+                  <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
+                    {copyMirrorRules.map((rule) => (
+                      <div
+                        key={rule.id}
+                        className="flex items-center justify-between gap-2 rounded-lg border bg-background/70 px-3 py-2.5 text-xs"
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate font-semibold text-foreground">
+                            {rule.traderName}{" "}
+                            <span className="font-normal text-muted-foreground">
+                              · {rule.tenantName}
+                            </span>
+                          </p>
+                          <p className="mt-0.5 font-mono text-[11px] tabular-nums text-muted-foreground">
+                            {rule.lpTarget} · {rule.multiplier}x ·{" "}
+                            {formatDisplayCurrency(
+                              rule.preview.mirroredExposureUsd,
+                              displayCurrency,
+                              { compact: true },
+                            )}
+                          </p>
+                        </div>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant={rule.enabled ? "outline" : "secondary"}
+                          className="h-7 shrink-0 px-2 text-[11px] whitespace-nowrap"
+                          onClick={() =>
+                            updateCopyMirrorRule(rule.id, { enabled: !rule.enabled })
+                          }
+                        >
+                          {rule.enabled ? "Pause" : "Resume"}
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                </CardContent>
+              </Card>
 
               <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
                 <Card>

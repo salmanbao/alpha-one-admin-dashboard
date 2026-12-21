@@ -995,6 +995,7 @@ export function TerminalProChart({
                   strokeWidth="1"
                 />
                 <text
+                  suppressHydrationWarning
                   x={xOfLocalIdx(tk.idx)}
                   y={xAxisY + 12}
                   textAnchor="middle"

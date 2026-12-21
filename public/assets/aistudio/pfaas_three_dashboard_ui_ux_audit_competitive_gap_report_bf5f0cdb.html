@@ -1,0 +1,740 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PFaaS Three-Dashboard UI/UX Audit &amp; Competitive Gap Report</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Balanced / Utilitarian · UI/UX & Information Architecture Competitive Audit · Answer-first hero + 4-metric strip · 8 sections · Space Grotesk + IBM Plex Sans + IBM Plex Mono · Crisp White + Deep Royal Violet + Burnt Terracotta · 0px radius · 1 emphasis metric strip · 1 full-bleed UX-defect band · 2 inline SVG charts (UX maturity bars + IA consolidation blueprint) */
+
+:root {
+  --paper: #FFFFFF;
+  --band: #F5F3FF;
+  --ink: #0F172A;
+  --ink2: #334155;
+  --mute: #475569;
+  --hair: #CBD5E1;
+  --accent: #6D28D9;
+  --accent-text: #4C1D95;
+  --accent-2: #C2410C;
+  --accent-2-text: #9A3412;
+  --ok-text: #065F46;
+  --pad-x: clamp(24px, 10.4vw, 112px);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 16px;
+  line-height: 1.62;
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  margin: 0;
+  padding: 64px var(--pad-x) 88px;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+main {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  column-gap: 24px;
+}
+
+main > * { grid-column: 1 / -1; }
+
+h1, h2, h3 {
+  font-family: 'Space Grotesk', sans-serif;
+  color: var(--ink);
+  margin: 0;
+  text-wrap: pretty;
+}
+
+h1 {
+  font-size: clamp(34px, 4.2vw, 50px);
+  font-weight: 700;
+  line-height: 1.09;
+  letter-spacing: -0.028em;
+  max-width: 34ch;
+}
+
+h2 {
+  font-size: clamp(24px, 2.4vw, 32px);
+  font-weight: 700;
+  line-height: 1.18;
+  letter-spacing: -0.02em;
+  margin-bottom: 16px;
+}
+
+h3 {
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  margin-bottom: 10px;
+}
+
+p {
+  margin: 0 0 16px;
+  color: var(--ink2);
+  max-width: 68ch;
+}
+
+p strong { color: var(--ink); font-weight: 600; }
+
+a {
+  color: var(--accent-text);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+a:hover { color: var(--ink); }
+
+code {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 13px;
+  color: var(--accent-text);
+  background: #F5F3FF;
+  padding: 1px 5px;
+  border-radius: 3px;
+}
+
+.deck {
+  font-size: 18px;
+  line-height: 1.55;
+  color: var(--ink2);
+  max-width: 68ch;
+  margin-top: 18px;
+  margin-bottom: 0;
+}
+
+.sec-s {
+  margin-top: 64px;
+  padding-top: 32px;
+  border-top: 1px solid var(--hair);
+}
+
+.sec-first {
+  margin-top: 48px;
+  padding-top: 32px;
+  border-top: 2px solid var(--ink);
+}
+
+.metric-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 24px;
+  margin-top: 36px;
+  padding-top: 24px;
+  border-top: 1px solid var(--hair);
+}
+
+.metric-num {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: clamp(36px, 4vw, 48px);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  margin-bottom: 8px;
+}
+
+.metric-num.violet { color: var(--accent-text); }
+.metric-num.coral { color: var(--accent-2-text); }
+.metric-num.ink { color: var(--ink); }
+
+.metric-desc {
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--mute);
+  margin: 0;
+}
+
+.cols-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 28px 28px;
+  margin-top: 24px;
+}
+
+.col-item {
+  padding-top: 16px;
+  border-top: 2px solid var(--ink);
+}
+
+.col-item.subtle { border-top: 1px solid var(--hair); }
+
+.col-item p { font-size: 14.5px; margin-bottom: 10px; }
+
+ul.inv-list {
+  margin: 8px 0 0;
+  padding-left: 18px;
+}
+
+ul.inv-list li {
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--ink2);
+  margin-bottom: 7px;
+}
+
+ul.inv-list li strong { color: var(--ink); }
+
+/* Full-bleed band (max 1) */
+.full-band {
+  grid-column: 1 / -1;
+  margin-inline: calc(-1 * var(--pad-x));
+  padding: 48px var(--pad-x);
+  background: var(--band);
+  margin-top: 64px;
+  border-top: 1px solid #DDD6FE;
+  border-bottom: 1px solid #DDD6FE;
+}
+
+/* Open tables (max 3) */
+.table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  margin-top: 20px;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13.5px;
+  line-height: 1.46;
+  text-align: left;
+}
+
+thead th {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+  padding: 10px 10px 10px 0;
+  border-bottom: 2px solid var(--ink);
+  vertical-align: bottom;
+}
+
+tbody td {
+  padding: 11px 10px 11px 0;
+  border-bottom: 1px solid var(--hair);
+  color: var(--ink2);
+  vertical-align: top;
+}
+
+tbody td strong { color: var(--ink); }
+
+.st-good { color: var(--ok-text); font-weight: 600; white-space: nowrap; }
+.st-mid { color: var(--accent-text); font-weight: 600; white-space: nowrap; }
+.st-gap { color: var(--accent-2-text); font-weight: 600; white-space: nowrap; }
+
+figure {
+  margin: 32px 0 0;
+  padding: 0;
+}
+
+.fig-title {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--ink);
+  margin: 0 0 14px;
+}
+
+figcaption {
+  font-size: 13px;
+  color: var(--mute);
+  margin-top: 10px;
+  line-height: 1.45;
+}
+
+svg.chart {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+svg.chart .hover-grp { transition: opacity 0.15s ease; }
+svg.chart:hover .hover-grp { opacity: 0.45; }
+svg.chart .hover-grp:hover { opacity: 1; }
+
+blockquote.verdict {
+  margin: 44px 0 0;
+  padding: 0 0 0 24px;
+  border-left: 4px solid var(--accent);
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: clamp(21px, 2.3vw, 27px);
+  font-weight: 600;
+  line-height: 1.34;
+  color: var(--ink);
+  max-width: 50ch;
+}
+
+ol.sources {
+  margin: 16px 0 0;
+  padding-left: 22px;
+  max-width: 72ch;
+}
+
+ol.sources li {
+  font-size: 14px;
+  color: var(--ink2);
+  margin-bottom: 8px;
+}
+
+@media screen and (max-width: 900px) {
+  .metric-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cols-3 { grid-template-columns: 1fr; }
+}
+
+@media print {
+  @page { size: A4; margin: 12mm 8mm; background: var(--paper, #fff); }
+  :root { --pad-x: 4mm; }
+  html, body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { margin: 0 !important; padding: 0 var(--pad-x) !important; }
+  *:not(.img-wrap) { overflow: visible !important; }
+  * { white-space: normal !important; }
+  section, .sec, .sec-s { margin-top: 32px !important; }
+  table { display: table !important; width: 100% !important; max-width: 100% !important; table-layout: auto !important; border-collapse: collapse; font-size: 12px; }
+  thead { display: table-header-group; }
+  tfoot { display: table-row-group; }
+  th, td { overflow-wrap: break-word; padding: 6px 8px !important; }
+  img, svg { max-width: 100% !important; max-height: 185mm; height: auto; }
+  pre, code { white-space: pre-wrap !important; overflow-wrap: break-word; }
+  tr, li, dt, dd, img, svg, figure, blockquote, pre, article, section > div > div, section > div:has(> h2:last-child, > h3:last-child), .metric-strip, .cols-3 { break-inside: avoid; }
+  h1, h2, h3, h4, h5, h6, dt, :first-child:has(+ h2, + h3, + h4) { break-after: avoid; break-inside: avoid; }
+  p { orphans: 3; widows: 3; }
+  main > :last-child, section:last-child, ol:last-child, ul:last-child, li:last-child { margin-bottom: 0 !important; }
+}
+</style>
+</head>
+<body>
+<main>
+
+  <header>
+    <h1>All three dashboards have broad screen coverage, but suffer from navigation bloat, split-brain styling, and weak mobile and charting UX</h1>
+    <p class="deck">Pure UI/UX forensic audit of <code>apps/platform-admin</code> (141 views), <code>apps/prop-admin</code> (389 views), and <code>apps/trader</code> (111 routes) at commit <code>e4b85772</code> (December 21, 2026), benchmarked strictly on interface design, information architecture, and user experience against FPFX Tech, Axcera, Match-Trader, B2Prop, and Brokeree Prop Pulse.</p>
+
+    <div class="metric-strip">
+      <div>
+        <div class="metric-num coral">70 / 357</div>
+        <p class="metric-desc">Sidebar links in Trader (70) and Prop Admin (357)—roughly 6× the navigation density of FTMO, TopstepX, or Match-Trader</p>
+      </div>
+      <div>
+        <div class="metric-num coral">78</div>
+        <p class="metric-desc">Legacy Stitch files inside <code>apps/prop-admin</code> using Material icons and <code>bg-sfc</code> tokens—splitting visual identity from shadcn/Lucide</p>
+      </div>
+      <div>
+        <div class="metric-num violet">0 / 111</div>
+        <p class="metric-desc">Routes in <code>apps/trader</code> using an interactive financial chart library (<code>recharts</code> or <code>lightweight-charts</code>)</p>
+      </div>
+      <div>
+        <div class="metric-num ink">14</div>
+        <p class="metric-desc">Pure UI/UX gaps identified across navigation, design system, mobile ergonomics, RTL/i18n, charting, and missing commercial flows</p>
+      </div>
+    </div>
+  </header>
+
+  <section class="sec-first">
+    <h2>Complete UI feature inventory across all three dashboards (<code>e4b85772</code>)</h2>
+    <p>Before isolating what is missing, here is the verified screen-level footprint already built across all three applications in commit <code>e4b85772</code>—totaling <strong>641 wired views and routes</strong>.</p>
+
+    <div class="cols-3">
+      <div class="col-item">
+        <h3>Platform Super Admin (141 views)</h3>
+        <p><strong>Strengths:</strong> Clean shadcn/Lucide consistency (0 legacy Stitch drift), <code>Cmd+K</code> palette, 53 slide-over drawers, 115 dark/light theme files, 45 empty states.</p>
+        <ul class="inv-list">
+          <li><strong>Tenant &amp; Revenue UI:</strong> Tenant blueprints, onboarding/offboarding wizards, holding groups, resellers, deal desk, rev-share margin, dunning, vendor payables, sandbox.</li>
+          <li><strong>Fleet Risk &amp; Trust UI:</strong> Fraud consortium, systemic symbol radar, fleet VAMP reserves, jurisdiction matrix, KYB status, DSAR legal hold, release rings, status publisher.</li>
+          <li><strong>Multi-Asset Controls:</strong> Bridge cluster telemetry, broker sharding, exchange data metering, corporate actions feed, clearing/OPRA, crypto treasury &amp; KYT, terminal governance.</li>
+        </ul>
+      </div>
+
+      <div class="col-item">
+        <h3>Prop Firm Admin (389 views · 357 nav links)</h3>
+        <p><strong>Strengths:</strong> Deepest interaction coverage—70 skeleton loaders, 72 slide-over detail drawers (<code>useDetailOverlay</code>), 73 empty states, 226 ARIA/accessibility hooks.</p>
+        <ul class="inv-list">
+          <li><strong>Trading &amp; Fleet (28 pages):</strong> Traders table, account workspace, evaluation queue, provisioning, broker details, merge queue, inactivity sweeper, bulk fleet ops, 7-step Migration Center.</li>
+          <li><strong>Risk &amp; Payouts (57 pages):</strong> Breach monitors, pre-trade restrictions, consistency/news rules, exposure analytics, payout approval queues, enhanced withdrawals.</li>
+          <li><strong>CRM, Marketing &amp; Ops (100+ pages):</strong> 44 marketing screens, 18 challenge builder pages, VIP desk, abandoned checkouts, affiliates (9), KYC (6), contracts/tax vault, support (5), AI copilot, Battle Arena.</li>
+        </ul>
+      </div>
+
+      <div class="col-item">
+        <h3>Trader Portal (111 routes · 70 sidebar links)</h3>
+        <p><strong>Strengths:</strong> Broadest retail feature catalog—covers all four asset classes (FX/CFD, Futures, Equities/Options, Crypto) plus gamification and public proof.</p>
+        <ul class="inv-list">
+          <li><strong>Onboarding &amp; Commerce:</strong> Challenge comparison, checkout, promos, KYC status, funded agreement, CME data onboarding, migration claim, 2FA/recovery codes.</li>
+          <li><strong>Trading &amp; Asset Hubs:</strong> Web terminal, order ticket, market watch, trade replay, journal, calendar, Futures Hub &amp; Flatten Log, Equities Margin, Short Locates, Options Greeks, Corporate Actions, Crypto Funding/Risk/Wallets.</li>
+          <li><strong>Payouts &amp; Community:</strong> Objectives, scaling tracker, account merge, payout request/history, tax docs, outage claim, Battle Arena, leaderboard, loyalty, partner portal, <code>/trader-record/[handle]</code>.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec-s">
+    <h2>UI/UX benchmark against leading commercial PFaaS &amp; prop platforms</h2>
+    <p>When compared strictly on user experience against <a href="https://match-trader.com/" target="_blank" rel="noopener noreferrer">Match-Trader</a>, <a href="https://axcera.io/blog/axcera-april-release-smarter-tools-smoother-experience" target="_blank" rel="noopener noreferrer">Axcera</a>, <a href="https://www.fpfxtech.com/tech-kit" target="_blank" rel="noopener noreferrer">FPFX Tech</a>, <a href="https://www.businesswire.com/news/home/20240709010038/en/B2Broker-Announces-B2Prop-An-All-Inclusive-Solution-for-Launching-a-Prop-Trading-Firm" target="_blank" rel="noopener noreferrer">B2Broker B2Prop</a>, and <a href="https://brokeree.com/solutions/prop-pulse/" target="_blank" rel="noopener noreferrer">Brokeree Prop Pulse</a>, your dashboards win on screen breadth but lose on clarity, visual unity, charting interactivity, and mobile ergonomics.</p>
+
+    <figure>
+      <p class="fig-title">Command palette and dark mode lead the market, but IA simplicity, charting, mobile, and RTL trail severely</p>
+      <svg class="chart" viewBox="0 0 700 436" width="100%" role="img" aria-label="Horizontal bar chart scoring current UI/UX maturity across 8 pure interface dimensions against commercial PFaaS leaders">
+        <line x1="245" y1="24" x2="245" y2="394" stroke="#CBD5E1" stroke-width="1"/>
+        <line x1="335" y1="24" x2="335" y2="394" stroke="#E2E8F0" stroke-width="1" stroke-dasharray="3,3"/>
+        <line x1="425" y1="24" x2="425" y2="394" stroke="#E2E8F0" stroke-width="1" stroke-dasharray="3,3"/>
+        <line x1="515" y1="24" x2="515" y2="394" stroke="#E2E8F0" stroke-width="1" stroke-dasharray="3,3"/>
+        <line x1="605" y1="24" x2="605" y2="394" stroke="#CBD5E1" stroke-width="1"/>
+
+        <text x="245" y="16" font-family="IBM Plex Mono, monospace" font-size="13" fill="#475569" text-anchor="middle">0%</text>
+        <text x="335" y="16" font-family="IBM Plex Mono, monospace" font-size="13" fill="#475569" text-anchor="middle">25%</text>
+        <text x="425" y="16" font-family="IBM Plex Mono, monospace" font-size="13" fill="#475569" text-anchor="middle">50%</text>
+        <text x="515" y="16" font-family="IBM Plex Mono, monospace" font-size="13" fill="#475569" text-anchor="middle">75%</text>
+        <text x="605" y="16" font-family="IBM Plex Mono, monospace" font-size="13" fill="#475569" text-anchor="middle">100%</text>
+
+        <g class="hover-grp">
+          <title>Cmd+K, Keyboard &amp; Dark/Light Theme: 90% — Wired across all 3 apps with strong keyboard ergonomics.</title>
+          <text x="233" y="54" font-family="IBM Plex Sans, sans-serif" font-size="14" font-weight="500" fill="#0F172A" text-anchor="end">Cmd+K &amp; Dark/Light Theme</text>
+          <rect x="245" y="38" width="360" height="22" fill="#F1F5F9"/>
+          <rect x="245" y="38" width="324" height="22" fill="#065F46"/>
+          <text x="617" y="54" font-family="IBM Plex Mono, monospace" font-size="13" font-weight="600" fill="#065F46">90%</text>
+        </g>
+
+        <g class="hover-grp">
+          <title>Admin Slide-Over &amp; Micro-States: 75% — Strong in Prop Admin (70 skeletons, 72 drawers), weak in Trader (3 skeletons, 3 drawers).</title>
+          <text x="233" y="100" font-family="IBM Plex Sans, sans-serif" font-size="14" font-weight="500" fill="#0F172A" text-anchor="end">Drawers, Skeletons &amp; States</text>
+          <rect x="245" y="84" width="360" height="22" fill="#F1F5F9"/>
+          <rect x="245" y="84" width="270" height="22" fill="#6D28D9"/>
+          <text x="617" y="100" font-family="IBM Plex Mono, monospace" font-size="13" font-weight="600" fill="#4C1D95">75%</text>
+        </g>
+
+        <g class="hover-grp">
+          <title>Cross-App Design System Unity: 45% — 78 legacy Stitch files in Prop Admin use MsIcon/bg-sfc while Platform &amp; Trader use Lucide/shadcn.</title>
+          <text x="233" y="146" font-family="IBM Plex Sans, sans-serif" font-size="14" font-weight="500" fill="#0F172A" text-anchor="end">Design System Consistency</text>
+          <rect x="245" y="130" width="360" height="22" fill="#F1F5F9"/>
+          <rect x="245" y="130" width="162" height="22" fill="#6D28D9"/>
+          <text x="617" y="146" font-family="IBM Plex Mono, monospace" font-size="13" font-weight="600" fill="#4C1D95">45%</text>
+        </g>
+
+        <g class="hover-grp">
+          <title>Information Architecture &amp; Navigation Clarity: 30% — 70 Trader sidebar links and 357 Prop Admin links cause severe cognitive overload.</title>
+          <text x="233" y="192" font-family="IBM Plex Sans, sans-serif" font-size="14" font-weight="500" fill="#0F172A" text-anchor="end">IA &amp; Navigation Simplicity</text>
+          <rect x="245" y="176" width="360" height="22" fill="#F1F5F9"/>
+          <rect x="245" y="176" width="108" height="22" fill="#C2410C"/>
+          <text x="617" y="192" font-family="IBM Plex Mono, monospace" font-size="13" font-weight="600" fill="#9A3412">30%</text>
+        </g>
+
+        <g class="hover-grp">
+          <title>Mobile Trader &amp; Admin UX: 25% — Only 3 mobile drawer/bottom-nav files in Trader (111 routes); no mobile swipe-to-approve cards in Admin.</title>
+          <text x="233" y="238" font-family="IBM Plex Sans, sans-serif" font-size="14" font-weight="500" fill="#0F172A" text-anchor="end">Mobile Ergonomics (Trader/Admin)</text>
+          <rect x="245" y="222" width="360" height="22" fill="#F1F5F9"/>
+          <rect x="245" y="222" width="90" height="22" fill="#C2410C"/>
+          <text x="617" y="238" font-family="IBM Plex Mono, monospace" font-size="13" font-weight="600" fill="#9A3412">25%</text>
+        </g>
+
+        <g class="hover-grp">
+          <title>Interactive Financial Charting UX: 15% — 0 Recharts/TradingView files in Trader, 1 in Platform Admin, 5 in Prop Admin.</title>
+          <text x="233" y="284" font-family="IBM Plex Sans, sans-serif" font-size="14" font-weight="500" fill="#0F172A" text-anchor="end">Interactive Financial Charts</text>
+          <rect x="245" y="268" width="360" height="22" fill="#F1F5F9"/>
+          <rect x="245" y="268" width="54" height="22" fill="#C2410C"/>
+          <text x="617" y="284" font-family="IBM Plex Mono, monospace" font-size="13" font-weight="600" fill="#9A3412">15%</text>
+        </g>
+
+        <g class="hover-grp">
+          <title>Commercial Differentiator UIs: 10% — Missing Pending-Payout Lock banner, Copy-Mirror studio, Widget customizer, Prediction ticket, Hybrid toggle.</title>
+          <text x="233" y="330" font-family="IBM Plex Sans, sans-serif" font-size="14" font-weight="500" fill="#0F172A" text-anchor="end">Commercial Differentiator UIs</text>
+          <rect x="245" y="314" width="360" height="22" fill="#F1F5F9"/>
+          <rect x="245" y="314" width="36" height="22" fill="#C2410C"/>
+          <text x="617" y="330" font-family="IBM Plex Mono, monospace" font-size="13" font-weight="600" fill="#9A3412">10%</text>
+        </g>
+
+        <g class="hover-grp">
+          <title>Localization, Locale Switcher &amp; RTL Layout: 5% — 0 RTL/i18n files in Trader and Platform Admin; 2 incidental hits in Prop Admin.</title>
+          <text x="233" y="376" font-family="IBM Plex Sans, sans-serif" font-size="14" font-weight="500" fill="#0F172A" text-anchor="end">RTL &amp; Multi-Language UI</text>
+          <rect x="245" y="360" width="360" height="22" fill="#F1F5F9"/>
+          <rect x="245" y="360" width="18" height="22" fill="#C2410C"/>
+          <text x="617" y="376" font-family="IBM Plex Mono, monospace" font-size="13" font-weight="600" fill="#9A3412">5%</text>
+        </g>
+      </svg>
+      <figcaption>Pure UI/UX maturity scores (%) verified from static code audit of <code>apps/platform-admin</code>, <code>apps/prop-admin</code>, and <code>apps/trader</code> at commit <code>e4b85772</code>.</figcaption>
+    </figure>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>UI/UX Pillar</th>
+            <th>Your 3 Dashboards (<code>e4b85772</code>)</th>
+            <th>Commercial PFaaS Leaders (FPFX, Axcera, Match-Trader, B2Prop, Brokeree)</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Primary Navigation Density</strong></td>
+            <td class="st-gap">70 Trader / 357 Prop Admin links</td>
+            <td>8–12 top-level links in Trader portals; role-scoped collapsible hubs in Admin CRMs.</td>
+          </tr>
+          <tr>
+            <td><strong>Visual Design System Unity</strong></td>
+            <td class="st-gap">Split-brain (78 Stitch files)</td>
+            <td>Single unified icon pack, spacing scale, and button/table anatomy across every screen.</td>
+          </tr>
+          <tr>
+            <td><strong>Interactive Financial Charts</strong></td>
+            <td class="st-gap">0 Trader / 1 Platform / 5 Prop</td>
+            <td>Match-Trader embeds full interactive TradingView charts; competitors ship zoomable equity &amp; drawdown curves.</td>
+          </tr>
+          <tr>
+            <td><strong>Mobile Trader &amp; Admin UX</strong></td>
+            <td class="st-gap">3 mobile nav files in Trader</td>
+            <td>Persistent 4-tab mobile bottom nav for traders; Axcera ships fast mobile-optimized admin approval cards.</td>
+          </tr>
+          <tr>
+            <td><strong>Language &amp; RTL Mirroring</strong></td>
+            <td class="st-gap">0 Trader / 0 Platform Admin</td>
+            <td>FPFX Tech and Match-Trader offer topbar language switchers with full RTL Arabic layout mirroring.</td>
+          </tr>
+          <tr>
+            <td><strong>Pending-Payout Protection UX</strong></td>
+            <td class="st-gap">No visual lock or banner</td>
+            <td>Axcera displays an explicit protected-account lock state while a payout is in review so traders never breach accidentally.</td>
+          </tr>
+          <tr>
+            <td><strong>A-Book Copy-Mirroring Studio</strong></td>
+            <td class="st-gap">Missing UI (0 in Prop Admin)</td>
+            <td>B2Prop + B2Copy offers a visual trader-to-firm mirror workbench with lot-multiplier and risk-cap sliders.</td>
+          </tr>
+          <tr>
+            <td><strong>Embeddable Widget Customizer</strong></td>
+            <td class="st-gap">Missing UI (0 in Prop Admin)</td>
+            <td>Brokeree Prop Pulse ships a visual Ratings/Leaderboard widget builder with live preview and copy-embed snippet.</td>
+          </tr>
+          <tr>
+            <td><strong>Prediction Markets Ticket UI</strong></td>
+            <td class="st-gap">Missing UI (0 across all 3)</td>
+            <td>FPFX Tech and Axcera (Plaee SimTrader) added binary YES/NO probability tickets and event-resolution cards in 2026.</td>
+          </tr>
+          <tr>
+            <td><strong>Hybrid Live-Broker Mode UI</strong></td>
+            <td class="st-gap">Missing workspace toggle</td>
+            <td>Match-Trader and B2Core let traders toggle seamlessly between Evaluation, Funded, and Live Brokerage wallets.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="full-band">
+    <h2>Three structural UI/UX defects verified in commit <code>e4b85772</code></h2>
+    <p>Even before adding new commercial UI flows, three codebase-verified design defects directly degrade usability and perceived polish across the monorepo.</p>
+
+    <div class="cols-3">
+      <div class="col-item subtle">
+        <h3>1. Asset-Class Sidebar Pollution</h3>
+        <p><code>apps/trader/src/components/shell/sidebar.tsx</code> exposes <strong>70 links</strong> at once—showing <em>CME Data Onboarding</em>, <em>Futures Flatten Log</em>, <em>Short Locates</em>, <em>Options Greeks</em>, and <em>Crypto Wallets</em> simultaneously to a Forex trader. <strong>Fix:</strong> Filter the sidebar dynamically by the active account's asset class and collapse secondary utilities into account sub-tabs.</p>
+      </div>
+      <div class="col-item subtle">
+        <h3>2. Split-Brain Design System in Prop Admin</h3>
+        <p><strong>78 files</strong> in <code>apps/prop-admin</code> still render legacy Stitch primitives (<code>StitchPageHeader</code>, <code>StitchButton</code>, Material <code>MsIcon</code>, <code>bg-sfc-lowest</code>) alongside modern Lucide/shadcn screens—causing shifting button heights, icon weights, and surface colors on every click. <strong>Fix:</strong> Consolidate onto <code>@pfaas/ui</code> tokens and Lucide icons.</p>
+      </div>
+      <div class="col-item subtle">
+        <h3>3. Trader Portal Polish Asymmetry</h3>
+        <p>While Prop Admin has 70 skeleton loaders, 72 slide-over drawers, and 73 empty states, the customer-facing <code>apps/trader</code> (111 routes) has only <strong>3 skeleton loaders, 3 slide-over drawers, 4 breadcrumbs, and 9 empty states</strong>. Because traders judge firm credibility by portal polish, this asymmetry hurts conversion and retention.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec-s">
+    <h2>Complete catalog of 14 pure UI/UX gaps across all three dashboards</h2>
+    <p>Every item below is strictly an interface, navigation, visual-design, or user-experience gap—grouped by priority and mapped directly to the affected dashboard(s).</p>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Priority &amp; UI/UX Gap</th>
+            <th>Dashboard(s)</th>
+            <th>Verified Gap &amp; Recommended UI/UX Fix</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="st-gap">P0 · 1. Context-Adaptive Trader Sidebar (70 → 8 Links)</td>
+            <td>Trader</td>
+            <td>Sidebar lists 70 links across all 4 asset classes at once. Replace with 8 core items (Dashboard, Terminal, Accounts, Objectives, Payouts, Competitions, Journal, Support) and reveal Futures/Equities/Crypto tabs only when an account of that type is selected.</td>
+          </tr>
+          <tr>
+            <td class="st-gap">P0 · 2. Retire 78 Legacy Stitch Screens into Unified <code>@pfaas/ui</code></td>
+            <td>Prop Admin</td>
+            <td>78 files mix Material <code>MsIcon</code> and <code>bg-sfc</code> tokens with shadcn/Lucide. Migrate headers, buttons, modals, and tables to one shared <code>@pfaas/ui</code> token system for uniform visual rhythm.</td>
+          </tr>
+          <tr>
+            <td class="st-gap">P0 · 3. Interactive Financial Charts &amp; TradingView Order Overlay</td>
+            <td>Trader + Admins</td>
+            <td>0 interactive chart library files in Trader (1 in Platform Admin, 5 in Prop Admin). Add zoomable equity/drawdown curve charts with breach-threshold lines, candlestick charts with drag-to-adjust SL/TP overlays, and interactive hover crosshairs.</td>
+          </tr>
+          <tr>
+            <td class="st-gap">P0 · 4. Mobile-First Trader Bottom Bar &amp; Admin Approval Cards</td>
+            <td>Trader + Prop Admin</td>
+            <td>Only 3 mobile nav files in Trader. Add a fixed 4-tab mobile bottom bar (Home, Trade, Rules, Payouts) + swipeable account pill; convert Prop Admin payout/KYC queues into mobile-friendly swipe/tap approval cards.</td>
+          </tr>
+          <tr>
+            <td class="st-gap">P0 · 5. Topbar Language Switcher &amp; Full RTL Layout Mirroring</td>
+            <td>Trader + Prop Admin</td>
+            <td>0 RTL/locale switchers in Trader/Platform Admin. Add a topbar language + currency selector and convert physical Tailwind classes (<code>ml-</code>, <code>pr-</code>, <code>left-</code>) to logical properties (<code>ms-</code>, <code>pe-</code>, <code>start-</code>) for Arabic RTL.</td>
+          </tr>
+          <tr>
+            <td class="st-mid">P1 · 6. Role-Tailored Prop Admin Desk Switcher &amp; Hub Collapse</td>
+            <td>Prop Admin</td>
+            <td>357 sidebar nav links overwhelm single-role staff. Introduce a 5-persona workspace switcher (CEO, Risk, Finance, Support/KYC, Growth) and collapse the 44 marketing pages and 42 risk pages into tabbed workspace hubs.</td>
+          </tr>
+          <tr>
+            <td class="st-mid">P1 · 7. Pending-Payout Account Lock Banner &amp; Protected State UI</td>
+            <td>Trader + Prop Admin</td>
+            <td>Add a high-visibility amber lock banner, countdown badge, and disabled-order-ticket overlay in Trader Portal while a payout is under review (matching Axcera's payout safeguard UX), with a 1-click unlock toggle in Prop Admin.</td>
+          </tr>
+          <tr>
+            <td class="st-mid">P1 · 8. Persistent Live Account Switcher &amp; Drawdown Pill Header</td>
+            <td>Trader</td>
+            <td>Traders managing 3–10 challenges must navigate back to <code>/my-accounts</code>. Pin a persistent topbar Account Switcher showing live Equity, Daily DD bar, and Status badge on every route.</td>
+          </tr>
+          <tr>
+            <td class="st-mid">P1 · 9. Trader Portal Micro-States (Skeletons, Drawers, Empty States)</td>
+            <td>Trader</td>
+            <td>Upgrade 111 Trader routes from 3 skeletons / 3 drawers / 9 empty states to full parity with Prop Admin: contextual empty states with primary CTAs, slide-over trade/payout drawers, and breadcrumb trails on deep detail views.</td>
+          </tr>
+          <tr>
+            <td class="st-mid">P1 · 10. Interactive Checkout Rule Morphing &amp; Add-On Simulator</td>
+            <td>Trader</td>
+            <td>Upgrade <code>/checkout</code> and <code>/challenge-comparison</code> so toggling add-ons (90% split, no minimum days, bi-weekly payouts, swap-free) dynamically animates the summary rule card, effective drawdown math, and localized APM options (PIX/UPI/SEPA).</td>
+          </tr>
+          <tr>
+            <td class="st-mid">P1 · 11. Visual Embeddable Widget Customizer &amp; Live Previewer</td>
+            <td>Prop Admin</td>
+            <td>Build a no-code visual studio (matching Brokeree's Ratings Module) where firm marketers customize colors, fonts, and columns for embeddable Challenge Tables, Live Payout Tickers, and Leaderboards with live desktop/mobile preview.</td>
+          </tr>
+          <tr>
+            <td class="st-good">P2 · 12. A-Book Copy-Mirroring Studio UI</td>
+            <td>Prop Admin + Platform</td>
+            <td>Design a visual trader-to-LP mirror matrix with per-trader lot-multiplier sliders, copy/reverse-copy toggles, and side-by-side simulated vs. mirrored P&amp;L sparklines (matching B2Broker B2Copy UX).</td>
+          </tr>
+          <tr>
+            <td class="st-good">P2 · 13. Prediction Markets / Event-Contract Order Ticket UI</td>
+            <td>Trader + Prop Admin</td>
+            <td>Design a clean binary YES/NO probability card (\$0.01–\$0.99 slider), implied-odds payoff preview, and event-resolution countdown bar (matching FPFX Tech and Axcera's 2026 event-contract UX).</td>
+          </tr>
+          <tr>
+            <td class="st-good">P2 · 14. Hybrid Brokerage vs. Prop Workspace Toggle &amp; Platform IA</td>
+            <td>All 3 Dashboards</td>
+            <td>Add a clean <em>Prop Challenges / Live Brokerage</em> account-mode segmented toggle (matching Match-Trader and B2Core), and consolidate Platform Super Admin's 141 views into 6 collapsible top-level pillars with rich Recharts fleet visuals.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <figure>
+      <p class="fig-title">Consolidating navigation cuts Trader sidebar clutter by 88% and Prop Admin nav links by 80%</p>
+      <svg class="chart" viewBox="0 0 700 300" width="100%" role="img" aria-label="Before and after information architecture diagram showing sidebar consolidation across Trader, Prop Admin, and Platform Super Admin">
+        <!-- Left column: Current State -->
+        <text x="16" y="24" font-family="IBM Plex Mono, monospace" font-size="13" font-weight="600" fill="#9A3412">CURRENT IA (COMMIT e4b85772)</text>
+
+        <rect x="16" y="40" width="290" height="68" fill="#FFF7ED" stroke="#C2410C" stroke-width="1.5"/>
+        <text x="32" y="66" font-family="Space Grotesk, sans-serif" font-size="15" font-weight="700" fill="#0F172A">Trader Portal: 70 Sidebar Links</text>
+        <text x="32" y="88" font-family="IBM Plex Sans, sans-serif" font-size="13" fill="#475569">All 4 asset classes &amp; 111 routes exposed flat</text>
+
+        <rect x="16" y="124" width="290" height="68" fill="#FFF7ED" stroke="#C2410C" stroke-width="1.5"/>
+        <text x="32" y="150" font-family="Space Grotesk, sans-serif" font-size="15" font-weight="700" fill="#0F172A">Prop Admin: 357 Nav Links</text>
+        <text x="32" y="172" font-family="IBM Plex Sans, sans-serif" font-size="13" fill="#475569">27 modules · 78 Stitch UIs · 44 marketing pages</text>
+
+        <rect x="16" y="208" width="290" height="68" fill="#FFF7ED" stroke="#C2410C" stroke-width="1.5"/>
+        <text x="32" y="234" font-family="Space Grotesk, sans-serif" font-size="15" font-weight="700" fill="#0F172A">Platform Admin: 141 Views</text>
+        <text x="32" y="256" font-family="IBM Plex Sans, sans-serif" font-size="13" fill="#475569">662-line sidebar · 1 Recharts file · 6 skeletons</text>
+
+        <!-- Arrows -->
+        <line x1="306" y1="74" x2="378" y2="74" stroke="#6D28D9" stroke-width="2"/>
+        <polygon points="378,69 390,74 378,79" fill="#6D28D9"/>
+
+        <line x1="306" y1="158" x2="378" y2="158" stroke="#6D28D9" stroke-width="2"/>
+        <polygon points="378,153 390,158 378,163" fill="#6D28D9"/>
+
+        <line x1="306" y1="242" x2="378" y2="242" stroke="#6D28D9" stroke-width="2"/>
+        <polygon points="378,237 390,242 378,247" fill="#6D28D9"/>
+
+        <!-- Right column: Target State -->
+        <text x="394" y="24" font-family="IBM Plex Mono, monospace" font-size="13" font-weight="600" fill="#4C1D95">TARGET INDUSTRY-STANDARD IA</text>
+
+        <rect x="394" y="40" width="290" height="68" fill="#F5F3FF" stroke="#6D28D9" stroke-width="1.5"/>
+        <text x="410" y="66" font-family="Space Grotesk, sans-serif" font-size="15" font-weight="700" fill="#0F172A">Trader: 8 Links + 4-Tab Mobile Bar</text>
+        <text x="410" y="88" font-family="IBM Plex Sans, sans-serif" font-size="13" fill="#334155">Persistent Account Pill · Asset-adaptive tabs</text>
+
+        <rect x="394" y="124" width="290" height="68" fill="#F5F3FF" stroke="#6D28D9" stroke-width="1.5"/>
+        <text x="410" y="150" font-family="Space Grotesk, sans-serif" font-size="15" font-weight="700" fill="#0F172A">Prop Admin: 5 Role Desks · 6 Hubs</text>
+        <text x="410" y="172" font-family="IBM Plex Sans, sans-serif" font-size="13" fill="#334155">100% @pfaas/ui · Tabbed Risk &amp; Growth hubs</text>
+
+        <rect x="394" y="208" width="290" height="68" fill="#F5F3FF" stroke="#6D28D9" stroke-width="1.5"/>
+        <text x="410" y="234" font-family="Space Grotesk, sans-serif" font-size="15" font-weight="700" fill="#0F172A">Platform Admin: 6 Control Pillars</text>
+        <text x="410" y="256" font-family="IBM Plex Sans, sans-serif" font-size="13" fill="#334155">Fleet KPI charts · Unified drill-down drawers</text>
+      </svg>
+      <figcaption>Information architecture consolidation plan reducing top-level navigation friction while preserving all 641 deep operational capabilities inside contextual tabs and role workspaces.</figcaption>
+    </figure>
+  </section>
+
+  <section class="sec-s">
+    <h2>6-week UI/UX remediation roadmap</h2>
+    <p>Execute in three focused 2-week design and frontend sprints so every screen across all three apps feels like one cohesive, tier-1 financial product.</p>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Sprint</th>
+            <th>UI/UX Deliverables</th>
+            <th>Verification Metric</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Weeks 1–2</strong><br>IA &amp; Design Unity</td>
+            <td>Collapse Trader sidebar (70 → 8 archetype-adaptive links) + add persistent Account Switcher header; migrate top 30 high-traffic Stitch pages in Prop Admin to <code>@pfaas/ui</code>; introduce 5-persona Role Desk Switcher.</td>
+            <td>Zero mixed icon packs on core daily flows; 1-click account switching from any Trader route; 80%+ reduction in top-level nav noise.</td>
+          </tr>
+          <tr>
+            <td><strong>Weeks 3–4</strong><br>Charts, Mobile &amp; RTL</td>
+            <td>Integrate interactive equity/drawdown charts and TradingView-style order overlay in Trader + fleet Recharts in Platform Admin; ship 4-tab Trader mobile bottom bar &amp; mobile Admin approval cards; add Language/Currency switcher + logical CSS RTL support.</td>
+            <td>100% of core Trader/Admin views pass 390px mobile viewport &amp; Arabic <code>dir="rtl"</code> audit; interactive hover/zoom on all financial charts.</td>
+          </tr>
+          <tr>
+            <td><strong>Weeks 5–6</strong><br>Commercial UX Flows</td>
+            <td>Ship Pending-Payout Lock banner/overlay, Trader skeleton/drawer/empty-state parity pass, interactive Checkout Rule Simulator, Embeddable Widget Customizer, A-Book Copy-Mirroring Studio UI, and Prediction Market ticket UI.</td>
+            <td>Full UI/UX parity—and visual superiority—against FPFX Tech, Axcera, Match-Trader, B2Prop, and Brokeree Prop Pulse.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <blockquote class="verdict">You do not need more screens—you need ruthless navigation simplification, one unified design system across all 641 views, interactive financial charting, mobile ergonomics, and RTL localization.</blockquote>
+  </section>
+
+  <section class="sec-s">
+    <h2>Sources</h2>
+    <ol class="sources">
+      <li><a href="https://www.fpfxtech.com/tech-kit" target="_blank" rel="noopener noreferrer">FPFX Tech — Prop Trading Tech Kit</a> (multi-lingual trader dashboards, unified checkout-to-payout UX, contests).</li>
+      <li><a href="https://proptechpal.com/blogs/fpfx-tech-review-tech-kit-vs-propaccount" target="_blank" rel="noopener noreferrer">Prop Tech Pal — FPFX Tech Review</a> (Dec 2026: multi-asset and prediction-market UI expansion).</li>
+      <li><a href="https://axcera.io/blog/axcera-april-release-smarter-tools-smoother-experience" target="_blank" rel="noopener noreferrer">Axcera Release Notes</a> (pending-payout account lock safeguards, mobile admin dashboard responsiveness, consolidated trader profiles).</li>
+      <li><a href="https://match-trader.com/" target="_blank" rel="noopener noreferrer">Match-Trader Platform Overview</a> (built-in TradingView charting, unified Hybrid Forex + Prop portal UX, mobile-first web app).</li>
+      <li><a href="https://www.businesswire.com/news/home/20240709010038/en/B2Broker-Announces-B2Prop-An-All-Inclusive-Solution-for-Launching-a-Prop-Trading-Firm" target="_blank" rel="noopener noreferrer">B2Broker B2Prop + B2Copy Overview</a> (B2Core hybrid brokerage/prop UI and funded strategy copy-mirroring).</li>
+      <li><a href="https://fxnewsgroup.com/forex-news/platforms/brokeree-releases-a-major-update-for-its-prop-pulse-solution/" target="_blank" rel="noopener noreferrer">Brokeree Prop Pulse Update</a> (embeddable Ratings Module chart/leaderboard widgets and evaluation step UI).</li>
+    </ol>
+  </section>
+
+</main>
+</body>
+</html>

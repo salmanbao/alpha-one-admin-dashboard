@@ -5,7 +5,7 @@
  * Registered into the platform module registry at app boot.
  */
 
-import { CandlestickChart, LineChart, Users, CreditCard, Activity, Archive, ShoppingCart, Server, RefreshCw, ClipboardCheck, History, GitMerge, Clock, Layers, FileDown, Plus, KeyRound, SlidersHorizontal, PauseCircle, GitBranch, ShieldCheck, Monitor } from "lucide-react";
+import { CandlestickChart, LineChart, Users, CreditCard, Activity, Archive, ShoppingCart, Server, RefreshCw, ClipboardCheck, History, GitMerge, Clock, Layers, FileDown, Plus, KeyRound, SlidersHorizontal, PauseCircle, GitBranch, ShieldCheck, Monitor, Copy, Zap } from "lucide-react";
 import type { FrontendModule, NavigationItem, RouteDefinition, WidgetDefinition } from "@/lib/platform/types";
 // Eager-load the evaluation store at boot so the sidebar "Evaluation
 // Queue" count badge (PRD §4.6.2 pending_evaluations) is seeded before
@@ -45,6 +45,7 @@ const navigation: NavigationItem[] = [
 
       // ───────── Operations (M13 — bulk ops + trading server connections) ─────────
       { id: "trading.terminal-control", label: "Web Terminal Control", href: "trading-terminal-control", icon: Monitor, permission: "account.write", group: "Operations" },
+      { id: "trading.copy-mirroring", label: "A-Book Copy-Mirroring", href: "copy-mirroring", icon: Copy, permission: "account.write", group: "Operations" },
       { id: "trading.bulk-operations", label: "Bulk Operations", href: "bulk-account-operations", icon: Users, permission: "account.write", group: "Operations" },
       { id: "trading.server-catalog", label: "Server Catalog", href: "server-catalog", icon: Server, permission: "account.read", group: "Operations" },
       { id: "trading.bridge-sync-log", label: "Bridge Sync Log", href: "bridge-sync-log", icon: RefreshCw, permission: "account.read", group: "Operations" },
@@ -58,6 +59,7 @@ const navigation: NavigationItem[] = [
       // ───────── Market Archetype Desks ─────────
       { id: "trading.bridge-symbol-mapping", label: "Bridge Symbol Mapping", href: "bridge-symbol-mapping", icon: GitBranch, permission: "account.write", group: "Market Archetype Desks" },
       { id: "trading.locate-desk", label: "HTB Short Locate Desk", href: "locate-desk", icon: ShieldCheck, permission: "account.write", group: "Market Archetype Desks" },
+      { id: "trading.prediction-markets-desk", label: "Prediction Markets Desk", href: "prediction-markets-desk", icon: Zap, permission: "account.write", group: "Market Archetype Desks" },
     ],
   },
 ];
@@ -99,6 +101,8 @@ const routes: RouteDefinition[] = [
   { path: "bridge-symbol-mapping", viewId: "bridge-symbol-mapping", label: "Multi-Bridge Symbol Mapping", permission: "account.write", module: "trading" },
   { path: "locate-desk", viewId: "locate-desk", label: "HTB Short Locate Desk", permission: "account.write", module: "trading" },
   { path: "trading-terminal-control", viewId: "trading-terminal-control", label: "Web Trading Terminal Control", permission: "account.write", module: "trading" },
+  { path: "copy-mirroring", viewId: "copy-mirroring", label: "A-Book Copy-Mirroring Studio", permission: "account.write", module: "trading" },
+  { path: "prediction-markets-desk", viewId: "prediction-markets-desk", label: "Prediction Markets Desk", permission: "account.write", module: "trading" },
 ];
 
 const widgets: WidgetDefinition[] = [

@@ -8,6 +8,7 @@ import {
   BarChart3,
   Bell,
   BookOpen,
+  Briefcase,
   Calculator,
   Calendar,
   CalendarClock,
@@ -49,6 +50,7 @@ import {
   Users,
   Wallet,
   X,
+  Zap,
 } from "lucide-react";
 import {
   ARCHETYPE_SHORT_LABELS,
@@ -58,6 +60,7 @@ import {
 import { cn } from "@/lib/utils";
 import { useTenantArchetype } from "@/lib/use-tenant-archetype";
 import { useTerminalGovernance } from "@/lib/use-terminal-governance";
+import { useUiPreferences } from "@/lib/use-ui-preferences";
 import {
   DEFAULT_EXPANDED_NAV_GROUPS,
   filterTraderNavGroups,
@@ -76,6 +79,17 @@ export interface NavGroup {
   label: string;
   items: NavItem[];
 }
+
+const CORE_TRADER_HREFS = new Set<string>([
+  "/dashboard",
+  "/web-terminal",
+  "/prediction-markets",
+  "/my-accounts",
+  "/objectives",
+  "/performance-analytics",
+  "/payout-request",
+  "/marketplace",
+]);
 
 export const NAV_GROUPS: NavGroup[] = [
   {
@@ -96,6 +110,7 @@ export const NAV_GROUPS: NavGroup[] = [
     label: "Trading & Analytics",
     items: [
       { href: "/web-terminal", label: "Web Terminal", icon: CandlestickChart, keywords: ["trade", "copier", "chart", "order"] },
+      { href: "/prediction-markets", label: "Prediction Markets", icon: Zap, keywords: ["event", "contracts", "binary", "yes", "no", "kalshi", "polymarket"] },
       { href: "/futures-hub", label: "Futures Prop Hub", icon: Activity, keywords: ["futures", "cme", "rithmic", "tradovate", "eod", "activation"], archetype: "futures" },
       { href: "/exchange-data-onboarding", label: "CME Data Onboarding", icon: Database, keywords: ["cme", "rithmic", "tradovate", "non-pro", "market data"], archetype: "futures" },
       { href: "/futures-flatten-log", label: "Futures Flatten & EOD", icon: Clock, keywords: ["flatten", "16:59", "eod", "intraday trailing"], archetype: "futures" },
@@ -203,9 +218,11 @@ export function SidebarContent({
   onNavigate?: () => void;
 }) {
   const [filterQuery, setFilterQuery] = useState("");
+  const [sidebarMode, setSidebarMode] = useState<"core" | "all">("core");
   const [toggledGroups, setToggledGroups] = useState<Record<string, boolean>>({});
   const { config: archetypeConfig } = useTenantArchetype();
   const { policy: terminalPolicy } = useTerminalGovernance();
+  const { prefs: uiPrefs, update: updateUiPrefs } = useUiPreferences();
 
   const effectiveArchetypes = useMemo(
     () => getEffectiveTraderArchetypes(archetypeConfig),
@@ -225,20 +242,40 @@ export function SidebarContent({
     })).filter((group) => group.items.length > 0);
   }, [effectiveArchetypes, terminalPolicy.terminalEnabled]);
 
-  const activeGroupLabel = useMemo(
-    () => resolveActiveNavGroupLabel(pathname, entitledGroups),
-    [pathname, entitledGroups],
-  );
-
-  const visibleGroups = useMemo(
-    () => filterTraderNavGroups(entitledGroups, filterQuery),
-    [entitledGroups, filterQuery],
+  const totalEntitledCount = useMemo(
+    () => entitledGroups.reduce((sum, g) => sum + g.items.length, 0),
+    [entitledGroups],
   );
 
   const isFiltering = filterQuery.trim().length > 0;
 
+  const scopedGroups = useMemo<NavGroup[]>(() => {
+    if (sidebarMode === "all" || isFiltering) return entitledGroups;
+    return entitledGroups
+      .map((group) => ({
+        ...group,
+        items: group.items.filter(
+          (item) =>
+            CORE_TRADER_HREFS.has(item.href) ||
+            pathname === item.href ||
+            (item.href !== "/dashboard" && pathname.startsWith(`${item.href}/`)),
+        ),
+      }))
+      .filter((group) => group.items.length > 0);
+  }, [entitledGroups, isFiltering, pathname, sidebarMode]);
+
+  const activeGroupLabel = useMemo(
+    () => resolveActiveNavGroupLabel(pathname, scopedGroups),
+    [pathname, scopedGroups],
+  );
+
+  const visibleGroups = useMemo(
+    () => filterTraderNavGroups(scopedGroups, filterQuery),
+    [scopedGroups, filterQuery],
+  );
+
   const isGroupOpen = (label: string) => {
-    if (collapsed || isFiltering) return true;
+    if (collapsed || isFiltering || sidebarMode === "core") return true;
     if (label in toggledGroups) return toggledGroups[label];
     return DEFAULT_EXPANDED_NAV_GROUPS.includes(label) || activeGroupLabel === label;
   };
@@ -262,7 +299,7 @@ export function SidebarContent({
               Apex Markets
             </div>
             <div className="truncate text-[11px] text-muted-foreground">
-              Trader Workspace
+              {uiPrefs.workspaceMode === "live_brokerage" ? "Live Brokerage Desk" : "Prop Trader Workspace"}
             </div>
           </div>
         ) : null}
@@ -270,10 +307,78 @@ export function SidebarContent({
 
       {!collapsed ? (
         <div className="shrink-0 space-y-2 border-b border-sidebar-border/70 px-3 py-2.5">
+          {/* Hybrid Prop vs Live Brokerage Workspace Switcher */}
+          <div
+            data-testid="trader-workspace-mode-toggle"
+            className="grid grid-cols-2 rounded-md border border-sidebar-border bg-muted/40 p-0.5 text-[11px]"
+            role="group"
+            aria-label="Workspace mode"
+          >
+            <button
+              type="button"
+              onClick={() => updateUiPrefs({ workspaceMode: "prop_challenges" })}
+              className={cn(
+                "flex items-center justify-center gap-1 rounded py-1 font-medium whitespace-nowrap transition-colors",
+                uiPrefs.workspaceMode === "prop_challenges"
+                  ? "bg-background text-foreground shadow-xs"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              <Target className="h-3 w-3 shrink-0" />
+              <span>Prop Desk</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => updateUiPrefs({ workspaceMode: "live_brokerage" })}
+              className={cn(
+                "flex items-center justify-center gap-1 rounded py-1 font-medium whitespace-nowrap transition-colors",
+                uiPrefs.workspaceMode === "live_brokerage"
+                  ? "bg-background text-foreground shadow-xs"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              <Briefcase className="h-3 w-3 shrink-0" />
+              <span>Brokerage</span>
+            </button>
+          </div>
+
+          {/* Context-Adaptive Core (8) vs All Tools Switcher */}
+          <div
+            data-testid="trader-sidebar-mode-toggle"
+            className="grid grid-cols-2 rounded-md border border-sidebar-border bg-muted/30 p-0.5 text-[11px]"
+            role="group"
+            aria-label="Navigation density"
+          >
+            <button
+              type="button"
+              onClick={() => setSidebarMode("core")}
+              className={cn(
+                "rounded py-1 font-medium whitespace-nowrap transition-colors",
+                sidebarMode === "core"
+                  ? "bg-primary text-primary-foreground shadow-xs"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              Core (8)
+            </button>
+            <button
+              type="button"
+              onClick={() => setSidebarMode("all")}
+              className={cn(
+                "rounded py-1 font-medium whitespace-nowrap transition-colors tabular-nums",
+                sidebarMode === "all"
+                  ? "bg-primary text-primary-foreground shadow-xs"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              All ({totalEntitledCount})
+            </button>
+          </div>
+
           <div className="relative">
             <Search
               aria-hidden="true"
-              className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground"
+              className="pointer-events-none absolute start-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground"
             />
             <input
               type="search"
@@ -281,14 +386,14 @@ export function SidebarContent({
               onChange={(e) => setFilterQuery(e.target.value)}
               placeholder="Filter menu…"
               aria-label="Filter navigation menu"
-              className="h-8 w-full rounded-md border border-sidebar-border bg-background/80 pl-8 pr-7 text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+              className="h-8 w-full rounded-md border border-sidebar-border bg-background/80 ps-8 pe-7 text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
             />
             {isFiltering ? (
               <button
                 type="button"
                 onClick={() => setFilterQuery("")}
                 aria-label="Clear menu filter"
-                className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:text-foreground"
+                className="absolute end-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:text-foreground"
               >
                 <X className="h-3 w-3" />
               </button>
@@ -325,7 +430,7 @@ export function SidebarContent({
                     type="button"
                     aria-expanded={open}
                     onClick={() => toggleGroup(group.label)}
-                    className="flex w-full items-center justify-between rounded-md px-2.5 py-1.5 text-left text-[11px] font-semibold tracking-tight text-muted-foreground transition-colors hover:bg-sidebar-accent/60 hover:text-foreground"
+                    className="flex w-full items-center justify-between rounded-md px-2.5 py-1.5 text-start text-[11px] font-semibold tracking-tight text-muted-foreground transition-colors hover:bg-sidebar-accent/60 hover:text-foreground"
                   >
                     <span className="truncate">{group.label}</span>
                     <ChevronDown

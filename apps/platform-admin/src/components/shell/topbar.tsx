@@ -10,12 +10,21 @@
  * help resources, and demo operator switcher).
  */
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useRouter as useNextRouter } from "next/navigation";
 import {
   DEMO_SCENARIOS,
+  UI_CURRENCY_ORDER,
+  UI_CURRENCY_SPECS,
+  UI_LOCALE_ORDER,
+  UI_LOCALE_SPECS,
   buildDemoScenarioUrl,
   consumeDemoScenarioFromUrl,
+  getLocaleDirection,
+  getUiPreferencesVersion,
+  readUiPreferences,
+  subscribeUiPreferences,
+  updateUiPreferences,
   type DemoScenarioSpec,
 } from "@pfaas/platform-core";
 import {
@@ -30,6 +39,7 @@ import {
   Command as CommandIcon,
   Compass,
   Copy,
+  Globe,
   Info,
   Keyboard,
   LifeBuoy,
@@ -123,6 +133,17 @@ export function Topbar() {
   const approvals = useApprovalRequests();
   const [notifOpen, setNotifOpen] = useState(false);
   const [notifCategory, setNotifCategory] = useState<NotificationCategory>("all");
+
+  const uiPrefsVersion = useSyncExternalStore(
+    subscribeUiPreferences,
+    getUiPreferencesVersion,
+    () => 0,
+  );
+  const uiPrefs = useMemo(() => {
+    void uiPrefsVersion;
+    return readUiPreferences();
+  }, [uiPrefsVersion]);
+  const uiDir = getLocaleDirection(uiPrefs.locale);
 
   const unread = notifications.filter((n) => !n.read).length;
   const unreadByCategory = {
@@ -566,6 +587,90 @@ export function Topbar() {
             </DropdownMenuContent>
           </DropdownMenu>
 
+          {/* Language (EN/AR/ES/FR + RTL) & Reporting Currency Switcher */}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                data-readonly-allow
+                data-testid="platform-locale-currency-trigger"
+                className="h-8 gap-1.5 border-border/70 bg-card/60 px-2 text-xs font-medium whitespace-nowrap text-muted-foreground shadow-none hover:bg-card hover:text-foreground"
+                aria-label="Language and reporting currency"
+              >
+                <Globe className="h-3.5 w-3.5" />
+                <span className="font-mono text-[11px]">
+                  {UI_LOCALE_SPECS[uiPrefs.locale].shortTag} · {uiPrefs.currency}
+                </span>
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-56" data-readonly-allow>
+              <DropdownMenuLabel className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                Language &amp; Layout Direction
+              </DropdownMenuLabel>
+              {UI_LOCALE_ORDER.map((code) => {
+                const spec = UI_LOCALE_SPECS[code];
+                const selected = uiPrefs.locale === code;
+                return (
+                  <DropdownMenuItem
+                    key={code}
+                    onClick={() => {
+                      updateUiPreferences({ locale: code });
+                      toast({
+                        title: `Platform language: ${spec.label}`,
+                        description:
+                          spec.dir === "rtl"
+                            ? "RTL layout mirroring enabled across all consoles."
+                            : "Standard LTR console layout active.",
+                      });
+                    }}
+                    className="justify-between text-xs"
+                  >
+                    <span>
+                      {spec.nativeLabel}{" "}
+                      <span className="text-muted-foreground">({spec.shortTag})</span>
+                    </span>
+                    <span className="flex items-center gap-1.5">
+                      {spec.dir === "rtl" ? (
+                        <span className="rounded bg-primary/10 px-1 py-0.5 font-mono text-[9px] font-semibold text-primary">
+                          RTL
+                        </span>
+                      ) : null}
+                      {selected ? <Check className="h-3.5 w-3.5 text-primary" /> : null}
+                    </span>
+                  </DropdownMenuItem>
+                );
+              })}
+              <DropdownMenuSeparator />
+              <DropdownMenuLabel className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                Reporting Currency
+              </DropdownMenuLabel>
+              {UI_CURRENCY_ORDER.map((code) => {
+                const spec = UI_CURRENCY_SPECS[code];
+                const selected = uiPrefs.currency === code;
+                return (
+                  <DropdownMenuItem
+                    key={code}
+                    onClick={() => {
+                      updateUiPreferences({ currency: code });
+                      toast({
+                        title: `Reporting currency: ${spec.code}`,
+                        description: `Fleet metrics formatted in ${spec.label}.`,
+                      });
+                    }}
+                    className="justify-between text-xs"
+                  >
+                    <span>
+                      {spec.code} · <span className="text-muted-foreground">{spec.label}</span>
+                    </span>
+                    {selected ? <Check className="h-3.5 w-3.5 text-primary" /> : null}
+                  </DropdownMenuItem>
+                );
+              })}
+            </DropdownMenuContent>
+          </DropdownMenu>
+
           <Sheet open={notifOpen} onOpenChange={setNotifOpen}>
             <SheetTrigger asChild>
               <Button
@@ -579,14 +684,14 @@ export function Topbar() {
               >
                 <Bell className="h-4 w-4" />
                 {unread > 0 ? (
-                  <span className="absolute right-1 top-1 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-primary px-1 text-[9px] font-semibold leading-none text-primary-foreground">
+                  <span className="absolute end-1 top-1 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-primary px-1 text-[9px] font-semibold leading-none text-primary-foreground">
                     {unread}
                   </span>
                 ) : null}
               </Button>
             </SheetTrigger>
             <SheetContent
-              side="right"
+              side={uiDir === "rtl" ? "left" : "right"}
               className="flex w-full flex-col p-0 sm:max-w-md"
               data-readonly-allow
             >

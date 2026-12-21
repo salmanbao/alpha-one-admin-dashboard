@@ -26,9 +26,22 @@ import {
   XCircle,
 } from "lucide-react";
 import {
+  Area,
+  CartesianGrid,
+  ComposedChart,
+  Line,
+  ReferenceLine,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
+import {
   ARCHETYPE_FEATURE_CATALOG,
   ARCHETYPE_SHORT_LABELS,
+  formatDisplayCurrency,
   getEffectiveTraderArchetypes,
+  type UiCurrency,
 } from "@pfaas/platform-core";
 import {
   computeDrawdownHeadroom,
@@ -55,6 +68,13 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
+import {
   Table,
   TableBody,
   TableCell,
@@ -66,6 +86,7 @@ import { useToast } from "@/hooks/use-toast";
 import { formatCountLabel } from "@/components/shell/header-helpers";
 import { buildDashboardNextStepSummary } from "@/lib/trader-flow-helpers";
 import { useTenantArchetype } from "@/lib/use-tenant-archetype";
+import { useUiPreferences } from "@/lib/use-ui-preferences";
 import {
   ECONOMIC_CALENDAR_EVENTS,
   MARKET_WATCH_QUOTES,
@@ -76,6 +97,7 @@ import {
   promoteEvaluationAccount,
   simulateMarketTick,
   useTraderStore,
+  type ClosedTrade,
   type EconomicCalendarItem,
 } from "@/lib/trader-store";
 import {
@@ -109,34 +131,36 @@ function DualEquityCurveChart({
   dailyFloor,
   maxFloor,
   profitTargetEquity,
+  currency,
 }: {
   data: Array<{ day: string; equity: number; balance: number }>;
   startingBalance: number;
   dailyFloor: number;
   maxFloor: number;
   profitTargetEquity?: number;
+  currency: UiCurrency;
 }) {
-  const [hoverIdx, setHoverIdx] = useState<number | null>(null);
+  const [range, setRange] = useState<"ALL" | "5D" | "3D">("ALL");
 
-  if (data.length === 0) {
+  const slicedData = useMemo(() => {
+    if (range === "5D") return data.slice(-5);
+    if (range === "3D") return data.slice(-3);
+    return data;
+  }, [data, range]);
+
+  if (slicedData.length === 0) {
     return (
-      <div className="flex h-[260px] items-center justify-center text-xs text-muted-foreground">
-        No equity points recorded yet.
+      <div className="flex h-[260px] flex-col items-center justify-center gap-2 text-xs text-muted-foreground">
+        <span>No equity points recorded yet.</span>
+        <Button variant="outline" size="sm" asChild>
+          <Link href="/web-terminal">Place First Trade</Link>
+        </Button>
       </div>
     );
   }
 
-  const width = 760;
-  const height = 260;
-  const padL = 68;
-  const padR = 18;
-  const padT = 18;
-  const padB = 30;
-  const plotW = width - padL - padR;
-  const plotH = height - padT - padB;
-
   const allValues = [
-    ...data.flatMap((d) => [d.equity, d.balance]),
+    ...slicedData.flatMap((d) => [d.equity, d.balance]),
     startingBalance,
     dailyFloor,
     maxFloor,
@@ -145,192 +169,150 @@ function DualEquityCurveChart({
   const rawMin = Math.min(...allValues);
   const rawMax = Math.max(...allValues);
   const span = Math.max(250, rawMax - rawMin);
-  const minY = rawMin - span * 0.08;
-  const maxY = rawMax + span * 0.08;
-
-  const xOf = (i: number) =>
-    data.length === 1 ? padL + plotW / 2 : padL + (i / (data.length - 1)) * plotW;
-  const yOf = (val: number) => padT + ((maxY - val) / (maxY - minY)) * plotH;
-
-  const equityPath = data
-    .map((pt, i) => `${i === 0 ? "M" : "L"}${xOf(i).toFixed(1)},${yOf(pt.equity).toFixed(1)}`)
-    .join(" ");
-  const balancePath = data
-    .map((pt, i) => `${i === 0 ? "M" : "L"}${xOf(i).toFixed(1)},${yOf(pt.balance).toFixed(1)}`)
-    .join(" ");
-  const areaPath = `${equityPath} L${xOf(data.length - 1).toFixed(1)},${(padT + plotH).toFixed(1)} L${xOf(0).toFixed(1)},${(padT + plotH).toFixed(1)} Z`;
-
-  const yTicks = [0, 0.25, 0.5, 0.75, 1].map((t) => minY + t * (maxY - minY));
-  const activePoint = hoverIdx !== null ? data[hoverIdx] : data[data.length - 1];
+  const domainMin = Math.floor(rawMin - span * 0.08);
+  const domainMax = Math.ceil(rawMax + span * 0.08);
+  const latestPoint = slicedData[slicedData.length - 1];
 
   return (
-    <div className="space-y-2.5">
+    <div data-testid="equity-curve-recharts" className="space-y-2.5">
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
         <div className="flex flex-wrap items-center gap-3">
           <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
             <span className="h-2.5 w-2.5 rounded-full bg-emerald-600" />
-            Equity: <span className="font-mono tabular-nums">{formatUsd(activePoint.equity)}</span>
+            Equity:{" "}
+            <span className="font-mono tabular-nums">
+              {formatDisplayCurrency(latestPoint.equity, currency)}
+            </span>
           </span>
           <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
             <span className="h-0.5 w-3 bg-sky-500" />
-            Balance: <span className="font-mono tabular-nums">{formatUsd(activePoint.balance)}</span>
-          </span>
-          <span className="text-muted-foreground">
-            ({activePoint.day})
+            Balance:{" "}
+            <span className="font-mono tabular-nums">
+              {formatDisplayCurrency(latestPoint.balance, currency)}
+            </span>
           </span>
         </div>
-        <div className="flex flex-wrap items-center gap-3 text-[11px] text-muted-foreground">
-          <span className="inline-flex items-center gap-1">
-            <span className="h-0.5 w-3 border-t border-dashed border-muted-foreground" />
-            Start
-          </span>
-          <span className="inline-flex items-center gap-1 text-amber-600 dark:text-amber-400">
-            <span className="h-0.5 w-3 border-t border-dashed border-amber-500" />
-            Daily Floor
-          </span>
-          <span className="inline-flex items-center gap-1 text-destructive">
-            <span className="h-0.5 w-3 border-t border-dashed border-destructive" />
-            Max loss floor
-          </span>
-          {profitTargetEquity ? (
-            <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
-              <span className="h-0.5 w-3 border-t border-dashed border-emerald-600" />
-              Target
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="hidden flex-wrap items-center gap-2.5 text-[11px] text-muted-foreground sm:flex">
+            <span className="inline-flex items-center gap-1 text-amber-600 dark:text-amber-400">
+              <span className="h-0.5 w-2.5 border-t border-dashed border-amber-500" />
+              Daily Floor
             </span>
-          ) : null}
+            <span className="inline-flex items-center gap-1 text-destructive">
+              <span className="h-0.5 w-2.5 border-t border-dashed border-destructive" />
+              Max Floor
+            </span>
+            {profitTargetEquity ? (
+              <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
+                <span className="h-0.5 w-2.5 border-t border-dashed border-emerald-600" />
+                Target
+              </span>
+            ) : null}
+          </div>
+          <div
+            className="inline-flex rounded-md border border-border bg-muted/40 p-0.5 text-[11px]"
+            role="group"
+            aria-label="Chart range"
+          >
+            {(["ALL", "5D", "3D"] as const).map((r) => (
+              <button
+                key={r}
+                type="button"
+                onClick={() => setRange(r)}
+                className={`rounded px-2 py-0.5 font-mono font-medium transition-colors ${
+                  range === r
+                    ? "bg-background text-foreground shadow-xs"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {r}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
-      <svg
-        viewBox={`0 0 ${width} ${height}`}
-        className="h-[250px] w-full overflow-visible"
-        role="img"
-        aria-label="Equity versus balance trajectory with drawdown and target reference lines"
-        onMouseLeave={() => setHoverIdx(null)}
-      >
-        <defs>
-          <linearGradient id="dashEqArea" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#10b981" stopOpacity="0.22" />
-            <stop offset="100%" stopColor="#10b981" stopOpacity="0.01" />
-          </linearGradient>
-        </defs>
-
-        {yTicks.map((tick, idx) => {
-          const y = yOf(tick);
-          return (
-            <g key={idx}>
-              <line x1={padL} x2={width - padR} y1={y} y2={y} stroke="var(--border)" strokeDasharray="2 3" />
-              <text
-                x={padL - 8}
-                y={y + 3.5}
-                textAnchor="end"
-                className="fill-muted-foreground text-[11px] font-mono"
-              >
-                ${Math.round(tick).toLocaleString()}
-              </text>
-            </g>
-          );
-        })}
-
-        {/* Reference lines */}
-        <line
-          x1={padL}
-          x2={width - padR}
-          y1={yOf(startingBalance)}
-          y2={yOf(startingBalance)}
-          stroke="var(--muted-foreground)"
-          strokeDasharray="4 4"
-          strokeOpacity="0.65"
-        />
-        <line
-          x1={padL}
-          x2={width - padR}
-          y1={yOf(dailyFloor)}
-          y2={yOf(dailyFloor)}
-          stroke="#f59e0b"
-          strokeDasharray="4 4"
-          strokeWidth="1.25"
-        />
-        <line
-          x1={padL}
-          x2={width - padR}
-          y1={yOf(maxFloor)}
-          y2={yOf(maxFloor)}
-          stroke="#ef4444"
-          strokeDasharray="4 4"
-          strokeWidth="1.25"
-        />
-        {profitTargetEquity ? (
-          <line
-            x1={padL}
-            x2={width - padR}
-            y1={yOf(profitTargetEquity)}
-            y2={yOf(profitTargetEquity)}
-            stroke="#10b981"
-            strokeDasharray="5 4"
-            strokeWidth="1.35"
-          />
-        ) : null}
-
-        <path d={areaPath} fill="url(#dashEqArea)" />
-        <path d={balancePath} fill="none" stroke="#0ea5e9" strokeWidth="1.75" strokeDasharray="5 3" />
-        <path d={equityPath} fill="none" stroke="#10b981" strokeWidth="2.25" />
-
-        {data.map((pt, i) => {
-          const cx = xOf(i);
-          const cyEq = yOf(pt.equity);
-          const cyBal = yOf(pt.balance);
-          const showLabel =
-            data.length <= 8 || i === 0 || i === data.length - 1 || i % Math.ceil(data.length / 6) === 0;
-          const isHovered = hoverIdx === i;
-          return (
-            <g key={`${pt.day}-${i}`}>
-              {showLabel ? (
-                <text
-                  x={cx}
-                  y={height - 8}
-                  textAnchor="middle"
-                  className="fill-muted-foreground text-[11px]"
-                >
-                  {pt.day}
-                </text>
-              ) : null}
-              {isHovered ? (
-                <line
-                  x1={cx}
-                  x2={cx}
-                  y1={padT}
-                  y2={padT + plotH}
-                  stroke="var(--muted-foreground)"
-                  strokeDasharray="2 2"
-                  strokeOpacity="0.6"
-                />
-              ) : null}
-              <circle
-                cx={cx}
-                cy={cyBal}
-                r={isHovered ? 4 : 2}
-                fill="#0ea5e9"
-              />
-              <circle
-                cx={cx}
-                cy={cyEq}
-                r={isHovered ? 4.5 : 2.5}
-                fill="#10b981"
-              />
-              <rect
-                x={cx - Math.max(12, plotW / Math.max(2, data.length) / 2)}
-                y={padT}
-                width={Math.max(24, plotW / Math.max(1, data.length))}
-                height={plotH}
-                fill="transparent"
-                className="cursor-crosshair"
-                onMouseEnter={() => setHoverIdx(i)}
-              />
-            </g>
-          );
-        })}
-      </svg>
+      <div className="h-[260px] w-full">
+        <ResponsiveContainer width="100%" height="100%">
+          <ComposedChart data={slicedData} margin={{ top: 10, right: 12, left: 4, bottom: 4 }}>
+            <defs>
+              <linearGradient id="dashEqRechartsFill" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="5%" stopColor="#10b981" stopOpacity={0.24} />
+                <stop offset="95%" stopColor="#10b981" stopOpacity={0.01} />
+              </linearGradient>
+            </defs>
+            <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
+            <XAxis
+              dataKey="day"
+              tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
+              tickLine={false}
+              axisLine={false}
+            />
+            <YAxis
+              domain={[domainMin, domainMax]}
+              tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
+              tickLine={false}
+              axisLine={false}
+              width={74}
+              tickFormatter={(val: number) =>
+                formatDisplayCurrency(val, currency, { compact: true })
+              }
+            />
+            <Tooltip
+              content={({ active: isActive, payload, label }) => {
+                if (!isActive || !payload || payload.length === 0) return null;
+                const eq = Number(payload.find((p) => p.dataKey === "equity")?.value ?? 0);
+                const bal = Number(payload.find((p) => p.dataKey === "balance")?.value ?? 0);
+                return (
+                  <div className="rounded-lg border border-border bg-popover px-3 py-2 text-xs shadow-md">
+                    <div className="mb-1 font-semibold text-foreground">{label}</div>
+                    <div className="flex items-center justify-between gap-4">
+                      <span className="text-muted-foreground">Equity</span>
+                      <span className="font-mono font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">
+                        {formatDisplayCurrency(eq, currency)}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-4">
+                      <span className="text-muted-foreground">Balance</span>
+                      <span className="font-mono font-semibold tabular-nums text-sky-600 dark:text-sky-400">
+                        {formatDisplayCurrency(bal, currency)}
+                      </span>
+                    </div>
+                  </div>
+                );
+              }}
+            />
+            <ReferenceLine
+              y={startingBalance}
+              stroke="var(--muted-foreground)"
+              strokeDasharray="4 4"
+              strokeOpacity={0.65}
+            />
+            <ReferenceLine y={dailyFloor} stroke="#f59e0b" strokeDasharray="4 4" />
+            <ReferenceLine y={maxFloor} stroke="#ef4444" strokeDasharray="4 4" />
+            {profitTargetEquity ? (
+              <ReferenceLine y={profitTargetEquity} stroke="#10b981" strokeDasharray="5 4" />
+            ) : null}
+            <Area
+              type="monotone"
+              dataKey="equity"
+              stroke="#10b981"
+              strokeWidth={2.25}
+              fill="url(#dashEqRechartsFill)"
+              activeDot={{ r: 5, fill: "#10b981" }}
+            />
+            <Line
+              type="monotone"
+              dataKey="balance"
+              stroke="#0ea5e9"
+              strokeWidth={1.75}
+              strokeDasharray="5 3"
+              dot={{ r: 2.5, fill: "#0ea5e9" }}
+              activeDot={{ r: 4, fill: "#0ea5e9" }}
+            />
+          </ComposedChart>
+        </ResponsiveContainer>
+      </div>
     </div>
   );
 }
@@ -339,6 +321,8 @@ export function DashboardPage() {
   const store = useTraderStore();
   const router = useRouter();
   const { toast } = useToast();
+  const { prefs: uiPrefs, dir: localeDir } = useUiPreferences();
+  const [inspectedTrade, setInspectedTrade] = useState<ClosedTrade | null>(null);
   const active = getActiveAccount(store);
 
   const headroom = computeDrawdownHeadroom({
@@ -934,6 +918,7 @@ export function DashboardPage() {
               dailyFloor={headroom.dailyFloorEquity}
               maxFloor={headroom.maxFloorEquity}
               profitTargetEquity={profitTargetEquity}
+              currency={uiPrefs.currency}
             />
           </CardContent>
         </Card>
@@ -1538,9 +1523,23 @@ export function DashboardPage() {
           </div>
 
           {recentFiveTrades.length === 0 ? (
-            <p className="py-4 text-center text-xs text-muted-foreground">
-              No closed trades recorded on {active.id} yet.
-            </p>
+            <div className="flex flex-col items-center justify-center gap-2.5 rounded-lg border border-dashed border-border py-8 text-center">
+              <CandlestickChart className="h-6 w-6 text-muted-foreground/60" />
+              <div className="space-y-0.5">
+                <p className="text-sm font-medium text-foreground">
+                  No closed trades on {active.id} yet
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  Execute your first setup on the Web Terminal to unlock consistency scoring and R-multiple analytics.
+                </p>
+              </div>
+              <Button size="sm" asChild>
+                <Link href="/web-terminal">
+                  <CandlestickChart className="me-1.5 h-3.5 w-3.5" />
+                  Open Web Terminal
+                </Link>
+              </Button>
+            </div>
           ) : (
             <div className="overflow-x-auto">
               <Table>
@@ -1551,20 +1550,20 @@ export function DashboardPage() {
                     <TableHead>Side</TableHead>
                     <TableHead>Setup</TableHead>
                     <TableHead>Closed (UTC)</TableHead>
-                    <TableHead className="text-right">R-Mult</TableHead>
-                    <TableHead className="text-right">Net P&amp;L</TableHead>
+                    <TableHead className="text-end">R-Mult</TableHead>
+                    <TableHead className="text-end">Net P&amp;L</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {recentFiveTrades.map((tr) => (
-                    <TableRow key={tr.id}>
-                      <TableCell className="font-mono text-xs">
-                        <Link
-                          href={`/trade-detail?id=${tr.id}`}
-                          className="text-primary hover:underline"
-                        >
-                          {tr.id}
-                        </Link>
+                    <TableRow
+                      key={tr.id}
+                      data-testid={`closed-trade-row-${tr.id}`}
+                      onClick={() => setInspectedTrade(tr)}
+                      className="cursor-pointer transition-colors hover:bg-muted/50"
+                    >
+                      <TableCell className="font-mono text-xs font-medium text-primary">
+                        {tr.id}
                       </TableCell>
                       <TableCell className="font-mono font-semibold">{tr.symbol}</TableCell>
                       <TableCell className="text-xs font-semibold">
@@ -1583,7 +1582,7 @@ export function DashboardPage() {
                         {tr.closedAt}
                       </TableCell>
                       <TableCell
-                        className={`text-right font-mono text-xs tabular-nums ${
+                        className={`text-end font-mono text-xs tabular-nums ${
                           (tr.rMultiple ?? 0) >= 0
                             ? "text-emerald-600 dark:text-emerald-400"
                             : "text-destructive"
@@ -1593,13 +1592,13 @@ export function DashboardPage() {
                         {(tr.rMultiple ?? 0).toFixed(2)}R
                       </TableCell>
                       <TableCell
-                        className={`text-right font-mono font-semibold tabular-nums ${
+                        className={`text-end font-mono font-semibold tabular-nums ${
                           tr.netPnl >= 0
                             ? "text-emerald-600 dark:text-emerald-400"
                             : "text-destructive"
                         }`}
                       >
-                        {formatUsd(tr.netPnl, true)}
+                        {formatDisplayCurrency(tr.netPnl, uiPrefs.currency, { signed: true })}
                       </TableCell>
                     </TableRow>
                   ))}
@@ -1609,6 +1608,100 @@ export function DashboardPage() {
           )}
         </CardContent>
       </Card>
+
+      {/* Slide-Over Trade Inspection Sheet Drawer */}
+      <Sheet
+        open={Boolean(inspectedTrade)}
+        onOpenChange={(open) => {
+          if (!open) setInspectedTrade(null);
+        }}
+      >
+        <SheetContent
+          data-testid="trade-inspector-sheet"
+          side={localeDir === "rtl" ? "left" : "right"}
+          className="flex w-full flex-col gap-5 sm:max-w-md"
+        >
+          {inspectedTrade ? (
+            <>
+              <SheetHeader className="border-b border-border/70 pb-4">
+                <div className="flex items-center gap-2">
+                  <Badge
+                    variant={inspectedTrade.side === "BUY" ? "secondary" : "destructive"}
+                    className="font-mono text-[11px]"
+                  >
+                    {inspectedTrade.side}
+                  </Badge>
+                  <SheetTitle className="font-mono text-lg">
+                    {inspectedTrade.symbol} · {inspectedTrade.id}
+                  </SheetTitle>
+                </div>
+                <SheetDescription>
+                  Closed {inspectedTrade.closedAt} · Setup: {inspectedTrade.setupTag}
+                </SheetDescription>
+              </SheetHeader>
+
+              <div className="grid grid-cols-2 gap-3 text-xs">
+                <div className="rounded-lg border border-border/80 bg-card p-3">
+                  <div className="text-muted-foreground">Net P&amp;L</div>
+                  <div
+                    className={`mt-0.5 font-mono text-base font-bold tabular-nums ${
+                      inspectedTrade.netPnl >= 0
+                        ? "text-emerald-600 dark:text-emerald-400"
+                        : "text-destructive"
+                    }`}
+                  >
+                    {formatDisplayCurrency(inspectedTrade.netPnl, uiPrefs.currency, { signed: true })}
+                  </div>
+                </div>
+                <div className="rounded-lg border border-border/80 bg-card p-3">
+                  <div className="text-muted-foreground">R-Multiple</div>
+                  <div className="mt-0.5 font-mono text-base font-bold tabular-nums text-foreground">
+                    {(inspectedTrade.rMultiple ?? 0) >= 0 ? "+" : ""}
+                    {(inspectedTrade.rMultiple ?? 0).toFixed(2)}R
+                  </div>
+                </div>
+                <div className="rounded-lg border border-border/80 bg-muted/30 p-3">
+                  <div className="text-muted-foreground">Entry Price</div>
+                  <div className="mt-0.5 font-mono font-semibold tabular-nums">
+                    {inspectedTrade.entryPrice}
+                  </div>
+                </div>
+                <div className="rounded-lg border border-border/80 bg-muted/30 p-3">
+                  <div className="text-muted-foreground">Exit Price</div>
+                  <div className="mt-0.5 font-mono font-semibold tabular-nums">
+                    {inspectedTrade.exitPrice}
+                  </div>
+                </div>
+                <div className="rounded-lg border border-border/80 bg-muted/30 p-3">
+                  <div className="text-muted-foreground">Position Size</div>
+                  <div className="mt-0.5 font-mono font-semibold tabular-nums">
+                    {inspectedTrade.lots.toFixed(2)} {archetypeConfig.terminology.sizeUnit}
+                  </div>
+                </div>
+                <div className="rounded-lg border border-border/80 bg-muted/30 p-3">
+                  <div className="text-muted-foreground">Account</div>
+                  <div className="mt-0.5 font-mono font-semibold">{inspectedTrade.accountId}</div>
+                </div>
+              </div>
+
+              <div className="mt-auto flex flex-col gap-2 border-t border-border/70 pt-4 sm:flex-row">
+                <Button size="sm" className="flex-1" asChild>
+                  <Link href={`/trade-detail?id=${inspectedTrade.id}`}>
+                    Full Execution Audit
+                    <ArrowUpRight className="ms-1.5 h-3.5 w-3.5" />
+                  </Link>
+                </Button>
+                <Button size="sm" variant="outline" className="flex-1" asChild>
+                  <Link href="/trading-journal">
+                    <BookOpen className="me-1.5 h-3.5 w-3.5" />
+                    Log to Journal
+                  </Link>
+                </Button>
+              </div>
+            </>
+          ) : null}
+        </SheetContent>
+      </Sheet>
     </div>
   );
 }

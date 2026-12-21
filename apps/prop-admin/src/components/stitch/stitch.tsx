@@ -27,51 +27,244 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
-import { Check, ChevronDown, Info, X } from "lucide-react";
+import {
+  Activity,
+  AlertCircle,
+  AlertTriangle,
+  ArrowDown,
+  ArrowLeft,
+  ArrowRight,
+  ArrowUp,
+  ArrowUpRight,
+  Award,
+  Ban,
+  Banknote,
+  BarChart3,
+  Bell,
+  BookOpen,
+  Briefcase,
+  Building2,
+  Calendar,
+  Check,
+  CheckCircle2,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  Code2,
+  Copy,
+  CreditCard,
+  Database,
+  DollarSign,
+  Download,
+  Edit3,
+  ExternalLink,
+  Eye,
+  FileCheck2,
+  FileText,
+  Filter,
+  Flag,
+  Folder,
+  Globe,
+  HelpCircle,
+  History,
+  Info,
+  KeyRound,
+  Layers,
+  LayoutDashboard,
+  LineChart,
+  Link2,
+  Lock,
+  Mail,
+  Megaphone,
+  MessageSquare,
+  Monitor,
+  Pause,
+  Percent,
+  Play,
+  Plus,
+  RefreshCw,
+  Search,
+  Send,
+  Server,
+  Settings,
+  Shield,
+  ShieldAlert,
+  ShieldCheck,
+  SlidersHorizontal,
+  Sparkles,
+  Star,
+  Tag,
+  Target,
+  Terminal,
+  Trash2,
+  TrendingDown,
+  TrendingUp,
+  Unlock,
+  Upload,
+  User,
+  UserCheck,
+  Users,
+  Wallet,
+  Webhook,
+  X,
+  XCircle,
+  Zap,
+  type LucideIcon,
+} from "lucide-react";
 
 /* ──────────────────────────────────────────────────────────────── */
-/* Icons — Material Symbols via ligature (matches stitch HTML)      */
+/* Icons — Unified Lucide mapper (replaces legacy Material Symbols) */
 /* ──────────────────────────────────────────────────────────────── */
 
-declare global {
-  interface Window {
-    MaterialSymbolsLoaded?: boolean;
-  }
-}
+const STITCH_ICON_MAP: Record<string, LucideIcon> = {
+  account_balance: Building2,
+  account_balance_wallet: Wallet,
+  account_circle: User,
+  add: Plus,
+  add_circle: Plus,
+  analytics: BarChart3,
+  api: Code2,
+  arrow_back: ArrowLeft,
+  arrow_downward: ArrowDown,
+  arrow_forward: ArrowRight,
+  arrow_right_alt: ArrowRight,
+  arrow_upward: ArrowUp,
+  assessment: BarChart3,
+  assignment: FileText,
+  attach_money: DollarSign,
+  auto_awesome: Sparkles,
+  bar_chart: BarChart3,
+  block: Ban,
+  bolt: Zap,
+  bookmark: Tag,
+  business: Building2,
+  calendar_month: Calendar,
+  calendar_today: Calendar,
+  campaign: Megaphone,
+  cancel: XCircle,
+  candlestick_chart: LineChart,
+  check: Check,
+  check_circle: CheckCircle2,
+  chevron_left: ChevronLeft,
+  chevron_right: ChevronRight,
+  close: X,
+  code: Code2,
+  compare_arrows: RefreshCw,
+  content_copy: Copy,
+  credit_card: CreditCard,
+  dashboard: LayoutDashboard,
+  database: Database,
+  delete: Trash2,
+  description: FileText,
+  devices: Monitor,
+  dns: Server,
+  download: Download,
+  edit: Edit3,
+  email: Mail,
+  error: AlertCircle,
+  expand_more: ChevronDown,
+  fact_check: FileCheck2,
+  filter_list: Filter,
+  flag: Flag,
+  folder: Folder,
+  gavel: ShieldAlert,
+  globe: Globe,
+  group: Users,
+  groups: Users,
+  help: HelpCircle,
+  history: History,
+  hub: Webhook,
+  info: Info,
+  insights: LineChart,
+  key: KeyRound,
+  language: Globe,
+  layers: Layers,
+  leaderboard: Award,
+  link: Link2,
+  list_alt: FileText,
+  lock: Lock,
+  lock_open: Unlock,
+  mail: Mail,
+  manage_accounts: UserCheck,
+  monitoring: Activity,
+  notifications: Bell,
+  open_in_new: ExternalLink,
+  paid: Banknote,
+  pause: Pause,
+  payments: Banknote,
+  pending: Clock,
+  percent: Percent,
+  person: User,
+  play_arrow: Play,
+  public: Globe,
+  query_stats: LineChart,
+  receipt_long: FileText,
+  refresh: RefreshCw,
+  report: AlertTriangle,
+  rule: SlidersHorizontal,
+  schedule: Clock,
+  search: Search,
+  security: Shield,
+  send: Send,
+  settings: Settings,
+  shield: Shield,
+  show_chart: LineChart,
+  speed: Activity,
+  star: Star,
+  storage: Database,
+  support_agent: MessageSquare,
+  swap_horiz: RefreshCw,
+  sync: RefreshCw,
+  target: Target,
+  terminal: Terminal,
+  timeline: Activity,
+  trending_down: TrendingDown,
+  trending_up: TrendingUp,
+  tune: SlidersHorizontal,
+  upload: Upload,
+  verified: ShieldCheck,
+  verified_user: ShieldCheck,
+  visibility: Eye,
+  vpn_key: KeyRound,
+  wallet: Wallet,
+  warning: AlertTriangle,
+  webhook: Webhook,
+  work: Briefcase,
+  workspace_premium: Award,
+};
 
-/** Material Symbols ligature icon. Renders the named glyph. */
+/** Unified icon wrapper — maps legacy Material Symbol names to crisp Lucide icons. */
 export function MsIcon({
   name,
   className,
-  fill = false,
-  weight,
 }: {
   name: string;
   className?: string;
   fill?: boolean;
   weight?: 100 | 200 | 300 | 400 | 500 | 600 | 700;
 }) {
+  const Icon = STITCH_ICON_MAP[name.toLowerCase().trim()] ?? Layers;
+  const sizeClass = className?.includes("text-[28px]")
+    ? "h-6 w-6"
+    : className?.includes("text-[20px]")
+      ? "h-4.5 w-4.5"
+      : className?.includes("text-[13px]")
+        ? "h-3.5 w-3.5"
+        : "h-4 w-4";
   return (
-    <span
+    <Icon
       aria-hidden="true"
-      className={cn(
-        "ms-icon select-none leading-none",
-        className,
-      )}
-      style={{
-        fontVariationSettings: `'FILL' ${fill ? 1 : 0}${weight ? `, 'wght' ${weight}` : ""}`,
-      }}
-    >
-      {name}
-    </span>
+      className={cn("inline-block shrink-0", sizeClass, className)}
+    />
   );
 }
 
 /* ──────────────────────────────────────────────────────────────── */
-/* Surfaces                                                          */
+/* Surfaces — Unified with shadcn semantic design tokens             */
 /* ──────────────────────────────────────────────────────────────── */
 
-/** Stitch card — white elevated surface with warm shadow. */
+/** Stitch card — unified shadcn card surface with crisp border and depth. */
 export function StitchCard({
   className,
   children,
@@ -82,8 +275,8 @@ export function StitchCard({
   return (
     <As
       className={cn(
-        "rounded-xl bg-sfc-lowest p-5 shadow-sm",
-        interactive && "transition-all hover:shadow-md cursor-pointer",
+        "rounded-xl border border-border/80 bg-card p-5 text-card-foreground shadow-sm",
+        interactive && "cursor-pointer transition-all hover:border-primary/30 hover:shadow-md",
         className,
       )}
       {...rest}
@@ -109,16 +302,16 @@ export function StitchCardHeader({
 }) {
   return (
     <div className={cn("flex items-start justify-between gap-3 pb-4", className)}>
-      <div className="flex items-center gap-2.5 min-w-0">
+      <div className="flex min-w-0 items-center gap-2.5">
         {icon ? (
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-tp/10 text-tp">
-            <MsIcon name={icon} className="text-[20px]" />
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+            <MsIcon name={icon} className="h-4 w-4" />
           </span>
         ) : null}
-        <div className="min-w-0">
-          <h2 className="font-serif text-base font-bold tracking-tight text-ink truncate">{title}</h2>
+        <div className="min-w-0 text-start">
+          <h2 className="truncate text-base font-semibold tracking-tight text-foreground">{title}</h2>
           {description ? (
-            <p className="mt-0.5 text-xs text-ink-variant leading-snug">{description}</p>
+            <p className="mt-0.5 text-xs leading-snug text-muted-foreground">{description}</p>
           ) : null}
         </div>
       </div>
@@ -127,7 +320,7 @@ export function StitchCardHeader({
   );
 }
 
-/** Page header block — stitch icon tile + serif display title + subtitle. */
+/** Page header block — unified icon tile + crisp title + subtitle. */
 export function StitchPageHeader({
   icon,
   title,
@@ -144,28 +337,28 @@ export function StitchPageHeader({
   className?: string;
 }) {
   return (
-    <section className={cn("flex flex-col lg:flex-row lg:items-center justify-between gap-5", className)}>
-      <div className="flex items-start gap-4 min-w-0">
-        <div className="mt-0.5 flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-tp/10 text-tp shadow-sm">
-          <MsIcon name={icon} className="text-[28px]" />
+    <section className={cn("flex flex-col justify-between gap-5 lg:flex-row lg:items-center", className)}>
+      <div className="flex min-w-0 items-start gap-4">
+        <div className="mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-primary/15 bg-primary/10 text-primary">
+          <MsIcon name={icon} className="h-5 w-5" />
         </div>
-        <div className="min-w-0">
+        <div className="min-w-0 text-start">
           <div className="flex flex-wrap items-center gap-3">
-            <h1 className="font-serif text-2xl md:text-3xl font-semibold tracking-tight text-ink">
+            <h1 className="text-2xl font-semibold tracking-tight text-foreground md:text-3xl">
               {title}
             </h1>
             {chip}
           </div>
-          {subtitle ? <p className="mt-1 text-sm text-ink-variant">{subtitle}</p> : null}
+          {subtitle ? <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p> : null}
         </div>
       </div>
-      {actions ? <div className="flex flex-wrap items-center gap-3">{actions}</div> : null}
+      {actions ? <div className="flex flex-wrap items-center gap-2.5">{actions}</div> : null}
     </section>
   );
 }
 
 /* ──────────────────────────────────────────────────────────────── */
-/* KPI metric card — stitch pattern (label + delta pill + value)     */
+/* KPI metric card — unified shadcn semantic tokens + tabular-nums   */
 /* ──────────────────────────────────────────────────────────────── */
 
 export function StitchKpi({
@@ -193,52 +386,51 @@ export function StitchKpi({
 }) {
   const deltaTone =
     tone === "positive" || delta?.startsWith("+")
-      ? "bg-tp-fixed text-tp-fixed-variant"
+      ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
       : delta?.startsWith("-") || tone === "negative"
-        ? "bg-terr-container text-terr"
+        ? "bg-rose-500/15 text-rose-700 dark:text-rose-300"
         : tone === "warning"
-          ? "bg-tt-fixed text-tt-fixed-variant"
+          ? "bg-amber-500/15 text-amber-800 dark:text-amber-300"
           : tone === "info"
-            ? "bg-tsc-container text-tsc"
-            : "bg-sfc-high text-ink-variant";
+            ? "bg-sky-500/15 text-sky-700 dark:text-sky-300"
+            : "bg-muted text-muted-foreground";
   const Comp: React.ElementType = href ? "a" : onClick ? "button" : "div";
   return (
     <Comp
       href={href}
       onClick={onClick}
       className={cn(
-        "group flex flex-col justify-between rounded-xl bg-sfc-lowest p-5 shadow-sm transition-all",
-        (href || onClick) && "cursor-pointer hover:shadow-md",
+        "group flex flex-col justify-between rounded-xl border border-border/80 bg-card p-5 text-start shadow-sm transition-all",
+        (href || onClick) && "cursor-pointer hover:border-primary/30 hover:shadow-md",
         className,
       )}
       {...(onClick && Comp === "button" ? { type: "button" } : {})}
     >
-      <div className="flex items-center justify-between pb-3">
-        <span className="text-xs font-bold uppercase tracking-wider text-ink-variant">{label}</span>
+      <div className="flex items-center justify-between gap-2 pb-3">
+        <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+          {label}
+        </span>
         {delta || icon ? (
           <span
             className={cn(
-              "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold",
+              "inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-semibold tabular-nums",
               deltaTone,
             )}
           >
-            {icon ? <MsIcon name={icon} className="text-[13px]" /> : null}
+            {icon ? <MsIcon name={icon} className="h-3 w-3" /> : null}
             {delta}
           </span>
         ) : null}
       </div>
       <div>
-        <div className="font-serif text-2xl lg:text-3xl font-bold tracking-tight text-ink group-hover:text-tp transition-colors">
+        <div className="text-2xl font-bold tracking-tight tabular-nums text-foreground transition-colors group-hover:text-primary lg:text-3xl">
           {value}
         </div>
         {hint ? (
-          <div className="mt-3 flex items-center justify-between gap-2 text-xs text-ink-variant">
+          <div className="mt-2.5 flex items-center justify-between gap-2 text-xs text-muted-foreground">
             <span className="truncate">{hint}</span>
             {href || onClick ? (
-              <MsIcon
-                name="arrow_right_alt"
-                className="shrink-0 text-[16px] text-tp opacity-0 transition-all group-hover:translate-x-1 group-hover:opacity-100"
-              />
+              <ArrowRight className="h-3.5 w-3.5 shrink-0 text-primary opacity-0 transition-all group-hover:translate-x-0.5 group-hover:opacity-100 rtl:rotate-180" />
             ) : null}
           </div>
         ) : null}
@@ -265,14 +457,19 @@ export function StitchStat({
   className?: string;
 }) {
   return (
-    <div className={cn("flex flex-col justify-between rounded-xl bg-sfc-lowest p-4 shadow-sm", className)}>
-      <div className="mb-2 flex items-center justify-between text-tsc">
-        <span className="text-[10px] font-bold uppercase tracking-wider">{label}</span>
-        {icon ? <MsIcon name={icon} className="text-[16px] text-tt" /> : null}
+    <div
+      className={cn(
+        "flex flex-col justify-between rounded-xl border border-border/80 bg-card p-4 text-start shadow-sm",
+        className,
+      )}
+    >
+      <div className="mb-2 flex items-center justify-between text-muted-foreground">
+        <span className="text-[10px] font-semibold uppercase tracking-wider">{label}</span>
+        {icon ? <MsIcon name={icon} className="h-4 w-4 text-primary/80" /> : null}
       </div>
       <div>
-        <p className={cn("font-serif text-sm font-bold text-ink", valueClass)}>{value}</p>
-        {foot ? <p className="mt-2 text-[10px] font-semibold text-tp">{foot}</p> : null}
+        <p className={cn("text-sm font-bold tabular-nums text-foreground", valueClass)}>{value}</p>
+        {foot ? <p className="mt-1.5 text-[11px] font-medium text-primary">{foot}</p> : null}
       </div>
     </div>
   );

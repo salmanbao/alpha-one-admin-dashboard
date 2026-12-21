@@ -142,7 +142,7 @@ function readOpenGroupsForRole(roleId: string, fallback: string[]): Set<string> 
 }
 
 function readScopeModeForRole(roleId: string): SidebarScopeMode {
-  const defaultMode: SidebarScopeMode = roleId === "super-admin" ? "all" : "focused";
+  const defaultMode: SidebarScopeMode = "focused";
   if (typeof window === "undefined") return defaultMode;
   try {
     const raw = window.localStorage.getItem(`${SCOPE_MODE_KEY_PREFIX}${roleId}`);
@@ -229,7 +229,7 @@ export function Sidebar() {
 
   if (sidebarCollapsed) {
     return (
-      <aside className="fixed left-0 top-0 z-40 hidden h-dvh w-14 shrink-0 flex-col items-center gap-1 overflow-y-auto border-r bg-sidebar py-3 md:flex">
+      <aside className="fixed start-0 top-0 z-40 hidden h-dvh w-14 shrink-0 flex-col items-center gap-1 overflow-y-auto border-e bg-sidebar py-3 md:flex">
         <Button
           variant="ghost"
           size="icon"
@@ -289,7 +289,7 @@ export function Sidebar() {
   }
 
   return (
-    <aside className="fixed left-0 top-0 z-40 hidden h-dvh w-64 shrink-0 flex-col border-r bg-sidebar md:flex">
+    <aside className="fixed start-0 top-0 z-40 hidden h-dvh w-64 shrink-0 flex-col border-e bg-sidebar md:flex">
       <SidebarHeader
         roleTitle={roleProfile.title}
         accessLevel={roleProfile.accessLevel}
@@ -307,21 +307,21 @@ export function Sidebar() {
       {/* Navigation controls: inline quick-filter + Focus vs All segmented switch */}
       <div className="space-y-2 border-b border-border/60 px-2.5 py-2.5">
         <div className="relative">
-          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+          <Search className="pointer-events-none absolute start-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
           <input
             type="text"
             value={navFilter}
             onChange={(e) => setNavFilter(e.target.value)}
             placeholder="Filter menu…"
             aria-label="Filter navigation menu"
-            className="h-8 w-full rounded-md border border-border/70 bg-background/80 pl-8 pr-7 text-xs text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
+            className="h-8 w-full rounded-md border border-border/70 bg-background/80 ps-8 pe-7 text-xs text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
           />
           {isFiltering ? (
             <button
               type="button"
               onClick={() => setNavFilter("")}
               aria-label="Clear menu filter"
-              className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+              className="absolute end-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
             >
               <X className="h-3.5 w-3.5" />
             </button>
@@ -478,7 +478,7 @@ function SidebarBrand({
     <button
       type="button"
       onClick={onHome}
-      className="flex w-full items-center gap-2.5 border-b border-border/60 px-3 py-2.5 text-left transition-colors hover:bg-sidebar-accent/40"
+      className="flex w-full items-center gap-2.5 border-b border-border/60 px-3 py-2.5 text-start transition-colors hover:bg-sidebar-accent/40"
     >
       <div
         className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-xs font-bold text-white"
@@ -532,15 +532,15 @@ function SidebarGroup({
             )}
           >
             <Icon className={cn("h-4 w-4 shrink-0 transition-colors", active ? "opacity-100" : "opacity-70 group-hover:opacity-100")} />
-            <span className="flex-1 truncate text-left">{group.label}</span>
+            <span className="flex-1 truncate text-start">{group.label}</span>
             <span className="text-[11px] tabular-nums text-muted-foreground/75">
               {group.items.length}
             </span>
-            <ChevronRight className={cn("h-3.5 w-3.5 shrink-0 opacity-50 transition-transform", open && "rotate-90", active && "opacity-100")} />
+            <ChevronRight className={cn("h-3.5 w-3.5 shrink-0 opacity-50 transition-transform rtl:rotate-180", open && "rotate-90 rtl:rotate-90", active && "opacity-100")} />
           </button>
         </CollapsibleTrigger>
         <CollapsibleContent>
-          <ul className="ml-3.5 mt-0.5 space-y-0.5 border-l border-border/60 pl-2">
+          <ul className="ms-3.5 mt-0.5 space-y-0.5 border-s border-border/60 ps-2">
             {group.items.map((c, idx) => {
               const CIcon = c.icon;
               const cActive = isActive(c.href);
@@ -558,7 +558,7 @@ function SidebarGroup({
                     )}
                   >
                     {CIcon ? <CIcon className="h-3.5 w-3.5 shrink-0" /> : <span className="h-1 w-1 rounded-full bg-current opacity-60" />}
-                    <span className="flex-1 truncate text-left">{resolveTermsInString(c.label, tenant)}</span>
+                    <span className="flex-1 truncate text-start">{resolveTermsInString(c.label, tenant)}</span>
                     {c.badge ? (
                       <Badge variant="secondary" className="h-4 px-1 text-[9px]">{c.badge}</Badge>
                     ) : null}
@@ -607,7 +607,7 @@ function SidebarLeaf({
         ) : (
           <span className="h-1.5 w-1.5 rounded-full bg-current opacity-50" />
         )}
-        <span className="flex-1 truncate text-left">{label}</span>
+        <span className="flex-1 truncate text-start">{label}</span>
         {badge ? (
           <Badge variant={active ? "secondary" : "outline"} className="h-4 px-1 text-[9px]">{badge}</Badge>
         ) : null}
@@ -636,7 +636,7 @@ function SidebarFooter({
       <button
         type="button"
         onClick={onOpenGuide}
-        className="flex min-w-0 flex-1 items-center gap-2 rounded-md px-1 py-0.5 text-left transition-colors hover:bg-sidebar-accent/40"
+        className="flex min-w-0 flex-1 items-center gap-2 rounded-md px-1 py-0.5 text-start transition-colors hover:bg-sidebar-accent/40"
         title={`${userName} (${userEmail}) — View Role Guide`}
       >
         <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold text-foreground">
