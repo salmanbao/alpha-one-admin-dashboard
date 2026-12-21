@@ -408,6 +408,7 @@ const VIEWS: Record<string, ViewComponent> = {
   "crypto-funding-wash-audit": dynamic(() => import("@/modules/risk/pages/crypto-funding-wash-audit-page").then((m) => ({ default: m.CryptoFundingWashAuditPage })), { loading: ViewSkeleton }),
   "crypto-risk-breaker": dynamic(() => import("@/modules/risk/pages/crypto-risk-breaker-page").then((m) => ({ default: m.CryptoRiskBreakerPage })), { loading: ViewSkeleton }),
   "crypto-kyt-payout-desk": dynamic(() => import("@/modules/payouts/pages/crypto-kyt-payout-desk-page").then((m) => ({ default: m.CryptoKytPayoutDeskPage })), { loading: ViewSkeleton }),
+  "trading-terminal-control": dynamic(() => import("@/modules/trading/pages/trading-terminal-control-page").then((m) => ({ default: m.TradingTerminalControlPage })), { loading: ViewSkeleton }),
 };
 
 export function resolveView(viewId: string): ViewComponent | undefined {

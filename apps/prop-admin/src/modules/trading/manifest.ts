@@ -5,7 +5,7 @@
  * Registered into the platform module registry at app boot.
  */
 
-import { CandlestickChart, LineChart, Users, CreditCard, Activity, Archive, ShoppingCart, Server, RefreshCw, ClipboardCheck, History, GitMerge, Clock, Layers, FileDown, Plus, KeyRound, SlidersHorizontal, PauseCircle, GitBranch, ShieldCheck } from "lucide-react";
+import { CandlestickChart, LineChart, Users, CreditCard, Activity, Archive, ShoppingCart, Server, RefreshCw, ClipboardCheck, History, GitMerge, Clock, Layers, FileDown, Plus, KeyRound, SlidersHorizontal, PauseCircle, GitBranch, ShieldCheck, Monitor } from "lucide-react";
 import type { FrontendModule, NavigationItem, RouteDefinition, WidgetDefinition } from "@/lib/platform/types";
 // Eager-load the evaluation store at boot so the sidebar "Evaluation
 // Queue" count badge (PRD §4.6.2 pending_evaluations) is seeded before
@@ -44,6 +44,7 @@ const navigation: NavigationItem[] = [
       { id: "trading.account-configuration", label: "Account Configuration", href: "account-configuration", icon: SlidersHorizontal, permission: "account.read", group: "Account Lifecycle" },
 
       // ───────── Operations (M13 — bulk ops + trading server connections) ─────────
+      { id: "trading.terminal-control", label: "Web Terminal Control", href: "trading-terminal-control", icon: Monitor, permission: "account.write", group: "Operations" },
       { id: "trading.bulk-operations", label: "Bulk Operations", href: "bulk-account-operations", icon: Users, permission: "account.write", group: "Operations" },
       { id: "trading.server-catalog", label: "Server Catalog", href: "server-catalog", icon: Server, permission: "account.read", group: "Operations" },
       { id: "trading.bridge-sync-log", label: "Bridge Sync Log", href: "bridge-sync-log", icon: RefreshCw, permission: "account.read", group: "Operations" },
@@ -97,6 +98,7 @@ const routes: RouteDefinition[] = [
   { path: "bulk-fleet-ops", viewId: "bulk-fleet-ops", label: "Bulk Fleet Operations Console", permission: "account.write", module: "trading" },
   { path: "bridge-symbol-mapping", viewId: "bridge-symbol-mapping", label: "Multi-Bridge Symbol Mapping", permission: "account.write", module: "trading" },
   { path: "locate-desk", viewId: "locate-desk", label: "HTB Short Locate Desk", permission: "account.write", module: "trading" },
+  { path: "trading-terminal-control", viewId: "trading-terminal-control", label: "Web Trading Terminal Control", permission: "account.write", module: "trading" },
 ];
 
 const widgets: WidgetDefinition[] = [

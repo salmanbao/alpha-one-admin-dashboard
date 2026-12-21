@@ -55,6 +55,7 @@ import {
   Megaphone,
   TrendingDown,
   CalendarClock,
+  Monitor,
   MonitorSmartphone,
   HeartPulse,
   History,
@@ -176,6 +177,7 @@ const navigation: NavigationItem[] = [
       { id: "super.send-billing", label: "Send-Based Usage Billing", href: "send-billing", icon: Receipt, application: ["super-admin"], permission: ["platform.developer.manage", "platform.billing.manage"], group: "Treasury, Billing & Payouts" },
 
       // ───────── 5. Trading Infra & Releases ─────────
+      { id: "super.trading-terminal-governance", label: "Web Terminal Governance", href: "trading-terminal-governance", icon: Monitor, application: ["super-admin"], group: "Trading Infra & Releases" },
       { id: "super.broker-servers", label: "Trading Servers & Bridges", href: "broker-servers", icon: Server, application: ["super-admin"], group: "Trading Infra & Releases" },
       { id: "super.broker-sharding", label: "Broker Sharding & Ranges", href: "broker-sharding", icon: Server, application: ["super-admin"], group: "Trading Infra & Releases" },
       { id: "super.tenant-sandbox", label: "Tenant Sandboxes", href: "tenant-sandbox", icon: Layers, application: ["super-admin"], group: "Trading Infra & Releases" },
@@ -257,6 +259,7 @@ const routes: RouteDefinition[] = [
   { path: "tenant-risk", viewId: "tenant-risk", label: "Tenant Risk & Limits", application: ["super-admin"] },
   { path: "tenant-branding", viewId: "tenant-branding", label: "Custom Domains & Branding", application: ["super-admin"] },
   { path: "tenant-checkout-methods", viewId: "tenant-checkout-methods", label: "Checkout Payment Methods", application: ["super-admin"] },
+  { path: "trading-terminal-governance", viewId: "trading-terminal-governance", label: "Web Terminal Governance", application: ["super-admin"] },
   { path: "tenant-contracts", viewId: "tenant-contracts", label: "Contracts & Quotas", application: ["super-admin"] },
   { path: "sla-monitoring", viewId: "sla-monitoring", label: "SLA Monitoring", application: ["super-admin"], permission: "platform.sla.read" },
   { path: "provisioning-saga", viewId: "provisioning-saga", label: "Provisioning Queue", application: ["super-admin"] },

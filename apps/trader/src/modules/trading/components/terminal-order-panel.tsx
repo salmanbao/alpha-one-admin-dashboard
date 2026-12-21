@@ -68,6 +68,15 @@ export function TerminalOrderPanel({
   onToggleCopier,
   onToggleCopierFollower,
   sizeUnitLabel = "lots",
+  allowOneClick = true,
+  allowPendingOrders = true,
+  allowDomLadder = true,
+  allowRiskSizing = true,
+  allowTrailingStops = true,
+  allowCopier = true,
+  closeOnlyMode = false,
+  requireStopLoss = false,
+  maxOrderLots = 50,
 }: {
   account: TraderAccount;
   quote: MarketQuoteItem;
@@ -106,6 +115,15 @@ export function TerminalOrderPanel({
   onToggleCopier?: () => void;
   onToggleCopierFollower?: (accountId: string) => void;
   sizeUnitLabel?: "lots" | "contracts" | "shares" | "units";
+  allowOneClick?: boolean;
+  allowPendingOrders?: boolean;
+  allowDomLadder?: boolean;
+  allowRiskSizing?: boolean;
+  allowTrailingStops?: boolean;
+  allowCopier?: boolean;
+  closeOnlyMode?: boolean;
+  requireStopLoss?: boolean;
+  maxOrderLots?: number;
 }) {
   const unitTitle = sizeUnitLabel.charAt(0).toUpperCase() + sizeUnitLabel.slice(1);
   const unitShort =
@@ -130,7 +148,12 @@ export function TerminalOrderPanel({
         ? quote.ask
         : quote.bid;
 
-  const isDisabled = account.status === "breached" || account.status === "locked";
+  const isDisabled = account.status === "breached" || account.status === "locked" || closeOnlyMode;
+  const effectiveOneClick = allowOneClick && !closeOnlyMode && oneClickEnabled;
+  const effectiveOrderKind = allowPendingOrders ? orderKind : "MARKET";
+  const effectiveSizingTab = allowRiskSizing ? sizingTab : "lots";
+  const exceedsMaxLots = numericLots > maxOrderLots;
+  const missingRequiredSl = requireStopLoss && (!Number.isFinite(Number(stopLoss)) || Number(stopLoss) <= 0);
   const pctOfDailyBuffer =
     dd.dailyBufferUsd > 0 ? Math.round((previewMetrics.riskUsd / dd.dailyBufferUsd) * 100) : 100;
   const estCommission = Number((7 * numericLots).toFixed(2));
@@ -143,7 +166,7 @@ export function TerminalOrderPanel({
   const askParts = splitDealerQuote(quote.ask, quote.symbol);
 
   const stepLots = (delta: number) => {
-    const next = Math.max(0.01, Math.min(50, Number((numericLots + delta).toFixed(2))));
+    const next = Math.max(0.01, Math.min(maxOrderLots, Number((numericLots + delta).toFixed(2))));
     onChangeLots(next.toFixed(2));
   };
 
@@ -172,33 +195,37 @@ export function TerminalOrderPanel({
               <ArrowDownUp className="h-3 w-3" />
               Order Desk
             </TabsTrigger>
-            <TabsTrigger
-              value="dom"
-              className="h-7 gap-1 rounded-b-none border-b-2 border-transparent px-2 text-[11px] data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none"
-            >
-              <Layers className="h-3 w-3" />
-              DOM (L2)
-            </TabsTrigger>
+            {allowDomLadder ? (
+              <TabsTrigger
+                value="dom"
+                className="h-7 gap-1 rounded-b-none border-b-2 border-transparent px-2 text-[11px] data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none"
+              >
+                <Layers className="h-3 w-3" />
+                DOM (L2)
+              </TabsTrigger>
+            ) : null}
           </TabsList>
 
-          <button
-            type="button"
-            data-readonly-allow="true"
-            onClick={onToggleOneClick}
-            title={
-              oneClickEnabled
-                ? "1-Click Instant Market Execution ON"
-                : "1-Click Execution Locked (Ticket Submit Only)"
-            }
-            className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 font-mono text-[9.5px] font-semibold transition ${
-              oneClickEnabled
-                ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
-                : "border-border bg-background text-muted-foreground"
-            }`}
-          >
-            {oneClickEnabled ? <Unlock className="h-2.5 w-2.5" /> : <Lock className="h-2.5 w-2.5" />}
-            1-Click
-          </button>
+          {allowOneClick && !closeOnlyMode ? (
+            <button
+              type="button"
+              data-readonly-allow="true"
+              onClick={onToggleOneClick}
+              title={
+                oneClickEnabled
+                  ? "1-Click Instant Market Execution ON"
+                  : "1-Click Execution Locked (Ticket Submit Only)"
+              }
+              className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 font-mono text-[9.5px] font-semibold transition ${
+                oneClickEnabled
+                  ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
+                  : "border-border bg-background text-muted-foreground"
+              }`}
+            >
+              {oneClickEnabled ? <Unlock className="h-2.5 w-2.5" /> : <Lock className="h-2.5 w-2.5" />}
+              1-Click
+            </button>
+          ) : null}
         </div>
 
         {/* ORDER TICKET TAB */}
@@ -211,7 +238,7 @@ export function TerminalOrderPanel({
                 disabled={isDisabled}
                 onClick={() => {
                   onChangeSide("SELL");
-                  if (oneClickEnabled && orderKind === "MARKET") {
+                  if (effectiveOneClick && effectiveOrderKind === "MARKET") {
                     onOneClickExecute("SELL");
                   }
                 }}
@@ -223,7 +250,7 @@ export function TerminalOrderPanel({
               >
                 <span className="flex w-full items-center justify-between text-[9.5px] font-bold uppercase tracking-wider opacity-85">
                   <span>Sell</span>
-                  {oneClickEnabled && orderKind === "MARKET" ? <Zap className="h-2.5 w-2.5" /> : null}
+                  {effectiveOneClick && effectiveOrderKind === "MARKET" ? <Zap className="h-2.5 w-2.5" /> : null}
                 </span>
                 <span className="mt-0.5 font-mono text-xs tabular-nums">
                   {bidParts.prefix}
@@ -237,7 +264,7 @@ export function TerminalOrderPanel({
                 disabled={isDisabled}
                 onClick={() => {
                   onChangeSide("BUY");
-                  if (oneClickEnabled && orderKind === "MARKET") {
+                  if (effectiveOneClick && effectiveOrderKind === "MARKET") {
                     onOneClickExecute("BUY");
                   }
                 }}
@@ -248,7 +275,7 @@ export function TerminalOrderPanel({
                 }`}
               >
                 <span className="flex w-full items-center justify-between text-[9.5px] font-bold uppercase tracking-wider opacity-85">
-                  {oneClickEnabled && orderKind === "MARKET" ? <Zap className="h-2.5 w-2.5" /> : <span />}
+                  {effectiveOneClick && effectiveOrderKind === "MARKET" ? <Zap className="h-2.5 w-2.5" /> : <span />}
                   <span>Buy</span>
                 </span>
                 <span className="mt-0.5 font-mono text-xs tabular-nums">
@@ -266,25 +293,32 @@ export function TerminalOrderPanel({
 
             <form onSubmit={onSubmitOrder} className="space-y-3">
               {/* Order Kind: MARKET / LIMIT / STOP */}
-              <div className="grid grid-cols-3 gap-1 rounded-lg border border-border/80 bg-muted/40 p-0.5">
-                {(["MARKET", "LIMIT", "STOP"] as const).map((kind) => (
-                  <button
-                    key={kind}
-                    type="button"
-                    onClick={() => onChangeOrderKind(kind)}
-                    className={`rounded-md py-1 font-mono text-[10.5px] font-semibold transition ${
-                      orderKind === kind
-                        ? "bg-primary text-primary-foreground shadow-xs"
-                        : "text-muted-foreground hover:text-foreground"
-                    }`}
-                  >
-                    {kind}
-                  </button>
-                ))}
-              </div>
+              {allowPendingOrders ? (
+                <div className="grid grid-cols-3 gap-1 rounded-lg border border-border/80 bg-muted/40 p-0.5">
+                  {(["MARKET", "LIMIT", "STOP"] as const).map((kind) => (
+                    <button
+                      key={kind}
+                      type="button"
+                      onClick={() => onChangeOrderKind(kind)}
+                      className={`rounded-md py-1 font-mono text-[10.5px] font-semibold transition ${
+                        effectiveOrderKind === kind
+                          ? "bg-primary text-primary-foreground shadow-xs"
+                          : "text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
+                      {kind}
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <div className="flex items-center justify-between rounded-lg border border-border/80 bg-muted/30 px-2.5 py-1 text-[10.5px]">
+                  <span className="font-mono font-semibold text-foreground">MARKET ONLY</span>
+                  <span className="text-muted-foreground">Pending orders disabled</span>
+                </div>
+              )}
 
               {/* Trigger Price for LIMIT / STOP */}
-              {orderKind !== "MARKET" ? (
+              {effectiveOrderKind !== "MARKET" ? (
                 <div className="space-y-1">
                   <div className="flex items-center justify-between text-[11px]">
                     <Label htmlFor="pro-trigger" className="text-[11px]">
@@ -313,30 +347,32 @@ export function TerminalOrderPanel({
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
                   <Label htmlFor="pro-lots" className="text-[11px]">
-                    Size / Risk
+                    Size{allowRiskSizing ? " / Risk" : ""} (Max {maxOrderLots})
                   </Label>
-                  <div className="inline-flex rounded border border-border bg-muted/40 p-0.5 text-[9.5px]">
-                    {(
-                      [
-                        { id: "lots", label: unitTitle },
-                        { id: "pct", label: "Risk %" },
-                        { id: "usd", label: "Risk $" },
-                      ] as const
-                    ).map((m) => (
-                      <button
-                        key={m.id}
-                        type="button"
-                        onClick={() => setSizingTab(m.id)}
-                        className={`rounded px-1.5 py-0.5 font-mono font-semibold ${
-                          sizingTab === m.id
-                            ? "bg-background text-foreground shadow-xs"
-                            : "text-muted-foreground"
-                        }`}
-                      >
-                        {m.label}
-                      </button>
-                    ))}
-                  </div>
+                  {allowRiskSizing ? (
+                    <div className="inline-flex rounded border border-border bg-muted/40 p-0.5 text-[9.5px]">
+                      {(
+                        [
+                          { id: "lots", label: unitTitle },
+                          { id: "pct", label: "Risk %" },
+                          { id: "usd", label: "Risk $" },
+                        ] as const
+                      ).map((m) => (
+                        <button
+                          key={m.id}
+                          type="button"
+                          onClick={() => setSizingTab(m.id)}
+                          className={`rounded px-1.5 py-0.5 font-mono font-semibold ${
+                            effectiveSizingTab === m.id
+                              ? "bg-background text-foreground shadow-xs"
+                              : "text-muted-foreground"
+                          }`}
+                        >
+                          {m.label}
+                        </button>
+                      ))}
+                    </div>
+                  ) : null}
                 </div>
 
                 {/* Lot Input with Stepper */}
@@ -372,7 +408,7 @@ export function TerminalOrderPanel({
                   </Button>
                 </div>
 
-                {sizingTab === "lots" ? (
+                {effectiveSizingTab === "lots" ? (
                   <div className="grid grid-cols-5 gap-1">
                     {["0.10", "0.25", "0.50", "1.00", "2.00"].map((preset) => (
                       <button
@@ -389,7 +425,7 @@ export function TerminalOrderPanel({
                       </button>
                     ))}
                   </div>
-                ) : sizingTab === "pct" ? (
+                ) : effectiveSizingTab === "pct" ? (
                   <div className="grid grid-cols-4 gap-1">
                     {[0.25, 0.5, 1, 2].map((pct) => (
                       <button
@@ -470,7 +506,7 @@ export function TerminalOrderPanel({
                   <div className="grid grid-cols-2 gap-2">
                     <div className="space-y-1">
                       <Label htmlFor="pro-sl" className="text-[10px] text-destructive">
-                        Stop Loss
+                        Stop Loss{requireStopLoss ? " (Required)" : ""}
                       </Label>
                       <Input
                         id="pro-sl"
@@ -555,22 +591,24 @@ export function TerminalOrderPanel({
               </div>
 
               {/* Trailing Stop + TIF + Setup Comment */}
-              <div className="grid grid-cols-2 gap-2">
-                <div className="space-y-1">
-                  <Label htmlFor="pro-trail" className="text-[10px] text-muted-foreground">
-                    Trailing SL (pips)
-                  </Label>
-                  <Input
-                    id="pro-trail"
-                    type="number"
-                    min="0"
-                    step="1"
-                    placeholder="Off"
-                    value={trailingStopPips}
-                    onChange={(e) => onChangeTrailingStopPips(e.target.value)}
-                    className="h-7 font-mono text-xs"
-                  />
-                </div>
+              <div className={`grid gap-2 ${allowTrailingStops ? "grid-cols-2" : "grid-cols-1"}`}>
+                {allowTrailingStops ? (
+                  <div className="space-y-1">
+                    <Label htmlFor="pro-trail" className="text-[10px] text-muted-foreground">
+                      Trailing SL (pips)
+                    </Label>
+                    <Input
+                      id="pro-trail"
+                      type="number"
+                      min="0"
+                      step="1"
+                      placeholder="Off"
+                      value={trailingStopPips}
+                      onChange={(e) => onChangeTrailingStopPips(e.target.value)}
+                      className="h-7 font-mono text-xs"
+                    />
+                  </div>
+                ) : null}
                 <div className="space-y-1">
                   <Label className="text-[10px] text-muted-foreground">Time-in-Force</Label>
                   <Select
@@ -693,7 +731,7 @@ export function TerminalOrderPanel({
               ) : null}
 
               {/* Own-Account Proportional Trade Copier */}
-              {followerAccounts.length > 0 && onToggleCopier && onToggleCopierFollower ? (
+              {allowCopier && followerAccounts.length > 0 && onToggleCopier && onToggleCopierFollower ? (
                 <div className="space-y-1.5 rounded-lg border border-border/80 bg-muted/25 p-2 text-[10.5px]">
                   <div className="flex items-center justify-between">
                     <span className="font-semibold text-foreground">Own-Account Copier</span>
@@ -754,53 +792,71 @@ export function TerminalOrderPanel({
                 </div>
               ) : null}
 
+              {exceedsMaxLots ? (
+                <div className="flex items-center gap-1.5 rounded-md border border-destructive/40 bg-destructive/10 px-2 py-1.5 text-[10.5px] text-destructive">
+                  <ShieldAlert className="h-3.5 w-3.5 shrink-0" />
+                  Order size exceeds cap ({maxOrderLots} max {sizeUnitLabel}).
+                </div>
+              ) : null}
+
+              {missingRequiredSl ? (
+                <div className="flex items-center gap-1.5 rounded-md border border-amber-500/45 bg-amber-500/10 px-2 py-1.5 text-[10.5px] text-amber-800 dark:text-amber-300">
+                  <ShieldAlert className="h-3.5 w-3.5 shrink-0" />
+                  A protective Stop-Loss is required by firm policy.
+                </div>
+              ) : null}
+
               <Button
                 type="submit"
-                disabled={isDisabled}
+                disabled={isDisabled || exceedsMaxLots || missingRequiredSl}
                 className={`h-9 w-full font-mono text-xs font-bold ${
                   side === "BUY"
                     ? "bg-emerald-600 text-white hover:bg-emerald-700"
                     : "bg-rose-600 text-white hover:bg-rose-700"
                 }`}
               >
-                {orderKind === "MARKET"
-                  ? `Place ${side} ${numericLots.toFixed(2)}${unitShort} @ Market${copierEnabled && copierFollowers.length > 0 ? ` (+${copierFollowers.length} Copy)` : ""}`
-                  : `Place ${side} ${orderKind} ${numericLots.toFixed(2)}${unitShort} @ ${entryPrice.toFixed(dec)}`}
+                {closeOnlyMode
+                  ? "Close-Only Mode · Entries Disabled"
+                  : effectiveOrderKind === "MARKET"
+                    ? `Place ${side} ${numericLots.toFixed(2)}${unitShort} @ Market${allowCopier && copierEnabled && copierFollowers.length > 0 ? ` (+${copierFollowers.length} Copy)` : ""}`
+                    : `Place ${side} ${effectiveOrderKind} ${numericLots.toFixed(2)}${unitShort} @ ${entryPrice.toFixed(dec)}`}
               </Button>
             </form>
           </div>
         </TabsContent>
 
         {/* DOM (DEPTH OF MARKET) TAB */}
-        <TabsContent value="dom" className="m-0 flex-1 overflow-y-auto p-2.5">
-          <div className="mb-2 flex items-center justify-between gap-2">
-            <Badge variant="outline" className="font-mono text-[10px]">
-              {quote.symbol}
-            </Badge>
-            <div className="flex items-center gap-1">
-              {["0.25", "0.50", "1.00", "2.00"].map((p) => (
-                <button
-                  key={p}
-                  type="button"
-                  onClick={() => onChangeLots(p)}
-                  className={`rounded border px-1.5 py-0.5 font-mono text-[10px] ${
-                    lots === p
-                      ? "border-primary bg-primary/10 font-bold text-primary"
-                      : "border-border text-muted-foreground"
-                  }`}
-                >
-                  {p}L
-                </button>
-              ))}
+        {allowDomLadder ? (
+          <TabsContent value="dom" className="m-0 flex-1 overflow-y-auto p-2.5">
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <Badge variant="outline" className="font-mono text-[10px]">
+                {quote.symbol}
+              </Badge>
+              <div className="flex items-center gap-1">
+                {["0.25", "0.50", "1.00", "2.00"].map((p) => (
+                  <button
+                    key={p}
+                    type="button"
+                    onClick={() => onChangeLots(p)}
+                    className={`rounded border px-1.5 py-0.5 font-mono text-[10px] ${
+                      lots === p
+                        ? "border-primary bg-primary/10 font-bold text-primary"
+                        : "border-border text-muted-foreground"
+                    }`}
+                  >
+                    {p}L
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
-          <TerminalDomLadder
-            quote={quote}
-            lots={numericLots}
-            disabled={isDisabled}
-            onPlaceLevelOrder={onPlaceDomOrder}
-          />
-        </TabsContent>
+            <TerminalDomLadder
+              quote={quote}
+              lots={numericLots}
+              disabled={isDisabled || exceedsMaxLots}
+              onPlaceLevelOrder={onPlaceDomOrder}
+            />
+          </TabsContent>
+        ) : null}
       </Tabs>
     </div>
   );

@@ -57,6 +57,7 @@ import {
 } from "@pfaas/platform-core";
 import { cn } from "@/lib/utils";
 import { useTenantArchetype } from "@/lib/use-tenant-archetype";
+import { useTerminalGovernance } from "@/lib/use-terminal-governance";
 import {
   DEFAULT_EXPANDED_NAV_GROUPS,
   filterTraderNavGroups,
@@ -204,6 +205,7 @@ export function SidebarContent({
   const [filterQuery, setFilterQuery] = useState("");
   const [toggledGroups, setToggledGroups] = useState<Record<string, boolean>>({});
   const { config: archetypeConfig } = useTenantArchetype();
+  const { policy: terminalPolicy } = useTerminalGovernance();
 
   const effectiveArchetypes = useMemo(
     () => getEffectiveTraderArchetypes(archetypeConfig),
@@ -214,11 +216,14 @@ export function SidebarContent({
     const allowed = new Set<PropFirmArchetype>(effectiveArchetypes);
     return NAV_GROUPS.map((group) => ({
       ...group,
-      items: group.items.filter(
-        (item) => !item.archetype || allowed.has(item.archetype),
-      ),
+      items: group.items.filter((item) => {
+        if (item.href === "/web-terminal" && !terminalPolicy.terminalEnabled) {
+          return false;
+        }
+        return !item.archetype || allowed.has(item.archetype);
+      }),
     })).filter((group) => group.items.length > 0);
-  }, [effectiveArchetypes]);
+  }, [effectiveArchetypes, terminalPolicy.terminalEnabled]);
 
   const activeGroupLabel = useMemo(
     () => resolveActiveNavGroupLabel(pathname, entitledGroups),

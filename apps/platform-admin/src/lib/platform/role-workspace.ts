@@ -114,6 +114,7 @@ export const ROLE_WORKSPACE_PROFILES: Record<PlatformRoleId, RoleWorkspaceProfil
       "payout-anomaly",
       "dunning-collections",
       "system-health",
+      "trading-terminal-governance",
       "broker-servers",
       "bridge-cluster-telemetry",
       "exchange-data-metering",

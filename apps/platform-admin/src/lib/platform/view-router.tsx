@@ -1065,6 +1065,13 @@ export const viewRegistry: Record<string, ViewComponent> = {
       })),
     { loading: ViewSkeleton },
   ),
+  "trading-terminal-governance": dynamic(
+    () =>
+      import("@/modules/super-admin/trading-terminal-governance-page").then((m) => ({
+        default: m.TradingTerminalGovernancePage,
+      })),
+    { loading: ViewSkeleton },
+  ),
 };
 
 export function resolveView(viewId: string): ViewComponent | null {

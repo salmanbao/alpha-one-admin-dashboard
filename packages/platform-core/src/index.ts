@@ -667,6 +667,48 @@ export {
   type ArchetypeOpsState,
 } from "./archetype-policy";
 
+export {
+  TERMINAL_FEATURE_CATEGORY_LABELS,
+  TERMINAL_FEATURE_CATALOG,
+  TERMINAL_FEATURE_IDS,
+  TERMINAL_TIMEFRAME_OPTIONS,
+  TERMINAL_PRESETS,
+  TERMINAL_GOVERNANCE_STORAGE_KEY,
+  TERMINAL_REQUESTS_STORAGE_KEY,
+  TERMINAL_GOVERNANCE_EVENT,
+  getTerminalFeatureCatalogItem,
+  buildDefaultTenantTerminalConfig,
+  normalizeTenantTerminalConfig,
+  resolveEffectiveTerminalPolicy,
+  subscribeTerminalGovernance,
+  getTerminalGovernanceVersion,
+  readTenantTerminalConfig,
+  getAllTenantTerminalConfigs,
+  updatePlatformTerminalTenantConfig,
+  applyPlatformTerminalPreset,
+  toggleFirmTerminalFeature,
+  updateFirmTerminalSettings,
+  setAllFirmUnlockedTerminalFeatures,
+  readTerminalFeatureRequests,
+  submitTerminalFeatureRequest,
+  decideTerminalFeatureRequest,
+  resetTerminalGovernanceStore,
+  type TerminalFeatureCategory,
+  type TerminalFeatureId,
+  type TerminalTierId,
+  type TerminalTimeframeOption,
+  type TerminalRequestTarget,
+  type TerminalFeatureCatalogItem,
+  type TerminalPresetSpec,
+  type TenantTerminalFeatureState,
+  type TenantTerminalGovernanceConfig,
+  type EffectiveTerminalPolicy,
+  type TerminalFeatureAccessRequest,
+  type FirmTerminalMutationResult,
+  type PlatformTerminalTenantPatch,
+  type FirmTerminalSettingsPatch,
+} from "./trading-terminal-governance";
+
 
 
 

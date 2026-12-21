@@ -12,6 +12,7 @@ import {
   Pause,
   Play,
   RefreshCw,
+  ShieldAlert,
   TrendingDown,
   TrendingUp,
   Volume2,
@@ -58,6 +59,9 @@ export function TerminalTelemetryBar({
   onToggleSound,
   onToggleFocusMode,
   onTogglePanel,
+  allowHotkeysAndSound = true,
+  closeOnlyMode = false,
+  closeOnlySource = null,
 }: {
   account: TraderAccount;
   dd: DrawdownHeadroomOutput;
@@ -76,6 +80,9 @@ export function TerminalTelemetryBar({
   onToggleSound: () => void;
   onToggleFocusMode: () => void;
   onTogglePanel: (panel: "watchlist" | "orderDesk" | "blotter") => void;
+  allowHotkeysAndSound?: boolean;
+  closeOnlyMode?: boolean;
+  closeOnlySource?: "platform" | "firm" | null;
 }) {
   const [hotkeysOpen, setHotkeysOpen] = useState(false);
   const [utcResetSec, setUtcResetSec] = useState(14_200);
@@ -93,6 +100,7 @@ export function TerminalTelemetryBar({
   }, []);
 
   useEffect(() => {
+    if (!allowHotkeysAndSound) return;
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
       if (
@@ -110,7 +118,7 @@ export function TerminalTelemetryBar({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [allowHotkeysAndSound]);
 
   const dailyPctUsed = Math.min(100, Math.max(0, dd.dailyUsedPct));
   const maxPctUsed = Math.min(100, Math.max(0, dd.maxUsedPct));
@@ -136,6 +144,19 @@ export function TerminalTelemetryBar({
             >
               {account.id} · {account.phase.replace("_", " ").toUpperCase()}
             </Badge>
+            {closeOnlyMode ? (
+              <span
+                title={
+                  closeOnlySource === "platform"
+                    ? "Emergency Close-Only mode enforced by Platform Super Admin"
+                    : "Close-Only mode enforced by your Prop Firm"
+                }
+                className="inline-flex items-center gap-1 rounded-md border border-amber-500/40 bg-amber-500/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-amber-700 dark:text-amber-300"
+              >
+                <ShieldAlert className="h-2.5 w-2.5" />
+                Close-Only
+              </span>
+            ) : null}
           </div>
 
           <span className="hidden h-5 w-px bg-border sm:inline-block" />
@@ -355,29 +376,33 @@ export function TerminalTelemetryBar({
             </button>
           </div>
 
-          <Button
-            variant="ghost"
-            size="icon"
-            data-readonly-allow="true"
-            onClick={onToggleSound}
-            title={soundEnabled ? "Mute Execution Chimes" : "Enable Execution Chimes"}
-            aria-label="Toggle execution sounds"
-            className="h-7 w-7"
-          >
-            {soundEnabled ? <Volume2 className="h-3.5 w-3.5 text-primary" /> : <VolumeX className="h-3.5 w-3.5 text-muted-foreground" />}
-          </Button>
+          {allowHotkeysAndSound ? (
+            <>
+              <Button
+                variant="ghost"
+                size="icon"
+                data-readonly-allow="true"
+                onClick={onToggleSound}
+                title={soundEnabled ? "Mute Execution Chimes" : "Enable Execution Chimes"}
+                aria-label="Toggle execution sounds"
+                className="h-7 w-7"
+              >
+                {soundEnabled ? <Volume2 className="h-3.5 w-3.5 text-primary" /> : <VolumeX className="h-3.5 w-3.5 text-muted-foreground" />}
+              </Button>
 
-          <Button
-            variant="ghost"
-            size="icon"
-            data-readonly-allow="true"
-            onClick={() => setHotkeysOpen(true)}
-            title="Keyboard Hotkeys (?)"
-            aria-label="Terminal keyboard shortcuts"
-            className="h-7 w-7"
-          >
-            <Keyboard className="h-3.5 w-3.5 text-muted-foreground" />
-          </Button>
+              <Button
+                variant="ghost"
+                size="icon"
+                data-readonly-allow="true"
+                onClick={() => setHotkeysOpen(true)}
+                title="Keyboard Hotkeys (?)"
+                aria-label="Terminal keyboard shortcuts"
+                className="h-7 w-7"
+              >
+                <Keyboard className="h-3.5 w-3.5 text-muted-foreground" />
+              </Button>
+            </>
+          ) : null}
 
           <Button
             variant={focusMode ? "default" : "outline"}
@@ -403,7 +428,7 @@ export function TerminalTelemetryBar({
       </div>
 
       {/* Hotkeys Legend Dialog */}
-      <Dialog open={hotkeysOpen} onOpenChange={setHotkeysOpen}>
+      <Dialog open={allowHotkeysAndSound && hotkeysOpen} onOpenChange={setHotkeysOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-base">

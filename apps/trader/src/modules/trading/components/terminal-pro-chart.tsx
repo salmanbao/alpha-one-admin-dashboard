@@ -84,6 +84,11 @@ export function TerminalProChart({
   onRemoveAlert,
   onQuickExecute,
   onLotsChange,
+  allowIndicators = true,
+  allowDrawingTools = true,
+  allowChartTrading = true,
+  allowOneClick = true,
+  allowPriceAlerts = true,
 }: {
   quote: MarketQuoteItem;
   side: "BUY" | "SELL";
@@ -108,6 +113,11 @@ export function TerminalProChart({
   onRemoveAlert: (alertId: string) => void;
   onQuickExecute: (execSide: "BUY" | "SELL") => void;
   onLotsChange: (nextLots: string) => void;
+  allowIndicators?: boolean;
+  allowDrawingTools?: boolean;
+  allowChartTrading?: boolean;
+  allowOneClick?: boolean;
+  allowPriceAlerts?: boolean;
 }) {
   const svgRef = useRef<SVGSVGElement | null>(null);
   const symbol = quote.symbol;
@@ -207,9 +217,30 @@ export function TerminalProChart({
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
+  // Effective governance-gated chart display flags
+  const effectiveChartStyle: ChartDisplayStyle = allowIndicators ? chartStyle : "candles";
+  const effectiveShowEma20 = allowIndicators && showEma20;
+  const effectiveShowEma50 = allowIndicators && showEma50;
+  const effectiveShowVwap = allowIndicators && showVwap;
+  const effectiveShowBb = allowIndicators && showBb;
+  const effectiveShowVolume = allowIndicators && showVolume;
+  const effectiveShowRsi = allowIndicators && showRsi;
+  const effectiveShowPdhPdl = allowIndicators && showPdhPdl;
+  const effectiveShowQuickTrade = allowOneClick && showQuickTrade;
+  const effectiveTool: DrawingTool =
+    tool === "crosshair"
+      ? "crosshair"
+      : tool === "alert"
+        ? allowPriceAlerts
+          ? "alert"
+          : "crosshair"
+        : allowDrawingTools
+          ? tool
+          : "crosshair";
+
   const displayBars = useMemo(
-    () => (chartStyle === "heikin-ashi" ? computeHeikinAshi(liveBars) : liveBars),
-    [chartStyle, liveBars],
+    () => (effectiveChartStyle === "heikin-ashi" ? computeHeikinAshi(liveBars) : liveBars),
+    [effectiveChartStyle, liveBars],
   );
 
   const closes = useMemo(() => displayBars.map((b) => b.c), [displayBars]);
@@ -264,12 +295,12 @@ export function TerminalProChart({
 
   // SVG Layout geometry
   const W = 960;
-  const H = showRsi ? 510 : 420;
+  const H = effectiveShowRsi ? 510 : 420;
   const plotLeft = 10;
   const plotRight = 872; // right axis occupies 872..960
   const plotWidth = plotRight - plotLeft;
   const priceTop = 18;
-  const priceBottom = showRsi ? 364 : 386;
+  const priceBottom = effectiveShowRsi ? 364 : 386;
   const priceHeight = priceBottom - priceTop;
   const rsiTop = 382;
   const rsiBottom = 478;
@@ -383,13 +414,13 @@ export function TerminalProChart({
     const clickedPrice = priceFromY(pt.y);
     const clickedIdx = globalIdxFromX(pt.x);
 
-    if (tool === "alert") {
+    if (effectiveTool === "alert" && allowPriceAlerts) {
       const cond: "above" | "below" = clickedPrice >= mid ? "above" : "below";
       onCreateAlertAtPrice(symbol, cond, clickedPrice);
       setTool("crosshair");
       return;
     }
-    if (tool === "hline") {
+    if (effectiveTool === "hline" && allowDrawingTools) {
       setDrawings((prev) => [
         ...prev,
         {
@@ -403,7 +434,10 @@ export function TerminalProChart({
       setTool("crosshair");
       return;
     }
-    if (tool === "trendline" || tool === "fib" || tool === "ruler") {
+    if (
+      (effectiveTool === "trendline" || effectiveTool === "fib" || effectiveTool === "ruler") &&
+      allowDrawingTools
+    ) {
       if (!draftAnchor) {
         setDraftAnchor({ index: clickedIdx, price: clickedPrice });
       } else {
@@ -412,7 +446,7 @@ export function TerminalProChart({
           {
             id: `DRW-${Date.now().toString(36)}`,
             symbol,
-            kind: tool,
+            kind: effectiveTool,
             p1: draftAnchor,
             p2: { index: clickedIdx, price: clickedPrice },
           },
@@ -441,6 +475,8 @@ export function TerminalProChart({
       setPanOffset(Math.max(0, Math.min(maxPan, dragTarget.startOffset + barShift)));
       return;
     }
+
+    if (!allowChartTrading) return;
 
     const nextPrice = priceFromY(pt.y);
     if (dragTarget.kind === "ticket") {
@@ -544,94 +580,100 @@ export function TerminalProChart({
           </div>
 
           {/* Chart Style */}
-          <div className="hidden items-center gap-0.5 rounded-md border border-border/80 bg-background/80 p-0.5 xl:inline-flex">
-            {(
-              [
-                { id: "candles", label: "Candles" },
-                { id: "hollow", label: "Hollow" },
-                { id: "heikin-ashi", label: "HA" },
-                { id: "area", label: "Area" },
-              ] as const
-            ).map((st) => (
-              <button
-                key={st.id}
-                type="button"
-                data-readonly-allow="true"
-                onClick={() => setChartStyle(st.id)}
-                className={`rounded px-1.5 py-0.5 text-[10px] font-medium transition ${
-                  chartStyle === st.id
-                    ? "bg-muted font-semibold text-foreground"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                {st.label}
-              </button>
-            ))}
-          </div>
+          {allowIndicators ? (
+            <div className="hidden items-center gap-0.5 rounded-md border border-border/80 bg-background/80 p-0.5 xl:inline-flex">
+              {(
+                [
+                  { id: "candles", label: "Candles" },
+                  { id: "hollow", label: "Hollow" },
+                  { id: "heikin-ashi", label: "HA" },
+                  { id: "area", label: "Area" },
+                ] as const
+              ).map((st) => (
+                <button
+                  key={st.id}
+                  type="button"
+                  data-readonly-allow="true"
+                  onClick={() => setChartStyle(st.id)}
+                  className={`rounded px-1.5 py-0.5 text-[10px] font-medium transition ${
+                    chartStyle === st.id
+                      ? "bg-muted font-semibold text-foreground"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  {st.label}
+                </button>
+              ))}
+            </div>
+          ) : null}
         </div>
 
         {/* Right: Indicators Dropdown + Quick-Trade Toggle + Zoom Controls */}
         <div className="flex flex-wrap items-center gap-1">
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="outline"
-                size="sm"
-                data-readonly-allow="true"
-                className="h-6 gap-1 px-2 text-[11px]"
-              >
-                <Layers className="h-3 w-3" />
-                Indicators
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-52">
-              <DropdownMenuLabel className="text-xs">Overlays &amp; Studies</DropdownMenuLabel>
-              <DropdownMenuSeparator />
-              <DropdownMenuCheckboxItem checked={showEma20} onCheckedChange={(v) => setShowEma20(Boolean(v))}>
-                <span className="mr-2 inline-block h-2 w-2 rounded-full bg-sky-500" />
-                EMA 20
-              </DropdownMenuCheckboxItem>
-              <DropdownMenuCheckboxItem checked={showEma50} onCheckedChange={(v) => setShowEma50(Boolean(v))}>
-                <span className="mr-2 inline-block h-2 w-2 rounded-full bg-amber-500" />
-                EMA 50
-              </DropdownMenuCheckboxItem>
-              <DropdownMenuCheckboxItem checked={showVwap} onCheckedChange={(v) => setShowVwap(Boolean(v))}>
-                <span className="mr-2 inline-block h-2 w-2 rounded-full bg-violet-500" />
-                Session VWAP
-              </DropdownMenuCheckboxItem>
-              <DropdownMenuCheckboxItem checked={showBb} onCheckedChange={(v) => setShowBb(Boolean(v))}>
-                <span className="mr-2 inline-block h-2 w-2 rounded-full bg-cyan-500" />
-                Bollinger Bands (20, 2)
-              </DropdownMenuCheckboxItem>
-              <DropdownMenuCheckboxItem checked={showPdhPdl} onCheckedChange={(v) => setShowPdhPdl(Boolean(v))}>
-                <span className="mr-2 inline-block h-2 w-2 rounded-full bg-slate-400" />
-                Prev Day High / Low
-              </DropdownMenuCheckboxItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuCheckboxItem checked={showVolume} onCheckedChange={(v) => setShowVolume(Boolean(v))}>
-                Volume Histogram
-              </DropdownMenuCheckboxItem>
-              <DropdownMenuCheckboxItem checked={showRsi} onCheckedChange={(v) => setShowRsi(Boolean(v))}>
-                RSI (14) Oscillator
-              </DropdownMenuCheckboxItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuCheckboxItem checked={showTicketLines} onCheckedChange={(v) => setShowTicketLines(Boolean(v))}>
-                Order Preview Lines
-              </DropdownMenuCheckboxItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+          {allowIndicators ? (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  data-readonly-allow="true"
+                  className="h-6 gap-1 px-2 text-[11px]"
+                >
+                  <Layers className="h-3 w-3" />
+                  Indicators
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-52">
+                <DropdownMenuLabel className="text-xs">Overlays &amp; Studies</DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <DropdownMenuCheckboxItem checked={showEma20} onCheckedChange={(v) => setShowEma20(Boolean(v))}>
+                  <span className="mr-2 inline-block h-2 w-2 rounded-full bg-sky-500" />
+                  EMA 20
+                </DropdownMenuCheckboxItem>
+                <DropdownMenuCheckboxItem checked={showEma50} onCheckedChange={(v) => setShowEma50(Boolean(v))}>
+                  <span className="mr-2 inline-block h-2 w-2 rounded-full bg-amber-500" />
+                  EMA 50
+                </DropdownMenuCheckboxItem>
+                <DropdownMenuCheckboxItem checked={showVwap} onCheckedChange={(v) => setShowVwap(Boolean(v))}>
+                  <span className="mr-2 inline-block h-2 w-2 rounded-full bg-violet-500" />
+                  Session VWAP
+                </DropdownMenuCheckboxItem>
+                <DropdownMenuCheckboxItem checked={showBb} onCheckedChange={(v) => setShowBb(Boolean(v))}>
+                  <span className="mr-2 inline-block h-2 w-2 rounded-full bg-cyan-500" />
+                  Bollinger Bands (20, 2)
+                </DropdownMenuCheckboxItem>
+                <DropdownMenuCheckboxItem checked={showPdhPdl} onCheckedChange={(v) => setShowPdhPdl(Boolean(v))}>
+                  <span className="mr-2 inline-block h-2 w-2 rounded-full bg-slate-400" />
+                  Prev Day High / Low
+                </DropdownMenuCheckboxItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuCheckboxItem checked={showVolume} onCheckedChange={(v) => setShowVolume(Boolean(v))}>
+                  Volume Histogram
+                </DropdownMenuCheckboxItem>
+                <DropdownMenuCheckboxItem checked={showRsi} onCheckedChange={(v) => setShowRsi(Boolean(v))}>
+                  RSI (14) Oscillator
+                </DropdownMenuCheckboxItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuCheckboxItem checked={showTicketLines} onCheckedChange={(v) => setShowTicketLines(Boolean(v))}>
+                  Order Preview Lines
+                </DropdownMenuCheckboxItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : null}
 
-          <Button
-            variant={showQuickTrade ? "secondary" : "outline"}
-            size="sm"
-            data-readonly-allow="true"
-            onClick={onToggleQuickTrade}
-            className="h-6 gap-1 px-2 text-[11px]"
-            title="Toggle On-Chart Quick-Trade Buttons"
-          >
-            <Zap className="h-3 w-3" />
-            <span className="hidden sm:inline">Quick Trade</span>
-          </Button>
+          {allowOneClick ? (
+            <Button
+              variant={effectiveShowQuickTrade ? "secondary" : "outline"}
+              size="sm"
+              data-readonly-allow="true"
+              onClick={onToggleQuickTrade}
+              className="h-6 gap-1 px-2 text-[11px]"
+              title="Toggle On-Chart Quick-Trade Buttons"
+            >
+              <Zap className="h-3 w-3" />
+              <span className="hidden sm:inline">Quick Trade</span>
+            </Button>
+          ) : null}
 
           <div className="inline-flex items-center rounded-md border border-border/80 bg-background/70">
             <button
@@ -674,63 +716,95 @@ export function TerminalProChart({
       {/* Main Chart Body: Left Drawing Rail + Canvas Viewport */}
       <div className="relative flex flex-1 min-h-0">
         {/* Left Vertical Drawing Tools Rail (TradingView-style) */}
-        <div className="flex w-9 shrink-0 flex-col items-center gap-1 border-r border-border/80 bg-muted/20 py-2">
-          {(
-            [
-              { id: "crosshair", icon: Crosshair, label: "Crosshair / Pan" },
-              { id: "hline", icon: GitCommitHorizontal, label: "Horizontal S/R Line (1 click)" },
-              { id: "trendline", icon: TrendingUp, label: "Trendline (2 clicks)" },
-              { id: "fib", icon: SlidersHorizontal, label: "Fibonacci Retracement (2 clicks)" },
-              { id: "ruler", icon: Ruler, label: "Risk/Reward Ruler (2 clicks)" },
-              { id: "alert", icon: BellPlus, label: "Place Price Alert on Chart (1 click)" },
-            ] as const
-          ).map((item) => {
-            const Icon = item.icon;
-            const active = tool === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                data-readonly-allow="true"
-                onClick={() => {
-                  setTool(item.id);
-                  setDraftAnchor(null);
-                }}
-                title={item.label}
-                aria-label={item.label}
-                className={`flex h-7 w-7 items-center justify-center rounded-md transition ${
-                  active
-                    ? "bg-primary text-primary-foreground shadow-xs"
-                    : "text-muted-foreground hover:bg-muted hover:text-foreground"
-                }`}
-              >
-                <Icon className="h-3.5 w-3.5" />
-              </button>
-            );
-          })}
+        {allowDrawingTools || allowPriceAlerts ? (
+          <div className="flex w-9 shrink-0 flex-col items-center gap-1 border-r border-border/80 bg-muted/20 py-2">
+            {(
+              [
+                { id: "crosshair", icon: Crosshair, label: "Crosshair / Pan", enabled: true },
+                {
+                  id: "hline",
+                  icon: GitCommitHorizontal,
+                  label: "Horizontal S/R Line (1 click)",
+                  enabled: allowDrawingTools,
+                },
+                {
+                  id: "trendline",
+                  icon: TrendingUp,
+                  label: "Trendline (2 clicks)",
+                  enabled: allowDrawingTools,
+                },
+                {
+                  id: "fib",
+                  icon: SlidersHorizontal,
+                  label: "Fibonacci Retracement (2 clicks)",
+                  enabled: allowDrawingTools,
+                },
+                {
+                  id: "ruler",
+                  icon: Ruler,
+                  label: "Risk/Reward Ruler (2 clicks)",
+                  enabled: allowDrawingTools,
+                },
+                {
+                  id: "alert",
+                  icon: BellPlus,
+                  label: "Place Price Alert on Chart (1 click)",
+                  enabled: allowPriceAlerts,
+                },
+              ] as const
+            )
+              .filter((item) => item.enabled)
+              .map((item) => {
+                const Icon = item.icon;
+                const active = effectiveTool === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    data-readonly-allow="true"
+                    onClick={() => {
+                      setTool(item.id);
+                      setDraftAnchor(null);
+                    }}
+                    title={item.label}
+                    aria-label={item.label}
+                    className={`flex h-7 w-7 items-center justify-center rounded-md transition ${
+                      active
+                        ? "bg-primary text-primary-foreground shadow-xs"
+                        : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                    }`}
+                  >
+                    <Icon className="h-3.5 w-3.5" />
+                  </button>
+                );
+              })}
 
-          <div className="my-1 h-px w-5 bg-border" />
-
-          <button
-            type="button"
-            data-readonly-allow="true"
-            disabled={symbolDrawings.length === 0}
-            onClick={() => {
-              setDrawings((prev) => prev.filter((d) => d.symbol !== symbol));
-              setDraftAnchor(null);
-            }}
-            title={`Clear ${symbolDrawings.length} ${symbolDrawings.length === 1 ? "drawing" : "drawings"}`}
-            aria-label="Clear drawings on symbol"
-            className="relative flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition hover:bg-destructive/10 hover:text-destructive disabled:opacity-35"
-          >
-            <Trash2 className="h-3.5 w-3.5" />
-            {symbolDrawings.length > 0 ? (
-              <span className="absolute -right-0.5 -top-0.5 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-primary px-0.5 font-mono text-[8px] font-bold text-primary-foreground">
-                {symbolDrawings.length}
-              </span>
+            {allowDrawingTools ? (
+              <>
+                <div className="my-1 h-px w-5 bg-border" />
+                <button
+                  type="button"
+                  data-readonly-allow="true"
+                  disabled={symbolDrawings.length === 0}
+                  onClick={() => {
+                    setDrawings((prev) => prev.filter((d) => d.symbol !== symbol));
+                    setDraftAnchor(null);
+                  }}
+                  title={`Clear ${symbolDrawings.length} ${symbolDrawings.length === 1 ? "drawing" : "drawings"}`}
+                  aria-label="Clear drawings on symbol"
+                  className="relative flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition hover:bg-destructive/10 hover:text-destructive disabled:opacity-35"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  {symbolDrawings.length > 0 ? (
+                    <span className="absolute -right-0.5 -top-0.5 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-primary px-0.5 font-mono text-[8px] font-bold text-primary-foreground">
+                      {symbolDrawings.length}
+                    </span>
+                  ) : null}
+                </button>
+              </>
             ) : null}
-          </button>
-        </div>
+          </div>
+        ) : null}
 
         {/* Chart Canvas Viewport */}
         <div className="relative flex-1 min-w-0 bg-background/60">
@@ -765,17 +839,17 @@ export function TerminalProChart({
                 </span>
               </>
             ) : null}
-            {showEma20 ? (
+            {effectiveShowEma20 ? (
               <span className="hidden text-sky-600 dark:text-sky-400 md:inline">
                 EMA20 {activeEma20Val.toFixed(dec)}
               </span>
             ) : null}
-            {showEma50 ? (
+            {effectiveShowEma50 ? (
               <span className="hidden text-amber-600 dark:text-amber-400 lg:inline">
                 EMA50 {activeEma50Val.toFixed(dec)}
               </span>
             ) : null}
-            {showRsi ? (
+            {effectiveShowRsi ? (
               <span className="hidden text-violet-600 dark:text-violet-400 md:inline">
                 RSI(14) {activeRsi.toFixed(1)}
               </span>
@@ -783,20 +857,20 @@ export function TerminalProChart({
           </div>
 
           {/* Active Drawing Instruction Pill */}
-          {tool !== "crosshair" ? (
+          {effectiveTool !== "crosshair" ? (
             <div className="pointer-events-none absolute right-24 top-1.5 z-10 rounded-full border border-primary/40 bg-primary/10 px-2.5 py-0.5 text-[10px] font-medium text-primary backdrop-blur-xs">
-              {tool === "alert"
+              {effectiveTool === "alert"
                 ? "Click chart price to arm alert · Esc to cancel"
-                : tool === "hline"
+                : effectiveTool === "hline"
                   ? "Click chart price to drop S/R line · Esc to cancel"
                   : draftAnchor
-                    ? `Click 2nd anchor point for ${tool.toUpperCase()} · Esc to cancel`
-                    : `Click 1st anchor point for ${tool.toUpperCase()} · Esc to cancel`}
+                    ? `Click 2nd anchor point for ${effectiveTool.toUpperCase()} · Esc to cancel`
+                    : `Click 1st anchor point for ${effectiveTool.toUpperCase()} · Esc to cancel`}
             </div>
           ) : null}
 
           {/* Floating On-Chart Quick-Trade Dealer Overlay (TradingView / TradeLocker Style) */}
-          {showQuickTrade ? (
+          {effectiveShowQuickTrade ? (
             <div className="absolute left-2.5 top-8 z-10 hidden items-stretch overflow-hidden rounded-lg border border-border/90 bg-card/95 shadow-md backdrop-blur-sm sm:inline-flex">
               <button
                 type="button"
@@ -855,7 +929,7 @@ export function TerminalProChart({
                 ? "cursor-grabbing"
                 : dragTarget
                   ? "cursor-ns-resize"
-                  : tool !== "crosshair"
+                  : effectiveTool !== "crosshair"
                     ? "cursor-crosshair"
                     : "cursor-grab"
             }`}
@@ -915,7 +989,7 @@ export function TerminalProChart({
                   x1={xOfLocalIdx(tk.idx)}
                   x2={xOfLocalIdx(tk.idx)}
                   y1={priceTop}
-                  y2={showRsi ? rsiBottom : priceBottom}
+                  y2={effectiveShowRsi ? rsiBottom : priceBottom}
                   stroke="currentColor"
                   strokeOpacity="0.06"
                   strokeWidth="1"
@@ -957,7 +1031,7 @@ export function TerminalProChart({
             {/* Clipped Price Plot Area */}
             <g clipPath="url(#priceClip)">
               {/* Previous Day High / Low */}
-              {showPdhPdl ? (
+              {effectiveShowPdhPdl ? (
                 <g opacity="0.55">
                   <line
                     x1={plotLeft}
@@ -999,7 +1073,7 @@ export function TerminalProChart({
               ) : null}
 
               {/* Volume Histogram at Bottom of Price Pane */}
-              {showVolume
+              {effectiveShowVolume
                 ? visibleBars.map((b, idx) => {
                     const x = xOfLocalIdx(idx);
                     const vh = (b.v / maxVol) * (priceHeight * 0.16);
@@ -1019,7 +1093,7 @@ export function TerminalProChart({
                 : null}
 
               {/* Bollinger Bands */}
-              {showBb && visibleBars.length > 1 ? (
+              {effectiveShowBb && visibleBars.length > 1 ? (
                 <g opacity="0.75">
                   <polyline
                     fill="none"
@@ -1039,7 +1113,7 @@ export function TerminalProChart({
               ) : null}
 
               {/* Price Series: Candles / Hollow / Heikin-Ashi / Area */}
-              {chartStyle === "area" ? (
+              {effectiveChartStyle === "area" ? (
                 <g>
                   <path d={areaPath} fill="url(#areaGradPro)" />
                   <polyline
@@ -1059,7 +1133,7 @@ export function TerminalProChart({
                   const top = Math.min(yOfPrice(b.o), yOfPrice(b.c));
                   const bodyH = Math.max(1.5, Math.abs(yOfPrice(b.c) - yOfPrice(b.o)));
                   const color = up ? "#10b981" : "#ef4444";
-                  const hollowFill = chartStyle === "hollow" && up ? "transparent" : color;
+                  const hollowFill = effectiveChartStyle === "hollow" && up ? "transparent" : color;
                   return (
                     <g key={`c-${b.ts}-${idx}`}>
                       <line
@@ -1078,7 +1152,7 @@ export function TerminalProChart({
                         rx="1"
                         fill={hollowFill}
                         stroke={color}
-                        strokeWidth={chartStyle === "hollow" && up ? "1.2" : "0"}
+                        strokeWidth={effectiveChartStyle === "hollow" && up ? "1.2" : "0"}
                       />
                     </g>
                   );
@@ -1086,7 +1160,7 @@ export function TerminalProChart({
               )}
 
               {/* Technical Indicators: EMA20, EMA50, VWAP */}
-              {showEma20 ? (
+              {effectiveShowEma20 ? (
                 <polyline
                   fill="none"
                   stroke="#0ea5e9"
@@ -1095,7 +1169,7 @@ export function TerminalProChart({
                   points={toPolyline(visibleEma20, yOfPrice)}
                 />
               ) : null}
-              {showEma50 ? (
+              {effectiveShowEma50 ? (
                 <polyline
                   fill="none"
                   stroke="#f59e0b"
@@ -1105,7 +1179,7 @@ export function TerminalProChart({
                   points={toPolyline(visibleEma50, yOfPrice)}
                 />
               ) : null}
-              {showVwap ? (
+              {effectiveShowVwap ? (
                 <polyline
                   fill="none"
                   stroke="#8b5cf6"
@@ -1116,7 +1190,7 @@ export function TerminalProChart({
               ) : null}
 
               {/* User Technical Drawings */}
-              {symbolDrawings.map((d) => {
+              {allowDrawingTools ? symbolDrawings.map((d) => {
                 if (d.kind === "hline") {
                   const y = yOfPrice(d.p1.price);
                   return (
@@ -1228,7 +1302,7 @@ export function TerminalProChart({
                   );
                 }
                 return null;
-              })}
+              }) : null}
 
               {/* Draft 2-click drawing preview */}
               {draftAnchor && hoverPos ? (
@@ -1244,7 +1318,7 @@ export function TerminalProChart({
               ) : null}
 
               {/* Active Price Alerts on Chart */}
-              {symbolAlerts.map((alr) => {
+              {allowPriceAlerts ? symbolAlerts.map((alr) => {
                 const y = yOfPrice(alr.targetPrice);
                 return (
                   <g key={`alr-${alr.id}`}>
@@ -1271,7 +1345,7 @@ export function TerminalProChart({
                     </g>
                   </g>
                 );
-              })}
+              }) : null}
 
               {/* Live Bid / Ask Price Lines */}
               <line
@@ -1329,39 +1403,42 @@ export function TerminalProChart({
                       >
                         {pos.side} {pos.lots.toFixed(2)}L · {formatUsd(pos.unrealizedPnl, true)}
                       </text>
-                      <g
-                        className="cursor-pointer"
-                        onPointerDown={(e) => {
-                          e.stopPropagation();
-                          onQuickClosePosition(pos.id);
-                        }}
-                      >
-                        <rect
-                          x={plotRight - 22}
-                          y={entryY - 9}
-                          width="18"
-                          height="18"
-                          rx="3"
-                          fill="#1e293b"
-                        />
-                        <text
-                          x={plotRight - 13}
-                          y={entryY + 3}
-                          textAnchor="middle"
-                          fill="#ffffff"
-                          fontSize="10"
-                          fontWeight="700"
+                      {allowChartTrading ? (
+                        <g
+                          className="cursor-pointer"
+                          onPointerDown={(e) => {
+                            e.stopPropagation();
+                            onQuickClosePosition(pos.id);
+                          }}
                         >
-                          ×
-                        </text>
-                      </g>
+                          <rect
+                            x={plotRight - 22}
+                            y={entryY - 9}
+                            width="18"
+                            height="18"
+                            rx="3"
+                            fill="#1e293b"
+                          />
+                          <text
+                            x={plotRight - 13}
+                            y={entryY + 3}
+                            textAnchor="middle"
+                            fill="#ffffff"
+                            fontSize="10"
+                            fontWeight="700"
+                          >
+                            ×
+                          </text>
+                        </g>
+                      ) : null}
                     </g>
 
                     {/* Draggable Open Position SL */}
                     {pos.stopLoss > 0 ? (
                       <g
-                        className="cursor-ns-resize"
+                        className={allowChartTrading ? "cursor-ns-resize" : undefined}
                         onPointerDown={(e) => {
+                          if (!allowChartTrading) return;
                           e.stopPropagation();
                           e.currentTarget.setPointerCapture(e.pointerId);
                           setDragTarget({ kind: "position", positionId: pos.id, line: "sl" });
@@ -1408,8 +1485,9 @@ export function TerminalProChart({
                     {/* Draggable Open Position TP */}
                     {pos.takeProfit > 0 ? (
                       <g
-                        className="cursor-ns-resize"
+                        className={allowChartTrading ? "cursor-ns-resize" : undefined}
                         onPointerDown={(e) => {
+                          if (!allowChartTrading) return;
                           e.stopPropagation();
                           e.currentTarget.setPointerCapture(e.pointerId);
                           setDragTarget({ kind: "position", positionId: pos.id, line: "tp" });
@@ -1462,8 +1540,9 @@ export function TerminalProChart({
                 return (
                   <g
                     key={`chart-ord-${ord.id}`}
-                    className="cursor-ns-resize"
+                    className={allowChartTrading ? "cursor-ns-resize" : undefined}
                     onPointerDown={(e) => {
+                      if (!allowChartTrading) return;
                       e.stopPropagation();
                       e.currentTarget.setPointerCapture(e.pointerId);
                       setDragTarget({ kind: "pending", orderId: ord.id });
@@ -1499,8 +1578,9 @@ export function TerminalProChart({
                 <>
                   {takeProfit > 0 ? (
                     <g
-                      className="cursor-ns-resize"
+                      className={allowChartTrading ? "cursor-ns-resize" : undefined}
                       onPointerDown={(e) => {
+                        if (!allowChartTrading) return;
                         e.stopPropagation();
                         e.currentTarget.setPointerCapture(e.pointerId);
                         setDragTarget({ kind: "ticket", line: "tp" });
@@ -1541,14 +1621,15 @@ export function TerminalProChart({
                         fontWeight="700"
                         fontFamily="monospace"
                       >
-                        TP ⇅ +{formatUsd(ticketMetrics.rewardUsd)} · {ticketMetrics.tpPips}p
+                        TP {allowChartTrading ? "⇅ " : ""}+{formatUsd(ticketMetrics.rewardUsd)} · {ticketMetrics.tpPips}p
                       </text>
                     </g>
                   ) : null}
 
                   <g
-                    className="cursor-ns-resize"
+                    className={allowChartTrading ? "cursor-ns-resize" : undefined}
                     onPointerDown={(e) => {
+                      if (!allowChartTrading) return;
                       e.stopPropagation();
                       e.currentTarget.setPointerCapture(e.pointerId);
                       setDragTarget({ kind: "ticket", line: "entry" });
@@ -1589,14 +1670,15 @@ export function TerminalProChart({
                       fontWeight="700"
                       fontFamily="monospace"
                     >
-                      {orderKind} {side} ⇅ {entry.toFixed(dec)}
+                      {orderKind} {side} {allowChartTrading ? "⇅ " : ""}{entry.toFixed(dec)}
                     </text>
                   </g>
 
                   {stopLoss > 0 ? (
                     <g
-                      className="cursor-ns-resize"
+                      className={allowChartTrading ? "cursor-ns-resize" : undefined}
                       onPointerDown={(e) => {
+                        if (!allowChartTrading) return;
                         e.stopPropagation();
                         e.currentTarget.setPointerCapture(e.pointerId);
                         setDragTarget({ kind: "ticket", line: "sl" });
@@ -1736,7 +1818,7 @@ export function TerminalProChart({
             ) : null}
 
             {/* RSI (14) Oscillator Sub-Pane */}
-            {showRsi ? (
+            {effectiveShowRsi ? (
               <g>
                 <rect
                   x={plotLeft}
@@ -1791,7 +1873,13 @@ export function TerminalProChart({
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/80 bg-muted/20 px-3 py-1 text-[10px] text-muted-foreground">
         <span className="inline-flex items-center gap-1.5">
           <Activity className="h-3 w-3 text-primary" />
-          Scroll to zoom · Drag canvas to pan · Drag <strong className="text-foreground">TP / SL / ENTRY</strong> or active position stops directly on chart
+          {allowChartTrading ? (
+            <>
+              Scroll to zoom · Drag canvas to pan · Drag <strong className="text-foreground">TP / SL / ENTRY</strong> or active position stops directly on chart
+            </>
+          ) : (
+            <>Scroll to zoom · Drag canvas to pan · Chart order dragging is disabled by firm policy</>
+          )}
         </span>
         <span className="font-mono tabular-nums">
           {visibleBars.length} bars · Bar close {formatUtcCountdown(barCountdownSec)} · Spread {quote.spreadPips}p

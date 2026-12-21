@@ -31,7 +31,7 @@ import {
   UsersRound, KeyRound, Fingerprint, ShieldAlert, CreditCard,
   LifeBuoy, Server, Building2, BarChart3, GitBranch, HeartPulse,
   Package, Brain, Eye, Activity, ShieldCheck, Zap,
-  Bell, Wallet, Megaphone, Receipt, Users, History, UserCog
+  Bell, Wallet, Megaphone, Receipt, Users, History, UserCog, Monitor
 } from "lucide-react";
 import {
   CommandDialog,
@@ -89,6 +89,7 @@ const SETTINGS_ENTRIES: Array<{
   { id: "risk-engine", label: "Risk & Evaluation Engine", description: "Per-tenant risk parameters, engine rules, breach thresholds", icon: ShieldAlert, viewId: "risk-engine" },
   { id: "fleet-risk-exposure", label: "Fleet Risk & Funded Capital", description: "Cross-tenant funded capital allocation, floating P&L, breach velocity", icon: ShieldAlert, viewId: "fleet-risk-exposure" },
   { id: "broker-servers", label: "Trading Servers & Bridges", description: "MT5, DXTrade, cTrader, Match-Trader server clusters & failover bridges", icon: Server, viewId: "broker-servers" },
+  { id: "trading-terminal-governance", label: "Web Terminal Governance", description: "Enable Web Trading Terminal per prop firm, provision selective features, and review firm requests", icon: Monitor, viewId: "trading-terminal-governance" },
   { id: "modules", label: "Module Catalog", description: "Platform service catalog and entitlements", icon: Plug, viewId: "module-catalog" },
   { id: "feature-flags", label: "Feature Flags", description: "Global kill switches and gradual rollouts", icon: Flag, viewId: "feature-flags" },
   { id: "provider-incident-runbook", label: "Provider Incident Runbook", description: "Rapid response workflow for provider outages affecting payouts", icon: AlertTriangle, viewId: "provider-incident-runbook" },

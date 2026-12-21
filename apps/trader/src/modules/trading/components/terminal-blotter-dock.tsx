@@ -65,10 +65,12 @@ function PositionStopsPopover({
   pos,
   onSave,
   onSetTrailing,
+  allowTrailingStops = true,
 }: {
   pos: OpenPosition;
   onSave: (positionId: string, sl: number, tp: number) => void;
   onSetTrailing: (positionId: string, pips: number) => void;
+  allowTrailingStops?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [sl, setSl] = useState(String(pos.stopLoss));
@@ -124,19 +126,21 @@ function PositionStopsPopover({
             />
           </div>
         </div>
-        <div className="space-y-1">
-          <Label htmlFor={`b-tr-${pos.id}`} className="text-[10.5px]">Trailing Stop (pips, 0 = Off)</Label>
-          <Input
-            id={`b-tr-${pos.id}`}
-            type="number"
-            min="0"
-            step="1"
-            placeholder="0"
-            value={trail}
-            onChange={(e) => setTrail(e.target.value)}
-            className="h-7 font-mono text-xs"
-          />
-        </div>
+        {allowTrailingStops ? (
+          <div className="space-y-1">
+            <Label htmlFor={`b-tr-${pos.id}`} className="text-[10.5px]">Trailing Stop (pips, 0 = Off)</Label>
+            <Input
+              id={`b-tr-${pos.id}`}
+              type="number"
+              min="0"
+              step="1"
+              placeholder="0"
+              value={trail}
+              onChange={(e) => setTrail(e.target.value)}
+              className="h-7 font-mono text-xs"
+            />
+          </div>
+        ) : null}
         <div className="flex justify-end gap-1.5">
           <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => setOpen(false)}>
             Cancel
@@ -146,7 +150,9 @@ function PositionStopsPopover({
             className="h-7 text-xs"
             onClick={() => {
               onSave(pos.id, Number(sl), Number(tp));
-              onSetTrailing(pos.id, Number(trail) || 0);
+              if (allowTrailingStops) {
+                onSetTrailing(pos.id, Number(trail) || 0);
+              }
               setOpen(false);
             }}
           >
@@ -324,6 +330,13 @@ export function TerminalBlotterDock({
   onAddAlert,
   onToggleAlert,
   onRemoveAlert,
+  allowPendingOrders = true,
+  allowPartialAndReverse = true,
+  allowBulkFlatten = true,
+  allowTrailingStops = true,
+  allowPriceAlerts = true,
+  allowExecutionLog = true,
+  closeOnlyMode = false,
 }: {
   accountId: string;
   accountBalance: number;
@@ -360,6 +373,13 @@ export function TerminalBlotterDock({
   }) => void;
   onToggleAlert: (alertId: string) => void;
   onRemoveAlert: (alertId: string) => void;
+  allowPendingOrders?: boolean;
+  allowPartialAndReverse?: boolean;
+  allowBulkFlatten?: boolean;
+  allowTrailingStops?: boolean;
+  allowPriceAlerts?: boolean;
+  allowExecutionLog?: boolean;
+  closeOnlyMode?: boolean;
 }) {
   const [alertSymbol, setAlertSymbol] = useState(activeSymbol);
   const [alertCond, setAlertCond] = useState<"above" | "below">("above");
@@ -384,13 +404,15 @@ export function TerminalBlotterDock({
               <Activity className="h-3 w-3" />
               Positions ({openPositions.length})
             </TabsTrigger>
-            <TabsTrigger
-              value="orders"
-              className="h-7 gap-1 rounded-b-none border-b-2 border-transparent px-2.5 text-[11px] data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none"
-            >
-              <Clock className="h-3 w-3" />
-              Orders ({pendingOrders.length})
-            </TabsTrigger>
+            {allowPendingOrders || pendingOrders.length > 0 ? (
+              <TabsTrigger
+                value="orders"
+                className="h-7 gap-1 rounded-b-none border-b-2 border-transparent px-2.5 text-[11px] data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none"
+              >
+                <Clock className="h-3 w-3" />
+                Orders ({pendingOrders.length})
+              </TabsTrigger>
+            ) : null}
             <TabsTrigger
               value="history"
               className="h-7 gap-1 rounded-b-none border-b-2 border-transparent px-2.5 text-[11px] data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none"
@@ -398,20 +420,24 @@ export function TerminalBlotterDock({
               <History className="h-3 w-3" />
               History ({closedTrades.length})
             </TabsTrigger>
-            <TabsTrigger
-              value="alerts"
-              className="h-7 gap-1 rounded-b-none border-b-2 border-transparent px-2.5 text-[11px] data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none"
-            >
-              <Bell className="h-3 w-3" />
-              Alerts ({activeAlertCount})
-            </TabsTrigger>
-            <TabsTrigger
-              value="journal"
-              className="h-7 gap-1 rounded-b-none border-b-2 border-transparent px-2.5 text-[11px] data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none"
-            >
-              <Terminal className="h-3 w-3" />
-              Execution Log ({executionLog.length})
-            </TabsTrigger>
+            {allowPriceAlerts ? (
+              <TabsTrigger
+                value="alerts"
+                className="h-7 gap-1 rounded-b-none border-b-2 border-transparent px-2.5 text-[11px] data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none"
+              >
+                <Bell className="h-3 w-3" />
+                Alerts ({activeAlertCount})
+              </TabsTrigger>
+            ) : null}
+            {allowExecutionLog ? (
+              <TabsTrigger
+                value="journal"
+                className="h-7 gap-1 rounded-b-none border-b-2 border-transparent px-2.5 text-[11px] data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none"
+              >
+                <Terminal className="h-3 w-3" />
+                Execution Log ({executionLog.length})
+              </TabsTrigger>
+            ) : null}
           </TabsList>
 
           {/* Right: Live Net P&L + Bulk Close Controls */}
@@ -429,7 +455,7 @@ export function TerminalBlotterDock({
               </strong>
             </span>
 
-            {openPositions.length > 0 ? (
+            {allowBulkFlatten && openPositions.length > 0 ? (
               <div className="flex items-center gap-1">
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
@@ -594,8 +620,9 @@ export function TerminalBlotterDock({
                                 pos={p}
                                 onSave={onSaveLevels}
                                 onSetTrailing={onSetTrailingStop}
+                                allowTrailingStops={allowTrailingStops}
                               />
-                              {p.stopLoss !== p.openPrice ? (
+                              {allowPartialAndReverse && p.stopLoss !== p.openPrice ? (
                                 <Button
                                   variant="ghost"
                                   size="sm"
@@ -606,27 +633,31 @@ export function TerminalBlotterDock({
                                   BE
                                 </Button>
                               ) : null}
-                              {p.lots >= 0.04 ? (
+                              {allowPartialAndReverse && p.lots >= 0.04 ? (
                                 <PartialScalePopover pos={p} onPartialClose={onPartialClosePercent} />
                               ) : null}
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                className="h-6 px-1.5 text-[11px]"
-                                title="Double Up (Scale In +100%)"
-                                onClick={() => onDoubleUpPosition(p.id)}
-                              >
-                                <CopyPlus className="h-3 w-3" />
-                              </Button>
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                className="h-6 px-1.5 text-[11px]"
-                                title="Reverse Position (Flip Side)"
-                                onClick={() => onReversePosition(p.id)}
-                              >
-                                <Repeat2 className="h-3 w-3" />
-                              </Button>
+                              {allowPartialAndReverse && !closeOnlyMode ? (
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  className="h-6 px-1.5 text-[11px]"
+                                  title="Double Up (Scale In +100%)"
+                                  onClick={() => onDoubleUpPosition(p.id)}
+                                >
+                                  <CopyPlus className="h-3 w-3" />
+                                </Button>
+                              ) : null}
+                              {allowPartialAndReverse && !closeOnlyMode ? (
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  className="h-6 px-1.5 text-[11px]"
+                                  title="Reverse Position (Flip Side)"
+                                  onClick={() => onReversePosition(p.id)}
+                                >
+                                  <Repeat2 className="h-3 w-3" />
+                                </Button>
+                              ) : null}
                               <Button
                                 variant="outline"
                                 size="sm"
@@ -671,13 +702,22 @@ export function TerminalBlotterDock({
                       </span>
                     </div>
                     <div className="flex flex-wrap gap-1 border-t border-border/60 pt-1.5">
-                      <PositionStopsPopover pos={p} onSave={onSaveLevels} onSetTrailing={onSetTrailingStop} />
-                      <Button variant="ghost" size="sm" className="h-6 px-1.5 text-[11px]" onClick={() => onMoveBreakeven(p.id)}>
-                        BE
-                      </Button>
-                      <Button variant="ghost" size="sm" className="h-6 px-1.5 text-[11px]" onClick={() => onReversePosition(p.id)}>
-                        Flip
-                      </Button>
+                      <PositionStopsPopover
+                        pos={p}
+                        onSave={onSaveLevels}
+                        onSetTrailing={onSetTrailingStop}
+                        allowTrailingStops={allowTrailingStops}
+                      />
+                      {allowPartialAndReverse ? (
+                        <Button variant="ghost" size="sm" className="h-6 px-1.5 text-[11px]" onClick={() => onMoveBreakeven(p.id)}>
+                          BE
+                        </Button>
+                      ) : null}
+                      {allowPartialAndReverse && !closeOnlyMode ? (
+                        <Button variant="ghost" size="sm" className="h-6 px-1.5 text-[11px]" onClick={() => onReversePosition(p.id)}>
+                          Flip
+                        </Button>
+                      ) : null}
                       <Button variant="outline" size="sm" className="h-6 px-2 text-[11px]" onClick={() => onFullClose(p.id)}>
                         Close
                       </Button>
