@@ -17,6 +17,10 @@ import { usePlatform } from "@/lib/platform/platform-context";
 import { hasPermission } from "@/lib/platform/permission-engine";
 import { resolvePayoutDestinationForUser } from "@/lib/platform/prop-role-workspace";
 import { resolveTermsInString } from "@/lib/platform/terminology";
+import {
+  getAttentionGridClasses,
+  shouldAttentionGroupSpanFull,
+} from "@/modules/overview/overview-layout";
 import { Card, CardContent, CardHeader } from "@pfaas/ui/card";
 import { Button } from "@pfaas/ui/button";
 import {
@@ -227,17 +231,19 @@ export function AttentionCenter() {
     ? buildTraderAttentionGroups(trader.id, trader.name, tid, runtime.enabledModules, currency)
     : buildAttentionGroups(tid, runtime.enabledModules, user, currency);
 
-  if (allVisibleCrossApp.length === 0 && resolvedCrossAppCount === 0 && groups.every((g) => g.items.length === 0)) {
+  const activeGroups = groups.filter((g) => g.items.length > 0);
+
+  if (allVisibleCrossApp.length === 0 && resolvedCrossAppCount === 0 && activeGroups.length === 0) {
     return (
-      <Card>
-        <CardContent className="flex flex-col items-center justify-center gap-3 py-8 text-center">
-          <div className="rounded-full bg-emerald-100 p-3 dark:bg-emerald-950">
-            <CheckCircle2 className="h-6 w-6 text-emerald-600 dark:text-emerald-400" />
+      <Card className="rounded-xl border-border/80 shadow-xs">
+        <CardContent className="flex items-center gap-3.5 px-5 py-4">
+          <div className="shrink-0 rounded-full bg-emerald-100 p-2 dark:bg-emerald-950">
+            <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
           </div>
-          <div>
-            <p className="text-sm font-medium text-foreground">All clear</p>
+          <div className="min-w-0">
+            <p className="text-sm font-semibold text-foreground">All queues clear</p>
             <p className="text-xs text-muted-foreground">
-              No queues or alerts assigned to your role need attention right now.
+              No pending approvals, breaches, or alerts assigned to your role need attention right now.
             </p>
           </div>
         </CardContent>
@@ -246,14 +252,14 @@ export function AttentionCenter() {
   }
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       {(allVisibleCrossApp.length > 0 || resolvedCrossAppCount > 0) ? (
-        <Card className="overflow-hidden border-primary/30">
-          <CardHeader className="flex flex-row flex-wrap items-center gap-2 bg-primary/10 py-2.5">
-            <Radio className="h-4 w-4 text-primary" />
+        <Card className="overflow-hidden rounded-xl border-primary/30 shadow-xs">
+          <CardHeader className="flex min-h-[44px] flex-row flex-wrap items-center gap-2 border-b border-primary/15 bg-primary/8 px-4 py-2.5">
+            <Radio className="h-4 w-4 shrink-0 text-primary" />
             <span className="text-sm font-semibold text-foreground">Cross-App Incoming Events</span>
             <span className="font-mono text-xs font-medium tabular-nums text-primary">
-              {allVisibleCrossApp.length} active
+              · {allVisibleCrossApp.length} active
             </span>
             {resolvedCrossAppCount > 0 ? (
               <Button
@@ -261,13 +267,13 @@ export function AttentionCenter() {
                 variant="ghost"
                 size="sm"
                 onClick={() => setShowResolvedCrossApp((v) => !v)}
-                className="ml-auto h-7 px-2 text-xs text-muted-foreground hover:text-foreground"
+                className="ml-auto h-7 px-2.5 text-xs text-muted-foreground hover:text-foreground"
               >
                 {showResolvedCrossApp ? "Hide Resolved" : `Show Resolved (${resolvedCrossAppCount})`}
               </Button>
             ) : null}
           </CardHeader>
-          <CardContent className="divide-y p-0">
+          <CardContent className="divide-y divide-border/60 p-0">
             {allVisibleCrossApp.length === 0 ? (
               <div className="px-4 py-4 text-xs text-muted-foreground">
                 All incoming cross-app events for this firm are resolved.
@@ -300,7 +306,7 @@ export function AttentionCenter() {
                   <div
                     key={ev.id}
                     className={cn(
-                      "flex flex-wrap items-center gap-3 px-4 py-2.5 transition-colors hover:bg-muted/40",
+                      "flex min-h-[56px] flex-wrap items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/40",
                       resolution?.status === "resolved" && "opacity-65",
                     )}
                   >
@@ -309,7 +315,7 @@ export function AttentionCenter() {
                       onClick={() => navigate(target.view)}
                       className="flex min-w-0 flex-1 items-center gap-3 text-left"
                     >
-                      <div className={cn("rounded-md p-1.5", iconBg)}>
+                      <div className={cn("shrink-0 rounded-lg p-1.5", iconBg)}>
                         <EvIcon className={cn("h-3.5 w-3.5", iconColor)} />
                       </div>
                       <div className="min-w-0 flex-1">
@@ -339,7 +345,7 @@ export function AttentionCenter() {
                               type="button"
                               size="sm"
                               variant="outline"
-                              className="h-7 whitespace-nowrap px-2 text-[11px]"
+                              className="h-7 whitespace-nowrap px-2.5 text-[11px]"
                               onClick={() => setAttentionEventResolution(tid, ev.id, "acknowledged", user.name)}
                             >
                               Acknowledge
@@ -349,7 +355,7 @@ export function AttentionCenter() {
                             type="button"
                             size="sm"
                             variant="secondary"
-                            className="h-7 whitespace-nowrap px-2 text-[11px]"
+                            className="h-7 whitespace-nowrap px-2.5 text-[11px]"
                             onClick={() => setAttentionEventResolution(tid, ev.id, "resolved", user.name)}
                           >
                             Resolve
@@ -360,7 +366,7 @@ export function AttentionCenter() {
                           type="button"
                           size="sm"
                           variant="ghost"
-                          className="h-7 whitespace-nowrap px-2 text-[11px]"
+                          className="h-7 whitespace-nowrap px-2.5 text-[11px]"
                           onClick={() => clearAttentionEventResolution(tid, ev.id)}
                         >
                           Reopen
@@ -384,53 +390,73 @@ export function AttentionCenter() {
           </CardContent>
         </Card>
       ) : null}
-      {groups.map((group) => {
-        if (group.items.length === 0) return null;
-        const toneStyles = toneConfig[group.tone];
-        return (
-          <Card key={group.id} className="overflow-hidden">
-            <CardHeader
-              className={cn("flex flex-row items-center gap-2 py-2.5", toneStyles.headerBg)}
-            >
-              <toneStyles.icon className={cn("h-4 w-4", toneStyles.iconColor)} />
-              <span className="text-sm font-semibold text-foreground">{group.label}</span>
-              <span className={cn("ml-auto font-mono text-xs font-semibold tabular-nums", toneStyles.countColor)}>
-                {group.items.reduce((s, i) => s + (i.count ?? 1), 0)}
-              </span>
-            </CardHeader>
-            <CardContent className="divide-y p-0">
-              {group.items.map((item) => {
-                const Icon = item.icon;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => navigate(item.navigateTo)}
-                    className="flex w-full items-center gap-3 px-4 py-2.5 text-left transition-colors hover:bg-muted/40"
-                  >
-                    <div className={cn("rounded-md p-1.5", toneStyles.itemIconBg)}>
-                      <Icon className={cn("h-3.5 w-3.5", toneStyles.iconColor)} />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-baseline gap-2">
-                        <span className="truncate text-sm font-medium text-foreground">{resolveTermsInString(item.title, tenant)}</span>
-                        {item.count !== undefined && item.count > 1 ? (
-                          <span className="shrink-0 font-mono text-xs font-medium tabular-nums text-muted-foreground">
-                            {item.count}
-                          </span>
-                        ) : null}
-                      </div>
-                      <p className="truncate text-xs text-muted-foreground">{resolveTermsInString(item.detail, tenant)}</p>
-                    </div>
-                    <span className="hidden shrink-0 whitespace-nowrap text-xs font-medium text-primary sm:inline">{resolveTermsInString(item.navigateLabel, tenant)}</span>
-                    <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                  </button>
-                );
-              })}
-            </CardContent>
-          </Card>
-        );
-      })}
+
+      {activeGroups.length > 0 ? (
+        <div className={getAttentionGridClasses(activeGroups.length)}>
+          {activeGroups.map((group, idx) => {
+            const toneStyles = toneConfig[group.tone];
+            const spanFull = shouldAttentionGroupSpanFull(idx, activeGroups.length);
+            return (
+              <Card
+                key={group.id}
+                className={cn(
+                  "flex h-full flex-col overflow-hidden rounded-xl border-border/80 shadow-xs",
+                  spanFull && "lg:col-span-2",
+                )}
+              >
+                <CardHeader
+                  className={cn(
+                    "flex h-11 flex-row items-center gap-2 border-b border-border/60 px-4 py-0",
+                    toneStyles.headerBg,
+                  )}
+                >
+                  <toneStyles.icon className={cn("h-4 w-4 shrink-0", toneStyles.iconColor)} />
+                  <span className="text-sm font-semibold text-foreground">{group.label}</span>
+                  <span className={cn("ml-auto font-mono text-xs font-semibold tabular-nums", toneStyles.countColor)}>
+                    {group.items.reduce((s, i) => s + (i.count ?? 1), 0)}
+                  </span>
+                </CardHeader>
+                <CardContent className="flex-1 divide-y divide-border/60 p-0">
+                  {group.items.map((item) => {
+                    const Icon = item.icon;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => navigate(item.navigateTo)}
+                        className="flex min-h-[56px] w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/40"
+                      >
+                        <div className={cn("shrink-0 rounded-lg p-1.5", toneStyles.itemIconBg)}>
+                          <Icon className={cn("h-3.5 w-3.5", toneStyles.iconColor)} />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-baseline gap-2">
+                            <span className="truncate text-sm font-medium text-foreground">
+                              {resolveTermsInString(item.title, tenant)}
+                            </span>
+                            {item.count !== undefined && item.count > 1 ? (
+                              <span className="shrink-0 font-mono text-xs font-medium tabular-nums text-muted-foreground">
+                                {item.count}
+                              </span>
+                            ) : null}
+                          </div>
+                          <p className="truncate text-xs text-muted-foreground">
+                            {resolveTermsInString(item.detail, tenant)}
+                          </p>
+                        </div>
+                        <span className="hidden shrink-0 whitespace-nowrap text-xs font-medium text-primary sm:inline">
+                          {resolveTermsInString(item.navigateLabel, tenant)}
+                        </span>
+                        <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                      </button>
+                    );
+                  })}
+                </CardContent>
+              </Card>
+            );
+          })}
+        </div>
+      ) : null}
     </div>
   );
 }

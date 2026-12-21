@@ -15,7 +15,6 @@ import { AreaSeries } from "@pfaas/ui/platform-charts";
 import { formatCurrency } from "@pfaas/ui/platform-status";
 import { useEffect, useState, useRef } from "react";
 import { Activity } from "lucide-react";
-import { Badge } from "@pfaas/ui/badge";
 
 interface Point {
   t: string;
@@ -79,16 +78,19 @@ export function LiveEquityCurveWidget() {
     <div className="space-y-2">
       <div className="flex items-center justify-between">
         <div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-baseline gap-2">
             <span className="text-lg font-bold tabular-nums text-foreground">
               {formatCurrency(latest, currency)}
             </span>
-            <Badge
-              variant="outline"
-              className={`gap-0.5 text-[10px] ${delta >= 0 ? "border-emerald-500/40 text-emerald-700 dark:text-emerald-400" : "border-rose-500/40 text-rose-700 dark:text-rose-400"}`}
+            <span
+              className={`font-mono text-xs font-semibold tabular-nums ${
+                delta >= 0
+                  ? "text-emerald-700 dark:text-emerald-400"
+                  : "text-rose-700 dark:text-rose-400"
+              }`}
             >
               {delta >= 0 ? "▲" : "▼"} {Math.abs(deltaPct).toFixed(2)}%
-            </Badge>
+            </span>
           </div>
           <p className="text-[10px] text-muted-foreground">{trader ? "My equity · live" : "Total equity · live"}</p>
         </div>

@@ -105,6 +105,7 @@ export function MetricCard({
   action,
   onClick,
   href,
+  className: extraClassName,
 }: {
   label: string;
   value: string | number;
@@ -115,6 +116,7 @@ export function MetricCard({
   action?: ReactNode;
   onClick?: () => void;
   href?: string;
+  className?: string;
 }) {
   const toneColor =
     tone === "positive"
@@ -130,8 +132,11 @@ export function MetricCard({
   const isInteractive = onClick || href;
   const Tag = href ? "a" : "div";
   const className = cn(
-    "group relative overflow-hidden rounded-lg border bg-card p-4 transition-shadow",
-    isInteractive ? "cursor-pointer hover:shadow-sm" : "hover:shadow-sm",
+    "group relative flex h-full flex-col justify-between overflow-hidden rounded-xl border border-border/80 bg-card p-4 shadow-xs transition-all",
+    isInteractive
+      ? "cursor-pointer hover:border-primary/35 hover:shadow-sm"
+      : "hover:border-border",
+    extraClassName,
   );
   return (
     <Tag
@@ -139,34 +144,38 @@ export function MetricCard({
       href={href}
       onClick={onClick}
     >
-      <div className="flex items-start justify-between gap-2">
+      <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
           <p className="line-clamp-2 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
             {label}
           </p>
-          <p className="mt-1.5 text-2xl font-bold tracking-tight text-foreground tabular-nums">
+          <p className="mt-2 text-2xl font-bold tracking-tight text-foreground tabular-nums">
             {value}
           </p>
-          {delta !== undefined || deltaLabel ? (
-            <div className="mt-1.5 flex items-center gap-1.5 text-[11px]">
-              {delta !== undefined ? (
-                <span className={`inline-flex items-center gap-0.5 font-semibold ${deltaClass}`}>
-                  {delta >= 0 ? "▲" : "▼"} {Math.abs(delta)}%
-                </span>
-              ) : null}
-              {deltaLabel ? (
-                <span className="text-muted-foreground/80">{deltaLabel}</span>
-              ) : null}
-            </div>
-          ) : null}
-          {action ? <div className="mt-1.5">{action}</div> : null}
         </div>
         {Icon ? (
-          <div className="ml-2 shrink-0 rounded-md bg-muted/50 p-1.5 transition-colors group-hover:bg-muted">
+          <div className="shrink-0 rounded-lg bg-muted/50 p-2 transition-colors group-hover:bg-muted">
             <Icon className="h-4 w-4 text-muted-foreground" style={{ color: toneColor }} />
           </div>
         ) : null}
       </div>
+      {delta !== undefined || deltaLabel || action ? (
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border/40 pt-2.5">
+          {delta !== undefined || deltaLabel ? (
+            <div className="flex items-center gap-1.5 text-[11px]">
+              {delta !== undefined ? (
+                <span className={`inline-flex items-center gap-0.5 font-semibold tabular-nums ${deltaClass}`}>
+                  {delta >= 0 ? "▲" : "▼"} {Math.abs(delta)}%
+                </span>
+              ) : null}
+              {deltaLabel ? (
+                <span className="truncate text-muted-foreground/85">{deltaLabel}</span>
+              ) : null}
+            </div>
+          ) : null}
+          {action ? <div>{action}</div> : null}
+        </div>
+      ) : null}
     </Tag>
   );
 }

@@ -47,6 +47,7 @@ import {
 } from "@/lib/platform/trader-desk-store";
 import { evaluateTaxFormCompliance } from "@/lib/platform/trader-desk-logic";
 import { openPropRoleGuide } from "@/components/shell/role-guide-sheet";
+import { getActionGridClasses } from "./overview-layout";
 
 interface DeskAction {
   label: string;
@@ -289,9 +290,12 @@ export function RoleDeskWorkbench({
     .slice(0, 4);
 
   return (
-    <div className="rounded-lg border bg-card p-4 shadow-sm">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-3">
-        <div>
+    <section
+      aria-label="Role-tailored operational workbench"
+      className="rounded-xl border border-border/80 bg-card p-5 shadow-xs"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-4">
+        <div className="min-w-0">
           <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
             <h2 className="text-sm font-semibold text-foreground">{active.headline}</h2>
             {!profile.canSwitchAllDesks ? (
@@ -303,7 +307,7 @@ export function RoleDeskWorkbench({
 
         {profile.canSwitchAllDesks ? (
           <div
-            className="flex flex-wrap items-center gap-1 rounded-md border bg-muted/40 p-0.5"
+            className="flex flex-wrap items-center gap-1 rounded-lg border border-border/70 bg-muted/40 p-1"
             role="tablist"
             aria-label="Role Desk Switcher"
           >
@@ -317,9 +321,9 @@ export function RoleDeskWorkbench({
                   role="tab"
                   aria-selected={selected}
                   onClick={() => setOverviewDeskRole(tab.id)}
-                  className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                  className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors ${
                     selected
-                      ? "bg-background text-foreground shadow-sm"
+                      ? "bg-card text-foreground shadow-xs"
                       : "text-muted-foreground hover:text-foreground"
                   }`}
                 >
@@ -343,12 +347,17 @@ export function RoleDeskWorkbench({
         )}
       </div>
 
-      {/* Role-specific compact KPI bar */}
-      <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-        {active.kpis.map((k) => (
-          <div key={k.label} className="rounded-md border bg-background/60 px-3 py-2">
-            <p className="text-[11px] font-medium text-muted-foreground">{k.label}</p>
-            <p className={`mt-0.5 font-mono text-sm font-bold tabular-nums ${k.tone ?? "text-foreground"}`}>
+      {/* Role-specific hairline-divided stat strip (zero nested card clutter) */}
+      <div className="grid grid-cols-2 divide-y divide-border/60 border-y border-border/60 sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+        {active.kpis.map((k, idx) => (
+          <div
+            key={k.label}
+            className={`py-3 ${idx === 0 ? "sm:pr-4" : idx === active.kpis.length - 1 ? "sm:pl-4" : "sm:px-4"} ${idx % 2 === 1 ? "pl-4 sm:pl-4" : "pr-4 sm:pr-4"}`}
+          >
+            <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+              {k.label}
+            </p>
+            <p className={`mt-1 font-mono text-sm font-semibold tabular-nums ${k.tone ?? "text-foreground"}`}>
               {k.value}
             </p>
           </div>
@@ -357,39 +366,38 @@ export function RoleDeskWorkbench({
 
       {/* 1-Click Jump Actions filtered strictly to routes this operator can access */}
       {visibleActions.length > 0 ? (
-        <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+        <div className={`mt-4 ${getActionGridClasses(visibleActions.length)}`}>
           {visibleActions.map((act) => {
             const Icon = act.icon;
             return (
-              <Button
+              <button
                 key={act.viewId + act.label}
                 type="button"
-                variant="outline"
                 onClick={() => navigate(act.viewId)}
-                className="h-auto flex-col items-start justify-between gap-1.5 p-3 text-left"
+                className="group flex h-full w-full flex-col justify-between gap-2.5 rounded-lg border border-border/70 bg-muted/20 p-3.5 text-left transition-all hover:border-primary/40 hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <div className="flex w-full items-center justify-between gap-2">
-                  <span className="inline-flex min-w-0 items-center gap-1.5 text-xs font-semibold text-foreground">
+                <div className="flex w-full items-start justify-between gap-2">
+                  <span className="inline-flex min-w-0 items-center gap-2 text-xs font-semibold text-foreground">
                     <Icon className="h-3.5 w-3.5 shrink-0 text-primary" />
                     <span className="truncate">{act.label}</span>
                   </span>
-                  <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                  <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-foreground" />
                 </div>
-                <div className="flex w-full items-center justify-between gap-2">
-                  <span className="truncate text-[11px] font-normal text-muted-foreground">
+                <div className="flex w-full items-baseline justify-between gap-2">
+                  <span className="truncate text-[11px] text-muted-foreground">
                     {act.sublabel}
                   </span>
                   {act.metric ? (
-                    <span className="shrink-0 font-mono text-[11px] font-medium tabular-nums text-foreground/80">
+                    <span className="shrink-0 font-mono text-[11px] font-semibold tabular-nums text-foreground/85">
                       {act.metric}
                     </span>
                   ) : null}
                 </div>
-              </Button>
+              </button>
             );
           })}
         </div>
       ) : null}
-    </div>
+    </section>
   );
 }

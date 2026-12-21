@@ -19,6 +19,7 @@ import { createPortal } from "react-dom";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { hasPermission } from "@/lib/platform/permission-engine";
 import { resolveDashboardLayout, resolveWidgets, type ResolvedWidget } from "@/lib/platform/dashboard-engine";
+import { packWidgetPlacements } from "@/modules/overview/overview-layout";
 import { moduleRegistry } from "@/lib/platform/module-registry";
 import { ModuleErrorBoundary, WidgetSkeleton, EmptyState } from "@/components/platform/guards";
 import { Button } from "@pfaas/ui/button";
@@ -160,14 +161,21 @@ export function DashboardGrid() {
   const buildNodes = useCallback((): GridStackNode[] => {
     const visibleIds = new Set(visibleWidgets.map((w) => w.definition.id));
 
-    // When filtering to a single module, pack cleanly from the top so there are no empty vertical gaps
+    // When filtering to a single module, pack cleanly from the top with equalized rows
     if (effectiveFilter !== "all") {
-      return visibleWidgets.map((w, idx) => ({
-        id: w.definition.id,
-        x: (idx % 2) * 6,
-        y: Math.floor(idx / 2) * Math.max(w.placement.h, 3),
-        w: Math.min(12, Math.max(w.placement.w, 6)),
-        h: w.placement.h,
+      return packWidgetPlacements(
+        visibleWidgets.map((w) => ({
+          id: w.definition.id,
+          w: Math.min(12, Math.max(w.placement.w, 6)),
+          h: Math.max(w.placement.h, 3),
+        })),
+        12,
+      ).map((p) => ({
+        id: p.widgetId,
+        x: p.x,
+        y: p.y,
+        w: p.w,
+        h: p.h,
       }));
     }
 
@@ -327,7 +335,7 @@ export function DashboardGrid() {
   return (
     <div className="space-y-4">
       {/* Compact toolbar: module filter + Firm Admin layout controls */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-card px-3.5 py-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-border/80 bg-card px-4 py-3 shadow-xs">
         {orderedSections.length > 1 ? (
           <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter widgets by module">
             <button
@@ -400,19 +408,19 @@ export function DashboardGrid() {
 
       {/* Mobile (<768px) single-column vertical flex stack vs Desktop GridStack */}
       {isMobileViewport ? (
-        <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-4">
           {visibleWidgets.map((widgetDef) => {
             const Comp = widgetDef.definition.component;
             const modMeta = moduleRegistry.get(widgetDef.definition.module)?.manifest;
             return (
               <div
                 key={`mobile-widget-${widgetDef.definition.id}`}
-                className="overflow-hidden rounded-lg border bg-card"
+                className="overflow-hidden rounded-xl border border-border/80 bg-card shadow-xs"
               >
                 <ModuleErrorBoundary name={widgetDef.definition.title}>
                   <div className="flex flex-col">
-                    <div className="flex items-center justify-between gap-2 border-b bg-muted/20 px-4 py-2.5">
-                      <h3 className="truncate text-[13px] font-medium text-foreground">
+                    <div className="flex items-center justify-between gap-2 border-b border-border/60 bg-muted/20 px-4 py-2.5">
+                      <h3 className="truncate text-[13px] font-semibold text-foreground">
                         {widgetDef.definition.title}
                       </h3>
                       <span className="shrink-0 text-[11px] capitalize text-muted-foreground">
@@ -433,14 +441,17 @@ export function DashboardGrid() {
         </div>
       ) : (
         <>
-          <div
-            ref={gridRef}
-            className={cn(
-              "grid-stack",
-              editMode && "grid-stack-edit-mode",
-            )}
-            style={{ minHeight: 200 }}
-          />
+          {/* Compensate for GridStack's 12px outer margin so widget edges align flush with the toolbar */}
+          <div className="-mx-3 -mt-3">
+            <div
+              ref={gridRef}
+              className={cn(
+                "grid-stack",
+                editMode && "grid-stack-edit-mode",
+              )}
+              style={{ minHeight: 200 }}
+            />
+          </div>
 
           {widgetMounts.map(({ widgetId, container }) => {
             const widgetDef = visibleWidgets.find((w) => w.definition.id === widgetId);
@@ -484,10 +495,11 @@ export function DashboardGrid() {
           border: none;
         }
         .grid-stack-item-content {
-          border-radius: var(--radius);
-          border: 1px solid var(--border);
+          border-radius: 0.75rem;
+          border: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
           overflow: hidden;
           background-color: var(--card);
+          box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.04);
           transition: border-color 180ms ease, box-shadow 180ms ease;
         }
         .grid-stack-item-content:hover {
@@ -495,7 +507,7 @@ export function DashboardGrid() {
         }
         .grid-stack-edit-mode .grid-stack-item-content {
           border: 2px dashed var(--primary);
-          border-radius: var(--radius);
+          border-radius: 0.75rem;
           cursor: move;
         }
         .grid-stack-edit-mode .grid-stack-item:hover .grid-stack-item-content {

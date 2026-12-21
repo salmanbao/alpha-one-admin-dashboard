@@ -21,7 +21,6 @@ import {
 } from "@pfaas/platform-core";
 import { ArrowUpRight, ChevronDown, ChevronUp, Layers, Lock } from "lucide-react";
 import { usePlatform } from "@/lib/platform/platform-context";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { toast } from "@/hooks/use-toast";
@@ -37,7 +36,7 @@ export function FirmModelSummaryBar({
   initialFirmType,
 }: FirmModelSummaryBarProps) {
   const { navigate, user } = usePlatform();
-  const [expanded, setExpanded] = useState(true);
+  const [expanded, setExpanded] = useState(false);
 
   const profileVersion = useSyncExternalStore(
     subscribeTenantFirmProfiles,
@@ -90,24 +89,29 @@ export function FirmModelSummaryBar({
   };
 
   return (
-    <div className="mb-4 rounded-lg border border-border/70 bg-card/60">
-      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 py-3">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <Layers className="h-4 w-4 shrink-0 text-primary" />
-            <p className="text-sm font-semibold text-foreground">{spec.label}</p>
+    <section
+      aria-label="Firm operating model and market packs"
+      className="overflow-hidden rounded-xl border border-border/80 bg-card shadow-xs"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2.5 px-5 py-3.5">
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+            <span className="inline-flex items-center gap-2 text-sm font-semibold text-foreground">
+              <Layers className="h-4 w-4 shrink-0 text-primary" />
+              <span>{spec.label}</span>
+            </span>
             <span className="text-xs text-muted-foreground">
               · {DRAWDOWN_MODEL_LABELS[profile.drawdownModel]}
             </span>
-            <Badge variant="secondary" className="text-[10px] font-medium">
-              {archetypeConfig.enabledArchetypes.length} market{" "}
+            <span className="text-xs font-medium tabular-nums text-foreground/80">
+              · {archetypeConfig.enabledArchetypes.length} market{" "}
               {archetypeConfig.enabledArchetypes.length === 1 ? "pack" : "packs"} enabled
-            </Badge>
-            <Badge variant="outline" className="text-[10px] font-medium">
-              {effectiveTraderVisible.length} live for traders
-            </Badge>
+            </span>
+            <span className="text-xs font-medium tabular-nums text-emerald-700 dark:text-emerald-400">
+              · {effectiveTraderVisible.length} live for traders
+            </span>
           </div>
-          <p className="mt-1 text-xs text-muted-foreground">
+          <p className="mt-1 truncate text-xs text-muted-foreground">
             Platforms: {profile.supportedPlatforms.join(", ")} · Feed: {profile.primaryDataFeed} · Hours:{" "}
             {profile.marketSchedule} · Default leverage 1:{profile.defaultLeverage}
             {capabilities.length > 0 ? ` · ${capabilities.join(" · ")}` : ""}
@@ -117,26 +121,32 @@ export function FirmModelSummaryBar({
           type="button"
           size="sm"
           variant="outline"
-          className="h-7 gap-1 text-xs"
+          className="h-8 shrink-0 gap-1.5 whitespace-nowrap px-3 text-xs"
+          aria-expanded={expanded}
           onClick={() => setExpanded((v) => !v)}
         >
-          {expanded ? "Hide market desks" : "Manage market desks"}
+          <span>{expanded ? "Hide market desks" : "Manage market desks"}</span>
           {expanded ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
         </Button>
       </div>
 
       {expanded ? (
-        <div className="border-t border-border/60 bg-muted/15 px-4 py-3">
-          <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-            <p className="text-xs font-medium text-foreground">
+        <div className="border-t border-border/60 bg-muted/15 px-5 py-4">
+          <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
               Enabled market archetypes &amp; operational desks
             </p>
-            <p className="text-[11px] text-muted-foreground">
+            <p className="text-xs text-muted-foreground">
               Toggle Trader Portal availability per market pack or open any operational desk directly.
             </p>
           </div>
 
-          <div className="grid gap-3 md:grid-cols-2">
+          <div
+            className={cn(
+              "grid grid-cols-1 gap-4 items-stretch",
+              archetypeConfig.enabledArchetypes.length > 1 && "md:grid-cols-2",
+            )}
+          >
             {archetypeConfig.enabledArchetypes.map((arch) => {
               const entry = ARCHETYPE_FEATURE_CATALOG[arch];
               const isPrimary = archetypeConfig.primaryArchetype === arch;
@@ -146,30 +156,37 @@ export function FirmModelSummaryBar({
                 <div
                   key={arch}
                   className={cn(
-                    "rounded-md border bg-background p-3 transition-colors",
-                    isPrimary ? "border-primary/35" : "border-border/80",
+                    "flex h-full flex-col justify-between rounded-lg border bg-card p-4 transition-colors",
+                    isPrimary ? "border-primary/40" : "border-border/80",
                   )}
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-xs font-semibold text-foreground">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-baseline gap-2">
+                        <span className="text-sm font-semibold text-foreground">
                           {entry.shortLabel}
                         </span>
                         {isPrimary ? (
-                          <Badge variant="secondary" className="h-4 px-1.5 text-[9px]">
+                          <span className="text-[11px] font-semibold uppercase tracking-wide text-primary">
                             Primary
-                          </Badge>
+                          </span>
                         ) : null}
                       </div>
-                      <p className="mt-0.5 text-[11px] text-muted-foreground">
+                      <p className="mt-1 text-xs text-muted-foreground">
                         {entry.drawdownSummary} · {entry.resetSummary}
                       </p>
                     </div>
 
-                    <div className="flex items-center gap-2">
-                      <span className="text-[11px] text-muted-foreground">
-                        {isLiveForTraders ? "Live to Traders" : "Paused for Traders"}
+                    <div className="flex shrink-0 items-center gap-2.5 pt-0.5">
+                      <span
+                        className={cn(
+                          "text-xs font-medium",
+                          isLiveForTraders
+                            ? "text-emerald-700 dark:text-emerald-400"
+                            : "text-muted-foreground",
+                        )}
+                      >
+                        {isLiveForTraders ? "Live to Traders" : "Paused"}
                       </span>
                       <Switch
                         checked={isLiveForTraders}
@@ -182,14 +199,14 @@ export function FirmModelSummaryBar({
                     </div>
                   </div>
 
-                  <div className="mt-2.5 flex flex-wrap gap-1.5 border-t border-border/50 pt-2.5">
+                  <div className="mt-4 flex flex-wrap gap-2 border-t border-border/50 pt-3">
                     {entry.propAdminDesks.map((desk) => (
                       <Button
                         key={desk.viewId}
                         type="button"
                         size="sm"
                         variant="outline"
-                        className="h-7 gap-1 px-2.5 text-[11px]"
+                        className="h-7 gap-1 px-2.5 text-xs"
                         title={desk.summary}
                         onClick={() => navigate(desk.viewId)}
                       >
@@ -204,11 +221,11 @@ export function FirmModelSummaryBar({
           </div>
 
           {unentitledArchetypes.length > 0 ? (
-            <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-border/50 pt-2.5 text-[11px] text-muted-foreground">
+            <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-border/50 pt-3 text-xs text-muted-foreground">
               <Lock className="h-3.5 w-3.5 shrink-0" />
               <span>
                 Available to license from Platform Super Admin:{" "}
-                <span className="font-medium text-foreground/80">
+                <span className="font-medium text-foreground/85">
                   {unentitledArchetypes.map((a) => ARCHETYPE_SHORT_LABELS[a]).join(", ")}
                 </span>
               </span>
@@ -216,6 +233,6 @@ export function FirmModelSummaryBar({
           ) : null}
         </div>
       ) : null}
-    </div>
+    </section>
   );
 }

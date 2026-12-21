@@ -63,6 +63,7 @@ import {
 } from "@/lib/platform/prop-role-workspace";
 import { openPropRoleGuide } from "@/components/shell/role-guide-sheet";
 import { RoleDeskWorkbench } from "./role-desk-workbench";
+import { PRIMARY_KPI_LIMIT, getKpiGridClasses } from "./overview-layout";
 
 export function OverviewPage() {
   const { runtime, tenant, user, navigate, setCustomizeOpen } = usePlatform();
@@ -104,7 +105,7 @@ export function OverviewPage() {
     buildSummary(tid, tenant.currency, enabledModuleIds, user, term, range),
     user.roles[0],
   );
-  const visibleSummary = showAllKpis ? summary : summary.slice(0, 5);
+  const visibleSummary = showAllKpis ? summary : summary.slice(0, PRIMARY_KPI_LIMIT);
   const hiddenKpiCount = Math.max(0, summary.length - visibleSummary.length);
 
   // Sync live stats to actual effective values so live telemetry widgets stay accurate.
@@ -183,7 +184,7 @@ export function OverviewPage() {
           </div>
         }
       />
-      <PageContent>
+      <PageContent className="gap-6">
         {!summary.length && !enabled.length ? (
           <PlatformEmptyState
             title="Welcome to your dashboard"
@@ -200,11 +201,10 @@ export function OverviewPage() {
           />
         ) : (
           <>
-            <FirmModelSummaryBar tenantId={tenant.id} initialFirmType={tenant.firmType} />
-            {/* Segmented Overview Switcher — keeps daily operations crisp and gives charts full breathing room */}
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3">
+            {/* Segmented Overview Switcher — crisp top-level navigation between Daily Ops and Analytics */}
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/70 pb-4">
               <div
-                className="inline-flex items-center gap-1 rounded-lg border bg-muted/40 p-1"
+                className="inline-flex items-center gap-1 rounded-lg border border-border/70 bg-muted/40 p-1"
                 role="tablist"
                 aria-label="Overview workspace views"
               >
@@ -213,7 +213,7 @@ export function OverviewPage() {
                   role="tab"
                   aria-selected={overviewTab === "operations"}
                   onClick={() => setOverviewTab("operations")}
-                  className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                  className={`rounded-md px-3.5 py-1.5 text-xs font-medium transition-colors ${
                     overviewTab === "operations"
                       ? "bg-card text-foreground shadow-xs"
                       : "text-muted-foreground hover:text-foreground"
@@ -226,7 +226,7 @@ export function OverviewPage() {
                   role="tab"
                   aria-selected={overviewTab === "analytics"}
                   onClick={() => setOverviewTab("analytics")}
-                  className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                  className={`rounded-md px-3.5 py-1.5 text-xs font-medium transition-colors ${
                     overviewTab === "analytics"
                       ? "bg-card text-foreground shadow-xs"
                       : "text-muted-foreground hover:text-foreground"
@@ -237,26 +237,42 @@ export function OverviewPage() {
               </div>
               <p className="text-xs text-muted-foreground">
                 {overviewTab === "operations"
-                  ? "Priority queues, role KPIs, and active workbench"
-                  : "Interactive charts, module widgets, and live activity rail"}
+                  ? "Firm KPIs, priority queues, role workbench, and live exposure controls"
+                  : "Interactive analytics widgets, module charts, and live telemetry rail"}
               </p>
             </div>
 
-            {overviewTab === "operations" ? (
-              <div className="space-y-5">
-                {/* 1. Attention Center — immediate priority queues */}
-                <AttentionCenter />
+            {/* Compact Firm Model & Market Packs strip (collapsed by default to preserve above-the-fold density) */}
+            <FirmModelSummaryBar tenantId={tenant.id} initialFirmType={tenant.firmType} />
 
-                {/* 2. Summary KPI row — prioritized for the active role */}
+            {overviewTab === "operations" ? (
+              <div className="space-y-6">
+                {/* 1. Primary Executive KPI Strip — immediately scannable above the fold */}
                 {summary.length > 0 ? (
-                  <div className="space-y-2">
-                    <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+                  <section aria-label="Firm key metrics" className="space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                        Firm Pulse
+                      </h2>
+                      {summary.length > PRIMARY_KPI_LIMIT ? (
+                        <button
+                          type="button"
+                          onClick={() => setShowAllKpis((v) => !v)}
+                          className="text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+                        >
+                          {showAllKpis
+                            ? `Show top ${PRIMARY_KPI_LIMIT} priority metrics`
+                            : `Show ${hiddenKpiCount} more metric${hiddenKpiCount === 1 ? "" : "s"}`}
+                        </button>
+                      ) : null}
+                    </div>
+                    <div className={getKpiGridClasses(visibleSummary.length)}>
                       {visibleSummary.map((s, idx) => (
                         <button
                           key={`${s.moduleId}-${idx}`}
                           type="button"
                           onClick={() => s.href && navigate(s.href)}
-                          className="block w-full rounded-lg text-left transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          className="block h-full w-full rounded-xl text-left transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                           title={`Go to ${s.moduleName}`}
                         >
                           <MetricCard
@@ -266,33 +282,24 @@ export function OverviewPage() {
                             deltaLabel={s.deltaLabel}
                             icon={s.icon}
                             tone={s.tone}
+                            className="h-full"
                           />
                         </button>
                       ))}
                     </div>
-                    {summary.length > 5 ? (
-                      <div className="flex justify-end">
-                        <button
-                          type="button"
-                          onClick={() => setShowAllKpis((v) => !v)}
-                          className="text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
-                        >
-                          {showAllKpis
-                            ? "Show top 5 priority metrics"
-                            : `Show ${hiddenKpiCount} more firm metric${hiddenKpiCount === 1 ? "" : "s"}`}
-                        </button>
-                      </div>
-                    ) : null}
-                  </div>
+                  </section>
                 ) : null}
+
+                {/* 2. Attention Center — side-by-side priority queues & incoming cross-app events */}
+                <AttentionCenter />
 
                 {/* 3. Role-Tailored Desk Workbench */}
                 <RoleDeskWorkbench currency={tenant.currency} navigate={navigate} />
 
-                {/* 4. Recent Payouts + Risk Alerts widgets — strictly gated by role permissions */}
+                {/* 4. Recent Payouts + Risk Alerts split — equal-height cards gated by role permissions */}
                 {caps.canSeeRecentPayouts || caps.canSeeRiskAlerts ? (
                   <div
-                    className={`grid gap-4 ${
+                    className={`grid grid-cols-1 gap-6 items-stretch ${
                       caps.canSeeRecentPayouts && caps.canSeeRiskAlerts ? "lg:grid-cols-2" : ""
                     }`}
                   >
@@ -331,17 +338,19 @@ export function OverviewPage() {
                 ) : null}
               </div>
             ) : (
-              <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
+              <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
                 <div className="min-w-0">
                   <DashboardGrid key={refreshKey} />
                 </div>
-                <aside className="lg:sticky lg:top-20 lg:h-fit">
-                  <div className="rounded-lg border bg-card p-4">
-                    <div className="mb-3 flex items-center gap-2 border-b pb-2">
-                      <Radio className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-                      <h2 className="text-sm font-semibold text-foreground">Live Activity</h2>
+                <aside className="space-y-4 xl:sticky xl:top-20 xl:self-start">
+                  <div className="rounded-xl border border-border/80 bg-card p-4 shadow-xs">
+                    <div className="mb-3 flex items-center justify-between gap-2 border-b border-border/60 pb-2.5">
+                      <div className="flex items-center gap-2">
+                        <Radio className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                        <h2 className="text-sm font-semibold text-foreground">Live Activity</h2>
+                      </div>
                       <span
-                        className={`ml-auto text-[11px] font-medium ${
+                        className={`text-[11px] font-medium ${
                           live.isLive ? "text-emerald-700 dark:text-emerald-400" : "text-muted-foreground"
                         }`}
                       >
@@ -352,18 +361,25 @@ export function OverviewPage() {
                   </div>
                   {caps.canSeeMarketTelemetry ? (
                     <>
-                      <div className="mt-3 rounded-lg border bg-card p-4">
-                        <div className="mb-2 flex items-center gap-2 border-b pb-2">
-                          <TrendingUp className="h-4 w-4 text-primary" />
-                          <span className="text-sm font-semibold text-foreground">Live Equity</span>
+                      <div className="rounded-xl border border-border/80 bg-card p-4 shadow-xs">
+                        <div className="mb-3 flex items-center justify-between gap-2 border-b border-border/60 pb-2.5">
+                          <div className="flex items-center gap-2">
+                            <TrendingUp className="h-4 w-4 text-primary" />
+                            <h2 className="text-sm font-semibold text-foreground">Live Equity</h2>
+                          </div>
+                          <span className="text-[11px] font-medium text-muted-foreground">
+                            Real-time
+                          </span>
                         </div>
                         <LiveEquityCurveWidget />
                       </div>
-                      <div className="mt-3 rounded-lg border bg-card p-4">
-                        <div className="mb-2 flex items-center gap-2 border-b pb-2">
-                          <Activity className="h-4 w-4 text-teal-600 dark:text-teal-400" />
-                          <span className="text-sm font-semibold text-foreground">Market Feed</span>
-                          <span className="ml-auto text-[11px] font-medium text-muted-foreground">
+                      <div className="rounded-xl border border-border/80 bg-card p-4 shadow-xs">
+                        <div className="mb-3 flex items-center justify-between gap-2 border-b border-border/60 pb-2.5">
+                          <div className="flex items-center gap-2">
+                            <Activity className="h-4 w-4 text-teal-600 dark:text-teal-400" />
+                            <h2 className="text-sm font-semibold text-foreground">Market Feed</h2>
+                          </div>
+                          <span className="text-[11px] font-medium text-muted-foreground">
                             Streaming
                           </span>
                         </div>
@@ -399,39 +415,44 @@ function RecentPayoutsWidget({
     .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
     .slice(0, 5);
   return (
-    <div className="rounded-lg border bg-card p-4 shadow-sm">
-      <div className="mb-3 flex items-center justify-between border-b pb-2">
+    <section
+      aria-label="Recent payouts"
+      className="flex h-full flex-col rounded-xl border border-border/80 bg-card p-5 shadow-xs"
+    >
+      <div className="mb-3 flex items-center justify-between border-b border-border/60 pb-3">
         <div className="flex items-center gap-2">
           <Wallet className="h-4 w-4 text-primary" />
           <h2 className="text-sm font-semibold text-foreground">Recent Payouts</h2>
         </div>
-        <Button size="sm" variant="ghost" className="h-7 whitespace-nowrap text-xs" onClick={() => navigate("payouts")}>
+        <Button size="sm" variant="ghost" className="h-7 whitespace-nowrap px-2 text-xs" onClick={() => navigate("payouts")}>
           View all
         </Button>
       </div>
       {recent.length === 0 ? (
-        <p className="py-6 text-center text-xs text-muted-foreground">No payout activity yet.</p>
+        <div className="flex flex-1 items-center justify-center py-8">
+          <p className="text-center text-xs text-muted-foreground">No payout activity yet.</p>
+        </div>
       ) : (
-        <ul className="space-y-1.5">
+        <ul className="flex-1 divide-y divide-border/50">
           {recent.map((p) => (
             <li key={p.id}>
               <button
                 type="button"
                 onClick={() => navigate("payout-detail", { id: p.reference })}
-                className="flex w-full items-center justify-between gap-3 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-muted/60"
+                className="flex min-h-[48px] w-full items-center justify-between gap-3 rounded-md px-2 py-2 text-left transition-colors hover:bg-muted/50"
               >
-                <span className="min-w-0">
+                <span className="min-w-0 flex-1">
                   <span className="block truncate text-xs font-medium text-foreground">{p.traderName}</span>
                   <span className="block text-[11px] text-muted-foreground tabular-nums">
                     {p.reference} · {new Date(p.createdAt).toLocaleDateString()}
                   </span>
                 </span>
-                <span className="flex shrink-0 items-center gap-2.5">
+                <span className="flex shrink-0 items-center gap-3">
                   <span className="text-xs font-semibold tabular-nums text-foreground">
                     {formatCurrency(p.amount, p.currency)}
                   </span>
                   <span
-                    className={`min-w-[54px] text-right text-[11px] font-medium capitalize ${
+                    className={`min-w-[58px] text-right text-[11px] font-medium capitalize ${
                       p.status === "paid"
                         ? "text-emerald-700 dark:text-emerald-400"
                         : p.status === "rejected"
@@ -447,7 +468,7 @@ function RecentPayoutsWidget({
           ))}
         </ul>
       )}
-    </div>
+    </section>
   );
 }
 
@@ -473,37 +494,42 @@ function RiskAlertsWidget({
     .filter((b) => b.status === "open")
     .sort((a, b) => (severityRank[a.severity] ?? 99) - (severityRank[b.severity] ?? 99));
   return (
-    <div className="rounded-lg border bg-card p-4 shadow-sm">
-      <div className="mb-3 flex items-center justify-between border-b pb-2">
+    <section
+      aria-label="Risk alerts"
+      className="flex h-full flex-col rounded-xl border border-border/80 bg-card p-5 shadow-xs"
+    >
+      <div className="mb-3 flex items-center justify-between border-b border-border/60 pb-3">
         <div className="flex items-center gap-2">
           <AlertTriangle className="h-4 w-4 text-rose-500" />
           <h2 className="text-sm font-semibold text-foreground">Risk Alerts</h2>
         </div>
-        <Button size="sm" variant="ghost" className="h-7 whitespace-nowrap text-xs" onClick={() => navigate("breaches")}>
+        <Button size="sm" variant="ghost" className="h-7 whitespace-nowrap px-2 text-xs" onClick={() => navigate("breaches")}>
           View all
         </Button>
       </div>
       {open.length === 0 ? (
-        <p className="py-6 text-center text-xs text-muted-foreground">
-          No active alerts — all accounts are within risk rules.
-        </p>
+        <div className="flex flex-1 items-center justify-center py-8">
+          <p className="text-center text-xs text-muted-foreground">
+            No active alerts — all accounts are within risk rules.
+          </p>
+        </div>
       ) : (
-        <ul className="space-y-1.5">
+        <ul className="flex-1 divide-y divide-border/50">
           {open.slice(0, 5).map((b) => (
             <li key={b.id}>
               <button
                 type="button"
                 onClick={() => navigate("breach-detail", { id: b.id })}
-                className="flex w-full items-center justify-between gap-3 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-muted/60"
+                className="flex min-h-[48px] w-full items-center justify-between gap-3 rounded-md px-2 py-2 text-left transition-colors hover:bg-muted/50"
               >
-                <span className="min-w-0">
+                <span className="min-w-0 flex-1">
                   <span className="block truncate text-xs font-medium text-foreground">
                     {b.traderName} · {b.type.replace(/-/g, " ")}
                   </span>
                   <span className="block truncate text-[11px] text-muted-foreground">{b.rule}</span>
                 </span>
                 <span
-                  className={`shrink-0 text-[11px] font-medium capitalize ${
+                  className={`min-w-[58px] shrink-0 text-right text-[11px] font-medium capitalize ${
                     b.severity === "critical"
                       ? "text-rose-700 dark:text-rose-400"
                       : "text-amber-700 dark:text-amber-400"
@@ -516,7 +542,7 @@ function RiskAlertsWidget({
           ))}
         </ul>
       )}
-    </div>
+    </section>
   );
 }
 
@@ -770,17 +796,22 @@ function GoLiveReadinessChecklist({
   ];
 
   const readyCount = gates.filter((g) => g.ready).length;
+  const readyPct = Math.round((readyCount / gates.length) * 100);
 
   return (
-    <div className="rounded-lg border bg-card">
-      <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
+    <section
+      aria-label="Firm go-live readiness checklist"
+      className="overflow-hidden rounded-xl border border-border/80 bg-card shadow-xs"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5">
         <button
           type="button"
           onClick={() => setOpen((o) => !o)}
-          className="flex items-center gap-2 text-left text-sm font-semibold hover:text-primary"
+          aria-expanded={open}
+          className="flex flex-wrap items-center gap-2.5 text-left text-sm font-semibold text-foreground transition-colors hover:text-primary"
         >
-          {open ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
-          <Rocket className="h-4 w-4 text-primary" />
+          {open ? <ChevronDown className="h-4 w-4 shrink-0" /> : <ChevronRight className="h-4 w-4 shrink-0" />}
+          <Rocket className="h-4 w-4 shrink-0 text-primary" />
           <span>Firm Go-Live Readiness Checklist</span>
           <span
             className={`font-mono text-xs font-medium tabular-nums ${
@@ -791,10 +822,21 @@ function GoLiveReadinessChecklist({
           >
             {readyCount}/{gates.length} ready
           </span>
+          <span
+            className="hidden h-1.5 w-20 overflow-hidden rounded-full bg-muted sm:inline-block"
+            aria-hidden="true"
+          >
+            <span
+              className={`block h-full rounded-full transition-all ${
+                readyCount === gates.length ? "bg-emerald-500" : "bg-amber-500"
+              }`}
+              style={{ width: `${readyPct}%` }}
+            />
+          </span>
         </button>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2.5">
           {preflight ? (
-            <span className="text-[11px] text-muted-foreground">
+            <span className="text-xs text-muted-foreground tabular-nums">
               {preflight.passed
                 ? `Preflight passed at ${preflight.at} · ${preflight.readyCount}/${preflight.total} gates`
                 : `Preflight run — ${preflight.total - preflight.readyCount} blocker${preflight.total - preflight.readyCount === 1 ? "" : "s"} (${preflight.at})`}
@@ -803,7 +845,7 @@ function GoLiveReadinessChecklist({
           <Button
             size="sm"
             variant="outline"
-            className="h-7 whitespace-nowrap text-xs"
+            className="h-8 whitespace-nowrap px-3 text-xs"
             onClick={() => {
               setOpen(true);
               const ts = new Date().toLocaleTimeString();
@@ -823,15 +865,15 @@ function GoLiveReadinessChecklist({
         </div>
       </div>
       {open ? (
-        <div className="grid gap-2 border-t p-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 items-stretch gap-3 border-t border-border/60 bg-muted/15 p-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {gates.map((g) => (
             <button
               key={g.id}
               type="button"
               onClick={() => navigate(g.target)}
-              className="flex flex-col items-start gap-1 rounded-md border bg-background p-3 text-left text-xs transition-colors hover:border-primary/40"
+              className="flex h-full flex-col justify-between gap-2 rounded-lg border border-border/75 bg-card p-3.5 text-left text-xs transition-colors hover:border-primary/40"
             >
-              <div className="flex w-full items-center justify-between gap-2">
+              <div className="flex w-full items-start justify-between gap-2">
                 <span className="font-semibold text-foreground">{g.label}</span>
                 {g.ready ? (
                   <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
@@ -844,7 +886,7 @@ function GoLiveReadinessChecklist({
           ))}
         </div>
       ) : null}
-    </div>
+    </section>
   );
 }
 
@@ -972,40 +1014,43 @@ function NetExposureLiquidityStrip({
   const hasAnyEmergencyControl = canUseCloseOnly || canPauseCheckout;
 
   return (
-    <div className="rounded-lg border bg-card p-3.5 shadow-sm">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-2.5">
-        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+    <section
+      aria-label="Net exposure and liquidity desk"
+      className="rounded-xl border border-border/80 bg-card p-5 shadow-xs"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-4">
+        <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
           <div className="flex items-center gap-2">
             <Layers className="h-4 w-4 text-primary" />
-            <span className="text-xs font-semibold text-foreground">
+            <h2 className="text-sm font-semibold text-foreground">
               Net Exposure &amp; Liquidity Desk
-            </span>
+            </h2>
           </div>
           {canInspectBridges ? (
             <button
               type="button"
               onClick={() => navigate("server-catalog")}
-              className={`font-mono text-[11px] font-medium tabular-nums underline-offset-4 hover:underline ${bridgeToneText}`}
+              className={`font-mono text-xs font-medium tabular-nums underline-offset-4 hover:underline ${bridgeToneText}`}
             >
-              Bridges {onlineBridges}/{bridges.length} online
+              · Bridges {onlineBridges}/{bridges.length} online
               {offlineBridges > 0 ? ` · ${offlineBridges} offline` : degradedBridges > 0 ? ` · ${degradedBridges} degraded` : ""}
             </button>
           ) : (
-            <span className={`font-mono text-[11px] font-medium tabular-nums ${bridgeToneText}`}>
-              Bridges {onlineBridges}/{bridges.length} online
+            <span className={`font-mono text-xs font-medium tabular-nums ${bridgeToneText}`}>
+              · Bridges {onlineBridges}/{bridges.length} online
             </span>
           )}
         </div>
         {hasAnyEmergencyControl ? (
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-2">
             {canUseCloseOnly ? (
               <Button
                 size="sm"
                 variant={deskCloseOnly ? "destructive" : "outline"}
-                className="h-7 gap-1 whitespace-nowrap px-2.5 text-[11px]"
+                className="h-8 gap-1.5 whitespace-nowrap px-3 text-xs"
                 onClick={() => setPendingConfirm("close-only")}
               >
-                <ShieldOff className="h-3 w-3" />
+                <ShieldOff className="h-3.5 w-3.5" />
                 {deskCloseOnly ? "Close-Only Active" : "Quick Close-Only"}
               </Button>
             ) : null}
@@ -1013,34 +1058,35 @@ function NetExposureLiquidityStrip({
               <Button
                 size="sm"
                 variant={checkoutPaused ? "destructive" : "outline"}
-                className="h-7 gap-1 whitespace-nowrap px-2.5 text-[11px]"
+                className="h-8 gap-1.5 whitespace-nowrap px-3 text-xs"
                 onClick={() => setPendingConfirm("checkout-pause")}
               >
-                <PauseCircle className="h-3 w-3" />
+                <PauseCircle className="h-3.5 w-3.5" />
                 {checkoutPaused ? "Checkout Paused" : "Pause Checkout"}
               </Button>
             ) : null}
           </div>
         ) : (
-          <span className="text-[11px] text-muted-foreground">Read-only exposure view</span>
+          <span className="text-xs text-muted-foreground">Read-only exposure view</span>
         )}
       </div>
 
-      <div className="mt-3 grid gap-3 sm:grid-cols-3">
+      {/* Hairline-divided 3-column exposure strip — clean single-elevation layout */}
+      <div className="grid grid-cols-1 divide-y divide-border/60 border-t border-border/60 pt-1 md:grid-cols-3 md:divide-x md:divide-y-0">
         {/* Symbol Net Lots */}
         <button
           type="button"
           onClick={() => canReadAccounts && navigate("trading-positions")}
           disabled={!canReadAccounts}
-          className="rounded-md border bg-background/60 p-2.5 text-left transition-colors hover:border-primary/40 disabled:cursor-default disabled:hover:border-border"
+          className="py-3 text-left transition-colors hover:bg-muted/30 disabled:cursor-default disabled:hover:bg-transparent md:py-3.5 md:pr-5"
         >
-          <p className="text-[11px] font-medium text-muted-foreground">
+          <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
             Top Net Exposure (Lots)
           </p>
           {topSymbols.length === 0 ? (
-            <p className="mt-1 text-xs text-muted-foreground">Flat book — 0 open lots</p>
+            <p className="mt-1.5 text-xs text-muted-foreground">Flat book — 0 open lots</p>
           ) : (
-            <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1">
+            <div className="mt-1.5 flex flex-wrap gap-x-3.5 gap-y-1">
               {topSymbols.map(([sym, data]) => (
                 <span
                   key={sym}
@@ -1071,12 +1117,12 @@ function NetExposureLiquidityStrip({
             else if (canReadAccounts) navigate("trading-positions");
           }}
           disabled={!canReadRisk && !canReadAccounts}
-          className="rounded-md border bg-background/60 p-2.5 text-left transition-colors hover:border-primary/40 disabled:cursor-default disabled:hover:border-border"
+          className="py-3 text-left transition-colors hover:bg-muted/30 disabled:cursor-default disabled:hover:bg-transparent md:px-5 md:py-3.5"
         >
-          <p className="text-[11px] font-medium text-muted-foreground">
+          <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
             A-Book vs B-Book Desk PnL
           </p>
-          <div className="mt-1.5 flex items-baseline justify-between gap-2 text-xs tabular-nums">
+          <div className="mt-1.5 flex flex-wrap items-baseline justify-between gap-2 text-xs tabular-nums">
             <span>
               <span className="text-muted-foreground">A-Book (STP): </span>
               <span className={aBookPnl >= 0 ? "font-semibold text-emerald-600 dark:text-emerald-400" : "font-semibold text-rose-600 dark:text-rose-400"}>
@@ -1103,12 +1149,12 @@ function NetExposureLiquidityStrip({
             else if (canReadAccounts) navigate("trading-accounts");
           }}
           disabled={!canApprovePayouts && !canReadPayouts && !canReadAccounts}
-          className="rounded-md border bg-background/60 p-2.5 text-left transition-colors hover:border-primary/40 disabled:cursor-default disabled:hover:border-border"
+          className="py-3 text-left transition-colors hover:bg-muted/30 disabled:cursor-default disabled:hover:bg-transparent md:py-3.5 md:pl-5"
         >
-          <p className="text-[11px] font-medium text-muted-foreground">
+          <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
             Fee Intake vs Payout Liability
           </p>
-          <div className="mt-1.5 flex items-baseline justify-between gap-2 text-xs tabular-nums">
+          <div className="mt-1.5 flex flex-wrap items-baseline justify-between gap-2 text-xs tabular-nums">
             <span className="font-semibold text-foreground">
               {formatCurrency(dailyFeeRunRate, currency)}/d · {formatCurrency(payoutLiability, currency)} due
             </span>
@@ -1183,7 +1229,7 @@ function NetExposureLiquidityStrip({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </div>
+    </section>
   );
 }
 

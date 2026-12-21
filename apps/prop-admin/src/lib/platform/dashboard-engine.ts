@@ -12,6 +12,7 @@ import type {
   WidgetDefinition,
 } from "./types";
 import { moduleRegistry } from "./module-registry";
+import { packWidgetPlacements } from "@/modules/overview/overview-layout";
 
 const COLS = 12;
 
@@ -21,12 +22,14 @@ export interface ResolvedWidget {
   definition: WidgetDefinition;
 }
 
+
 /**
  * Resolve the active dashboard layout. Priority (spec section 22):
  * User customization > Role layout > Tenant layout > Platform default.
  *
- * For demo, we synthesize layouts from runtime context. User-customized
- * hidden widgets are excluded via the `hiddenWidgets` set.
+ * Uses deterministic 12-column row packing so every row advances by its true
+ * max height (zero vertical overlap), shares equalized row heights, and spans
+ * cleanly edge-to-edge without ragged orphan holes.
  */
 export function resolveDashboardLayout(
   ctx: ModuleRuntimeContext,
@@ -35,29 +38,14 @@ export function resolveDashboardLayout(
   const widgets = moduleRegistry.getWidgets(ctx).filter(
     (w) => !hiddenWidgets?.has(w.id),
   );
-  const placements: DashboardWidgetPlacement[] = [];
-
-  // Simple flow layout: 2 columns of equal width unless widget declares w=12
-  let x = 0;
-  let y = 0;
-  for (const w of widgets) {
-    // Defensive: some widget definitions may not declare defaultSize
-    const dw = w.defaultSize?.w ?? 6;
-    const dh = w.defaultSize?.h ?? 2;
-    const colW = Math.min(dw, COLS);
-    if (x + colW > COLS) {
-      x = 0;
-      y += 1;
-    }
-    placements.push({
-      widgetId: w.id,
-      x,
-      y,
-      w: colW,
-      h: dh,
-    });
-    x += colW;
-  }
+  const placements: DashboardWidgetPlacement[] = packWidgetPlacements(
+    widgets.map((w) => ({
+      id: w.id,
+      w: w.defaultSize?.w ?? 6,
+      h: w.defaultSize?.h ?? 3,
+    })),
+    COLS,
+  );
   return {
     id: `layout-${ctx.tenant?.id ?? "platform"}-${ctx.application}-${ctx.user.roles[0] ?? "anon"}`,
     label: `${ctx.tenant?.name ?? "Platform"} — ${ctx.user.roles[0] ?? "User"}`,
